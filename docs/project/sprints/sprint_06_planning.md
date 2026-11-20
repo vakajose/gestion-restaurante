@@ -2,15 +2,8 @@
 title: "Sprint 6 Planning: Infraestructura Cloud OCI, Storage S3, DevSecOps, Backoffice SaaS y Estabilización MVP v1"
 category: "sprints"
 sprint: 6
-status: "active"
-tags:
-  - sprints
-  - planning
-  - sprint-6
-  - devops
-  - backoffice
-  - mvp-v1
-last_updated: "2026-11-17"
+status: "completed"
+last_updated: "2026-11-20"
 ---
 
 # ☁️ Sprint 6 Planning — Infraestructura Cloud OCI, Storage S3, DevSecOps, Backoffice SaaS y Estabilización MVP v1

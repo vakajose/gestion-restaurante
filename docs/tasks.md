@@ -1,97 +1,70 @@
 ---
-title: "Backlog Activo de Ejecución — Sprint 6 y Versión Futura (release/sprint-6)"
+title: "Backlog Activo de Ejecución — Sprint 7"
 category: "tasks"
-sprint: 6
+sprint: 7
 status: "active"
 tags:
   - tasks
   - sprint-backlog
-  - sprint-6
-  - release
-  - testing-local
-  - roadmap
-last_updated: "2026-11-17"
+  - sprint-7
+  - execution
+last_updated: "2026-11-20"
 ---
 
-# 🚀 Backlog Activo — Sprint 6 y Siguientes Pasos (`release/sprint-6`)
+# 🚀 Backlog Activo — Sprint 7 (`TASK-701`–`TASK-717`)
 
-> **Rama Activa de Pruebas y Estabilización:** `release/sprint-6` (entorno `testing-local`)  
-> **Histórico Completo de Sprint 6 (`TASK-601`–`608`, `610`–`618`, `620`–`635`):** [`sprint_06_backlog.md`](./project/sprints/sprint_06_backlog.md)  
-> **Documento Maestro de Planificación:** [`sprint_06_planning.md`](./project/sprints/sprint_06_planning.md)  
-> ⬅️ **Navegación:** [Bóveda de Sprints](./project/sprints/README.md) | [Product Backlog](./project/product_backlog/README.md) | [Bóveda de Pruebas](./testing/README.md)
-
----
-
-## 📋 Reglas de Ejecución (`release/sprint-6`)
-
-1. **Aislamiento de `TASK-609`:** La provisión de Oracle Cloud (`TASK-609`) se ejecuta en paralelo en otro chat/worktree; no modificar infraestructura OCI desde esta rama.
-2. **Protocolo Git & Quality Gates:** Validar `./mvnw clean test` (backend), `npm run lint && npm test -- --watch=false` (ERP), `npm run lint && npm test && npm run build` (Backoffice) sin ejecutar `git push` autónomo.
-3. **Co-Diseño Obligatorio (`AGENTS.md` Reglas 8 y 9):** Toda tarea nueva de arquitectura, UX o librería externa (`TASK-636`–`TASK-640`) debe recorrer Fases 1 y 2 en co-diseño interactivo con el usuario antes de implementar.
+> **Documento Maestro de Planificación:** [`sprint_07_planning.md`](./project/sprints/sprint_07_planning.md)  
+> **Siguiente Sprint Planificado:** [`sprint_08_planning.md`](./project/sprints/sprint_08_planning.md) (`TASK-801`–`TASK-806`)  
+> **Histórico Cerrado (Sprints 1–6):** [`docs/project/sprints/README.md`](./project/sprints/README.md)  
+> ⬅️ **Navegación:** [Product Backlog Vivo](./project/product_backlog/README.md) | [Bóveda de Pruebas](./testing/README.md)
 
 ---
 
-## 🎯 Tareas Activas de Cierre de Sprint 6
+## 📋 Reglas Operativas del Sprint 7
 
-### 1. Provisión Guiada Oracle Cloud (OCI), IaC y Certificación Staging Nube (Completada en Paralelo)
-
-- [x] **TASK-609 [CLOUD / IaC] [OCI]:** Provisión Guiada de Oracle Cloud Infrastructure (VCN, IAM, Compute, Object Storage, Presupuestos) y Certificación Smoke Staging Nube (`PB-025`).
-  - *Prioridad:* `P1 - Alta`
-  - *Criterio de Entrega:* Compartment `cmp-erp`, gobernanza CIS (`ops-erp` + `svc-erp-s3`), Budget `$1.00 USD`, VCN Zero-Trust (`VM 1` `129.80.29.124` + `VM 2` `10.0.1.20` privada), PostgreSQL 16 (`erp_prod` + `erp_staging`) con backup GPG a `erp-db-backups`, buckets `erp-media-*`, IaC OpenTofu + `cloud-init` en [`infra/oci/`](../infra/oci/README.md) y primer despliegue HTTPS Staging (`v0.6.0-rc.1`) certificado en `tecton.duckdns.org`.
-
-*(La tarea `TASK-613` — Auditoría y Sincronización Total de Documentación, SDD, Gobernanza Agéntica y Manuales Cliente — fue completada y archivada en [`sprint_06_backlog.md`](./project/sprints/sprint_06_backlog.md).)*
+1. **Orden Estricto por Olas:** Respetar el grafo de dependencias de [`sprint_07_planning.md`](./project/sprints/sprint_07_planning.md) (`Ola 1` $\rightarrow$ `Ola 2` $\rightarrow$ `Ola 3` $\rightarrow$ `Ola 4` / `Ola 5`).
+2. **Flyway Secuencial (`V25+`):** Migración base actual `V24`. Preasignar versiones secuenciales sin colisiones entre agentes/olas.
+3. **Pruebas Inteligentes y de Alto Valor:** Evitar tests triviales/redundantes; focalizar cobertura en invariantes críticas de negocio, concurrencia, aislamiento multi-tenant, `RestaurantModularityTests` y regresiones reales.
+4. **Quality Gates:** `./mvnw clean test` (backend), `npm run lint && npm test -- --watch=false` (ERP), `npm run lint && npm test -- --run && npm run build` (Backoffice). Prohibido `git push` autónomo.
 
 ---
 
-## 🧭 Backlog de Versión Futura (Prioridad Alta `P1`)
+## 🌊 Ola 1 — Bugs Bloqueantes, Higiene UI, Infraestructura OCI y Acceso Transparente
 
-- [ ] **TASK-639 [DOCS/UX] [ERP/BACKOFFICE] (`PB-062`):** Wiki / Manual Web Integrado en la Aplicación para Usuario Final.
-  - *Prioridad:* `P1 - Alta` *(Versión Futura)*
-  - *Base Documental:* [`docs/manuals/restaurante/`](./manuals/restaurante/README.md) y [`docs/manuals/plataforma/`](./manuals/plataforma/bootstrap_y_operacion_inicial.md)
-  - *Objetivo:* Diseñar e incorporar una sección de ayuda / manual web interactivo dentro de la aplicación orientado a administradores, cajeros y personal de cocina (guías paso a paso por módulo y flujos diarios).
-  - *Restricción de Co-Diseño (Reglas 8 y 9):* Antes de implementar, investigar opciones consolidadas de la comunidad compatibles con Markdown (ej. renderizadores ligeros como `marked`, `@ngx-markdown` o compilación estática) frente a una solución propia liviana, presentando pros, contras y peso en bundle al usuario para decidir conjuntamente.
-
-- [ ] **TASK-640 [ARQ/FUNC] [ERP - CONFIG/POS/CATÁLOGO/DEXIE] (`PB-063`):** Completar Cableado de Parámetros Declarados y Brechas MVP.
-  - *Prioridad:* `P1 - Alta` *(Versión Futura)*
-  - *Objetivo:* Conectar en tiempo de ejecución los parámetros ya declarados en `SystemParameter.java` / `parameters-catalog.json` y cerrar las brechas funcionales detectadas en la auditoría MVP:
-    1. **Inactividad de Sesión:** Conectar `security.session_inactivity_timeout_minutes` a `IdleTimerService` (`setTimeoutMinutes(...)` tras login y actualización de parámetros).
-    2. **Modalidades y Delivery en POS:** Cablear `pos.allow_scheduled_pickup`, `pos.delivery_fee_enabled` y `pos.delivery_fee_default` en POS UI/backend (habilitación dinámica de `SCHEDULED_PICKUP` y aplicación automática de tarifa por defecto en `DELIVERY`).
-    3. **Selector de Estrategia de Inventario por Plato (`ADR-0015`):** Habilitar endpoint `PATCH /api/v1/catalog/dishes/{id}/inventory-strategy` en `CatalogController` + selector UI en `/catalog` para `RECIPE_BOM_STRICT`, `DISH_AS_INVENTORY_UNIT` y `COMMERCIAL_NO_INVENTORY`.
-    4. **Soporte Caché Offline Dexie para Combos y Menú del Día:** Extender `LocalCatalogRepository` / `appDb` para cachear y operar offline con `Combo`, `DailyMenu` y `ShiftMenuItem` de forma consistente con platos simples.
-
-- [ ] **TASK-641 [CLOUD / OPS] [OCI] (`PB-025`):** Activar Lifecycle Policy Automática (`> 30 días`) en Bucket `erp-db-backups` de OCI Object Storage.
-  - *Prioridad:* `P1 - Alta`
-  - *Origen:* Co-Diseño `TASK-609` (`enable_bucket_lifecycle = false` inicial).
-  - *Objetivo:* Agregar la política IAM raíz `Allow service objectstorage-us-ashburn-1 to manage object-family in compartment cmp-erp` y activar `enable_bucket_lifecycle = true` en [`infra/oci/terraform/storage.tf`](../infra/oci/terraform/storage.tf) para eliminar automáticamente respaldos GPG antiguos en la nube y mantener el consumo dentro del límite Always Free.
-
-- [ ] **TASK-642 [ARQ/FUNC] [BACKOFFICE/ERP] (`PB-003`):** Título y Branding Dinámico de la Plataforma (`Tecton`) Configurable desde `platform_settings`.
-  - *Prioridad:* `P1 - Alta`
-  - *Origen:* Co-Diseño `TASK-609` (definición de nombre temporal `Tecton`).
-  - *Objetivo:* Parametrizar el nombre/título visible de la plataforma (default `"Tecton"`) en `platform_settings` desde el Backoffice React y consumirlo dinámicamente en el `<title>` y encabezados de `frontend/` (ERP Angular) y `backoffice-frontend/` (React) sin cambios estructurales en repos/paquetes.
-
-- [ ] **TASK-643 [DEVSECOPS/QA] [SEGURIDAD/OWASP] (`PB-058`):** Auditoría Integral OWASP Top 10 y Seguridad End-to-End Pre-Producción (DAST/SAST/Infraestructura).
-  - *Prioridad:* `P1 - Alta` *(Obligatoria en el Sprint de salida a Producción)*
-  - *Origen:* Co-Diseño `TASK-609` (cierre de QA/Staging hacia Producción).
-  - *Objetivo:* Ejecutar un escaneo integral de seguridad de punta a punta sobre el código fuente, contenedores, red OCI y endpoints en vivo en Staging/QA para validar cumplimiento **OWASP Top 10** (ej. mediante **Argon**, **Neon** u **OWASP ZAP / Nuclei**), cubriendo inyección, autenticación/JWT, control de acceso multi-tenant/IDOR, CORS, cabeceras HTTP/TLS y exposición de puertos/servicios antes del Go-Live en [`RUNBOOK_OCI_PROD.md`](../infra/oci/RUNBOOK_OCI_PROD.md).
+- [ ] **TASK-701 [BUG/CRÍTICA] [ERP - POS/FINANCE] (`PB-077`):** Corregir error `{amount=El monto es obligatorio}` al enviar devolución a cola remota, extrayendo el importe automáticamente desde la orden/venta original y validando consistencia en frontend y backend.
+- [ ] **TASK-702 [UI/UX] [ERP - POS] (`PB-081`):** Auditar y eliminar (o cablear si aplica) el botón contextual vacío *"Opciones del turno"* (3 puntos) en la pantalla POS.
+- [ ] **TASK-703 [UI/UX] [BACKOFFICE] (`PB-069`):** Corregir contraste en modo oscuro en `backoffice-frontend/` (badges de métricas, loggers en caliente en `/platform/observability` y botones de navegación).
+- [ ] **TASK-704 [DEVOPS/INFRA] [OCI] (`PB-068`):** Extraer `caddy` y `dozzle` a `docker/docker-compose.infra.yml` independiente (red externa compartida) dejando `docker/docker-compose.prod.yml` solo con servicios de aplicación, y actualizar runbooks/workflows.
+- [ ] **TASK-705 [CLOUD/OPS] [OCI] (`PB-025` / ex `TASK-641`):** Agregar política IAM de Object Storage y activar `enable_bucket_lifecycle = true` (`> 30 días`) en [`infra/oci/terraform/storage.tf`](../infra/oci/terraform/storage.tf) para `erp-db-backups`.
+- [ ] **TASK-706 [ARQ/FUNC] [BACKOFFICE/ERP] (`PB-003` / ex `TASK-642`):** Parametrizar título y branding dinámico de la plataforma (`Tecton` por defecto) en `platform_settings` y consumirlo dinámicamente en `frontend/` y `backoffice-frontend/`.
+- [ ] **TASK-707 [AUTH/UX] [CO-DISEÑO] (`PB-082`):** Implementar acceso transparente sin fricción de `tenant_slug` para usuarios finales de restaurantes/negocios, manteniendo 100% de retrocompatibilidad con `tenantIdentifier` en `POST /api/v1/auth/login`.
 
 ---
 
-## 🛠️ Backlog de Versión Futura (Prioridad Media `P2`)
+## 🌊 Ola 2 — Núcleo de Catálogo, Combos Dinámicos, Menús y Offline
 
-- [ ] **TASK-637 [DISEÑO/REFACTOR] [ERP - CATÁLOGO/POS] (`PB-061`):** Unificar Clasificadores de Combos Dinámicos y Filtros de Menú hacia Categorías del Catálogo (`0..*` por Categoría) en Lugar de `CourseType`.
-  - *Prioridad:* `P2 - Media`
-  - *Origen:* Co-Diseño Post-E2E `TASK-634` (Feedback sobre `CourseType` vs `Category`).
-  - *Objetivo:* Evaluar y diseñar (Fases 1 y 2 SDD) el reemplazo de `CourseType` (`STARTER`/`MAIN`/`DESSERT`/`BEVERAGE`/`GENERAL`) y `selectionSource = MENU_COURSE` para que los renglones dinámicos de combos referencien directamente categorías reales (`category_id`) con cardinalidad libre `0..*` (`min`/`max`), definiendo además la resolución unificada cuando la sucursal opera en modo `FULL_CATALOG` vs `DAILY_MENU`.
-
-- [ ] **TASK-638 [ARQ/DISEÑO] [ERP - CATÁLOGO/POS] (`PB-061`):** Unificación Conceptual de Elementos de Carta (`Dish` / `Combo` / `Complemento`), Complementos con Costo Extra en Combos y Materialización de `FULL_CATALOG`.
-  - *Prioridad:* `P2 - Media`
-  - *Origen:* Co-Diseño Post-E2E (`TASK-634` / `TASK-637`).
-  - *Objetivo:* Analizar y diseñar: (1) asignación de grupos de complementos/extras (`ModifierGroup`) también a `Combo` (además de `Dish`) y recargos por selecciones `0..*` adicionales en combos (aprovechando que `OrderServiceImpl` ya soporta sumar `selectedModifiers + selections`), (2) unificación conceptual de elementos vendibles/agrupables en el catálogo, y (3) alinear si `FULL_CATALOG` debe materializarse como un menú completo de la carta para que combos/filtros operen siempre sobre una estructura uniforme.
+- [ ] **TASK-708 [ARQ/FUNC] [ERP - CATÁLOGO/POS] [CO-DISEÑO] (`PB-061` / ex `TASK-637` y `TASK-638`):** Unificar base vendible del catálogo, reemplazar `CourseType` (*Tiempos del Menú*) por categorías reales (`category_id`, cardinalidad `0..*`) en combos dinámicos, habilitar `ModifierGroup` en combos y materializar `FULL_CATALOG` como menú por defecto (con regla de auto-agregado en turno abierto solo cuando está activa *Carta Completa*).
+- [ ] **TASK-709 [BUG/UX] [ERP - CATÁLOGO] (`PB-078`):** Corregir visibilidad de notificaciones/errores sobre modales (`z-[9999]`), convertir el creador/editor de combos en vista embebida en pantalla (`z-index` base, sin modal complejo) e inferir automáticamente el código secuencial al seleccionar categoría.
+- [ ] **TASK-710 [FUNC/UX] [ERP - CATÁLOGO/POS] (`PB-079` + `PB-050`):** Reestructurar **Catálogo** (`Platos` con recetas, `Menús`, `Categorías`, `Combos`, `Complementos`, `Insumos` desacoplando Inventario/Kardex); soportar precios y cupos por menú, menú sugerido por defecto por día de semana (máx. 1/día), duplicación y creación rápida de menú desde apertura de sesión/turno.
+- [ ] **TASK-711 [ARQ/FUNC] [ERP - CONFIG/POS/DEXIE] (`PB-063` / ex `TASK-640`):** Cablear `security.session_inactivity_timeout_minutes`, `pos.allow_scheduled_pickup`, `pos.delivery_fee_enabled` y `pos.delivery_fee_default`; exponer selector UI + `PATCH` de `InventoryStrategy`; actualizar caché offline Dexie (`LocalCatalogRepository` / `appDb`) sobre el nuevo modelo de Combos y Menús.
 
 ---
 
-## 📦 Post-MVP / Baja Prioridad (`P3`)
+## 🌊 Ola 3 — Inventario Desacoplado y Carga Masiva en Lote
 
-- [ ] **TASK-636 [ESTUDIO/FUNC] [ERP - INVENTARIO/KARDEX] (`OBS-023` / `PB-021`):** Estudio Estándar de Inventario Gastronómico (Insumos Pre-elaborados, Ajustes por Costo Total de Lote y Kardex Completo).
-  - *Prioridad:* `P3 - Baja` *(fuera de MVP v1)*
-  - *Origen:* [`OBS-023`](./observaciones_y_hallazgos.md)
-  - *Objetivo:* Diseñar e implementar un modelo estándar y retrocompatible de inventario para pequeños productores/restaurantes (separando insumos crudos vs pre-elaborados, trazabilidad de compras y flujo formal completo de Kardex).
+- [ ] **TASK-712 [ARQ/FUNC] [ERP - INVENTARIO/KARDEX] [CO-DISEÑO] (`PB-071` / ex `TASK-636`):** Rediseñar y desacoplar completamente `modules.inventory` del POS de restaurante (agnóstico al rubro, insumos crudos vs pre-elaborados, Kardex formal) y construir el puente/sincronización opcional `Insumos ↔ Stock` sin doble carga manual.
+- [ ] **TASK-713 [FUNC] [ERP - INVENTARIO/COMPRAS] (`PB-070`):** Implementar carga múltiple/en lote de stock desde facturas o notas de compra (asociando códigos existentes, cantidades y costos totales/unitarios) con actualización de costo unitario base y bitácora inmutable de cargas.
+
+---
+
+## 🌊 Ola 4 — Motor de Precios Condicionales, Descuentos Granulares y Precio Libre
+
+- [ ] **TASK-714 [ARQ/FUNC] [ERP - POS/CATÁLOGO] [CO-DISEÑO] (`PB-073`):** Implementar motor de reglas de precios condicionales por combinación específica de productos (cantidad, monto acumulado, horario, rango de fechas, activación auto/manual) y descuentos granulares (fijos / %) por ítem individual y sobre el total en la nota de venta (`orders`/`order_items`/Dexie).
+- [ ] **TASK-715 [FUNC/RBAC] [ERP - POS] (`PB-074`):** Habilitar reasignación libre de precios y descuentos manuales por cajero autorizado (vía RBAC y/o configuración empresa/sucursal), mostrando el precio base/costo de almacén cuando el ítem esté vinculado a inventario para evaluar margen en venta.
+
+---
+
+## 🌊 Ola 5 — Motor de Plantillas de Reportes en Texto y Finanzas
+
+- [ ] **TASK-716 [ARQ/BUG] [ERP - REPORTING/POS/FINANCE] [CO-DISEÑO] (`PB-075`):** Corregir impresión forzada en hoja carta $\rightarrow$ formato rollo térmico; implementar motor declarativo de plantillas de reportes en texto (**sin captura de pantalla DOM**) con diseños seleccionables (incluyendo ticket minimalista) y reimpresión unificada desde Finanzas con plantilla por defecto o selector de formato.
+- [ ] **TASK-717 [UI/UX] [ERP - FINANZAS] (`PB-080`):** Extraer componente analítico reutilizable de ventas del día/turno para que *"Resumen"* muestre una síntesis real en modal responsivo y *"Ver detalle"* abra la vista completa navegable en `/finance` con retorno fluido.
