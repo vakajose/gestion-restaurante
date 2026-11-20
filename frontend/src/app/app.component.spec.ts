@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Title } from '@angular/platform-browser';
 import { AppComponent } from './app.component';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
@@ -66,10 +67,30 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it('should have the title Gestión Restaurante', () => {
+  it('should default title and brandInitial to Tecton and update dynamically from /api/v1/public/platform/branding', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
-    expect(app.title).toBe('Gestión Restaurante');
+    const authService = TestBed.inject(AuthService);
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const titleService = TestBed.inject(Title);
+
+    authService.currentUser.set(mockUser);
+    expect(app.title()).toBe('Tecton');
+    expect(app.brandInitial()).toBe('T');
+
+    fixture.detectChanges();
+
+    const brandingElBefore = fixture.nativeElement.querySelector('[data-testid="platform-brand-name"]') as HTMLElement;
+    expect(brandingElBefore.textContent?.trim()).toBe('Tecton');
+
+    const req = httpTesting.expectOne('/api/v1/public/platform/branding');
+    req.flush({ brandName: 'MiMarca POS' });
+    fixture.detectChanges();
+
+    expect(app.title()).toBe('MiMarca POS');
+    expect(app.brandInitial()).toBe('M');
+    expect(titleService.getTitle()).toBe('MiMarca POS');
+    expect(brandingElBefore.textContent?.trim()).toBe('MiMarca POS');
   });
 
   it('should render theme toggle button and toggle theme on click when authenticated', () => {

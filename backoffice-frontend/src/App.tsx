@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/AppLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthProvider';
+import { BrandingProvider } from './context/BrandingProvider';
 import { ThemeProvider } from './context/ThemeProvider';
 import { AdminsPage } from './pages/AdminsPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -42,11 +43,13 @@ export function AppRoutes() {
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </BrowserRouter>
+      <BrandingProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </BrowserRouter>
+      </BrandingProvider>
     </ThemeProvider>
   );
 }

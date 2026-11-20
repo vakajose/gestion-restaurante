@@ -149,6 +149,10 @@ jobs:
             set -euo pipefail
             cd /opt/gestion-restaurante
             echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
+            docker rm -f restaurant-prod-caddy restaurant-prod-dozzle >/dev/null 2>&1 || true
+            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
             IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.prod.yml --env-file .env pull
             IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.prod.yml --env-file .env up -d --remove-orphans
+            docker compose -f docker/docker-compose.infra.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile
           EOF

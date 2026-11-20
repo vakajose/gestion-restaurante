@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CompanyService } from '../../core/services/company.service';
@@ -6,17 +6,20 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { TenantDto, BranchDto } from '../../core/models/company.models';
 import { ThemeService } from '../../core/services/theme.service';
 import { RouterLink } from '@angular/router';
+import { TenantBindingService } from '../auth/tenant-binding.service';
+import { TenantAccessCardComponent } from '../auth/tenant-access-card/tenant-access-card.component';
 
 @Component({
   selector: 'app-company',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TenantAccessCardComponent],
   templateUrl: './company.component.html',
 })
 export class CompanyComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly companyService = inject(CompanyService);
   private readonly branchContextService = inject(BranchContextService);
+  private readonly tenantBindingService = inject(TenantBindingService);
   readonly themeService = inject(ThemeService);
 
   readonly activeTab = signal<'company' | 'branches'>('company');
@@ -26,6 +29,9 @@ export class CompanyComponent implements OnInit {
 
   readonly company = signal<TenantDto | null>(null);
   readonly branches = signal<BranchDto[]>([]);
+  readonly companyLogoUrl = computed(
+    () => (this.company() as (TenantDto & { logoUrl?: string | null }) | null)?.logoUrl ?? null
+  );
 
   // Modal sucursal
   readonly isBranchModalOpen = signal<boolean>(false);
@@ -90,6 +96,7 @@ export class CompanyComponent implements OnInit {
     this.message.set(null);
 
     const val = this.companyForm.getRawValue();
+    const previousSlug = this.company()?.slug;
     this.companyService
       .updateCompany({
         legalName: val.legalName ?? '',
@@ -99,6 +106,14 @@ export class CompanyComponent implements OnInit {
       .subscribe({
         next: (updated) => {
           this.company.set(updated);
+          const bound = this.tenantBindingService.getBoundTenant();
+          if (bound && (bound.slug === previousSlug || bound.slug === updated.slug)) {
+            this.tenantBindingService.saveBoundTenant({
+              slug: updated.slug,
+              commercialName: updated.legalName,
+              logoUrl: (updated as TenantDto & { logoUrl?: string | null }).logoUrl ?? bound.logoUrl ?? null,
+            });
+          }
           this.isSaving.set(false);
           this.message.set({ type: 'success', text: 'Datos de la empresa actualizados exitosamente.' });
         },

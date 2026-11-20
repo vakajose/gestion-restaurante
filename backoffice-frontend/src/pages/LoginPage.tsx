@@ -3,10 +3,12 @@ import { Lock, ShieldCheck } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertBanner } from '../components/AlertBanner';
 import { useAuth } from '../context/authContext';
+import { useBranding } from '../context/brandingContext';
 import { ApiError } from '../services/httpClient';
 
 export function LoginPage() {
   const { isAuthenticated, admin, login } = useAuth();
+  const { brandName } = useBranding();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -51,12 +53,14 @@ export function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-md card p-8 space-y-6">
         <div className="flex flex-col items-center text-center">
-          <div className="h-12 w-12 rounded-2xl bg-primary-light text-primary flex items-center justify-center mb-3">
+          <div className="h-12 w-12 rounded-2xl bg-primary-light text-primary dark:bg-indigo-950/70 dark:text-indigo-300 flex items-center justify-center mb-3">
             <ShieldCheck className="h-7 w-7" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">Control Plane Backoffice</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Consola Supra-Tenant aislada del ERP operativo
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100" data-testid="bo-login-brand">
+            {brandName} — Backoffice
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Control Plane Supra-Tenant aislado del ERP operativo
           </p>
         </div>
 

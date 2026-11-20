@@ -1,0 +1,17 @@
+{
+  "name": "Tecton POS - Gestión de Restaurante",
+  "short_name": "Tecton POS",
+  "description": "Punto de venta y gestión operativa para restaurantes",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#5d87ff",
+  "icons": [
+    {
+      "src": "favicon.ico",
+      "sizes": "48x48 32x32 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

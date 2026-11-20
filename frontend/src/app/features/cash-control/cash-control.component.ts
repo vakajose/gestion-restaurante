@@ -547,7 +547,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
         cashShiftId: this.activeShift()?.id,
         requestType: 'ORDER_CANCELLATION',
         referenceId: order.id,
-        amount: this.cancelRefundMethod() === 'CASH' ? order.totalAmount : undefined,
+        amount: order.totalAmount,
         justification: `Cancelación comanda #${order.ticketNumber} (${this.cancelReason()}). ${this.cancelNotes() || ''}`.trim(),
       })
       .subscribe({

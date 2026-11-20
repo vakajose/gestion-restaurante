@@ -125,6 +125,14 @@ export class PosComponent implements OnInit {
     return this.authService.hasPrivilege(['finance:shifts', 'finance:shifts_supervisor']);
   });
 
+  // Visibilidad del menú contextual [•••] (TASK-702 / PB-081)
+  readonly hasContextMenuOptions = computed(
+    () =>
+      (!this.financeService.hasOpenShift() && this.canOpenShift()) ||
+      !!this.shiftMenu() ||
+      this.posService.pendingCount() > 0
+  );
+
   // Nombre del cajero en sesión activa para visualización en ticket
   readonly cashierName = computed(() => {
     const user = this.authService.currentUser();

@@ -239,14 +239,14 @@ export function TenantsPage() {
                         )}
                       </div>
                       {t.overQuota && (
-                        <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger">
+                        <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger dark:text-rose-400">
                           <AlertTriangle className="h-3.5 w-3.5" />
                           Excedido: {t.overQuotaResources.join(', ')}
                         </div>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right font-semibold">
-                      <span className={t.pendingBalance > 0 ? 'text-warning' : 'text-slate-600'}>
+                      <span className={t.pendingBalance > 0 ? 'text-warning dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'}>
                         {formatCurrency(t.pendingBalance)}
                       </span>
                     </td>

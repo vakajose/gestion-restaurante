@@ -75,12 +75,16 @@ const STYLE_MAP: Record<string, { label: string; classes: string }> = {
     label: 'Especial / Privado',
     classes: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
+  INFO: {
+    label: 'INFO',
+    classes: 'bg-info-light text-info border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800',
+  },
 };
 
 export function StatusBadge({ value, customLabel }: { value: string; customLabel?: string }) {
   const entry = STYLE_MAP[value] ?? {
     label: value,
-    classes: 'bg-slate-100 text-slate-700 border-slate-200',
+    classes: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
   };
 
   return (

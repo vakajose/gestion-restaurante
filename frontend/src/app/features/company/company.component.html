@@ -73,82 +73,94 @@
 
   <!-- PESTAÑA 1: DATOS DE EMPRESA -->
   @if (activeTab() === 'company') {
-    <div class="card bg-white dark:bg-darkcard p-6 rounded-md shadow-md dark:shadow-dark-md border border-border dark:border-darkborder max-w-3xl">
-      <div class="border-b border-border dark:border-darkborder pb-4 mb-6">
-        <h2 class="text-lg font-bold text-link dark:text-white">Perfil Legal e Identidad de Empresa</h2>
-        <p class="text-xs text-bodytext dark:text-darklink">Configura el nombre legal, número fiscal y slug para login multi-tenant.</p>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-7 card bg-white dark:bg-darkcard p-6 rounded-md shadow-md dark:shadow-dark-md border border-border dark:border-darkborder">
+        <div class="border-b border-border dark:border-darkborder pb-4 mb-6">
+          <h2 class="text-lg font-bold text-link dark:text-white">Perfil Legal e Identidad de Empresa</h2>
+          <p class="text-xs text-bodytext dark:text-darklink">Configura el nombre legal, número fiscal y slug para login multi-tenant.</p>
+        </div>
+
+        <form [formGroup]="companyForm" (ngSubmit)="saveCompany()" class="space-y-4">
+          <div>
+            <label for="company-legalName" class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5">
+              Razón Social / Nombre Comercial *
+            </label>
+            <input
+              id="company-legalName"
+              type="text"
+              formControlName="legalName"
+              placeholder="ej. Restaurante Don Pollo S.R.L."
+              class="form-control"
+              [class.border-error]="companyForm.controls.legalName.touched && companyForm.controls.legalName.invalid"
+            />
+            @if (companyForm.controls.legalName.touched && companyForm.controls.legalName.invalid) {
+              <p class="text-xs text-error mt-1">La razón social es obligatoria (máx 150 caracteres).</p>
+            }
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="company-nit" class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5">
+                NIT / Identificación Fiscal *
+              </label>
+              <input
+                id="company-nit"
+                type="text"
+                formControlName="nitOrTaxId"
+                placeholder="ej. 12345678"
+                class="form-control"
+                [class.border-error]="companyForm.controls.nitOrTaxId.touched && companyForm.controls.nitOrTaxId.invalid"
+              />
+              @if (companyForm.controls.nitOrTaxId.touched && companyForm.controls.nitOrTaxId.invalid) {
+                <p class="text-xs text-error mt-1">El NIT o identificación fiscal es requerido.</p>
+              }
+            </div>
+
+            <div>
+              <label for="company-slug" class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5">
+                Identificador Slug (Login) *
+              </label>
+              <input
+                id="company-slug"
+                type="text"
+                formControlName="slug"
+                placeholder="ej. don-pollo"
+                class="form-control"
+                [class.border-error]="companyForm.controls.slug.touched && companyForm.controls.slug.invalid"
+              />
+              <p class="text-[11px] text-bodytext dark:text-darklink mt-1">Utilizado para login calificado: /login con este identificador.</p>
+              @if (companyForm.controls.slug.touched && companyForm.controls.slug.invalid) {
+                <p class="text-xs text-error mt-1">El slug es requerido y debe ser único.</p>
+              }
+            </div>
+          </div>
+
+          <div class="pt-4 flex justify-end">
+            <button
+              type="submit"
+              [disabled]="isSaving() || companyForm.invalid"
+              class="btn btn-primary px-6 py-2.5 rounded-md font-medium text-sm flex items-center gap-2"
+            >
+              @if (isSaving()) {
+                <span class="animate-spin text-sm">⏳</span>
+                <span>Guardando...</span>
+              } @else {
+                <span>Guardar Configuración</span>
+              }
+            </button>
+          </div>
+        </form>
       </div>
 
-      <form [formGroup]="companyForm" (ngSubmit)="saveCompany()" class="space-y-4">
-        <div>
-          <label for="company-legalName" class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5">
-            Razón Social / Nombre Comercial *
-          </label>
-          <input
-            id="company-legalName"
-            type="text"
-            formControlName="legalName"
-            placeholder="ej. Restaurante Don Pollo S.R.L."
-            class="form-control"
-            [class.border-error]="companyForm.controls.legalName.touched && companyForm.controls.legalName.invalid"
-          />
-          @if (companyForm.controls.legalName.touched && companyForm.controls.legalName.invalid) {
-            <p class="text-xs text-error mt-1">La razón social es obligatoria (máx 150 caracteres).</p>
-          }
+      @if (company(); as comp) {
+        <div class="lg:col-span-5">
+          <app-tenant-access-card
+            [slug]="comp.slug"
+            [commercialName]="comp.legalName"
+            [logoUrl]="companyLogoUrl()"
+          ></app-tenant-access-card>
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="company-nit" class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5">
-              NIT / Identificación Fiscal *
-            </label>
-            <input
-              id="company-nit"
-              type="text"
-              formControlName="nitOrTaxId"
-              placeholder="ej. 12345678"
-              class="form-control"
-              [class.border-error]="companyForm.controls.nitOrTaxId.touched && companyForm.controls.nitOrTaxId.invalid"
-            />
-            @if (companyForm.controls.nitOrTaxId.touched && companyForm.controls.nitOrTaxId.invalid) {
-              <p class="text-xs text-error mt-1">El NIT o identificación fiscal es requerido.</p>
-            }
-          </div>
-
-          <div>
-            <label for="company-slug" class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5">
-              Identificador Slug (Login) *
-            </label>
-            <input
-              id="company-slug"
-              type="text"
-              formControlName="slug"
-              placeholder="ej. don-pollo"
-              class="form-control"
-              [class.border-error]="companyForm.controls.slug.touched && companyForm.controls.slug.invalid"
-            />
-            <p class="text-[11px] text-bodytext dark:text-darklink mt-1">Utilizado para login calificado: /login con este identificador.</p>
-            @if (companyForm.controls.slug.touched && companyForm.controls.slug.invalid) {
-              <p class="text-xs text-error mt-1">El slug es requerido y debe ser único.</p>
-            }
-          </div>
-        </div>
-
-        <div class="pt-4 flex justify-end">
-          <button
-            type="submit"
-            [disabled]="isSaving() || companyForm.invalid"
-            class="btn btn-primary px-6 py-2.5 rounded-md font-medium text-sm flex items-center gap-2"
-          >
-            @if (isSaving()) {
-              <span class="animate-spin text-sm">⏳</span>
-              <span>Guardando...</span>
-            } @else {
-              <span>Guardar Configuración</span>
-            }
-          </button>
-        </div>
-      </form>
+      }
     </div>
   }
 

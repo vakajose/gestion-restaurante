@@ -992,7 +992,54 @@ describe('PosComponent', () => {
       expect(syncBtn).toBeTruthy();
     });
 
+    it('debe ocultar el botón de menú contextual [•••] cuando no existen opciones disponibles (TASK-702 / PB-081)', () => {
+      mockFinanceService.hasOpenShift.set(true);
+      component.shiftMenu.set(null);
+      mockPosService.pendingCount.set(0);
+      fixture.detectChanges();
+
+      expect(component.hasContextMenuOptions()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeFalsy();
+
+      // También debe permanecer oculto si la caja está cerrada pero el usuario no puede abrir turno
+      mockFinanceService.hasOpenShift.set(false);
+      mockAuthService.hasPrivilege.mockReturnValue(false);
+      mockAuthService.currentUser.mockReturnValue({
+        id: 'usr-regular',
+        username: 'mesero1',
+        role: 'WAITER',
+        permissions: [],
+      });
+      fixture.detectChanges();
+
+      expect(component.hasContextMenuOptions()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeFalsy();
+    });
+
+    it('debe mostrar el botón de menú contextual [•••] cuando exista al menos una opción real (TASK-702 / PB-081)', () => {
+      mockPosService.pendingCount.set(1);
+      fixture.detectChanges();
+
+      expect(component.hasContextMenuOptions()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeTruthy();
+
+      mockPosService.pendingCount.set(0);
+      component.shiftMenu.set({
+        id: 'assign-1',
+        cashShiftId: 'shift-open-uuid-1',
+        menuId: 'tpl-1',
+        menuName: 'Menú Ejecutivo',
+        items: [],
+      });
+      fixture.detectChanges();
+
+      expect(component.hasContextMenuOptions()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeTruthy();
+    });
+
     it('debe alternar la apertura y cierre del menú contextual táctil en cabecera', () => {
+      mockPosService.pendingCount.set(1);
+      fixture.detectChanges();
       expect(component.isMobileMenuOpen()).toBe(false);
 
       const menuBtn = fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]');

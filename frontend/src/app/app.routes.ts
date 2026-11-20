@@ -14,6 +14,17 @@ export const routes: Routes = [
     canActivate: [guestGuard],
   },
   {
+    path: 'login',
+    loadComponent: () =>
+      import('./features/auth/login/login.component').then((m) => m.LoginComponent),
+    canActivate: [guestGuard],
+  },
+  {
+    path: 't/:slug',
+    loadComponent: () =>
+      import('./features/auth/tenant-link/tenant-link.component').then((m) => m.TenantLinkComponent),
+  },
+  {
     path: 'onboarding',
     loadComponent: () =>
       import('./features/onboarding/onboarding.component').then((m) => m.OnboardingComponent),

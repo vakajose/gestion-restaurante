@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { OnboardingComponent } from './onboarding.component';
@@ -9,6 +11,7 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { OnboardingTourService } from '../../core/services/onboarding-tour.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { OnboardingResultDto } from '../../core/models/company.models';
+import { BOUND_TENANT_STORAGE_KEY } from '../auth/tenant-binding.service';
 
 describe('OnboardingComponent', () => {
   let component: OnboardingComponent;
@@ -65,6 +68,8 @@ describe('OnboardingComponent', () => {
       imports: [OnboardingComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         ThemeService,
         OnboardingTourService,
         { provide: OnboardingService, useValue: onboardingServiceSpy },
@@ -204,6 +209,30 @@ describe('OnboardingComponent', () => {
 
     expect(authServiceSpy.establishSessionFromOnboarding).toHaveBeenCalledWith(mockOnboardingResult);
     expect(branchContextSpy.loadBranches).toHaveBeenCalledWith('branch-new-1');
+
+    // Verificar vinculación automática en localStorage y tarjeta de acceso directo con QR (TASK-707 / PB-082)
+    const boundRaw = localStorage.getItem(BOUND_TENANT_STORAGE_KEY);
+    expect(boundRaw).toBeTruthy();
+    expect(JSON.parse(boundRaw!)).toEqual({
+      slug: 'bella-napoli',
+      commercialName: 'Pizzería Bella Napoli',
+      logoUrl: null,
+    });
+
+    fixture.detectChanges();
+    const completionCard = fixture.nativeElement.querySelector('[data-testid="onboarding-completion-card"]');
+    const directUrlEl = fixture.nativeElement.querySelector('[data-testid="direct-access-url"]');
+    const qrSvg = fixture.nativeElement.querySelector('[data-testid="tenant-qr-svg"]');
+    const backupSlugEl = fixture.nativeElement.querySelector('[data-testid="backup-slug-value"]');
+    const guideEl = fixture.nativeElement.querySelector('[data-testid="install-bookmark-guide"]');
+    expect(completionCard).toBeTruthy();
+    expect(directUrlEl?.textContent).toContain('/t/bella-napoli');
+    expect(qrSvg).toBeTruthy();
+    expect(backupSlugEl?.textContent).toContain('bella-napoli');
+    expect(guideEl?.textContent).toContain('Marcador');
+
+    const continueBtn = fixture.nativeElement.querySelector('[data-testid="onboarding-continue-pos-btn"]') as HTMLButtonElement;
+    continueBtn.click();
     expect(tourSpy).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/pos']);
   });

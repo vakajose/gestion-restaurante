@@ -387,6 +387,10 @@ export interface PlatformSettingDto {
   updatedBy: string | null;
 }
 
+export interface PlatformBrandingDto {
+  brandName: string;
+}
+
 export interface StorageConnectionTestResult {
   provider: 'LOCAL' | 'S3';
   reachable: boolean;

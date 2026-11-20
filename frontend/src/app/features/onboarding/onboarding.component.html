@@ -22,6 +22,45 @@
   </div>
 
   <!-- Contenedor Principal del Wizard (TailwindAdmin Card) -->
+  @if (completedOnboarding(); as completed) {
+    <div data-testid="onboarding-completion-card" class="max-w-2xl w-full space-y-4">
+      <div class="card bg-white dark:bg-darkcard shadow-md dark:shadow-dark-md rounded-md p-6 border border-success/40 text-center space-y-2">
+        <div class="w-12 h-12 rounded-full bg-lightsuccess text-success flex items-center justify-center text-2xl mx-auto">
+          🎉
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold text-link dark:text-white tracking-tight">
+          ¡{{ completedCommercialName() }} está listo para vender!
+        </h1>
+        <p class="text-xs sm:text-sm text-bodytext dark:text-darklink">
+          Este dispositivo ya quedó vinculado automáticamente. Guarda o comparte el acceso directo con tu equipo para entrar sin recordar códigos.
+        </p>
+      </div>
+
+      <app-tenant-access-card
+        [slug]="completed.slug"
+        [commercialName]="completedCommercialName()"
+        [logoUrl]="completedLogoUrl()"
+      >
+        <div class="pt-3 border-t border-border dark:border-darkborder flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <a
+            routerLink="/company"
+            data-testid="onboarding-go-company-link"
+            class="px-4 py-2.5 rounded-md border border-border dark:border-darkborder text-xs sm:text-sm font-semibold text-link dark:text-white hover:bg-lightgray dark:hover:bg-dark text-center transition-colors"
+          >
+            Configurar Empresa
+          </a>
+          <button
+            type="button"
+            data-testid="onboarding-continue-pos-btn"
+            (click)="continueToPos()"
+            class="btn px-6 py-2.5 text-xs sm:text-sm font-semibold shadow-sm"
+          >
+            Empezar a Vender en el POS →
+          </button>
+        </div>
+      </app-tenant-access-card>
+    </div>
+  } @else {
   <div class="card max-w-3xl w-full bg-white dark:bg-darkcard shadow-md dark:shadow-dark-md rounded-md p-6 sm:p-10 border border-border dark:border-darkborder">
     <!-- Cabecera del Asistente -->
     <div class="text-center mb-6">
@@ -631,6 +670,7 @@
       </div>
     }
   </div>
+  }
 
   <!-- ========================================================================= -->
   <!-- MODAL DE RESUMEN PREVIO DE CONFIRMACIÓN                                   -->

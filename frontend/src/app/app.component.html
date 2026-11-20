@@ -25,13 +25,14 @@
       >
         <div class="flex items-center space-x-3 min-w-0">
           <div class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-white font-bold text-lg shadow-xs shrink-0">
-            R
+            {{ brandInitial() }}
           </div>
           <span
+            data-testid="platform-brand-name"
             class="font-bold text-sidebar-heading text-base tracking-wide truncate"
             [class.lg:hidden]="isMiniRailActive()"
           >
-            {{ title }}
+            {{ title() }}
           </span>
         </div>
         <!-- Botón de cierre visible en pantallas móviles (< 1024px) -->

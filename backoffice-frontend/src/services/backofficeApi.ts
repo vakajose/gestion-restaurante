@@ -20,6 +20,7 @@ import type {
   PlanCategory,
   PlatformAdminDto,
   PlatformAuthResponse,
+  PlatformBrandingDto,
   PlatformPasswordPolicyDto,
   PlatformPrincipal,
   PlatformSettingDto,
@@ -39,6 +40,14 @@ import type {
   UpdatePlanRequest,
   UpdateQuotasRequest,
 } from '../types/api';
+
+export const brandingApi = {
+  getBranding(): Promise<PlatformBrandingDto> {
+    return apiRequest<PlatformBrandingDto>('/api/v1/public/platform/branding', {
+      skipAuth: true,
+    });
+  },
+};
 
 export const authApi = {
   login(login: string, password: string): Promise<PlatformAuthResponse> {

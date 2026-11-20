@@ -94,14 +94,16 @@ export function TenantLedgerTab({
       <form onSubmit={handleRecordPayment} className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Banknote className="h-5 w-5 text-success" />
+            <Banknote className="h-5 w-5 text-success dark:text-emerald-400" />
             <h2 className="text-base font-bold text-slate-800">Registrar Pago / Abono FIFO</h2>
           </div>
           <span className="text-sm font-bold text-slate-700">
             Saldo Pendiente Total:{' '}
             <span
               className={
-                (chargesSummary?.totalPendingBalance ?? 0) > 0 ? 'text-warning' : 'text-success'
+                (chargesSummary?.totalPendingBalance ?? 0) > 0
+                  ? 'text-warning dark:text-amber-300'
+                  : 'text-success dark:text-emerald-400'
               }
             >
               {formatCurrency(chargesSummary?.totalPendingBalance ?? 0, chargesSummary?.currency)}
@@ -229,7 +231,7 @@ export function TenantLedgerTab({
                   <td className="py-2.5 px-4 text-right font-semibold">
                     {formatCurrency(c.amountDue, c.currency)}
                   </td>
-                  <td className="py-2.5 px-4 text-right text-success">
+                  <td className="py-2.5 px-4 text-right text-success dark:text-emerald-400">
                     {formatCurrency(c.paidAmount, c.currency)}
                   </td>
                   <td className="py-2.5 px-4 text-right font-bold text-slate-800">
@@ -281,7 +283,7 @@ export function TenantLedgerTab({
                   <td className="py-2.5 px-4 font-semibold text-slate-800">{p.paymentMethod}</td>
                   <td className="py-2.5 px-4 font-mono text-slate-500">{p.referenceCode ?? '—'}</td>
                   <td className="py-2.5 px-4 text-slate-500">{p.notes ?? '—'}</td>
-                  <td className="py-2.5 pl-4 text-right font-bold text-success">
+                  <td className="py-2.5 pl-4 text-right font-bold text-success dark:text-emerald-400">
                     {formatCurrency(p.amount, p.currency)}
                   </td>
                 </tr>

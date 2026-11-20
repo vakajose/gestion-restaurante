@@ -1,8 +1,11 @@
 # ==============================================================================
-# VM 1 Producción 24/7 — OCI Sovereign Stack (ADR-0026)
+# VM 1 Servicios de Aplicación Producción 24/7 — OCI Sovereign Stack (ADR-0026 / PB-068)
 # Conecta por VCN Privada hacia VM 2 PostgreSQL (sin BD local en VM 1)
+# Prerrequisito: Infra compartida levantada (docker-compose.infra.yml + red externa restaurant_edge)
 # Uso: docker compose -f docker/docker-compose.prod.yml --env-file .env up -d
 # ==============================================================================
+
+name: restaurant-prod
 
 x-logging: &default-logging
   driver: "json-file"
@@ -81,60 +84,11 @@ services:
     networks:
       - restaurant_edge
 
-  dozzle:
-    image: amir20/dozzle:v8.12.7
-    container_name: restaurant-prod-dozzle
-    restart: unless-stopped
-    environment:
-      DOZZLE_NO_ANALYTICS: "true"
-      DOZZLE_ENABLE_ACTIONS: "false"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    logging: *default-logging
-    networks:
-      - restaurant_edge
-
-  caddy:
-    image: caddy:2.9-alpine
-    container_name: restaurant-prod-caddy
-    restart: unless-stopped
-    depends_on:
-      backend:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL}
-      API_DOMAIN: ${API_DOMAIN}
-      APP_DOMAIN: ${APP_DOMAIN}
-      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
-      LOGS_DOMAIN: ${LOGS_DOMAIN}
-      DOZZLE_ADMIN_USER: ${DOZZLE_ADMIN_USER}
-      DOZZLE_ADMIN_PASSWORD_HASH: ${DOZZLE_ADMIN_PASSWORD_HASH}
-      STAGING_API_DOMAIN: ${STAGING_API_DOMAIN:-staging-api.invalid}
-      STAGING_APP_DOMAIN: ${STAGING_APP_DOMAIN:-staging-app.invalid}
-      STAGING_ADMIN_DOMAIN: ${STAGING_ADMIN_DOMAIN:-staging-admin.invalid}
-      STAGING_BASIC_AUTH_USER: ${STAGING_BASIC_AUTH_USER:-qa}
-      STAGING_BASIC_AUTH_HASH: ${STAGING_BASIC_AUTH_HASH:-}
-    # Principio de mínimo privilegio (ADR-0026): Caddy NO monta /var/run/docker.sock
-    volumes:
-      - ./caddy/Caddyfile.cloud:/etc/caddy/Caddyfile:ro
-      - ./caddy/conf.d:/etc/caddy/conf.d:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    logging: *default-logging
-    networks:
-      - restaurant_edge
-
 volumes:
   prod_backend_logs:
   prod_backend_uploads:
-  caddy_data:
-  caddy_config:
 
 networks:
   restaurant_edge:
     name: restaurant_edge
-    driver: bridge
+    external: true

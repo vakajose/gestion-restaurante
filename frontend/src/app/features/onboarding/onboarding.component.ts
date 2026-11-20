@@ -21,8 +21,11 @@ import {
   BusinessTemplate,
   CheckAvailabilityResultDto,
   OnboardingRequest,
+  OnboardingResultDto,
 } from '../../core/models/company.models';
 import { ProblemDetail } from '../../core/models/auth.models';
+import { TenantBindingService } from '../auth/tenant-binding.service';
+import { TenantAccessCardComponent } from '../auth/tenant-access-card/tenant-access-card.component';
 
 export interface BolivianCityPreset {
   name: string;
@@ -52,7 +55,7 @@ function passwordsMatchValidator(): ValidatorFn {
 @Component({
   selector: 'app-onboarding',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TenantAccessCardComponent],
   templateUrl: './onboarding.component.html',
 })
 export class OnboardingComponent implements OnInit {
@@ -61,6 +64,7 @@ export class OnboardingComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly branchContextService = inject(BranchContextService);
   private readonly tourService = inject(OnboardingTourService);
+  private readonly tenantBindingService = inject(TenantBindingService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly themeService = inject(ThemeService);
@@ -79,6 +83,9 @@ export class OnboardingComponent implements OnInit {
   readonly isSummaryModalOpen = signal<boolean>(false);
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly completedOnboarding = signal<OnboardingResultDto | null>(null);
+  readonly completedCommercialName = signal<string>('');
+  readonly completedLogoUrl = signal<string | null>(null);
 
   readonly bolivianCities: BolivianCityPreset[] = [
     { name: 'La Paz', latitude: -16.5, longitude: -68.15 },
@@ -384,20 +391,26 @@ export class OnboardingComponent implements OnInit {
 
     this.onboardingService.registerOnboarding(payload).subscribe({
       next: (result) => {
+        const commercialName = payload.company.legalName;
+        const logoUrl = payload.company.logoUrl ?? null;
+        this.tenantBindingService.saveBoundTenant({
+          slug: result.slug,
+          commercialName,
+          logoUrl,
+        });
         this.authService.establishSessionFromOnboarding(result);
+
+        const finalize = (): void => {
+          this.isSubmitting.set(false);
+          this.isSummaryModalOpen.set(false);
+          this.completedCommercialName.set(commercialName);
+          this.completedLogoUrl.set(logoUrl);
+          this.completedOnboarding.set(result);
+        };
+
         this.branchContextService.loadBranches(result.branchId).subscribe({
-          next: () => {
-            this.isSubmitting.set(false);
-            this.isSummaryModalOpen.set(false);
-            this.tourService.startTour();
-            this.router.navigate(['/pos']);
-          },
-          error: () => {
-            this.isSubmitting.set(false);
-            this.isSummaryModalOpen.set(false);
-            this.tourService.startTour();
-            this.router.navigate(['/pos']);
-          },
+          next: finalize,
+          error: finalize,
         });
       },
       error: (err: unknown) => {
@@ -419,6 +432,11 @@ export class OnboardingComponent implements OnInit {
         }
       },
     });
+  }
+
+  continueToPos(): void {
+    this.tourService.startTour();
+    this.router.navigate(['/pos']);
   }
 
   toggleTheme(): void {

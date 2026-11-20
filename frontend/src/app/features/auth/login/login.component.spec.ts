@@ -1,12 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LoginComponent } from './login.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { LoginResponse, UserDto } from '../../../core/models/auth.models';
+import { BOUND_TENANT_STORAGE_KEY } from '../tenant-binding.service';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -14,6 +17,8 @@ describe('LoginComponent', () => {
   let authServiceSpy: { login: ReturnType<typeof vi.fn> };
   let branchContextServiceSpy: { loadBranches: ReturnType<typeof vi.fn> };
   let router: Router;
+  let httpMock: HttpTestingController;
+  let queryParamSubject: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   const mockAdminUser: UserDto = {
     id: 'user-uuid-1',
@@ -41,6 +46,7 @@ describe('LoginComponent', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    queryParamSubject = new BehaviorSubject(convertToParamMap({}));
     authServiceSpy = {
       login: vi.fn(),
     };
@@ -52,12 +58,24 @@ describe('LoginComponent', () => {
       imports: [LoginComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         ThemeService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: queryParamSubject.asObservable(),
+            get snapshot() {
+              return { queryParamMap: queryParamSubject.value };
+            },
+          },
+        },
         { provide: AuthService, useValue: authServiceSpy },
         { provide: BranchContextService, useValue: branchContextServiceSpy },
       ],
     }).compileComponents();
 
+    httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LoginComponent);
     component = fixture.componentInstance;
     router = TestBed.inject(Router);
@@ -66,6 +84,7 @@ describe('LoginComponent', () => {
   });
 
   afterEach(() => {
+    httpMock.verify();
     localStorage.clear();
   });
 
@@ -276,5 +295,108 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="demo-shortcuts-section"]')).toBeFalsy();
+  });
+
+  describe('Acceso Transparente sin tenant_slug (TASK-707 / PB-082)', () => {
+    it('debe ocultar tenantIdentifier, mostrar nombre y logo si existe tecton_bound_tenant en localStorage y enviar slug en login', () => {
+      localStorage.setItem(
+        BOUND_TENANT_STORAGE_KEY,
+        JSON.stringify({
+          slug: 'pizzeria-napoli',
+          commercialName: 'Pizzería Napoli',
+          logoUrl: 'https://cdn.example.com/napoli.png',
+        })
+      );
+
+      const boundFixture = TestBed.createComponent(LoginComponent);
+      const boundComponent = boundFixture.componentInstance;
+      boundFixture.detectChanges();
+
+      expect(boundComponent.boundTenant()?.slug).toBe('pizzeria-napoli');
+      expect(boundComponent.loginForm.controls.tenantIdentifier.value).toBe('pizzeria-napoli');
+      expect(boundFixture.nativeElement.querySelector('#tenant-input')).toBeFalsy();
+
+      const banner = boundFixture.nativeElement.querySelector('[data-testid="bound-tenant-banner"]');
+      const nameEl = boundFixture.nativeElement.querySelector('[data-testid="bound-tenant-name"]');
+      const logoEl = boundFixture.nativeElement.querySelector('[data-testid="bound-tenant-logo"]') as HTMLImageElement;
+      expect(banner).toBeTruthy();
+      expect(nameEl?.textContent).toContain('Pizzería Napoli');
+      expect(logoEl?.getAttribute('src')).toBe('https://cdn.example.com/napoli.png');
+
+      // Login solo ingresando usuario y contraseña (retrocompatible con slug en payload)
+      authServiceSpy.login.mockReturnValue(of(mockLoginResponse));
+      boundComponent.loginForm.patchValue({
+        login: 'cajero1',
+        password: 'password123',
+      });
+      boundComponent.onSubmit();
+
+      expect(authServiceSpy.login).toHaveBeenCalledWith('cajero1', 'password123', 'pizzeria-napoli');
+    });
+
+    it('debe limpiar tecton_bound_tenant y volver a mostrar tenantIdentifier manual al hacer clic en "Cambiar de empresa"', () => {
+      localStorage.setItem(
+        BOUND_TENANT_STORAGE_KEY,
+        JSON.stringify({
+          slug: 'pizzeria-napoli',
+          commercialName: 'Pizzería Napoli',
+          logoUrl: null,
+        })
+      );
+
+      const boundFixture = TestBed.createComponent(LoginComponent);
+      const boundComponent = boundFixture.componentInstance;
+      boundFixture.detectChanges();
+
+      expect(boundFixture.nativeElement.querySelector('#tenant-input')).toBeFalsy();
+
+      const changeBtn = boundFixture.nativeElement.querySelector('[data-testid="change-tenant-btn"]') as HTMLButtonElement;
+      expect(changeBtn).toBeTruthy();
+      changeBtn.click();
+      boundFixture.detectChanges();
+
+      expect(localStorage.getItem(BOUND_TENANT_STORAGE_KEY)).toBeNull();
+      expect(boundComponent.boundTenant()).toBeNull();
+      expect(boundComponent.loginForm.controls.tenantIdentifier.value).toBe('');
+      expect(boundFixture.nativeElement.querySelector('#tenant-input')).toBeTruthy();
+      expect(boundFixture.nativeElement.querySelector('[data-testid="demo-shortcuts-section"]')).toBeTruthy();
+
+      // Verificar login manual retrocompatible ingresando NIT/slug manualmente
+      authServiceSpy.login.mockReturnValue(of(mockLoginResponse));
+      boundComponent.loginForm.setValue({
+        tenantIdentifier: '12345678',
+        login: 'admin',
+        password: 'admin123',
+      });
+      boundComponent.onSubmit();
+
+      expect(authServiceSpy.login).toHaveBeenCalledWith('admin', 'admin123', '12345678');
+    });
+
+    it('debe resolver y vincular empresa automáticamente mediante query param ?empresa=<slug>', () => {
+      queryParamSubject.next(convertToParamMap({ empresa: 'bella-italia' }));
+
+      const req = httpMock.expectOne('/api/v1/public/tenants/bella-italia');
+      expect(req.request.method).toBe('GET');
+      req.flush({
+        slug: 'bella-italia',
+        commercialName: 'Bella Italia Pizzería',
+        logoUrl: null,
+        active: true,
+      });
+
+      fixture.detectChanges();
+
+      expect(component.boundTenant()?.slug).toBe('bella-italia');
+      expect(component.loginForm.controls.tenantIdentifier.value).toBe('bella-italia');
+      expect(fixture.nativeElement.querySelector('#tenant-input')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="bound-tenant-name"]')?.textContent).toContain(
+        'Bella Italia Pizzería'
+      );
+
+      const stored = JSON.parse(localStorage.getItem(BOUND_TENANT_STORAGE_KEY) || '{}');
+      expect(stored.slug).toBe('bella-italia');
+      expect(stored.commercialName).toBe('Bella Italia Pizzería');
+    });
   });
 });

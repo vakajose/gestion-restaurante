@@ -192,8 +192,8 @@ export function PlansPage() {
             onClick={() => setCategoryFilter(cat.value)}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
               categoryFilter === cat.value
-                ? 'bg-primary text-white border-primary'
-                : 'bg-surface text-slate-600 border-border hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+                ? 'bg-[#3b66e0] text-white border-[#3b66e0]'
+                : 'bg-surface text-slate-700 border-border hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700'
             }`}
           >
             {cat.label}

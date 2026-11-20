@@ -15,11 +15,13 @@ import {
 } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
+import { useBranding } from '../context/brandingContext';
 import { useTheme } from '../context/themeContext';
 import { StatusBadge } from './StatusBadge';
 
 export function AppLayout() {
   const { admin, isSuperAdmin, logout } = useAuth();
+  const { brandName } = useBranding();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -47,13 +49,15 @@ export function AppLayout() {
         }`}
       >
         <div className="flex items-center justify-between h-16 px-5 border-b border-sidebar-border">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-primary/20 text-primary-light flex items-center justify-center">
-              <ShieldCheck className="h-5 w-5 text-primary" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 shrink-0 rounded-lg bg-primary/20 text-primary-light flex items-center justify-center">
+              <ShieldCheck className="h-5 w-5 text-primary dark:text-indigo-300" />
             </div>
-            <div>
-              <p className="text-sm font-bold text-white leading-tight">Control Plane</p>
-              <p className="text-[11px] text-sidebar-muted">SaaS Backoffice</p>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-white leading-tight truncate" data-testid="bo-brand-name">
+                {brandName}
+              </p>
+              <p className="text-[11px] text-sidebar-muted truncate">Control Plane · Backoffice</p>
             </div>
           </div>
           <button
@@ -77,7 +81,7 @@ export function AppLayout() {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-primary text-white shadow-sm'
+                      ? 'bg-[#3b66e0] text-white shadow-sm'
                       : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white'
                   }`
                 }
@@ -109,12 +113,12 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              className="lg:hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors"
               aria-label="Abrir menú"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hidden sm:inline">
               Administración Supra-Tenant
             </span>
           </div>
@@ -125,21 +129,21 @@ export function AppLayout() {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
               title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white dark:bg-slate-800 dark:border-slate-700 p-1.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
             </button>
             {admin && <StatusBadge value={admin.role} />}
             <NavLink
               to="/profile"
-              className="text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-primary px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-primary dark:hover:text-indigo-300 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Mi Perfil ({admin?.username})
             </NavLink>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white dark:bg-slate-800 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
               Salir

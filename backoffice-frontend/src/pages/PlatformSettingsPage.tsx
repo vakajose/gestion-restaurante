@@ -3,6 +3,7 @@ import { Cloud, HardDrive, PlugZap, Save } from 'lucide-react';
 import { AlertBanner } from '../components/AlertBanner';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/authContext';
+import { useBranding } from '../context/brandingContext';
 import { operationsApi } from '../services/backofficeApi';
 import { ApiError } from '../services/httpClient';
 import type { PlatformSettingDto, StorageConnectionTestResult } from '../types/api';
@@ -10,6 +11,7 @@ import { formatBytes, formatInstantDateTime } from '../utils/formatters';
 
 export function PlatformSettingsPage() {
   const { isSuperAdmin } = useAuth();
+  const { setBrandName, refreshBranding } = useBranding();
   const [settings, setSettings] = useState<PlatformSettingDto[]>([]);
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,10 @@ export function PlatformSettingsPage() {
       const updated = await operationsApi.updateSetting(key, draftValues[key] ?? '');
       setSettings((prev) => prev.map((item) => (item.key === key ? updated : item)));
       setDraftValues((prev) => ({ ...prev, [key]: updated.value }));
+      if (key === 'platform.brand_name') {
+        setBrandName(updated.value);
+        void refreshBranding();
+      }
       setFeedback(`Parámetro "${key}" actualizado e invalidado en caché.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : `No se pudo guardar ${key}.`);
@@ -81,8 +87,8 @@ export function PlatformSettingsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Storage & Configuración de Plataforma</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Control dinámico del motor `core.storage` (Local / OCI Object Storage S3) y prueba activa sin reiniciar.
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Control dinámico de branding, políticas de seguridad y motor `core.storage` (Local / OCI Object Storage S3) sin reiniciar.
           </p>
         </div>
 
@@ -144,6 +150,7 @@ export function PlatformSettingsPage() {
             const isProvider = setting.key === 'storage.active_provider';
             const isMaxSize = setting.key === 'storage.max_file_size_bytes';
             const isMinPass = setting.key === 'security.platform_password_min_length';
+            const isBrandName = setting.key === 'platform.brand_name';
             const isBoolean = setting.valueType === 'BOOLEAN';
 
             return (
@@ -152,10 +159,10 @@ export function PlatformSettingsPage() {
                   <div>
                     <h2 className="font-mono text-sm font-bold text-slate-900">{setting.key}</h2>
                     {setting.description && (
-                      <p className="text-xs text-slate-500 mt-0.5">{setting.description}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{setting.description}</p>
                     )}
                   </div>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     Actualizado: {formatInstantDateTime(setting.updatedAt)}
                   </span>
                 </div>
@@ -192,7 +199,9 @@ export function PlatformSettingsPage() {
                         type={isMinPass ? 'number' : 'text'}
                         min={isMinPass ? 6 : undefined}
                         max={isMinPass ? 64 : undefined}
-                        className="input-field font-mono"
+                        maxLength={isBrandName ? 80 : undefined}
+                        placeholder={isBrandName ? 'Tecton' : undefined}
+                        className={`input-field ${isBrandName ? '' : 'font-mono'}`}
                         value={val}
                         onChange={(e) =>
                           setDraftValues((prev) => ({ ...prev, [setting.key]: e.target.value }))
@@ -200,8 +209,14 @@ export function PlatformSettingsPage() {
                       />
                     )}
 
+                    {isBrandName && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Se aplica en tiempo real en títulos del navegador, sidebar y pantalla de acceso del Backoffice y ERP (fallback: Tecton).
+                      </p>
+                    )}
+
                     {isMinPass && (
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                         <span>Rango permitido: 6 a 64 caracteres</span>
                         {['6', '8', '10', '12'].map((len) => (
                           <button
@@ -210,7 +225,7 @@ export function PlatformSettingsPage() {
                             onClick={() =>
                               setDraftValues((prev) => ({ ...prev, [setting.key]: len }))
                             }
-                            className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 text-slate-700"
+                            className="rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
                           >
                             {len} chars
                           </button>
@@ -219,7 +234,7 @@ export function PlatformSettingsPage() {
                     )}
 
                     {isMaxSize && (
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                         <span>Equivalente actual: {formatBytes(maxFileBytes)}</span>
                         <span>· Rango permitido: 100 KB (102400) a 10 MB (10485760)</span>
                         <div className="flex gap-1.5">
@@ -235,7 +250,7 @@ export function PlatformSettingsPage() {
                               onClick={() =>
                                 setDraftValues((prev) => ({ ...prev, [setting.key]: preset.bytes }))
                               }
-                              className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 text-slate-700"
+                              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
                             >
                               {preset.label}
                             </button>

@@ -7,10 +7,13 @@ import com.restaurant.app.core.security.api.UserSummaryDto;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
 import com.restaurant.app.modules.finance.api.ValidatePinResponse;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,26 +22,77 @@ class ShiftAuthorizationService {
 
     private final ShiftAuthorizationRepository repository;
     private final UserPublicApi userPublicApi;
+    private final JdbcClient jdbcClient;
 
-    ShiftAuthorizationService(ShiftAuthorizationRepository repository, UserPublicApi userPublicApi) {
+    ShiftAuthorizationService(
+        ShiftAuthorizationRepository repository,
+        UserPublicApi userPublicApi,
+        JdbcClient jdbcClient
+    ) {
         this.repository = repository;
         this.userPublicApi = userPublicApi;
+        this.jdbcClient = jdbcClient;
     }
 
     @Transactional
     public ShiftAuthorizationDto createRequest(UUID tenantId, UUID userId, CreateShiftAuthorizationRequest request) {
+        String normalizedType = request.requestType() != null
+            ? request.requestType().trim().toUpperCase(Locale.ROOT)
+            : "";
+        BigDecimal resolvedAmount = resolveAmount(tenantId, normalizedType, request);
+
         ShiftAuthorization auth = new ShiftAuthorization(
             tenantId,
             request.branchId(),
             request.cashShiftId(),
-            request.requestType(),
+            normalizedType,
             request.referenceId(),
             userId,
-            request.amount(),
+            resolvedAmount,
             request.justification()
         );
         ShiftAuthorization saved = repository.save(auth);
         return toDto(saved);
+    }
+
+    private BigDecimal resolveAmount(UUID tenantId, String requestType, CreateShiftAuthorizationRequest request) {
+        if (!"EXPENSE".equals(requestType) && !"ORDER_CANCELLATION".equals(requestType)) {
+            throw new ValidationException("Tipo de solicitud inválido: " + request.requestType());
+        }
+
+        BigDecimal requestedAmount = request.amount();
+        if (requestedAmount != null) {
+            if ("EXPENSE".equals(requestType) && requestedAmount.compareTo(new BigDecimal("0.01")) < 0) {
+                throw new ValidationException("El monto debe ser mayor a 0");
+            }
+            if (requestedAmount.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ValidationException("El monto no puede ser negativo");
+            }
+            return requestedAmount;
+        }
+
+        if ("ORDER_CANCELLATION".equals(requestType)) {
+            if (request.referenceId() == null) {
+                throw new ValidationException("El monto o la orden referenciada son obligatorios para cancelar una orden");
+            }
+            BigDecimal orderTotal = jdbcClient.sql("""
+                    SELECT total_amount
+                    FROM orders
+                    WHERE tenant_id = :tenantId AND id = :orderId
+                """)
+                .param("tenantId", tenantId)
+                .param("orderId", request.referenceId())
+                .query(BigDecimal.class)
+                .optional()
+                .orElseThrow(() -> new EntityNotFoundException("Order", request.referenceId()));
+
+            if (orderTotal.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ValidationException("El monto de la orden no puede ser negativo");
+            }
+            return orderTotal;
+        }
+
+        throw new ValidationException("El monto es obligatorio");
     }
 
     @Transactional(readOnly = true)

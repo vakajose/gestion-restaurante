@@ -5,6 +5,7 @@ import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
+import com.restaurant.app.modules.company.api.PublicTenantMetadataDto;
 import com.restaurant.app.modules.company.api.TenantDto;
 import com.restaurant.app.modules.company.api.UpdateCompanyRequest;
 import org.springframework.stereotype.Service;
@@ -58,6 +59,22 @@ class CompanyServiceImpl implements CompanyPublicApi {
     @Transactional(readOnly = true)
     public Optional<TenantDto> findCompanyBySlug(String slug) {
         return tenantRepository.findBySlug(slug).map(TenantDto::fromEntity);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<PublicTenantMetadataDto> findPublicTenantBySlug(String slug) {
+        if (slug == null || slug.isBlank()) {
+            return Optional.empty();
+        }
+        return tenantRepository.findBySlug(slug.trim())
+            .filter(Tenant::isActive)
+            .map(t -> new PublicTenantMetadataDto(
+                t.getSlug(),
+                t.getLegalName(),
+                t.getLogoUrl(),
+                t.isActive()
+            ));
     }
 
     @Override

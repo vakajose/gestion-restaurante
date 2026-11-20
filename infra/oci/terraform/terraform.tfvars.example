@@ -10,14 +10,18 @@ region             = "us-ashburn-1"
 project_prefix     = "erp"
 
 # Gobernanza & Presupuesto (recomendado crearlos en Paso A como Root Break-Glass)
-create_compartment        = false
-existing_compartment_ocid = "ocid1.compartment.oc1..REEMPLAZAR_CON_OCID_CMP_ERP"
-create_iam_s3_policy      = false
-s3_service_group_name     = "grp-erp-s3"
-create_budget             = false
-budget_amount_usd         = 1
-budget_alert_email        = "tu-correo@ejemplo.com"
-create_compartment_quota  = false
+create_compartment          = false
+existing_compartment_ocid   = "ocid1.compartment.oc1..REEMPLAZAR_CON_OCID_CMP_ERP"
+create_iam_s3_policy        = false
+s3_service_group_name       = "grp-erp-s3"
+create_iam_lifecycle_policy = false
+create_budget               = false
+budget_amount_usd           = 1
+budget_alert_email          = "tu-correo@ejemplo.com"
+create_compartment_quota    = false
+
+# Object Storage Lifecycle (> 30 días en erp-db-backups; requiere política service objectstorage-<region> en root)
+enable_bucket_lifecycle = true
 
 # Red Zero-Trust
 allowed_ssh_cidrs = ["0.0.0.0/0"]

@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { CompanyComponent } from './company.component';
 import { CompanyService } from '../../core/services/company.service';
@@ -62,6 +64,8 @@ describe('CompanyComponent', () => {
       imports: [CompanyComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         ThemeService,
         { provide: CompanyService, useValue: companyServiceSpy },
         { provide: BranchContextService, useValue: branchContextServiceSpy },
@@ -174,5 +178,17 @@ describe('CompanyComponent', () => {
     expect(companyServiceSpy.toggleBranchStatus).toHaveBeenCalledWith('branch-1', false);
     expect(branchContextServiceSpy.loadBranches).toHaveBeenCalledTimes(1);
     expect(component.branches()[0].isActive).toBe(false);
+  });
+
+  it('debe renderizar la tarjeta compartible de acceso directo con URL y QR SVG (TASK-707 / PB-082)', () => {
+    const accessCard = fixture.nativeElement.querySelector('[data-testid="tenant-access-card"]');
+    const urlBox = fixture.nativeElement.querySelector('[data-testid="direct-access-url"]');
+    const qrSvg = fixture.nativeElement.querySelector('[data-testid="tenant-qr-svg"]');
+    const backupSlug = fixture.nativeElement.querySelector('[data-testid="backup-slug-value"]');
+
+    expect(accessCard).toBeTruthy();
+    expect(urlBox?.textContent).toContain('/t/don-pollo');
+    expect(qrSvg).toBeTruthy();
+    expect(backupSlug?.textContent).toContain('don-pollo');
   });
 });

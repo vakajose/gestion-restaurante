@@ -362,6 +362,50 @@ describe('CashControlComponent', () => {
     expect(component.showCancelOrderModal()).toBe(false);
   });
 
+  it('debe enviar amount=order.totalAmount al enviar devolución QR/DIGITAL o NO_REFUND a cola remota (TASK-701 / PB-077)', () => {
+    const authSpy = vi.spyOn(component.financeService, 'createAuthorization').mockReturnValue(
+      of({
+        id: 'auth-100',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        requestType: 'ORDER_CANCELLATION',
+        referenceId: 'ord-3',
+        requestedBy: 'cajero-1',
+        amount: 80,
+        status: 'PENDING',
+        createdAt: '2026-11-08T01:00:00Z',
+      })
+    );
+
+    // Orden cobrada con QR -> openCancelOrderModal asigna cancelRefundMethod = 'DIGITAL'
+    component.openCancelOrderModal(mockOrders[2]);
+    expect(component.cancelRefundMethod()).toBe('DIGITAL');
+    component.sendToRemoteQueue();
+
+    expect(authSpy).toHaveBeenLastCalledWith({
+      branchId: 'branch-1',
+      cashShiftId: 'shift-100',
+      requestType: 'ORDER_CANCELLATION',
+      referenceId: 'ord-3',
+      amount: 80,
+      justification: 'Cancelación comanda #1003 (CUSTOMER_RETRACTED).',
+    });
+
+    // También validar cuando el método de devolución es NO_REFUND
+    component.openCancelOrderModal(mockOrders[2]);
+    component.cancelRefundMethod.set('NO_REFUND' as never);
+    component.sendToRemoteQueue();
+
+    expect(authSpy).toHaveBeenLastCalledWith({
+      branchId: 'branch-1',
+      cashShiftId: 'shift-100',
+      requestType: 'ORDER_CANCELLATION',
+      referenceId: 'ord-3',
+      amount: 80,
+      justification: 'Cancelación comanda #1003 (CUSTOMER_RETRACTED).',
+    });
+  });
+
   it('debe alternar a pestaña de autorizaciones de turno', () => {
     component.activeTab.set('authorizations');
     expect(component.activeTab()).toBe('authorizations');

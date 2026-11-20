@@ -7,6 +7,7 @@ import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
 import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
+import { PlatformBrandingService } from './core/services/platform-branding.service';
 import { ProductTourComponent } from './core/components/product-tour/product-tour.component';
 import { InactivityWarningModalComponent } from './core/components/inactivity-modal/inactivity-modal.component';
 import {
@@ -42,7 +43,12 @@ export class AppComponent implements OnInit {
   readonly branchContextService = inject(BranchContextService);
   readonly tourService = inject(OnboardingTourService);
   readonly idleTimerService = inject(IdleTimerService);
-  readonly title = 'Gestión Restaurante';
+  readonly platformBrandingService = inject(PlatformBrandingService);
+  readonly title = this.platformBrandingService.brandName;
+  readonly brandInitial = computed<string>(() => {
+    const name = this.title().trim();
+    return name.length > 0 ? name.charAt(0).toUpperCase() : 'T';
+  });
 
   readonly isBranchDropdownOpen = signal<boolean>(false);
   readonly isSidebarOpen = signal<boolean>(false);
@@ -89,6 +95,7 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.platformBrandingService.loadBranding().subscribe();
     if (this.authService.isAuthenticated()) {
       this.branchContextService.loadBranches().subscribe();
       this.idleTimerService.startWatching();

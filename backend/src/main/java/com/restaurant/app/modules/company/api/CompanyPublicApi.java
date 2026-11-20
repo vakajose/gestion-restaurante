@@ -16,5 +16,7 @@ public interface CompanyPublicApi {
 
     Optional<TenantDto> findCompanyBySlug(String slug);
 
+    Optional<PublicTenantMetadataDto> findPublicTenantBySlug(String slug);
+
     TenantDto updateCompany(UUID tenantId, UpdateCompanyRequest request);
 }
