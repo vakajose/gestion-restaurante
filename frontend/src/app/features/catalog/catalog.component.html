@@ -3,23 +3,15 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-xl sm:text-2xl font-bold text-link dark:text-white flex items-center gap-2">
-        <span>🍽️</span> Catálogo Maestro y Recetas
+        <span>🍽️</span> Catálogo
       </h1>
       <p class="text-sm text-bodytext dark:text-darklink mt-1">
-        Gestión de platos, ingredientes, recetas y disponibilidad por sucursal.
+        Gestión de platos, recetas, menús, categorías, combos, complementos e insumos por sucursal.
       </p>
     </div>
 
     <!-- Botón de acción dinámico según pestaña activa -->
     <div class="flex items-center gap-2">
-      <a
-        routerLink="/catalog/menus"
-        class="btn bg-surface dark:bg-darksurface hover:bg-surface/80 text-link dark:text-white border border-border dark:border-darkborder"
-        data-testid="link-daily-menus"
-      >
-        <span>📋</span>
-        <span>Menús del Día</span>
-      </a>
       @if (activeTab() === 'dishes') {
         <button
           type="button"
@@ -30,16 +22,38 @@
           <span class="text-base leading-none">＋</span>
           <span>Nuevo Plato</span>
         </button>
-      } @else if (activeTab() === 'combos') {
+      } @else if (activeTab() === 'categories') {
         <button
           type="button"
-          data-testid="create-combo-btn"
-          (click)="openCreateComboModal()"
+          data-testid="create-category-btn"
+          (click)="openCreateCategoryModal()"
           class="btn"
         >
           <span class="text-base leading-none">＋</span>
-          <span>Nuevo Combo</span>
+          <span>Nueva Categoría</span>
         </button>
+      } @else if (activeTab() === 'combos') {
+        @if (isComboEditorOpen()) {
+          <button
+            type="button"
+            data-testid="header-back-to-combos-btn"
+            (click)="closeComboModal()"
+            class="btn bg-surface dark:bg-darksurface hover:bg-surface/80 text-link dark:text-white border border-border dark:border-darkborder"
+          >
+            <span>←</span>
+            <span>Volver a Combos</span>
+          </button>
+        } @else {
+          <button
+            type="button"
+            data-testid="create-combo-btn"
+            (click)="openCreateComboModal()"
+            class="btn"
+          >
+            <span class="text-base leading-none">＋</span>
+            <span>Nuevo Combo</span>
+          </button>
+        }
       } @else if (activeTab() === 'modifiers') {
         <button
           type="button"
@@ -60,52 +74,23 @@
           <span class="text-base leading-none">＋</span>
           <span>Nuevo Insumo</span>
         </button>
-      } @else if (activeTab() === 'categories') {
-        <button
-          type="button"
-          data-testid="create-category-btn"
-          (click)="openCreateCategoryModal()"
-          class="btn"
-        >
-          <span class="text-base leading-none">＋</span>
-          <span>Nueva Categoría</span>
-        </button>
       }
     </div>
   </div>
 
-  <!-- Alertas de Feedback -->
-  @if (successMessage(); as msg) {
-    <div class="p-4 rounded-md bg-lightsuccess text-success border border-success/30 flex items-center justify-between shadow-sm animate-fade-in">
-      <div class="flex items-center gap-2">
-        <span class="text-lg">✓</span>
-        <span class="text-sm font-medium">{{ msg }}</span>
-      </div>
-      <button type="button" (click)="clearAlerts()" class="text-success hover:opacity-75 font-bold text-base">&times;</button>
-    </div>
-  }
-
-  @if (errorMessage(); as error) {
-    <div class="p-4 rounded-md bg-lighterror text-error border border-error/30 flex items-center justify-between shadow-sm animate-fade-in">
-      <div class="flex items-center gap-2">
-        <span class="text-lg">⚠️</span>
-        <span class="text-sm font-medium">{{ error }}</span>
-      </div>
-      <button type="button" (click)="clearAlerts()" class="text-error hover:opacity-75 font-bold text-base">&times;</button>
-    </div>
-  }
-
-  <!-- Pestañas Superiores (Tabs) -->
-  <div class="border-b border-border dark:border-darkborder flex flex-wrap gap-2">
+  <!-- Pestañas Superiores (Tabs al mismo nivel) -->
+  <div role="tablist" aria-label="Secciones de Catálogo" class="border-b border-border dark:border-darkborder flex flex-wrap gap-2">
     <button
       type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'dishes'"
       data-testid="tab-dishes"
       (click)="setTab('dishes')"
       class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
       [ngClass]="activeTab() === 'dishes' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
     >
       <span>🍲</span>
-      <span>Platos y Menú</span>
+      <span>Platos</span>
       <span class="rounded-full px-2 py-0.5 text-xs bg-lightprimary text-primary font-bold">
         {{ dishes().length }}
       </span>
@@ -113,48 +98,21 @@
 
     <button
       type="button"
-      data-testid="tab-combos"
-      (click)="setTab('combos')"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'menus'"
+      data-testid="tab-menus"
+      (click)="setTab('menus')"
       class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-      [ngClass]="activeTab() === 'combos' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
+      [ngClass]="activeTab() === 'menus' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
     >
-      <span>🍱</span>
-      <span>Combos y Packs</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightprimary text-primary font-bold">
-        {{ combos().length }}
-      </span>
+      <span>📋</span>
+      <span>Menús</span>
     </button>
 
     <button
       type="button"
-      data-testid="tab-modifiers"
-      (click)="setTab('modifiers')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-      [ngClass]="activeTab() === 'modifiers' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <span>🧂</span>
-      <span>Complementos / Extras</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightwarning text-warning font-bold">
-        {{ modifierGroups().length }}
-      </span>
-    </button>
-
-    <button
-      type="button"
-      data-testid="tab-ingredients"
-      (click)="setTab('ingredients')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-      [ngClass]="activeTab() === 'ingredients' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <span>📦</span>
-      <span>Insumos y Recetas</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightsecondary text-secondary font-bold">
-        {{ ingredients().length }}
-      </span>
-    </button>
-
-    <button
-      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'categories'"
       data-testid="tab-categories"
       (click)="setTab('categories')"
       class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
@@ -166,7 +124,62 @@
         {{ categories().length }}
       </span>
     </button>
+
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'combos'"
+      data-testid="tab-combos"
+      (click)="setTab('combos')"
+      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
+      [ngClass]="activeTab() === 'combos' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
+    >
+      <span>🍱</span>
+      <span>Combos</span>
+      <span class="rounded-full px-2 py-0.5 text-xs bg-lightprimary text-primary font-bold">
+        {{ combos().length }}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'modifiers'"
+      data-testid="tab-modifiers"
+      (click)="setTab('modifiers')"
+      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
+      [ngClass]="activeTab() === 'modifiers' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
+    >
+      <span>🧂</span>
+      <span>Complementos</span>
+      <span class="rounded-full px-2 py-0.5 text-xs bg-lightwarning text-warning font-bold">
+        {{ modifierGroups().length }}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'ingredients'"
+      data-testid="tab-ingredients"
+      (click)="setTab('ingredients')"
+      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
+      [ngClass]="activeTab() === 'ingredients' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
+    >
+      <span>📦</span>
+      <span>Insumos</span>
+      <span class="rounded-full px-2 py-0.5 text-xs bg-lightsecondary text-secondary font-bold">
+        {{ ingredients().length }}
+      </span>
+    </button>
   </div>
+
+  <!-- ========================================================================= -->
+  <!-- TAB: Menús (Embebido sin duplicar UI)                                     -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'menus') {
+    <app-daily-menus [embedded]="true"></app-daily-menus>
+  }
 
   <!-- ========================================================================= -->
   <!-- TAB 1: Platos y Menú -->
@@ -235,6 +248,7 @@
                   <th class="py-2.5 px-2">Código</th>
                   <th class="py-2.5 px-2">Plato</th>
                   <th class="py-2.5 px-2">Categoría</th>
+                  <th class="py-2.5 px-2">Estrategia Inv.</th>
                   <th class="py-2.5 px-2">Precio</th>
                   <th class="py-2.5 px-2">Disp.</th>
                   <th class="py-2.5 px-2 text-right">Acciones</th>
@@ -286,6 +300,22 @@
                       <span class="text-xs font-medium px-2 py-0.5 rounded bg-lightgray dark:bg-dark border border-border dark:border-darkborder">
                         {{ dish.categoryName || 'General' }}
                       </span>
+                    </td>
+
+                    <!-- Estrategia de Inventario (ADR-0015) -->
+                    <td class="py-2.5 px-2 whitespace-nowrap">
+                      <select
+                        [attr.data-testid]="'dish-row-strategy-' + dish.code"
+                        [ngModel]="dish.inventoryStrategy || 'RECIPE_BOM_STRICT'"
+                        (ngModelChange)="onRowInventoryStrategyChange(dish, $event)"
+                        [disabled]="updatingStrategyDishId() === dish.dishId"
+                        class="text-xs font-medium px-2 py-1 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:border-primary focus:outline-none"
+                        title="Estrategia de descuento de inventario (ADR-0015)"
+                      >
+                        @for (opt of inventoryStrategyOptions; track opt.value) {
+                          <option [value]="opt.value">{{ opt.shortLabel }}</option>
+                        }
+                      </select>
                     </td>
 
                     <!-- Precio -->
@@ -549,88 +579,372 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- TAB 4: Combos y Packs -->
+  <!-- TAB 4: Combos y Packs (Listado + Panel Dinámico Embebido)                 -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'combos') {
-    <div class="card">
-      <div class="card-body p-5 sm:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
-          <div class="relative flex-1 max-w-md">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-bodytext text-sm">🔍</span>
-            <input
-              type="text"
-              placeholder="Buscar combos por nombre o código..."
-              [ngModel]="searchComboQuery()"
-              (ngModelChange)="searchComboQuery.set($event)"
-              class="form-control pl-9"
-              data-testid="search-combo-input"
-            />
+    @if (isComboEditorOpen()) {
+      <!-- Panel Embebido Crear / Editar Combo en z-index base (sin backdrop modal) -->
+      <div class="card" data-testid="combo-editor-panel">
+        <div class="card-body p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border dark:border-darkborder">
+            <div>
+              <h2 class="card-title text-base sm:text-lg flex items-center gap-2">
+                <span>🍱</span>
+                <span>{{ editingComboId() ? 'Editar Combo: ' + comboForm.name : 'Nuevo Combo o Pack' }}</span>
+              </h2>
+              <p class="card-subtitle text-xs">
+                Define platos fijos, opciones específicas o bloques dinámicos por categoría del catálogo (0..*) y asigna grupos de complementos.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="back-to-combos-btn"
+              (click)="closeComboModal()"
+              class="btn-light-primary text-xs px-3 py-2 rounded-md font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <span>←</span>
+              <span>Volver a Combos</span>
+            </button>
           </div>
-          <p class="text-xs text-bodytext dark:text-darklink">
-            Los combos armables por tiempo se adaptan automáticamente a los platos disponibles en el Menú del Día.
-          </p>
-        </div>
 
-        @if (filteredCombos().length === 0) {
-          <div class="py-12 text-center space-y-2 border border-dashed border-border dark:border-darkborder rounded-[7px]">
-            <div class="text-3xl">🍱</div>
-            <h3 class="text-sm font-semibold text-link dark:text-white">No hay combos registrados</h3>
-            <p class="text-xs text-bodytext dark:text-darklink max-w-md mx-auto">
-              Crea paquetes fijos, paquetes con opciones a elegir o combos dinámicos ligados a los tiempos del Menú del Día (ej. Almuerzo Económico o Completo).
-            </p>
+          @if (formErrorMessage(); as formErr) {
+            <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span>⚠️</span>
+                <span>{{ formErr }}</span>
+              </div>
+              <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+            </div>
+          }
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="comboCode" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink block">Código / SKU *</label>
+                <button
+                  type="button"
+                  data-testid="suggest-combo-code-btn"
+                  (click)="suggestComboCodeManually()"
+                  [disabled]="!comboForm.categoryId || isSuggestingComboCode()"
+                  class="text-[11px] text-primary hover:text-primaryemphasis font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                  title="Sugerir siguiente código disponible para esta categoría"
+                >
+                  <span>🪄</span>
+                  <span>{{ isSuggestingComboCode() ? 'Calculando...' : 'Sugerir Código' }}</span>
+                </button>
+              </div>
+              <input
+                id="comboCode"
+                type="text"
+                [(ngModel)]="comboForm.code"
+                (input)="onComboCodeManualInput()"
+                placeholder="Ej. PLA-1"
+                class="form-control font-mono uppercase"
+                data-testid="combo-code-input"
+              />
+            </div>
+
+            <div>
+              <label for="comboCategory" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Categoría *</label>
+              <select
+                id="comboCategory"
+                [ngModel]="comboForm.categoryId"
+                (ngModelChange)="onComboCategoryChange($event)"
+                class="form-control cursor-pointer"
+                data-testid="combo-category-select"
+              >
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}{{ cat.codePrefix ? ' (' + cat.codePrefix + ')' : '' }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label for="comboPrice" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Precio Base (Bs.) *</label>
+              <input id="comboPrice" type="number" step="0.50" min="0" [(ngModel)]="comboForm.basePrice" class="form-control font-semibold" data-testid="combo-price-input" />
+            </div>
           </div>
-        } @else {
-          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            @for (combo of filteredCombos(); track combo.id) {
-              <div class="p-4 rounded-[7px] border border-border dark:border-darkborder bg-surface dark:bg-darksurface flex flex-col justify-between gap-3">
-                <div class="space-y-2">
-                  <div class="flex items-start justify-between gap-2">
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="comboName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Nombre *</label>
+              <input id="comboName" type="text" [(ngModel)]="comboForm.name" placeholder="Ej. Almuerzo Completo" class="form-control" data-testid="combo-name-input" />
+            </div>
+            <div>
+              <label for="comboDescription" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Descripción</label>
+              <input id="comboDescription" type="text" [(ngModel)]="comboForm.description" placeholder="Ej. Incluye sopa, segundo a elección y postre opcional" class="form-control" />
+            </div>
+          </div>
+
+          <!-- Componentes del Combo -->
+          <div class="space-y-3 pt-4 border-t border-border dark:border-darkborder">
+            <div class="flex items-center justify-between">
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-link dark:text-white">Componentes del Combo</h4>
+                <p class="text-[11px] text-bodytext dark:text-darklink">Configura bloques fijos, opciones específicas o dinámicos por categoría (con mínimo y máximo 0..*).</p>
+              </div>
+              <button type="button" (click)="addComboItem()" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer" data-testid="add-combo-item-btn">
+                ＋ Agregar Bloque
+              </button>
+            </div>
+
+            @for (item of comboForm.items; track $index; let idx = $index) {
+              <div class="p-3.5 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-3" [attr.data-testid]="'combo-item-block-' + idx">
+                <div class="flex items-center justify-between gap-2">
+                  <input
+                    type="text"
+                    [(ngModel)]="item.name"
+                    placeholder="Nombre del bloque (ej. Postre opcional)"
+                    class="form-control text-xs flex-1"
+                    [attr.data-testid]="'combo-item-name-' + idx"
+                  />
+                  @if (item.selectionSource !== 'CATEGORY') {
+                    <input
+                      type="number"
+                      min="1"
+                      [(ngModel)]="item.quantity"
+                      class="form-control text-xs w-16 text-center"
+                      title="Cantidad fija"
+                    />
+                  }
+                  <button type="button" (click)="removeComboItem(idx)" class="text-error text-xs font-bold px-2 py-1 cursor-pointer" title="Quitar bloque">🗑️</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    [ngModel]="item.selectionSource || 'FIXED'"
+                    (ngModelChange)="onComboItemSourceChange(item, $event)"
+                    class="form-control text-xs cursor-pointer"
+                    [attr.data-testid]="'combo-item-source-' + idx"
+                  >
+                    <option value="FIXED">Plato Fijo (Sin elección)</option>
+                    <option value="SPECIFIC_OPTIONS">Elegir entre opciones específicas</option>
+                    <option value="CATEGORY">Categoría del Catálogo (Dinámico)</option>
+                    @if (item.selectionSource === 'MENU_COURSE') {
+                      <option value="MENU_COURSE">Tiempo del Menú (Legado)</option>
+                    }
+                  </select>
+
+                  @if (item.selectionSource === 'CATEGORY') {
+                    <select
+                      [(ngModel)]="item.categoryId"
+                      class="form-control text-xs cursor-pointer"
+                      [attr.data-testid]="'combo-item-category-' + idx"
+                    >
+                      @for (cat of categories(); track cat.id) {
+                        <option [value]="cat.id">{{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}</option>
+                      }
+                    </select>
+                  } @else if (item.selectionSource === 'MENU_COURSE') {
+                    <select [(ngModel)]="item.courseType" class="form-control text-xs cursor-pointer">
+                      @for (ct of courseTypes; track ct.value) {
+                        <option [value]="ct.value">{{ ct.label }}</option>
+                      }
+                    </select>
+                  } @else if (item.selectionSource === 'FIXED') {
+                    <select [(ngModel)]="item.defaultDishId" class="form-control text-xs cursor-pointer">
+                      @for (d of dishes(); track d.dishId) {
+                        <option [value]="d.dishId">{{ d.code }} - {{ d.name }}</option>
+                      }
+                    </select>
+                  }
+                </div>
+
+                @if (item.selectionSource === 'CATEGORY') {
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-center pt-1">
                     <div>
-                      <span class="badge-pill bg-lightprimary text-primary font-mono text-[11px]">{{ combo.code }}</span>
-                      <h4 class="font-bold text-sm text-link dark:text-white mt-1">{{ combo.name }}</h4>
-                      @if (combo.description) {
-                        <p class="text-xs text-bodytext dark:text-darklink line-clamp-2">{{ combo.description }}</p>
+                      <label [for]="'comboItemMin' + idx" class="text-[11px] font-semibold text-bodytext dark:text-darklink block mb-1">
+                        Mínimo (0 = opcional)
+                      </label>
+                      <input
+                        [id]="'comboItemMin' + idx"
+                        type="number"
+                        min="0"
+                        [ngModel]="item.minSelections ?? 0"
+                        (ngModelChange)="onComboItemMinChange(item, $event)"
+                        class="form-control text-xs"
+                        [attr.data-testid]="'combo-item-min-' + idx"
+                      />
+                    </div>
+                    <div>
+                      <label [for]="'comboItemMax' + idx" class="text-[11px] font-semibold text-bodytext dark:text-darklink block mb-1">
+                        Máximo (1..* selecciones)
+                      </label>
+                      <input
+                        [id]="'comboItemMax' + idx"
+                        type="number"
+                        min="1"
+                        [(ngModel)]="item.maxSelections"
+                        class="form-control text-xs"
+                        [attr.data-testid]="'combo-item-max-' + idx"
+                      />
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 text-[11px] text-bodytext dark:text-darklink pt-4">
+                      @if ((item.minSelections ?? 0) === 0) {
+                        <span class="px-2 py-0.5 rounded bg-lightinfo text-info font-semibold">Opcional ({{ item.minSelections ?? 0 }}..{{ item.maxSelections ?? 1 }})</span>
+                      } @else {
+                        <span class="px-2 py-0.5 rounded bg-lightprimary text-primary font-semibold">Obligatorio ({{ item.minSelections }}..{{ item.maxSelections ?? 1 }})</span>
                       }
                     </div>
-                    <span class="font-bold text-sm text-success shrink-0">Bs. {{ combo.basePrice | number:'1.2-2' }}</span>
                   </div>
+                }
 
-                  <div class="space-y-1 pt-2 border-t border-border/60 dark:border-darkborder/60">
-                    @for (it of combo.items; track it.id || it.name) {
-                      <div class="flex items-center justify-between text-xs gap-2">
-                        <span class="text-link dark:text-white truncate">• {{ it.quantity }}x {{ it.name }}</span>
-                        <span class="text-[11px] px-2 py-0.5 rounded bg-lightgray dark:bg-darkborder/40 text-bodytext dark:text-darklink shrink-0">
-                          {{ getComboSourceLabel(it.selectionSource, it.courseType) }}
-                        </span>
+                @if (item.selectionSource === 'SPECIFIC_OPTIONS') {
+                  <div class="pl-3 border-l-2 border-primary/40 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[11px] font-semibold text-bodytext dark:text-darklink">Platos permitidos y recargo opcional:</span>
+                      <button type="button" (click)="addComboItemOption(item)" class="text-xs text-primary font-semibold hover:underline cursor-pointer">
+                        ＋ Opción
+                      </button>
+                    </div>
+                    @for (opt of item.options || []; track $index; let optIdx = $index) {
+                      <div class="flex items-center gap-2">
+                        <select [(ngModel)]="opt.dishId" class="form-control text-xs flex-1 cursor-pointer">
+                          @for (d of dishes(); track d.dishId) {
+                            <option [value]="d.dishId">{{ d.code }} - {{ d.name }}</option>
+                          }
+                        </select>
+                        <input
+                          type="number"
+                          step="0.50"
+                          [(ngModel)]="opt.priceAdjustment"
+                          placeholder="+Bs."
+                          class="form-control text-xs w-24"
+                          title="Recargo opcional en Bs."
+                        />
+                        <button type="button" (click)="removeComboItemOption(item, optIdx)" class="text-error text-xs px-1 cursor-pointer">✕</button>
                       </div>
                     }
                   </div>
-                </div>
-
-                <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60 dark:border-darkborder/60">
-                  <button
-                    type="button"
-                    (click)="openEditComboModal(combo)"
-                    class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer"
-                    [attr.data-testid]="'edit-combo-' + combo.code"
-                  >
-                    ✏️ Editar
-                  </button>
-                  <button
-                    type="button"
-                    (click)="requestDeleteCombo(combo)"
-                    class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                    [attr.data-testid]="'delete-combo-' + combo.code"
-                  >
-                    🗑️ Eliminar
-                  </button>
-                </div>
+                }
               </div>
             }
           </div>
-        }
+
+          <!-- Grupos de Complementos / Extras del Combo -->
+          @if (modifierGroups().length > 0) {
+            <div class="space-y-2 pt-4 border-t border-border dark:border-darkborder" data-testid="combo-modifier-groups">
+              <span class="text-xs font-bold uppercase tracking-wider text-link dark:text-white block">
+                Complementos / Extras del Combo (Opcional)
+              </span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-40 overflow-y-auto p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/20 dark:bg-darkborder/10">
+                @for (mg of modifierGroups(); track mg.id) {
+                  <label class="flex items-center gap-2 text-xs text-link dark:text-white cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      [checked]="isComboModifierGroupSelected(mg.id)"
+                      (change)="toggleComboModifierGroup(mg.id)"
+                      [attr.data-testid]="'combo-mg-' + mg.id"
+                      class="w-4 h-4 rounded text-primary border-border focus:ring-primary"
+                    />
+                    <span class="truncate">{{ mg.name }} ({{ mg.modifiers.length }})</span>
+                  </label>
+                }
+              </div>
+            </div>
+          }
+
+          <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
+            <button type="button" (click)="closeComboModal()" class="btn-light-primary text-xs">Volver a Combos</button>
+            <button type="button" (click)="saveCombo()" [disabled]="isActionLoading()" class="btn text-xs" data-testid="save-combo-btn">
+              {{ isActionLoading() ? 'Guardando...' : (editingComboId() ? 'Guardar Cambios' : 'Crear Combo') }}
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
+    } @else {
+      <div class="card">
+        <div class="card-body p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+            <div class="relative flex-1 max-w-md">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-bodytext text-sm">🔍</span>
+              <input
+                type="text"
+                placeholder="Buscar combos por nombre o código..."
+                [ngModel]="searchComboQuery()"
+                (ngModelChange)="searchComboQuery.set($event)"
+                class="form-control pl-9"
+                data-testid="search-combo-input"
+              />
+            </div>
+            <p class="text-xs text-bodytext dark:text-darklink">
+              Los combos dinámicos por categoría se adaptan automáticamente a los platos disponibles en el catálogo o menú de la jornada.
+            </p>
+          </div>
+
+          @if (filteredCombos().length === 0) {
+            <div class="py-12 text-center space-y-2 border border-dashed border-border dark:border-darkborder rounded-[7px]">
+              <div class="text-3xl">🍱</div>
+              <h3 class="text-sm font-semibold text-link dark:text-white">No hay combos registrados</h3>
+              <p class="text-xs text-bodytext dark:text-darklink max-w-md mx-auto">
+                Crea paquetes fijos, paquetes con opciones específicas o combos dinámicos ligados a categorías reales del catálogo (0..*).
+              </p>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              @for (combo of filteredCombos(); track combo.id) {
+                <div class="p-4 rounded-[7px] border border-border dark:border-darkborder bg-surface dark:bg-darksurface flex flex-col justify-between gap-3">
+                  <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <span class="badge-pill bg-lightprimary text-primary font-mono text-[11px]">{{ combo.code }}</span>
+                        <h4 class="font-bold text-sm text-link dark:text-white mt-1">{{ combo.name }}</h4>
+                        @if (combo.description) {
+                          <p class="text-xs text-bodytext dark:text-darklink line-clamp-2">{{ combo.description }}</p>
+                        }
+                      </div>
+                      <span class="font-bold text-sm text-success shrink-0">Bs. {{ combo.basePrice | number:'1.2-2' }}</span>
+                    </div>
+
+                    <div class="space-y-1 pt-2 border-t border-border/60 dark:border-darkborder/60">
+                      @for (it of combo.items; track it.id || it.name) {
+                        <div class="flex items-center justify-between text-xs gap-2">
+                          <span class="text-link dark:text-white truncate">
+                            • {{ it.selectionSource === 'CATEGORY' ? '' : it.quantity + 'x ' }}{{ it.name }}
+                          </span>
+                          <span class="text-[11px] px-2 py-0.5 rounded bg-lightgray dark:bg-darkborder/40 text-bodytext dark:text-darklink shrink-0">
+                            {{ getComboSourceLabel(it) }}
+                          </span>
+                        </div>
+                      }
+                    </div>
+
+                    @if (combo.modifierGroups && combo.modifierGroups.length > 0) {
+                      <div class="flex flex-wrap gap-1 pt-1">
+                        @for (mg of combo.modifierGroups; track mg.id) {
+                          <span class="text-[10px] px-1.5 py-0.5 rounded bg-lightwarning text-warning font-semibold">
+                            🧂 {{ mg.name }}
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60 dark:border-darkborder/60">
+                    <button
+                      type="button"
+                      (click)="openEditComboModal(combo)"
+                      class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer"
+                      [attr.data-testid]="'edit-combo-' + combo.code"
+                    >
+                      ✏️ Editar
+                    </button>
+                    <button
+                      type="button"
+                      (click)="requestDeleteCombo(combo)"
+                      class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                      [attr.data-testid]="'delete-combo-' + combo.code"
+                    >
+                      🗑️ Eliminar
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
   }
 
   <!-- ========================================================================= -->
@@ -718,7 +1032,7 @@
 <!-- MODAL: Crear Plato -->
 <!-- =========================================================================== -->
 @if (showCreateDishModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="card max-w-lg w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
       <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
         <div>
@@ -733,6 +1047,15 @@
       </div>
 
       <div class="space-y-4 py-4">
+        @if (formErrorMessage(); as formErr) {
+          <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{{ formErr }}</span>
+            </div>
+            <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+          </div>
+        }
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <div class="flex items-center justify-between mb-1">
@@ -811,6 +1134,25 @@
           />
           <span>Plato activo y disponible para la venta en esta sucursal</span>
         </label>
+
+        <div>
+          <label for="newDishInventoryStrategy" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+            Estrategia de Inventario (ADR-0015)
+          </label>
+          <select
+            id="newDishInventoryStrategy"
+            data-testid="dish-inventory-strategy-select"
+            [(ngModel)]="newDishForm.inventoryStrategy"
+            class="form-control"
+          >
+            @for (opt of inventoryStrategyOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          <p class="text-[11px] text-bodytext/75 dark:text-darklink/75 mt-1">
+            {{ getInventoryStrategyMeta(newDishForm.inventoryStrategy).description }}
+          </p>
+        </div>
 
         <div>
           <label for="newDishDescription" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Descripción</label>
@@ -913,7 +1255,7 @@
 <!-- MODAL: Ver y Editar Receta Técnica (BOM) -->
 <!-- =========================================================================== -->
 @if (showRecipeModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="card max-w-xl w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
       <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
         <div>
@@ -926,6 +1268,15 @@
       </div>
 
       <div class="py-4 space-y-4">
+        @if (formErrorMessage(); as formErr) {
+          <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{{ formErr }}</span>
+            </div>
+            <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+          </div>
+        }
         <!-- Selector para agregar nuevo insumo a la receta -->
         <div class="p-3 bg-lightgray/60 dark:bg-dark/50 rounded-md border border-border dark:border-darkborder space-y-3">
           <span class="text-xs font-bold uppercase tracking-wider text-bodytext">Agregar Insumo a la Receta</span>
@@ -1025,7 +1376,7 @@
 <!-- MODAL: Ajustar Sobreescritura por Sucursal -->
 <!-- =========================================================================== -->
 @if (showOverrideModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
       <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
         <div>
@@ -1038,6 +1389,15 @@
       </div>
 
       <div class="py-4 space-y-4">
+        @if (formErrorMessage(); as formErr) {
+          <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{{ formErr }}</span>
+            </div>
+            <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+          </div>
+        }
         <div class="p-3 bg-lightprimary/40 rounded-md border border-primary/20 text-xs">
           <p class="font-semibold text-primary">Precio Base del Maestro: Bs. {{ selectedDish()?.basePrice?.toFixed(2) }}</p>
         </div>
@@ -1098,7 +1458,7 @@
 <!-- MODAL: Clonar Plato con Receta Diferenciada -->
 <!-- =========================================================================== -->
 @if (showCloneModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
       <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
         <div>
@@ -1111,6 +1471,15 @@
       </div>
 
       <div class="py-4 space-y-4">
+        @if (formErrorMessage(); as formErr) {
+          <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{{ formErr }}</span>
+            </div>
+            <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+          </div>
+        }
         @if (isMultiBranchUser()) {
           <div>
             <label for="cloneTargetBranch" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
@@ -1202,7 +1571,7 @@
 <!-- MODAL: Crear Insumo / Ingrediente -->
 <!-- =========================================================================== -->
 @if (showCreateIngredientModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
       <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
         <div>
@@ -1215,6 +1584,15 @@
       </div>
 
       <div class="py-4 space-y-4">
+        @if (formErrorMessage(); as formErr) {
+          <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{{ formErr }}</span>
+            </div>
+            <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+          </div>
+        }
         <div>
           <label for="newIngName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
             Nombre del Insumo *
@@ -1287,7 +1665,7 @@
 <!-- MODAL: Crear Categoría -->
 <!-- =========================================================================== -->
 @if (showCreateCategoryModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
       <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
         <div>
@@ -1300,6 +1678,15 @@
       </div>
 
       <div class="py-4 space-y-4">
+        @if (formErrorMessage(); as formErr) {
+          <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{{ formErr }}</span>
+            </div>
+            <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+          </div>
+        }
         <div>
           <label for="newCatName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
             Nombre de Categoría *
@@ -1389,7 +1776,7 @@
 
 <!-- MODAL: Confirmar Eliminación de Insumo -->
 @if (ingredientPendingDelete(); as ingDel) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder animate-scale-up">
       <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Insumo</h3>
       <p class="text-sm text-bodytext dark:text-darklink mb-5">
@@ -1413,7 +1800,7 @@
 
 <!-- MODAL: Confirmar Eliminación de Categoría -->
 @if (categoryPendingDelete(); as catDel) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder animate-scale-up">
       <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Categoría</h3>
       <p class="text-sm text-bodytext dark:text-darklink mb-5">
@@ -1449,151 +1836,9 @@
   ></app-image-cropper-modal>
 }
 
-<!-- =========================================================================== -->
-<!-- MODAL: Crear / Editar Combo                                                 -->
-<!-- =========================================================================== -->
-@if (showComboModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card max-w-2xl w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
-      <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
-        <div>
-          <h2 class="card-title text-base">{{ editingComboId() ? 'Editar Combo' : 'Nuevo Combo o Pack' }}</h2>
-          <p class="card-subtitle text-xs">Define paquetes fijos, opciones elegibles o bloques dinámicos de Menú del Día.</p>
-        </div>
-        <button type="button" (click)="closeComboModal()" class="text-bodytext hover:text-link dark:hover:text-white text-xl leading-none cursor-pointer">&times;</button>
-      </div>
-
-      <div class="py-4 space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label for="comboCode" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Código *</label>
-            <input id="comboCode" type="text" [(ngModel)]="comboForm.code" placeholder="CMB-01" class="form-control uppercase" data-testid="combo-code-input" />
-          </div>
-          <div class="sm:col-span-2">
-            <label for="comboName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Nombre *</label>
-            <input id="comboName" type="text" [(ngModel)]="comboForm.name" placeholder="Ej. Almuerzo Completo" class="form-control" data-testid="combo-name-input" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="comboCategory" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Categoría *</label>
-            <select id="comboCategory" [(ngModel)]="comboForm.categoryId" class="form-control cursor-pointer">
-              @for (cat of categories(); track cat.id) {
-                <option [value]="cat.id">{{ cat.icon }} {{ cat.name }}</option>
-              }
-            </select>
-          </div>
-          <div>
-            <label for="comboPrice" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Precio Base (Bs.) *</label>
-            <input id="comboPrice" type="number" step="0.50" min="0" [(ngModel)]="comboForm.basePrice" class="form-control font-semibold" data-testid="combo-price-input" />
-          </div>
-        </div>
-
-        <div>
-          <label for="comboDescription" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Descripción</label>
-          <input id="comboDescription" type="text" [(ngModel)]="comboForm.description" placeholder="Ej. Incluye sopa, segundo del día y refresco" class="form-control" />
-        </div>
-
-        <div class="space-y-3 pt-2 border-t border-border dark:border-darkborder">
-          <div class="flex items-center justify-between">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-link dark:text-white">Componentes del Combo</h4>
-            <button type="button" (click)="addComboItem()" class="btn-light-primary text-xs px-2.5 py-1 cursor-pointer" data-testid="add-combo-item-btn">
-              ＋ Agregar Bloque
-            </button>
-          </div>
-
-          @for (item of comboForm.items; track $index; let idx = $index) {
-            <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <input
-                  type="text"
-                  [(ngModel)]="item.name"
-                  placeholder="Nombre del bloque (ej. Sopa a elección)"
-                  class="form-control text-xs flex-1"
-                />
-                <input
-                  type="number"
-                  min="1"
-                  [(ngModel)]="item.quantity"
-                  class="form-control text-xs w-16 text-center"
-                  title="Cantidad"
-                />
-                <button type="button" (click)="removeComboItem(idx)" class="text-error text-xs font-bold px-2 py-1 cursor-pointer">🗑️</button>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select
-                  [ngModel]="item.selectionSource || 'FIXED'"
-                  (ngModelChange)="onComboItemSourceChange(item, $event)"
-                  class="form-control text-xs cursor-pointer"
-                >
-                  <option value="FIXED">Plato Fijo (Sin elección)</option>
-                  <option value="SPECIFIC_OPTIONS">Elegir entre opciones específicas</option>
-                  <option value="MENU_COURSE">Tiempo del Menú del Día (Dinámico)</option>
-                </select>
-
-                @if (item.selectionSource === 'MENU_COURSE') {
-                  <select [(ngModel)]="item.courseType" class="form-control text-xs cursor-pointer">
-                    @for (ct of courseTypes; track ct.value) {
-                      <option [value]="ct.value">{{ ct.label }}</option>
-                    }
-                  </select>
-                } @else if (item.selectionSource === 'FIXED') {
-                  <select [(ngModel)]="item.defaultDishId" class="form-control text-xs cursor-pointer">
-                    @for (d of dishes(); track d.dishId) {
-                      <option [value]="d.dishId">{{ d.code }} - {{ d.name }}</option>
-                    }
-                  </select>
-                }
-              </div>
-
-              @if (item.selectionSource === 'SPECIFIC_OPTIONS') {
-                <div class="pl-3 border-l-2 border-primary/40 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-semibold text-bodytext dark:text-darklink">Platos permitidos y recargo opcional:</span>
-                    <button type="button" (click)="addComboItemOption(item)" class="text-xs text-primary font-semibold hover:underline cursor-pointer">
-                      ＋ Opción
-                    </button>
-                  </div>
-                  @for (opt of item.options || []; track $index; let optIdx = $index) {
-                    <div class="flex items-center gap-2">
-                      <select [(ngModel)]="opt.dishId" class="form-control text-xs flex-1 cursor-pointer">
-                        @for (d of dishes(); track d.dishId) {
-                          <option [value]="d.dishId">{{ d.code }} - {{ d.name }}</option>
-                        }
-                      </select>
-                      <input
-                        type="number"
-                        step="0.50"
-                        [(ngModel)]="opt.priceAdjustment"
-                        placeholder="+Bs."
-                        class="form-control text-xs w-24"
-                        title="Recargo opcional en Bs."
-                      />
-                      <button type="button" (click)="removeComboItemOption(item, optIdx)" class="text-error text-xs px-1 cursor-pointer">✕</button>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
-        <button type="button" (click)="closeComboModal()" class="btn-light-primary text-xs">Cancelar</button>
-        <button type="button" (click)="saveCombo()" [disabled]="isActionLoading()" class="btn text-xs" data-testid="save-combo-btn">
-          {{ isActionLoading() ? 'Guardando...' : (editingComboId() ? 'Guardar Cambios' : 'Crear Combo') }}
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
 <!-- MODAL: Confirmar Eliminación de Combo -->
 @if (comboPendingDelete(); as cDel) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder">
       <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Combo</h3>
       <p class="text-sm text-bodytext dark:text-darklink mb-5">
@@ -1613,7 +1858,7 @@
 <!-- MODAL: Crear / Editar Grupo de Complementos                                 -->
 <!-- =========================================================================== -->
 @if (showModifierGroupModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="card max-w-xl w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
       <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
         <div>
@@ -1624,6 +1869,15 @@
       </div>
 
       <div class="py-4 space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+        @if (formErrorMessage(); as formErr) {
+          <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{{ formErr }}</span>
+            </div>
+            <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+          </div>
+        }
         <div>
           <label for="modGroupName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Nombre del Grupo *</label>
           <input id="modGroupName" type="text" [(ngModel)]="modifierGroupForm.name" placeholder="Ej. Extras y Guarniciones" class="form-control" data-testid="modifier-group-name-input" />
@@ -1687,7 +1941,7 @@
 
 <!-- MODAL: Confirmar Eliminación de Grupo de Complementos -->
 @if (modifierGroupPendingDelete(); as mgDel) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder">
       <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Grupo de Complementos</h3>
       <p class="text-sm text-bodytext dark:text-darklink mb-5">

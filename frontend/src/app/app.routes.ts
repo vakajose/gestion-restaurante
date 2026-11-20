@@ -52,9 +52,9 @@ export const routes: Routes = [
   {
     path: 'catalog/menus',
     loadComponent: () =>
-      import('./features/catalog/menus/daily-menus.component').then((m) => m.DailyMenusComponent),
+      import('./features/catalog/catalog.component').then((m) => m.CatalogComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { permissions: ['catalog:read'], anyPermissions: ['catalog:write', 'inventory:read'] },
+    data: { initialTab: 'menus', permissions: ['catalog:read'], anyPermissions: ['catalog:write', 'inventory:read'] },
   },
   {
     path: 'catalog',

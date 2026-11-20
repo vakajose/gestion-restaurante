@@ -3,12 +3,43 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { AuthService, AUTH_TOKEN_KEY, AUTH_USER_KEY } from './auth.service';
+import { IdleTimerService } from './idle-timer.service';
+import { ConfigurationService, SESSION_TIMEOUT_CACHE_PREFIX } from './configuration.service';
 import { LoginResponse, UserDto } from '../models/auth.models';
+import { SystemParameterDto } from '../models/configuration.model';
 
 describe('AuthService', () => {
   let service: AuthService;
+  let idleTimer: IdleTimerService;
   let httpTesting: HttpTestingController;
   let routerSpy: { navigate: ReturnType<typeof vi.fn> };
+
+  function flushSecurityTimeoutRequest(timeoutMinutes = '15'): void {
+    const paramReq = httpTesting.expectOne(
+      (r) =>
+        r.url === '/api/v1/parameters' &&
+        r.params.get('scope') === 'TENANT' &&
+        r.params.get('category') === 'SECURITY'
+    );
+    expect(paramReq.request.headers.get('X-Skip-Error-Toast')).toBe('true');
+    const dto: SystemParameterDto = {
+      key: 'security.session_inactivity_timeout_minutes',
+      name: 'Timeout',
+      description: 'Timeout',
+      type: 'INTEGER',
+      category: 'SECURITY',
+      scope: 'TENANT',
+      inheritedFrom: 'GLOBAL',
+      defaultValue: '15',
+      effectiveValue: timeoutMinutes,
+      isOverridden: timeoutMinutes !== '15',
+      criticality: 'HIGH',
+      requiresRestart: false,
+      options: [],
+      help: { impact: 'Seguridad', example: '15' },
+    };
+    paramReq.flush([dto]);
+  }
 
   const mockUser: UserDto = {
     id: '123e4567-e89b-12d3-a456-426614174000',
@@ -39,10 +70,12 @@ describe('AuthService', () => {
     });
 
     service = TestBed.inject(AuthService);
+    idleTimer = TestBed.inject(IdleTimerService);
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
+    idleTimer.stopWatching();
     httpTesting.verify();
     localStorage.clear();
   });
@@ -65,6 +98,7 @@ describe('AuthService', () => {
     expect(req.request.body).toEqual({ login: 'admin', password: 'admin123' });
 
     req.flush(mockLoginResponse);
+    flushSecurityTimeoutRequest('22');
 
     expect(resultResponse).toEqual(mockLoginResponse);
     expect(service.currentUser()).toEqual(mockUser);
@@ -72,6 +106,7 @@ describe('AuthService', () => {
     expect(service.getToken()).toBe('jwt-test-token-12345');
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('jwt-test-token-12345');
     expect(localStorage.getItem(AUTH_USER_KEY)).toBe(JSON.stringify(mockUser));
+    expect(idleTimer.timeoutMinutes()).toBe(22);
   });
 
   it('debe limpiar Signals, remover token de localStorage y redirigir a /auth/login al hacer logout', () => {
@@ -79,6 +114,7 @@ describe('AuthService', () => {
     service.login('admin', 'admin123').subscribe();
     const req = httpTesting.expectOne('/api/v1/auth/login');
     req.flush(mockLoginResponse);
+    flushSecurityTimeoutRequest('20');
 
     expect(service.isAuthenticated()).toBe(true);
 
@@ -89,6 +125,7 @@ describe('AuthService', () => {
     expect(service.getToken()).toBeNull();
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(AUTH_USER_KEY)).toBeNull();
+    expect(TestBed.inject(ConfigurationService).sessionInactivityTimeoutMinutes()).toBeNull();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/auth/login']);
   });
 
@@ -126,6 +163,7 @@ describe('AuthService', () => {
       tenantIdentifier: 'demo-restaurant',
     });
     req.flush(mockLoginResponse);
+    flushSecurityTimeoutRequest('15');
   });
 
   it('debe verificar roles y permisos granulares con hasRole y hasPermission', () => {
@@ -144,5 +182,15 @@ describe('AuthService', () => {
     // ADMIN_TENANT tiene acceso implícito
     service['currentUser'].set(mockUser);
     expect(service.hasPermission('company:write')).toBe(true);
+  });
+
+  it('debe restaurar timeout cacheado por tenantId al reconstruir sesión autenticada tras recarga', () => {
+    localStorage.setItem(AUTH_TOKEN_KEY, 'persisted-jwt-token');
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(mockUser));
+    localStorage.setItem(`${SESSION_TIMEOUT_CACHE_PREFIX}${mockUser.tenantId}`, '12');
+
+    const freshAuth = TestBed.runInInjectionContext(() => new AuthService());
+    expect(freshAuth.isAuthenticated()).toBe(true);
+    expect(TestBed.inject(ConfigurationService).sessionInactivityTimeoutMinutes()).toBe(12);
   });
 });

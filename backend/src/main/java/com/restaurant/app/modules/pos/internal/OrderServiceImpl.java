@@ -9,10 +9,15 @@ import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.security.api.UserPublicApi;
+import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.ComboDto;
+import com.restaurant.app.modules.catalog.api.ComboItemDto;
+import com.restaurant.app.modules.catalog.api.DailyMenuDto;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.catalog.api.DishDto;
+import com.restaurant.app.modules.catalog.api.ShiftMenuDto;
+import com.restaurant.app.modules.catalog.api.ShiftMenuItemDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
@@ -48,11 +53,16 @@ import com.restaurant.app.modules.pos.api.PosPublicApi;
 import com.restaurant.app.modules.pos.api.ShiftSalesSummaryDto;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -187,6 +197,13 @@ class OrderServiceImpl implements PosPublicApi {
         // 4. Generación de ticket_number secuencial diario por sucursal
         String ticketNumber = generateDailyTicketNumber(tenantId, request.branchId());
 
+        // 4.1. Resolución de menú activo y validación de combos dinámicos (PB-061)
+        Map<UUID, ComboDto> comboCache = new HashMap<>();
+        boolean hasComboItems = request.items().stream().anyMatch(i -> i.comboId() != null);
+        Set<UUID> restrictedMenuDishIds = hasComboItems
+            ? resolveRestrictedDailyMenuDishIds(tenantId, request.branchId(), cashShiftId)
+            : null;
+
         // 5. Cálculo de totales y creación de ítems
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<OrderItem> orderItems = new ArrayList<>();
@@ -200,6 +217,10 @@ class OrderServiceImpl implements PosPublicApi {
             }
             if (itemReq.unitPrice() == null || itemReq.unitPrice().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ValidationException("El precio unitario no puede ser nulo ni negativo");
+            }
+
+            if (itemReq.comboId() != null) {
+                validateComboOrderItem(tenantId, request.branchId(), itemReq, restrictedMenuDishIds, comboCache);
             }
 
             BigDecimal unitPrice = itemReq.unitPrice().setScale(2, RoundingMode.HALF_UP);
@@ -343,27 +364,43 @@ class OrderServiceImpl implements PosPublicApi {
         }
 
         // 5.2. Invariante de Control Atómico de Cupos de Menú Diario (ADR-0015 / PB-034)
-        java.util.Map<UUID, Integer> dishQuantities = new java.util.HashMap<>();
+        Map<UUID, Integer> dishQuantities = new HashMap<>();
         for (CreateOrderItemRequest itemReq : request.items()) {
-            if (itemReq.dishId() != null) {
-                dishQuantities.merge(itemReq.dishId(), itemReq.quantity(), Integer::sum);
-            }
-            if (itemReq.selections() != null && !itemReq.selections().isEmpty()) {
-                for (OrderItemSelectionRequest selReq : itemReq.selections()) {
-                    if (selReq.selectedDishId() != null) {
-                        int qty = Math.max(1, selReq.quantity()) * itemReq.quantity();
-                        dishQuantities.merge(selReq.selectedDishId(), qty, Integer::sum);
-                    }
-                }
-            } else if (itemReq.componentDishIds() != null && !itemReq.componentDishIds().isEmpty()) {
-                for (UUID compDishId : itemReq.componentDishIds()) {
-                    if (compDishId != null) {
+            if (itemReq.comboId() != null) {
+                List<UUID> comboDishes = resolveComboUnitComponentDishIds(
+                    itemReq.comboId(),
+                    itemReq.selections(),
+                    itemReq.componentDishIds(),
+                    comboCache
+                );
+                if (!comboDishes.isEmpty()) {
+                    for (UUID compDishId : comboDishes) {
                         dishQuantities.merge(compDishId, itemReq.quantity(), Integer::sum);
+                    }
+                } else if (itemReq.dishId() != null) {
+                    dishQuantities.merge(itemReq.dishId(), itemReq.quantity(), Integer::sum);
+                }
+            } else {
+                if (itemReq.dishId() != null) {
+                    dishQuantities.merge(itemReq.dishId(), itemReq.quantity(), Integer::sum);
+                }
+                if (itemReq.selections() != null && !itemReq.selections().isEmpty()) {
+                    for (OrderItemSelectionRequest selReq : itemReq.selections()) {
+                        if (selReq.selectedDishId() != null) {
+                            int qty = Math.max(1, selReq.quantity()) * itemReq.quantity();
+                            dishQuantities.merge(selReq.selectedDishId(), qty, Integer::sum);
+                        }
+                    }
+                } else if (itemReq.componentDishIds() != null && !itemReq.componentDishIds().isEmpty()) {
+                    for (UUID compDishId : itemReq.componentDishIds()) {
+                        if (compDishId != null) {
+                            dishQuantities.merge(compDishId, itemReq.quantity(), Integer::sum);
+                        }
                     }
                 }
             }
         }
-        for (java.util.Map.Entry<UUID, Integer> entry : dishQuantities.entrySet()) {
+        for (Map.Entry<UUID, Integer> entry : dishQuantities.entrySet()) {
             dailyMenuPublicApi.enforceAndDecrementQuota(request.branchId(), cashShiftId, entry.getKey(), entry.getValue());
         }
 
@@ -378,6 +415,19 @@ class OrderServiceImpl implements PosPublicApi {
         String orderType = request.orderType() != null && !request.orderType().isBlank()
             ? request.orderType().trim().toUpperCase()
             : "DINE_IN";
+
+        if ("SCHEDULED_PICKUP".equalsIgnoreCase(orderType)) {
+            boolean allowScheduledPickup = configurationPublicApi.getBoolean(
+                SystemParameter.POS_ALLOW_SCHEDULED_PICKUP,
+                request.branchId(),
+                tenantId
+            );
+            if (!allowScheduledPickup) {
+                throw new BusinessRuleException(
+                    "Los pedidos con horario pactado (SCHEDULED_PICKUP) están deshabilitados para esta sucursal"
+                );
+            }
+        }
 
         if ("DELIVERY".equalsIgnoreCase(orderType)) {
             if (request.deliveryAddress() == null || request.deliveryAddress().trim().isBlank()) {
@@ -796,20 +846,28 @@ class OrderServiceImpl implements PosPublicApi {
     }
 
     private String resolveOrderItemTitle(OrderItem item) {
-        if (item.getDishId() != null) {
-            return catalogPublicApi.findDishById(item.getDishId())
-                .map(DishDto::name)
-                .orElse("Plato");
-        }
         if (item.getComboId() != null) {
             return catalogPublicApi.findComboById(item.getComboId())
                 .map(ComboDto::name)
                 .orElse("Combo");
         }
+        if (item.getDishId() != null) {
+            return catalogPublicApi.findDishById(item.getDishId())
+                .map(DishDto::name)
+                .orElse("Plato");
+        }
         return "Menú del Día";
     }
 
     private List<UUID> resolveComponentDishIds(OrderItem item) {
+        if (item.getComboId() != null) {
+            List<OrderItemSelectionRequest> selReqs = item.getSelections() != null
+                ? item.getSelections().stream()
+                    .map(s -> new OrderItemSelectionRequest(s.getSlotLabel(), s.getSelectedDishId(), s.getQuantity(), s.getPriceAdjustment()))
+                    .toList()
+                : List.of();
+            return List.copyOf(resolveComboUnitComponentDishIds(item.getComboId(), selReqs, List.of(), new HashMap<>()));
+        }
         if (item.getSelections() != null && !item.getSelections().isEmpty()) {
             List<UUID> expanded = new ArrayList<>();
             for (OrderItemSelection sel : item.getSelections()) {
@@ -820,15 +878,184 @@ class OrderServiceImpl implements PosPublicApi {
             }
             return List.copyOf(expanded);
         }
-        if (item.getComboId() != null) {
-            return catalogPublicApi.findComboById(item.getComboId())
-                .map(combo -> combo.items().stream()
-                    .filter(ci -> ci.defaultDishId() != null)
-                    .map(ci -> ci.defaultDishId())
-                    .toList())
-                .orElse(List.of());
-        }
         return List.of();
+    }
+
+    private Set<UUID> resolveRestrictedDailyMenuDishIds(UUID tenantId, UUID branchId, UUID cashShiftId) {
+        Optional<BranchServiceSessionDto> sessionOpt = dailyMenuPublicApi.getActiveServiceSession(tenantId, branchId);
+        if (sessionOpt.isPresent()) {
+            BranchServiceSessionDto session = sessionOpt.get();
+            boolean fullCatalog = "FULL_CATALOG".equalsIgnoreCase(session.menuMode());
+            if (!fullCatalog && session.dailyMenuId() != null) {
+                try {
+                    fullCatalog = dailyMenuPublicApi.getMenuById(session.dailyMenuId()).isFullCatalog();
+                } catch (Exception ignored) {
+                    fullCatalog = false;
+                }
+            }
+            if (fullCatalog) {
+                return null;
+            }
+            ShiftMenuDto shiftMenu = session.shiftMenu() != null
+                ? session.shiftMenu()
+                : dailyMenuPublicApi.getShiftMenu(cashShiftId).orElse(null);
+            if (shiftMenu != null) {
+                return shiftMenu.items().stream().map(ShiftMenuItemDto::dishId).collect(Collectors.toSet());
+            }
+            return Set.of();
+        }
+        Optional<ShiftMenuDto> shiftMenuOpt = dailyMenuPublicApi.getShiftMenu(cashShiftId);
+        if (shiftMenuOpt.isPresent() && shiftMenuOpt.get().menuId() != null) {
+            try {
+                DailyMenuDto menu = dailyMenuPublicApi.getMenuById(shiftMenuOpt.get().menuId());
+                if (!menu.isFullCatalog()) {
+                    return shiftMenuOpt.get().items().stream().map(ShiftMenuItemDto::dishId).collect(Collectors.toSet());
+                }
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private void validateComboOrderItem(
+        UUID tenantId,
+        UUID branchId,
+        CreateOrderItemRequest itemReq,
+        Set<UUID> restrictedMenuDishIds,
+        Map<UUID, ComboDto> comboCache
+    ) {
+        ComboDto combo = comboCache.computeIfAbsent(itemReq.comboId(), id ->
+            catalogPublicApi.findComboById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Combo", id))
+        );
+        if (!tenantId.equals(combo.tenantId()) || !combo.isActive()) {
+            throw new BusinessRuleException("El combo '" + combo.name() + "' no está activo.");
+        }
+
+        List<OrderItemSelectionRequest> selections = itemReq.selections() != null ? itemReq.selections() : List.of();
+        Map<String, List<OrderItemSelectionRequest>> selectionsBySlot = new HashMap<>();
+        for (OrderItemSelectionRequest sel : selections) {
+            String key = sel.slotLabel() != null ? sel.slotLabel().trim().toLowerCase(Locale.ROOT) : "";
+            selectionsBySlot.computeIfAbsent(key, k -> new ArrayList<>()).add(sel);
+        }
+
+        for (ComboItemDto comboItem : combo.items()) {
+            if (!"CATEGORY".equalsIgnoreCase(comboItem.selectionSource())) {
+                continue;
+            }
+            String slotKey = comboItem.name() != null ? comboItem.name().trim().toLowerCase(Locale.ROOT) : "";
+            List<OrderItemSelectionRequest> slotSelections = selectionsBySlot.getOrDefault(slotKey, List.of());
+
+            int totalSelected = slotSelections.stream()
+                .mapToInt(s -> Math.max(1, s.quantity()))
+                .sum();
+
+            if (totalSelected < comboItem.minSelections()) {
+                throw new ValidationException(
+                    "El bloque '" + comboItem.name() + "' del combo '" + combo.name() +
+                    "' requiere al menos " + comboItem.minSelections() + " selección(es)."
+                );
+            }
+            if (totalSelected > comboItem.maxSelections()) {
+                throw new ValidationException(
+                    "El bloque '" + comboItem.name() + "' del combo '" + combo.name() +
+                    "' permite como máximo " + comboItem.maxSelections() + " selección(es)."
+                );
+            }
+
+            for (OrderItemSelectionRequest sel : slotSelections) {
+                DishDto dish = catalogPublicApi.findDishById(sel.selectedDishId())
+                    .orElseThrow(() -> new EntityNotFoundException("Plato", sel.selectedDishId()));
+                if (!tenantId.equals(dish.tenantId()) || !dish.isActive()) {
+                    throw new BusinessRuleException("El plato '" + dish.name() + "' no está activo.");
+                }
+                if (comboItem.categoryId() != null && !comboItem.categoryId().equals(dish.categoryId())) {
+                    throw new ValidationException(
+                        "El plato '" + dish.name() + "' no pertenece a la categoría permitida para el bloque '" +
+                        comboItem.name() + "'."
+                    );
+                }
+                if (!catalogPublicApi.isDishAvailableInBranch(dish.id(), branchId)) {
+                    throw new BusinessRuleException(
+                        "El plato '" + dish.name() + "' no está disponible en esta sucursal."
+                    );
+                }
+                if (restrictedMenuDishIds != null && !restrictedMenuDishIds.contains(dish.id())) {
+                    throw new BusinessRuleException(
+                        "El plato '" + dish.name() + "' no está disponible en el menú activo de la jornada."
+                    );
+                }
+            }
+        }
+    }
+
+    private List<UUID> resolveComboUnitComponentDishIds(
+        UUID comboId,
+        List<OrderItemSelectionRequest> selections,
+        List<UUID> fallbackComponentDishIds,
+        Map<UUID, ComboDto> comboCache
+    ) {
+        List<UUID> resolved = new ArrayList<>();
+        Set<String> coveredSlots = new HashSet<>();
+
+        if (selections != null && !selections.isEmpty()) {
+            for (OrderItemSelectionRequest sel : selections) {
+                if (sel.selectedDishId() != null) {
+                    int repeat = Math.max(1, sel.quantity());
+                    for (int i = 0; i < repeat; i++) {
+                        resolved.add(sel.selectedDishId());
+                    }
+                }
+                if (sel.slotLabel() != null) {
+                    coveredSlots.add(sel.slotLabel().trim().toLowerCase(Locale.ROOT));
+                }
+            }
+
+            ComboDto combo = comboCache.computeIfAbsent(comboId, id ->
+                catalogPublicApi.findComboById(id).orElse(null)
+            );
+            if (combo != null) {
+                for (ComboItemDto ci : combo.items()) {
+                    String slotKey = ci.name() != null ? ci.name().trim().toLowerCase(Locale.ROOT) : "";
+                    if ("FIXED".equalsIgnoreCase(ci.selectionSource())
+                        && ci.defaultDishId() != null
+                        && !coveredSlots.contains(slotKey)) {
+                        int repeat = Math.max(1, ci.quantity());
+                        for (int i = 0; i < repeat; i++) {
+                            resolved.add(ci.defaultDishId());
+                        }
+                    }
+                }
+            }
+            return resolved;
+        }
+
+        if (fallbackComponentDishIds != null && !fallbackComponentDishIds.isEmpty()) {
+            for (UUID compId : fallbackComponentDishIds) {
+                if (compId != null) {
+                    resolved.add(compId);
+                }
+            }
+            return resolved;
+        }
+
+        ComboDto combo = comboCache.computeIfAbsent(comboId, id ->
+            catalogPublicApi.findComboById(id).orElse(null)
+        );
+        if (combo != null) {
+            for (ComboItemDto ci : combo.items()) {
+                if (ci.defaultDishId() != null
+                    && !"CATEGORY".equalsIgnoreCase(ci.selectionSource())
+                    && !"MENU_COURSE".equalsIgnoreCase(ci.selectionSource())) {
+                    int repeat = Math.max(1, ci.quantity());
+                    for (int i = 0; i < repeat; i++) {
+                        resolved.add(ci.defaultDishId());
+                    }
+                }
+            }
+        }
+        return resolved;
     }
 
     private String resolveUserName(UUID userId) {

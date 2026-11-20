@@ -1,6 +1,7 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject, signal, computed } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpHeaders, HttpParams, HttpResponse } from '@angular/common/http';
-import { Observable, tap, catchError, of, map } from 'rxjs';
+import { BehaviorSubject, Observable, tap, catchError, of, map } from 'rxjs';
 import {
   ParameterCategory,
   ParameterScope,
@@ -8,11 +9,16 @@ import {
   UpdateParameterRequest,
 } from '../models/configuration.model';
 
+export const SESSION_INACTIVITY_TIMEOUT_PARAM_KEY = 'security.session_inactivity_timeout_minutes';
+export const DEFAULT_SESSION_INACTIVITY_TIMEOUT_MINUTES = 15;
+export const SESSION_TIMEOUT_CACHE_PREFIX = 'session_inactivity_timeout_';
+
 @Injectable({
   providedIn: 'root',
 })
 export class ConfigurationService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpClient, { optional: true });
+  private readonly platformId = inject(PLATFORM_ID);
 
   // Estados Reactivos Principales
   readonly parameters = signal<SystemParameterDto[]>([]);
@@ -20,6 +26,10 @@ export class ConfigurationService {
   readonly selectedScope = signal<ParameterScope>('BRANCH');
   readonly selectedCategory = signal<ParameterCategory | 'ALL'>('ALL');
   readonly searchQuery = signal<string>('');
+
+  private readonly sessionInactivityTimeoutSubject = new BehaviorSubject<number | null>(null);
+  readonly sessionInactivityTimeout$ = this.sessionInactivityTimeoutSubject.asObservable();
+  readonly sessionInactivityTimeoutMinutes = signal<number | null>(null);
 
   // Caché de ETags para HTTP 304 Not Modified
   private readonly etagCache = new Map<string, { etag: string; data: SystemParameterDto[] }>();
@@ -69,6 +79,9 @@ export class ConfigurationService {
     category?: ParameterCategory | null,
     branchId?: string | null
   ): Observable<SystemParameterDto[]> {
+    if (!this.http) {
+      return of([]);
+    }
     const effectiveScope = scope || this.selectedScope();
     let params = new HttpParams().set('scope', effectiveScope);
 
@@ -104,6 +117,7 @@ export class ConfigurationService {
               this.etagCache.set(cacheKey, { etag, data: response.body });
             }
             this.parameters.set(response.body);
+            this.syncTimeoutFromParameterList(response.body);
             return response.body;
           }
           return this.parameters();
@@ -113,6 +127,7 @@ export class ConfigurationService {
           // Si el servidor retorna 304 Not Modified, reutilizar datos en caché
           if (err.status === 304 && cachedEntry) {
             this.parameters.set(cachedEntry.data);
+            this.syncTimeoutFromParameterList(cachedEntry.data);
             return of(cachedEntry.data);
           }
           throw err;
@@ -127,6 +142,9 @@ export class ConfigurationService {
     key: string,
     request: UpdateParameterRequest
   ): Observable<SystemParameterDto> {
+    if (!this.http) {
+      return of();
+    }
     return this.http
       .patch<SystemParameterDto>(`/api/v1/parameters/${encodeURIComponent(key)}`, request)
       .pipe(
@@ -136,6 +154,9 @@ export class ConfigurationService {
             list.map((item) => (item.key === updated.key ? updated : item))
           );
           this.etagCache.clear();
+          if (updated.key === SESSION_INACTIVITY_TIMEOUT_PARAM_KEY) {
+            this.syncTimeoutFromParameterList([updated]);
+          }
         })
       );
   }
@@ -148,6 +169,9 @@ export class ConfigurationService {
     scope?: ParameterScope,
     branchId?: string | null
   ): Observable<void> {
+    if (!this.http) {
+      return of(undefined);
+    }
     let params = new HttpParams();
     if (scope) {
       params = params.set('scope', scope);
@@ -165,6 +189,108 @@ export class ConfigurationService {
           this.loadParameters(scope, null, branchId).subscribe();
         })
       );
+  }
+
+  /**
+   * Consulta silenciosamente el parámetro security.session_inactivity_timeout_minutes
+   * a nivel TENANT para sincronizar el temporizador de inactividad sin mostrar toasts ante 403/offline.
+   */
+  loadSessionInactivityTimeout(tenantId?: string | null): Observable<number | null> {
+    if (!this.http) {
+      return of(null);
+    }
+    const params = new HttpParams().set('scope', 'TENANT').set('category', 'SECURITY');
+    const headers = new HttpHeaders().set('X-Skip-Error-Toast', 'true');
+
+    return this.http
+      .get<SystemParameterDto[]>('/api/v1/parameters', { params, headers })
+      .pipe(
+        map((list) => {
+          const param = (list || []).find((p) => p.key === SESSION_INACTIVITY_TIMEOUT_PARAM_KEY);
+          if (!param) {
+            return null;
+          }
+          const parsed = Number(param.effectiveValue || param.defaultValue);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            this.applySessionInactivityTimeout(parsed, tenantId);
+            return parsed;
+          }
+          return null;
+        }),
+        catchError(() => {
+          const cached = this.getCachedSessionInactivityTimeout(tenantId);
+          if (cached !== null) {
+            this.applySessionInactivityTimeout(cached, tenantId);
+            return of(cached);
+          }
+          return of(null);
+        })
+      );
+  }
+
+  getCachedSessionInactivityTimeout(tenantId?: string | null): number | null {
+    if (!tenantId || !this.isBrowser()) {
+      return null;
+    }
+    try {
+      const raw = localStorage.getItem(`${SESSION_TIMEOUT_CACHE_PREFIX}${tenantId}`);
+      if (!raw) {
+        return null;
+      }
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  restoreCachedSessionInactivityTimeout(tenantId?: string | null): number | null {
+    const cached = this.getCachedSessionInactivityTimeout(tenantId);
+    if (cached !== null) {
+      const normalized = Math.floor(cached);
+      this.sessionInactivityTimeoutMinutes.set(normalized);
+      this.sessionInactivityTimeoutSubject.next(normalized);
+      return normalized;
+    }
+    return null;
+  }
+
+  clearSessionCache(): void {
+    this.etagCache.clear();
+    this.parameters.set([]);
+    this.sessionInactivityTimeoutMinutes.set(null);
+    this.sessionInactivityTimeoutSubject.next(null);
+  }
+
+  private syncTimeoutFromParameterList(params: SystemParameterDto[], tenantId?: string | null): void {
+    const param = params.find((p) => p.key === SESSION_INACTIVITY_TIMEOUT_PARAM_KEY);
+    if (!param) {
+      return;
+    }
+    const parsed = Number(param.effectiveValue || param.defaultValue);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      this.applySessionInactivityTimeout(parsed, tenantId);
+    }
+  }
+
+  private applySessionInactivityTimeout(minutes: number, tenantId?: string | null): void {
+    const normalized = Math.floor(minutes);
+    if (normalized <= 0) {
+      return;
+    }
+    this.sessionInactivityTimeoutMinutes.set(normalized);
+    this.sessionInactivityTimeoutSubject.next(normalized);
+    if (tenantId && this.isBrowser()) {
+      try {
+        localStorage.setItem(`${SESSION_TIMEOUT_CACHE_PREFIX}${tenantId}`, String(normalized));
+      } catch {
+        // Ignorar errores de almacenamiento
+      }
+    }
+  }
+
+  private isBrowser(): boolean {
+    return isPlatformBrowser(this.platformId) && typeof window !== 'undefined';
   }
 
   setSearchQuery(query: string): void {

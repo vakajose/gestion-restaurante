@@ -22,6 +22,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -559,5 +560,103 @@ class CatalogIntegrationTest {
         mockMvc.perform(delete("/api/v1/catalog/ingredients/" + ingId)
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("TASK-711: PATCH /api/v1/catalog/dishes/{id}/inventory-strategy actualiza estrategia, valida enum y exige RBAC")
+    void shouldUpdateDishInventoryStrategyWithEnumValidationAndRbac() throws Exception {
+        MvcResult catsResult = mockMvc.perform(get("/api/v1/catalog/categories")
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        String categoryId = objectMapper.readTree(catsResult.getResponse().getContentAsString()).get(0).get("id").asText();
+
+        String code = "STRAT-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String dishJson = String.format("""
+            {
+                "code": "%s",
+                "name": "Plato Estrategia Dinámica",
+                "categoryId": "%s",
+                "salePrice": 25.00,
+                "isActive": true
+            }
+            """, code, categoryId);
+
+        MvcResult created = mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(dishJson))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.inventoryStrategy").value("RECIPE_BOM_STRICT"))
+            .andReturn();
+
+        String dishId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText();
+        String branchId = objectMapper.readTree(created.getResponse().getContentAsString()).get("branchId").asText();
+
+        // 1. Cambiar a DISH_AS_INVENTORY_UNIT
+        mockMvc.perform(patch("/api/v1/catalog/dishes/" + dishId + "/inventory-strategy")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    { "inventoryStrategy": "DISH_AS_INVENTORY_UNIT" }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.inventoryStrategy").value("DISH_AS_INVENTORY_UNIT"));
+
+        // 2. Cambiar a COMMERCIAL_NO_INVENTORY y verificar en listado por sucursal
+        mockMvc.perform(patch("/api/v1/catalog/dishes/" + dishId + "/inventory-strategy")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    { "inventoryStrategy": "COMMERCIAL_NO_INVENTORY" }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.inventoryStrategy").value("COMMERCIAL_NO_INVENTORY"));
+
+        mockMvc.perform(get("/api/v1/catalog/dishes")
+                .param("branchId", branchId)
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.code == '" + code + "')].inventoryStrategy").value("COMMERCIAL_NO_INVENTORY"));
+
+        // 3. Enum inválido -> 400 Bad Request
+        mockMvc.perform(patch("/api/v1/catalog/dishes/" + dishId + "/inventory-strategy")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    { "inventoryStrategy": "INVALID_STRATEGY" }
+                    """))
+            .andExpect(status().isBadRequest());
+
+        // 4. Plato inexistente -> 404 Not Found
+        mockMvc.perform(patch("/api/v1/catalog/dishes/" + UUID.randomUUID() + "/inventory-strategy")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    { "inventoryStrategy": "RECIPE_BOM_STRICT" }
+                    """))
+            .andExpect(status().isNotFound());
+
+        // 5. RBAC: un cajero sin permiso catalog:write recibe 403 Forbidden
+        MvcResult cashierLogin = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "tenantIdentifier": "demo-restaurant",
+                        "login": "cajero1",
+                        "password": "cajero123"
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andReturn();
+        String cashierToken = objectMapper.readTree(cashierLogin.getResponse().getContentAsString()).get("token").asText();
+
+        mockMvc.perform(patch("/api/v1/catalog/dishes/" + dishId + "/inventory-strategy")
+                .header("Authorization", "Bearer " + cashierToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    { "inventoryStrategy": "RECIPE_BOM_STRICT" }
+                    """))
+            .andExpect(status().isForbidden());
     }
 }

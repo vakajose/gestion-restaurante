@@ -1,276 +1,319 @@
-<app-page-wrapper
-  title="Menús del Día y Jornada de Sucursal"
-  subtitle="Configura el menú operativo de hoy (Carta Completa o Menú del Día compartido para todos los cajeros) y gestiona plantillas reutilizables."
-  [breadcrumbs]="[
-    { label: 'Catálogo', link: '/catalog' },
-    { label: 'Menús del Día' }
-  ]"
->
-  <!-- Banner Jornada Operativa de Hoy (BranchServiceSession) -->
-  <div class="mb-6 p-4 sm:p-5 rounded-xl border border-primary/25 bg-lightprimary/30 dark:bg-darksurface flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs" data-testid="service-session-banner">
-    <div class="space-y-1">
-      <div class="flex items-center gap-2 flex-wrap">
-        <span class="text-lg">📅</span>
-        <h2 class="text-sm sm:text-base font-bold text-link dark:text-white">
-          Jornada de Servicio de Hoy
-        </h2>
-        @if (currentSession(); as sess) {
-          <app-badge [color]="sess.status === 'ACTIVE' ? 'success' : 'primary'">
-            {{ sess.status === 'ACTIVE' ? 'En Curso' : 'Configurada' }}
-          </app-badge>
-          <app-badge [color]="sess.menuMode === 'DAILY_MENU' ? 'warning' : 'neutral'">
-            {{ sess.menuMode === 'DAILY_MENU' ? 'Menú del Día: ' + (sess.dailyMenuName || 'Asignado') : 'Toda la Carta' }}
-          </app-badge>
-        } @else {
-          <app-badge color="neutral">Sin Configurar</app-badge>
-        }
-      </div>
-      <p class="text-xs text-bodytext dark:text-darklink">
-        @if (currentSession(); as sess) {
-          Fecha operativa: <strong>{{ sess.serviceDate }}</strong>. Todos los cajeros de esta sucursal compartirán este menú y su disponibilidad de raciones.
-        } @else {
-          Aún no se definió un menú específico para hoy. Al abrir caja se aplicará la política configurada (Carta Completa automática si está habilitada).
-        }
-      </p>
-    </div>
-
-    <div class="flex items-center gap-2 shrink-0 flex-wrap">
-      <app-button
-        variant="primary"
-        (btnClick)="openSessionModal()"
-        data-testid="btn-configure-session"
+<ng-template #menusContent>
+  <div class="space-y-6">
+    <!-- Retorno fluido hacia Apertura de Turno POS si fue invocado desde allí -->
+    @if (returnToPosOpenShift()) {
+      <div
+        data-testid="return-to-pos-banner"
+        class="p-3.5 rounded-lg border border-primary/40 bg-lightprimary/40 dark:bg-primary/15 flex flex-wrap items-center justify-between gap-3"
       >
-        <span>⚙️ {{ currentSession() ? 'Cambiar Jornada' : 'Configurar Jornada de Hoy' }}</span>
-      </app-button>
-      @if (currentSession()) {
-        <app-button
-          variant="neutral"
-          [loading]="isSaving()"
-          (btnClick)="closeCurrentServiceSession()"
-          data-testid="btn-close-session"
-        >
-          <span>Cerrar Jornada</span>
-        </app-button>
-      }
-    </div>
-  </div>
-
-  <!-- Barra de Acciones y Filtros -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-    <div class="flex flex-wrap items-center gap-3 flex-1">
-      <div class="relative w-full sm:w-64">
-        <input
-          type="text"
-          placeholder="Buscar plantillas..."
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-          class="w-full px-3 py-2 pl-9 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white placeholder-bodytext/60 focus:outline-hidden focus:border-primary"
-          data-testid="search-menu-input"
-        />
-        <span class="absolute left-3 top-2.5 text-bodytext text-xs">🔍</span>
-      </div>
-
-      <select
-        [ngModel]="selectedDayFilter()"
-        (ngModelChange)="selectedDayFilter.set($event)"
-        class="px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary cursor-pointer"
-        data-testid="filter-day-select"
-      >
-        @for (day of daysOfWeekList; track day.value) {
-          <option [value]="day.value">{{ day.label }}</option>
-        }
-      </select>
-    </div>
-
-    <div class="shrink-0">
-      <app-button
-        variant="primary"
-        (btnClick)="openCreateModal()"
-        data-testid="btn-create-menu"
-      >
-        <span class="text-base leading-none mr-1">＋</span>
-        <span>Nueva Plantilla</span>
-      </app-button>
-    </div>
-  </div>
-
-  <!-- Feedback Alerts -->
-  @if (successMessage(); as msg) {
-    <div class="mb-4 p-4 rounded-md bg-lightsuccess text-success border border-success/30 flex items-center justify-between shadow-sm animate-fade-in">
-      <div class="flex items-center gap-2">
-        <span class="text-lg">✓</span>
-        <span class="text-sm font-medium">{{ msg }}</span>
-      </div>
-      <button type="button" (click)="successMessage.set(null)" class="text-success hover:opacity-75 font-bold text-base">&times;</button>
-    </div>
-  }
-
-  @if (errorMessage(); as err) {
-    <div class="mb-4 p-4 rounded-md bg-lighterror text-error border border-error/30 flex items-center justify-between shadow-sm animate-fade-in">
-      <div class="flex items-center gap-2">
-        <span class="text-lg">⚠️</span>
-        <span class="text-sm font-medium">{{ err }}</span>
-      </div>
-      <button type="button" (click)="errorMessage.set(null)" class="text-error hover:opacity-75 font-bold text-base">&times;</button>
-    </div>
-  }
-
-  <!-- Lista de Menús en Cards -->
-  @if (isLoading()) {
-    <div class="py-12 text-center text-bodytext">
-      <span class="animate-spin inline-block mr-2">⏳</span> Cargando plantillas de menú...
-    </div>
-  } @else if (filteredMenus().length === 0) {
-    <app-card>
-      <div class="text-center py-12 space-y-3">
-        <div class="text-4xl">📋</div>
-        <h3 class="text-base font-semibold text-link dark:text-white">No se encontraron plantillas de menú</h3>
-        <p class="text-sm text-bodytext max-w-md mx-auto">
-          Crea tu primera plantilla de Menú del Día para gestionar entradas, segundos, bebidas, combos armables y cupos compartidos.
-        </p>
-        <div class="pt-2">
-          <app-button variant="primary" (btnClick)="openCreateModal()">
-            Crear Plantilla Ahora
-          </app-button>
+        <div class="text-xs text-link dark:text-white flex items-center gap-2">
+          <span>🔓</span>
+          <span>
+            Estás gestionando <strong>Menús</strong> desde la apertura de turno. Cuando termines, vuelve para continuar abriendo tu caja.
+          </span>
         </div>
+        <button
+          type="button"
+          data-testid="back-to-pos-open-shift-btn"
+          (click)="returnToPosShiftOpening()"
+          class="btn text-xs py-1.5 px-3 cursor-pointer"
+        >
+          ← Volver a Apertura de Turno
+        </button>
       </div>
-    </app-card>
-  } @else {
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-      @for (menu of filteredMenus(); track menu.id) {
-        <app-card>
-          <div class="p-5 space-y-4">
-            <!-- Header Card -->
-            <div class="space-y-2.5">
-              <div>
-                <h3 class="font-bold text-base text-link dark:text-white flex items-center gap-2">
-                  <span class="shrink-0">🍴</span>
-                  <span class="break-words">{{ menu.name }}</span>
-                </h3>
-                @if (menu.description) {
-                  <p class="text-xs text-bodytext mt-1 line-clamp-2">{{ menu.description }}</p>
+    }
+
+    <!-- Banner Jornada Operativa de Hoy (BranchServiceSession) -->
+    <div class="p-4 sm:p-5 rounded-xl border border-primary/25 bg-lightprimary/30 dark:bg-darksurface flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs" data-testid="service-session-banner">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-lg">📅</span>
+          <h2 class="text-sm sm:text-base font-bold text-link dark:text-white">
+            Jornada de Servicio de Hoy
+          </h2>
+          @if (currentSession(); as sess) {
+            <app-badge [color]="sess.status === 'ACTIVE' ? 'success' : 'primary'">
+              {{ sess.status === 'ACTIVE' ? 'En Curso' : 'Configurada' }}
+            </app-badge>
+            <app-badge [color]="sess.menuMode === 'DAILY_MENU' ? 'warning' : 'neutral'">
+              {{ sess.menuMode === 'DAILY_MENU' ? 'Menú: ' + (sess.dailyMenuName || 'Asignado') : 'Carta Completa' }}
+            </app-badge>
+          } @else {
+            <app-badge color="neutral">Sin Configurar</app-badge>
+          }
+        </div>
+        <p class="text-xs text-bodytext dark:text-darklink">
+          @if (currentSession(); as sess) {
+            Fecha operativa: <strong>{{ sess.serviceDate }}</strong>. Todos los cajeros de esta sucursal compartirán este menú y su disponibilidad de raciones.
+          } @else {
+            Aún no se definió un menú específico para hoy. Al abrir caja se aplicará la política configurada (Carta Completa automática o menú sugerido del día).
+          }
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <app-button
+          variant="primary"
+          (btnClick)="openSessionModal()"
+          data-testid="btn-configure-session"
+        >
+          <span>⚙️ {{ currentSession() ? 'Cambiar Jornada' : 'Configurar Jornada de Hoy' }}</span>
+        </app-button>
+        @if (currentSession()) {
+          <app-button
+            variant="neutral"
+            [loading]="isSaving()"
+            (btnClick)="closeCurrentServiceSession()"
+            data-testid="btn-close-session"
+          >
+            <span>Cerrar Jornada</span>
+          </app-button>
+        }
+      </div>
+    </div>
+
+    <!-- Barra de Acciones y Filtros -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3 flex-1">
+        <div class="relative w-full sm:w-64">
+          <input
+            type="text"
+            placeholder="Buscar menús..."
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+            class="w-full px-3 py-2 pl-9 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white placeholder-bodytext/60 focus:outline-hidden focus:border-primary"
+            data-testid="search-menu-input"
+          />
+          <span class="absolute left-3 top-2.5 text-bodytext text-xs">🔍</span>
+        </div>
+
+        <select
+          [ngModel]="selectedDayFilter()"
+          (ngModelChange)="selectedDayFilter.set($event)"
+          class="px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary cursor-pointer"
+          data-testid="filter-day-select"
+        >
+          @for (day of daysOfWeekList; track day.value) {
+            <option [value]="day.value">{{ day.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="shrink-0">
+        <app-button
+          variant="primary"
+          (btnClick)="openCreateModal()"
+          data-testid="btn-create-menu"
+        >
+          <span class="text-base leading-none mr-1">＋</span>
+          <span>Nuevo Menú</span>
+        </app-button>
+      </div>
+    </div>
+
+    <!-- Lista de Menús en Cards -->
+    @if (isLoading()) {
+      <div class="py-12 text-center text-bodytext">
+        <span class="animate-spin inline-block mr-2">⏳</span> Cargando menús...
+      </div>
+    } @else if (filteredMenus().length === 0) {
+      <app-card>
+        <div class="text-center py-12 space-y-3">
+          <div class="text-4xl">📋</div>
+          <h3 class="text-base font-semibold text-link dark:text-white">No se encontraron menús</h3>
+          <p class="text-sm text-bodytext max-w-md mx-auto">
+            Crea un menú reutilizable para definir platos, cupos diarios, precios especiales por menú, combos habilitados y día por defecto.
+          </p>
+          <div class="pt-2">
+            <app-button variant="primary" (btnClick)="openCreateModal()">
+              Crear Menú Ahora
+            </app-button>
+          </div>
+        </div>
+      </app-card>
+    } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        @for (menu of filteredMenus(); track menu.id) {
+          <app-card>
+            <div class="p-5 space-y-4">
+              <!-- Header Card -->
+              <div class="space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="font-bold text-base text-link dark:text-white flex items-center gap-2 flex-wrap">
+                      <span class="shrink-0">{{ menu.isFullCatalog ? '📖' : '🍴' }}</span>
+                      <span class="break-words">{{ menu.name }}</span>
+                    </h3>
+                    @if (menu.description) {
+                      <p class="text-xs text-bodytext mt-1 line-clamp-2">{{ menu.description }}</p>
+                    }
+                  </div>
+                </div>
+
+                <!-- Badges de Carta Completa / Día por Defecto / Sugerido hoy -->
+                @if (menu.isFullCatalog || menu.defaultDayOfWeek || menu.isDefaultForToday) {
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    @if (menu.isFullCatalog) {
+                      <app-badge size="sm" color="neutral" data-testid="menu-full-catalog-badge">
+                        📖 Carta Completa
+                      </app-badge>
+                    }
+                    @if (menu.defaultDayOfWeek) {
+                      <app-badge size="sm" color="warning" data-testid="menu-default-day-badge">
+                        ⭐ Por defecto: {{ getDefaultDayLabel(menu.defaultDayOfWeek) }}
+                      </app-badge>
+                    }
+                    @if (menu.isDefaultForToday) {
+                      <app-badge size="sm" color="success" data-testid="menu-suggested-today-badge">
+                        ✨ Sugerido para hoy
+                      </app-badge>
+                    }
+                  </div>
                 }
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap gap-1">
-                  @for (dayLabel of formatDayBadges(menu.dayOfWeek); track $index) {
-                    <app-badge size="sm" [color]="menu.dayOfWeek === 'ALL' ? 'neutral' : 'primary'">
-                      {{ dayLabel }}
-                    </app-badge>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap gap-1">
+                    @for (dayLabel of formatDayBadges(menu.dayOfWeek); track $index) {
+                      <app-badge size="sm" [color]="menu.dayOfWeek === 'ALL' ? 'neutral' : 'primary'">
+                        {{ dayLabel }}
+                      </app-badge>
+                    }
+                  </div>
+                  @if (menu.priceMode === 'FIXED_PACKAGE' && menu.packagePrice !== null && menu.packagePrice !== undefined) {
+                    <span class="text-xs font-bold text-primary whitespace-nowrap">
+                      Paquete: Bs. {{ menu.packagePrice | number:'1.2-2' }}
+                    </span>
+                  } @else {
+                    <span class="text-[11px] font-semibold text-bodytext whitespace-nowrap">Venta por plato</span>
                   }
                 </div>
-                @if (menu.priceMode === 'FIXED_PACKAGE' && menu.packagePrice !== null && menu.packagePrice !== undefined) {
-                  <span class="text-xs font-bold text-primary whitespace-nowrap">
-                    Paquete: Bs. {{ menu.packagePrice | number:'1.2-2' }}
+              </div>
+
+              <!-- Resumen de Platos -->
+              <div class="border-t border-border dark:border-darkborder pt-3 space-y-2">
+                <div class="flex items-center justify-between text-xs text-bodytext font-medium">
+                  <span>
+                    Platos: {{ menu.items ? menu.items.length : 0 }}
+                    @if (menu.comboIds && menu.comboIds.length > 0) {
+                      · Combos: {{ menu.comboIds.length }}
+                    }
                   </span>
-                } @else {
-                  <span class="text-[11px] font-semibold text-bodytext whitespace-nowrap">Venta por plato</span>
-                }
-              </div>
-            </div>
+                  <button
+                    type="button"
+                    (click)="toggleExpand(menu.id)"
+                    class="text-primary hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                    data-testid="toggle-menu-items"
+                  >
+                    <span>{{ expandedMenuId() === menu.id ? 'Ocultar Detalle' : 'Ver Detalle' }}</span>
+                    <span>{{ expandedMenuId() === menu.id ? '▲' : '▼' }}</span>
+                  </button>
+                </div>
 
-            <!-- Resumen de Platos por Tiempo de Servicio -->
-            <div class="border-t border-border dark:border-darkborder pt-3 space-y-2">
-              <div class="flex items-center justify-between text-xs text-bodytext font-medium">
-                <span>
-                  Platos: {{ menu.items ? menu.items.length : 0 }}
-                  @if (menu.comboIds && menu.comboIds.length > 0) {
-                    · Combos: {{ menu.comboIds.length }}
-                  }
-                </span>
-                <button
-                  type="button"
-                  (click)="toggleExpand(menu.id)"
-                  class="text-primary hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-                  data-testid="toggle-menu-items"
-                >
-                  <span>{{ expandedMenuId() === menu.id ? 'Ocultar Detalle' : 'Ver Detalle' }}</span>
-                  <span>{{ expandedMenuId() === menu.id ? '▲' : '▼' }}</span>
-                </button>
-              </div>
-
-              <!-- Vista Expandida de Platos -->
-              @if (expandedMenuId() === menu.id) {
-                <div class="mt-3 space-y-2 bg-surface/50 dark:bg-darksurface/50 p-3 rounded-md border border-border dark:border-darkborder text-xs animate-fade-in">
-                  @for (item of menu.items; track item.id) {
-                    <div class="flex items-center justify-between py-1 border-b border-border/50 last:border-b-0 gap-2">
-                      <div class="flex items-center gap-2 truncate">
-                        <app-badge [color]="getCourseBadgeColor(item.courseType)" size="sm">
-                          {{ getCourseLabel(item.courseType) }}
-                        </app-badge>
-                        <span class="font-medium text-link dark:text-white truncate">
-                          {{ item.dishName || item.dishCode }}
-                        </span>
+                <!-- Vista Expandida de Platos -->
+                @if (expandedMenuId() === menu.id) {
+                  <div class="mt-3 space-y-2 bg-surface/50 dark:bg-darksurface/50 p-3 rounded-md border border-border dark:border-darkborder text-xs animate-fade-in">
+                    @for (item of menu.items; track item.id) {
+                      <div class="flex items-center justify-between py-1 border-b border-border/50 last:border-b-0 gap-2">
+                        <div class="flex items-center gap-2 truncate">
+                          @if (item.courseType) {
+                            <app-badge [color]="getCourseBadgeColor(item.courseType)" size="sm">
+                              {{ getCourseLabel(item.courseType) }}
+                            </app-badge>
+                          }
+                          <span class="font-medium text-link dark:text-white truncate">
+                            {{ item.dishName || item.dishCode }}
+                          </span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          @if (item.overridePrice !== null && item.overridePrice !== undefined) {
+                            <span class="text-[11px] font-bold text-primary bg-lightprimary px-1.5 py-0.5 rounded">
+                              Bs. {{ item.overridePrice | number:'1.2-2' }}
+                            </span>
+                          }
+                          <span class="text-bodytext">
+                            {{ item.isUnlimited ? '∞' : item.suggestedQuota + ' uds' }}
+                          </span>
+                          @if (!item.allowIndividualSale) {
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-warning/15 text-warning font-semibold">Solo Combo</span>
+                          }
+                        </div>
                       </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-bodytext">
-                          {{ item.isUnlimited ? '∞' : item.suggestedQuota + ' uds' }}
-                        </span>
-                        @if (!item.allowIndividualSale) {
-                          <span class="text-[10px] px-1.5 py-0.5 rounded bg-warning/15 text-warning font-semibold">Solo Combo</span>
+                    }
+                    @if (menu.comboIds && menu.comboIds.length > 0) {
+                      <div class="pt-1 text-[11px] text-primary font-semibold">
+                        Combos vinculados:
+                        @for (cid of menu.comboIds; track cid; let last = $last) {
+                          <span>{{ getComboName(cid) }}{{ last ? '' : ', ' }}</span>
                         }
                       </div>
-                    </div>
-                  }
-                  @if (menu.comboIds && menu.comboIds.length > 0) {
-                    <div class="pt-1 text-[11px] text-primary font-semibold">
-                      Combos vinculados:
-                      @for (cid of menu.comboIds; track cid; let last = $last) {
-                        <span>{{ getComboName(cid) }}{{ last ? '' : ', ' }}</span>
-                      }
-                    </div>
-                  }
-                </div>
-              }
-            </div>
+                    }
+                  </div>
+                }
+              </div>
 
-            <!-- Acciones de Plantilla -->
-            <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60 dark:border-darkborder/60">
-              <button
-                type="button"
-                (click)="openEditModal(menu)"
-                class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-link dark:text-white cursor-pointer"
-                [attr.data-testid]="'btn-edit-menu-' + menu.id"
-              >
-                ✏️ Editar
-              </button>
-              <button
-                type="button"
-                (click)="openCloneModal(menu)"
-                class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-primary cursor-pointer"
-                [attr.data-testid]="'btn-clone-menu-' + menu.id"
-              >
-                📋 Clonar
-              </button>
-              <button
-                type="button"
-                (click)="requestDeleteMenu(menu)"
-                class="px-2.5 py-1 text-xs font-semibold rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                [attr.data-testid]="'btn-delete-menu-' + menu.id"
-              >
-                🗑️
-              </button>
+              <!-- Acciones de Menú -->
+              <div class="flex items-center justify-end gap-1.5 flex-wrap pt-2 border-t border-border/60 dark:border-darkborder/60">
+                <button
+                  type="button"
+                  (click)="openEditModal(menu)"
+                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-link dark:text-white cursor-pointer"
+                  [attr.data-testid]="'btn-edit-menu-' + menu.id"
+                >
+                  ✏️ Editar
+                </button>
+                <button
+                  type="button"
+                  (click)="duplicateMenu(menu)"
+                  [disabled]="isSaving()"
+                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-primary cursor-pointer disabled:opacity-50"
+                  [attr.data-testid]="'btn-duplicate-menu-' + menu.id"
+                >
+                  📄 Duplicar
+                </button>
+                @if (branches().length >= 2) {
+                  <button
+                    type="button"
+                    (click)="openCloneModal(menu)"
+                    class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-bodytext dark:text-darklink cursor-pointer"
+                    [attr.data-testid]="'btn-clone-menu-' + menu.id"
+                  >
+                    📋 Clonar a Sucursal
+                  </button>
+                }
+                @if (!menu.isFullCatalog) {
+                  <button
+                    type="button"
+                    (click)="requestDeleteMenu(menu)"
+                    class="px-2.5 py-1 text-xs font-semibold rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                    [attr.data-testid]="'btn-delete-menu-' + menu.id"
+                    title="Eliminar menú"
+                  >
+                    🗑️
+                  </button>
+                }
+              </div>
             </div>
-          </div>
-        </app-card>
-      }
-    </div>
-  }
+          </app-card>
+        }
+      </div>
+    }
+  </div>
 
-  <!-- Modal Crear / Editar Plantilla de Menú -->
+  <!-- Modal Crear / Editar Menú -->
   <app-modal
     [isOpen]="showCreateModal()"
-    [title]="editingMenuId() ? 'Editar Plantilla de Menú del Día' : 'Nueva Plantilla de Menú del Día'"
-    subtitle="Define platos por tiempo de servicio, cupos diarios (o stock ilimitado), venta suelta y combos vinculados."
+    [title]="editingMenuId() ? 'Editar Menú' : 'Nuevo Menú'"
+    subtitle="Define platos, cupos (finitos o ilimitados), precio específico opcional por menú y día por defecto."
     size="lg"
     [hasCustomFooter]="true"
+    [formErrorSummary]="showCreateModal() ? errorMessage() : null"
     (closeModal)="closeCreateModal()"
   >
     <div class="space-y-4 text-sm">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="input-menu-name" class="block text-xs font-semibold text-link dark:text-white mb-1">
-            Nombre de la Plantilla *
+            Nombre del Menú *
           </label>
           <input
             id="input-menu-name"
@@ -284,26 +327,48 @@
         </div>
 
         <div>
-          <span class="block text-xs font-semibold text-link dark:text-white mb-1.5">
-            Días de Aplicación Habitual
-          </span>
-          <div class="flex items-center gap-1.5 flex-wrap" data-testid="multi-day-selector">
-            @for (day of weekDays; track day.value) {
-              <button
-                type="button"
-                (click)="toggleDayOfWeek(day.value)"
-                [class.bg-primary]="isDaySelected(day.value)"
-                [class.text-white]="isDaySelected(day.value)"
-                [class.border-primary]="isDaySelected(day.value)"
-                [class.bg-surface]="!isDaySelected(day.value)"
-                [class.text-bodytext]="!isDaySelected(day.value)"
-                class="px-2.5 py-1 text-xs font-semibold rounded-md border border-border transition-colors hover:border-primary cursor-pointer"
-                [attr.data-testid]="'day-btn-' + day.value.toLowerCase()"
-              >
-                {{ day.short }}
-              </button>
+          <label for="select-default-day" class="block text-xs font-semibold text-link dark:text-white mb-1">
+            Día por defecto (Auto-sugerido en apertura)
+          </label>
+          <select
+            id="select-default-day"
+            [ngModel]="formDefaultDayOfWeek()"
+            (ngModelChange)="formDefaultDayOfWeek.set($event)"
+            class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary cursor-pointer"
+            data-testid="select-default-day"
+          >
+            @for (opt of defaultDayOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
             }
-          </div>
+          </select>
+          @if (conflictingDefaultDayMenu(); as conflictMenu) {
+            <p class="mt-1 text-[11px] text-warning font-medium" data-testid="default-day-conflict-warning">
+              ⚠️ El menú "{{ conflictMenu.name }}" ya está configurado como predeterminado para ese día (máx. 1 por día).
+            </p>
+          }
+        </div>
+      </div>
+
+      <div>
+        <span class="block text-xs font-semibold text-link dark:text-white mb-1.5">
+          Días de Aplicación Habitual
+        </span>
+        <div class="flex items-center gap-1.5 flex-wrap" data-testid="multi-day-selector">
+          @for (day of weekDays; track day.value) {
+            <button
+              type="button"
+              (click)="toggleDayOfWeek(day.value)"
+              [class.bg-primary]="isDaySelected(day.value)"
+              [class.text-white]="isDaySelected(day.value)"
+              [class.border-primary]="isDaySelected(day.value)"
+              [class.bg-surface]="!isDaySelected(day.value)"
+              [class.text-bodytext]="!isDaySelected(day.value)"
+              class="px-2.5 py-1 text-xs font-semibold rounded-md border border-border transition-colors hover:border-primary cursor-pointer"
+              [attr.data-testid]="'day-btn-' + day.value.toLowerCase()"
+            >
+              {{ day.short }}
+            </button>
+          }
         </div>
       </div>
 
@@ -358,201 +423,230 @@
         }
       </div>
 
-      <!-- Sección Agregar Platos al Menú -->
-      <div class="border-t border-border dark:border-darkborder pt-4">
-        <h4 class="text-xs font-bold uppercase tracking-wider text-primary mb-3">
-          Agregar Platos a la Plantilla
-        </h4>
-
-        <div class="bg-surface/60 dark:bg-darksurface/60 p-3 rounded-lg border border-border dark:border-darkborder space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="sm:col-span-2">
-              <label for="select-item-dish" class="block text-[11px] font-semibold text-bodytext mb-1">Plato del Catálogo *</label>
-              <select
-                id="select-item-dish"
-                [ngModel]="selectedDishId()"
-                (ngModelChange)="selectedDishId.set($event)"
-                class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
-                data-testid="select-item-dish"
-              >
-                @for (d of dishes(); track d.dishId) {
-                  <option [value]="d.dishId">{{ d.code }} - {{ d.name }} (Bs. {{ d.effectivePrice }})</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label for="select-item-course" class="block text-[11px] font-semibold text-bodytext mb-1">Tiempo de Servicio *</label>
-              <select
-                id="select-item-course"
-                [ngModel]="selectedCourseType()"
-                (ngModelChange)="selectedCourseType.set($event)"
-                class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
-                data-testid="select-item-course"
-              >
-                @for (ct of courseTypesList; track ct.value) {
-                  <option [value]="ct.value">{{ ct.label }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-            <div>
-              <label for="input-item-quota" class="block text-[11px] font-semibold text-bodytext mb-1">Cupo Sugerido</label>
-              <input
-                id="input-item-quota"
-                type="number"
-                min="0"
-                [disabled]="selectedIsUnlimited()"
-                [ngModel]="selectedSuggestedQuota()"
-                (ngModelChange)="selectedSuggestedQuota.set($event)"
-                class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary disabled:opacity-50"
-                data-testid="input-item-quota"
-              />
-            </div>
-
-            <div>
-              <label for="input-item-override" class="block text-[11px] font-semibold text-bodytext mb-1">Precio Especial (Opc.)</label>
-              <input
-                id="input-item-override"
-                type="number"
-                step="0.50"
-                min="0"
-                placeholder="Precio catálogo"
-                [ngModel]="selectedOverridePrice()"
-                (ngModelChange)="selectedOverridePrice.set($event)"
-                class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white"
-              />
-            </div>
-
-            <div class="space-y-1.5 text-xs">
-              <label class="flex items-center gap-1.5 cursor-pointer text-link dark:text-white">
-                <input
-                  type="checkbox"
-                  [ngModel]="selectedIsUnlimited()"
-                  (ngModelChange)="selectedIsUnlimited.set($event)"
-                  class="w-3.5 h-3.5 rounded text-primary"
-                />
-                <span>Stock ilimitado</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer text-link dark:text-white">
-                <input
-                  type="checkbox"
-                  [ngModel]="selectedAllowIndividualSale()"
-                  (ngModelChange)="selectedAllowIndividualSale.set($event)"
-                  class="w-3.5 h-3.5 rounded text-primary"
-                />
-                <span>Vender suelto en POS</span>
-              </label>
-            </div>
-
-            <div>
-              <button
-                type="button"
-                (click)="addItemToForm()"
-                class="w-full py-1.5 px-3 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary/90 transition-colors shadow-xs cursor-pointer"
-                data-testid="btn-add-item-to-menu"
-              >
-                ＋ Añadir Plato
-              </button>
-            </div>
-          </div>
+      @if (editingMenuIsFullCatalog()) {
+        <div class="p-3 rounded-lg border border-primary/30 bg-lightprimary/20 text-xs text-link dark:text-white">
+          <strong>📖 Menú Carta Completa:</strong> Sus platos y combos se sincronizan automáticamente con todo el catálogo activo de la sucursal. Puedes ajustar su nombre, descripción o asignarlo como día por defecto.
         </div>
+      } @else {
+        <!-- Sección Agregar Platos al Menú -->
+        <div class="border-t border-border dark:border-darkborder pt-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-primary mb-3">
+            Platos del Menú (Cupo y Precio Específico Opcional)
+          </h4>
 
-        <!-- Tabla de Platos Agregados -->
-        <div class="mt-3">
-          <span class="block text-xs font-semibold text-bodytext mb-2">
-            Platos en la Plantilla ({{ formItems().length }})
-          </span>
-          @if (formItems().length === 0) {
-            <p class="text-xs text-bodytext/70 italic p-3 text-center border border-dashed border-border rounded-md">
-              Aún no has agregado ningún plato. Selecciona un plato arriba y presiona "Añadir Plato".
-            </p>
-          } @else {
-            <div class="border border-border dark:border-darkborder rounded-md overflow-hidden max-h-52 overflow-y-auto">
-              <table class="w-full text-xs text-left">
-                <thead class="bg-surface/80 dark:bg-darksurface/80 border-b border-border font-semibold text-bodytext">
-                  <tr>
-                    <th class="px-3 py-2">Tiempo</th>
-                    <th class="px-3 py-2">Plato</th>
-                    <th class="px-3 py-2 text-center">Cupo</th>
-                    <th class="px-3 py-2 text-center">Venta Suelta</th>
-                    <th class="px-3 py-2 text-right">Acción</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                  @for (item of formItems(); track item.dishId; let idx = $index) {
-                    <tr>
-                      <td class="px-3 py-2">
-                        <app-badge [color]="getCourseBadgeColor(item.courseType)" size="sm">
-                          {{ getCourseLabel(item.courseType) }}
-                        </app-badge>
-                      </td>
-                      <td class="px-3 py-2 font-medium text-link dark:text-white">
-                        {{ getDishName(item.dishId) }}
-                      </td>
-                      <td class="px-3 py-2 text-center">
-                        <button
-                          type="button"
-                          (click)="toggleFormItemUnlimited(idx)"
-                          class="font-bold text-primary hover:underline cursor-pointer"
-                          title="Alternar ilimitado"
-                        >
-                          {{ item.isUnlimited ? '∞ Ilimitado' : item.suggestedQuota }}
-                        </button>
-                      </td>
-                      <td class="px-3 py-2 text-center">
-                        <button
-                          type="button"
-                          (click)="toggleFormItemIndividualSale(idx)"
-                          class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
-                          [ngClass]="item.allowIndividualSale !== false ? 'bg-lightsuccess text-success' : 'bg-lightwarning text-warning'"
-                        >
-                          {{ item.allowIndividualSale !== false ? 'Sí' : 'Solo Combo' }}
-                        </button>
-                      </td>
-                      <td class="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          (click)="removeItemFromForm(idx)"
-                          class="text-error hover:text-error/80 font-bold cursor-pointer"
-                          title="Eliminar plato"
-                          data-testid="btn-remove-item"
-                        >
-                          ✕
-                        </button>
-                      </td>
-                    </tr>
+          <div class="bg-surface/60 dark:bg-darksurface/60 p-3 rounded-lg border border-border dark:border-darkborder space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-2">
+                <label for="select-item-dish" class="block text-[11px] font-semibold text-bodytext mb-1">Plato del Catálogo *</label>
+                <select
+                  id="select-item-dish"
+                  [ngModel]="selectedDishId()"
+                  (ngModelChange)="selectedDishId.set($event)"
+                  class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
+                  data-testid="select-item-dish"
+                >
+                  @for (d of dishes(); track d.dishId) {
+                    <option [value]="d.dishId">{{ d.code }} - {{ d.name }} (Bs. {{ d.effectivePrice }})</option>
                   }
-                </tbody>
-              </table>
+                </select>
+              </div>
+
+              <div>
+                <label for="select-item-course" class="block text-[11px] font-semibold text-bodytext mb-1">Etiqueta / Tiempo (Opc.)</label>
+                <select
+                  id="select-item-course"
+                  [ngModel]="selectedCourseType()"
+                  (ngModelChange)="selectedCourseType.set($event)"
+                  class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
+                  data-testid="select-item-course"
+                >
+                  @for (ct of courseTypesList; track ct.value) {
+                    <option [value]="ct.value">{{ ct.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <div>
+                <label for="input-item-quota" class="block text-[11px] font-semibold text-bodytext mb-1">Cupo Sugerido</label>
+                <input
+                  id="input-item-quota"
+                  type="number"
+                  min="0"
+                  [disabled]="selectedIsUnlimited()"
+                  [ngModel]="selectedSuggestedQuota()"
+                  (ngModelChange)="selectedSuggestedQuota.set($event)"
+                  class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary disabled:opacity-50"
+                  data-testid="input-item-quota"
+                />
+              </div>
+
+              <div>
+                <label for="input-item-override" class="block text-[11px] font-semibold text-bodytext mb-1">Precio en Menú (Opc.)</label>
+                <input
+                  id="input-item-override"
+                  type="number"
+                  step="0.50"
+                  min="0"
+                  placeholder="Precio catálogo"
+                  [ngModel]="selectedOverridePrice()"
+                  (ngModelChange)="selectedOverridePrice.set($event)"
+                  class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white"
+                  data-testid="input-item-override-price"
+                />
+              </div>
+
+              <div class="space-y-1.5 text-xs">
+                <label class="flex items-center gap-1.5 cursor-pointer text-link dark:text-white">
+                  <input
+                    type="checkbox"
+                    [ngModel]="selectedIsUnlimited()"
+                    (ngModelChange)="selectedIsUnlimited.set($event)"
+                    class="w-3.5 h-3.5 rounded text-primary"
+                  />
+                  <span>Stock ilimitado</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-link dark:text-white">
+                  <input
+                    type="checkbox"
+                    [ngModel]="selectedAllowIndividualSale()"
+                    (ngModelChange)="selectedAllowIndividualSale.set($event)"
+                    class="w-3.5 h-3.5 rounded text-primary"
+                  />
+                  <span>Vender suelto en POS</span>
+                </label>
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  (click)="addItemToForm()"
+                  class="w-full py-1.5 px-3 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary/90 transition-colors shadow-xs cursor-pointer"
+                  data-testid="btn-add-item-to-menu"
+                >
+                  ＋ Añadir Plato
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabla de Platos Agregados -->
+          <div class="mt-3">
+            <span class="block text-xs font-semibold text-bodytext mb-2">
+              Platos en el Menú ({{ formItems().length }})
+            </span>
+            @if (formItems().length === 0) {
+              <p class="text-xs text-bodytext/70 italic p-3 text-center border border-dashed border-border rounded-md">
+                Aún no has agregado ningún plato. Selecciona un plato arriba y presiona "Añadir Plato".
+              </p>
+            } @else {
+              <div class="border border-border dark:border-darkborder rounded-md overflow-hidden max-h-60 overflow-y-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-surface/80 dark:bg-darksurface/80 border-b border-border font-semibold text-bodytext">
+                    <tr>
+                      <th class="px-2.5 py-2">Plato</th>
+                      <th class="px-2.5 py-2 text-center">Cupo</th>
+                      <th class="px-2.5 py-2 text-center">Precio Menú (Bs.)</th>
+                      <th class="px-2.5 py-2 text-center">Venta Suelta</th>
+                      <th class="px-2.5 py-2 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border">
+                    @for (item of formItems(); track item.dishId; let idx = $index) {
+                      <tr>
+                        <td class="px-2.5 py-2">
+                          <div class="font-medium text-link dark:text-white">{{ getDishName(item.dishId) }}</div>
+                          @if (getDishCatalogPrice(item.dishId); as catPrice) {
+                            <span class="text-[10px] text-bodytext">Catálogo: Bs. {{ catPrice | number:'1.2-2' }}</span>
+                          }
+                        </td>
+                        <td class="px-2.5 py-2 text-center">
+                          <div class="flex items-center justify-center gap-1.5">
+                            <input
+                              type="number"
+                              min="0"
+                              [disabled]="!!item.isUnlimited"
+                              [ngModel]="item.suggestedQuota"
+                              (ngModelChange)="updateFormItemQuota(idx, $event)"
+                              [attr.data-testid]="'form-item-quota-input-' + item.dishId"
+                              class="w-14 px-1.5 py-1 text-center text-xs border border-border rounded bg-surface dark:bg-darksurface disabled:opacity-40"
+                            />
+                            <button
+                              type="button"
+                              (click)="toggleFormItemUnlimited(idx)"
+                              class="px-1.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border"
+                              [ngClass]="item.isUnlimited ? 'bg-lightprimary text-primary border-primary/40' : 'bg-surface text-bodytext border-border'"
+                              title="Alternar cupo ilimitado / finito"
+                            >
+                              {{ item.isUnlimited ? '∞' : 'Finito' }}
+                            </button>
+                          </div>
+                        </td>
+                        <td class="px-2.5 py-2 text-center">
+                          <input
+                            type="number"
+                            step="0.50"
+                            min="0"
+                            placeholder="Catálogo"
+                            [ngModel]="item.overridePrice"
+                            (ngModelChange)="updateFormItemOverridePrice(idx, $event)"
+                            [attr.data-testid]="'form-item-override-price-input-' + item.dishId"
+                            class="w-20 px-2 py-1 text-center text-xs border border-border rounded bg-surface dark:bg-darksurface"
+                          />
+                        </td>
+                        <td class="px-2.5 py-2 text-center">
+                          <button
+                            type="button"
+                            (click)="toggleFormItemIndividualSale(idx)"
+                            class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                            [ngClass]="item.allowIndividualSale !== false ? 'bg-lightsuccess text-success' : 'bg-lightwarning text-warning'"
+                          >
+                            {{ item.allowIndividualSale !== false ? 'Sí' : 'Solo Combo' }}
+                          </button>
+                        </td>
+                        <td class="px-2.5 py-2 text-right">
+                          <button
+                            type="button"
+                            (click)="removeItemFromForm(idx)"
+                            class="text-error hover:text-error/80 font-bold cursor-pointer"
+                            title="Eliminar plato"
+                            data-testid="btn-remove-item"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+
+          <!-- Combos Habilitados en este Menú -->
+          @if (combos().length > 0) {
+            <div class="mt-4 pt-3 border-t border-border dark:border-darkborder">
+              <span class="block text-xs font-bold uppercase tracking-wider text-link dark:text-white mb-2">
+                Combos Habilitados para este Menú
+              </span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto p-2.5 rounded-md border border-border dark:border-darkborder bg-surface/40">
+                @for (combo of combos(); track combo.id) {
+                  <label class="flex items-center gap-2 text-xs text-link dark:text-white cursor-pointer">
+                    <input
+                      type="checkbox"
+                      [checked]="isComboSelected(combo.id)"
+                      (change)="toggleComboSelection(combo.id)"
+                      class="w-4 h-4 rounded text-primary"
+                    />
+                    <span class="truncate">{{ combo.name }} (Bs. {{ combo.basePrice | number:'1.2-2' }})</span>
+                  </label>
+                }
+              </div>
             </div>
           }
         </div>
-
-        <!-- Combos Habilitados en este Menú -->
-        @if (combos().length > 0) {
-          <div class="mt-4 pt-3 border-t border-border dark:border-darkborder">
-            <span class="block text-xs font-bold uppercase tracking-wider text-link dark:text-white mb-2">
-              Combos Habilitados para este Menú (Almuerzos Armables / Packs)
-            </span>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto p-2.5 rounded-md border border-border dark:border-darkborder bg-surface/40">
-              @for (combo of combos(); track combo.id) {
-                <label class="flex items-center gap-2 text-xs text-link dark:text-white cursor-pointer">
-                  <input
-                    type="checkbox"
-                    [checked]="isComboSelected(combo.id)"
-                    (change)="toggleComboSelection(combo.id)"
-                    class="w-4 h-4 rounded text-primary"
-                  />
-                  <span class="truncate">{{ combo.name }} (Bs. {{ combo.basePrice | number:'1.2-2' }})</span>
-                </label>
-              }
-            </div>
-          </div>
-        }
-      </div>
+      }
     </div>
 
     <div modalFooter class="flex items-center justify-end gap-3 w-full">
@@ -565,7 +659,7 @@
         (btnClick)="saveMenu()"
         data-testid="btn-save-menu"
       >
-        {{ editingMenuId() ? 'Guardar Cambios' : 'Guardar Plantilla' }}
+        {{ editingMenuId() ? 'Guardar Cambios' : 'Guardar Menú' }}
       </app-button>
     </div>
   </app-modal>
@@ -577,6 +671,7 @@
     subtitle="El menú seleccionado será compartido por todos los cajeros de esta sucursal durante el día."
     size="lg"
     [hasCustomFooter]="true"
+    [formErrorSummary]="showSessionModal() ? errorMessage() : null"
     (closeModal)="closeSessionModal()"
   >
     <div class="space-y-4 text-sm">
@@ -594,7 +689,7 @@
             class="mt-1"
           />
           <div>
-            <div class="font-bold text-link dark:text-white">📖 Toda la Carta</div>
+            <div class="font-bold text-link dark:text-white">📖 Carta Completa</div>
             <p class="text-xs text-bodytext">Habilita todo el catálogo y combos de la sucursal sin restricción de cupos.</p>
           </div>
         </label>
@@ -612,8 +707,8 @@
             class="mt-1"
           />
           <div>
-            <div class="font-bold text-link dark:text-white">🍽️ Menú del Día</div>
-            <p class="text-xs text-bodytext">Activa una plantilla con cupos compartidos entre todos los turnos de caja.</p>
+            <div class="font-bold text-link dark:text-white">🍽️ Menú Específico</div>
+            <p class="text-xs text-bodytext">Activa un menú con cupos y precios específicos compartidos entre todos los turnos.</p>
           </div>
         </label>
       </div>
@@ -621,7 +716,7 @@
       @if (sessionMenuMode() === 'DAILY_MENU') {
         <div>
           <label for="select-session-menu" class="block text-xs font-semibold text-link dark:text-white mb-1">
-            Plantilla de Menú *
+            Menú Seleccionado *
           </label>
           <select
             id="select-session-menu"
@@ -631,7 +726,9 @@
             data-testid="select-session-menu"
           >
             @for (m of menus(); track m.id) {
-              <option [value]="m.id">{{ m.name }} ({{ m.items.length }} platos)</option>
+              <option [value]="m.id">
+                {{ m.isDefaultForToday ? '⭐ ' : '' }}{{ m.name }} ({{ m.items.length }} platos){{ m.isDefaultForToday ? ' - Sugerido para hoy' : '' }}
+              </option>
             }
           </select>
         </div>
@@ -650,7 +747,10 @@
                 @for (item of tpl.items; track item.dishId) {
                   <tr>
                     <td class="px-3 py-2 font-medium text-link dark:text-white">
-                      {{ item.dishName }} <span class="text-[11px] text-bodytext">({{ getCourseLabel(item.courseType) }})</span>
+                      {{ item.dishName }}
+                      @if (item.overridePrice !== null && item.overridePrice !== undefined) {
+                        <span class="text-[10px] text-primary font-bold ml-1">(Bs. {{ item.overridePrice | number:'1.2-2' }})</span>
+                      }
                     </td>
                     <td class="px-3 py-2 text-center">
                       <input
@@ -699,12 +799,13 @@
     </div>
   </app-modal>
 
-  <!-- Modal Clonar Plantilla -->
+  <!-- Modal Clonar Menú hacia Otra Sucursal -->
   <app-modal
     [isOpen]="menuPendingClone() !== null"
-    title="Clonar Plantilla de Menú"
+    title="Clonar Menú a Sucursal"
     size="sm"
     [hasCustomFooter]="true"
+    [formErrorSummary]="menuPendingClone() !== null ? errorMessage() : null"
     (closeModal)="closeCloneModal()"
   >
     <div class="space-y-3 text-sm">
@@ -740,20 +841,36 @@
     </div>
   </app-modal>
 
-  <!-- Modal Confirmar Eliminación de Plantilla -->
+  <!-- Modal Confirmar Eliminación de Menú -->
   <app-modal
     [isOpen]="menuPendingDelete() !== null"
-    title="Eliminar Plantilla de Menú"
+    title="Eliminar Menú"
     size="sm"
     [hasCustomFooter]="true"
+    [formErrorSummary]="menuPendingDelete() !== null ? errorMessage() : null"
     (closeModal)="cancelDeleteMenu()"
   >
     <p class="text-sm text-bodytext dark:text-darklink">
-      ¿Estás seguro de eliminar la plantilla <strong>"{{ menuPendingDelete()?.name }}"</strong>?
+      ¿Estás seguro de eliminar el menú <strong>"{{ menuPendingDelete()?.name }}"</strong>?
     </p>
     <div modalFooter class="flex items-center justify-end gap-2 w-full">
       <app-button variant="neutral" (btnClick)="cancelDeleteMenu()">Cancelar</app-button>
       <app-button variant="danger" [loading]="isSaving()" (btnClick)="confirmDeleteMenu()">Eliminar</app-button>
     </div>
   </app-modal>
-</app-page-wrapper>
+</ng-template>
+
+@if (embedded()) {
+  <ng-container *ngTemplateOutlet="menusContent"></ng-container>
+} @else {
+  <app-page-wrapper
+    title="Menús y Jornada de Sucursal"
+    subtitle="Configura el menú operativo de hoy (Carta Completa o Menú específico compartido para todos los cajeros) y gestiona plantillas reutilizables."
+    [breadcrumbs]="[
+      { label: 'Catálogo', link: '/catalog' },
+      { label: 'Menús' }
+    ]"
+  >
+    <ng-container *ngTemplateOutlet="menusContent"></ng-container>
+  </app-page-wrapper>
+}

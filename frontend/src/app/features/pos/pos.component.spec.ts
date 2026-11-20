@@ -6,10 +6,11 @@ import { AuthService } from '../../core/services/auth.service';
 import { CatalogService } from '../../core/services/catalog.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { FinanceService } from '../../core/services/finance.service';
+import { ConfigurationService } from '../../core/services/configuration.service';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { CachedCategory, CachedProduct, CartItem, OrderDto, PromotionDto } from '../../core/models/pos.models';
-import { ComboDto } from '../../core/models/catalog.models';
+import { ComboDto, ShiftMenuDto } from '../../core/models/catalog.models';
 import { CashShiftDto } from '../../core/models/finance.models';
 
 describe('PosComponent', () => {
@@ -49,6 +50,8 @@ describe('PosComponent', () => {
     getDailyMenus: ReturnType<typeof vi.fn>;
     getShiftMenu: ReturnType<typeof vi.fn>;
     getCurrentServiceSession: ReturnType<typeof vi.fn>;
+    getSuggestedMenu: ReturnType<typeof vi.fn>;
+    createDailyMenu: ReturnType<typeof vi.fn>;
   };
   let mockBranchContextService: {
     activeBranchId: ReturnType<typeof signal<string | null>>;
@@ -200,6 +203,8 @@ describe('PosComponent', () => {
       getDailyMenus: vi.fn().mockReturnValue(of([])),
       getShiftMenu: vi.fn().mockReturnValue(of(null)),
       getCurrentServiceSession: vi.fn().mockReturnValue(of(null)),
+      getSuggestedMenu: vi.fn().mockReturnValue(of(null)),
+      createDailyMenu: vi.fn(),
     };
 
     mockBranchContextService = {
@@ -1511,6 +1516,408 @@ describe('PosComponent', () => {
       const fallbacks = fixture.nativeElement.querySelectorAll('[data-testid="dish-card-fallback-icon"]');
       expect(fallbacks.length).toBe(1);
       expect(fallbacks[0].textContent).toContain('🍔');
+    });
+  });
+
+  describe('Combos Dinámicos por Categoría 0..*, Complementos en Combos y Sugerencia de Apertura (TASK-708 / TASK-710)', () => {
+    it('debe resolver dinámicamente platos de bloques CATEGORY y soportar cardinalidad 0..* con contadores', () => {
+      mockPosService.products.set([
+        {
+          id: 'beb-1',
+          categoryId: 'cat-2',
+          code: 'BEB-01',
+          name: 'Coca Cola',
+          salePrice: 10,
+          isAvailable: true,
+        },
+        {
+          id: 'beb-2',
+          categoryId: 'cat-2',
+          code: 'BEB-02',
+          name: 'Jugo Naranja',
+          salePrice: 12,
+          isAvailable: true,
+        },
+        {
+          id: 'pos-1',
+          categoryId: 'cat-dessert',
+          code: 'POS-01',
+          name: 'Flan Casero',
+          salePrice: 14,
+          isAvailable: true,
+        },
+      ]);
+
+      const categoryCombo: ComboDto = {
+        id: 'combo-cat-1',
+        categoryId: 'cat-1',
+        code: 'CMB-CAT',
+        name: 'Combo Familiar Categoría',
+        basePrice: 80,
+        isActive: true,
+        items: [
+          {
+            id: 'slot-beverages',
+            name: 'Bebidas',
+            selectionMode: 'CHOICE',
+            selectionSource: 'CATEGORY',
+            categoryId: 'cat-2',
+            categoryName: 'Bebidas',
+            minSelections: 1,
+            maxSelections: 2,
+            isRequired: true,
+            quantity: 1,
+            sortOrder: 1,
+            options: [],
+          },
+          {
+            id: 'slot-dessert',
+            name: 'Postre Opcional',
+            selectionMode: 'CHOICE',
+            selectionSource: 'CATEGORY',
+            categoryId: 'cat-dessert',
+            categoryName: 'Postres',
+            minSelections: 0,
+            maxSelections: 1,
+            isRequired: false,
+            quantity: 1,
+            sortOrder: 2,
+            options: [],
+          },
+        ],
+      };
+
+      const drinkSlot = categoryCombo.items[0];
+      const dessertSlot = categoryCombo.items[1];
+
+      const drinkChoices = component.getComboItemChoices(drinkSlot);
+      expect(drinkChoices.map((c) => c.dishId)).toEqual(['beb-1', 'beb-2']);
+
+      component.onComboClicked(categoryCombo);
+      fixture.detectChanges();
+      expect(component.showComboModal()).toBe(true);
+
+      // slot-beverages min=1 preselecciona beb-1 (1 unidad); slot-dessert min=0 queda vacío (0 unidades)
+      expect(component.getSlotTotalSelected(drinkSlot)).toBe(1);
+      expect(component.getSlotTotalSelected(dessertSlot)).toBe(0);
+
+      // Incrementar beb-2 para completar 2 de 2 bebidas permitidas
+      component.incrementComboDishCount(drinkSlot, 'beb-2');
+      expect(component.getSlotTotalSelected(drinkSlot)).toBe(2);
+
+      // Intentar exceder max=2 muestra error inline y no agrega una 3ra
+      component.incrementComboDishCount(drinkSlot, 'beb-1');
+      expect(component.getSlotTotalSelected(drinkSlot)).toBe(2);
+      expect(component.comboValidationError()).toContain('Máximo 2 selección');
+
+      component.confirmComboSelection();
+      expect(mockPosService.addComboToCart).toHaveBeenCalledWith(
+        categoryCombo,
+        1,
+        ['beb-1', 'beb-2'],
+        expect.stringContaining('Bebidas: Coca Cola, Jugo Naranja'),
+        [
+          { slotLabel: 'Bebidas', selectedDishId: 'beb-1', selectedDishName: 'Coca Cola', quantity: 1, priceAdjustment: 0 },
+          { slotLabel: 'Bebidas', selectedDishId: 'beb-2', selectedDishName: 'Jugo Naranja', quantity: 1, priceAdjustment: 0 },
+        ],
+        null
+      );
+      expect(component.showComboModal()).toBe(false);
+    });
+
+    it('debe omitir mensaje legado cuando categoría está vacía y permitir continuar si minSelections es 0', () => {
+      const optionalEmptyCombo: ComboDto = {
+        id: 'combo-empty-opt',
+        categoryId: 'cat-1',
+        code: 'CMB-OPT',
+        name: 'Combo Postre Opcional',
+        basePrice: 50,
+        isActive: true,
+        items: [
+          {
+            id: 'slot-empty-dessert',
+            name: 'Postre',
+            selectionMode: 'CHOICE',
+            selectionSource: 'CATEGORY',
+            categoryId: 'cat-sin-platos',
+            categoryName: 'Postres',
+            minSelections: 0,
+            maxSelections: 1,
+            isRequired: false,
+            quantity: 1,
+            sortOrder: 1,
+            options: [],
+          },
+        ],
+      };
+
+      component.onComboClicked(optionalEmptyCombo);
+      fixture.detectChanges();
+
+      const modalText = fixture.nativeElement.querySelector('[data-testid="combo-selection-modal"]')?.textContent || '';
+      expect(modalText).not.toContain('No hay platos cargados para');
+      expect(modalText).toContain('opcional');
+
+      component.confirmComboSelection();
+      expect(mockPosService.addComboToCart).toHaveBeenCalled();
+    });
+
+    it('debe permitir seleccionar Grupos de Complementos asignados al combo y sumarlos al total', () => {
+      const comboWithMods: ComboDto = {
+        id: 'combo-mods',
+        categoryId: 'cat-1',
+        code: 'CMB-MOD',
+        name: 'Combo Bacon',
+        basePrice: 45,
+        isActive: true,
+        items: [
+          {
+            id: 'slot-fixed',
+            name: 'Hamburguesa',
+            selectionMode: 'FIXED',
+            selectionSource: 'FIXED',
+            defaultDishId: 'p-1',
+            defaultDishName: 'Hamburguesa Doble',
+            isRequired: true,
+            quantity: 1,
+            sortOrder: 1,
+            options: [],
+          },
+        ],
+        modifierGroups: [
+          {
+            id: 'mg-combo',
+            name: 'Adicionales Combo',
+            minSelectable: 0,
+            maxSelectable: 2,
+            isRequired: false,
+            modifiers: [
+              { id: 'm-tocino', name: 'Tocino Extra', additionalPrice: 6, sortOrder: 1 },
+              { id: 'm-huevo', name: 'Huevo Frito', additionalPrice: 4, sortOrder: 2 },
+            ],
+          },
+        ],
+      };
+
+      component.onComboClicked(comboWithMods);
+      fixture.detectChanges();
+
+      expect(component.showComboModal()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="combo-modifiers-section"]')).toBeTruthy();
+
+      component.toggleComboModifier(comboWithMods.modifierGroups![0], comboWithMods.modifierGroups![0].modifiers[0]);
+      expect(component.comboModifierExtraTotal()).toBe(6);
+      expect(component.selectedComboExtraPrice()).toBe(6);
+
+      component.confirmComboSelection();
+      expect(component.showComboModal()).toBe(false);
+      expect(mockPosService.cartItems().length).toBe(1);
+      expect(mockPosService.cartItems()[0]).toEqual(
+        expect.objectContaining({
+          comboId: 'combo-mods',
+          unitPrice: 51,
+          selectedModifiers: [expect.objectContaining({ modifierId: 'm-tocino', additionalPrice: 6 })],
+        })
+      );
+    });
+
+    it('debe preseleccionar el menú sugerido para hoy al abrir turno y soportar creación rápida inline', () => {
+      mockFinanceService.hasOpenShift.set(false);
+      const fullCatalogSystemMenu = {
+        id: 'menu-system-full',
+        name: 'Carta Completa',
+        priceMode: 'INDIVIDUAL_ITEMS' as const,
+        isActive: true,
+        isTemplate: true,
+        isFullCatalog: true,
+        items: [],
+      };
+      const fridayMenu = {
+        id: 'menu-friday',
+        name: 'Menú Viernes Grill',
+        defaultDayOfWeek: 'FRIDAY',
+        isDefaultForToday: true,
+        priceMode: 'INDIVIDUAL_ITEMS' as const,
+        isActive: true,
+        isTemplate: true,
+        isFullCatalog: false,
+        items: [
+          {
+            id: 'dmi-1',
+            dishId: 'p-1',
+            dishName: 'Hamburguesa Doble',
+            dishCode: 'HAMB-01',
+            suggestedQuota: 15,
+            overridePrice: 32,
+            sortOrder: 1,
+            allowIndividualSale: true,
+            isUnlimited: false,
+          },
+        ],
+      };
+
+      mockCatalogService.getDailyMenus.mockReturnValue(of([fullCatalogSystemMenu, fridayMenu]));
+      mockCatalogService.getSuggestedMenu.mockReturnValue(
+        of({
+          branchId: 'branch-100',
+          branchTimezone: 'America/La_Paz',
+          serviceDate: '2026-11-20',
+          dayOfWeek: 'FRIDAY',
+          suggestedMenu: fridayMenu,
+          fallbackFullCatalogMenu: fullCatalogSystemMenu,
+          hasDefaultForToday: true,
+        })
+      );
+
+      component.openOpenShiftModal();
+      fixture.detectChanges();
+
+      expect(component.selectedMenuTemplateId()).toBe('menu-friday');
+      const badge = fixture.nativeElement.querySelector('[data-testid="suggested-menu-badge"]');
+      expect(badge?.textContent).toContain('Sugerido para hoy');
+
+      // Carta Completa sistema no se duplica como segunda opción (solo option "" + menús custom)
+      const options = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="select-menu-template"] option')
+      ) as HTMLOptionElement[];
+      expect(options.length).toBe(2);
+      expect(options[0].value).toBe('');
+
+      // Cambiar libremente a Carta Completa ("") sigue funcionando
+      component.onMenuTemplateChange('');
+      expect(component.selectedMenuTemplateId()).toBe('');
+
+      // Creación rápida inline (+ Crear nuevo menú)
+      const createdQuick = {
+        ...fridayMenu,
+        id: 'menu-quick-new',
+        name: 'Menú Express Hoy',
+        isDefaultForToday: false,
+      };
+      mockCatalogService.createDailyMenu.mockReturnValue(of(createdQuick));
+
+      component.toggleQuickCreateMenu();
+      component.quickMenuName.set('Menú Express Hoy');
+      component.addDishToQuickMenu(sampleProducts[0]);
+      component.saveQuickMenu();
+
+      expect(mockCatalogService.createDailyMenu).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Menú Express Hoy',
+          items: expect.arrayContaining([expect.objectContaining({ dishId: 'p-1' })]),
+        })
+      );
+      expect(component.selectedMenuTemplateId()).toBe('menu-quick-new');
+    });
+  });
+
+  describe('Parámetros POS dinámicos y overridePrice del Menú del Turno (TASK-711)', () => {
+    const buildPosParam = (
+      key: string,
+      type: 'BOOLEAN' | 'DOUBLE',
+      defaultValue: string,
+      effectiveValue: string
+    ) => ({
+      key,
+      name: key,
+      description: '',
+      type,
+      category: 'POS' as const,
+      scope: 'BRANCH' as const,
+      inheritedFrom: 'TENANT' as const,
+      defaultValue,
+      effectiveValue,
+      isOverridden: effectiveValue !== defaultValue,
+      criticality: 'MEDIUM' as const,
+      requiresRestart: false,
+      options: [],
+    });
+
+    it('debe ocultar y bloquear SCHEDULED_PICKUP cuando pos.allow_scheduled_pickup es false', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([buildPosParam('pos.allow_scheduled_pickup', 'BOOLEAN', 'true', 'false')])
+      );
+
+      component.selectedOrderType.set('SCHEDULED_PICKUP');
+      component.loadPosParameters('branch-100');
+      fixture.detectChanges();
+
+      expect(component.allowScheduledPickup()).toBe(false);
+      // Debe revertir a DINE_IN si estaba en SCHEDULED_PICKUP
+      expect(component.selectedOrderType()).toBe('DINE_IN');
+
+      // Botón oculto en topbar
+      const topbarPickup = fixture.nativeElement.querySelector('[data-testid="topbar-modality-pickup"]');
+      expect(topbarPickup).toBeNull();
+
+      // Llamada programática bloqueada
+      component.setOrderType('SCHEDULED_PICKUP');
+      expect(component.selectedOrderType()).toBe('DINE_IN');
+    });
+
+    it('debe precargar pos.delivery_fee_default al elegir DELIVERY cuando pos.delivery_fee_enabled es true y desactivar auto-tarifa cuando es false', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      const loadSpy = vi.spyOn(configService, 'loadParameters');
+
+      // Caso 1: delivery_fee_enabled = true, delivery_fee_default = 14.50
+      loadSpy.mockReturnValue(
+        of([
+          buildPosParam('pos.delivery_fee_enabled', 'BOOLEAN', 'false', 'true'),
+          buildPosParam('pos.delivery_fee_default', 'DOUBLE', '0.00', '14.50'),
+        ])
+      );
+
+      component.loadPosParameters('branch-100');
+      component.setOrderType('DELIVERY');
+      fixture.detectChanges();
+
+      expect(component.deliveryFeeEnabled()).toBe(true);
+      expect(component.deliveryFeeDefault()).toBe(14.5);
+      expect(component.deliveryFee()).toBe(14.5);
+
+      // Caso 2: delivery_fee_enabled = false desactiva tarifa automática aunque exista default
+      loadSpy.mockReturnValue(
+        of([
+          buildPosParam('pos.delivery_fee_enabled', 'BOOLEAN', 'false', 'false'),
+          buildPosParam('pos.delivery_fee_default', 'DOUBLE', '0.00', '14.50'),
+        ])
+      );
+
+      component.loadPosParameters('branch-100');
+      component.setOrderType('TAKEOUT');
+      component.setOrderType('DELIVERY');
+      expect(component.deliveryFeeEnabled()).toBe(false);
+      expect(component.deliveryFee()).toBe(0);
+    });
+
+    it('debe reflejar overridePrice y cupos del shiftMenu en effectiveProducts', () => {
+      component.shiftMenu.set({
+        id: 'sm-override',
+        menuName: 'Menú con Override',
+        items: [
+          {
+            id: 'smi-1',
+            dishId: 'p-1',
+            dishName: 'Hamburguesa Doble',
+            dishCode: 'HAMB-01',
+            initialQuota: 10,
+            currentQuota: 7,
+            soldCount: 3,
+            effectivePrice: 35,
+            isSoldOut: false,
+            version: 1,
+            allowIndividualSale: true,
+            isUnlimited: false,
+            overridePrice: 28.5,
+          } as ShiftMenuDto['items'][number] & { overridePrice?: number },
+        ],
+      });
+      fixture.detectChanges();
+
+      const p1 = component.effectiveProducts().find((p) => p.id === 'p-1');
+      expect(p1?.salePrice).toBe(28.5);
+      expect(p1?.quota).toBe(7);
     });
   });
 });

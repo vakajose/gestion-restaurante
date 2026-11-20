@@ -1,6 +1,8 @@
-import { Injectable, signal, inject, PLATFORM_ID, OnDestroy } from '@angular/core';
+import { Injectable, signal, inject, PLATFORM_ID, OnDestroy, DestroyRef } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from './auth.service';
+import { ConfigurationService } from './configuration.service';
 
 export const DEFAULT_IDLE_TIMEOUT_MINUTES = 30;
 export const WARNING_COUNTDOWN_SECONDS = 120;
@@ -10,7 +12,9 @@ export const WARNING_COUNTDOWN_SECONDS = 120;
 })
 export class IdleTimerService implements OnDestroy {
   private readonly authService = inject(AuthService);
+  private readonly configService = inject(ConfigurationService, { optional: true });
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isWarningModalOpen = signal<boolean>(false);
   readonly remainingSeconds = signal<number>(WARNING_COUNTDOWN_SECONDS);
@@ -23,6 +27,21 @@ export class IdleTimerService implements OnDestroy {
 
   private readonly activityEvents = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
   private readonly boundActivityHandler = (): void => this.onUserInteraction();
+
+  constructor() {
+    this.configService?.sessionInactivityTimeout$
+      ?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((minutes) => {
+        if (minutes !== null && Number.isFinite(minutes) && minutes > 0) {
+          this.setTimeoutMinutes(minutes);
+        }
+      });
+
+    const initialMinutes = this.configService?.sessionInactivityTimeoutMinutes?.();
+    if (initialMinutes !== null && initialMinutes !== undefined && initialMinutes > 0) {
+      this.setTimeoutMinutes(initialMinutes);
+    }
+  }
 
   /**
    * Configura el tiempo máximo de inactividad en minutos (mínimo 3 minutos).
@@ -49,7 +68,39 @@ export class IdleTimerService implements OnDestroy {
     for (const evt of this.activityEvents) {
       window.addEventListener(evt, this.boundActivityHandler, { passive: true });
     }
+    this.syncTimeoutFromConfiguration(false);
     this.scheduleIdleWarning();
+  }
+
+  /**
+   * Sincroniza el timeout desde ConfigurationService (parámetro security.session_inactivity_timeout_minutes).
+   */
+  syncTimeoutFromConfiguration(forceRefresh = false): void {
+    if (!this.configService) {
+      return;
+    }
+
+    const tenantId = this.authService.currentUser?.()?.tenantId ?? null;
+    const activeConfigVal = this.configService.sessionInactivityTimeoutMinutes?.() ?? null;
+    if (activeConfigVal !== null && activeConfigVal > 0) {
+      this.setTimeoutMinutes(activeConfigVal);
+    } else {
+      const cached = this.configService.getCachedSessionInactivityTimeout?.(tenantId) ?? null;
+      if (cached !== null && cached > 0) {
+        this.setTimeoutMinutes(cached);
+      }
+    }
+
+    if (this.authService.isAuthenticated() && (forceRefresh || activeConfigVal === null)) {
+      this.configService
+        .loadSessionInactivityTimeout?.(tenantId)
+        ?.pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((minutes) => {
+          if (minutes !== null && Number.isFinite(minutes) && minutes > 0) {
+            this.setTimeoutMinutes(minutes);
+          }
+        });
+    }
   }
 
   /**

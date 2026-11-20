@@ -1,7 +1,7 @@
 package com.restaurant.app.modules.catalog.internal;
 
-import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
+import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.AdjustQuotaRequest;
 import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
@@ -11,6 +11,7 @@ import com.restaurant.app.modules.catalog.api.DailyMenuDto;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.catalog.api.ShiftMenuDto;
 import com.restaurant.app.modules.catalog.api.ShiftMenuItemDto;
+import com.restaurant.app.modules.catalog.api.SuggestedMenuResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
@@ -70,6 +71,15 @@ class DailyMenuController {
         return dailyMenuService.findMenus(currentTenantId(), branchId, templateOnly);
     }
 
+    @GetMapping("/menus/suggested")
+    public SuggestedMenuResponse getSuggestedMenuForToday(@RequestParam(required = false) UUID branchId) {
+        UUID effectiveBranchId = branchId != null ? branchId : TenantContextHolder.getBranchId();
+        if (effectiveBranchId == null) {
+            throw new ValidationException("El branchId es obligatorio para consultar la sugerencia de menú del día");
+        }
+        return dailyMenuService.getSuggestedMenuForToday(currentTenantId(), effectiveBranchId);
+    }
+
     @GetMapping("/menus/{id}")
     public DailyMenuDto getMenuById(@PathVariable UUID id) {
         return dailyMenuService.getMenuById(id);
@@ -86,7 +96,18 @@ class DailyMenuController {
         dailyMenuService.deleteMenu(currentTenantId(), id);
     }
 
-    public record CloneDailyMenuRequest(UUID targetBranchId, String newName) {}
+    public record CloneDailyMenuRequest(UUID targetBranchId, String newName, String name) {
+        public CloneDailyMenuRequest(UUID targetBranchId, String newName) {
+            this(targetBranchId, newName, null);
+        }
+
+        public String resolvedName() {
+            if (newName != null && !newName.isBlank()) {
+                return newName;
+            }
+            return name;
+        }
+    }
 
     @PostMapping("/menus/{id}/clone")
     @ResponseStatus(HttpStatus.CREATED)
@@ -95,7 +116,18 @@ class DailyMenuController {
             currentTenantId(),
             id,
             request != null ? request.targetBranchId() : null,
-            request != null ? request.newName() : null
+            request != null ? request.resolvedName() : null
+        );
+    }
+
+    @PostMapping("/menus/{id}/duplicate")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DailyMenuDto duplicateMenu(@PathVariable UUID id, @RequestBody(required = false) CloneDailyMenuRequest request) {
+        return dailyMenuService.duplicateMenu(
+            currentTenantId(),
+            id,
+            request != null ? request.targetBranchId() : null,
+            request != null ? request.resolvedName() : null
         );
     }
 

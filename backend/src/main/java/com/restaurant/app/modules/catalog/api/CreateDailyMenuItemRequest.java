@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.catalog.api;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -10,12 +11,12 @@ public record CreateDailyMenuItemRequest(
     @NotNull(message = "El dishId es obligatorio")
     UUID dishId,
 
-    @NotNull(message = "El courseType es obligatorio")
     CourseType courseType,
 
     @Min(value = 0, message = "El cupo sugerido no puede ser negativo")
     int suggestedQuota,
 
+    @DecimalMin(value = "0.0", inclusive = true, message = "El precio personalizado no puede ser negativo")
     BigDecimal overridePrice,
 
     boolean isMandatoryInPackage,

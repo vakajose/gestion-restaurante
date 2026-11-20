@@ -44,6 +44,15 @@ class ComboItem {
     @Column(name = "course_type", length = 20)
     private CourseType courseType;
 
+    @Column(name = "category_id")
+    private UUID categoryId;
+
+    @Column(name = "min_selections", nullable = false)
+    private int minSelections = 1;
+
+    @Column(name = "max_selections", nullable = false)
+    private int maxSelections = 1;
+
     @Column(name = "is_required", nullable = false)
     private boolean isRequired = true;
 
@@ -66,6 +75,8 @@ class ComboItem {
         this.name = name;
         this.selectionMode = selectionMode != null ? selectionMode : "FIXED";
         this.isRequired = isRequired;
+        this.minSelections = isRequired ? 1 : 0;
+        this.maxSelections = 1;
         this.defaultDishId = defaultDishId;
         this.quantity = quantity > 0 ? quantity : 1;
         this.sortOrder = sortOrder;
@@ -142,6 +153,30 @@ class ComboItem {
 
     public void setCourseType(CourseType courseType) {
         this.courseType = courseType;
+    }
+
+    public UUID getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(UUID categoryId) {
+        this.categoryId = categoryId;
+    }
+
+    public int getMinSelections() {
+        return minSelections;
+    }
+
+    public void setMinSelections(int minSelections) {
+        this.minSelections = minSelections;
+    }
+
+    public int getMaxSelections() {
+        return maxSelections;
+    }
+
+    public void setMaxSelections(int maxSelections) {
+        this.maxSelections = maxSelections;
     }
 
     public int getSortOrder() {

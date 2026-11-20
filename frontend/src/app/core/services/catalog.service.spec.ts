@@ -429,4 +429,53 @@ describe('CatalogService', () => {
     expect(getReq.request.method).toBe('GET');
     getReq.flush({ id: 'sess-1' });
   });
+
+  it('debe sugerir siguiente código de combo con suggestNextComboCode()', () => {
+    service.suggestNextComboCode('cat-1').subscribe((res) => {
+      expect(res.nextCode).toBe('PLA-4');
+    });
+
+    const req = httpTesting.expectOne('/api/v1/catalog/combos/next-code?categoryId=cat-1');
+    expect(req.request.method).toBe('GET');
+    req.flush({ nextCode: 'PLA-4', prefix: 'PLA', suggestedSequence: 4 });
+  });
+
+  it('debe duplicar menú y consultar menú sugerido para hoy', () => {
+    service.duplicateDailyMenu('menu-1').subscribe((res) => {
+      expect(res.name).toBe('Menú Ejecutivo (Copia)');
+    });
+    const dupReq = httpTesting.expectOne('/api/v1/catalog/menus/menu-1/duplicate');
+    expect(dupReq.request.method).toBe('POST');
+    dupReq.flush({ id: 'menu-copy', name: 'Menú Ejecutivo (Copia)', priceMode: 'FIXED_PACKAGE', isActive: true, isTemplate: true, items: [] });
+
+    service.getSuggestedMenu('branch-1').subscribe((res) => {
+      expect(res?.hasDefaultForToday).toBe(true);
+    });
+    const sugReq = httpTesting.expectOne('/api/v1/catalog/menus/suggested?branchId=branch-1');
+    expect(sugReq.request.method).toBe('GET');
+    sugReq.flush({
+      branchId: 'branch-1',
+      branchTimezone: 'America/La_Paz',
+      serviceDate: '2026-11-20',
+      dayOfWeek: 'FRIDAY',
+      suggestedMenu: null,
+      fallbackFullCatalogMenu: { id: 'full-1', name: 'Carta Completa', priceMode: 'INDIVIDUAL_ITEMS', isActive: true, isTemplate: true, isFullCatalog: true, items: [] },
+      hasDefaultForToday: true,
+    });
+  });
+
+  it('debe actualizar InventoryStrategy mediante PATCH /api/v1/catalog/dishes/{id}/inventory-strategy', () => {
+    service.updateDishInventoryStrategy('dish-1', 'COMMERCIAL_NO_INVENTORY').subscribe((res) => {
+      expect(res.inventoryStrategy).toBe('COMMERCIAL_NO_INVENTORY');
+    });
+
+    const req = httpTesting.expectOne('/api/v1/catalog/dishes/dish-1/inventory-strategy');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ inventoryStrategy: 'COMMERCIAL_NO_INVENTORY' });
+    req.flush({
+      id: 'dish-1',
+      name: 'Agua Mineral',
+      inventoryStrategy: 'COMMERCIAL_NO_INVENTORY',
+    });
+  });
 });

@@ -20,7 +20,10 @@ public record DailyMenuDto(
     Instant updatedAt,
     Long version,
     List<DailyMenuItemDto> items,
-    List<UUID> comboIds
+    List<UUID> comboIds,
+    boolean isFullCatalog,
+    String defaultDayOfWeek,
+    boolean isDefaultForToday
 ) {
     public DailyMenuDto(
         UUID id,
@@ -38,7 +41,49 @@ public record DailyMenuDto(
         Long version,
         List<DailyMenuItemDto> items
     ) {
-        this(id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, isActive, createdAt, updatedAt, version, items, List.of());
+        this(id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, isActive, createdAt, updatedAt, version, items, List.of(), false, null, false);
+    }
+
+    public DailyMenuDto(
+        UUID id,
+        UUID tenantId,
+        UUID branchId,
+        String name,
+        String description,
+        String dayOfWeek,
+        PriceMode priceMode,
+        BigDecimal packagePrice,
+        boolean isTemplate,
+        boolean isActive,
+        Instant createdAt,
+        Instant updatedAt,
+        Long version,
+        List<DailyMenuItemDto> items,
+        List<UUID> comboIds
+    ) {
+        this(id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, isActive, createdAt, updatedAt, version, items, comboIds, false, null, false);
+    }
+
+    public DailyMenuDto(
+        UUID id,
+        UUID tenantId,
+        UUID branchId,
+        String name,
+        String description,
+        String dayOfWeek,
+        PriceMode priceMode,
+        BigDecimal packagePrice,
+        boolean isTemplate,
+        boolean isActive,
+        Instant createdAt,
+        Instant updatedAt,
+        Long version,
+        List<DailyMenuItemDto> items,
+        List<UUID> comboIds,
+        boolean isFullCatalog,
+        String defaultDayOfWeek
+    ) {
+        this(id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, isActive, createdAt, updatedAt, version, items, comboIds, isFullCatalog, defaultDayOfWeek, false);
     }
 
     public DailyMenuDto {

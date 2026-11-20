@@ -243,4 +243,44 @@ class FlywayMigrationTest {
         assertThat(sql).contains("chk_branch_stock_target");
         assertThat(sql).contains("chk_kardex_target");
     }
+
+    @Test
+    @DisplayName("V26__catalog_dynamic_combos_categories_and_full_menu.sql should be discovered by Flyway and contain required DDL")
+    void v26ScriptShouldContainDynamicCombosAndFullMenuSchema() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v26 = Arrays.stream(flyway.info().all())
+                .filter(m -> "26".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v26).isNotNull();
+        assertThat(v26.getScript()).isEqualTo("V26__catalog_dynamic_combos_categories_and_full_menu.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V26__catalog_dynamic_combos_categories_and_full_menu.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("category_id UUID REFERENCES categories(id)");
+        assertThat(sql).containsIgnoringCase("min_selections INT NOT NULL DEFAULT 1");
+        assertThat(sql).containsIgnoringCase("max_selections INT NOT NULL DEFAULT 1");
+        assertThat(sql).contains("'CATEGORY'");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS combo_modifier_groups");
+        assertThat(sql).containsIgnoringCase("is_full_catalog BOOLEAN NOT NULL DEFAULT FALSE");
+        assertThat(sql).containsIgnoringCase("default_day_of_week VARCHAR(20)");
+        assertThat(sql).containsIgnoringCase("uq_daily_menus_default_day");
+        assertThat(sql).containsIgnoringCase("override_price NUMERIC(12,2)");
+        assertThat(sql).containsIgnoringCase("ALTER COLUMN course_type DROP NOT NULL");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

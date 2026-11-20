@@ -54,6 +54,10 @@ class Combo {
     @OrderBy("sortOrder ASC")
     private Set<ComboItem> items = new LinkedHashSet<>();
 
+    @OneToMany(mappedBy = "combo", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    private Set<ComboModifierGroup> modifierGroups = new LinkedHashSet<>();
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -79,6 +83,11 @@ class Combo {
     public void addItem(ComboItem item) {
         items.add(item);
         item.setCombo(this);
+    }
+
+    public void addModifierGroup(ModifierGroup group, int sortOrder) {
+        ComboModifierGroup link = new ComboModifierGroup(this, group, sortOrder);
+        modifierGroups.add(link);
     }
 
     public UUID getId() {
@@ -147,6 +156,10 @@ class Combo {
 
     public Set<ComboItem> getItems() {
         return items;
+    }
+
+    public Set<ComboModifierGroup> getModifierGroups() {
+        return modifierGroups;
     }
 
     public Instant getCreatedAt() {

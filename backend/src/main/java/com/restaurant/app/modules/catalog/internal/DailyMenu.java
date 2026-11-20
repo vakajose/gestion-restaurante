@@ -46,6 +46,9 @@ class DailyMenu {
     @Column(name = "day_of_week", length = 120)
     private String dayOfWeek;
 
+    @Column(name = "default_day_of_week", length = 20)
+    private String defaultDayOfWeek;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "price_mode", nullable = false, length = 25)
     private PriceMode priceMode = PriceMode.INDIVIDUAL_ITEMS;
@@ -55,6 +58,9 @@ class DailyMenu {
 
     @Column(name = "is_template", nullable = false)
     private boolean isTemplate = true;
+
+    @Column(name = "is_full_catalog", nullable = false)
+    private boolean isFullCatalog = false;
 
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
@@ -157,6 +163,14 @@ class DailyMenu {
         this.dayOfWeek = dayOfWeek;
     }
 
+    public String getDefaultDayOfWeek() {
+        return defaultDayOfWeek;
+    }
+
+    public void setDefaultDayOfWeek(String defaultDayOfWeek) {
+        this.defaultDayOfWeek = defaultDayOfWeek;
+    }
+
     public PriceMode getPriceMode() {
         return priceMode;
     }
@@ -179,6 +193,14 @@ class DailyMenu {
 
     public void setTemplate(boolean template) {
         isTemplate = template;
+    }
+
+    public boolean isFullCatalog() {
+        return isFullCatalog;
+    }
+
+    public void setFullCatalog(boolean fullCatalog) {
+        isFullCatalog = fullCatalog;
     }
 
     public boolean isActive() {

@@ -164,7 +164,7 @@ export interface ComboItemOptionDto {
   isDefault: boolean;
 }
 
-export type ComboSelectionSource = 'FIXED' | 'SPECIFIC_OPTIONS' | 'MENU_COURSE';
+export type ComboSelectionSource = 'FIXED' | 'SPECIFIC_OPTIONS' | 'CATEGORY' | 'MENU_COURSE';
 
 export interface ComboItemDto {
   id?: string;
@@ -172,6 +172,10 @@ export interface ComboItemDto {
   selectionMode: 'FIXED' | 'CHOICE' | string;
   selectionSource?: ComboSelectionSource | string;
   courseType?: CourseType | null;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  minSelections?: number;
+  maxSelections?: number;
   isRequired: boolean;
   defaultDishId?: string | null;
   defaultDishName?: string | null;
@@ -191,6 +195,7 @@ export interface ComboDto {
   basePrice: number;
   isActive: boolean;
   items: ComboItemDto[];
+  modifierGroups?: ModifierGroupDto[];
 }
 
 export interface CreateComboItemOptionRequest {
@@ -204,6 +209,9 @@ export interface CreateComboItemRequest {
   selectionMode?: 'FIXED' | 'CHOICE' | string;
   selectionSource?: ComboSelectionSource | string;
   courseType?: CourseType | null;
+  categoryId?: string | null;
+  minSelections?: number;
+  maxSelections?: number;
   isRequired?: boolean;
   defaultDishId?: string | null;
   quantity: number;
@@ -219,6 +227,7 @@ export interface CreateComboRequest {
   description?: string | null;
   basePrice: number;
   items?: CreateComboItemRequest[];
+  modifierGroupIds?: string[];
 }
 
 export type CourseType = 'STARTER' | 'MAIN' | 'DESSERT' | 'BEVERAGE' | 'GENERAL';
@@ -231,7 +240,7 @@ export interface DailyMenuItemDto {
   dishId: string;
   dishName: string;
   dishCode: string;
-  courseType: CourseType;
+  courseType?: CourseType | null;
   suggestedQuota: number;
   overridePrice?: number | null;
   isMandatoryInPackage?: boolean;
@@ -251,6 +260,9 @@ export interface DailyMenuDto {
   packagePrice?: number | null;
   isActive: boolean;
   isTemplate: boolean;
+  isFullCatalog?: boolean;
+  defaultDayOfWeek?: string | null;
+  isDefaultForToday?: boolean;
   createdAt?: string;
   updatedAt?: string;
   version?: number;
@@ -260,7 +272,7 @@ export interface DailyMenuDto {
 
 export interface CreateDailyMenuItemRequest {
   dishId: string;
-  courseType: CourseType;
+  courseType?: CourseType | null;
   suggestedQuota: number;
   overridePrice?: number | null;
   isMandatoryInPackage?: boolean;
@@ -274,11 +286,22 @@ export interface CreateDailyMenuRequest {
   name: string;
   description?: string | null;
   dayOfWeek?: string | null;
+  defaultDayOfWeek?: string | null;
   priceMode: PriceMode;
   packagePrice?: number | null;
   isTemplate?: boolean;
   items: CreateDailyMenuItemRequest[];
   comboIds?: string[];
+}
+
+export interface SuggestedMenuResponse {
+  branchId: string;
+  branchTimezone: string;
+  serviceDate: string;
+  dayOfWeek: string;
+  suggestedMenu: DailyMenuDto | null;
+  fallbackFullCatalogMenu: DailyMenuDto;
+  hasDefaultForToday: boolean;
 }
 
 export interface CloneDailyMenuRequest {
@@ -292,7 +315,7 @@ export interface ShiftMenuItemDto {
   dishId: string;
   dishName: string;
   dishCode: string;
-  courseType: CourseType;
+  courseType?: CourseType | null;
   initialQuota: number;
   currentQuota: number;
   soldCount: number;

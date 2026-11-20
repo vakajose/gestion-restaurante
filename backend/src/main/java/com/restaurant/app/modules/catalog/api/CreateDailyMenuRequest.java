@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 public record CreateDailyMenuRequest(
@@ -28,7 +29,9 @@ public record CreateDailyMenuRequest(
     @Valid
     List<CreateDailyMenuItemRequest> items,
 
-    List<UUID> comboIds
+    List<UUID> comboIds,
+
+    String defaultDayOfWeek
 ) {
     public CreateDailyMenuRequest(
         UUID branchId,
@@ -40,11 +43,25 @@ public record CreateDailyMenuRequest(
         boolean isTemplate,
         List<CreateDailyMenuItemRequest> items
     ) {
-        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, List.of());
+        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, List.of(), null);
+    }
+
+    public CreateDailyMenuRequest(
+        UUID branchId,
+        String name,
+        String description,
+        String dayOfWeek,
+        PriceMode priceMode,
+        BigDecimal packagePrice,
+        boolean isTemplate,
+        List<CreateDailyMenuItemRequest> items,
+        List<UUID> comboIds
+    ) {
+        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, comboIds, null);
     }
 
     public CreateDailyMenuRequest {
         items = items != null ? List.copyOf(items) : List.of();
-        comboIds = comboIds != null ? List.copyOf(comboIds) : List.of();
+        comboIds = comboIds != null ? comboIds.stream().filter(Objects::nonNull).toList() : List.of();
     }
 }

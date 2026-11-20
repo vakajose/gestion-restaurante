@@ -2,6 +2,7 @@ package com.restaurant.app.modules.pos.internal;
 
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
+import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.ShiftRequiredException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.BranchRepository;
@@ -11,6 +12,9 @@ import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
+import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
+import com.restaurant.app.modules.configuration.api.ParameterScope;
+import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.pos.api.CreateOrderItemRequest;
 import com.restaurant.app.modules.pos.api.CreateOrderRequest;
 import com.restaurant.app.modules.pos.api.OrderDto;
@@ -61,6 +65,9 @@ class PosServiceTest {
 
     @Autowired
     private CatalogPublicApi catalogPublicApi;
+
+    @Autowired
+    private ConfigurationPublicApi configurationPublicApi;
 
     @Autowired
     private ApplicationEvents applicationEvents;
@@ -438,5 +445,39 @@ class PosServiceTest {
         ))
         .isInstanceOf(ValidationException.class)
         .hasMessageContaining("costo de envío no puede ser negativo");
+    }
+
+    @Test
+    @DisplayName("TASK-711: Debe rechazar orden SCHEDULED_PICKUP cuando pos.allow_scheduled_pickup es false en sucursal")
+    void shouldRejectScheduledPickupWhenParameterIsDisabled() {
+        configurationPublicApi.setOverride(
+            SystemParameter.POS_ALLOW_SCHEDULED_PICKUP,
+            ParameterScope.BRANCH,
+            testTenant.getId(),
+            testBranch.getId(),
+            "false",
+            testUser.getId(),
+            "Test deshabilitar pickup programado"
+        );
+
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "CASH",
+            null,
+            List.of(new CreateOrderItemRequest(testDishId1, 1, new BigDecimal("25.00"), null)),
+            null,
+            "SCHEDULED_PICKUP",
+            "Ana",
+            "70000001",
+            null,
+            BigDecimal.ZERO,
+            "Recoger 19:00"
+        );
+
+        assertThatThrownBy(() -> orderService.placeOrder(request))
+            .isInstanceOf(BusinessRuleException.class)
+            .hasMessageContaining("horario pactado");
     }
 }

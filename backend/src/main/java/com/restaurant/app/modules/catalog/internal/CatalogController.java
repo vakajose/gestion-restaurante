@@ -16,14 +16,17 @@ import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
 import com.restaurant.app.modules.catalog.api.IngredientDto;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
+import com.restaurant.app.modules.catalog.api.UpdateDishInventoryStrategyRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -112,10 +115,14 @@ class CatalogController {
     @GetMapping("/dishes")
     public ResponseEntity<?> getDishes(
         @RequestParam(required = false) UUID branchId,
-        @RequestParam(defaultValue = "false") boolean includeInactive
+        @RequestParam(defaultValue = "false") boolean includeInactive,
+        @RequestParam(defaultValue = "false") boolean activeMenuOnly
     ) {
         if (branchId != null) {
             UUID tenantId = TenantContextHolder.getTenantId();
+            if (activeMenuOnly) {
+                return ResponseEntity.ok(catalogService.getActiveMenuForBranch(tenantId, branchId));
+            }
             return ResponseEntity.ok(catalogService.getCatalogDishesForBranch(tenantId, branchId, includeInactive));
         }
         return ResponseEntity.ok(catalogService.getDishes());
@@ -144,6 +151,16 @@ class CatalogController {
         @Valid @RequestBody CreateDishRequest request
     ) {
         DishDto updated = catalogService.updateDish(dishId, request);
+        return ResponseEntity.ok(updated);
+    }
+
+    @PatchMapping("/dishes/{dishId}/inventory-strategy")
+    @PreAuthorize("hasAuthority('catalog:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<DishDto> updateDishInventoryStrategy(
+        @PathVariable UUID dishId,
+        @Valid @RequestBody UpdateDishInventoryStrategyRequest request
+    ) {
+        DishDto updated = catalogService.updateDishInventoryStrategy(dishId, request.inventoryStrategy());
         return ResponseEntity.ok(updated);
     }
 
@@ -206,6 +223,11 @@ class CatalogController {
     @GetMapping("/combos")
     public ResponseEntity<List<ComboDto>> getCombos(@RequestParam(value = "branchId", required = false) UUID branchId) {
         return ResponseEntity.ok(catalogService.getCombos(branchId));
+    }
+
+    @GetMapping("/combos/next-code")
+    public ResponseEntity<NextDishCodeResponse> suggestNextComboCode(@RequestParam UUID categoryId) {
+        return ResponseEntity.ok(catalogService.suggestNextComboCode(categoryId));
     }
 
     @PostMapping("/combos")

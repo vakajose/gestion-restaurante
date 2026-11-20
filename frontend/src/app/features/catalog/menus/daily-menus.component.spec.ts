@@ -5,6 +5,7 @@ import { DailyMenusComponent } from './daily-menus.component';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { BranchServiceSessionDto, ComboDto, DailyMenuDto, DishPriceDto } from '../../../core/models/catalog.models';
 
 describe('DailyMenusComponent', () => {
@@ -115,6 +116,8 @@ describe('DailyMenusComponent', () => {
     updateDailyMenu: ReturnType<typeof vi.fn>;
     deleteDailyMenu: ReturnType<typeof vi.fn>;
     cloneDailyMenu: ReturnType<typeof vi.fn>;
+    duplicateDailyMenu: ReturnType<typeof vi.fn>;
+    getSuggestedMenu: ReturnType<typeof vi.fn>;
   };
 
   let authServiceSpy: {
@@ -134,6 +137,8 @@ describe('DailyMenusComponent', () => {
       updateDailyMenu: vi.fn(),
       deleteDailyMenu: vi.fn(),
       cloneDailyMenu: vi.fn(),
+      duplicateDailyMenu: vi.fn(),
+      getSuggestedMenu: vi.fn().mockReturnValue(of(null)),
     };
 
     authServiceSpy = {
@@ -301,5 +306,76 @@ describe('DailyMenusComponent', () => {
 
     expect(component.isSaving()).toBe(false);
     expect(component.errorMessage()).toBe('Error de prueba en base de datos');
+  });
+
+  it('debe soportar precio específico por menú (overridePrice), día por defecto y duplicación directa (TASK-710)', () => {
+    const notificationService = TestBed.inject(NotificationService);
+    const successSpy = vi.spyOn(notificationService, 'success');
+
+    component.openCreateModal();
+    component.formName.set('Menú Viernes Especial');
+    component.formDefaultDayOfWeek.set('FRIDAY');
+    component.selectedDishId.set('dish-1');
+    component.selectedCourseType.set('MAIN');
+    component.selectedOverridePrice.set(19.5);
+    component.selectedIsUnlimited.set(false);
+    component.selectedSuggestedQuota.set(15);
+    component.addItemToForm();
+
+    // Editar overridePrice inline en tabla de ítems
+    component.updateFormItemOverridePrice(0, 21.0);
+    expect(component.formItems()[0].overridePrice).toBe(21.0);
+
+    catalogServiceSpy.createDailyMenu.mockReturnValue(
+      of({
+        ...mockMenus[0],
+        id: 'menu-fri',
+        name: 'Menú Viernes Especial',
+        defaultDayOfWeek: 'FRIDAY',
+      })
+    );
+    component.saveMenu();
+
+    expect(catalogServiceSpy.createDailyMenu).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Menú Viernes Especial',
+        defaultDayOfWeek: 'FRIDAY',
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            dishId: 'dish-1',
+            overridePrice: 21.0,
+            suggestedQuota: 15,
+            isUnlimited: false,
+          }),
+        ]),
+      })
+    );
+    expect(successSpy).toHaveBeenCalled();
+
+    // Duplicar menú con endpoint duplicateDailyMenu
+    catalogServiceSpy.duplicateDailyMenu.mockReturnValue(
+      of({ ...mockMenus[0], id: 'menu-dup', name: 'Menú Ejecutivo Lunes (Copia)' })
+    );
+    component.duplicateMenu(mockMenus[0]);
+    expect(catalogServiceSpy.duplicateDailyMenu).toHaveBeenCalledWith('menu-1', {
+      targetBranchId: 'branch-1',
+    });
+  });
+
+  it('debe omitir header duplicado en modo embedded y proteger menús del sistema isFullCatalog', () => {
+    // Modo standalone renderiza el encabezado Menús
+    expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Menús');
+
+    // Modo embedded dentro de Catálogo oculta el encabezado h1 independiente
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1')).toBeFalsy();
+
+    // Protección al intentar eliminar menú del sistema isFullCatalog
+    const errorSpy = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    const systemMenu: DailyMenuDto = { ...mockMenus[0], id: 'sys-full', name: 'Carta Completa', isFullCatalog: true };
+    component.requestDeleteMenu(systemMenu);
+    expect(component.menuPendingDelete()).toBeNull();
+    expect(errorSpy).toHaveBeenCalled();
   });
 });

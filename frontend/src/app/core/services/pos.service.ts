@@ -25,7 +25,7 @@ import {
 } from '../models/pos.models';
 import { CatalogService } from './catalog.service';
 import { AuthService } from './auth.service';
-import { DishPriceDto, ComboDto } from '../models/catalog.models';
+import { DishPriceDto, ComboDto, ShiftMenuDto } from '../models/catalog.models';
 import { Observable } from 'rxjs';
 
 function areModifiersIdentical(
@@ -77,8 +77,18 @@ export class PosService {
   readonly isLoading = signal<boolean>(false);
   readonly categories = signal<CachedCategory[]>([]);
   readonly products = signal<CachedProduct[]>([]);
+  readonly combos = signal<ComboDto[]>([]);
+  readonly activeShiftMenu = signal<ShiftMenuDto | null>(null);
   readonly activePromotions = signal<PromotionDto[]>([]);
   readonly selectedPromotion = signal<PromotionDto | null>(null);
+
+  private resolveScope(branchId?: string | null): { tenantId?: string; branchId?: string } {
+    const user = this.authService.currentUser();
+    return {
+      tenantId: user?.tenantId || undefined,
+      branchId: branchId || user?.branchId || undefined,
+    };
+  }
 
   // Promoción efectiva: la seleccionada manualmente o la primera automática activa
   readonly effectivePromotion = computed<PromotionDto | null>(() => {
@@ -154,18 +164,24 @@ export class PosService {
   }
 
   /**
-   * Carga el catálogo de categorías y platos desde el backend y los guarda en Dexie.
-   * Si la red falla o está offline, recupera los datos locales desde Dexie.js.
+   * Carga el catálogo de categorías y platos (y combos si el endpoint está disponible) desde el backend
+   * y los guarda en Dexie aislados por tenantId/branchId. Si la red falla o está offline, recupera desde Dexie.js.
    */
   async loadCatalog(branchId?: string): Promise<{ categories: CachedCategory[]; products: CachedProduct[] }> {
     this.isLoading.set(true);
-    const effectiveBranchId = branchId || this.authService.currentUser()?.branchId || undefined;
+    const { tenantId, branchId: effectiveBranchId } = this.resolveScope(branchId);
 
     if (this.isOnline()) {
       try {
-        const [cats, dishes] = await Promise.all([
+        const combosPromise =
+          typeof this.catalogService.getCombos === 'function'
+            ? firstValueFrom(this.catalogService.getCombos(effectiveBranchId)).catch(() => undefined)
+            : Promise.resolve(undefined);
+
+        const [cats, dishes, remoteCombos] = await Promise.all([
           firstValueFrom(this.catalogService.getCategories()),
           firstValueFrom(this.catalogService.getDishes(effectiveBranchId)),
+          combosPromise,
         ]);
 
         const cachedCats: CachedCategory[] = (cats || []).map((c) => ({
@@ -189,13 +205,20 @@ export class PosService {
         }));
 
         try {
-          await this.localCatalogRepo.syncCatalog(cachedCats, cachedProds);
+          await this.localCatalogRepo.syncCatalog(cachedCats, cachedProds, {
+            tenantId,
+            branchId: effectiveBranchId,
+            ...(remoteCombos !== undefined ? { combos: remoteCombos || [] } : {}),
+          });
         } catch {
           // Si el storage no está disponible, continuar con los datos en memoria
         }
 
         this.categories.set(cachedCats);
         this.products.set(cachedProds);
+        if (remoteCombos !== undefined) {
+          this.combos.set(remoteCombos || []);
+        }
         await this.refreshPendingCount();
         this.isLoading.set(false);
         return { categories: cachedCats, products: cachedProds };
@@ -205,28 +228,140 @@ export class PosService {
     }
 
     // Modo Offline o fallo de red: cargar desde Dexie
-    const localData = await this.loadCatalogFromDexie();
+    const localData = await this.loadCatalogFromDexie(effectiveBranchId);
     await this.refreshPendingCount();
     this.isLoading.set(false);
     return localData;
   }
 
   /**
-   * Lee categorías y productos almacenados en Dexie.js
+   * Lee categorías, productos y combos almacenados en Dexie.js aislados por tenantId y branchId.
    */
-  async loadCatalogFromDexie(): Promise<{ categories: CachedCategory[]; products: CachedProduct[] }> {
+  async loadCatalogFromDexie(
+    branchId?: string
+  ): Promise<{ categories: CachedCategory[]; products: CachedProduct[] }> {
+    const { tenantId, branchId: effectiveBranchId } = this.resolveScope(branchId);
     try {
-      const cats = await this.localCatalogRepo.getCategories();
-      const prods = await this.localCatalogRepo.getProducts();
+      const [cats, prods, cachedCombos] = await Promise.all([
+        this.localCatalogRepo.getCategories(tenantId, effectiveBranchId),
+        this.localCatalogRepo.getProducts(tenantId, effectiveBranchId),
+        this.localCatalogRepo.getCombos(tenantId, effectiveBranchId).catch(() => []),
+      ]);
       cats.sort((a, b) => a.sortOrder - b.sortOrder);
 
       this.categories.set(cats);
       this.products.set(prods);
+      if (cachedCombos.length > 0) {
+        this.combos.set(cachedCombos);
+      }
       return { categories: cats, products: prods };
     } catch {
       this.categories.set([]);
       this.products.set([]);
       return { categories: [], products: [] };
+    }
+  }
+
+  /**
+   * Carga los combos desde backend y los persiste en Dexie v3 (incluyendo bloques CATEGORY y modifierGroups).
+   * En modo offline o fallo de red, recupera los combos cacheados en Dexie para el tenant y sucursal activos.
+   */
+  async loadCombos(branchId?: string): Promise<ComboDto[]> {
+    const { tenantId, branchId: effectiveBranchId } = this.resolveScope(branchId);
+
+    if (this.isOnline() && typeof this.catalogService.getCombos === 'function') {
+      try {
+        const remoteCombos = (await firstValueFrom(this.catalogService.getCombos(effectiveBranchId))) || [];
+        try {
+          await this.localCatalogRepo.saveCombos(remoteCombos, tenantId, effectiveBranchId);
+        } catch {
+          // Storage opcional
+        }
+        this.combos.set(remoteCombos);
+        return remoteCombos;
+      } catch {
+        // Fallback offline a Dexie
+      }
+    }
+
+    return await this.loadCombosFromDexie(effectiveBranchId);
+  }
+
+  /**
+   * Lee los combos cacheados en Dexie.js para el tenantId y branchId activos.
+   */
+  async loadCombosFromDexie(branchId?: string): Promise<ComboDto[]> {
+    const { tenantId, branchId: effectiveBranchId } = this.resolveScope(branchId);
+    try {
+      const cached = await this.localCatalogRepo.getCombos(tenantId, effectiveBranchId);
+      this.combos.set(cached);
+      return cached;
+    } catch {
+      this.combos.set([]);
+      return [];
+    }
+  }
+
+  /**
+   * Carga el menú activo del turno desde backend y lo persiste offline en Dexie v3
+   * (overridePrice, cupos y combos habilitados). En offline o fallo de red recupera desde Dexie.
+   */
+  async loadShiftMenu(shiftId?: string | null, branchId?: string): Promise<ShiftMenuDto | null> {
+    const { tenantId, branchId: effectiveBranchId } = this.resolveScope(branchId);
+
+    if (this.isOnline()) {
+      try {
+        let menu: ShiftMenuDto | null = null;
+        if (shiftId && typeof this.catalogService.getShiftMenu === 'function') {
+          menu = await firstValueFrom(this.catalogService.getShiftMenu(shiftId, true));
+        } else if (typeof this.catalogService.getCurrentServiceSession === 'function') {
+          const session = await firstValueFrom(
+            this.catalogService.getCurrentServiceSession(effectiveBranchId || null, true)
+          );
+          menu = session?.shiftMenu ?? null;
+        }
+
+        try {
+          await this.localCatalogRepo.saveShiftMenu(menu, tenantId, effectiveBranchId);
+        } catch {
+          // Storage opcional
+        }
+
+        this.activeShiftMenu.set(menu);
+        return menu;
+      } catch (err: unknown) {
+        const status = (err as { status?: number })?.status;
+        if (status === 404) {
+          try {
+            await this.localCatalogRepo.clearShiftMenu(tenantId, effectiveBranchId);
+          } catch {
+            // Storage opcional
+          }
+          this.activeShiftMenu.set(null);
+          return null;
+        }
+        // Error de red / timeout / 5xx: recuperar desde Dexie
+      }
+    }
+
+    return await this.loadShiftMenuFromDexie(effectiveBranchId, shiftId);
+  }
+
+  /**
+   * Lee el menú activo del turno desde Dexie.js aislado por tenantId y branchId.
+   */
+  async loadShiftMenuFromDexie(
+    branchId?: string,
+    cashShiftId?: string | null
+  ): Promise<ShiftMenuDto | null> {
+    const { tenantId, branchId: effectiveBranchId } = this.resolveScope(branchId);
+    try {
+      const cached = await this.localCatalogRepo.getShiftMenu(tenantId, effectiveBranchId, cashShiftId);
+      this.activeShiftMenu.set(cached);
+      return cached;
+    } catch {
+      this.activeShiftMenu.set(null);
+      return null;
     }
   }
 
@@ -529,6 +664,23 @@ export class PosService {
     }
 
     await this.refreshPendingCount();
+    const soldItemsForQuota = orderRequest.items.map((item) => ({
+      dishId: item.dishId,
+      quantity: item.quantity,
+    }));
+    try {
+      const updatedShiftMenu = await this.localCatalogRepo.decrementShiftMenuQuotas(
+        soldItemsForQuota,
+        currentTenantId,
+        effectiveBranchId,
+        effectiveCashShiftId
+      );
+      if (updatedShiftMenu) {
+        this.activeShiftMenu.set(updatedShiftMenu);
+      }
+    } catch {
+      // No bloqueante si no hay menú del turno en caché
+    }
     this.clearCart();
 
     // Intento en línea

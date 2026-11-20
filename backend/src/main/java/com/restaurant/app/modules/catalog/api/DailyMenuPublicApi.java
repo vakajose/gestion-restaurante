@@ -15,9 +15,17 @@ public interface DailyMenuPublicApi {
 
     DailyMenuDto cloneMenu(UUID tenantId, UUID menuId, UUID targetBranchId, String newName);
 
+    default DailyMenuDto duplicateMenu(UUID tenantId, UUID menuId, UUID targetBranchId, String newName) {
+        return cloneMenu(tenantId, menuId, targetBranchId, newName);
+    }
+
     List<DailyMenuDto> findMenus(UUID tenantId, UUID branchId, Boolean templateOnly);
 
     DailyMenuDto getMenuById(UUID menuId);
+
+    DailyMenuDto ensureFullCatalogMenu(UUID tenantId, UUID branchId);
+
+    SuggestedMenuResponse getSuggestedMenuForToday(UUID tenantId, UUID branchId);
 
     BranchServiceSessionDto configureServiceSession(UUID tenantId, UUID userId, ConfigureServiceSessionRequest request);
 
