@@ -1,154 +1,260 @@
-<div class="space-y-6">
-  <!-- Encabezado de Página TailwindAdmin -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-xl sm:text-2xl font-bold text-link dark:text-white flex items-center gap-2">
-        <span>📦</span> Inventario Físico y Kardex
-      </h1>
-      <p class="text-sm text-bodytext dark:text-darklink mt-1 hidden sm:block">
-        Control de existencias de insumos por sucursal, valuación promedio y deducciones automáticas por receta.
-      </p>
-    </div>
+<app-page-wrapper
+  title="Inventario Físico y Kardex"
+  subtitle="Maestro agnóstico de almacén (crudos, pre-elaborados y terminados), cargas múltiples en lote, bitácora y libro Kardex."
+  icon="box-minimalistic"
+>
+  <div pageActions class="flex flex-wrap items-center gap-2">
+    <app-button
+      variant="primary"
+      size="sm"
+      iconLeft="plus"
+      data-testid="create-inventory-item-btn"
+      (btnClick)="openCreateItemModal()"
+    >
+      Nuevo Ítem
+    </app-button>
 
-    <!-- Botón de Actualizar y Alta de Stock Inicial -->
-    <div class="flex items-center gap-2">
-      <button
-        type="button"
-        data-testid="initial-stock-btn"
-        (click)="openInitialStockModal()"
-        class="btn btn-primary text-xs py-2 px-3 flex items-center gap-1.5 cursor-pointer"
-      >
-        <span>➕</span>
-        <span>Alta Stock Inicial</span>
-      </button>
-      <button
-        type="button"
-        data-testid="refresh-inventory-btn"
-        (click)="refresh()"
-        [disabled]="inventoryService.isLoading()"
-        class="btn btn-light-primary text-xs py-2 px-3 flex items-center gap-1.5"
-      >
-        <span [class.animate-spin]="inventoryService.isLoading()">🔄</span>
-        <span>Actualizar Datos</span>
-      </button>
-    </div>
+    <app-button
+      variant="outline-primary"
+      size="sm"
+      iconLeft="receipt-list"
+      data-testid="quick-batch-load-btn"
+      (btnClick)="setTab('batch-load')"
+    >
+      Carga Múltiple
+    </app-button>
+
+    <app-button
+      variant="neutral"
+      size="sm"
+      data-testid="initial-stock-btn"
+      (btnClick)="openInitialStockModal()"
+    >
+      Alta Stock Inicial
+    </app-button>
+
+    <app-button
+      variant="soft-primary"
+      size="sm"
+      iconLeft="refresh"
+      [loading]="inventoryService.isLoading()"
+      data-testid="refresh-inventory-btn"
+      (btnClick)="refresh()"
+    >
+      Actualizar Datos
+    </app-button>
   </div>
 
   <!-- Tarjetas KPI de Resumen Ejecutivo -->
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-    <!-- KPI 1: Total Insumos -->
-    <div class="card p-4 bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px] shadow-sm flex items-center gap-3">
-      <div class="w-12 h-12 rounded-[7px] bg-lightprimary flex items-center justify-center text-primary text-2xl font-bold">
-        🏷️
+    <app-card [noPadding]="true">
+      <div class="p-4 flex items-center gap-3">
+        <div class="w-12 h-12 rounded-[7px] bg-lightprimary flex items-center justify-center text-primary shrink-0">
+          <app-icon name="box-minimalistic" size="lg"></app-icon>
+        </div>
+        <div>
+          <p class="text-xs text-bodytext dark:text-darklink font-semibold uppercase tracking-wider">
+            Ítems e Insumos Registrados
+          </p>
+          <p class="text-xl font-bold text-link dark:text-white mt-0.5" data-testid="kpi-total-items">
+            {{ kpiTotalCount() }}
+          </p>
+        </div>
       </div>
-      <div>
-        <p class="text-xs text-bodytext dark:text-darklink font-semibold uppercase tracking-wider">Insumos Registrados</p>
-        <p class="text-xl font-bold text-link dark:text-white mt-0.5">
-          {{ inventoryService.totalIngredientsCount() }}
-        </p>
-      </div>
-    </div>
+    </app-card>
 
-    <!-- KPI 2: Valor Total en Inventario -->
-    <div class="card p-4 bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px] shadow-sm flex items-center gap-3">
-      <div class="w-12 h-12 rounded-[7px] bg-lightsuccess flex items-center justify-center text-success text-2xl font-bold">
-        💰
+    <app-card [noPadding]="true">
+      <div class="p-4 flex items-center gap-3">
+        <div class="w-12 h-12 rounded-[7px] bg-lightsuccess flex items-center justify-center text-success shrink-0">
+          <app-icon name="wallet-money" size="lg"></app-icon>
+        </div>
+        <div>
+          <p class="text-xs text-bodytext dark:text-darklink font-semibold uppercase tracking-wider">
+            Valorización de Stock
+          </p>
+          <p class="text-xl font-bold text-success mt-0.5" data-testid="kpi-total-value">
+            Bs. {{ kpiTotalValue() | number:'1.2-2' }}
+          </p>
+        </div>
       </div>
-      <div>
-        <p class="text-xs text-bodytext dark:text-darklink font-semibold uppercase tracking-wider">Valorización de Stock</p>
-        <p class="text-xl font-bold text-success mt-0.5">
-          Bs. {{ inventoryService.totalInventoryValue() | number:'1.2-2' }}
-        </p>
-      </div>
-    </div>
+    </app-card>
 
-    <!-- KPI 3: Insumos con Alerta de Stock Bajo -->
-    <div class="card p-4 bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px] shadow-sm flex items-center gap-3">
-      <div class="w-12 h-12 rounded-[7px]" [ngClass]="inventoryService.lowStockCount() > 0 ? 'bg-lighterror text-error' : 'bg-lightgray text-bodytext'" class="flex items-center justify-center text-2xl font-bold">
-        ⚠️
+    <app-card [noPadding]="true">
+      <div class="p-4 flex items-center gap-3">
+        <div
+          class="w-12 h-12 rounded-[7px] flex items-center justify-center shrink-0"
+          [ngClass]="kpiLowStockCount() > 0 ? 'bg-lighterror text-error' : 'bg-lightgray text-bodytext'"
+        >
+          <app-icon name="danger-triangle" size="lg"></app-icon>
+        </div>
+        <div>
+          <p class="text-xs text-bodytext dark:text-darklink font-semibold uppercase tracking-wider">
+            Alertas de Stock Mínimo
+          </p>
+          <p
+            class="text-xl font-bold mt-0.5"
+            [ngClass]="kpiLowStockCount() > 0 ? 'text-error' : 'text-link dark:text-white'"
+            data-testid="kpi-low-stock"
+          >
+            {{ kpiLowStockCount() }} ítem(s)
+          </p>
+        </div>
       </div>
-      <div>
-        <p class="text-xs text-bodytext dark:text-darklink font-semibold uppercase tracking-wider">Alertas de Stock Mínimo</p>
-        <p class="text-xl font-bold mt-0.5" [ngClass]="inventoryService.lowStockCount() > 0 ? 'text-error' : 'text-link dark:text-white'">
-          {{ inventoryService.lowStockCount() }} insumo(s)
-        </p>
-      </div>
-    </div>
+    </app-card>
   </div>
 
   <!-- Alertas de Feedback -->
   @if (inventoryService.successMessage(); as msg) {
-    <div class="p-4 rounded-[7px] bg-lightsuccess text-success border border-success/30 flex items-center justify-between shadow-sm animate-fade-in">
+    <div
+      role="status"
+      data-testid="inventory-success-alert"
+      class="p-4 rounded-[7px] bg-lightsuccess text-success border border-success/30 flex items-center justify-between shadow-sm"
+    >
       <div class="flex items-center gap-2">
-        <span class="text-lg">✓</span>
+        <app-icon name="check-circle" size="sm"></app-icon>
         <span class="text-sm font-medium">{{ msg }}</span>
       </div>
-      <button type="button" (click)="inventoryService.clearAlerts()" class="text-success hover:opacity-75 font-bold text-base cursor-pointer">&times;</button>
+      <button
+        type="button"
+        aria-label="Cerrar mensaje de éxito"
+        (click)="inventoryService.clearAlerts()"
+        class="text-success hover:opacity-75 font-bold text-base cursor-pointer"
+      >
+        &times;
+      </button>
     </div>
   }
 
   @if (inventoryService.errorMessage(); as error) {
-    <div class="p-4 rounded-[7px] bg-lighterror text-error border border-error/30 flex items-center justify-between shadow-sm animate-fade-in">
+    <div
+      role="alert"
+      data-testid="inventory-error-alert"
+      class="p-4 rounded-[7px] bg-lighterror text-error border border-error/30 flex items-center justify-between shadow-sm"
+    >
       <div class="flex items-center gap-2">
-        <span class="text-lg">⚠️</span>
+        <app-icon name="danger-triangle" size="sm"></app-icon>
         <span class="text-sm font-medium">{{ error }}</span>
       </div>
-      <button type="button" (click)="inventoryService.clearAlerts()" class="text-error hover:opacity-75 font-bold text-base cursor-pointer">&times;</button>
+      <button
+        type="button"
+        aria-label="Cerrar mensaje de error"
+        (click)="inventoryService.clearAlerts()"
+        class="text-error hover:opacity-75 font-bold text-base cursor-pointer"
+      >
+        &times;
+      </button>
     </div>
   }
 
-  <!-- Pestañas de Navegación -->
-  <div class="border-b border-border dark:border-darkborder flex space-x-2">
+  <!-- 4 Pestañas Operativas de Inventario -->
+  <div
+    role="tablist"
+    aria-label="Secciones de Inventario"
+    class="border-b border-border dark:border-darkborder flex flex-wrap gap-1 sm:gap-2"
+  >
     <button
       type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'stock'"
       data-testid="tab-stock"
       (click)="setTab('stock')"
       class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
       [ngClass]="activeTab() === 'stock' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
     >
-      <span>📋</span>
-      <span>Existencias Actuales</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightprimary text-primary font-bold">
-        {{ inventoryService.stockList().length }}
-      </span>
+      <app-icon name="box-minimalistic" size="sm"></app-icon>
+      <span>Stock y Almacén</span>
+      <app-badge color="primary" size="sm" [pill]="true">
+        {{ kpiTotalCount() }}
+      </app-badge>
     </button>
 
     <button
       type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'batch-load'"
+      data-testid="tab-batch-load"
+      (click)="setTab('batch-load')"
+      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
+      [ngClass]="activeTab() === 'batch-load' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
+    >
+      <app-icon name="receipt-list" size="sm"></app-icon>
+      <span>Carga Múltiple (Lote / Factura)</span>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'batch-history'"
+      data-testid="tab-batch-history"
+      (click)="setTab('batch-history')"
+      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
+      [ngClass]="activeTab() === 'batch-history' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
+    >
+      <app-icon name="chart-square" size="sm"></app-icon>
+      <span>Bitácora de Cargas</span>
+      <app-badge color="neutral" size="sm" [pill]="true">
+        {{ inventoryService.batchLoadsTotal() || inventoryService.batchLoads().length }}
+      </app-badge>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'kardex'"
       data-testid="tab-kardex"
       (click)="setTab('kardex')"
       class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
       [ngClass]="activeTab() === 'kardex' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
     >
-      <span>📊</span>
-      <span>Libro Mayor de Kardex</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightgray dark:bg-darkborder text-bodytext dark:text-darklink font-bold">
+      <app-icon name="refresh" size="sm"></app-icon>
+      <span>Movimientos Kardex</span>
+      <app-badge color="neutral" size="sm" [pill]="true">
         {{ inventoryService.kardexMovements().length }}
-      </span>
+      </app-badge>
     </button>
   </div>
 
   <!-- ========================================================================= -->
-  <!-- TAB 1: EXISTENCIAS ACTUALES                                               -->
+  <!-- TAB 1: STOCK Y ALMACÉN (MAESTRO AGNÓSTICO + AJUSTE RÁPIDO)                -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'stock') {
-    <div class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px] shadow-sm overflow-hidden">
-      <!-- Filtros -->
+    <app-card [noPadding]="true">
+      <!-- Barra de Filtros -->
       <div class="p-4 border-b border-border dark:border-darkborder flex flex-wrap items-center justify-between gap-3 bg-lightgray/30 dark:bg-dark">
-        <div class="relative w-full sm:w-72">
-          <input
-            type="text"
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-            placeholder="Buscar insumo..."
-            class="form-control text-xs pl-8 w-full"
-          />
-          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-bodytext">🔍</span>
+        <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[240px]">
+          <div class="relative w-full sm:w-72">
+            <input
+              type="text"
+              aria-label="Buscar por código SKU o nombre"
+              data-testid="inventory-search-input"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              placeholder="Buscar por código SKU o nombre..."
+              class="form-control text-xs pl-8 w-full"
+            />
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-bodytext pointer-events-none">
+              <app-icon name="magnifer" size="xs"></app-icon>
+            </span>
+          </div>
+
+          <select
+            aria-label="Filtrar por tipo de ítem"
+            data-testid="item-type-filter"
+            [ngModel]="selectedItemTypeFilter()"
+            (ngModelChange)="selectedItemTypeFilter.set($event)"
+            class="form-control text-xs w-full sm:w-48"
+          >
+            <option value="ALL">Todos los tipos</option>
+            @for (typeOpt of itemTypeOptions; track typeOpt.value) {
+              <option [value]="typeOpt.value">{{ typeOpt.label }}</option>
+            }
+          </select>
         </div>
 
         <label class="flex items-center gap-2 text-xs font-semibold text-link dark:text-white cursor-pointer select-none">
           <input
             type="checkbox"
+            data-testid="low-stock-only-checkbox"
             [ngModel]="showOnlyLowStock()"
             (ngModelChange)="showOnlyLowStock.set($event)"
             class="rounded text-primary focus:ring-primary"
@@ -157,81 +263,731 @@
         </label>
       </div>
 
-      <!-- Tabla de Stock (Escritorio >= md) -->
-      <div class="hidden md:block overflow-x-auto">
-        <table data-testid="stock-table" class="w-full text-left border-collapse text-xs text-bodytext dark:text-darklink">
-          <thead>
-            <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
-              <th class="py-3 px-4">Insumo</th>
-              <th class="py-3 px-4">Unidad</th>
-              <th class="py-3 px-4 text-right">Stock Actual</th>
-              <th class="py-3 px-4 text-right">Costo Promedio</th>
-              <th class="py-3 px-4 text-right">Valorización</th>
-              <th class="py-3 px-4 text-center">Estado</th>
-              <th class="py-3 px-4 text-center">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border dark:divide-darkborder">
-            @for (item of filteredStock(); track item.ingredientId) {
-              <tr class="hover:bg-lightgray/20 dark:hover:bg-darkborder/20 transition-colors">
-                <td class="py-3 px-4 font-semibold text-link dark:text-white">
-                  {{ item.ingredientName }}
-                </td>
-                <td class="py-3 px-4 font-mono">
-                  <span class="px-2 py-0.5 rounded-[4px] bg-lightgray dark:bg-darkborder text-[10px] font-bold">
-                    {{ item.unitOfMeasure }}
-                  </span>
-                </td>
-                <td class="py-3 px-4 text-right font-mono font-bold text-sm" [ngClass]="item.currentQuantity < 0 ? 'text-error' : 'text-link dark:text-white'">
-                  {{ item.currentQuantity | number:'1.4-4' }}
-                </td>
-                <td class="py-3 px-4 text-right font-mono">
-                  Bs. {{ item.averageUnitCost | number:'1.2-2' }}
-                </td>
-                <td class="py-3 px-4 text-right font-mono font-semibold text-primary">
-                  Bs. {{ item.totalValue | number:'1.2-2' }}
-                </td>
-                <td class="py-3 px-4 text-center">
-                  @if (item.isLowStock) {
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-bold bg-lighterror text-error border border-error/30">
-                      ⚠️ Stock Bajo (&le; {{ item.minStockAlert }})
+      @if (hasInventoryItems()) {
+        <!-- Vista Escritorio: Maestro Agnóstico InventoryItem -->
+        <div class="hidden md:block overflow-x-auto">
+          <table data-testid="stock-table" class="w-full text-left border-collapse text-xs text-bodytext dark:text-darklink">
+            <thead>
+              <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
+                <th class="py-3 px-4">Código SKU</th>
+                <th class="py-3 px-4">Ítem / Producto</th>
+                <th class="py-3 px-4 text-center">Tipo</th>
+                <th class="py-3 px-4">Unidad</th>
+                <th class="py-3 px-4 text-right">Stock Actual</th>
+                <th class="py-3 px-4 text-right">Stock Mínimo</th>
+                <th class="py-3 px-4 text-right">Costo Base Unitario</th>
+                <th class="py-3 px-4 text-right">Valorización</th>
+                <th class="py-3 px-4 text-center">Estado</th>
+                <th class="py-3 px-4 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border dark:divide-darkborder">
+              @for (item of filteredInventoryItems(); track item.id) {
+                <tr
+                  [attr.data-testid]="'inventory-item-row-' + item.id"
+                  class="hover:bg-lightgray/20 dark:hover:bg-darkborder/20 transition-colors"
+                  [class.opacity-60]="!item.isActive"
+                >
+                  <td class="py-3 px-4 font-mono font-bold text-primary whitespace-nowrap">
+                    {{ item.code }}
+                  </td>
+                  <td class="py-3 px-4 font-semibold text-link dark:text-white">
+                    <div class="flex items-center gap-2">
+                      <span>{{ item.name }}</span>
+                      @if (!item.isActive) {
+                        <app-badge color="neutral" size="sm">Inactivo</app-badge>
+                      }
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-center whitespace-nowrap">
+                    <app-badge [color]="getItemTypeMeta(item.itemType).badgeColor" size="sm">
+                      {{ getItemTypeMeta(item.itemType).label }}
+                    </app-badge>
+                  </td>
+                  <td class="py-3 px-4 font-mono whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded-[4px] bg-lightgray dark:bg-darkborder text-[10px] font-bold">
+                      {{ item.unit }}
                     </span>
-                  } @else {
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold bg-lightsuccess text-success border border-success/30">
-                      ✓ Normal
+                  </td>
+                  <td
+                    class="py-3 px-4 text-right font-mono font-bold text-sm"
+                    [ngClass]="item.currentStock <= 0 ? 'text-error' : 'text-link dark:text-white'"
+                  >
+                    {{ item.currentStock | number:'1.2-4' }}
+                  </td>
+                  <td class="py-3 px-4 text-right font-mono">
+                    {{ item.minStock | number:'1.2-4' }}
+                  </td>
+                  <td class="py-3 px-4 text-right font-mono font-semibold text-link dark:text-white">
+                    Bs. {{ item.baseUnitCost | number:'1.2-4' }}
+                  </td>
+                  <td class="py-3 px-4 text-right font-mono font-semibold text-primary">
+                    Bs. {{ (item.currentStock * item.baseUnitCost) | number:'1.2-2' }}
+                  </td>
+                  <td class="py-3 px-4 text-center whitespace-nowrap">
+                    @if (!item.isActive) {
+                      <app-badge color="neutral" size="sm">Inactivo</app-badge>
+                    } @else if (item.currentStock <= item.minStock) {
+                      <app-badge color="error" size="sm" [dot]="true">
+                        Stock Bajo (&le; {{ item.minStock }})
+                      </app-badge>
+                    } @else {
+                      <app-badge color="success" size="sm" [dot]="true">
+                        Normal
+                      </app-badge>
+                    }
+                  </td>
+                  <td class="py-3 px-4 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center justify-center gap-1.5">
+                      <app-button
+                        variant="neutral"
+                        size="xs"
+                        iconLeft="pen-new-square"
+                        [attr.data-testid]="'edit-item-btn-' + item.id"
+                        (btnClick)="openEditItemModal(item)"
+                      >
+                        Editar
+                      </app-button>
+                      <app-button
+                        variant="soft-primary"
+                        size="xs"
+                        [attr.data-testid]="'adjust-item-btn-' + item.id"
+                        (btnClick)="openQuickAdjustForItem(item)"
+                      >
+                        Ajustar
+                      </app-button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="10" class="py-8 text-center text-bodytext dark:text-darklink">
+                    No se encontraron ítems de inventario para los filtros aplicados.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tarjetas Apiladas con Acordeón en Móvil (< md) -->
+        <div class="block md:hidden p-4 space-y-3" data-testid="mobile-stock-cards">
+          @for (item of filteredInventoryItems(); track item.id) {
+            <div
+              [attr.data-testid]="'mobile-stock-card-' + item.id"
+              class="rounded-md border border-border dark:border-darkborder border-l-4 bg-white dark:bg-darkcard shadow-xs overflow-hidden"
+              [ngClass]="getInventoryItemBorderClass(item)"
+            >
+              <button
+                type="button"
+                [attr.data-testid]="'accordion-header-' + item.id"
+                (click)="toggleAccordion(item.id)"
+                class="w-full min-h-[56px] p-3.5 text-left flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-[11px] font-bold text-primary shrink-0">{{ item.code }}</span>
+                    <span class="font-bold text-sm text-link dark:text-white truncate">{{ item.name }}</span>
+                  </div>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <app-badge [color]="getItemTypeMeta(item.itemType).badgeColor" size="sm">
+                      {{ getItemTypeMeta(item.itemType).label }}
+                    </app-badge>
+                    @if (item.currentStock <= item.minStock) {
+                      <app-badge color="error" size="sm" [dot]="true">Crítico</app-badge>
+                    } @else {
+                      <app-badge color="success" size="sm" [dot]="true">Normal</app-badge>
+                    }
+                  </div>
+                </div>
+                <div class="text-right shrink-0 flex items-center gap-2">
+                  <div>
+                    <span class="block text-[10px] uppercase text-bodytext">Stock ({{ item.unit }})</span>
+                    <span class="font-mono font-bold text-base text-link dark:text-white">
+                      {{ item.currentStock | number:'1.2-4' }}
                     </span>
+                  </div>
+                  <span class="text-xs text-bodytext">{{ expandedIngredientId() === item.id ? '▲' : '▼' }}</span>
+                </div>
+              </button>
+
+              @if (expandedIngredientId() === item.id) {
+                <div
+                  [attr.data-testid]="'accordion-body-' + item.id"
+                  class="px-3.5 pb-3.5 pt-2 border-t border-border dark:border-darkborder bg-lightgray/20 dark:bg-dark/40 space-y-3 text-xs"
+                >
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <span class="text-bodytext block">Costo Base Unitario:</span>
+                      <span class="font-mono font-bold text-link dark:text-white">
+                        Bs. {{ item.baseUnitCost | number:'1.2-4' }}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="text-bodytext block">Stock Mínimo:</span>
+                      <span class="font-mono font-bold text-link dark:text-white">
+                        {{ item.minStock | number:'1.2-4' }} {{ item.unit }}
+                      </span>
+                    </div>
+                  </div>
+                  @if (item.updatedAt) {
+                    <p class="text-[11px] text-bodytext">
+                      Última act.: {{ item.updatedAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}
+                    </p>
                   }
-                </td>
-                <td class="py-3 px-4 text-center">
-                  <div class="flex items-center justify-center gap-1.5">
+                  <div class="grid grid-cols-2 gap-2 pt-1">
+                    <app-button variant="neutral" size="sm" [fullWidth]="true" (btnClick)="openEditItemModal(item)">
+                      Editar
+                    </app-button>
+                    <app-button variant="soft-primary" size="sm" [fullWidth]="true" (btnClick)="openQuickAdjustForItem(item)">
+                      Ajustar
+                    </app-button>
+                  </div>
+                </div>
+              }
+            </div>
+          } @empty {
+            <p class="text-center text-xs text-bodytext py-6">
+              No se encontraron ítems de inventario para los filtros aplicados.
+            </p>
+          }
+        </div>
+      } @else {
+        <!-- Fallback compatibilidad cuando solo se carga StockBalanceDto legado -->
+        <div class="hidden md:block overflow-x-auto">
+          <table data-testid="stock-table" class="w-full text-left border-collapse text-xs text-bodytext dark:text-darklink">
+            <thead>
+              <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
+                <th class="py-3 px-4">Ítem / Insumo</th>
+                <th class="py-3 px-4">Unidad</th>
+                <th class="py-3 px-4 text-right">Stock Actual</th>
+                <th class="py-3 px-4 text-right">Costo Base Unitario</th>
+                <th class="py-3 px-4 text-right">Valorización</th>
+                <th class="py-3 px-4 text-center">Estado</th>
+                <th class="py-3 px-4 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border dark:divide-darkborder">
+              @for (item of filteredStock(); track item.ingredientId) {
+                <tr class="hover:bg-lightgray/20 dark:hover:bg-darkborder/20 transition-colors">
+                  <td class="py-3 px-4 font-semibold text-link dark:text-white">
+                    {{ item.ingredientName }}
+                  </td>
+                  <td class="py-3 px-4 font-mono">
+                    <span class="px-2 py-0.5 rounded-[4px] bg-lightgray dark:bg-darkborder text-[10px] font-bold">
+                      {{ item.unitOfMeasure }}
+                    </span>
+                  </td>
+                  <td class="py-3 px-4 text-right font-mono font-bold text-sm" [ngClass]="item.currentQuantity < 0 ? 'text-error' : 'text-link dark:text-white'">
+                    {{ item.currentQuantity | number:'1.4-4' }}
+                  </td>
+                  <td class="py-3 px-4 text-right font-mono">
+                    Bs. {{ item.averageUnitCost | number:'1.2-2' }}
+                  </td>
+                  <td class="py-3 px-4 text-right font-mono font-semibold text-primary">
+                    Bs. {{ item.totalValue | number:'1.2-2' }}
+                  </td>
+                  <td class="py-3 px-4 text-center">
+                    @if (item.isLowStock) {
+                      <app-badge color="error" size="sm" [dot]="true">
+                        Stock Bajo (&le; {{ item.minStockAlert }})
+                      </app-badge>
+                    } @else {
+                      <app-badge color="success" size="sm" [dot]="true">Normal</app-badge>
+                    }
+                  </td>
+                  <td class="py-3 px-4 text-center">
+                    <div class="flex items-center justify-center gap-1.5">
+                      @if (item.currentQuantity === 0 && item.averageUnitCost === 0) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'initial-stock-btn-' + item.ingredientId"
+                          (click)="openInitialStockModal(item)"
+                          class="btn btn-light-success text-[11px] py-1 px-2.5 rounded-[5px] font-semibold cursor-pointer"
+                        >
+                          🌱 Cargar Stock Inicial
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'adjust-btn-' + item.ingredientId"
+                          (click)="openAdjustModal(item)"
+                          class="btn btn-light-primary text-[11px] py-1 px-2.5 rounded-[5px] font-semibold cursor-pointer"
+                        >
+                          ⚙️ Ajustar / Conteo
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7" class="py-8 text-center text-bodytext dark:text-darklink">
+                    No se encontraron ítems en el inventario. Crea el primero desde "+ Nuevo Ítem".
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="block md:hidden p-4 space-y-3" data-testid="mobile-stock-cards">
+          @for (item of filteredStock(); track item.ingredientId) {
+            <div
+              [attr.data-testid]="'mobile-stock-card-' + item.ingredientId"
+              class="rounded-md border border-border dark:border-darkborder border-l-4 bg-white dark:bg-darkcard shadow-xs overflow-hidden"
+              [ngClass]="getStockBorderClass(item)"
+            >
+              <button
+                type="button"
+                [attr.data-testid]="'accordion-header-' + item.ingredientId"
+                (click)="toggleAccordion(item.ingredientId)"
+                class="w-full min-h-[56px] p-3.5 text-left flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-sm text-link dark:text-white truncate">
+                      {{ item.ingredientName }}
+                    </span>
+                    <span class="px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-[10px] font-mono font-bold text-bodytext shrink-0">
+                      {{ item.unitOfMeasure }}
+                    </span>
+                  </div>
+                  <div class="mt-1">
+                    @if (item.isLowStock) {
+                      <app-badge color="error" size="sm">Crítico (&le; {{ item.minStockAlert }})</app-badge>
+                    } @else {
+                      <app-badge color="success" size="sm">Normal</app-badge>
+                    }
+                  </div>
+                </div>
+                <div class="text-right shrink-0 flex items-center gap-2">
+                  <div>
+                    <span class="block text-[10px] uppercase text-bodytext">Disponible</span>
+                    <span class="font-mono font-bold text-base text-link dark:text-white">
+                      {{ item.currentQuantity | number:'1.2-4' }}
+                    </span>
+                  </div>
+                  <span class="text-xs text-bodytext">
+                    {{ expandedIngredientId() === item.ingredientId ? '▲' : '▼' }}
+                  </span>
+                </div>
+              </button>
+
+              @if (expandedIngredientId() === item.ingredientId) {
+                <div
+                  [attr.data-testid]="'accordion-body-' + item.ingredientId"
+                  class="px-3.5 pb-3.5 pt-2 border-t border-border dark:border-darkborder bg-lightgray/20 dark:bg-dark/40 space-y-3 text-xs"
+                >
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <span class="text-bodytext block">Costo Promedio:</span>
+                      <span class="font-mono font-bold text-link dark:text-white">
+                        Bs. {{ item.averageUnitCost | number:'1.2-2' }}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="text-bodytext block">Valorización Total:</span>
+                      <span class="font-mono font-bold text-primary">
+                        Bs. {{ item.totalValue | number:'1.2-2' }}
+                      </span>
+                    </div>
+                  </div>
+                  @if (item.lastUpdated) {
+                    <p class="text-[11px] text-bodytext">
+                      Última act.: {{ item.lastUpdated | date:'dd/MM/yyyy HH:mm':branchTimezone() }}
+                    </p>
+                  }
+                  <div class="pt-1">
                     @if (item.currentQuantity === 0 && item.averageUnitCost === 0) {
                       <button
                         type="button"
-                        [attr.data-testid]="'initial-stock-btn-' + item.ingredientId"
-                        (click)="openInitialStockModal(item)"
-                        class="btn btn-light-success text-[11px] py-1 px-2.5 rounded-[5px] font-semibold cursor-pointer"
-                        title="Registrar saldo inicial por única vez en esta sucursal"
+                        (click)="openInitialStockModalForIngredient(item)"
+                        class="w-full min-h-[44px] px-3 py-2 rounded-md bg-lightsuccess text-success font-bold text-xs flex items-center justify-center gap-1.5"
                       >
-                        🌱 Cargar Stock Inicial
+                        <span>🌱 Cargar Stock Inicial</span>
                       </button>
                     } @else {
                       <button
                         type="button"
-                        [attr.data-testid]="'adjust-btn-' + item.ingredientId"
                         (click)="openAdjustModal(item)"
-                        class="btn btn-light-primary text-[11px] py-1 px-2.5 rounded-[5px] font-semibold cursor-pointer"
-                        title="Corregir existencia o costo promedio mediante conteo físico"
+                        class="w-full min-h-[44px] px-3 py-2 rounded-md bg-lightprimary text-primary font-bold text-xs flex items-center justify-center gap-1.5"
                       >
-                        ⚙️ Ajustar / Conteo
+                        <span>⚙️ Ajustar / Conteo</span>
                       </button>
                     }
                   </div>
+                </div>
+              }
+            </div>
+          } @empty {
+            <p class="text-center text-xs text-bodytext py-6">
+              No se encontraron insumos para los filtros aplicados.
+            </p>
+          }
+        </div>
+      }
+    </app-card>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 2: CARGA MÚLTIPLE (LOTE / FACTURA)                                    -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'batch-load') {
+    <app-card
+      title="Carga Múltiple en Lote (Factura, Nota de Venta o Ingreso Interno)"
+      subtitle="Registra múltiples ingresos de stock en una transacción atómica con promedio ponderado automático y respaldo en Kardex."
+    >
+      <div cardHeaderActions>
+        <app-button variant="neutral" size="xs" (btnClick)="resetBatchForm()">
+          Limpiar Formulario
+        </app-button>
+      </div>
+
+      <div class="space-y-5">
+        @if (batchFormError(); as formErr) {
+          <div
+            role="alert"
+            data-testid="batch-form-error"
+            class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2"
+          >
+            <div class="flex items-center gap-2">
+              <app-icon name="danger-triangle" size="sm"></app-icon>
+              <span>{{ formErr }}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar alerta de formulario"
+              (click)="batchFormError.set(null)"
+              class="font-bold cursor-pointer"
+            >
+              &times;
+            </button>
+          </div>
+        }
+
+        <!-- Cabecera del Documento de Respaldo -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <app-form-field label="Tipo de Documento" fieldId="batchDocType" [required]="true">
+            <select
+              id="batchDocType"
+              data-testid="batch-doc-type"
+              [ngModel]="batchDocumentType()"
+              (ngModelChange)="batchDocumentType.set($event)"
+              class="form-control text-sm"
+            >
+              @for (docOpt of documentTypeOptions; track docOpt.value) {
+                <option [value]="docOpt.value">{{ docOpt.label }}</option>
+              }
+            </select>
+          </app-form-field>
+
+          <app-form-field label="N.º de Documento" fieldId="batchDocNumber">
+            <input
+              id="batchDocNumber"
+              type="text"
+              data-testid="batch-doc-number"
+              [ngModel]="batchDocumentNumber()"
+              (ngModelChange)="batchDocumentNumber.set($event)"
+              placeholder="Ej. FAC-00145"
+              maxlength="80"
+              class="form-control text-sm"
+            />
+          </app-form-field>
+
+          <app-form-field label="Proveedor (Opcional)" fieldId="batchSupplier">
+            <input
+              id="batchSupplier"
+              type="text"
+              data-testid="batch-supplier"
+              [ngModel]="batchSupplierName()"
+              (ngModelChange)="batchSupplierName.set($event)"
+              placeholder="Ej. Molinos del Sur"
+              maxlength="150"
+              class="form-control text-sm"
+            />
+          </app-form-field>
+
+          <app-form-field label="Notas / Referencia" fieldId="batchNotes">
+            <input
+              id="batchNotes"
+              type="text"
+              data-testid="batch-notes"
+              [ngModel]="batchNotes()"
+              (ngModelChange)="batchNotes.set($event)"
+              placeholder="Ej. Compra semanal de cocina"
+              class="form-control text-sm"
+            />
+          </app-form-field>
+        </div>
+
+        <!-- Datalist de códigos SKU activos -->
+        <datalist id="batch-sku-options">
+          @for (invItem of activeInventoryItems(); track invItem.id) {
+            <option [value]="invItem.code">{{ invItem.code }} — {{ invItem.name }} ({{ invItem.unit }})</option>
+          }
+        </datalist>
+
+        <!-- Tabla de Líneas de Carga -->
+        <div class="overflow-x-auto border border-border dark:border-darkborder rounded-md">
+          <table data-testid="batch-load-lines-table" class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
+                <th class="py-3 px-3 w-10 text-center">#</th>
+                <th class="py-3 px-3 min-w-[140px]">Código SKU</th>
+                <th class="py-3 px-3 min-w-[230px]">Ítem de Inventario</th>
+                <th class="py-3 px-3 w-32 text-right">Cantidad</th>
+                <th class="py-3 px-3 w-36 text-right">Costo Total (Bs.)</th>
+                <th class="py-3 px-3 w-36 text-right">Costo Unitario (Bs.)</th>
+                <th class="py-3 px-3 w-14 text-center">Quitar</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border dark:divide-darkborder">
+              @for (line of batchLines(); track line.rowId; let idx = $index) {
+                <tr [attr.data-testid]="'batch-line-row-' + idx" class="hover:bg-lightgray/20 dark:hover:bg-darkborder/10">
+                  <td class="py-2.5 px-3 text-center font-mono font-bold text-bodytext">
+                    {{ idx + 1 }}
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <input
+                      type="text"
+                      list="batch-sku-options"
+                      [attr.aria-label]="'Código SKU línea ' + (idx + 1)"
+                      [attr.data-testid]="'batch-line-code-' + idx"
+                      [ngModel]="line.skuInput"
+                      (ngModelChange)="onBatchLineSkuInput(line.rowId, $event)"
+                      placeholder="Ej. ING-0001"
+                      class="form-control text-xs py-1.5 px-2.5 font-mono uppercase"
+                    />
+                    @if (line.skuInput.trim() && !line.inventoryItemId) {
+                      <span class="block text-[10px] text-warning mt-0.5">
+                        SKU no encontrado localmente
+                      </span>
+                    }
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <select
+                      [attr.aria-label]="'Seleccionar ítem línea ' + (idx + 1)"
+                      [attr.data-testid]="'batch-line-item-select-' + idx"
+                      [ngModel]="line.inventoryItemId"
+                      (ngModelChange)="onBatchLineSelectItem(line.rowId, $event)"
+                      class="form-control text-xs py-1.5 px-2.5"
+                    >
+                      <option value="">Seleccione ítem por nombre o SKU...</option>
+                      @for (invItem of activeInventoryItems(); track invItem.id) {
+                        <option [value]="invItem.id">
+                          {{ invItem.code }} — {{ invItem.name }} ({{ invItem.unit }})
+                        </option>
+                      }
+                    </select>
+                    @if (line.unit) {
+                      <span class="block text-[10px] text-bodytext mt-0.5">
+                        Unidad: <strong>{{ line.unit }}</strong>
+                        · Cálculo: {{ line.lastEditedCostField === 'total' ? 'Total → Unit.' : 'Unit. → Total' }}
+                      </span>
+                    }
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <input
+                      type="number"
+                      step="0.0001"
+                      min="0.0001"
+                      [attr.aria-label]="'Cantidad línea ' + (idx + 1)"
+                      [attr.data-testid]="'batch-line-qty-' + idx"
+                      [ngModel]="line.quantity"
+                      (ngModelChange)="onBatchLineQuantityChange(line.rowId, $event)"
+                      class="form-control text-xs py-1.5 px-2.5 text-right font-mono font-bold"
+                    />
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      [attr.aria-label]="'Costo total línea ' + (idx + 1)"
+                      [attr.data-testid]="'batch-line-total-' + idx"
+                      [ngModel]="line.totalCost"
+                      (ngModelChange)="onBatchLineTotalCostChange(line.rowId, $event)"
+                      class="form-control text-xs py-1.5 px-2.5 text-right font-mono"
+                    />
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <input
+                      type="number"
+                      step="0.0001"
+                      min="0"
+                      [attr.aria-label]="'Costo unitario línea ' + (idx + 1)"
+                      [attr.data-testid]="'batch-line-unit-cost-' + idx"
+                      [ngModel]="line.unitCost"
+                      (ngModelChange)="onBatchLineUnitCostChange(line.rowId, $event)"
+                      class="form-control text-xs py-1.5 px-2.5 text-right font-mono"
+                    />
+                  </td>
+                  <td class="py-2.5 px-3 text-center">
+                    <app-button
+                      variant="ghost"
+                      size="xs"
+                      iconLeft="trash-bin"
+                      [ariaLabel]="'Quitar línea ' + (idx + 1)"
+                      [attr.data-testid]="'batch-remove-line-' + idx"
+                      (btnClick)="removeBatchLine(line.rowId)"
+                    ></app-button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Barra de acciones del lote y subtotal -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+          <div class="flex items-center gap-3">
+            <app-button
+              variant="soft-primary"
+              size="sm"
+              iconLeft="plus"
+              data-testid="batch-add-line-btn"
+              (btnClick)="addBatchLine()"
+            >
+              Agregar Línea
+            </app-button>
+            <span class="text-xs text-bodytext dark:text-darklink">
+              {{ batchValidLinesCount() }} línea(s) válida(s) de {{ batchLines().length }}
+            </span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div class="px-4 py-2 rounded-md bg-lightprimary/50 border border-primary/20 text-right">
+              <span class="block text-[10px] uppercase font-bold tracking-wider text-bodytext">
+                Subtotal General del Lote
+              </span>
+              <span class="text-lg font-bold font-mono text-primary" data-testid="batch-subtotal">
+                Bs. {{ batchSubtotal() | number:'1.2-2' }}
+              </span>
+            </div>
+
+            <app-button
+              variant="primary"
+              size="md"
+              iconLeft="check-circle"
+              [loading]="isSubmittingBatch()"
+              [disabled]="isSubmittingBatch()"
+              data-testid="submit-batch-load-btn"
+              (btnClick)="submitBatchLoad()"
+            >
+              Registrar Carga en Lote
+            </app-button>
+          </div>
+        </div>
+      </div>
+    </app-card>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 3: BITÁCORA DE CARGAS                                                 -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'batch-history') {
+    <app-card [noPadding]="true">
+      <div class="p-4 border-b border-border dark:border-darkborder flex flex-wrap items-center justify-between gap-3 bg-lightgray/30 dark:bg-dark">
+        <div class="flex flex-wrap items-center gap-3 flex-1">
+          <div class="relative w-full sm:w-72">
+            <input
+              type="text"
+              aria-label="Buscar por N.º documento o proveedor"
+              data-testid="batch-history-search"
+              [ngModel]="batchHistorySearch()"
+              (ngModelChange)="batchHistorySearch.set($event)"
+              placeholder="Buscar por N.º documento o proveedor..."
+              class="form-control text-xs pl-8 w-full"
+            />
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-bodytext pointer-events-none">
+              <app-icon name="magnifer" size="xs"></app-icon>
+            </span>
+          </div>
+
+          <select
+            aria-label="Filtrar bitácora por tipo de documento"
+            data-testid="batch-history-doc-type-filter"
+            [ngModel]="batchHistoryDocType()"
+            (ngModelChange)="batchHistoryDocType.set($event); loadBatchLoadsHistory(0)"
+            class="form-control text-xs w-full sm:w-52"
+          >
+            <option value="">Todos los documentos</option>
+            @for (docOpt of documentTypeOptions; track docOpt.value) {
+              <option [value]="docOpt.value">{{ docOpt.label }}</option>
+            }
+          </select>
+
+          <app-button
+            variant="soft-primary"
+            size="sm"
+            data-testid="batch-history-filter-btn"
+            (btnClick)="loadBatchLoadsHistory(0)"
+          >
+            Filtrar
+          </app-button>
+        </div>
+
+        <span class="text-xs text-bodytext dark:text-darklink font-medium">
+          Total cargas registradas:
+          <strong class="text-link dark:text-white">
+            {{ inventoryService.batchLoadsTotal() || inventoryService.batchLoads().length }}
+          </strong>
+        </span>
+      </div>
+
+      <!-- Tabla Cronológica Desktop -->
+      <div class="hidden md:block overflow-x-auto">
+        <table data-testid="batch-loads-table" class="w-full text-left border-collapse text-xs text-bodytext dark:text-darklink">
+          <thead>
+            <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
+              <th class="py-3 px-4">Fecha y Hora</th>
+              <th class="py-3 px-4">Tipo Documento</th>
+              <th class="py-3 px-4">N.º Documento</th>
+              <th class="py-3 px-4">Proveedor</th>
+              <th class="py-3 px-4 text-center">Ítems</th>
+              <th class="py-3 px-4 text-right">Total</th>
+              <th class="py-3 px-4 text-center">Detalle</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border dark:divide-darkborder">
+            @for (load of inventoryService.batchLoads(); track load.id) {
+              <tr [attr.data-testid]="'batch-load-row-' + load.id" class="hover:bg-lightgray/20 dark:hover:bg-darkborder/20 transition-colors">
+                <td class="py-3 px-4 font-mono text-[11px] whitespace-nowrap">
+                  {{ load.createdAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <app-badge [color]="getDocumentTypeBadgeColor(load.documentType)" size="sm">
+                    {{ getDocumentTypeLabel(load.documentType) }}
+                  </app-badge>
+                </td>
+                <td class="py-3 px-4 font-mono font-semibold text-link dark:text-white">
+                  {{ load.documentNumber || 'S/N' }}
+                </td>
+                <td class="py-3 px-4">
+                  {{ load.supplierName || 'Sin proveedor' }}
+                </td>
+                <td class="py-3 px-4 text-center">
+                  <app-badge color="neutral" size="sm">{{ load.itemCount }} ítem(s)</app-badge>
+                </td>
+                <td class="py-3 px-4 text-right font-mono font-bold text-primary">
+                  Bs. {{ load.totalAmount | number:'1.2-2' }}
+                </td>
+                <td class="py-3 px-4 text-center">
+                  <app-button
+                    variant="soft-primary"
+                    size="xs"
+                    [attr.data-testid]="'batch-detail-btn-' + load.id"
+                    (btnClick)="openBatchDetail(load)"
+                  >
+                    Ver Detalle
+                  </app-button>
                 </td>
               </tr>
             } @empty {
               <tr>
                 <td colspan="7" class="py-8 text-center text-bodytext dark:text-darklink">
-                  No se encontraron insumos para los filtros aplicados.
+                  No existen cargas múltiples registradas para los filtros aplicados.
                 </td>
               </tr>
             }
@@ -239,130 +995,82 @@
         </table>
       </div>
 
-      <!-- Tarjetas Apiladas con Acordeón en Móvil (< md) (TASK-317 / PB-028) -->
-      <div class="block md:hidden p-4 space-y-3" data-testid="mobile-stock-cards">
-        @for (item of filteredStock(); track item.ingredientId) {
-          <div
-            [attr.data-testid]="'mobile-stock-card-' + item.ingredientId"
-            class="rounded-md border border-border dark:border-darkborder border-l-4 bg-white dark:bg-darkcard shadow-xs overflow-hidden"
-            [ngClass]="getStockBorderClass(item)"
-          >
-            <!-- Cabecera Táctil del Acordeón (min-h 56px) -->
-            <button
-              type="button"
-              [attr.data-testid]="'accordion-header-' + item.ingredientId"
-              (click)="toggleAccordion(item.ingredientId)"
-              class="w-full min-h-[56px] p-3.5 text-left flex items-center justify-between gap-3 cursor-pointer"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-sm text-link dark:text-white truncate">
-                    {{ item.ingredientName }}
-                  </span>
-                  <span class="px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-[10px] font-mono font-bold text-bodytext shrink-0">
-                    {{ item.unitOfMeasure }}
-                  </span>
-                </div>
-                <div class="mt-1">
-                  @if (item.isLowStock) {
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-lighterror text-error">
-                      ⚠️ Crítico (&le; {{ item.minStockAlert }})
-                    </span>
-                  } @else {
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-lightsuccess text-success">
-                      ✓ Normal
-                    </span>
-                  }
-                </div>
-              </div>
-
-              <div class="text-right shrink-0 flex items-center gap-2">
-                <div>
-                  <span class="block text-[10px] uppercase text-bodytext">Disponible</span>
-                  <span class="font-mono font-bold text-base text-link dark:text-white">
-                    {{ item.currentQuantity | number:'1.2-4' }}
-                  </span>
-                </div>
-                <span class="text-xs text-bodytext">
-                  {{ expandedIngredientId() === item.ingredientId ? '▲' : '▼' }}
-                </span>
-              </div>
-            </button>
-
-            <!-- Cuerpo Desplegable del Acordeón -->
-            @if (expandedIngredientId() === item.ingredientId) {
-              <div
-                [attr.data-testid]="'accordion-body-' + item.ingredientId"
-                class="px-3.5 pb-3.5 pt-2 border-t border-border dark:border-darkborder bg-lightgray/20 dark:bg-dark/40 space-y-3 text-xs"
-              >
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <span class="text-bodytext block">Costo Promedio:</span>
-                    <span class="font-mono font-bold text-link dark:text-white">
-                      Bs. {{ item.averageUnitCost | number:'1.2-2' }}
-                    </span>
-                  </div>
-                  <div>
-                    <span class="text-bodytext block">Valorización Total:</span>
-                    <span class="font-mono font-bold text-primary">
-                      Bs. {{ item.totalValue | number:'1.2-2' }}
-                    </span>
-                  </div>
-                </div>
-
-                @if (item.lastUpdated) {
-                  <p class="text-[11px] text-bodytext">
-                    Última act.: {{ item.lastUpdated | date:'dd/MM/yyyy HH:mm' }}
-                  </p>
-                }
-
-                <div class="pt-1">
-                  @if (item.currentQuantity === 0 && item.averageUnitCost === 0) {
-                    <button
-                      type="button"
-                      (click)="openInitialStockModalForIngredient(item)"
-                      class="w-full min-h-[44px] px-3 py-2 rounded-md bg-lightsuccess text-success font-bold text-xs flex items-center justify-center gap-1.5"
-                    >
-                      <span>🌱 Cargar Stock Inicial</span>
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      (click)="openAdjustModal(item)"
-                      class="w-full min-h-[44px] px-3 py-2 rounded-md bg-lightprimary text-primary font-bold text-xs flex items-center justify-center gap-1.5"
-                    >
-                      <span>⚙️ Ajustar / Conteo</span>
-                    </button>
-                  }
-                </div>
-              </div>
-            }
+      <!-- Tarjetas Móviles Bitácora -->
+      <div class="block md:hidden p-4 space-y-3" data-testid="mobile-batch-loads-cards">
+        @for (load of inventoryService.batchLoads(); track load.id) {
+          <div class="p-3.5 rounded-md border border-border dark:border-darkborder bg-white dark:bg-darkcard space-y-2 text-xs shadow-xs">
+            <div class="flex items-center justify-between gap-2">
+              <app-badge [color]="getDocumentTypeBadgeColor(load.documentType)" size="sm">
+                {{ getDocumentTypeLabel(load.documentType) }} · {{ load.documentNumber || 'S/N' }}
+              </app-badge>
+              <span class="font-mono text-[11px] text-bodytext">
+                {{ load.createdAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-link dark:text-white">{{ load.supplierName || 'Sin proveedor' }}</span>
+              <span class="font-mono font-bold text-primary">Bs. {{ load.totalAmount | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex items-center justify-between pt-1 border-t border-border/60 dark:border-darkborder">
+              <span class="text-bodytext">{{ load.itemCount }} ítem(s)</span>
+              <app-button variant="soft-primary" size="xs" (btnClick)="openBatchDetail(load)">
+                Ver Detalle
+              </app-button>
+            </div>
           </div>
         } @empty {
           <p class="text-center text-xs text-bodytext py-6">
-            No se encontraron insumos para los filtros aplicados.
+            No existen cargas múltiples registradas.
           </p>
         }
       </div>
-    </div>
+
+      @if (inventoryService.batchLoadsTotalPages() > 1) {
+        <div class="p-4 border-t border-border dark:border-darkborder flex items-center justify-between text-xs">
+          <span>
+            Página {{ batchHistoryPage() + 1 }} de {{ inventoryService.batchLoadsTotalPages() }}
+          </span>
+          <div class="flex items-center gap-2">
+            <app-button
+              variant="neutral"
+              size="xs"
+              [disabled]="batchHistoryPage() <= 0"
+              (btnClick)="loadBatchLoadsHistory(batchHistoryPage() - 1)"
+            >
+              Anterior
+            </app-button>
+            <app-button
+              variant="neutral"
+              size="xs"
+              [disabled]="batchHistoryPage() + 1 >= inventoryService.batchLoadsTotalPages()"
+              (btnClick)="loadBatchLoadsHistory(batchHistoryPage() + 1)"
+            >
+              Siguiente
+            </app-button>
+          </div>
+        </div>
+      }
+    </app-card>
   }
 
   <!-- ========================================================================= -->
-  <!-- TAB 2: LIBRO MAYOR DE KARDEX                                             -->
+  <!-- TAB 4: MOVIMIENTOS KARDEX                                                 -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'kardex') {
-    <div class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px] shadow-sm overflow-hidden">
-      <!-- Filtros de Kardex -->
+    <app-card [noPadding]="true">
       <div class="p-4 border-b border-border dark:border-darkborder flex flex-wrap items-center justify-between gap-3 bg-lightgray/30 dark:bg-dark">
         <div class="relative w-full sm:w-72">
           <input
             type="text"
+            aria-label="Filtrar movimientos Kardex por ítem o tipo"
             [ngModel]="searchQuery()"
             (ngModelChange)="searchQuery.set($event)"
-            placeholder="Filtrar por insumo o tipo..."
+            placeholder="Filtrar por ítem o tipo..."
             class="form-control text-xs pl-8 w-full"
           />
-          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-bodytext">🔍</span>
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-bodytext pointer-events-none">
+            <app-icon name="magnifer" size="xs"></app-icon>
+          </span>
         </div>
 
         <div class="text-xs text-bodytext dark:text-darklink font-medium">
@@ -376,7 +1084,7 @@
           <thead>
             <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
               <th class="py-3 px-4">Fecha y Hora</th>
-              <th class="py-3 px-4">Insumo</th>
+              <th class="py-3 px-4">Ítem / Insumo</th>
               <th class="py-3 px-4 text-center">Tipo Movimiento</th>
               <th class="py-3 px-4 text-right">Cantidad</th>
               <th class="py-3 px-4 text-right">Costo Unit.</th>
@@ -398,8 +1106,8 @@
                     {{ getMovementLabel(m.movementType) }}
                   </span>
                 </td>
-                <td class="py-3 px-4 text-right font-mono font-bold" [ngClass]="m.movementType === 'SALE_OUT' ? 'text-error' : 'text-success'">
-                  {{ m.movementType === 'SALE_OUT' ? '-' : '+' }}{{ m.quantity | number:'1.4-4' }} {{ m.unitOfMeasure }}
+                <td class="py-3 px-4 text-right font-mono font-bold" [ngClass]="m.movementType === 'SALE_OUT' || m.movementType === 'SALE_CONSUMPTION' ? 'text-error' : 'text-success'">
+                  {{ m.movementType === 'SALE_OUT' || m.movementType === 'SALE_CONSUMPTION' ? '-' : '+' }}{{ m.quantity | number:'1.4-4' }} {{ m.unitOfMeasure }}
                 </td>
                 <td class="py-3 px-4 text-right font-mono">
                   Bs. {{ m.unitCost | number:'1.2-2' }}
@@ -422,7 +1130,7 @@
         </table>
       </div>
 
-      <!-- Tarjetas Cronológicas de Kardex en Móvil (< md) (TASK-317 / PB-028) -->
+      <!-- Tarjetas Cronológicas de Kardex en Móvil (< md) -->
       <div class="block md:hidden p-4 space-y-3" data-testid="mobile-kardex-cards">
         @for (m of filteredKardex(); track m.id) {
           <div
@@ -442,8 +1150,8 @@
               <span class="font-mono text-[11px] text-bodytext">
                 {{ m.movementDate | date:'dd/MM/yyyy HH:mm':branchTimezone() }}
               </span>
-              <span class="font-mono font-bold text-sm" [ngClass]="m.movementType === 'SALE_OUT' ? 'text-error' : 'text-success'">
-                {{ m.movementType === 'SALE_OUT' ? '-' : '+' }}{{ m.quantity | number:'1.2-4' }} {{ m.unitOfMeasure }}
+              <span class="font-mono font-bold text-sm" [ngClass]="m.movementType === 'SALE_OUT' || m.movementType === 'SALE_CONSUMPTION' ? 'text-error' : 'text-success'">
+                {{ m.movementType === 'SALE_OUT' || m.movementType === 'SALE_CONSUMPTION' ? '-' : '+' }}{{ m.quantity | number:'1.2-4' }} {{ m.unitOfMeasure }}
               </span>
             </div>
 
@@ -458,35 +1166,269 @@
           </p>
         }
       </div>
-    </div>
+    </app-card>
   }
 
   <!-- ========================================================================= -->
-  <!-- MODAL: AJUSTE FÍSICO DE INVENTARIO (BOTTOM SHEET EN MÓVIL)                -->
+  <!-- MODAL: CREAR / EDITAR ÍTEM DE INVENTARIO AGNÓSTICO                        -->
   <!-- ========================================================================= -->
-  @if (showAdjustModal() && adjustingItem(); as item) {
+  <app-modal
+    [isOpen]="showItemModal()"
+    [title]="editingItemId() ? 'Editar Ítem de Inventario' : 'Nuevo Ítem de Inventario'"
+    subtitle="Registra materia prima, pre-elaborados o productos terminados con SKU y Costo Base Unitario."
+    size="lg"
+    [confirmLabel]="editingItemId() ? 'Guardar Cambios' : 'Crear Ítem'"
+    [confirmLoading]="isSavingItem()"
+    [formErrorSummary]="itemFormError()"
+    (closeModal)="closeItemModal()"
+    (confirmModal)="saveInventoryItem()"
+  >
+    <datalist id="inventory-unit-options">
+      @for (u of suggestedUnits; track u) {
+        <option [value]="u"></option>
+      }
+    </datalist>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <app-form-field
+        label="Código SKU"
+        fieldId="invItemCode"
+        hint="Si se deja vacío se autogenera (ej. INV-0001)."
+      >
+        <input
+          id="invItemCode"
+          type="text"
+          data-testid="item-code-input"
+          [(ngModel)]="itemForm.code"
+          placeholder="Ej. HAR-001"
+          maxlength="50"
+          class="form-control font-mono uppercase"
+        />
+      </app-form-field>
+
+      <app-form-field label="Tipo de Ítem" fieldId="invItemType" [required]="true">
+        <select
+          id="invItemType"
+          data-testid="item-type-select"
+          [(ngModel)]="itemForm.itemType"
+          class="form-control"
+        >
+          @for (typeOpt of itemTypeOptions; track typeOpt.value) {
+            <option [value]="typeOpt.value">{{ typeOpt.label }}</option>
+          }
+        </select>
+      </app-form-field>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="sm:col-span-2">
+        <app-form-field label="Nombre del Ítem" fieldId="invItemName" [required]="true">
+          <input
+            id="invItemName"
+            type="text"
+            data-testid="item-name-input"
+            [(ngModel)]="itemForm.name"
+            placeholder="Ej. Salsa Base Demi-Glace"
+            maxlength="150"
+            class="form-control"
+          />
+        </app-form-field>
+      </div>
+
+      <app-form-field label="Unidad de Medida" fieldId="invItemUnit" [required]="true">
+        <input
+          id="invItemUnit"
+          type="text"
+          list="inventory-unit-options"
+          data-testid="item-unit-input"
+          [(ngModel)]="itemForm.unit"
+          placeholder="KG, LITER, UNIT..."
+          maxlength="30"
+          class="form-control uppercase font-mono"
+        />
+      </app-form-field>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <app-form-field label="Costo Base Unitario (Bs.)" fieldId="invItemBaseCost">
+        <input
+          id="invItemBaseCost"
+          type="number"
+          step="0.0001"
+          min="0"
+          data-testid="item-base-cost-input"
+          [(ngModel)]="itemForm.baseUnitCost"
+          class="form-control font-mono"
+        />
+      </app-form-field>
+
+      <app-form-field label="Stock Actual" fieldId="invItemStock">
+        <input
+          id="invItemStock"
+          type="number"
+          step="0.0001"
+          data-testid="item-current-stock-input"
+          [(ngModel)]="itemForm.currentStock"
+          class="form-control font-mono"
+        />
+      </app-form-field>
+
+      <app-form-field label="Stock Mínimo" fieldId="invItemMinStock">
+        <input
+          id="invItemMinStock"
+          type="number"
+          step="0.0001"
+          min="0"
+          data-testid="item-min-stock-input"
+          [(ngModel)]="itemForm.minStock"
+          class="form-control font-mono"
+        />
+      </app-form-field>
+    </div>
+
+    <label class="flex items-center gap-2 text-xs font-semibold text-link dark:text-white cursor-pointer select-none pt-1">
+      <input
+        type="checkbox"
+        data-testid="item-active-checkbox"
+        [(ngModel)]="itemForm.isActive"
+        class="w-4 h-4 rounded text-primary focus:ring-primary"
+      />
+      <span>Ítem activo disponible para cargas en lote y operaciones de almacén</span>
+    </label>
+  </app-modal>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: DETALLE DE CARGA MÚLTIPLE EN BITÁCORA                              -->
+  <!-- ========================================================================= -->
+  <app-modal
+    [isOpen]="showBatchDetailModal()"
+    title="Detalle de Carga Múltiple"
+    [subtitle]="selectedBatchDetail() ? (getDocumentTypeLabel(selectedBatchDetail()!.documentType) + ' · ' + (selectedBatchDetail()!.documentNumber || 'S/N')) : ''"
+    size="xl"
+    [showFooter]="true"
+    [hasCustomFooter]="true"
+    (closeModal)="closeBatchDetailModal()"
+  >
+    @if (selectedBatchDetail(); as detail) {
+      <div class="space-y-4 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-lightgray/50 dark:bg-darkborder/20 border border-border dark:border-darkborder">
+          <div>
+            <span class="block text-[10px] uppercase text-bodytext">Fecha y Hora</span>
+            <strong class="font-mono text-link dark:text-white">
+              {{ detail.createdAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}
+            </strong>
+          </div>
+          <div>
+            <span class="block text-[10px] uppercase text-bodytext">Proveedor</span>
+            <strong class="text-link dark:text-white">
+              {{ detail.supplierName || 'Sin proveedor' }}
+            </strong>
+          </div>
+          <div>
+            <span class="block text-[10px] uppercase text-bodytext">Cantidad de Ítems</span>
+            <strong class="text-link dark:text-white">{{ detail.itemCount }} línea(s)</strong>
+          </div>
+          <div>
+            <span class="block text-[10px] uppercase text-bodytext">Total del Documento</span>
+            <strong class="font-mono text-primary text-sm">
+              Bs. {{ detail.totalAmount | number:'1.2-2' }}
+            </strong>
+          </div>
+        </div>
+
+        @if (detail.notes) {
+          <div class="p-3 rounded-md bg-lightprimary/30 border border-primary/15 text-link dark:text-white">
+            <span class="font-semibold">Notas:</span> {{ detail.notes }}
+          </div>
+        }
+
+        @if (isLoadingBatchDetail()) {
+          <p class="text-xs text-bodytext italic">Actualizando detalle de líneas...</p>
+        }
+
+        <div class="overflow-x-auto border border-border dark:border-darkborder rounded-md">
+          <table data-testid="batch-detail-items-table" class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
+                <th class="py-2.5 px-3">Código SKU</th>
+                <th class="py-2.5 px-3">Ítem</th>
+                <th class="py-2.5 px-3 text-right">Cantidad</th>
+                <th class="py-2.5 px-3 text-right">Costo Unitario</th>
+                <th class="py-2.5 px-3 text-right">Costo Total</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border dark:divide-darkborder">
+              @for (line of detail.items; track line.id) {
+                <tr>
+                  <td class="py-2.5 px-3 font-mono font-bold text-primary">{{ line.itemCode }}</td>
+                  <td class="py-2.5 px-3 font-semibold text-link dark:text-white">{{ line.itemName }}</td>
+                  <td class="py-2.5 px-3 text-right font-mono">{{ line.quantity | number:'1.2-4' }}</td>
+                  <td class="py-2.5 px-3 text-right font-mono">Bs. {{ line.unitCost | number:'1.2-4' }}</td>
+                  <td class="py-2.5 px-3 text-right font-mono font-bold">Bs. {{ line.totalCost | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="py-6 text-center text-bodytext">Sin líneas detalladas.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <div modalFooter class="flex items-center justify-end w-full">
+      <app-button variant="neutral" data-testid="close-batch-detail-btn" (btnClick)="closeBatchDetailModal()">
+        Cerrar
+      </app-button>
+    </div>
+  </app-modal>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: AJUSTE FÍSICO DE INVENTARIO (COMPATIBLE E2E + MÓVIL)               -->
+  <!-- ========================================================================= -->
+  @if (showAdjustModal() && (adjustingItem() || adjustingInventoryItem())) {
     <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div class="card w-full max-w-md bg-white dark:bg-dark rounded-t-2xl sm:rounded-xl max-h-[88vh] overflow-y-auto pb-[env(safe-area-inset-bottom,16px)] shadow-xl border border-border dark:border-darkborder">
         <div class="w-10 h-1 rounded-full bg-gray-300 dark:bg-darkborder mx-auto mt-2.5 sm:hidden"></div>
-        
+
         <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between bg-lightprimary/40 dark:bg-dark">
           <div>
             <h2 class="text-base font-bold text-link dark:text-white">Ajuste de Inventario Físico</h2>
-            <p class="text-xs text-bodytext dark:text-darklink">{{ item.ingredientName }} ({{ item.unitOfMeasure }})</p>
+            <p class="text-xs text-bodytext dark:text-darklink">
+              @if (adjustingItem(); as sItem) {
+                {{ sItem.ingredientName }} ({{ sItem.unitOfMeasure }})
+              } @else if (adjustingInventoryItem(); as iItem) {
+                {{ iItem.code }} — {{ iItem.name }} ({{ iItem.unit }})
+              }
+            </p>
           </div>
-          <button type="button" (click)="closeAdjustModal()" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-base font-bold opacity-60 hover:opacity-100 cursor-pointer">&times;</button>
+          <button
+            type="button"
+            aria-label="Cerrar modal de ajuste"
+            (click)="closeAdjustModal()"
+            class="min-w-[44px] min-h-[44px] flex items-center justify-center text-base font-bold opacity-60 hover:opacity-100 cursor-pointer"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="p-5 space-y-4 text-xs text-link dark:text-white">
           <div>
             <span class="block font-semibold mb-1">Stock Actual Registrado</span>
             <div class="p-2.5 rounded-[5px] bg-lightgray dark:bg-darkborder font-mono font-bold text-sm">
-              {{ item.currentQuantity | number:'1.4-4' }} {{ item.unitOfMeasure }}
+              @if (adjustingItem(); as sItem) {
+                {{ sItem.currentQuantity | number:'1.4-4' }} {{ sItem.unitOfMeasure }}
+              } @else if (adjustingInventoryItem(); as iItem) {
+                {{ iItem.currentStock | number:'1.4-4' }} {{ iItem.unit }}
+              }
             </div>
           </div>
 
           <div>
-            <label for="new-qty-input" class="block font-semibold mb-1">Nuevo Stock Físico Conteo Real ({{ item.unitOfMeasure }}) *</label>
+            <label for="new-qty-input" class="block font-semibold mb-1">
+              Nuevo Stock Físico Conteo Real *
+            </label>
             <input
               id="new-qty-input"
               data-testid="new-quantity-input"
@@ -527,38 +1469,35 @@
             </div>
           </div>
 
-          <div>
-            <label for="adjust-reason-input" class="block font-semibold mb-1">Motivo del Ajuste</label>
-            <input
-              id="adjust-reason-input"
-              type="text"
-              [ngModel]="adjustReason()"
-              (ngModelChange)="adjustReason.set($event)"
-              placeholder="Ej: Conteo físico fin de mes, regularización por merma..."
-              class="form-control min-h-[44px] w-full"
-            />
-          </div>
+          @if (adjustingItem()) {
+            <div>
+              <label for="adjust-reason-input" class="block font-semibold mb-1">Motivo del Ajuste</label>
+              <input
+                id="adjust-reason-input"
+                type="text"
+                [ngModel]="adjustReason()"
+                (ngModelChange)="adjustReason.set($event)"
+                placeholder="Ej: Conteo físico fin de mes, regularización por merma..."
+                class="form-control min-h-[44px] w-full"
+              />
+            </div>
+          }
         </div>
 
         <div class="p-4 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-end gap-2">
-          <button
-            type="button"
-            (click)="closeAdjustModal()"
-            class="btn btn-light-primary min-h-[44px] text-xs py-2 px-3 rounded-[5px]"
-          >
+          <app-button variant="neutral" size="sm" (btnClick)="closeAdjustModal()">
             Cancelar
-          </button>
-          <button
-            type="button"
+          </app-button>
+          <app-button
+            variant="primary"
+            size="sm"
             data-testid="confirm-adjust-btn"
-            (click)="confirmAdjustment()"
-            [disabled]="isSubmitting()"
-            class="btn min-h-[44px] text-xs py-2 px-4 rounded-[5px] font-semibold"
+            [loading]="isSubmitting()"
+            (btnClick)="confirmAdjustment()"
           >
             {{ isSubmitting() ? 'Guardando...' : 'Aplicar Ajuste' }}
-          </button>
+          </app-button>
         </div>
-
       </div>
     </div>
   }
@@ -577,6 +1516,7 @@
           </div>
           <button
             type="button"
+            aria-label="Cerrar modal de stock inicial"
             (click)="closeInitialStockModal()"
             class="min-w-[44px] min-h-[44px] flex items-center justify-center text-bodytext hover:text-link dark:hover:text-white text-base cursor-pointer"
           >
@@ -658,24 +1598,21 @@
         </div>
 
         <div class="p-4 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-end gap-2">
-          <button
-            type="button"
-            (click)="closeInitialStockModal()"
-            class="btn btn-light-primary min-h-[44px] text-xs py-2 px-3 rounded-[5px]"
-          >
+          <app-button variant="neutral" size="sm" (btnClick)="closeInitialStockModal()">
             Cancelar
-          </button>
-          <button
-            type="button"
+          </app-button>
+          <app-button
+            variant="primary"
+            size="sm"
             data-testid="confirm-initial-stock-btn"
-            (click)="confirmInitialStock()"
+            [loading]="isSubmitting()"
             [disabled]="isSubmitting() || !initialIngredientId() || initialQuantity() <= 0"
-            class="btn btn-primary min-h-[44px] text-xs py-2 px-4 rounded-[5px] font-semibold"
+            (btnClick)="confirmInitialStock()"
           >
             {{ isSubmitting() ? 'Registrando...' : 'Registrar Stock Inicial' }}
-          </button>
+          </app-button>
         </div>
       </div>
     </div>
   }
-</div>
+</app-page-wrapper>

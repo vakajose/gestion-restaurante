@@ -2,10 +2,17 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import {
+  CreateInventoryBatchLoadRequest,
+  CreateInventoryItemRequest,
   InitialStockRequest,
+  InventoryBatchLoadDto,
+  InventoryItemDto,
+  InventoryItemType,
+  InventoryPageResponse,
   KardexMovementDto,
   StockAdjustmentRequest,
   StockBalanceDto,
+  UpdateInventoryItemRequest,
 } from '../models/inventory.models';
 
 @Injectable({
@@ -17,12 +24,17 @@ export class InventoryService {
 
   // Signals de estado
   readonly stockList = signal<StockBalanceDto[]>([]);
+  readonly inventoryItems = signal<InventoryItemDto[]>([]);
+  readonly batchLoads = signal<InventoryBatchLoadDto[]>([]);
+  readonly batchLoadsTotal = signal<number>(0);
+  readonly batchLoadsTotalPages = signal<number>(0);
+  readonly selectedBatchLoad = signal<InventoryBatchLoadDto | null>(null);
   readonly kardexMovements = signal<KardexMovementDto[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
 
-  // Computed signals para métricas y KPIs
+  // Computed signals para métricas y KPIs (Stock legado)
   readonly totalIngredientsCount = computed(() => this.stockList().length);
   readonly lowStockCount = computed(
     () => this.stockList().filter((item) => item.isLowStock).length
@@ -30,6 +42,215 @@ export class InventoryService {
   readonly totalInventoryValue = computed(() =>
     this.stockList().reduce((acc, item) => acc + (item.totalValue || 0), 0)
   );
+
+  // Computed signals para KPIs del maestro agnóstico de inventario
+  readonly totalItemsCount = computed(() => this.inventoryItems().length);
+  readonly lowStockItemsCount = computed(
+    () =>
+      this.inventoryItems().filter(
+        (item) => item.isActive && (item.currentStock || 0) <= (item.minStock || 0)
+      ).length
+  );
+  readonly totalItemsValue = computed(() =>
+    this.inventoryItems().reduce(
+      (acc, item) => acc + (item.currentStock || 0) * (item.baseUnitCost || 0),
+      0
+    )
+  );
+
+  loadItems(filters?: {
+    branchId?: string | null;
+    search?: string;
+    itemType?: InventoryItemType | '';
+    activeOnly?: boolean;
+  }): Observable<InventoryItemDto[]> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    let params = new HttpParams();
+    if (filters?.branchId) {
+      params = params.set('branchId', filters.branchId);
+    }
+    if (filters?.search?.trim()) {
+      params = params.set('search', filters.search.trim());
+    }
+    if (filters?.itemType) {
+      params = params.set('itemType', filters.itemType);
+    }
+    if (filters?.activeOnly !== undefined) {
+      params = params.set('activeOnly', String(filters.activeOnly));
+    }
+
+    return this.http.get<InventoryItemDto[]>(`${this.baseUrl}/items`, { params }).pipe(
+      tap({
+        next: (items) => {
+          this.inventoryItems.set(items ?? []);
+          this.isLoading.set(false);
+        },
+        error: (err) => {
+          this.isLoading.set(false);
+          this.errorMessage.set(
+            this.extractErrorDetail(err, 'Error al cargar los ítems de inventario')
+          );
+        },
+      })
+    );
+  }
+
+  getItemById(id: string): Observable<InventoryItemDto> {
+    return this.http.get<InventoryItemDto>(`${this.baseUrl}/items/${id}`);
+  }
+
+  createItem(request: CreateInventoryItemRequest): Observable<InventoryItemDto> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    return this.http.post<InventoryItemDto>(`${this.baseUrl}/items`, request).pipe(
+      tap({
+        next: (created) => {
+          this.inventoryItems.update((list) =>
+            [...list, created].sort((a, b) => a.name.localeCompare(b.name))
+          );
+          this.successMessage.set(
+            `Ítem "${created.name}" (${created.code}) creado en inventario`
+          );
+          this.isLoading.set(false);
+        },
+        error: (err) => {
+          this.isLoading.set(false);
+          this.errorMessage.set(
+            this.extractErrorDetail(err, 'Error al crear el ítem de inventario')
+          );
+        },
+      })
+    );
+  }
+
+  updateItem(id: string, request: UpdateInventoryItemRequest): Observable<InventoryItemDto> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    return this.http.put<InventoryItemDto>(`${this.baseUrl}/items/${id}`, request).pipe(
+      tap({
+        next: (updated) => {
+          this.inventoryItems.update((list) =>
+            list.map((item) => (item.id === updated.id ? updated : item))
+          );
+          this.successMessage.set(
+            `Ítem "${updated.name}" (${updated.code}) actualizado correctamente`
+          );
+          this.isLoading.set(false);
+        },
+        error: (err) => {
+          this.isLoading.set(false);
+          this.errorMessage.set(
+            this.extractErrorDetail(err, 'Error al actualizar el ítem de inventario')
+          );
+        },
+      })
+    );
+  }
+
+  createBatchLoad(
+    request: CreateInventoryBatchLoadRequest,
+    branchId?: string | null
+  ): Observable<InventoryBatchLoadDto> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    let params = new HttpParams();
+    if (branchId) {
+      params = params.set('branchId', branchId);
+    }
+
+    return this.http
+      .post<InventoryBatchLoadDto>(`${this.baseUrl}/batch-loads`, request, { params })
+      .pipe(
+        tap({
+          next: (created) => {
+            this.batchLoads.update((list) => [created, ...list]);
+            this.batchLoadsTotal.update((total) => total + 1);
+            this.successMessage.set(
+              `Carga en lote registrada (${created.itemCount} ítems · Bs. ${created.totalAmount.toFixed(2)})`
+            );
+            this.isLoading.set(false);
+          },
+          error: (err) => {
+            this.isLoading.set(false);
+            this.errorMessage.set(
+              this.extractErrorDetail(err, 'Error al registrar la carga múltiple en lote')
+            );
+          },
+        })
+      );
+  }
+
+  loadBatchLoads(filters?: {
+    branchId?: string | null;
+    documentType?: string;
+    search?: string;
+    page?: number;
+    size?: number;
+  }): Observable<InventoryPageResponse<InventoryBatchLoadDto>> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    let params = new HttpParams();
+    if (filters?.branchId) {
+      params = params.set('branchId', filters.branchId);
+    }
+    if (filters?.documentType?.trim()) {
+      params = params.set('documentType', filters.documentType.trim());
+    }
+    if (filters?.search?.trim()) {
+      params = params.set('search', filters.search.trim());
+    }
+    if (filters?.page !== undefined) {
+      params = params.set('page', String(filters.page));
+    }
+    if (filters?.size !== undefined) {
+      params = params.set('size', String(filters.size));
+    }
+
+    return this.http
+      .get<InventoryPageResponse<InventoryBatchLoadDto>>(`${this.baseUrl}/batch-loads`, { params })
+      .pipe(
+        tap({
+          next: (res) => {
+            const content = Array.isArray(res) ? res : (res?.content ?? []);
+            const totalElements =
+              res?.totalElements ?? res?.page?.totalElements ?? content.length;
+            const totalPages = res?.totalPages ?? res?.page?.totalPages ?? 1;
+            this.batchLoads.set(content);
+            this.batchLoadsTotal.set(totalElements);
+            this.batchLoadsTotalPages.set(totalPages);
+            this.isLoading.set(false);
+          },
+          error: (err) => {
+            this.isLoading.set(false);
+            this.errorMessage.set(
+              this.extractErrorDetail(err, 'Error al cargar la bitácora de cargas en lote')
+            );
+          },
+        })
+      );
+  }
+
+  getBatchLoadById(id: string): Observable<InventoryBatchLoadDto> {
+    this.errorMessage.set(null);
+    return this.http.get<InventoryBatchLoadDto>(`${this.baseUrl}/batch-loads/${id}`).pipe(
+      tap({
+        next: (detail) => {
+          this.selectedBatchLoad.set(detail);
+        },
+        error: (err) => {
+          this.errorMessage.set(
+            this.extractErrorDetail(err, 'Error al consultar el detalle de la carga')
+          );
+        },
+      })
+    );
+  }
 
   loadStock(branchId?: string | null): Observable<StockBalanceDto[]> {
     this.isLoading.set(true);
@@ -49,7 +270,7 @@ export class InventoryService {
         error: (err) => {
           this.isLoading.set(false);
           this.errorMessage.set(
-            err.error?.detail || 'Error al cargar las existencias de inventario'
+            this.extractErrorDetail(err, 'Error al cargar las existencias de inventario')
           );
         },
       })
@@ -77,7 +298,7 @@ export class InventoryService {
         error: (err) => {
           this.isLoading.set(false);
           this.errorMessage.set(
-            err.error?.detail || 'Error al cargar los movimientos del Kardex'
+            this.extractErrorDetail(err, 'Error al cargar los movimientos del Kardex')
           );
         },
       })
@@ -114,7 +335,7 @@ export class InventoryService {
           error: (err) => {
             this.isLoading.set(false);
             this.errorMessage.set(
-              err.error?.detail || 'Error al procesar el ajuste de inventario'
+              this.extractErrorDetail(err, 'Error al procesar el ajuste de inventario')
             );
           },
         })
@@ -144,7 +365,7 @@ export class InventoryService {
           error: (err) => {
             this.isLoading.set(false);
             this.errorMessage.set(
-              err.error?.detail || 'Error al registrar el stock inicial'
+              this.extractErrorDetail(err, 'Error al registrar el stock inicial')
             );
           },
         })
@@ -154,5 +375,18 @@ export class InventoryService {
   clearAlerts(): void {
     this.errorMessage.set(null);
     this.successMessage.set(null);
+  }
+
+  private extractErrorDetail(err: unknown, fallback: string): string {
+    const httpErr = err as {
+      problemDetail?: { detail?: string };
+      error?: { detail?: string; message?: string };
+    } | null;
+    return (
+      httpErr?.problemDetail?.detail ||
+      httpErr?.error?.detail ||
+      httpErr?.error?.message ||
+      fallback
+    );
   }
 }

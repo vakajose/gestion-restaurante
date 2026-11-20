@@ -14,6 +14,7 @@ import com.restaurant.app.modules.catalog.api.DishDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
 import com.restaurant.app.modules.catalog.api.IngredientDto;
+import com.restaurant.app.modules.catalog.api.LinkIngredientInventoryRequest;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
 import com.restaurant.app.modules.catalog.api.UpdateDishInventoryStrategyRequest;
@@ -106,6 +107,15 @@ class CatalogController {
     public ResponseEntity<Void> deleteIngredient(@PathVariable UUID ingredientId) {
         catalogService.deleteIngredient(ingredientId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/ingredients/{ingredientId}/link-inventory")
+    @PreAuthorize("hasAuthority('catalog:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<IngredientDto> linkIngredientToInventory(
+        @PathVariable UUID ingredientId,
+        @Valid @RequestBody(required = false) LinkIngredientInventoryRequest request
+    ) {
+        return ResponseEntity.ok(catalogService.linkIngredientToInventory(ingredientId, request));
     }
 
     // -------------------------------------------------------------------------

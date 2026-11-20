@@ -36,6 +36,9 @@ class BranchStock {
     @Column(name = "dish_id")
     private UUID dishId;
 
+    @Column(name = "inventory_item_id")
+    private UUID inventoryItemId;
+
     @Column(name = "current_quantity", nullable = false, precision = 12, scale = 4)
     private BigDecimal currentQuantity = BigDecimal.ZERO;
 
@@ -104,6 +107,14 @@ class BranchStock {
 
     public void setDishId(UUID dishId) {
         this.dishId = dishId;
+    }
+
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
+    }
+
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
     }
 
     public BigDecimal getCurrentQuantity() {

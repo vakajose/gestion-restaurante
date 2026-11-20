@@ -7,6 +7,9 @@ import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
+import com.restaurant.app.core.inventory.api.InventoryItemRef;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.storage.api.MediaStorageService;
 import com.restaurant.app.modules.catalog.api.BranchOverrideRequest;
@@ -28,6 +31,7 @@ import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
 import com.restaurant.app.modules.catalog.api.IngredientDto;
 import com.restaurant.app.modules.catalog.api.InventoryStrategy;
+import com.restaurant.app.modules.catalog.api.LinkIngredientInventoryRequest;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
 import com.restaurant.app.modules.catalog.api.RecipeIngredientDto;
@@ -71,6 +75,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     private final TenantEntitlementService tenantEntitlementService;
     private final ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider;
     private final ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider;
+    private final ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider;
 
     CatalogServiceImpl(
         CategoryRepository categoryRepository,
@@ -86,7 +91,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     ) {
         this(categoryRepository, ingredientRepository, dishRepository, dishRecipeRepository,
             branchDishRepository, comboRepository, modifierGroupRepository, modifierRepository,
-            mediaStorageService, tenantEntitlementService, null, null);
+            mediaStorageService, tenantEntitlementService, null, null, null);
     }
 
     @Autowired
@@ -102,7 +107,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
         MediaStorageService mediaStorageService,
         TenantEntitlementService tenantEntitlementService,
         ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider,
-        ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider
+        ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider,
+        ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider
     ) {
         this.categoryRepository = categoryRepository;
         this.ingredientRepository = ingredientRepository;
@@ -116,6 +122,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         this.tenantEntitlementService = tenantEntitlementService;
         this.configurationPublicApiProvider = configurationPublicApiProvider;
         this.dailyMenuServiceProvider = dailyMenuServiceProvider;
+        this.inventoryBridgePortProvider = inventoryBridgePortProvider;
     }
 
     private boolean isBranchIsolatedScope(UUID tenantId) {
@@ -293,6 +300,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     public IngredientDto createIngredient(CreateIngredientRequest request) {
         UUID tenantId = currentTenantId();
+        UUID branchId = TenantContextHolder.getBranchId();
         long currentCount = ingredientRepository.countByTenantId(tenantId);
         tenantEntitlementService.assertQuotaAvailable(tenantId, QuotaResource.INVENTORY_ITEMS, currentCount + 1);
 
@@ -307,7 +315,85 @@ class CatalogServiceImpl implements CatalogPublicApi {
             request.minStockAlert()
         );
         Ingredient saved = ingredientRepository.save(ingredient);
+
+        boolean shouldSync = request.syncToInventory() != null
+            ? request.syncToInventory()
+            : isInventoryAutoSyncEnabled(tenantId, branchId);
+
+        if (shouldSync) {
+            InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+                ? inventoryBridgePortProvider.getIfAvailable()
+                : null;
+            if (bridgePort != null) {
+                Optional<InventoryItemRef> refOpt = bridgePort.createOrLinkCatalogItem(
+                    new CreateInventoryBridgeItemCommand(
+                        tenantId,
+                        branchId,
+                        saved.getId(),
+                        request.inventoryCode(),
+                        saved.getName(),
+                        saved.getUnitOfMeasure(),
+                        saved.getMinStockAlert()
+                    )
+                );
+                if (refOpt.isPresent()) {
+                    saved.setInventoryItemId(refOpt.get().id());
+                    saved = ingredientRepository.save(saved);
+                }
+            }
+        }
+
         return toIngredientDto(saved);
+    }
+
+    public IngredientDto linkIngredientToInventory(UUID ingredientId, LinkIngredientInventoryRequest request) {
+        UUID tenantId = currentTenantId();
+        UUID branchId = TenantContextHolder.getBranchId();
+        Ingredient ingredient = ingredientRepository.findByIdAndTenantId(ingredientId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Insumo", ingredientId));
+
+        if (ingredient.getInventoryItemId() != null) {
+            return toIngredientDto(ingredient);
+        }
+
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        if (bridgePort == null) {
+            throw new BusinessRuleException("El módulo de inventario no está disponible para vincular el insumo");
+        }
+
+        String suggestedCode = request != null ? request.inventoryCode() : null;
+        Optional<InventoryItemRef> refOpt = bridgePort.createOrLinkCatalogItem(
+            new CreateInventoryBridgeItemCommand(
+                tenantId,
+                branchId,
+                ingredient.getId(),
+                suggestedCode,
+                ingredient.getName(),
+                ingredient.getUnitOfMeasure(),
+                ingredient.getMinStockAlert()
+            )
+        );
+        if (refOpt.isPresent()) {
+            ingredient.setInventoryItemId(refOpt.get().id());
+            ingredient = ingredientRepository.save(ingredient);
+        }
+        return toIngredientDto(ingredient);
+    }
+
+    private boolean isInventoryAutoSyncEnabled(UUID tenantId, UUID branchId) {
+        ConfigurationPublicApi configApi = configurationPublicApiProvider != null
+            ? configurationPublicApiProvider.getIfAvailable()
+            : null;
+        if (configApi == null) {
+            return true;
+        }
+        try {
+            return configApi.getBoolean(SystemParameter.INVENTORY_AUTO_SYNC_FROM_CATALOG, branchId, tenantId);
+        } catch (Exception ignored) {
+            return true;
+        }
     }
 
     public IngredientDto updateIngredient(UUID ingredientId, CreateIngredientRequest request) {
@@ -854,6 +940,16 @@ class CatalogServiceImpl implements CatalogPublicApi {
             .map(this::toIngredientDto);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<IngredientDto> findIngredientByInventoryItemId(UUID tenantId, UUID inventoryItemId) {
+        if (tenantId == null || inventoryItemId == null) {
+            return Optional.empty();
+        }
+        return ingredientRepository.findByTenantIdAndInventoryItemId(tenantId, inventoryItemId)
+            .map(this::toIngredientDto);
+    }
+
     // -------------------------------------------------------------------------
     // Helper Methods & Mappings
     // -------------------------------------------------------------------------
@@ -925,6 +1021,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             ingredient.getName(),
             ingredient.getUnitOfMeasure(),
             ingredient.getMinStockAlert(),
+            ingredient.getInventoryItemId(),
+            ingredient.getInventoryItemId() != null,
             ingredient.getCreatedAt()
         );
     }

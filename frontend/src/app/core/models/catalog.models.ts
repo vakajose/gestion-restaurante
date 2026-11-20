@@ -29,6 +29,8 @@ export interface IngredientDto {
   name: string;
   unitOfMeasure: UnitOfMeasure | string;
   minStockAlert: number;
+  inventoryItemId?: string | null;
+  linkedToInventory?: boolean;
   createdAt?: string;
 }
 
@@ -36,6 +38,12 @@ export interface CreateIngredientRequest {
   name: string;
   unitOfMeasure: UnitOfMeasure | string;
   minStockAlert: number;
+  syncToInventory?: boolean | null;
+  inventoryCode?: string | null;
+}
+
+export interface LinkIngredientInventoryRequest {
+  inventoryCode?: string | null;
 }
 
 export interface DishDto {

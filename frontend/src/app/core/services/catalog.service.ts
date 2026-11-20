@@ -24,6 +24,7 @@ import {
   IngredientDto,
   InstantiateShiftMenuRequest,
   InventoryStrategy,
+  LinkIngredientInventoryRequest,
   ModifierGroupDto,
   NextDishCodeResponse,
   ShiftMenuDto,
@@ -92,6 +93,19 @@ export class CatalogService {
    */
   deleteIngredient(ingredientId: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/ingredients/${ingredientId}`);
+  }
+
+  /**
+   * Vincula un insumo existente del catálogo a su ítem de inventario (1 clic)
+   */
+  linkIngredientToInventory(
+    ingredientId: string,
+    req?: LinkIngredientInventoryRequest
+  ): Observable<IngredientDto> {
+    return this.http.post<IngredientDto>(
+      `${this.baseUrl}/ingredients/${ingredientId}/link-inventory`,
+      req ?? {}
+    );
   }
 
   /**

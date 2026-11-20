@@ -7,7 +7,12 @@ import { InventoryComponent } from './inventory.component';
 import { InventoryService } from '../../core/services/inventory.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
-import { StockBalanceDto, KardexMovementDto } from '../../core/models/inventory.models';
+import {
+  InventoryBatchLoadDto,
+  InventoryItemDto,
+  KardexMovementDto,
+  StockBalanceDto,
+} from '../../core/models/inventory.models';
 
 describe('InventoryComponent', () => {
   let component: InventoryComponent;
@@ -71,6 +76,16 @@ describe('InventoryComponent', () => {
 
     inventoryService = TestBed.inject(InventoryService);
     // Mock HTTP loaders
+    inventoryService.loadItems = () => {
+      inventoryService.inventoryItems.set([]);
+      return of([]);
+    };
+    inventoryService.loadBatchLoads = () => {
+      inventoryService.batchLoads.set([]);
+      inventoryService.batchLoadsTotal.set(0);
+      inventoryService.batchLoadsTotalPages.set(0);
+      return of({ content: [], totalElements: 0, totalPages: 0 });
+    };
     inventoryService.loadStock = () => {
       inventoryService.stockList.set(mockStock);
       return of(mockStock);
@@ -214,6 +229,265 @@ describe('InventoryComponent', () => {
       component.newQuantity.set(8);
       component.onAdjustTotalCostChange(160);
       expect(component.newUnitCost()).toBe(20);
+    });
+  });
+
+  describe('Inventario Desacoplado, Carga Múltiple en Lote y Bitácora (TASK-713)', () => {
+    const mockInventoryItems: InventoryItemDto[] = [
+      {
+        id: 'item-1',
+        code: 'ING-0001',
+        name: 'Harina 0000',
+        unit: 'KG',
+        itemType: 'RAW',
+        baseUnitCost: 8.5,
+        currentStock: 10,
+        minStock: 3,
+        isActive: true,
+        updatedAt: '2026-11-20T15:00:00Z',
+      },
+      {
+        id: 'item-2',
+        code: 'PRE-0001',
+        name: 'Salsa Demi-Glace',
+        unit: 'LITER',
+        itemType: 'PRE_ELABORATED',
+        baseUnitCost: 22.0,
+        currentStock: 1.5,
+        minStock: 2,
+        isActive: true,
+        updatedAt: '2026-11-20T15:30:00Z',
+      },
+      {
+        id: 'item-3',
+        code: 'TER-0001',
+        name: 'Gaseosa 500ml',
+        unit: 'UNIT',
+        itemType: 'FINISHED_GOOD',
+        baseUnitCost: 4.0,
+        currentStock: 24,
+        minStock: 6,
+        isActive: true,
+        updatedAt: '2026-11-20T16:00:00Z',
+      },
+    ];
+
+    const mockBatchLoads: InventoryBatchLoadDto[] = [
+      {
+        id: 'batch-101',
+        branchId: 'branch-1',
+        documentType: 'INVOICE',
+        documentNumber: 'FAC-2026-01',
+        supplierName: 'Molinos del Sur',
+        notes: 'Compra semanal',
+        totalAmount: 140.0,
+        itemCount: 2,
+        createdAt: '2026-11-20T18:30:00Z',
+        items: [
+          {
+            id: 'bli-1',
+            inventoryItemId: 'item-1',
+            itemCode: 'ING-0001',
+            itemName: 'Harina 0000',
+            quantity: 10,
+            totalCost: 100.0,
+            unitCost: 10.0,
+            kardexMovementId: 'km-1',
+          },
+          {
+            id: 'bli-2',
+            inventoryItemId: 'item-3',
+            itemCode: 'TER-0001',
+            itemName: 'Gaseosa 500ml',
+            quantity: 10,
+            totalCost: 40.0,
+            unitCost: 4.0,
+            kardexMovementId: 'km-2',
+          },
+        ],
+      },
+    ];
+
+    beforeEach(() => {
+      inventoryService.loadItems = () => {
+        inventoryService.inventoryItems.set(mockInventoryItems);
+        return of(mockInventoryItems);
+      };
+      inventoryService.loadBatchLoads = () => {
+        inventoryService.batchLoads.set(mockBatchLoads);
+        inventoryService.batchLoadsTotal.set(1);
+        inventoryService.batchLoadsTotalPages.set(1);
+        return of({ content: mockBatchLoads, totalElements: 1, totalPages: 1 });
+      };
+      component.refresh();
+      fixture.detectChanges();
+    });
+
+    it('debe renderizar las 4 pestañas operativas de Inventario', () => {
+      const tabs = Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]')) as HTMLElement[];
+      expect(tabs.length).toBe(4);
+      expect(fixture.nativeElement.querySelector('[data-testid="tab-stock"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="tab-batch-load"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="tab-batch-history"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="tab-kardex"]')).toBeTruthy();
+    });
+
+    it('debe mostrar ítems agnósticos con SKU, tipo, costo base y filtrar por código/nombre o tipo', () => {
+      const table = fixture.nativeElement.querySelector('[data-testid="stock-table"]') as HTMLElement;
+      expect(table.textContent).toContain('ING-0001');
+      expect(table.textContent).toContain('PRE-0001');
+      expect(table.textContent).toContain('Pre-elaborado');
+      expect(table.textContent).toContain('Producto terminado');
+      expect(table.textContent).toContain('Bs. 22.00');
+
+      component.searchQuery.set('PRE-0001');
+      expect(component.filteredInventoryItems().length).toBe(1);
+      expect(component.filteredInventoryItems()[0].name).toBe('Salsa Demi-Glace');
+
+      component.searchQuery.set('');
+      component.selectedItemTypeFilter.set('FINISHED_GOOD');
+      expect(component.filteredInventoryItems().length).toBe(1);
+      expect(component.filteredInventoryItems()[0].code).toBe('TER-0001');
+    });
+
+    it('debe crear y editar un ítem agnóstico de inventario desde el modal', () => {
+      const createSpy = vi
+        .spyOn(inventoryService, 'createItem')
+        .mockReturnValue(of({ ...mockInventoryItems[1], id: 'item-new', code: 'PRE-0002' }));
+      const updateSpy = vi
+        .spyOn(inventoryService, 'updateItem')
+        .mockReturnValue(of({ ...mockInventoryItems[1], baseUnitCost: 25 }));
+
+      component.openCreateItemModal();
+      expect(component.showItemModal()).toBe(true);
+      component.itemForm.code = 'PRE-0002';
+      component.itemForm.name = 'Fondo Oscuro';
+      component.itemForm.unit = 'LITER';
+      component.itemForm.itemType = 'PRE_ELABORATED';
+      component.itemForm.baseUnitCost = 18;
+      component.itemForm.minStock = 2;
+      component.saveInventoryItem();
+
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: 'PRE-0002',
+          name: 'Fondo Oscuro',
+          unit: 'LITER',
+          itemType: 'PRE_ELABORATED',
+          baseUnitCost: 18,
+        })
+      );
+      expect(component.showItemModal()).toBe(false);
+
+      component.openEditItemModal(mockInventoryItems[1]);
+      expect(component.editingItemId()).toBe('item-2');
+      component.itemForm.baseUnitCost = 25;
+      component.saveInventoryItem();
+
+      expect(updateSpy).toHaveBeenCalledWith(
+        'item-2',
+        expect.objectContaining({
+          code: 'PRE-0001',
+          baseUnitCost: 25,
+        })
+      );
+    });
+
+    it('debe recalcular costo unitario/total en Carga Múltiple y enviar payload atómico', () => {
+      const batchSpy = vi
+        .spyOn(inventoryService, 'createBatchLoad')
+        .mockReturnValue(of(mockBatchLoads[0]));
+
+      component.setTab('batch-load');
+      fixture.detectChanges();
+
+      component.batchDocumentType.set('INVOICE');
+      component.batchDocumentNumber.set('FAC-777');
+      component.batchSupplierName.set('Distribuidora Andina');
+      component.batchNotes.set('Reposición semanal');
+
+      // Línea 1: entrada por Costo Total (10 KG a 100 Bs -> unitCost = 10)
+      const row1Id = component.batchLines()[0].rowId;
+      component.onBatchLineSkuInput(row1Id, 'ing-0001');
+      expect(component.batchLines()[0].inventoryItemId).toBe('item-1');
+      component.onBatchLineQuantityChange(row1Id, 10);
+      component.onBatchLineTotalCostChange(row1Id, 100);
+      expect(component.batchLines()[0].unitCost).toBe(10);
+
+      // Cambiar cantidad manteniendo Costo Total: 20 KG -> unitCost = 5
+      component.onBatchLineQuantityChange(row1Id, 20);
+      expect(component.batchLines()[0].unitCost).toBe(5);
+
+      // Línea 2: entrada por Costo Unitario (5 UNIT a 6 Bs -> totalCost = 30)
+      component.addBatchLine();
+      const row2Id = component.batchLines()[1].rowId;
+      component.onBatchLineSelectItem(row2Id, 'item-3');
+      component.onBatchLineQuantityChange(row2Id, 5);
+      component.onBatchLineUnitCostChange(row2Id, 6);
+      expect(component.batchLines()[1].totalCost).toBe(30);
+
+      // Subtotal general = 100 + 30 = 130
+      expect(component.batchSubtotal()).toBe(130);
+
+      component.submitBatchLoad();
+
+      expect(batchSpy).toHaveBeenCalledWith(
+        {
+          branchId: null,
+          documentType: 'INVOICE',
+          documentNumber: 'FAC-777',
+          supplierName: 'Distribuidora Andina',
+          notes: 'Reposición semanal',
+          items: [
+            { inventoryItemId: 'item-1', itemCode: 'ING-0001', quantity: 20, totalCost: 100 },
+            { inventoryItemId: 'item-3', itemCode: 'TER-0001', quantity: 5, unitCost: 6 },
+          ],
+        },
+        undefined
+      );
+      expect(component.batchLines().length).toBe(1);
+      expect(component.batchDocumentNumber()).toBe('');
+    });
+
+    it('debe validar líneas incompletas en Carga Múltiple antes de enviar al servidor', () => {
+      const batchSpy = vi.spyOn(inventoryService, 'createBatchLoad');
+      component.setTab('batch-load');
+      component.submitBatchLoad();
+
+      expect(batchSpy).not.toHaveBeenCalled();
+      expect(component.batchFormError()).toContain('requiere seleccionar un ítem');
+    });
+
+    it('debe visualizar la Bitácora de Cargas con formato dd/MM/yyyy HH:mm y abrir el detalle por línea', () => {
+      const getByIdSpy = vi
+        .spyOn(inventoryService, 'getBatchLoadById')
+        .mockReturnValue(of(mockBatchLoads[0]));
+
+      component.setTab('batch-history');
+      fixture.detectChanges();
+
+      const historyTable = fixture.nativeElement.querySelector('[data-testid="batch-loads-table"]') as HTMLElement;
+      expect(historyTable).toBeTruthy();
+      expect(historyTable.textContent).toContain('FAC-2026-01');
+      expect(historyTable.textContent).toContain('Molinos del Sur');
+      expect(historyTable.textContent).toContain('20/11/2026 14:30');
+      expect(historyTable.textContent).toContain('Bs. 140.00');
+
+      const detailBtn = fixture.nativeElement.querySelector(
+        '[data-testid="batch-detail-btn-batch-101"] button'
+      ) as HTMLButtonElement;
+      expect(detailBtn).toBeTruthy();
+      detailBtn.click();
+      fixture.detectChanges();
+
+      expect(getByIdSpy).toHaveBeenCalledWith('batch-101');
+      expect(component.showBatchDetailModal()).toBe(true);
+      const detailTable = fixture.nativeElement.querySelector(
+        '[data-testid="batch-detail-items-table"]'
+      ) as HTMLElement;
+      expect(detailTable.textContent).toContain('ING-0001');
+      expect(detailTable.textContent).toContain('Harina 0000');
+      expect(detailTable.textContent).toContain('TER-0001');
     });
   });
 });

@@ -6,6 +6,7 @@ import { CatalogComponent } from './catalog.component';
 import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { ConfigurationService } from '../../core/services/configuration.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { BranchDto } from '../../core/models/company.models';
 import {
@@ -44,6 +45,7 @@ describe('CatalogComponent', () => {
     createIngredient: ReturnType<typeof vi.fn>;
     updateIngredient: ReturnType<typeof vi.fn>;
     deleteIngredient: ReturnType<typeof vi.fn>;
+    linkIngredientToInventory: ReturnType<typeof vi.fn>;
     createCategory: ReturnType<typeof vi.fn>;
     updateCategory: ReturnType<typeof vi.fn>;
     deleteCategory: ReturnType<typeof vi.fn>;
@@ -82,8 +84,22 @@ describe('CatalogComponent', () => {
   ];
 
   const mockIngredients: IngredientDto[] = [
-    { id: 'ing-1', name: 'Carne Molida', unitOfMeasure: 'KG', minStockAlert: 5 },
-    { id: 'ing-2', name: 'Pan Brioche', unitOfMeasure: 'UNIT', minStockAlert: 10 },
+    {
+      id: 'ing-1',
+      name: 'Carne Molida',
+      unitOfMeasure: 'KG',
+      minStockAlert: 5,
+      inventoryItemId: 'inv-1',
+      linkedToInventory: true,
+    },
+    {
+      id: 'ing-2',
+      name: 'Pan Brioche',
+      unitOfMeasure: 'UNIT',
+      minStockAlert: 10,
+      inventoryItemId: null,
+      linkedToInventory: false,
+    },
   ];
 
   const mockDishes: DishPriceDto[] = [
@@ -147,6 +163,13 @@ describe('CatalogComponent', () => {
       createIngredient: vi.fn().mockReturnValue(of(mockIngredients[0])),
       updateIngredient: vi.fn().mockReturnValue(of({ ...mockIngredients[0], name: 'Carne Selecta' })),
       deleteIngredient: vi.fn().mockReturnValue(of(void 0)),
+      linkIngredientToInventory: vi.fn().mockReturnValue(
+        of({
+          ...mockIngredients[1],
+          inventoryItemId: 'inv-2',
+          linkedToInventory: true,
+        })
+      ),
       createCategory: vi.fn().mockReturnValue(of(mockCategories[0])),
       updateCategory: vi.fn().mockReturnValue(of({ ...mockCategories[0], name: 'Platos Editados' })),
       deleteCategory: vi.fn().mockReturnValue(of(void 0)),
@@ -785,6 +808,99 @@ describe('CatalogComponent', () => {
       );
       const updatedDish = component.dishes().find((d) => d.dishId === 'dish-1');
       expect(updatedDish?.inventoryStrategy).toBe('COMMERCIAL_NO_INVENTORY');
+    });
+  });
+
+  describe('Puente Insumos -> Inventario (TASK-712 / PB-071)', () => {
+    it('debe mostrar badges Vinculado a Inventario vs Solo Catálogo y el botón Vincular a Inventario solo para insumos no vinculados', () => {
+      component.setTab('ingredients');
+      fixture.detectChanges();
+
+      const badgeLinked = fixture.nativeElement.querySelector('[data-testid="ingredient-status-badge-ing-1"]') as HTMLElement;
+      const badgeUnlinked = fixture.nativeElement.querySelector('[data-testid="ingredient-status-badge-ing-2"]') as HTMLElement;
+      expect(badgeLinked.textContent).toContain('Vinculado a Inventario');
+      expect(badgeUnlinked.textContent).toContain('Solo Catálogo');
+
+      const linkBtnIng1 = fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-1"]');
+      const linkBtnIng2 = fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-2"]');
+      expect(linkBtnIng1).toBeFalsy();
+      expect(linkBtnIng2).toBeTruthy();
+    });
+
+    it('debe vincular un insumo existente en 1 clic llamando a linkIngredientToInventory() y actualizar su badge', () => {
+      component.setTab('ingredients');
+      fixture.detectChanges();
+
+      const linkBtn = fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-2"] button') as HTMLButtonElement;
+      expect(linkBtn).toBeTruthy();
+      linkBtn.click();
+      fixture.detectChanges();
+
+      expect(catalogServiceSpy.linkIngredientToInventory).toHaveBeenCalledWith('ing-2');
+      const updatedIng = component.ingredients().find((i) => i.id === 'ing-2');
+      expect(updatedIng?.linkedToInventory).toBe(true);
+      expect(updatedIng?.inventoryItemId).toBe('inv-2');
+
+      const badgeNowLinked = fixture.nativeElement.querySelector('[data-testid="ingredient-status-badge-ing-2"]') as HTMLElement;
+      expect(badgeNowLinked.textContent).toContain('Vinculado a Inventario');
+      expect(fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-2"]')).toBeFalsy();
+    });
+
+    it('debe inicializar el toggle de sincronización desde inventory.auto_sync_from_catalog y enviar syncToInventory e inventoryCode al crear insumo', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([
+          {
+            key: 'inventory.auto_sync_from_catalog',
+            name: 'Auto sync',
+            description: '',
+            category: 'INVENTORY',
+            type: 'BOOLEAN',
+            effectiveValue: 'false',
+            defaultValue: 'true',
+            scope: 'BRANCH',
+            inheritedFrom: 'BRANCH',
+            isOverridden: true,
+            criticality: 'MEDIUM',
+            requiresRestart: false,
+            options: [],
+          },
+        ])
+      );
+
+      component.loadInventoryAutoSyncParameter();
+      expect(component.autoSyncFromCatalogDefault()).toBe(false);
+
+      component.openCreateIngredientModal();
+      fixture.detectChanges();
+
+      const syncCheckbox = fixture.nativeElement.querySelector('[data-testid="ingredient-sync-checkbox"]') as HTMLInputElement;
+      expect(syncCheckbox).toBeTruthy();
+      expect(component.newIngredientForm.syncToInventory).toBe(false);
+
+      // Activar manualmente mediante clic en el checkbox e ingresar SKU opcional
+      syncCheckbox.click();
+      fixture.detectChanges();
+
+      expect(component.newIngredientForm.syncToInventory).toBe(true);
+      const skuInput = fixture.nativeElement.querySelector('[data-testid="ingredient-inventory-code-input"]') as HTMLInputElement;
+      expect(skuInput).toBeTruthy();
+
+      component.newIngredientForm.name = 'Mantequilla';
+      component.newIngredientForm.unitOfMeasure = 'KG';
+      component.newIngredientForm.minStockAlert = 2;
+      component.newIngredientForm.inventoryCode = 'MAN-01';
+      component.saveIngredient();
+
+      expect(catalogServiceSpy.createIngredient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Mantequilla',
+          unitOfMeasure: 'KG',
+          minStockAlert: 2,
+          syncToInventory: true,
+          inventoryCode: 'MAN-01',
+        })
+      );
     });
   });
 });

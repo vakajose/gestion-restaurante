@@ -283,4 +283,43 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V27__decoupled_inventory_items_sync_and_batch_loads.sql should be discovered by Flyway and contain required DDL")
+    void v27ScriptShouldContainDecoupledInventoryAndBatchLoads() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v27 = Arrays.stream(flyway.info().all())
+                .filter(m -> "27".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v27).isNotNull();
+        assertThat(v27.getScript()).isEqualTo("V27__decoupled_inventory_items_sync_and_batch_loads.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V27__decoupled_inventory_items_sync_and_batch_loads.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_items");
+        assertThat(sql).containsIgnoringCase("uq_inventory_item_code UNIQUE (tenant_id, code)");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_batch_loads");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_batch_load_items");
+        assertThat(sql).containsIgnoringCase("ADD COLUMN IF NOT EXISTS inventory_item_id UUID");
+        assertThat(sql).contains("chk_branch_stock_target");
+        assertThat(sql).contains("chk_kardex_target");
+        assertThat(sql).contains("idx_inventory_items_search");
+        assertThat(sql).contains("idx_inventory_batch_loads_history");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

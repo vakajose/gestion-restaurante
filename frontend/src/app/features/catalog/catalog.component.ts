@@ -5,9 +5,15 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { ConfigurationService } from '../../core/services/configuration.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
-import { EmojiPickerComponent, ImageCropperModalComponent } from '../../shared/components/ui';
+import {
+  BadgeComponent,
+  ButtonComponent,
+  EmojiPickerComponent,
+  ImageCropperModalComponent,
+} from '../../shared/components/ui';
 import { DailyMenusComponent } from './menus/daily-menus.component';
 import {
   BranchOverrideRequest,
@@ -45,16 +51,23 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
     ImageCropperModalComponent,
     EmojiPickerComponent,
     DailyMenusComponent,
+    BadgeComponent,
+    ButtonComponent,
   ],
   templateUrl: './catalog.component.html',
 })
 export class CatalogComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
   private readonly notificationService = inject(NotificationService);
+  private readonly configurationService = inject(ConfigurationService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
   readonly resolveMediaUrl = resolveMediaUrl;
+
+  // Puente Insumo -> Inventario (TASK-712)
+  readonly autoSyncFromCatalogDefault = signal<boolean>(true);
+  readonly linkingIngredientId = signal<string | null>(null);
 
   // Contexto multi-sucursal (TASK-632)
   readonly branches = this.branchContextService.branches;
@@ -206,6 +219,7 @@ export class CatalogComponent implements OnInit {
         this.lastLoadedBranchId = branchId;
         this.refreshDishes();
         this.refreshCombos();
+        this.loadInventoryAutoSyncParameter();
       }
     });
   }
@@ -355,6 +369,36 @@ export class CatalogComponent implements OnInit {
     this.refreshDishes();
     this.refreshCombos();
     this.refreshModifierGroups();
+    this.loadInventoryAutoSyncParameter();
+  }
+
+  loadInventoryAutoSyncParameter(): void {
+    const user = this.authService.currentUser();
+    const canReadSettings =
+      (typeof this.authService.hasPermission === 'function' &&
+        this.authService.hasPermission('settings:read')) ||
+      user?.role === 'ADMIN_TENANT' ||
+      user?.role === 'BRANCH_MANAGER' ||
+      user?.role === 'SUPERADMIN';
+
+    if (!canReadSettings || !this.configurationService) {
+      this.autoSyncFromCatalogDefault.set(true);
+      return;
+    }
+
+    const branchId = this.activeBranchId();
+    this.configurationService.loadParameters('BRANCH', 'INVENTORY', branchId).subscribe({
+      next: (params) => {
+        const param = (params || []).find((p) => p.key === 'inventory.auto_sync_from_catalog');
+        if (param) {
+          const rawVal = param.effectiveValue ?? param.defaultValue;
+          this.autoSyncFromCatalogDefault.set(String(rawVal).toLowerCase() !== 'false');
+        }
+      },
+      error: () => {
+        // Fallback silencioso manteniendo el valor por defecto vigente
+      },
+    });
   }
 
   refreshCombos(): void {
@@ -925,6 +969,34 @@ export class CatalogComponent implements OnInit {
   // ---------------------------------------------------------------------------
   // Insumos y Categorías
   // ---------------------------------------------------------------------------
+  isIngredientLinked(ing: IngredientDto): boolean {
+    return Boolean(ing.linkedToInventory || ing.inventoryItemId);
+  }
+
+  linkIngredientToInventory(ing: IngredientDto): void {
+    if (this.isIngredientLinked(ing)) return;
+    this.clearAlerts();
+    this.linkingIngredientId.set(ing.id);
+
+    this.catalogService.linkIngredientToInventory(ing.id).subscribe({
+      next: (updated) => {
+        this.linkingIngredientId.set(null);
+        this.ingredients.update((list) =>
+          list.map((item) => (item.id === updated.id ? updated : item))
+        );
+        this.showSuccess(`Insumo "${updated.name}" vinculado a Inventario correctamente.`);
+      },
+      error: (err) => {
+        this.linkingIngredientId.set(null);
+        const detail =
+          err?.problemDetail?.detail ||
+          err?.error?.detail ||
+          'No se pudo vincular el insumo con Inventario.';
+        this.showError(detail, err);
+      },
+    });
+  }
+
   openCreateIngredientModal(): void {
     this.clearAlerts();
     this.editingIngredientId.set(null);
@@ -932,6 +1004,8 @@ export class CatalogComponent implements OnInit {
       name: '',
       unitOfMeasure: 'KG',
       minStockAlert: 1,
+      syncToInventory: this.autoSyncFromCatalogDefault(),
+      inventoryCode: '',
     };
     this.showCreateIngredientModal.set(true);
   }
@@ -961,6 +1035,13 @@ export class CatalogComponent implements OnInit {
     if (this.newIngredientForm.minStockAlert < 0) {
       this.showError('El stock de alerta no puede ser negativo.');
       return;
+    }
+
+    if (this.newIngredientForm.syncToInventory === false) {
+      this.newIngredientForm.inventoryCode = null;
+    } else if (typeof this.newIngredientForm.inventoryCode === 'string') {
+      const trimmedCode = this.newIngredientForm.inventoryCode.trim();
+      this.newIngredientForm.inventoryCode = trimmedCode ? trimmedCode : null;
     }
 
     this.isActionLoading.set(true);

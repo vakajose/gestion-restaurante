@@ -478,4 +478,48 @@ describe('CatalogService', () => {
       inventoryStrategy: 'COMMERCIAL_NO_INVENTORY',
     });
   });
+
+  it('debe crear insumo con syncToInventory/inventoryCode y vincular insumo existente con linkIngredientToInventory()', () => {
+    const createReq: CreateIngredientRequest = {
+      name: 'Aceite de Oliva',
+      unitOfMeasure: 'LITER',
+      minStockAlert: 2,
+      syncToInventory: true,
+      inventoryCode: 'ACE-01',
+    };
+
+    service.createIngredient(createReq).subscribe((res) => {
+      expect(res.linkedToInventory).toBe(true);
+      expect(res.inventoryItemId).toBe('inv-100');
+    });
+
+    const createCall = httpTesting.expectOne('/api/v1/catalog/ingredients');
+    expect(createCall.request.method).toBe('POST');
+    expect(createCall.request.body).toEqual(createReq);
+    createCall.flush({
+      id: 'ing-99',
+      name: 'Aceite de Oliva',
+      unitOfMeasure: 'LITER',
+      minStockAlert: 2,
+      inventoryItemId: 'inv-100',
+      linkedToInventory: true,
+    });
+
+    service.linkIngredientToInventory('ing-55').subscribe((res) => {
+      expect(res.linkedToInventory).toBe(true);
+      expect(res.inventoryItemId).toBe('inv-55');
+    });
+
+    const linkCall = httpTesting.expectOne('/api/v1/catalog/ingredients/ing-55/link-inventory');
+    expect(linkCall.request.method).toBe('POST');
+    expect(linkCall.request.body).toEqual({});
+    linkCall.flush({
+      id: 'ing-55',
+      name: 'Sal Marina',
+      unitOfMeasure: 'KG',
+      minStockAlert: 1,
+      inventoryItemId: 'inv-55',
+      linkedToInventory: true,
+    });
+  });
 });

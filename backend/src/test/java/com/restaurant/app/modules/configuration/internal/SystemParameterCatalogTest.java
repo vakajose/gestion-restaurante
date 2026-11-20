@@ -37,7 +37,7 @@ class SystemParameterCatalogTest {
                 new TypeReference<List<SystemParameterCatalog.ParameterDefinition>>() {}
             );
 
-            assertThat(catalog).as("El catálogo debe contener exactamente 20 parámetros").hasSize(20);
+            assertThat(catalog).as("El catálogo debe contener exactamente 21 parámetros").hasSize(21);
 
             Set<String> catalogKeys = catalog.stream()
                 .map(SystemParameterCatalog.ParameterDefinition::key)
@@ -114,6 +114,20 @@ class SystemParameterCatalogTest {
             .contains("Automático permisivo", "Automático estricto", "Aislado / Manual");
         assertThat(def.description()).contains("Kardex");
         assertThat(def.help().impact()).contains("cobrar ventas");
+    }
+
+    @Test
+    @DisplayName("inventory.auto_sync_from_catalog está catalogado como BOOLEAN default true en ámbito BRANCH/TENANT")
+    void verifyInventoryAutoSyncFromCatalogMetadata() {
+        SystemParameterCatalog.ParameterDefinition def = SystemParameterCatalog
+            .getDefinition(SystemParameter.INVENTORY_AUTO_SYNC_FROM_CATALOG.getKey())
+            .orElseThrow();
+        assertThat(def.category()).isEqualTo(ParameterCategory.INVENTORY);
+        assertThat(def.type()).isEqualTo(ParameterType.BOOLEAN);
+        assertThat(def.defaultValue()).isEqualTo("true");
+        assertThat(def.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+        SystemParameterCatalog.validate(def, ParameterScope.TENANT, "false");
+        SystemParameterCatalog.validate(def, ParameterScope.BRANCH, "true");
     }
 
     @Test

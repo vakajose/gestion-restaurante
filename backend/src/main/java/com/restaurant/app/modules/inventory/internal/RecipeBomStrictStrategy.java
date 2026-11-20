@@ -8,6 +8,8 @@ import com.restaurant.app.modules.catalog.api.RecipeIngredientDto;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -26,15 +28,27 @@ class RecipeBomStrictStrategy implements InventoryDeductionStrategy {
     private final CatalogPublicApi catalogPublicApi;
     private final BranchStockRepository branchStockRepository;
     private final KardexMovementRepository kardexMovementRepository;
+    private final ObjectProvider<InventoryItemRepository> inventoryItemRepositoryProvider;
 
     RecipeBomStrictStrategy(
         CatalogPublicApi catalogPublicApi,
         BranchStockRepository branchStockRepository,
         KardexMovementRepository kardexMovementRepository
     ) {
+        this(catalogPublicApi, branchStockRepository, kardexMovementRepository, null);
+    }
+
+    @Autowired
+    RecipeBomStrictStrategy(
+        CatalogPublicApi catalogPublicApi,
+        BranchStockRepository branchStockRepository,
+        KardexMovementRepository kardexMovementRepository,
+        ObjectProvider<InventoryItemRepository> inventoryItemRepositoryProvider
+    ) {
         this.catalogPublicApi = catalogPublicApi;
         this.branchStockRepository = branchStockRepository;
         this.kardexMovementRepository = kardexMovementRepository;
+        this.inventoryItemRepositoryProvider = inventoryItemRepositoryProvider;
     }
 
     @Override
@@ -100,6 +114,9 @@ class RecipeBomStrictStrategy implements InventoryDeductionStrategy {
             branchStockRepository.save(stock);
         } else {
             stock = new BranchStock(tenantId, branchId, ingredientId, null, newQuantity, unitCost);
+            catalogPublicApi.findIngredientById(ingredientId)
+                .map(ing -> ing.inventoryItemId())
+                .ifPresent(stock::setInventoryItemId);
             branchStockRepository.save(stock);
         }
 
@@ -118,6 +135,18 @@ class RecipeBomStrictStrategy implements InventoryDeductionStrategy {
             Instant.now(),
             null
         );
+        movement.setInventoryItemId(stock.getInventoryItemId());
         kardexMovementRepository.save(movement);
+
+        if (stock.getInventoryItemId() != null && inventoryItemRepositoryProvider != null) {
+            InventoryItemRepository itemRepo = inventoryItemRepositoryProvider.getIfAvailable();
+            if (itemRepo != null) {
+                itemRepo.findByIdAndTenantId(stock.getInventoryItemId(), tenantId).ifPresent(item -> {
+                    BigDecimal prev = item.getCurrentStock() != null ? item.getCurrentStock() : BigDecimal.ZERO;
+                    item.setCurrentStock(prev.subtract(neededQty).setScale(4, RoundingMode.HALF_UP));
+                    itemRepo.save(item);
+                });
+            }
+        }
     }
 }

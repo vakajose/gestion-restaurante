@@ -25,6 +25,8 @@ public interface CatalogPublicApi {
 
     Optional<IngredientDto> findIngredientById(UUID ingredientId);
 
+    Optional<IngredientDto> findIngredientByInventoryItemId(UUID tenantId, UUID inventoryItemId);
+
     List<ComboDto> getActiveCombosForBranch(UUID tenantId, UUID branchId);
 
     Optional<ComboDto> findComboById(UUID comboId);

@@ -23,6 +23,8 @@ import com.restaurant.app.modules.pos.api.OrderPaidEvent;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,6 +55,7 @@ class KardexService implements InventoryPublicApi {
     private final InventoryStrategyFactory inventoryStrategyFactory;
     private final ConfigurationPublicApi configurationPublicApi;
     private final PreparedDishBufferRepository preparedDishBufferRepository;
+    private final ObjectProvider<InventoryItemRepository> inventoryItemRepositoryProvider;
 
     KardexService(
         BranchStockRepository branchStockRepository,
@@ -66,6 +69,35 @@ class KardexService implements InventoryPublicApi {
         ConfigurationPublicApi configurationPublicApi,
         PreparedDishBufferRepository preparedDishBufferRepository
     ) {
+        this(
+            branchStockRepository,
+            kardexMovementRepository,
+            catalogPublicApi,
+            tenantConfigService,
+            manualIsolatedStrategy,
+            automaticPermissiveStrategy,
+            automaticStrictStrategy,
+            inventoryStrategyFactory,
+            configurationPublicApi,
+            preparedDishBufferRepository,
+            null
+        );
+    }
+
+    @Autowired
+    KardexService(
+        BranchStockRepository branchStockRepository,
+        KardexMovementRepository kardexMovementRepository,
+        CatalogPublicApi catalogPublicApi,
+        TenantConfigService tenantConfigService,
+        ManualIsolatedStrategy manualIsolatedStrategy,
+        AutomaticPermissiveStrategy automaticPermissiveStrategy,
+        AutomaticStrictStrategy automaticStrictStrategy,
+        InventoryStrategyFactory inventoryStrategyFactory,
+        ConfigurationPublicApi configurationPublicApi,
+        PreparedDishBufferRepository preparedDishBufferRepository,
+        ObjectProvider<InventoryItemRepository> inventoryItemRepositoryProvider
+    ) {
         this.branchStockRepository = branchStockRepository;
         this.kardexMovementRepository = kardexMovementRepository;
         this.catalogPublicApi = catalogPublicApi;
@@ -76,6 +108,7 @@ class KardexService implements InventoryPublicApi {
         this.inventoryStrategyFactory = inventoryStrategyFactory;
         this.configurationPublicApi = configurationPublicApi;
         this.preparedDishBufferRepository = preparedDishBufferRepository;
+        this.inventoryItemRepositoryProvider = inventoryItemRepositoryProvider;
     }
 
     public void processOrderDeduction(OrderPaidEvent event) {
@@ -166,6 +199,7 @@ class KardexService implements InventoryPublicApi {
             branchStockRepository.save(stock);
         } else {
             stock = new BranchStock(tenantId, branchId, ingredientId, null, newQuantity, unitCost);
+            ensureLinkedInventoryItemId(stock, ingredientId);
             branchStockRepository.save(stock);
         }
 
@@ -184,7 +218,9 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             null
         );
+        movement.setInventoryItemId(stock.getInventoryItemId());
         kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, stock.getInventoryItemId(), neededQty.negate(), null);
     }
 
     public void processOrderCancellation(OrderCancelledEvent event) {
@@ -322,6 +358,7 @@ class KardexService implements InventoryPublicApi {
             branchStockRepository.save(stock);
         } else {
             stock = new BranchStock(tenantId, branchId, ingredientId, null, newQuantity, unitCost);
+            ensureLinkedInventoryItemId(stock, ingredientId);
             branchStockRepository.save(stock);
         }
 
@@ -340,7 +377,9 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             null
         );
+        movement.setInventoryItemId(stock.getInventoryItemId());
         kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, stock.getInventoryItemId(), qtyToRestitute, null);
     }
 
     private void recordWasteMovement(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal wasteQty) {
@@ -365,6 +404,9 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             null
         );
+        if (stock != null) {
+            movement.setInventoryItemId(stock.getInventoryItemId());
+        }
         kardexMovementRepository.save(movement);
     }
 
@@ -384,6 +426,7 @@ class KardexService implements InventoryPublicApi {
 
         Map<UUID, BranchStock> stockMap = branchStockRepository.findByTenantIdAndBranchId(tenantId, branchId)
             .stream()
+            .filter(s -> s.getIngredientId() != null)
             .collect(Collectors.toMap(BranchStock::getIngredientId, s -> s, (a, b) -> a));
 
         List<StockBalanceDto> summary = new ArrayList<>();
@@ -421,6 +464,8 @@ class KardexService implements InventoryPublicApi {
         BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, request.ingredientId())
             .orElseGet(() -> new BranchStock(tenantId, branchId, request.ingredientId(), BigDecimal.ZERO, BigDecimal.ZERO));
 
+        BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+        ensureLinkedInventoryItemId(stock, request.ingredientId());
         stock.setCurrentQuantity(request.quantity());
         stock.setAverageUnitCost(request.unitCost());
         BranchStock saved = branchStockRepository.save(stock);
@@ -440,7 +485,9 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             null
         );
+        movement.setInventoryItemId(saved.getInventoryItemId());
         kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, saved.getInventoryItemId(), request.quantity().subtract(prevQty), request.unitCost());
     }
 
     @Override
@@ -455,6 +502,7 @@ class KardexService implements InventoryPublicApi {
         BigDecimal unitCost = request.unitCost() != null ? request.unitCost()
             : (stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO);
 
+        ensureLinkedInventoryItemId(stock, request.ingredientId());
         stock.setCurrentQuantity(newQty);
         stock.setAverageUnitCost(unitCost);
         BranchStock saved = branchStockRepository.save(stock);
@@ -474,7 +522,9 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             userId
         );
+        movement.setInventoryItemId(saved.getInventoryItemId());
         kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, saved.getInventoryItemId(), diff, unitCost);
 
         IngredientDto ing = catalogPublicApi.findIngredientById(request.ingredientId()).orElse(null);
         String name = ing != null ? ing.name() : "Insumo";
@@ -505,11 +555,29 @@ class KardexService implements InventoryPublicApi {
             ? kardexMovementRepository.findByTenantIdAndBranchIdAndIngredientIdOrderByMovementDateDesc(tenantId, branchId, ingredientId)
             : kardexMovementRepository.findByTenantIdAndBranchIdOrderByMovementDateDesc(tenantId, branchId);
 
+        InventoryItemRepository itemRepo = inventoryItemRepositoryProvider != null
+            ? inventoryItemRepositoryProvider.getIfAvailable()
+            : null;
+        Map<UUID, InventoryItem> itemMap = Map.of();
+        if (itemRepo != null) {
+            List<UUID> itemIds = movements.stream()
+                .map(KardexMovement::getInventoryItemId)
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+            if (!itemIds.isEmpty()) {
+                itemMap = itemRepo.findByTenantIdAndIdIn(tenantId, itemIds).stream()
+                    .collect(Collectors.toMap(InventoryItem::getId, item -> item, (a, b) -> a));
+            }
+        }
+        final Map<UUID, InventoryItem> resolvedItemMap = itemMap;
+
         return movements.stream()
             .map(m -> {
                 IngredientDto ing = ingredientMap.get(m.getIngredientId());
-                String name = ing != null ? ing.name() : "Desconocido";
-                String uom = ing != null ? ing.unitOfMeasure() : "UNIT";
+                InventoryItem item = m.getInventoryItemId() != null ? resolvedItemMap.get(m.getInventoryItemId()) : null;
+                String name = ing != null ? ing.name() : (item != null ? item.getName() : "Desconocido");
+                String uom = ing != null ? ing.unitOfMeasure() : (item != null ? item.getUnit() : "UNIT");
                 return new KardexMovementDto(
                     m.getId(),
                     m.getIngredientId(),
@@ -526,6 +594,35 @@ class KardexService implements InventoryPublicApi {
                 );
             })
             .toList();
+    }
+
+    private void ensureLinkedInventoryItemId(BranchStock stock, UUID ingredientId) {
+        if (stock.getInventoryItemId() != null || ingredientId == null) {
+            return;
+        }
+        catalogPublicApi.findIngredientById(ingredientId)
+            .map(IngredientDto::inventoryItemId)
+            .ifPresent(stock::setInventoryItemId);
+    }
+
+    private void syncInventoryItemDelta(UUID tenantId, UUID inventoryItemId, BigDecimal qtyDelta, BigDecimal updatedUnitCost) {
+        if (inventoryItemId == null || inventoryItemRepositoryProvider == null) {
+            return;
+        }
+        InventoryItemRepository itemRepo = inventoryItemRepositoryProvider.getIfAvailable();
+        if (itemRepo == null) {
+            return;
+        }
+        itemRepo.findByIdAndTenantId(inventoryItemId, tenantId).ifPresent(item -> {
+            if (qtyDelta != null) {
+                BigDecimal prev = item.getCurrentStock() != null ? item.getCurrentStock() : BigDecimal.ZERO;
+                item.setCurrentStock(prev.add(qtyDelta).setScale(4, RoundingMode.HALF_UP));
+            }
+            if (updatedUnitCost != null) {
+                item.setBaseUnitCost(updatedUnitCost.setScale(4, RoundingMode.HALF_UP));
+            }
+            itemRepo.save(item);
+        });
     }
 
     @Override
