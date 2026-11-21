@@ -10,6 +10,7 @@ import { CashShiftDto, CashShiftSummaryDto, ExpenseDto, ExpenseType, formatExpen
 import { OrderDto } from '../../core/models/pos.models';
 import { exportToCsv } from '../../shared/utils/csv-exporter';
 import { ShiftDetailModalComponent } from './components/shift-detail-modal/shift-detail-modal.component';
+import { ShiftSalesDetailViewComponent } from './components/shift-sales-detail-view/shift-sales-detail-view.component';
 
 import {
   CardComponent,
@@ -38,6 +39,7 @@ import {
     IconComponent,
     AuthorizationQueueComponent,
     ShiftDetailModalComponent,
+    ShiftSalesDetailViewComponent,
   ],
   templateUrl: './finance.component.html',
 })
@@ -54,6 +56,9 @@ export class FinanceComponent implements OnInit {
   readonly expenseFilter = signal<string>('ALL');
   readonly isSubmitting = signal<boolean>(false);
   readonly feedbackMessage = signal<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Vista a Pantalla Completa: Detalle Exhaustivo de Turno y Comandas (TASK-717)
+  readonly selectedShiftForFullView = signal<string | null>(null);
 
   // Filtros de Auditoría de Turnos y Rango de Fechas
   readonly filterStartDate = signal<string>('');
@@ -256,6 +261,15 @@ export class FinanceComponent implements OnInit {
   openShiftDetail(shiftId: string): void {
     this.selectedShiftForDetail.set(shiftId);
     this.isDetailModalOpen.set(true);
+    this.openFullShiftDetail(shiftId);
+  }
+
+  openFullShiftDetail(shiftId: string): void {
+    this.selectedShiftForFullView.set(shiftId);
+  }
+
+  closeFullShiftDetail(): void {
+    this.selectedShiftForFullView.set(null);
   }
 
   closeShiftDetail(): void {

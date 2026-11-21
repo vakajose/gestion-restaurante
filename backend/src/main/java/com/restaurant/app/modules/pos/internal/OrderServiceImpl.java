@@ -7,8 +7,13 @@ import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.security.SystemPermissions;
+import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.security.api.UserPublicApi;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.ComboDto;
@@ -131,6 +136,21 @@ class OrderServiceImpl implements PosPublicApi {
         return userId;
     }
 
+    private boolean isSpringSecurityAuthorized(String permission) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) {
+            return false;
+        }
+        return auth.getAuthorities().stream().anyMatch(a ->
+            a.getAuthority().equals(permission) ||
+            a.getAuthority().equals("*") ||
+            a.getAuthority().equals("ROLE_ADMIN_TENANT") ||
+            a.getAuthority().equals("ROLE_SUPERADMIN") ||
+            a.getAuthority().equals("ADMIN_TENANT") ||
+            a.getAuthority().equals("SUPERADMIN")
+        );
+    }
+
     @Override
     public OrderDto placeOrder(CreateOrderRequest request) {
         return createOrder(request).order();
@@ -204,7 +224,53 @@ class OrderServiceImpl implements PosPublicApi {
             ? resolveRestrictedDailyMenuDishIds(tenantId, request.branchId(), cashShiftId)
             : null;
 
+        // 4.2. Validación de Seguridad RBAC y Precio Libre / Descuentos Granulares (TASK-715)
+        boolean isPriceOverridden = Boolean.TRUE.equals(request.priceOverridden())
+            || request.items().stream().anyMatch(i -> Boolean.TRUE.equals(i.priceOverridden()));
+
+        boolean hasOrderDiscount = (request.orderDiscountAmount() != null && request.orderDiscountAmount().compareTo(BigDecimal.ZERO) > 0)
+            || (request.orderDiscountType() != null && !"NONE".equalsIgnoreCase(request.orderDiscountType()) && request.orderDiscountValue() != null && request.orderDiscountValue().compareTo(BigDecimal.ZERO) > 0);
+
+        boolean hasItemDiscount = request.items().stream().anyMatch(i ->
+            (i.discountAmount() != null && i.discountAmount().compareTo(BigDecimal.ZERO) > 0)
+            || (i.discountType() != null && !"NONE".equalsIgnoreCase(i.discountType()) && i.discountValue() != null && i.discountValue().compareTo(BigDecimal.ZERO) > 0)
+        );
+
+        TenantContext tenantContext = TenantContextHolder.getContext().orElse(null);
+        boolean hasPriceOverridePerm = (tenantContext != null && tenantContext.hasPermission(SystemPermissions.POS_PRICE_OVERRIDE))
+            || isSpringSecurityAuthorized(SystemPermissions.POS_PRICE_OVERRIDE);
+
+        boolean hasDiscountApplyPerm = (tenantContext != null && (tenantContext.hasPermission(SystemPermissions.POS_DISCOUNT_APPLY) || tenantContext.hasPermission(SystemPermissions.POS_PRICE_OVERRIDE)))
+            || isSpringSecurityAuthorized(SystemPermissions.POS_DISCOUNT_APPLY)
+            || isSpringSecurityAuthorized(SystemPermissions.POS_PRICE_OVERRIDE);
+
+        if (isPriceOverridden) {
+            boolean allowManualOverride = configurationPublicApi.getBoolean(
+                SystemParameter.POS_ALLOW_MANUAL_PRICE_OVERRIDE,
+                request.branchId(),
+                tenantId
+            );
+            if (!allowManualOverride) {
+                throw new AccessDeniedException(
+                    "La modificación manual de precios (precio libre) está deshabilitada en la sucursal"
+                );
+            }
+            if (!hasPriceOverridePerm) {
+                throw new AccessDeniedException(
+                    "No cuenta con autorización para sobreescribir precios manualmente (pos:price_override)"
+                );
+            }
+        }
+
+        if ((hasOrderDiscount || hasItemDiscount) && !hasDiscountApplyPerm) {
+            throw new AccessDeniedException(
+                "No cuenta con autorización para aplicar descuentos (pos:discount_apply)"
+            );
+        }
+
         // 5. Cálculo de totales y creación de ítems
+        BigDecimal subtotalBeforeDiscountsTotal = BigDecimal.ZERO;
+        BigDecimal itemDiscountsTotal = BigDecimal.ZERO;
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<OrderItem> orderItems = new ArrayList<>();
 
@@ -266,8 +332,23 @@ class OrderServiceImpl implements PosPublicApi {
             if (effectiveUnitPrice.compareTo(BigDecimal.ZERO) < 0) {
                 effectiveUnitPrice = BigDecimal.ZERO;
             }
-            BigDecimal subtotal = effectiveUnitPrice.multiply(BigDecimal.valueOf(itemReq.quantity())).setScale(2, RoundingMode.HALF_UP);
-            totalAmount = totalAmount.add(subtotal);
+
+            BigDecimal itemRawSubtotal = effectiveUnitPrice.multiply(BigDecimal.valueOf(itemReq.quantity())).setScale(2, RoundingMode.HALF_UP);
+            subtotalBeforeDiscountsTotal = subtotalBeforeDiscountsTotal.add(itemRawSubtotal);
+
+            BigDecimal itemDiscount = BigDecimal.ZERO;
+            if (itemReq.discountAmount() != null && itemReq.discountAmount().compareTo(BigDecimal.ZERO) > 0) {
+                itemDiscount = itemReq.discountAmount().min(itemRawSubtotal).setScale(2, RoundingMode.HALF_UP);
+            } else if ("PERCENTAGE".equalsIgnoreCase(itemReq.discountType()) && itemReq.discountValue() != null && itemReq.discountValue().compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal rate = itemReq.discountValue().divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+                itemDiscount = itemRawSubtotal.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+            } else if ("FIXED".equalsIgnoreCase(itemReq.discountType()) && itemReq.discountValue() != null && itemReq.discountValue().compareTo(BigDecimal.ZERO) > 0) {
+                itemDiscount = itemReq.discountValue().min(itemRawSubtotal).setScale(2, RoundingMode.HALF_UP);
+            }
+
+            itemDiscountsTotal = itemDiscountsTotal.add(itemDiscount);
+            BigDecimal itemNetSubtotal = itemRawSubtotal.subtract(itemDiscount).max(BigDecimal.ZERO);
+            totalAmount = totalAmount.add(itemNetSubtotal);
 
             OrderItem item = new OrderItem(
                 tenantId,
@@ -275,11 +356,17 @@ class OrderServiceImpl implements PosPublicApi {
                 itemReq.dishId(),
                 itemReq.quantity(),
                 effectiveUnitPrice,
-                subtotal,
+                itemNetSubtotal,
                 itemReq.notes(),
                 itemReq.comboId()
             );
             item.setDailyMenuId(itemReq.dailyMenuId());
+            item.setOriginalUnitPrice(itemReq.originalUnitPrice() != null ? itemReq.originalUnitPrice().setScale(2, RoundingMode.HALF_UP) : unitPrice);
+            item.setDiscountType(itemReq.discountType() != null ? itemReq.discountType().trim().toUpperCase() : "NONE");
+            item.setDiscountValue(itemReq.discountValue() != null ? itemReq.discountValue().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+            item.setDiscountAmount(itemDiscount);
+            item.setPriceOverridden(Boolean.TRUE.equals(itemReq.priceOverridden()));
+            item.setAppliedRuleId(itemReq.appliedRuleId());
 
             for (OrderItemModifier oim : itemModifiers) {
                 item.addModifier(oim);
@@ -289,6 +376,18 @@ class OrderServiceImpl implements PosPublicApi {
             }
             orderItems.add(item);
         }
+
+        // 5.1. Descuento general de orden (manual o regla de orden)
+        BigDecimal orderDiscountAmount = BigDecimal.ZERO;
+        if (request.orderDiscountAmount() != null && request.orderDiscountAmount().compareTo(BigDecimal.ZERO) > 0) {
+            orderDiscountAmount = request.orderDiscountAmount().min(totalAmount).setScale(2, RoundingMode.HALF_UP);
+        } else if ("PERCENTAGE".equalsIgnoreCase(request.orderDiscountType()) && request.orderDiscountValue() != null && request.orderDiscountValue().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal rate = request.orderDiscountValue().divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+            orderDiscountAmount = totalAmount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+        } else if ("FIXED".equalsIgnoreCase(request.orderDiscountType()) && request.orderDiscountValue() != null && request.orderDiscountValue().compareTo(BigDecimal.ZERO) > 0) {
+            orderDiscountAmount = request.orderDiscountValue().min(totalAmount).setScale(2, RoundingMode.HALF_UP);
+        }
+        totalAmount = totalAmount.subtract(orderDiscountAmount).max(BigDecimal.ZERO);
 
         totalAmount = totalAmount.setScale(2, RoundingMode.HALF_UP);
 
@@ -460,6 +559,15 @@ class OrderServiceImpl implements PosPublicApi {
             deliveryNotes
         );
         order.setCashShiftId(cashShiftId);
+        order.setSubtotalBeforeDiscounts(subtotalBeforeDiscountsTotal);
+        order.setItemDiscountsTotal(itemDiscountsTotal);
+        order.setOrderDiscountType(request.orderDiscountType() != null ? request.orderDiscountType().trim().toUpperCase() : "NONE");
+        order.setOrderDiscountValue(request.orderDiscountValue() != null ? request.orderDiscountValue().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+        order.setOrderDiscountAmount(orderDiscountAmount);
+        order.setAppliedRuleIds(request.appliedRuleIds());
+        if (isPriceOverridden) {
+            order.setPriceOverrideBy(userId);
+        }
 
         for (OrderItem item : orderItems) {
             order.addItem(item);
@@ -706,7 +814,12 @@ class OrderServiceImpl implements PosPublicApi {
                     item.getComboId(),
                     modDtos,
                     item.getDailyMenuId(),
-                    selectionDtos
+                    selectionDtos,
+                    item.getOriginalUnitPrice(),
+                    item.getDiscountType(),
+                    item.getDiscountValue(),
+                    item.isPriceOverridden(),
+                    item.getAppliedRuleId()
                 );
             })
             .toList();
@@ -741,7 +854,14 @@ class OrderServiceImpl implements PosPublicApi {
             order.getCancelledBy(),
             order.getCancellationAuthorizedBy(),
             order.getRefundMethod(),
-            order.getWastePolicyApplied()
+            order.getWastePolicyApplied(),
+            order.getSubtotalBeforeDiscounts(),
+            order.getItemDiscountsTotal(),
+            order.getOrderDiscountType(),
+            order.getOrderDiscountValue(),
+            order.getOrderDiscountAmount(),
+            order.getAppliedRuleIds(),
+            order.getPriceOverrideBy()
         );
     }
 

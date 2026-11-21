@@ -7,9 +7,12 @@ import { CatalogService } from '../../core/services/catalog.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { FinanceService } from '../../core/services/finance.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
+import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { ReportingService } from '../../core/reporting/reporting.service';
+import { FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
-import { CachedCategory, CachedProduct, CartItem, OrderDto, PromotionDto } from '../../core/models/pos.models';
+import { CachedCategory, CachedProduct, CartItem, OrderDto, PromotionDto, PricingRuleDto } from '../../core/models/pos.models';
 import { ComboDto, ShiftMenuDto } from '../../core/models/catalog.models';
 import { CashShiftDto } from '../../core/models/finance.models';
 
@@ -40,6 +43,25 @@ describe('PosComponent', () => {
     clearCart: ReturnType<typeof vi.fn>;
     checkout: ReturnType<typeof vi.fn>;
     syncPendingOrders: ReturnType<typeof vi.fn>;
+    pricingRules: ReturnType<typeof signal<PricingRuleDto[]>>;
+    applicablePricingRules: ReturnType<typeof signal<PricingRuleDto[]>>;
+    autoAppliedRules: ReturnType<typeof signal<{ ruleId: string; ruleName: string; discountAmount: number }[]>>;
+    pendingRulesToConfirm: ReturnType<typeof signal<{ ruleId: string; ruleName: string; discountAmount: number }[]>>;
+    catalogBaseCosts: ReturnType<typeof signal<Record<string, number>>>;
+    itemDiscountsTotal: ReturnType<typeof signal<number>>;
+    orderDiscountAmount: ReturnType<typeof signal<number>>;
+    orderDiscountType: ReturnType<typeof signal<string>>;
+    orderDiscountValue: ReturnType<typeof signal<number>>;
+    loadPricingRules: ReturnType<typeof vi.fn>;
+    loadCatalogBaseCosts: ReturnType<typeof vi.fn>;
+    applyConditionalRule: ReturnType<typeof vi.fn>;
+    dismissConditionalRule: ReturnType<typeof vi.fn>;
+    setItemDiscount: ReturnType<typeof vi.fn>;
+    overrideItemPrice: ReturnType<typeof vi.fn>;
+    setOrderDiscount: ReturnType<typeof vi.fn>;
+    togglePricingRule: ReturnType<typeof vi.fn>;
+    deletePricingRule: ReturnType<typeof vi.fn>;
+    createPricingRule: ReturnType<typeof vi.fn>;
   };
   let mockAuthService: {
     currentUser: ReturnType<typeof vi.fn>;
@@ -175,6 +197,25 @@ describe('PosComponent', () => {
       clearCart: vi.fn(),
       checkout: vi.fn(),
       syncPendingOrders: vi.fn(),
+      pricingRules: signal<PricingRuleDto[]>([]),
+      applicablePricingRules: signal<PricingRuleDto[]>([]),
+      autoAppliedRules: signal([]),
+      pendingRulesToConfirm: signal([]),
+      catalogBaseCosts: signal<Record<string, number>>({}),
+      itemDiscountsTotal: signal(0),
+      orderDiscountAmount: signal(0),
+      orderDiscountType: signal('NONE'),
+      orderDiscountValue: signal(0),
+      loadPricingRules: vi.fn().mockResolvedValue([]),
+      loadCatalogBaseCosts: vi.fn().mockResolvedValue({}),
+      applyConditionalRule: vi.fn(),
+      dismissConditionalRule: vi.fn(),
+      setItemDiscount: vi.fn(),
+      overrideItemPrice: vi.fn(),
+      setOrderDiscount: vi.fn(),
+      togglePricingRule: vi.fn().mockReturnValue(of({ id: 'rule-1', name: 'Rule 1', isActive: true })),
+      deletePricingRule: vi.fn().mockReturnValue(of(undefined)),
+      createPricingRule: vi.fn().mockReturnValue(of({ id: 'rule-1', name: 'Rule 1' })),
     };
 
     mockFinanceService = {
@@ -211,6 +252,15 @@ describe('PosComponent', () => {
       activeBranchId: signal<string | null>('branch-100'),
     };
 
+    const mockReportingService = {
+      getTemplates: vi.fn().mockReturnValue(of([FALLBACK_POS_RECEIPT_TEMPLATE])),
+      resolveTemplate: vi.fn().mockReturnValue(of(FALLBACK_POS_RECEIPT_TEMPLATE)),
+    };
+
+    const mockPlatformBrandingService = {
+      brandName: signal('Tecton'),
+    };
+
     await TestBed.configureTestingModule({
       imports: [PosComponent],
       providers: [
@@ -220,6 +270,8 @@ describe('PosComponent', () => {
         { provide: CatalogService, useValue: mockCatalogService },
         { provide: BranchContextService, useValue: mockBranchContextService },
         { provide: FinanceService, useValue: mockFinanceService },
+        { provide: ReportingService, useValue: mockReportingService },
+        { provide: PlatformBrandingService, useValue: mockPlatformBrandingService },
       ],
     }).compileComponents();
 
@@ -998,6 +1050,8 @@ describe('PosComponent', () => {
     });
 
     it('debe ocultar el botón de menú contextual [•••] cuando no existen opciones disponibles (TASK-702 / PB-081)', () => {
+      mockAuthService.hasPrivilege.mockReturnValue(false);
+      mockFinanceService.hasOpenShift.set(false);
       mockFinanceService.hasOpenShift.set(true);
       component.shiftMenu.set(null);
       mockPosService.pendingCount.set(0);
@@ -1022,6 +1076,7 @@ describe('PosComponent', () => {
     });
 
     it('debe mostrar el botón de menú contextual [•••] cuando exista al menos una opción real (TASK-702 / PB-081)', () => {
+      mockAuthService.hasPrivilege.mockReturnValue(true);
       mockPosService.pendingCount.set(1);
       fixture.detectChanges();
 
@@ -1918,6 +1973,128 @@ describe('PosComponent', () => {
       const p1 = component.effectiveProducts().find((p) => p.id === 'p-1');
       expect(p1?.salePrice).toBe(28.5);
       expect(p1?.quota).toBe(7);
+    });
+  });
+
+  describe('TASK-714 & TASK-715: Reglas de Precios Condicionales y Descuentos Granulares', () => {
+    it('debe mostrar chip/aviso sutil si hay reglas auto-aplicadas', () => {
+      mockPosService.autoAppliedRules.set([
+        { ruleId: 'rule-auto-1', ruleName: 'Promo Viernes 10%', discountAmount: 15 },
+      ]);
+      fixture.detectChanges();
+
+      const banner = fixture.nativeElement.querySelector('[data-testid="auto-applied-rules-banner"]');
+      expect(banner).toBeTruthy();
+      expect(banner.textContent).toContain('Promo Viernes 10%');
+    });
+
+    it('debe mostrar banner con botón Aplicar y Omitir para regla pendiente no automática', () => {
+      const pendingRule = { ruleId: 'rule-pend-1', ruleName: 'Combo Hamburguesa + Bebida', discountAmount: 5 };
+      mockPosService.pendingRulesToConfirm.set([pendingRule]);
+      fixture.detectChanges();
+
+      const banner = fixture.nativeElement.querySelector('[data-testid="pending-rule-banner"]');
+      expect(banner).toBeTruthy();
+      expect(banner.textContent).toContain('Combo Hamburguesa + Bebida');
+
+      const applyBtn = fixture.nativeElement.querySelector('[data-testid="apply-rule-btn"]');
+      expect(applyBtn).toBeTruthy();
+      applyBtn.click();
+      expect(mockPosService.applyConditionalRule).toHaveBeenCalledWith(pendingRule);
+
+      const dismissBtn = fixture.nativeElement.querySelector('[data-testid="dismiss-rule-btn"]');
+      expect(dismissBtn).toBeTruthy();
+      dismissBtn.click();
+      expect(mockPosService.dismissConditionalRule).toHaveBeenCalledWith('rule-pend-1');
+    });
+
+    it('debe mostrar advertencia si el precio ingresado está por debajo del costo base', () => {
+      mockPosService.catalogBaseCosts.set({ 'p-1': 25.0 });
+      mockPosService.cartItems.set([
+        {
+          dishId: 'p-1',
+          code: 'HAMB-01',
+          name: 'Hamburguesa Doble',
+          unitPrice: 20.0,
+          quantity: 1,
+          subtotal: 20.0,
+          priceOverridden: true,
+          originalUnitPrice: 35.0,
+        },
+      ]);
+      fixture.detectChanges();
+
+      const warning = fixture.nativeElement.querySelector('[data-testid="below-cost-warning"]');
+      expect(warning).toBeTruthy();
+      expect(warning.textContent).toContain('Bajo costo');
+    });
+
+    it('debe abrir modal de descuento por ítem y llamar a setItemDiscount', () => {
+      mockPosService.cartItems.set([
+        {
+          dishId: 'p-1',
+          code: 'HAMB-01',
+          name: 'Hamburguesa Doble',
+          unitPrice: 35.0,
+          quantity: 1,
+          subtotal: 35.0,
+        },
+      ]);
+      fixture.detectChanges();
+
+      component.openItemDiscountModal(0);
+      expect(component.showItemDiscountModal()).toBe(true);
+
+      component.itemDiscountType.set('PERCENTAGE');
+      component.itemDiscountValue.set(10);
+      component.confirmItemDiscount();
+
+      expect(mockPosService.setItemDiscount).toHaveBeenCalledWith(0, 'PERCENTAGE', 10);
+      expect(component.showItemDiscountModal()).toBe(false);
+    });
+
+    it('debe abrir modal de precio libre y llamar a overrideItemPrice', () => {
+      mockPosService.cartItems.set([
+        {
+          dishId: 'p-1',
+          code: 'HAMB-01',
+          name: 'Hamburguesa Doble',
+          unitPrice: 35.0,
+          quantity: 1,
+          subtotal: 35.0,
+        },
+      ]);
+      fixture.detectChanges();
+
+      component.openItemPriceOverrideModal(0);
+      expect(component.showItemPriceOverrideModal()).toBe(true);
+
+      component.overridePriceInput.set(30.0);
+      component.confirmItemPriceOverride();
+
+      expect(mockPosService.overrideItemPrice).toHaveBeenCalledWith(0, 30.0);
+      expect(component.showItemPriceOverrideModal()).toBe(false);
+    });
+
+    it('debe abrir modal de descuento general y llamar a setOrderDiscount', () => {
+      component.openOrderDiscountModal();
+      expect(component.showOrderDiscountModal()).toBe(true);
+
+      component.orderDiscountTypeInput.set('FIXED');
+      component.orderDiscountValueInput.set(15);
+      component.confirmOrderDiscount();
+
+      expect(mockPosService.setOrderDiscount).toHaveBeenCalledWith('FIXED', 15);
+      expect(component.showOrderDiscountModal()).toBe(false);
+    });
+
+    it('debe abrir modal de gestión de reglas de precios', () => {
+      component.openPricingRulesModal();
+      expect(component.showPricingRulesModal()).toBe(true);
+      expect(mockPosService.loadPricingRules).toHaveBeenCalled();
+
+      component.closePricingRulesModal();
+      expect(component.showPricingRulesModal()).toBe(false);
     });
   });
 });

@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed, effect } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { PosService } from '../../core/services/pos.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CatalogService } from '../../core/services/catalog.service';
@@ -9,6 +10,10 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { FinanceService } from '../../core/services/finance.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
+import { ReportingService } from '../../core/reporting/reporting.service';
+import { ReportTemplate } from '../../core/reporting/reporting.models';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   CachedProduct,
@@ -18,6 +23,8 @@ import {
   OrderItemSelectionRequest,
   SelectedModifierRequest,
   OrderType,
+  PricingRuleDto,
+  CreatePricingRuleRequest,
 } from '../../core/models/pos.models';
 import {
   BranchServiceSessionDto,
@@ -49,6 +56,9 @@ export class PosComponent implements OnInit {
   readonly financeService = inject(FinanceService);
   readonly configurationService = inject(ConfigurationService);
   readonly notificationService = inject(NotificationService, { optional: true });
+  readonly reportPrintService = inject(ReportPrintService);
+  readonly reportingService = inject(ReportingService, { optional: true });
+  readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
@@ -56,6 +66,11 @@ export class PosComponent implements OnInit {
   getProductImageUrl(prod: { imageUrl?: string | null }): string | null {
     return resolveMediaUrl(prod.imageUrl);
   }
+
+  // Plantillas de Impresión de Comprobantes (PB-075 / TASK-716)
+  readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
+  readonly selectedReceiptTemplateId = signal<string>('');
+  readonly isPrintingReceipt = signal<boolean>(false);
 
   // Filtros y Búsqueda
   readonly searchQuery = signal<string>('');
@@ -178,6 +193,81 @@ export class PosComponent implements OnInit {
     { value: 'SUNDAY', label: 'Domingo' },
   ];
 
+  // Parámetro y Permisos de Descuentos Granulares y Precio Libre (TASK-714 / TASK-715)
+  readonly allowManualPriceOverrideParam = signal<boolean>(true);
+
+  canManualPriceOverride(): boolean {
+    if (!this.allowManualPriceOverrideParam()) return false;
+    const user = this.authService.currentUser();
+    if (!user) return false;
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') return true;
+    return this.authService.hasPrivilege('pos:price_override');
+  }
+
+  canApplyDiscounts(): boolean {
+    const user = this.authService.currentUser();
+    if (!user) return false;
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') return true;
+    return this.authService.hasPrivilege('pos:discount_apply');
+  }
+
+  canManagePricingRules(): boolean {
+    const user = this.authService.currentUser();
+    if (!user) return false;
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') return true;
+    return this.authService.hasPrivilege(['catalog:write', 'settings:write']);
+  }
+
+  // Estados para Modales de Descuento Granular y Precio Libre
+  readonly showItemDiscountModal = signal<boolean>(false);
+  readonly selectedItemIndexForDiscount = signal<number | null>(null);
+  readonly itemDiscountType = signal<'NONE' | 'FIXED' | 'PERCENTAGE'>('PERCENTAGE');
+  readonly itemDiscountValue = signal<number>(0);
+
+  readonly showItemPriceOverrideModal = signal<boolean>(false);
+  readonly selectedItemIndexForOverride = signal<number | null>(null);
+  readonly overridePriceInput = signal<number>(0);
+
+  readonly showOrderDiscountModal = signal<boolean>(false);
+  readonly orderDiscountTypeInput = signal<'NONE' | 'FIXED' | 'PERCENTAGE'>('PERCENTAGE');
+  readonly orderDiscountValueInput = signal<number>(0);
+
+  // Estados para Drawer / Modal de Gestión de Reglas de Precios (TASK-714)
+  readonly showPricingRulesModal = signal<boolean>(false);
+  readonly showCreateRuleForm = signal<boolean>(false);
+  readonly isSavingRule = signal<boolean>(false);
+  readonly newRuleName = signal<string>('');
+  readonly newRuleDescription = signal<string>('');
+  readonly newRuleType = signal<'PRODUCT_COMBINATION' | 'QUANTITY_THRESHOLD' | 'ORDER_SUBTOTAL_THRESHOLD'>('ORDER_SUBTOTAL_THRESHOLD');
+  readonly newRuleDiscountType = signal<'FIXED' | 'PERCENTAGE' | 'SPECIAL_PRICE'>('PERCENTAGE');
+  readonly newRuleDiscountValue = signal<number>(10);
+  readonly newRuleTargetScope = signal<'ORDER' | 'MATCHED_ITEMS'>('ORDER');
+  readonly newRuleAutoApply = signal<boolean>(false);
+  readonly newRuleMinSubtotal = signal<number>(100);
+  readonly newRuleMinQuantity = signal<number>(2);
+  readonly newRuleSelectedDishIds = signal<string[]>([]);
+  readonly newRuleStartDate = signal<string>('');
+  readonly newRuleEndDate = signal<string>('');
+  readonly newRuleStartTime = signal<string>('');
+  readonly newRuleEndTime = signal<string>('');
+
+  // Computeds defensivos para Reglas de Precios y Descuentos en UI (TASK-714 / TASK-715)
+  readonly autoAppliedRules = computed(() =>
+    typeof this.posService.autoAppliedRules === 'function' ? this.posService.autoAppliedRules() : []
+  );
+  readonly pendingRulesToConfirm = computed(() =>
+    typeof this.posService.pendingRulesToConfirm === 'function' ? this.posService.pendingRulesToConfirm() : []
+  );
+  readonly itemDiscountsTotal = computed(() =>
+    typeof this.posService.itemDiscountsTotal === 'function' ? this.posService.itemDiscountsTotal() : 0
+  );
+  readonly orderDiscountAmount = computed(() =>
+    typeof this.posService.orderDiscountAmount === 'function' ? this.posService.orderDiscountAmount() : 0
+  );
+  readonly pricingRulesList = computed(() =>
+    typeof this.posService.pricingRules === 'function' ? this.posService.pricingRules() : []
+  );
+
   // Permiso para abrir turno de caja (ADMIN, SUPERADMIN o con permisos explícitos)
   readonly canOpenShift = computed(() => {
     const user = this.authService.currentUser();
@@ -191,7 +281,8 @@ export class PosComponent implements OnInit {
     () =>
       (!this.financeService.hasOpenShift() && this.canOpenShift()) ||
       !!this.shiftMenu() ||
-      this.posService.pendingCount() > 0
+      this.posService.pendingCount() > 0 ||
+      this.canManagePricingRules()
   );
 
   // Nombre del cajero en sesión activa para visualización en ticket
@@ -427,6 +518,7 @@ export class PosComponent implements OnInit {
     this.financeService.loadCurrentShift(branchId || undefined).subscribe();
     this.initCatalogViewMode();
     this.loadCatalog();
+    this.loadReceiptTemplates();
 
     const shouldOpenShift = this.route?.snapshot?.queryParamMap?.get('openShift') === '1';
     const returnMenuId = this.route?.snapshot?.queryParamMap?.get('menuId') || undefined;
@@ -521,6 +613,15 @@ export class PosComponent implements OnInit {
 
           if (this.selectedOrderType() === 'DELIVERY' && !this.hasManuallyEditedDeliveryFee) {
             this.deliveryFee.set(feeEnabled ? resolvedDefaultFee : 0);
+          }
+
+          const allowOverrideParam = findParam('pos.allow_manual_price_override');
+          const allowOverride = allowOverrideParam
+            ? (allowOverrideParam.effectiveValue ?? allowOverrideParam.defaultValue ?? 'true').toLowerCase() === 'true'
+            : true;
+          this.allowManualPriceOverrideParam.set(allowOverride);
+          if ((this.canManualPriceOverride() || this.canManagePricingRules()) && typeof this.posService.loadCatalogBaseCosts === 'function') {
+            void this.posService.loadCatalogBaseCosts(effectiveBranchId || undefined).catch(() => undefined);
           }
         },
         error: () => {
@@ -854,6 +955,17 @@ export class PosComponent implements OnInit {
     this.posService.loadActivePromotions(branchId || undefined).catch(() => {
       // Ignorar si falla la carga offline de promociones
     });
+
+    if (typeof this.posService.loadPricingRules === 'function') {
+      this.posService.loadPricingRules(branchId || undefined).catch(() => {
+        // Ignorar si falla carga offline
+      });
+    }
+    if ((this.canManualPriceOverride() || this.canManagePricingRules()) && typeof this.posService.loadCatalogBaseCosts === 'function') {
+      this.posService.loadCatalogBaseCosts(branchId || undefined).catch(() => {
+        // Ignorar si no tiene permisos o falla
+      });
+    }
   }
 
   getSlotKey(item: ComboItemDto): string {
@@ -1795,9 +1907,90 @@ export class PosComponent implements OnInit {
     this.lastOrder.set(null);
   }
 
-  printTicket(): void {
-    if (typeof window !== 'undefined') {
-      window.print();
+  loadReceiptTemplates(): void {
+    if (!this.reportingService) return;
+    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
+    this.reportingService.getTemplates('POS', 'SALES_RECEIPT').subscribe({
+      next: (templates) => {
+        const activeTemplates = (templates || []).filter((t) => t.isActive);
+        this.availableReceiptTemplates.set(activeTemplates);
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (defaultTpl) => {
+            if (defaultTpl) {
+              this.selectedReceiptTemplateId.set(defaultTpl.id);
+            } else if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+          error: () => {
+            if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+        });
+      },
+      error: () => {
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (tpl) => {
+            if (tpl) {
+              this.availableReceiptTemplates.set([tpl]);
+              this.selectedReceiptTemplateId.set(tpl.id);
+            }
+          },
+        });
+      },
+    });
+  }
+
+  async printTicket(): Promise<void> {
+    const order = this.lastOrder();
+    if (!order) {
+      this.showNotification('warning', 'No hay comprobante disponible para imprimir.');
+      return;
+    }
+
+    try {
+      this.isPrintingReceipt.set(true);
+
+      let template: ReportTemplate | undefined;
+      const selectedId = this.selectedReceiptTemplateId();
+      if (selectedId) {
+        template = this.availableReceiptTemplates().find((t) => t.id === selectedId);
+      }
+
+      if (!template && this.reportingService) {
+        const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined;
+        try {
+          template = await firstValueFrom(
+            this.reportingService.resolveTemplate('POS', 'SALES_RECEIPT', branchId)
+          );
+        } catch {
+          template = FALLBACK_POS_RECEIPT_TEMPLATE;
+        }
+      }
+
+      if (!template) {
+        template = FALLBACK_POS_RECEIPT_TEMPLATE;
+      }
+
+      const brandName = this.platformBrandingService?.brandName() || 'Tecton';
+      const companyName = this.authService.currentUser()?.tenantSlug || undefined;
+      const branchName = this.branchContextService.activeBranch()?.name;
+      const cashierName = this.authService.currentUser()?.fullName || this.authService.currentUser()?.username || order.cashierName;
+
+      const printData = this.reportPrintService.buildSalesReceiptData(order, {
+        brandName,
+        companyName,
+        branchName,
+        cashierName,
+      });
+
+      await this.reportPrintService.printReceipt(template, printData);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al imprimir comprobante.';
+      this.showNotification('error', msg);
+    } finally {
+      this.isPrintingReceipt.set(false);
     }
   }
 
@@ -1825,6 +2018,211 @@ export class PosComponent implements OnInit {
     } catch {
       this.showNotification('error', 'No se pudo limpiar la cola local');
     }
+  }
+
+  // =========================================================================
+  // GESTIÓN DE DESCUENTOS GRANULARES Y PRECIO LIBRE (TASK-714 / TASK-715)
+  // =========================================================================
+
+  getItemBaseCost(dishId: string): number | null {
+    if (typeof this.posService.catalogBaseCosts !== 'function') return null;
+    const costs = this.posService.catalogBaseCosts();
+    return costs ? (costs[dishId] ?? null) : null;
+  }
+
+  isOverrideBelowCost(dishId: string, price: number): boolean {
+    const baseCost = this.getItemBaseCost(dishId);
+    return baseCost !== null && price < baseCost;
+  }
+
+  openItemDiscountModal(index: number): void {
+    const item = this.posService.cartItems()[index];
+    if (!item) return;
+    this.selectedItemIndexForDiscount.set(index);
+    this.itemDiscountType.set(item.discountType === 'FIXED' ? 'FIXED' : 'PERCENTAGE');
+    this.itemDiscountValue.set(item.discountValue || 0);
+    this.showItemDiscountModal.set(true);
+  }
+
+  confirmItemDiscount(): void {
+    const idx = this.selectedItemIndexForDiscount();
+    if (idx !== null && idx >= 0) {
+      const type = this.itemDiscountType();
+      const val = Math.max(0, this.itemDiscountValue());
+      this.posService.setItemDiscount(idx, type, val);
+    }
+    this.closeItemDiscountModal();
+  }
+
+  removeItemDiscount(index?: number): void {
+    const idx = index !== undefined ? index : this.selectedItemIndexForDiscount();
+    if (idx !== null && idx >= 0) {
+      this.posService.setItemDiscount(idx, 'NONE', 0);
+    }
+    this.closeItemDiscountModal();
+  }
+
+  closeItemDiscountModal(): void {
+    this.showItemDiscountModal.set(false);
+    this.selectedItemIndexForDiscount.set(null);
+  }
+
+  openItemPriceOverrideModal(index: number): void {
+    const item = this.posService.cartItems()[index];
+    if (!item) return;
+    this.selectedItemIndexForOverride.set(index);
+    this.overridePriceInput.set(item.unitPrice);
+    this.showItemPriceOverrideModal.set(true);
+  }
+
+  confirmItemPriceOverride(): void {
+    const idx = this.selectedItemIndexForOverride();
+    if (idx !== null && idx >= 0) {
+      const price = Math.max(0, this.overridePriceInput());
+      this.posService.overrideItemPrice(idx, price);
+    }
+    this.closeItemPriceOverrideModal();
+  }
+
+  resetItemPriceOverride(index?: number): void {
+    const idx = index !== undefined ? index : this.selectedItemIndexForOverride();
+    if (idx !== null && idx >= 0) {
+      this.posService.overrideItemPrice(idx, null);
+    }
+    this.closeItemPriceOverrideModal();
+  }
+
+  closeItemPriceOverrideModal(): void {
+    this.showItemPriceOverrideModal.set(false);
+    this.selectedItemIndexForOverride.set(null);
+  }
+
+  openOrderDiscountModal(): void {
+    const currentType = this.posService.orderDiscountType();
+    this.orderDiscountTypeInput.set(currentType === 'FIXED' ? 'FIXED' : 'PERCENTAGE');
+    this.orderDiscountValueInput.set(this.posService.orderDiscountValue() || 0);
+    this.showOrderDiscountModal.set(true);
+  }
+
+  confirmOrderDiscount(): void {
+    const type = this.orderDiscountTypeInput();
+    const val = Math.max(0, this.orderDiscountValueInput());
+    this.posService.setOrderDiscount(type, val);
+    this.closeOrderDiscountModal();
+  }
+
+  removeOrderDiscount(): void {
+    this.posService.setOrderDiscount('NONE', 0);
+    this.closeOrderDiscountModal();
+  }
+
+  closeOrderDiscountModal(): void {
+    this.showOrderDiscountModal.set(false);
+  }
+
+  openPricingRulesModal(): void {
+    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
+    void this.posService.loadPricingRules(branchId || undefined);
+    this.showCreateRuleForm.set(false);
+    this.showPricingRulesModal.set(true);
+  }
+
+  closePricingRulesModal(): void {
+    this.showPricingRulesModal.set(false);
+    this.showCreateRuleForm.set(false);
+  }
+
+  togglePricingRule(rule: PricingRuleDto): void {
+    this.posService.togglePricingRule(rule.id).subscribe({
+      next: (updated) => {
+        const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
+        void this.posService.loadPricingRules(branchId || undefined);
+        this.showNotification('success', `Regla "${updated.name}" ${updated.isActive ? 'activada' : 'desactivada'}`);
+      },
+      error: () => {
+        this.showNotification('error', 'Error al alternar estado de la regla');
+      },
+    });
+  }
+
+  deletePricingRule(ruleId: string): void {
+    if (!confirm('¿Estás seguro de eliminar esta regla de precios?')) return;
+    this.posService.deletePricingRule(ruleId).subscribe({
+      next: () => {
+        const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
+        void this.posService.loadPricingRules(branchId || undefined);
+        this.showNotification('success', 'Regla de precios eliminada');
+      },
+      error: () => {
+        this.showNotification('error', 'Error al eliminar la regla');
+      },
+    });
+  }
+
+  savePricingRuleSubmit(): void {
+    const name = this.newRuleName().trim();
+    if (!name) {
+      this.showNotification('warning', 'El nombre de la regla es obligatorio');
+      return;
+    }
+    const val = this.newRuleDiscountValue();
+    if (val <= 0) {
+      this.showNotification('warning', 'El valor del descuento debe ser mayor a 0');
+      return;
+    }
+
+    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || null;
+    const ruleType = this.newRuleType();
+    const conditions: Record<string, unknown> = {};
+
+    if (ruleType === 'ORDER_SUBTOTAL_THRESHOLD') {
+      conditions['minSubtotal'] = this.newRuleMinSubtotal();
+    } else if (ruleType === 'QUANTITY_THRESHOLD') {
+      conditions['minQuantity'] = this.newRuleMinQuantity();
+      if (this.newRuleSelectedDishIds().length > 0) {
+        conditions['productIds'] = this.newRuleSelectedDishIds();
+      }
+    } else if (ruleType === 'PRODUCT_COMBINATION') {
+      if (this.newRuleSelectedDishIds().length === 0) {
+        this.showNotification('warning', 'Selecciona al menos un producto para la combinación');
+        return;
+      }
+      conditions['productIds'] = this.newRuleSelectedDishIds();
+    }
+
+    const request: CreatePricingRuleRequest = {
+      branchId,
+      name,
+      description: this.newRuleDescription().trim() || null,
+      ruleType,
+      conditionsJson: JSON.stringify(conditions),
+      discountType: this.newRuleDiscountType(),
+      discountValue: val,
+      targetScope: this.newRuleTargetScope(),
+      autoApply: this.newRuleAutoApply(),
+      startDate: this.newRuleStartDate() || null,
+      endDate: this.newRuleEndDate() || null,
+      startTime: this.newRuleStartTime() ? `${this.newRuleStartTime()}:00` : null,
+      endTime: this.newRuleEndTime() ? `${this.newRuleEndTime()}:00` : null,
+      isActive: true,
+    };
+
+    this.isSavingRule.set(true);
+    this.posService.createPricingRule(request).subscribe({
+      next: (created) => {
+        this.isSavingRule.set(false);
+        this.showCreateRuleForm.set(false);
+        this.newRuleName.set('');
+        this.newRuleDescription.set('');
+        this.newRuleSelectedDishIds.set([]);
+        void this.posService.loadPricingRules(branchId || undefined);
+        this.showNotification('success', `Regla "${created.name}" creada exitosamente`);
+      },
+      error: (err) => {
+        this.isSavingRule.set(false);
+        this.showNotification('error', err.error?.detail || err.error?.message || 'Error al guardar la regla');
+      },
+    });
   }
 
   private showNotification(

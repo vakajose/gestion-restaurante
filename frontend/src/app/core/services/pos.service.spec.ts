@@ -882,4 +882,110 @@ describe('PosService', () => {
       expect(service.activeShiftMenu()?.items[0].currentQuota).toBe(0);
     });
   });
+
+  describe('TASK-714 & TASK-715: Motor de Precios Condicionales y Descuentos Granulares en POS Service', () => {
+    it('debe clasificar regla autoApply=true en autoAppliedRules y descontar de totalAmount', () => {
+      service.clearCart();
+      service.pricingRules.set([
+        {
+          id: 'rule-subtotal-auto',
+          name: '10% por consumo mayor a Bs 50',
+          ruleType: 'ORDER_SUBTOTAL_THRESHOLD',
+          conditionsJson: JSON.stringify({ minSubtotal: 50 }),
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+          targetScope: 'ORDER',
+          autoApply: true,
+          isActive: true,
+        },
+      ]);
+
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70 Bs (cumple >= 50)
+
+      expect(service.autoAppliedRules().length).toBe(1);
+      expect(service.autoAppliedRules()[0].ruleName).toBe('10% por consumo mayor a Bs 50');
+      expect(service.orderDiscountAmount()).toBe(7); // 10% de 70
+      expect(service.totalAmount()).toBe(63); // 70 - 7
+    });
+
+    it('debe clasificar regla autoApply=false en pendingRulesToConfirm y aplicarla tras confirmación', () => {
+      service.clearCart();
+      const ruleManual = {
+        id: 'rule-subtotal-manual',
+        name: 'Descuento 5 Bs en pedidos de más de 30 Bs',
+        ruleType: 'ORDER_SUBTOTAL_THRESHOLD',
+        conditionsJson: JSON.stringify({ minSubtotal: 30 }),
+        discountType: 'FIXED',
+        discountValue: 5,
+        targetScope: 'ORDER',
+        autoApply: false,
+        isActive: true,
+      };
+      service.pricingRules.set([ruleManual]);
+
+      service.addToCart(mockDishes[0], 1); // 1 x 35 = 35 Bs (cumple >= 30)
+
+      expect(service.pendingRulesToConfirm().length).toBe(1);
+      expect(service.pendingRulesToConfirm()[0].ruleId).toBe('rule-subtotal-manual');
+      expect(service.orderDiscountAmount()).toBe(0); // Todavía no se aplica
+
+      // El cajero confirma
+      service.applyConditionalRule(service.pendingRulesToConfirm()[0]);
+
+      expect(service.pendingRulesToConfirm().length).toBe(0);
+      expect(service.orderDiscountAmount()).toBe(5);
+      expect(service.totalAmount()).toBe(30); // 35 - 5
+
+      // Si omite
+      service.dismissConditionalRule('rule-subtotal-manual');
+      expect(service.pendingRulesToConfirm().length).toBe(0);
+      expect(service.orderDiscountAmount()).toBe(0);
+    });
+
+    it('debe aplicar descuento granular por ítem (PERCENTAGE y FIXED)', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70
+
+      // Descuento porcentual 10% en el ítem 0
+      service.setItemDiscount(0, 'PERCENTAGE', 10);
+      expect(service.itemDiscountsTotal()).toBe(7);
+      expect(service.subtotalAfterItemDiscounts()).toBe(63);
+
+      // Descuento fijo 15 Bs en el ítem 0
+      service.setItemDiscount(0, 'FIXED', 15);
+      expect(service.itemDiscountsTotal()).toBe(15);
+      expect(service.subtotalAfterItemDiscounts()).toBe(55);
+    });
+
+    it('debe permitir sobreescritura libre de precio unitario y detectarlo con hasAnyPriceOverridden', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 1); // Precio original 35
+      expect(service.hasAnyPriceOverridden()).toBe(false);
+
+      service.overrideItemPrice(0, 28);
+      expect(service.cartItems()[0].unitPrice).toBe(28);
+      expect(service.cartItems()[0].priceOverridden).toBe(true);
+      expect(service.hasAnyPriceOverridden()).toBe(true);
+      expect(service.totalAmount()).toBe(28);
+
+      // Restaurar precio original
+      service.overrideItemPrice(0, null);
+      expect(service.cartItems()[0].unitPrice).toBe(35);
+      expect(service.cartItems()[0].priceOverridden).toBe(false);
+      expect(service.hasAnyPriceOverridden()).toBe(false);
+    });
+
+    it('debe aplicar descuento a la orden y cuadrar el total al centavo', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 70 Bs
+
+      service.setOrderDiscount('PERCENTAGE', 10); // 10% de 70 = 7
+      expect(service.orderDiscountAmount()).toBe(7);
+      expect(service.totalAmount()).toBe(63);
+
+      service.setOrderDiscount('FIXED', 20); // 20 Bs
+      expect(service.orderDiscountAmount()).toBe(20);
+      expect(service.totalAmount()).toBe(50);
+    });
+  });
 });

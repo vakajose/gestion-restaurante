@@ -44,4 +44,6 @@ public interface CatalogPublicApi {
     long countDishesByTenant(UUID tenantId, boolean activeOnly);
 
     long countIngredientsByTenant(UUID tenantId);
+
+    java.util.Map<UUID, BigDecimal> getCatalogBaseCosts(UUID tenantId, UUID branchId);
 }

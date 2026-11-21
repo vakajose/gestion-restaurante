@@ -204,6 +204,19 @@
                 <app-icon name="settings" size="md"></app-icon>
                 <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Parámetros del Sistema</span>
               </a>
+              <a
+                routerLink="/settings/reporting"
+                routerLinkActive="activemenu"
+                (click)="closeSidebar()"
+                class="sidebar-link"
+                [class.lg:justify-center]="isMiniRailActive()"
+                [class.lg:px-0]="isMiniRailActive()"
+                title="Reportería y Comprobantes"
+                data-testid="nav-reporting"
+              >
+                <app-icon name="receipt-list" size="md"></app-icon>
+                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Reportería y Comprobantes</span>
+              </a>
             }
           </div>
         }

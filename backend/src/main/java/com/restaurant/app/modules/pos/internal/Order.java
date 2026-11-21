@@ -93,6 +93,27 @@ class Order {
     @Column(name = "waste_policy_applied", length = 30)
     private String wastePolicyApplied;
 
+    @Column(name = "subtotal_before_discounts", precision = 12, scale = 2)
+    private BigDecimal subtotalBeforeDiscounts;
+
+    @Column(name = "item_discounts_total", nullable = false, precision = 12, scale = 2)
+    private BigDecimal itemDiscountsTotal = BigDecimal.ZERO;
+
+    @Column(name = "order_discount_type", nullable = false, length = 20)
+    private String orderDiscountType = "NONE";
+
+    @Column(name = "order_discount_value", nullable = false, precision = 12, scale = 2)
+    private BigDecimal orderDiscountValue = BigDecimal.ZERO;
+
+    @Column(name = "order_discount_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal orderDiscountAmount = BigDecimal.ZERO;
+
+    @Column(name = "applied_rule_ids", columnDefinition = "TEXT")
+    private String appliedRuleIds;
+
+    @Column(name = "price_override_by")
+    private UUID priceOverrideBy;
+
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
@@ -403,5 +424,61 @@ class Order {
 
     public void setWastePolicyApplied(String wastePolicyApplied) {
         this.wastePolicyApplied = wastePolicyApplied;
+    }
+
+    public BigDecimal getSubtotalBeforeDiscounts() {
+        return subtotalBeforeDiscounts;
+    }
+
+    public void setSubtotalBeforeDiscounts(BigDecimal subtotalBeforeDiscounts) {
+        this.subtotalBeforeDiscounts = subtotalBeforeDiscounts;
+    }
+
+    public BigDecimal getItemDiscountsTotal() {
+        return itemDiscountsTotal != null ? itemDiscountsTotal : BigDecimal.ZERO;
+    }
+
+    public void setItemDiscountsTotal(BigDecimal itemDiscountsTotal) {
+        this.itemDiscountsTotal = itemDiscountsTotal;
+    }
+
+    public String getOrderDiscountType() {
+        return orderDiscountType != null ? orderDiscountType : "NONE";
+    }
+
+    public void setOrderDiscountType(String orderDiscountType) {
+        this.orderDiscountType = orderDiscountType;
+    }
+
+    public BigDecimal getOrderDiscountValue() {
+        return orderDiscountValue != null ? orderDiscountValue : BigDecimal.ZERO;
+    }
+
+    public void setOrderDiscountValue(BigDecimal orderDiscountValue) {
+        this.orderDiscountValue = orderDiscountValue;
+    }
+
+    public BigDecimal getOrderDiscountAmount() {
+        return orderDiscountAmount != null ? orderDiscountAmount : BigDecimal.ZERO;
+    }
+
+    public void setOrderDiscountAmount(BigDecimal orderDiscountAmount) {
+        this.orderDiscountAmount = orderDiscountAmount;
+    }
+
+    public String getAppliedRuleIds() {
+        return appliedRuleIds;
+    }
+
+    public void setAppliedRuleIds(String appliedRuleIds) {
+        this.appliedRuleIds = appliedRuleIds;
+    }
+
+    public UUID getPriceOverrideBy() {
+        return priceOverrideBy;
+    }
+
+    public void setPriceOverrideBy(UUID priceOverrideBy) {
+        this.priceOverrideBy = priceOverrideBy;
     }
 }

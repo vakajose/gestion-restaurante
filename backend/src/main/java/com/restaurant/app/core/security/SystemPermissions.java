@@ -38,6 +38,7 @@ public final class SystemPermissions {
     public static final String POS_DISCOUNT_APPLY = "pos:discount_apply";
     public static final String POS_VOID_ITEM = "pos:void_item";
     public static final String POS_KDS = "pos:kds";
+    public static final String POS_PRICE_OVERRIDE = "pos:price_override";
 
     // 5. Inventario y Kardex
     public static final String INVENTORY_READ = "inventory:read";
@@ -59,7 +60,7 @@ public final class SystemPermissions {
         SETTINGS_READ, SETTINGS_WRITE,
         USERS_READ, USERS_WRITE, ROLES_MANAGE,
         CATALOG_READ, CATALOG_WRITE,
-        POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS,
+        POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
         INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST,
         FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, FINANCE_REPORTS, REPORTS_VIEW
     )));
@@ -71,6 +72,7 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(POS_DISCOUNT_APPLY, "Aplicar Descuentos y Cortesías", "Autoriza aplicar descuentos manuales o promociones sobre comandas", "POS"),
         new PermissionCatalogItemDto(POS_VOID_ITEM, "Anular Ítems o Tickets", "Permite anular líneas de comanda ya enviadas a cocina", "POS"),
         new PermissionCatalogItemDto(POS_KDS, "Monitor de Cocina (KDS)", "Permite ver y despachar comandas en el monitor de cocina/barra", "POS"),
+        new PermissionCatalogItemDto(POS_PRICE_OVERRIDE, "Sobrescribir Precios Manualmente (Precio Libre)", "Permite modificar el precio unitario final de ítems y comanda en POS", "POS"),
 
         // INVENTORY
         new PermissionCatalogItemDto(INVENTORY_READ, "Consultar Existencias y Kardex", "Permite visualizar el inventario actual y el historial del Kardex", "INVENTORY"),
@@ -117,7 +119,7 @@ public final class SystemPermissions {
                 BRANCHES_READ, USERS_READ, USERS_WRITE,
                 SETTINGS_READ,
                 CATALOG_READ,
-                POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS,
+                POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
                 INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST,
                 FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, REPORTS_VIEW
             );

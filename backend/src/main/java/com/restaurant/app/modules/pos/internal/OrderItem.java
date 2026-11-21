@@ -55,6 +55,21 @@ class OrderItem {
     @Column(name = "discount_amount", precision = 12, scale = 2)
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
+    @Column(name = "original_unit_price", precision = 12, scale = 2)
+    private BigDecimal originalUnitPrice;
+
+    @Column(name = "discount_type", nullable = false, length = 20)
+    private String discountType = "NONE";
+
+    @Column(name = "discount_value", nullable = false, precision = 12, scale = 2)
+    private BigDecimal discountValue = BigDecimal.ZERO;
+
+    @Column(name = "price_overridden", nullable = false)
+    private boolean priceOverridden = false;
+
+    @Column(name = "applied_rule_id")
+    private UUID appliedRuleId;
+
     @jakarta.persistence.OneToMany(mappedBy = "orderItem", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true, fetch = jakarta.persistence.FetchType.LAZY)
     private java.util.Set<OrderItemModifier> modifiers = new java.util.LinkedHashSet<>();
 
@@ -167,6 +182,46 @@ class OrderItem {
 
     public void setDiscountAmount(BigDecimal discountAmount) {
         this.discountAmount = discountAmount;
+    }
+
+    public BigDecimal getOriginalUnitPrice() {
+        return originalUnitPrice != null ? originalUnitPrice : unitPrice;
+    }
+
+    public void setOriginalUnitPrice(BigDecimal originalUnitPrice) {
+        this.originalUnitPrice = originalUnitPrice;
+    }
+
+    public String getDiscountType() {
+        return discountType != null ? discountType : "NONE";
+    }
+
+    public void setDiscountType(String discountType) {
+        this.discountType = discountType;
+    }
+
+    public BigDecimal getDiscountValue() {
+        return discountValue != null ? discountValue : BigDecimal.ZERO;
+    }
+
+    public void setDiscountValue(BigDecimal discountValue) {
+        this.discountValue = discountValue;
+    }
+
+    public boolean isPriceOverridden() {
+        return priceOverridden;
+    }
+
+    public void setPriceOverridden(boolean priceOverridden) {
+        this.priceOverridden = priceOverridden;
+    }
+
+    public UUID getAppliedRuleId() {
+        return appliedRuleId;
+    }
+
+    public void setAppliedRuleId(UUID appliedRuleId) {
+        this.appliedRuleId = appliedRuleId;
     }
 
     public void addModifier(OrderItemModifier mod) {

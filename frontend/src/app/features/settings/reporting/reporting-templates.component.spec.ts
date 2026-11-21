@@ -1,0 +1,158 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { ReportingTemplatesComponent } from './reporting-templates.component';
+import { ReportingService } from '../../../core/reporting/reporting.service';
+import { ReportPrintService } from '../../../core/reporting/report-print.service';
+import { ReportTemplate, ReportTemplateAssignment } from '../../../core/reporting/reporting.models';
+import { AuthService } from '../../../core/services/auth.service';
+import { BranchContextService } from '../../../core/services/branch-context.service';
+
+describe('ReportingTemplatesComponent', () => {
+  let component: ReportingTemplatesComponent;
+  let fixture: ComponentFixture<ReportingTemplatesComponent>;
+  let mockReportingService: {
+    getTemplates: ReturnType<typeof vi.fn>;
+    getAssignments: ReturnType<typeof vi.fn>;
+    setAssignment: ReturnType<typeof vi.fn>;
+    createTemplate: ReturnType<typeof vi.fn>;
+    updateTemplate: ReturnType<typeof vi.fn>;
+    deleteTemplate: ReturnType<typeof vi.fn>;
+    templates: () => ReportTemplate[];
+    assignments: () => ReportTemplateAssignment[];
+    isLoading: () => boolean;
+    errorMessage: () => string | null;
+  };
+  let mockReportPrintService: {
+    interpolateTemplate: ReturnType<typeof vi.fn>;
+    getExactPageCss: ReturnType<typeof vi.fn>;
+    printReceipt: ReturnType<typeof vi.fn>;
+  };
+
+  const mockTemplates: ReportTemplate[] = [
+    {
+      id: 'tpl-1',
+      code: 'POS_RECEIPT_80MM_MINIMAL',
+      name: 'Ticket POS 80mm Compacto',
+      moduleCode: 'POS',
+      reportType: 'SALES_RECEIPT',
+      paperFormat: 'ROLL_80MM',
+      stylePreset: 'MINIMALIST',
+      htmlTemplate: '<div>Minimal 80mm</div>',
+      cssStyles: '@page { size: 80mm auto; }',
+      isSystemPreset: true,
+      isActive: true,
+    },
+    {
+      id: 'tpl-2',
+      code: 'POS_RECEIPT_LETTER',
+      name: 'Nota de Venta Carta',
+      moduleCode: 'POS',
+      reportType: 'SALES_RECEIPT',
+      paperFormat: 'LETTER',
+      stylePreset: 'DETAILED',
+      htmlTemplate: '<div>Carta</div>',
+      cssStyles: '@page { size: letter; }',
+      isSystemPreset: true,
+      isActive: true,
+    },
+  ];
+
+  beforeEach(async () => {
+    mockReportingService = {
+      getTemplates: vi.fn().mockReturnValue(of(mockTemplates)),
+      getAssignments: vi.fn().mockReturnValue(of([])),
+      setAssignment: vi.fn().mockReturnValue(of({
+        id: 'ass-2',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        moduleCode: 'POS',
+        reportType: 'SALES_RECEIPT',
+        templateId: 'tpl-2',
+        templateCode: 'POS_RECEIPT_LETTER',
+        templateName: 'Nota de Venta Carta',
+        paperFormat: 'LETTER',
+        isDefault: true,
+      })),
+      createTemplate: vi.fn(),
+      updateTemplate: vi.fn(),
+      deleteTemplate: vi.fn(),
+      templates: () => mockTemplates,
+      assignments: () => [
+        {
+          id: 'ass-1',
+          tenantId: 't-1',
+          branchId: 'b-1',
+          moduleCode: 'POS',
+          reportType: 'SALES_RECEIPT',
+          templateId: 'tpl-1',
+          templateCode: 'POS_RECEIPT_80MM_MINIMAL',
+          templateName: 'Ticket POS 80mm Compacto',
+          paperFormat: 'ROLL_80MM',
+          isDefault: true,
+        },
+      ],
+      isLoading: () => false,
+      errorMessage: () => null,
+    };
+
+    mockReportPrintService = {
+      interpolateTemplate: vi.fn().mockReturnValue('<div>Rendered HTML</div>'),
+      getExactPageCss: vi.fn().mockReturnValue('@page { size: 80mm auto; }'),
+      printReceipt: vi.fn().mockReturnValue(Promise.resolve()),
+    };
+
+    const mockAuthService = {
+      currentUser: () => ({ branchId: 'b-1', tenantId: 't-1', role: 'ADMIN_TENANT' }),
+    };
+
+    const mockBranchContextService = {
+      activeBranchId: () => 'b-1',
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ReportingTemplatesComponent],
+      providers: [
+        { provide: ReportingService, useValue: mockReportingService },
+        { provide: ReportPrintService, useValue: mockReportPrintService },
+        { provide: AuthService, useValue: mockAuthService },
+        { provide: BranchContextService, useValue: mockBranchContextService },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ReportingTemplatesComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('debe crearse e inicializarse correctamente cargando plantillas', () => {
+    expect(component).toBeTruthy();
+    expect(mockReportingService.getTemplates).toHaveBeenCalledWith('POS', 'SALES_RECEIPT');
+    expect(component.selectedTemplate()?.id).toBe('tpl-1');
+  });
+
+  it('debe permitir seleccionar otra plantilla y actualizar la previsualización', () => {
+    component.selectTemplate(mockTemplates[1]);
+    expect(component.selectedTemplate()?.id).toBe('tpl-2');
+  });
+
+  it('debe asignar plantilla por defecto para la sucursal', () => {
+    component.setAsDefault(mockTemplates[1], 'branch');
+
+    expect(mockReportingService.setAssignment).toHaveBeenCalledWith({
+      branchId: 'b-1',
+      moduleCode: 'POS',
+      reportType: 'SALES_RECEIPT',
+      templateId: 'tpl-2',
+    });
+    expect(component.feedbackMessage()?.type).toBe('success');
+  });
+
+  it('debe abrir el modal de clonación con datos precargados', () => {
+    component.openCloneModal(mockTemplates[0]);
+
+    expect(component.showEditModal()).toBe(true);
+    expect(component.isCloning()).toBe(true);
+    expect(component.formCode()).toBe('POS_RECEIPT_80MM_MINIMAL_CUSTOM');
+    expect(component.formPaperFormat()).toBe('ROLL_80MM');
+  });
+});

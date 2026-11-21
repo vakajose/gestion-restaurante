@@ -4,6 +4,7 @@ import {
   CachedCategory,
   CachedProduct,
   PendingOrderEntity,
+  PricingRuleDto,
 } from '../models/pos.models';
 import { ComboDto, ShiftMenuDto, ShiftMenuItemDto } from '../models/catalog.models';
 
@@ -38,11 +39,17 @@ export interface CachedShiftMenu extends Omit<ShiftMenuDto, 'tenantId' | 'branch
   cachedAt?: string;
 }
 
+export interface CachedPricingRule extends PricingRuleDto {
+  tenantId?: string;
+  branchId?: string | null;
+}
+
 export class RestaurantPosDb extends Dexie {
   cachedCategories!: Table<ScopedCachedCategory, string>;
   cachedProducts!: Table<ScopedCachedProduct, string>;
   cachedCombos!: Table<CachedCombo, string>;
   cachedShiftMenus!: Table<CachedShiftMenu, string>;
+  cachedPricingRules!: Table<CachedPricingRule, string>;
   pendingOrders!: Table<PendingOrderEntity, number>;
   activeShift!: Table<ActiveShiftEntity, string>;
 
@@ -69,6 +76,9 @@ export class RestaurantPosDb extends Dexie {
       cachedProducts: 'id, tenantId, branchId, categoryId, code, name, salePrice, isAvailable',
       cachedCombos: 'id, tenantId, branchId, categoryId, code, name, isActive',
       cachedShiftMenus: 'id, tenantId, branchId, categoryId, cashShiftId, menuId, serviceSessionId',
+    });
+    this.version(4).stores({
+      cachedPricingRules: 'id, tenantId, branchId, ruleType, isActive',
     });
   }
 }

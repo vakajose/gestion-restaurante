@@ -186,6 +186,18 @@
                   <span>Sincronizar ({{ posService.pendingCount() }})</span>
                 </button>
               }
+
+              @if (canManagePricingRules()) {
+                <button
+                  type="button"
+                  data-testid="context-pricing-rules-btn"
+                  (click)="openPricingRulesModal(); closeMobileMenu()"
+                  class="w-full text-left px-3 py-2 hover:bg-lightgray/50 dark:hover:bg-darkborder/50 flex items-center gap-2 cursor-pointer font-medium text-purple-600 dark:text-purple-400"
+                >
+                  <span>🏷️</span>
+                  <span>Reglas de Precios</span>
+                </button>
+              }
             </div>
           </div>
         }
@@ -1119,6 +1131,54 @@
 
       <!-- Lista de Ítems en el Carrito -->
       <div class="flex-1 overflow-y-auto p-3 divide-y divide-border dark:divide-darkborder">
+        <!-- Notificación No Invasiva de Reglas Condicionales (TASK-714) -->
+        @if (autoAppliedRules().length > 0) {
+          <div class="mb-2 p-2 rounded-[6px] bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-1 shadow-xs" data-testid="auto-applied-rules-banner">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span>🏷️</span>
+              <span class="font-medium truncate">
+                Regla aplicada: {{ autoAppliedRules()[0].ruleName }}
+                @if (autoAppliedRules().length > 1) {
+                  (+{{ autoAppliedRules().length - 1 }} más)
+                }
+              </span>
+            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded text-emerald-700 dark:text-emerald-300 shrink-0">Automático</span>
+          </div>
+        }
+
+        @for (pendingRule of pendingRulesToConfirm(); track pendingRule.ruleId) {
+          <div class="mb-2 p-2 rounded-[6px] bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 shadow-xs" data-testid="pending-rule-banner">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1">
+                <span>✨</span>
+                <span class="font-bold truncate">{{ pendingRule.ruleName }}</span>
+              </div>
+              <p class="text-[11px] text-amber-700 dark:text-amber-300">
+                ¡Cumple la condición de descuento!
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                (click)="posService.applyConditionalRule(pendingRule)"
+                class="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shadow-xs cursor-pointer"
+                data-testid="apply-rule-btn"
+              >
+                Aplicar
+              </button>
+              <button
+                type="button"
+                (click)="posService.dismissConditionalRule(pendingRule.ruleId)"
+                class="px-1.5 py-1 text-amber-800 dark:text-amber-300 hover:bg-amber-200/50 dark:hover:bg-amber-900/40 rounded text-[11px] cursor-pointer"
+                data-testid="dismiss-rule-btn"
+              >
+                Omitir
+              </button>
+            </div>
+          </div>
+        }
+
         @if (posService.cartItems().length === 0) {
           <div class="h-full flex flex-col items-center justify-center p-6 text-center text-bodytext dark:text-darklink">
             <span class="text-4xl mb-3">🛒</span>
@@ -1131,18 +1191,42 @@
           @for (item of posService.cartItems(); track $index; let idx = $index) {
             <div class="py-2.5 first:pt-0 last:pb-0 flex flex-col gap-1.5">
               <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="flex items-center gap-1.5">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     @if (item.isCombo) {
                       <span class="px-1.5 py-0.5 rounded bg-primary text-white text-[9px] font-bold">🎁 PACK</span>
+                    }
+                    @if (item.priceOverridden) {
+                      <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 text-[9px] font-bold" data-testid="price-overridden-badge">
+                        ✏️ Precio Manual
+                      </span>
+                    }
+                    @if (item.discountAmount && item.discountAmount > 0) {
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-[9px] font-bold" data-testid="item-discount-badge">
+                        🏷️ -Bs. {{ item.discountAmount | number:'1.2-2' }}
+                      </span>
                     }
                     <h4 class="text-sm font-semibold text-link dark:text-white leading-tight">
                       {{ item.name }}
                     </h4>
                   </div>
-                  <span class="text-xs text-bodytext dark:text-darklink font-mono">
-                    {{ item.code }} &bull; Bs. {{ item.unitPrice | number:'1.2-2' }} c/u
-                  </span>
+                  <div class="flex items-center gap-2 flex-wrap text-xs text-bodytext dark:text-darklink font-mono">
+                    <span>{{ item.code }} &bull; Bs. {{ item.unitPrice | number:'1.2-2' }} c/u</span>
+                    @if (item.originalUnitPrice && item.originalUnitPrice !== item.unitPrice) {
+                      <span class="line-through text-gray-400 text-[11px]">Bs. {{ item.originalUnitPrice | number:'1.2-2' }}</span>
+                    }
+                    @if (canManualPriceOverride() && getItemBaseCost(item.dishId) !== null) {
+                      @if (isOverrideBelowCost(item.dishId, item.unitPrice)) {
+                        <span class="text-[10px] text-rose-600 dark:text-rose-400 font-bold bg-rose-50 dark:bg-rose-950/50 px-1 rounded" data-testid="below-cost-warning">
+                          ⚠️ Bajo costo (Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }})
+                        </span>
+                      } @else {
+                        <span class="text-[10px] text-gray-500 dark:text-gray-400" data-testid="base-cost-info">
+                          (Costo base: Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }})
+                        </span>
+                      }
+                    }
+                  </div>
                   @if (item.selections && item.selections.length > 0) {
                     <div class="mt-1 space-y-0.5 text-[10px] text-bodytext dark:text-darklink">
                       @for (sel of item.selections; track sel.selectedDishId + $index) {
@@ -1165,7 +1249,7 @@
                     </div>
                   }
                 </div>
-                <div class="text-right">
+                <div class="text-right shrink-0">
                   <div class="text-sm font-bold text-link dark:text-white">
                     Bs. {{ item.subtotal | number:'1.2-2' }}
                   </div>
@@ -1181,8 +1265,8 @@
                 </div>
               </div>
 
-              <!-- Selector de Cantidad -->
-              <div class="flex items-center justify-between mt-1">
+              <!-- Selector de Cantidad y Acciones Granulares -->
+              <div class="flex items-center justify-between mt-1 flex-wrap gap-2">
                 <div class="flex items-center gap-1.5 bg-lightgray dark:bg-darkborder p-1 rounded-[7px]">
                   <button
                     type="button"
@@ -1207,11 +1291,31 @@
                   </button>
                 </div>
 
-                @if (item.notes) {
-                  <span class="text-[11px] text-bodytext dark:text-darklink italic truncate max-w-[150px]">
-                    📝 {{ item.notes }}
-                  </span>
-                }
+                <!-- Botones Granulares por Ítem (TASK-714 / TASK-715) -->
+                <div class="flex items-center gap-1">
+                  @if (canApplyDiscounts()) {
+                    <button
+                      type="button"
+                      (click)="openItemDiscountModal(idx)"
+                      class="px-2 py-1 rounded text-[11px] font-medium bg-lightgray hover:bg-gray-200 dark:bg-darkborder dark:hover:bg-darkcard text-link dark:text-white border border-border dark:border-darkborder cursor-pointer transition-colors"
+                      title="Aplicar descuento a este ítem"
+                      data-testid="item-discount-btn"
+                    >
+                      % Desc
+                    </button>
+                  }
+                  @if (canManualPriceOverride()) {
+                    <button
+                      type="button"
+                      (click)="openItemPriceOverrideModal(idx)"
+                      class="px-2 py-1 rounded text-[11px] font-medium bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 cursor-pointer transition-colors"
+                      title="Modificar precio unitario"
+                      data-testid="item-price-override-btn"
+                    >
+                      ✏️ Precio
+                    </button>
+                  }
+                </div>
               </div>
             </div>
           }
@@ -1225,15 +1329,45 @@
           <span class="font-bold text-link dark:text-white">{{ posService.totalItemsCount() }}</span>
         </div>
 
-        @if (posService.discountAmount() > 0) {
+        @if (posService.rawSubtotal() !== posService.totalAmount()) {
           <div class="flex items-center justify-between text-xs text-bodytext dark:text-darklink">
-            <span>Subtotal:</span>
+            <span>Subtotal Bruto:</span>
             <span class="font-medium">Bs. {{ posService.rawSubtotal() | number:'1.2-2' }}</span>
           </div>
+        }
 
+        @if (itemDiscountsTotal() > 0) {
+          <div class="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold" data-testid="cart-item-discounts-row">
+            <span>Descuentos en ítems:</span>
+            <span>-Bs. {{ itemDiscountsTotal() | number:'1.2-2' }}</span>
+          </div>
+        }
+
+        @if (orderDiscountAmount() > 0) {
+          <div class="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold" data-testid="cart-order-discount-row">
+            <span>Descuento en orden ({{ posService.orderDiscountType() === 'PERCENTAGE' ? (posService.orderDiscountValue() + '%') : 'Fijo' }}):</span>
+            <span>-Bs. {{ orderDiscountAmount() | number:'1.2-2' }}</span>
+          </div>
+        }
+
+        @if (posService.discountAmount() > 0) {
           <div class="flex items-center justify-between text-xs text-success font-semibold" data-testid="cart-discount-row">
-            <span>Descuento ({{ posService.effectivePromotion()?.name }}):</span>
+            <span>Descuento Promo/Regla ({{ posService.effectivePromotion()?.name || 'Condicional' }}):</span>
             <span>-Bs. {{ posService.discountAmount() | number:'1.2-2' }}</span>
+          </div>
+        }
+
+        @if (canApplyDiscounts()) {
+          <div class="flex justify-end">
+            <button
+              type="button"
+              (click)="openOrderDiscountModal()"
+              class="text-[11px] text-primary hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+              data-testid="open-order-discount-btn"
+            >
+              <span>🏷️</span>
+              <span>{{ posService.orderDiscountAmount() > 0 ? 'Modificar Descuento Orden' : '+ Descuento a la Orden' }}</span>
+            </button>
           </div>
         }
 
@@ -1987,14 +2121,32 @@
 
         <!-- Botones de Acción del Modal de Ticket -->
         <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between gap-2">
-          <button
-            type="button"
-            (click)="printTicket()"
-            class="btn btn-light-primary text-xs py-2 px-3 rounded-[7px] font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>🖨️</span>
-            <span>Imprimir</span>
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="printTicket()"
+              [disabled]="isPrintingReceipt()"
+              data-testid="print-ticket-btn"
+              class="btn btn-light-primary text-xs py-2 px-3 rounded-[7px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <span>🖨️</span>
+              <span>{{ isPrintingReceipt() ? 'Imprimiendo...' : 'Imprimir' }}</span>
+            </button>
+
+            @if (availableReceiptTemplates().length > 1) {
+              <select
+                [ngModel]="selectedReceiptTemplateId()"
+                (ngModelChange)="selectedReceiptTemplateId.set($event)"
+                class="form-select text-xs py-1.5 px-2 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
+                data-testid="pos-select-receipt-template"
+                title="Seleccionar Plantilla de Impresión"
+              >
+                @for (tpl of availableReceiptTemplates(); track tpl.id) {
+                  <option [value]="tpl.id">{{ tpl.name }} ({{ tpl.paperFormat }})</option>
+                }
+              </select>
+            }
+          </div>
 
           <button
             type="button"
@@ -2793,6 +2945,592 @@
               <span>Confirmar Apertura</span>
             }
           </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: DESCUENTO POR ÍTEM (TASK-714 / PB-073)                             -->
+  <!-- ========================================================================= -->
+  @if (showItemDiscountModal()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      data-testid="item-discount-modal"
+    >
+      <div
+        class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-lg shadow-xl w-full max-w-sm overflow-hidden"
+      >
+        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <h3 class="font-bold text-sm text-link dark:text-white flex items-center gap-1.5">
+            <span>🏷️</span>
+            <span>Descuento por Ítem</span>
+          </h3>
+          <button
+            type="button"
+            (click)="closeItemDiscountModal()"
+            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer text-lg font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-4 text-xs">
+          <div>
+            <span class="block text-bodytext dark:text-darklink font-medium mb-1.5">Tipo de Descuento</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="itemDiscountType.set('PERCENTAGE')"
+                [class.bg-primary]="itemDiscountType() === 'PERCENTAGE'"
+                [class.text-white]="itemDiscountType() === 'PERCENTAGE'"
+                [class.border-primary]="itemDiscountType() === 'PERCENTAGE'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="item-discount-pct-btn"
+              >
+                % Porcentual
+              </button>
+              <button
+                type="button"
+                (click)="itemDiscountType.set('FIXED')"
+                [class.bg-primary]="itemDiscountType() === 'FIXED'"
+                [class.text-white]="itemDiscountType() === 'FIXED'"
+                [class.border-primary]="itemDiscountType() === 'FIXED'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="item-discount-fixed-btn"
+              >
+                Bs Monto Fijo
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="item-discount-val-input" class="block text-bodytext dark:text-darklink font-medium mb-1.5">
+              {{ itemDiscountType() === 'PERCENTAGE' ? 'Porcentaje de descuento (%)' : 'Monto de descuento (Bs)' }}
+            </label>
+            <input
+              id="item-discount-val-input"
+              type="number"
+              min="0"
+              [max]="itemDiscountType() === 'PERCENTAGE' ? 100 : 99999"
+              [ngModel]="itemDiscountValue()"
+              (ngModelChange)="itemDiscountValue.set($event)"
+              class="w-full px-3 py-2 text-base font-bold rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="0"
+              data-testid="item-discount-value-input"
+            />
+          </div>
+        </div>
+
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
+          <button
+            type="button"
+            (click)="removeItemDiscount()"
+            class="text-error hover:underline text-xs font-semibold cursor-pointer"
+            data-testid="remove-item-discount-btn"
+          >
+            Quitar Descuento
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="closeItemDiscountModal()"
+              class="btn btn-light-primary text-xs py-1.5 px-3 rounded font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="confirmItemDiscount()"
+              class="btn bg-primary text-white text-xs py-1.5 px-3 rounded font-bold shadow-xs cursor-pointer hover:bg-primaryemphasis"
+              data-testid="confirm-item-discount-btn"
+            >
+              Aplicar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: PRECIO LIBRE / OVERRIDE (TASK-715 / PB-074)                        -->
+  <!-- ========================================================================= -->
+  @if (showItemPriceOverrideModal()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      data-testid="item-price-override-modal"
+    >
+      <div
+        class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-lg shadow-xl w-full max-w-sm overflow-hidden"
+      >
+        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <h3 class="font-bold text-sm text-link dark:text-white flex items-center gap-1.5">
+            <span>✏️</span>
+            <span>Precio Libre / Sobreescritura</span>
+          </h3>
+          <button
+            type="button"
+            (click)="closeItemPriceOverrideModal()"
+            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer text-lg font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3 text-xs">
+          @if (selectedItemIndexForOverride() !== null && posService.cartItems()[selectedItemIndexForOverride()!]; as item) {
+            <div>
+              <p class="font-semibold text-link dark:text-white">{{ item.name }}</p>
+              <p class="text-bodytext dark:text-darklink text-[11px]">
+                Precio de catálogo: Bs. {{ item.originalUnitPrice || item.unitPrice | number:'1.2-2' }}
+              </p>
+            </div>
+
+            <!-- Costo base de almacén (TASK-715) -->
+            @if (getItemBaseCost(item.dishId) !== null) {
+              <div class="p-2.5 rounded bg-lightprimary/40 dark:bg-darkborder border border-primary/20 text-xs">
+                <span class="font-semibold text-primary">📦 Costo Base de Almacén:</span>
+                <span class="font-bold ml-1">Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }}</span>
+              </div>
+            }
+
+            <div>
+              <label for="override-price-val-input" class="block text-bodytext dark:text-darklink font-medium mb-1">
+                Nuevo Precio Unitario (Bs)
+              </label>
+              <input
+                id="override-price-val-input"
+                type="number"
+                min="0"
+                step="0.50"
+                [ngModel]="overridePriceInput()"
+                (ngModelChange)="overridePriceInput.set($event)"
+                class="w-full px-3 py-2 text-lg font-bold rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                placeholder="0.00"
+                data-testid="override-price-input"
+              />
+            </div>
+
+            <!-- Advertencia si está por debajo del costo base -->
+            @if (isOverrideBelowCost(item.dishId, overridePriceInput())) {
+              <div class="p-2.5 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300 text-xs flex items-start gap-1.5" data-testid="override-below-cost-alert">
+                <span class="text-sm">⚠️</span>
+                <div>
+                  <p class="font-bold">¡Precio por debajo del costo base!</p>
+                  <p class="text-[11px]">El costo es Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }}. Esta venta generará margen negativo.</p>
+                </div>
+              </div>
+            }
+          }
+        </div>
+
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
+          <button
+            type="button"
+            (click)="resetItemPriceOverride()"
+            class="text-bodytext hover:underline text-xs font-semibold cursor-pointer"
+            data-testid="reset-price-override-btn"
+          >
+            Restaurar Original
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="closeItemPriceOverrideModal()"
+              class="btn btn-light-primary text-xs py-1.5 px-3 rounded font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="confirmItemPriceOverride()"
+              class="btn bg-primary text-white text-xs py-1.5 px-3 rounded font-bold shadow-xs cursor-pointer hover:bg-primaryemphasis"
+              data-testid="confirm-price-override-btn"
+            >
+              Guardar Precio
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: DESCUENTO A LA ORDEN (TASK-714 / PB-073)                           -->
+  <!-- ========================================================================= -->
+  @if (showOrderDiscountModal()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      data-testid="order-discount-modal"
+    >
+      <div
+        class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-lg shadow-xl w-full max-w-sm overflow-hidden"
+      >
+        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <h3 class="font-bold text-sm text-link dark:text-white flex items-center gap-1.5">
+            <span>🏷️</span>
+            <span>Descuento General de Orden</span>
+          </h3>
+          <button
+            type="button"
+            (click)="closeOrderDiscountModal()"
+            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer text-lg font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-4 text-xs">
+          <div>
+            <span class="block text-bodytext dark:text-darklink font-medium mb-1.5">Tipo de Descuento</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="orderDiscountTypeInput.set('PERCENTAGE')"
+                [class.bg-primary]="orderDiscountTypeInput() === 'PERCENTAGE'"
+                [class.text-white]="orderDiscountTypeInput() === 'PERCENTAGE'"
+                [class.border-primary]="orderDiscountTypeInput() === 'PERCENTAGE'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="order-discount-pct-btn"
+              >
+                % Porcentual
+              </button>
+              <button
+                type="button"
+                (click)="orderDiscountTypeInput.set('FIXED')"
+                [class.bg-primary]="orderDiscountTypeInput() === 'FIXED'"
+                [class.text-white]="orderDiscountTypeInput() === 'FIXED'"
+                [class.border-primary]="orderDiscountTypeInput() === 'FIXED'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="order-discount-fixed-btn"
+              >
+                Bs Monto Fijo
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="order-discount-val-input" class="block text-bodytext dark:text-darklink font-medium mb-1.5">
+              {{ orderDiscountTypeInput() === 'PERCENTAGE' ? 'Porcentaje de descuento (%)' : 'Monto de descuento (Bs)' }}
+            </label>
+            <input
+              id="order-discount-val-input"
+              type="number"
+              min="0"
+              [max]="orderDiscountTypeInput() === 'PERCENTAGE' ? 100 : 99999"
+              [ngModel]="orderDiscountValueInput()"
+              (ngModelChange)="orderDiscountValueInput.set($event)"
+              class="w-full px-3 py-2 text-base font-bold rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="0"
+              data-testid="order-discount-value-input"
+            />
+          </div>
+        </div>
+
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
+          <button
+            type="button"
+            (click)="removeOrderDiscount()"
+            class="text-error hover:underline text-xs font-semibold cursor-pointer"
+            data-testid="remove-order-discount-btn"
+          >
+            Quitar Descuento
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="closeOrderDiscountModal()"
+              class="btn btn-light-primary text-xs py-1.5 px-3 rounded font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="confirmOrderDiscount()"
+              class="btn bg-primary text-white text-xs py-1.5 px-3 rounded font-bold shadow-xs cursor-pointer hover:bg-primaryemphasis"
+              data-testid="confirm-order-discount-btn"
+            >
+              Aplicar a la Orden
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: REGLAS DE PRECIOS CONDICIONALES (TASK-714 / PB-073)                -->
+  <!-- ========================================================================= -->
+  @if (showPricingRulesModal()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      data-testid="pricing-rules-modal"
+    >
+      <div
+        class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-lg shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+      >
+        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🏷️</span>
+            <div>
+              <h3 class="font-bold text-base text-link dark:text-white leading-tight">
+                Reglas de Precios Condicionales
+              </h3>
+              <p class="text-xs text-bodytext dark:text-darklink">
+                Descuentos automáticos o manuales por combinación, cantidad o monto
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="closePricingRulesModal()"
+            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer text-lg font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 flex-1 overflow-y-auto space-y-4 text-xs">
+          @if (!showCreateRuleForm()) {
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-bodytext dark:text-darklink">
+                Reglas configuradas ({{ pricingRulesList().length }})
+              </span>
+              <button
+                type="button"
+                (click)="showCreateRuleForm.set(true)"
+                class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-1.5 px-3 rounded font-bold flex items-center gap-1 cursor-pointer shadow-xs"
+                data-testid="new-rule-btn"
+              >
+                <span>➕</span>
+                <span>Nueva Regla</span>
+              </button>
+            </div>
+
+            @if (pricingRulesList().length === 0) {
+              <div class="p-8 text-center text-bodytext dark:text-darklink">
+                <p class="text-3xl mb-2">🏷️</p>
+                <p class="font-semibold">No hay reglas registradas</p>
+                <p class="text-xs text-gray-500 mt-1">Crea reglas automáticas o manuales de descuento para la sucursal.</p>
+              </div>
+            } @else {
+              <div class="space-y-2.5">
+                @for (rule of pricingRulesList(); track rule.id) {
+                  <div
+                    class="p-3 rounded-lg border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/30 flex items-start justify-between gap-3"
+                    data-testid="pricing-rule-card"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-bold text-sm text-link dark:text-white">{{ rule.name }}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                          [class]="rule.isActive ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'">
+                          {{ rule.isActive ? 'Activa' : 'Inactiva' }}
+                        </span>
+                        @if (rule.autoApply) {
+                          <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 text-[10px] font-bold">
+                            Auto-aplica
+                          </span>
+                        }
+                      </div>
+                      @if (rule.description) {
+                        <p class="text-bodytext dark:text-darklink text-[11px] mt-0.5">{{ rule.description }}</p>
+                      }
+                      <div class="flex items-center gap-3 mt-1.5 text-[11px] text-bodytext dark:text-darklink flex-wrap">
+                        <span>Tipo: <b>{{ rule.ruleType }}</b></span>
+                        <span>Descuento: <b>{{ rule.discountValue }} {{ rule.discountType === 'PERCENTAGE' ? '%' : 'Bs' }}</b></span>
+                        <span>Alcance: <b>{{ rule.targetScope }}</b></span>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        (click)="togglePricingRule(rule)"
+                        class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer border border-border dark:border-darkborder hover:bg-gray-200 dark:hover:bg-dark"
+                        [title]="rule.isActive ? 'Desactivar regla' : 'Activar regla'"
+                      >
+                        {{ rule.isActive ? 'Desactivar' : 'Activar' }}
+                      </button>
+                      <button
+                        type="button"
+                        (click)="deletePricingRule(rule.id)"
+                        class="text-error hover:text-red-700 p-1 cursor-pointer"
+                        title="Eliminar regla"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          } @else {
+            <!-- Formulario de creación de regla -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-border dark:border-darkborder">
+                <span class="font-bold text-sm text-link dark:text-white">Nueva Regla de Precios</span>
+                <button
+                  type="button"
+                  (click)="showCreateRuleForm.set(false)"
+                  class="text-primary hover:underline text-xs font-semibold cursor-pointer"
+                >
+                  ← Volver a la lista
+                </button>
+              </div>
+
+              <div>
+                <label for="new-rule-name-input" class="block font-semibold mb-1">Nombre de la Regla *</label>
+                <input
+                  id="new-rule-name-input"
+                  type="text"
+                  [ngModel]="newRuleName()"
+                  (ngModelChange)="newRuleName.set($event)"
+                  placeholder="Ej. Promo Consumo > Bs 100 o 2x1 en Bebidas"
+                  class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white"
+                  data-testid="new-rule-name-input"
+                />
+              </div>
+
+              <div>
+                <label for="new-rule-desc-input" class="block font-semibold mb-1">Descripción</label>
+                <textarea
+                  id="new-rule-desc-input"
+                  rows="2"
+                  [ngModel]="newRuleDescription()"
+                  (ngModelChange)="newRuleDescription.set($event)"
+                  placeholder="Detalle opcional de la regla"
+                  class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white"
+                ></textarea>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="new-rule-type-select" class="block font-semibold mb-1">Tipo de Regla *</label>
+                  <select
+                    id="new-rule-type-select"
+                    [ngModel]="newRuleType()"
+                    (ngModelChange)="newRuleType.set($event)"
+                    class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white"
+                    data-testid="new-rule-type-select"
+                  >
+                    <option value="ORDER_SUBTOTAL_THRESHOLD">Subtotal Mínimo de Orden</option>
+                    <option value="QUANTITY_THRESHOLD">Cantidad Mínima de Ítems</option>
+                    <option value="PRODUCT_COMBINATION">Combinación de Productos</option>
+                  </select>
+                </div>
+
+                @if (newRuleType() === 'ORDER_SUBTOTAL_THRESHOLD') {
+                  <div>
+                    <label for="new-rule-min-subtotal-input" class="block font-semibold mb-1">Monto Mínimo de Subtotal (Bs)</label>
+                    <input
+                      id="new-rule-min-subtotal-input"
+                      type="number"
+                      min="1"
+                      [ngModel]="newRuleMinSubtotal()"
+                      (ngModelChange)="newRuleMinSubtotal.set($event)"
+                      class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white"
+                      data-testid="new-rule-min-subtotal-input"
+                    />
+                  </div>
+                }
+
+                @if (newRuleType() === 'QUANTITY_THRESHOLD') {
+                  <div>
+                    <label for="new-rule-min-quantity-input" class="block font-semibold mb-1">Cantidad Mínima de Ítems</label>
+                    <input
+                      id="new-rule-min-quantity-input"
+                      type="number"
+                      min="1"
+                      [ngModel]="newRuleMinQuantity()"
+                      (ngModelChange)="newRuleMinQuantity.set($event)"
+                      class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white"
+                      data-testid="new-rule-min-quantity-input"
+                    />
+                  </div>
+                }
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="new-rule-discount-type-select" class="block font-semibold mb-1">Tipo de Descuento</label>
+                  <select
+                    id="new-rule-discount-type-select"
+                    [ngModel]="newRuleDiscountType()"
+                    (ngModelChange)="newRuleDiscountType.set($event)"
+                    class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white"
+                    data-testid="new-rule-discount-type-select"
+                  >
+                    <option value="PERCENTAGE">Porcentual (%)</option>
+                    <option value="FIXED">Monto Fijo (Bs)</option>
+                    <option value="SPECIAL_PRICE">Precio Especial (Bs)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="new-rule-discount-value-input" class="block font-semibold mb-1">Valor de Descuento</label>
+                  <input
+                    id="new-rule-discount-value-input"
+                    type="number"
+                    min="0"
+                    [ngModel]="newRuleDiscountValue()"
+                    (ngModelChange)="newRuleDiscountValue.set($event)"
+                    class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white font-bold"
+                    data-testid="new-rule-discount-value-input"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <div>
+                  <label for="new-rule-target-scope-select" class="block font-semibold mb-1">Alcance</label>
+                  <select
+                    id="new-rule-target-scope-select"
+                    [ngModel]="newRuleTargetScope()"
+                    (ngModelChange)="newRuleTargetScope.set($event)"
+                    class="w-full px-3 py-1.5 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white"
+                  >
+                    <option value="ORDER">A toda la Orden</option>
+                    <option value="MATCHED_ITEMS">A los Ítems coincidentes</option>
+                  </select>
+                </div>
+
+                <div class="flex items-center gap-2 pt-6">
+                  <input
+                    type="checkbox"
+                    id="newRuleAutoApplyCheckbox"
+                    [ngModel]="newRuleAutoApply()"
+                    (ngModelChange)="newRuleAutoApply.set($event)"
+                    class="rounded border-border text-primary focus:ring-primary w-4 h-4 cursor-pointer"
+                    data-testid="new-rule-auto-apply-checkbox"
+                  />
+                  <label for="newRuleAutoApplyCheckbox" class="font-medium cursor-pointer">
+                    Aplicar automáticamente al cumplir condición
+                  </label>
+                </div>
+              </div>
+
+              <div class="p-3 border-t border-border dark:border-darkborder flex justify-end gap-2 pt-4">
+                <button
+                  type="button"
+                  (click)="showCreateRuleForm.set(false)"
+                  class="btn btn-light-primary text-xs py-1.5 px-3 rounded cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  (click)="savePricingRuleSubmit()"
+                  [disabled]="isSavingRule() || !newRuleName()"
+                  class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-1.5 px-4 rounded font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                  data-testid="save-pricing-rule-btn"
+                >
+                  {{ isSavingRule() ? 'Guardando...' : 'Crear Regla' }}
+                </button>
+              </div>
+            </div>
+          }
         </div>
       </div>
     </div>

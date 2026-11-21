@@ -22,6 +22,10 @@ import {
   OrderItemSelectionRequest,
   CancelOrderRequest,
   OrderType,
+  PricingRuleDto,
+  CreatePricingRuleRequest,
+  UpdatePricingRuleRequest,
+  ApplicableRuleDto,
 } from '../models/pos.models';
 import { CatalogService } from './catalog.service';
 import { AuthService } from './auth.service';
@@ -82,6 +86,29 @@ export class PosService {
   readonly activePromotions = signal<PromotionDto[]>([]);
   readonly selectedPromotion = signal<PromotionDto | null>(null);
 
+  // PB-073 / PB-074: Reglas de Precios Condicionales, Descuentos Granulares y Precio Libre
+  readonly pricingRules = signal<PricingRuleDto[]>([]);
+  readonly applicablePricingRules = signal<ApplicableRuleDto[]>([]);
+  readonly orderDiscountType = signal<'NONE' | 'FIXED' | 'PERCENTAGE'>('NONE');
+  readonly orderDiscountValue = signal<number>(0);
+  readonly catalogBaseCosts = signal<Record<string, number>>({});
+  readonly dismissedRuleIds = signal<Set<string>>(new Set());
+  readonly appliedRuleIds = signal<Set<string>>(new Set());
+
+  // Reglas automáticas aplicadas en este momento
+  readonly autoAppliedRules = computed(() =>
+    this.applicablePricingRules().filter((r) => r.autoApply)
+  );
+
+  // Reglas opcionales pendientes de confirmación (no omitidas y no aplicadas)
+  readonly pendingRulesToConfirm = computed(() => {
+    const dismissed = this.dismissedRuleIds();
+    const applied = this.appliedRuleIds();
+    return this.applicablePricingRules().filter(
+      (r) => !r.autoApply && !dismissed.has(r.ruleId) && !applied.has(r.ruleId)
+    );
+  });
+
   private resolveScope(branchId?: string | null): { tenantId?: string; branchId?: string } {
     const user = this.authService.currentUser();
     return {
@@ -103,41 +130,74 @@ export class PosService {
     Number(this.cartItems().reduce((sum, item) => sum + item.subtotal, 0).toFixed(2))
   );
 
-  // Descuento calculado según la promoción vigente
-  readonly discountAmount = computed(() => {
+  // Descuento total acumulado en ítems
+  readonly itemDiscountsTotal = computed(() =>
+    Number(
+      this.cartItems()
+        .reduce((sum, item) => sum + (item.discountAmount || 0), 0)
+        .toFixed(2)
+    )
+  );
+
+  // Subtotal tras descuentos en ítems
+  readonly subtotalAfterItemDiscounts = computed(() =>
+    Number(Math.max(0, this.rawSubtotal() - this.itemDiscountsTotal()).toFixed(2))
+  );
+
+  // Descuento global a nivel de orden (en Bs)
+  readonly orderDiscountAmount = computed(() => {
+    const base = this.subtotalAfterItemDiscounts();
+    const type = this.orderDiscountType();
+    const val = this.orderDiscountValue();
+    if (base <= 0 || val <= 0) return 0;
+    if (type === 'PERCENTAGE') {
+      return Number((base * (val / 100)).toFixed(2));
+    } else if (type === 'FIXED') {
+      return Number(Math.min(val, base).toFixed(2));
+    }
+    return 0;
+  });
+
+  // Descuento calculado según la promoción vigente tradicional
+  readonly promoDiscountAmount = computed(() => {
     const promo = this.effectivePromotion();
-    const subtotal = this.rawSubtotal();
+    const base = Math.max(0, this.subtotalAfterItemDiscounts() - this.orderDiscountAmount());
     const items = this.cartItems();
-    if (!promo || items.length === 0 || subtotal <= 0) return 0;
-    if (promo.minOrderAmount && subtotal < promo.minOrderAmount) return 0;
+    if (!promo || items.length === 0 || base <= 0) return 0;
+    if (promo.minOrderAmount && this.rawSubtotal() < promo.minOrderAmount) return 0;
 
     if (promo.scope === 'GLOBAL') {
       if (promo.discountType === 'PERCENTAGE') {
-        return Number((subtotal * (promo.discountValue / 100)).toFixed(2));
+        return Number((base * (promo.discountValue / 100)).toFixed(2));
       } else if (promo.discountType === 'FIXED_AMOUNT') {
-        return Math.min(promo.discountValue, subtotal);
+        return Math.min(promo.discountValue, base);
       }
     } else if (promo.scope === 'DISH') {
       let dishDiscount = 0;
       for (const item of items) {
         if (item.dishId === promo.targetDishId) {
+          const itemBase = Math.max(0, item.subtotal - (item.discountAmount || 0));
           if (promo.discountType === 'PERCENTAGE') {
-            dishDiscount += Number((item.subtotal * (promo.discountValue / 100)).toFixed(2));
+            dishDiscount += Number((itemBase * (promo.discountValue / 100)).toFixed(2));
           } else if (promo.discountType === 'FIXED_AMOUNT') {
-            dishDiscount += Math.min(promo.discountValue, item.subtotal);
+            dishDiscount += Math.min(promo.discountValue, itemBase);
           }
         }
       }
-      return Number(Math.min(dishDiscount, subtotal).toFixed(2));
+      return Number(Math.min(dishDiscount, base).toFixed(2));
     }
     return 0;
   });
 
-  // Total neto a cobrar descontando promociones
+  // Total acumulado de descuentos para compatibilidad
+  readonly discountAmount = computed(() =>
+    Number((this.itemDiscountsTotal() + this.orderDiscountAmount() + this.promoDiscountAmount()).toFixed(2))
+  );
+
+  // Total neto a cobrar descontando descuentos de ítem, orden y promociones
   readonly totalAmount = computed(() => {
-    const subtotal = this.rawSubtotal();
-    const discount = this.discountAmount();
-    return Number(Math.max(0, subtotal - discount).toFixed(2));
+    const total = this.rawSubtotal() - this.discountAmount();
+    return Number(Math.max(0, total).toFixed(2));
   });
 
   readonly totalItemsCount = computed(() =>
@@ -415,6 +475,7 @@ export class PosService {
       };
       return [...items, newItem];
     });
+    this.evaluatePricingRulesLocal();
   }
 
   /**
@@ -486,6 +547,7 @@ export class PosService {
       }
       return [...items, comboCartItem];
     });
+    this.evaluatePricingRulesLocal();
   }
 
   /**
@@ -526,6 +588,7 @@ export class PosService {
       };
       return updated;
     });
+    this.evaluatePricingRulesLocal();
   }
 
   /**
@@ -538,6 +601,7 @@ export class PosService {
       }
       return items.filter((i) => i.dishId !== dishId);
     });
+    this.evaluatePricingRulesLocal();
   }
 
   /**
@@ -546,6 +610,11 @@ export class PosService {
   clearCart(): void {
     this.cartItems.set([]);
     this.selectedPromotion.set(null);
+    this.orderDiscountType.set('NONE');
+    this.orderDiscountValue.set(0);
+    this.applicablePricingRules.set([]);
+    this.dismissedRuleIds.set(new Set());
+    this.appliedRuleIds.set(new Set());
   }
 
   /**
@@ -624,6 +693,11 @@ export class PosService {
           componentDishIds: i.componentDishIds,
           selections: i.selections,
           discountAmount: i.discountAmount,
+          originalUnitPrice: i.originalUnitPrice ?? (basePrice >= 0 ? basePrice : i.unitPrice),
+          discountType: i.discountType || 'NONE',
+          discountValue: i.discountValue || 0,
+          priceOverridden: i.priceOverridden || false,
+          appliedRuleId: i.appliedRuleId || null,
           selectedModifiers: i.selectedModifiers?.map((m) => ({
             ...m,
             modifierId: m.modifierId,
@@ -643,6 +717,13 @@ export class PosService {
       deliveryAddress: deliveryAddress?.trim() || undefined,
       deliveryFee: fee,
       deliveryNotes: deliveryNotes?.trim() || undefined,
+      subtotalBeforeDiscounts: this.rawSubtotal(),
+      itemDiscountsTotal: this.itemDiscountsTotal(),
+      orderDiscountType: this.orderDiscountType(),
+      orderDiscountValue: this.orderDiscountValue(),
+      orderDiscountAmount: this.orderDiscountAmount(),
+      appliedRuleIds: this.autoAppliedRules().map((r) => r.ruleId).join(',') || undefined,
+      priceOverridden: this.hasAnyPriceOverridden(),
     };
 
     let localId: number | undefined;
@@ -727,6 +808,13 @@ export class PosService {
       deliveryAddress: deliveryAddress?.trim() || undefined,
       deliveryFee: fee,
       deliveryNotes: deliveryNotes?.trim() || undefined,
+      subtotalBeforeDiscounts: this.rawSubtotal(),
+      itemDiscountsTotal: this.itemDiscountsTotal(),
+      orderDiscountType: this.orderDiscountType(),
+      orderDiscountValue: this.orderDiscountValue(),
+      orderDiscountAmount: this.orderDiscountAmount(),
+      appliedRuleIds: this.autoAppliedRules().map((r) => r.ruleId).join(',') || undefined,
+      priceOverridden: this.hasAnyPriceOverridden(),
       createdAt: nowIso,
       items: currentCart.map((i, idx) => ({
         id: `local-item-${idx + 1}`,
@@ -867,5 +955,296 @@ export class PosService {
    */
   cancelOrder(orderId: string, request: CancelOrderRequest): Observable<OrderDto> {
     return this.http.post<OrderDto>(`/api/v1/pos/orders/${orderId}/cancel`, request);
+  }
+
+  // --------------------------------------------------------------------------
+  // PB-073 (TASK-714) y PB-074 (TASK-715): Precios Condicionales y Precio Libre
+  // --------------------------------------------------------------------------
+
+  hasAnyPriceOverridden(): boolean {
+    return this.cartItems().some((i) => i.priceOverridden);
+  }
+
+  /**
+   * Carga las reglas de precios condicionales desde backend o recupera desde Dexie v4 si offline
+   */
+  async loadPricingRules(branchId?: string): Promise<PricingRuleDto[]> {
+    const { tenantId, branchId: effectiveBranchId } = this.resolveScope(branchId);
+    if (this.isOnline()) {
+      try {
+        const params = effectiveBranchId ? `?branchId=${effectiveBranchId}` : '';
+        const rules = await firstValueFrom(this.http.get<PricingRuleDto[]>(`/api/v1/pos/pricing-rules${params}`));
+        if (rules) {
+          this.pricingRules.set(rules);
+          try {
+            await this.db.cachedPricingRules.clear();
+            await this.db.cachedPricingRules.bulkPut(
+              rules.map((r) => ({ ...r, tenantId, branchId: effectiveBranchId }))
+            );
+          } catch {
+            // Storage opcional
+          }
+          this.evaluatePricingRulesLocal();
+          return rules;
+        }
+      } catch {
+        // Fallback a Dexie
+      }
+    }
+
+    try {
+      const cached = await this.db.cachedPricingRules.toArray();
+      this.pricingRules.set(cached);
+      this.evaluatePricingRulesLocal();
+      return cached;
+    } catch {
+      this.pricingRules.set([]);
+      return [];
+    }
+  }
+
+  /**
+   * Carga los costos base de almacén de los platos vinculados si el usuario tiene permiso
+   */
+  async loadCatalogBaseCosts(branchId?: string): Promise<Record<string, number>> {
+    const { branchId: effectiveBranchId } = this.resolveScope(branchId);
+    if (!this.isOnline()) {
+      return this.catalogBaseCosts();
+    }
+    try {
+      const params = effectiveBranchId ? `?branchId=${effectiveBranchId}` : '';
+      const costs = await firstValueFrom(
+        this.http.get<Record<string, number>>(`/api/v1/pos/catalog-base-costs${params}`)
+      );
+      if (costs) {
+        this.catalogBaseCosts.set(costs);
+        return costs;
+      }
+      return {};
+    } catch {
+      return this.catalogBaseCosts();
+    }
+  }
+
+  /**
+   * Evalúa localmente las reglas activas contra el carrito actual
+   */
+  evaluatePricingRulesLocal(): void {
+    const rules = this.pricingRules().filter((r) => r.isActive);
+    const items = this.cartItems();
+    if (items.length === 0 || rules.length === 0) {
+      this.applicablePricingRules.set([]);
+      return;
+    }
+
+    const subtotal = this.rawSubtotal();
+    const applicable: ApplicableRuleDto[] = [];
+
+    for (const rule of rules) {
+      let conditions: { productIds?: string[]; categoryIds?: string[]; minQuantity?: number; minSubtotal?: number };
+      try {
+        conditions = JSON.parse(rule.conditionsJson);
+      } catch {
+        continue;
+      }
+
+      let matches = false;
+      const matchedDishIds: string[] = [];
+      let matchedItemsTotal = 0;
+
+      if (rule.ruleType === 'PRODUCT_COMBINATION') {
+        const reqProds = new Set(conditions.productIds || []);
+        const foundProds = new Set<string>();
+
+        for (const item of items) {
+          if (item.dishId && reqProds.has(item.dishId)) {
+            foundProds.add(item.dishId);
+            matchedDishIds.push(item.dishId);
+            matchedItemsTotal += item.subtotal;
+          }
+        }
+        const prodsOk = reqProds.size === 0 || [...reqProds].every((id) => foundProds.has(id));
+        matches = reqProds.size > 0 && prodsOk;
+      } else if (rule.ruleType === 'QUANTITY_THRESHOLD') {
+        const minQty = conditions.minQuantity ?? 1;
+        const targetProds = new Set(conditions.productIds || []);
+        let totalQty = 0;
+        for (const item of items) {
+          if (targetProds.size === 0 || (item.dishId && targetProds.has(item.dishId))) {
+            totalQty += item.quantity;
+            if (item.dishId) matchedDishIds.push(item.dishId);
+            matchedItemsTotal += item.subtotal;
+          }
+        }
+        matches = totalQty >= minQty;
+      } else if (rule.ruleType === 'ORDER_SUBTOTAL_THRESHOLD') {
+        const minSub = conditions.minSubtotal ?? 0;
+        matches = subtotal >= minSub;
+        matchedItemsTotal = subtotal;
+      }
+
+      if (matches) {
+        const baseForDiscount = rule.targetScope === 'MATCHED_ITEMS' ? matchedItemsTotal : subtotal;
+        let calculated = 0;
+        if (rule.discountType === 'PERCENTAGE') {
+          calculated = Number((baseForDiscount * (rule.discountValue / 100)).toFixed(2));
+        } else if (rule.discountType === 'FIXED') {
+          calculated = Number(Math.min(rule.discountValue, baseForDiscount).toFixed(2));
+        } else if (rule.discountType === 'SPECIAL_PRICE') {
+          if (baseForDiscount > rule.discountValue) {
+            calculated = Number((baseForDiscount - rule.discountValue).toFixed(2));
+          }
+        }
+
+        applicable.push({
+          ruleId: rule.id,
+          ruleName: rule.name,
+          ruleType: rule.ruleType,
+          targetScope: rule.targetScope,
+          autoApply: rule.autoApply,
+          discountType: rule.discountType,
+          discountValue: rule.discountValue,
+          calculatedDiscountAmount: calculated,
+          message: `Regla '${rule.name}' aplicada (${rule.autoApply ? 'automática' : 'opcional'}): ahorro Bs ${calculated.toFixed(2)}`,
+          matchedDishIds,
+        });
+      }
+    }
+
+    this.applicablePricingRules.set(applicable);
+
+    // Si hay regla autoApply vigente y el cajero no puso descuento manual, aplicar la primera
+    const autoRules = applicable.filter((r) => r.autoApply);
+    if (autoRules.length > 0 && this.orderDiscountType() === 'NONE') {
+      const topAuto = autoRules[0];
+      if (topAuto.discountType === 'PERCENTAGE') {
+        this.orderDiscountType.set('PERCENTAGE');
+        this.orderDiscountValue.set(topAuto.discountValue);
+      } else {
+        this.orderDiscountType.set('FIXED');
+        this.orderDiscountValue.set(topAuto.calculatedDiscountAmount);
+      }
+    }
+  }
+
+  /**
+   * Aplica una regla condicional opcional a decisión del cajero
+   */
+  applyConditionalRule(rule: ApplicableRuleDto): void {
+    this.appliedRuleIds.update((set) => {
+      const next = new Set(set);
+      next.add(rule.ruleId);
+      return next;
+    });
+    if (rule.discountType === 'PERCENTAGE') {
+      this.orderDiscountType.set('PERCENTAGE');
+      this.orderDiscountValue.set(rule.discountValue);
+    } else {
+      this.orderDiscountType.set('FIXED');
+      this.orderDiscountValue.set(rule.calculatedDiscountAmount);
+    }
+  }
+
+  /**
+   * Omite una regla opcional para no mostrarla reiteradamente en la comanda actual
+   */
+  dismissConditionalRule(ruleId: string): void {
+    this.dismissedRuleIds.update((set) => {
+      const next = new Set(set);
+      next.add(ruleId);
+      return next;
+    });
+    this.appliedRuleIds.update((set) => {
+      const next = new Set(set);
+      next.delete(ruleId);
+      return next;
+    });
+    if (this.orderDiscountType() !== 'NONE') {
+      this.orderDiscountType.set('NONE');
+      this.orderDiscountValue.set(0);
+    }
+  }
+
+  /**
+   * Aplica un descuento granular (fijo en Bs o porcentaje) a un ítem individual
+   */
+  setItemDiscount(index: number, type: 'NONE' | 'FIXED' | 'PERCENTAGE', value: number): void {
+    this.cartItems.update((items) => {
+      if (index < 0 || index >= items.length) return items;
+      const item = items[index];
+      const baseSub = Number((item.quantity * item.unitPrice).toFixed(2));
+      let discountAmount = 0;
+      if (type === 'PERCENTAGE' && value > 0) {
+        discountAmount = Number((baseSub * (value / 100)).toFixed(2));
+      } else if (type === 'FIXED' && value > 0) {
+        discountAmount = Number(Math.min(value, baseSub).toFixed(2));
+      }
+      const updated = [...items];
+      updated[index] = {
+        ...item,
+        discountType: type,
+        discountValue: value,
+        discountAmount,
+      };
+      return updated;
+    });
+  }
+
+  /**
+   * Sobrescribe el precio unitario final de una línea (Precio Libre)
+   */
+  overrideItemPrice(index: number, newUnitPrice: number | null): void {
+    this.cartItems.update((items) => {
+      if (index < 0 || index >= items.length) return items;
+      const item = items[index];
+      const orig = item.originalUnitPrice ?? item.unitPrice;
+      const isReset = newUnitPrice === null;
+      const price = isReset ? orig : Math.max(0, Number(newUnitPrice.toFixed(2)));
+      const baseSub = Number((item.quantity * price).toFixed(2));
+      let discountAmount = 0;
+      if (item.discountType === 'PERCENTAGE' && item.discountValue) {
+        discountAmount = Number((baseSub * (item.discountValue / 100)).toFixed(2));
+      } else if (item.discountType === 'FIXED' && item.discountValue) {
+        discountAmount = Number(Math.min(item.discountValue, baseSub).toFixed(2));
+      }
+      const updated = [...items];
+      updated[index] = {
+        ...item,
+        originalUnitPrice: orig,
+        unitPrice: price,
+        subtotal: baseSub,
+        discountAmount,
+        priceOverridden: !isReset && price !== orig,
+      };
+      return updated;
+    });
+    this.evaluatePricingRulesLocal();
+  }
+
+  /**
+   * Aplica un descuento general a nivel de orden
+   */
+  setOrderDiscount(type: 'NONE' | 'FIXED' | 'PERCENTAGE', value: number): void {
+    this.orderDiscountType.set(type);
+    this.orderDiscountValue.set(Math.max(0, value));
+  }
+
+  /**
+   * CRUD de Reglas de Precios
+   */
+  createPricingRule(request: CreatePricingRuleRequest): Observable<PricingRuleDto> {
+    return this.http.post<PricingRuleDto>('/api/v1/pos/pricing-rules', request);
+  }
+
+  updatePricingRule(id: string, request: UpdatePricingRuleRequest): Observable<PricingRuleDto> {
+    return this.http.put<PricingRuleDto>(`/api/v1/pos/pricing-rules/${id}`, request);
+  }
+
+  deletePricingRule(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/pos/pricing-rules/${id}`);
+  }
+
+  togglePricingRule(id: string): Observable<PricingRuleDto> {
+    return this.http.patch<PricingRuleDto>(`/api/v1/pos/pricing-rules/${id}/toggle-active`, {});
   }
 }

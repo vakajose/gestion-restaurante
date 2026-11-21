@@ -420,5 +420,21 @@
       "example": "Actívalo para operar recetas y compras en lote de inmediato; desactívalo si el catálogo gastronómico se gestiona separado de almacén."
     },
     "options": []
+  },
+  {
+    "key": "pos.allow_manual_price_override",
+    "name": "Permitir Modificación Manual de Precio (Precio Libre)",
+    "description": "Permite a los usuarios autorizados modificar manualmente el precio unitario final de ítems y comanda en POS.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Habilita a cajeros o administradores con permiso pos:price_override a sobreescribir el precio de venta en comanda.",
+      "example": "Permite fijar un precio preferencial negociado a un cliente habitual o corregir manualmente una tarifa en mostrador."
+    },
+    "options": []
   }
 ]

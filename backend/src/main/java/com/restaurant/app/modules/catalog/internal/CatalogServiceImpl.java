@@ -43,8 +43,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1547,5 +1551,72 @@ class CatalogServiceImpl implements CatalogPublicApi {
             true
         ));
         dishRecipeRepository.save(new DishRecipe(drink.getId(), ingJuice.getId(), new BigDecimal("350.0000")));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> getCatalogBaseCosts(UUID tenantId, UUID branchId) {
+        if (tenantId == null) {
+            return Collections.emptyMap();
+        }
+
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+
+        List<Dish> dishes = dishRepository.findByTenantId(tenantId);
+        if (dishes.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        Map<UUID, List<DishRecipe>> recipesByDish = new HashMap<>();
+        Set<UUID> allIngredientIds = new HashSet<>();
+
+        for (Dish dish : dishes) {
+            List<DishRecipe> recipes = dishRecipeRepository.findByDishId(dish.getId());
+            if (recipes != null && !recipes.isEmpty()) {
+                recipesByDish.put(dish.getId(), recipes);
+                for (DishRecipe dr : recipes) {
+                    allIngredientIds.add(dr.getIngredientId());
+                }
+            }
+        }
+
+        Map<UUID, UUID> ingredientToInventoryItem = new HashMap<>();
+        Set<UUID> inventoryItemIds = new HashSet<>();
+        if (!allIngredientIds.isEmpty()) {
+            List<Ingredient> ingredients = ingredientRepository.findAllById(allIngredientIds);
+            for (Ingredient ing : ingredients) {
+                if (ing.getInventoryItemId() != null) {
+                    ingredientToInventoryItem.put(ing.getId(), ing.getInventoryItemId());
+                    inventoryItemIds.add(ing.getInventoryItemId());
+                }
+            }
+        }
+
+        Map<UUID, BigDecimal> baseUnitCosts = (bridgePort != null && !inventoryItemIds.isEmpty())
+            ? bridgePort.getBaseUnitCosts(tenantId, branchId, inventoryItemIds)
+            : Collections.emptyMap();
+
+        Map<UUID, BigDecimal> result = new LinkedHashMap<>();
+        for (Dish dish : dishes) {
+            List<DishRecipe> recipes = recipesByDish.get(dish.getId());
+            if (recipes != null && !recipes.isEmpty()) {
+                BigDecimal dishCost = BigDecimal.ZERO;
+                for (DishRecipe dr : recipes) {
+                    UUID invId = ingredientToInventoryItem.get(dr.getIngredientId());
+                    BigDecimal unitCost = invId != null ? baseUnitCosts.getOrDefault(invId, BigDecimal.ZERO) : BigDecimal.ZERO;
+                    if (unitCost != null && unitCost.compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal ingCost = dr.getQuantity().multiply(unitCost);
+                        dishCost = dishCost.add(ingCost);
+                    }
+                }
+                result.put(dish.getId(), dishCost.setScale(2, RoundingMode.HALF_UP));
+            } else {
+                result.put(dish.getId(), BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+
+        return result;
     }
 }

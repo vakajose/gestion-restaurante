@@ -115,6 +115,15 @@ export const routes: Routes = [
     data: { permissions: ['settings:read'] },
   },
   {
+    path: 'settings/reporting',
+    loadComponent: () =>
+      import('./features/settings/reporting/reporting-templates.component').then(
+        (m) => m.ReportingTemplatesComponent
+      ),
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['settings:read'] },
+  },
+  {
     path: 'profile',
     loadComponent: () =>
       import('./features/profile/profile.component').then((m) => m.ProfileComponent),

@@ -322,4 +322,78 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V28__pricing_rules_and_order_granular_discounts.sql should be discovered by Flyway and contain required DDL")
+    void v28ScriptShouldContainPricingRulesAndDiscountsSchema() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v28 = Arrays.stream(flyway.info().all())
+                .filter(m -> "28".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v28).isNotNull();
+        assertThat(v28.getScript()).isEqualTo("V28__pricing_rules_and_order_granular_discounts.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V28__pricing_rules_and_order_granular_discounts.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS pricing_rules");
+        assertThat(sql).containsIgnoringCase("discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0");
+        assertThat(sql).containsIgnoringCase("item_discounts_total NUMERIC(12, 2) NOT NULL DEFAULT 0");
+        assertThat(sql).containsIgnoringCase("order_discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0");
+        assertThat(sql).containsIgnoringCase("pos:price_override");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V29__reporting_templates_and_assignments.sql should be discovered by Flyway and contain required DDL")
+    void v29ScriptShouldContainReportingTemplatesAndAssignments() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v29 = Arrays.stream(flyway.info().all())
+                .filter(m -> "29".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v29).isNotNull();
+        assertThat(v29.getScript()).isEqualTo("V29__reporting_templates_and_assignments.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V29__reporting_templates_and_assignments.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS report_templates");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS report_template_assignments");
+        assertThat(sql).contains("POS_RECEIPT_80MM_MINIMAL");
+        assertThat(sql).contains("POS_RECEIPT_58MM_MINIMAL");
+        assertThat(sql).contains("POS_RECEIPT_80MM_DETAILED");
+        assertThat(sql).contains("POS_RECEIPT_LETTER");
+        assertThat(sql).contains("ROLL_58MM");
+        assertThat(sql).contains("ROLL_80MM");
+        assertThat(sql).contains("LETTER");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { FinanceComponent } from './finance.component';
 import { FinanceService } from '../../core/services/finance.service';
 import { AuthService } from '../../core/services/auth.service';
-import { CashShiftDto, ExpenseDto } from '../../core/models/finance.models';
+import { CashShiftDto, CashShiftSummaryDto, ExpenseDto } from '../../core/models/finance.models';
 
 describe('FinanceComponent', () => {
   let component: FinanceComponent;
@@ -282,5 +282,47 @@ describe('FinanceComponent', () => {
     expect(component.filterShiftStatus()).toBe('ALL');
     expect(component.searchShiftQuery()).toBe('');
     expect(historySpy).toHaveBeenCalled();
+  });
+
+  describe('Diferenciación Resumen vs Ver Detalle (TASK-717)', () => {
+    it('debe abrir el modal responsivo sintetizado al invocar viewShiftSummary', () => {
+      const summarySpy = vi.spyOn(financeService, 'getShiftSummary').mockReturnValue(of({
+        shiftId: 'shift-1',
+        totalCashSales: 150,
+        totalCardSales: 50,
+        totalOtherSales: 20,
+        totalCashExpenses: 25,
+        totalRefunds: 0,
+      } as unknown as CashShiftSummaryDto));
+
+      component.viewShiftSummary(mockShift);
+
+      expect(component.isSummaryModalOpen()).toBe(true);
+      expect(component.selectedHistoricalShift()).toEqual(mockShift);
+      expect(summarySpy).toHaveBeenCalledWith('shift-1');
+      // La vista completa no debe abrirse en el click de Resumen
+      expect(component.selectedShiftForFullView()).toBeNull();
+    });
+
+    it('debe abrir ShiftSalesDetailViewComponent a pantalla completa al invocar openFullShiftDetail', () => {
+      component.openFullShiftDetail('shift-1');
+
+      expect(component.selectedShiftForFullView()).toBe('shift-1');
+    });
+
+    it('debe volver a Finanzas conservando filtros al invocar closeFullShiftDetail', () => {
+      component.filterCashierId.set('user-1');
+      component.filterDiscrepancy.set('FALTANTE');
+      component.openFullShiftDetail('shift-1');
+
+      expect(component.selectedShiftForFullView()).toBe('shift-1');
+
+      component.closeFullShiftDetail();
+
+      expect(component.selectedShiftForFullView()).toBeNull();
+      // Los filtros se conservan intactos
+      expect(component.filterCashierId()).toBe('user-1');
+      expect(component.filterDiscrepancy()).toBe('FALTANTE');
+    });
   });
 });

@@ -239,9 +239,9 @@ describe('Repositories (Data Access Layer for Dexie.js)', () => {
       expect(savedProducts.length).toBe(0);
     });
 
-    it('debe definir version(3) en RestaurantPosDb conservando v1/v2 y agregando cachedCombos y cachedShiftMenus con índices requeridos', () => {
+    it('debe definir version(4) en RestaurantPosDb conservando v1/v2/v3 y agregando cachedPricingRules con índices requeridos', () => {
       const dbSchema = new RestaurantPosDb();
-      expect(dbSchema.verno).toBe(3);
+      expect(dbSchema.verno).toBe(4);
       const comboIndexes = dbSchema.cachedCombos.schema.indexes.map((i) => i.name);
       expect(dbSchema.cachedCombos.schema.primKey.name).toBe('id');
       expect(comboIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId']));
@@ -249,6 +249,10 @@ describe('Repositories (Data Access Layer for Dexie.js)', () => {
       const shiftMenuIndexes = dbSchema.cachedShiftMenus.schema.indexes.map((i) => i.name);
       expect(dbSchema.cachedShiftMenus.schema.primKey.name).toBe('id');
       expect(shiftMenuIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId']));
+
+      const pricingRuleIndexes = dbSchema.cachedPricingRules.schema.indexes.map((i) => i.name);
+      expect(dbSchema.cachedPricingRules.schema.primKey.name).toBe('id');
+      expect(pricingRuleIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'ruleType', 'isActive']));
     });
 
     it('debe persistir Combos offline con bloques CATEGORY (categoryId, minSelections/maxSelections) y modifierGroups aislados por tenantId y branchId', async () => {
