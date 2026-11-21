@@ -195,10 +195,11 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
 
         applyOperationalPresets(tenant.getId(), adminUser.id(), template, currency, timezone);
 
-        // 6. Semillar Catálogo Demo si fue solicitado y no es plantilla vacía
-        if (request.shouldIncludeDemoCatalog() && !"EMPTY".equals(template)) {
-            eventPublisher.publishEvent(new TenantOnboardedEvent(tenant.getId(), branch.getId(), template));
-        }
+        // 6. Semillar Catálogo Demo si fue solicitado y no es plantilla vacía (siempre garantiza categoría General)
+        String effectiveCatalogTemplate = (request.shouldIncludeDemoCatalog() && !"EMPTY".equals(template))
+            ? template
+            : "EMPTY";
+        eventPublisher.publishEvent(new TenantOnboardedEvent(tenant.getId(), branch.getId(), effectiveCatalogTemplate));
 
         // 7. Emitir sesión JWT "Ready to Sell"
         Set<String> permissions = new LinkedHashSet<>(SystemPermissions.ALL_PERMISSIONS);

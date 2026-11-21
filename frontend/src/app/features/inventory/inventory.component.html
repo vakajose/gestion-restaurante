@@ -730,7 +730,7 @@
         </datalist>
 
         <!-- Tabla de Líneas de Carga -->
-        <div class="overflow-x-auto border border-border dark:border-darkborder rounded-md">
+        <div class="overflow-x-auto lg:overflow-visible border border-border dark:border-darkborder rounded-md">
           <table data-testid="batch-load-lines-table" class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
@@ -767,20 +767,17 @@
                     }
                   </td>
                   <td class="py-2.5 px-3">
-                    <select
-                      [attr.aria-label]="'Seleccionar ítem línea ' + (idx + 1)"
-                      [attr.data-testid]="'batch-line-item-select-' + idx"
-                      [ngModel]="line.inventoryItemId"
-                      (ngModelChange)="onBatchLineSelectItem(line.rowId, $event)"
-                      class="form-control text-xs py-1.5 px-2.5"
-                    >
-                      <option value="">Seleccione ítem por nombre o SKU...</option>
-                      @for (invItem of activeInventoryItems(); track invItem.id) {
-                        <option [value]="invItem.id">
-                          {{ invItem.code }} — {{ invItem.name }} ({{ invItem.unit }})
-                        </option>
-                      }
-                    </select>
+                    <app-searchable-select
+                      [options]="inventoryItemSelectOptions()"
+                      [value]="line.inventoryItemId"
+                      (valueChange)="onBatchLineSelectItem(line.rowId, $event)"
+                      [compact]="true"
+                      [allowClear]="true"
+                      placeholder="Buscar ítem por nombre o SKU..."
+                      searchPlaceholder="Buscar por código SKU o nombre..."
+                      [testId]="'batch-line-item-select-' + idx"
+                      [ariaLabel]="'Seleccionar ítem línea ' + (idx + 1)"
+                    />
                     @if (line.unit) {
                       <span class="block text-[10px] text-bodytext mt-0.5">
                         Unidad: <strong>{{ line.unit }}</strong>
@@ -1060,18 +1057,32 @@
   @if (activeTab() === 'kardex') {
     <app-card [noPadding]="true">
       <div class="p-4 border-b border-border dark:border-darkborder flex flex-wrap items-center justify-between gap-3 bg-lightgray/30 dark:bg-dark">
-        <div class="relative w-full sm:w-72">
-          <input
-            type="text"
-            aria-label="Filtrar movimientos Kardex por ítem o tipo"
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-            placeholder="Filtrar por ítem o tipo..."
-            class="form-control text-xs pl-8 w-full"
-          />
-          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-bodytext pointer-events-none">
-            <app-icon name="magnifer" size="xs"></app-icon>
-          </span>
+        <div class="flex flex-wrap items-center gap-2.5 flex-1">
+          <div class="relative w-full sm:w-64">
+            <input
+              type="text"
+              aria-label="Filtrar movimientos Kardex por ítem o tipo"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              placeholder="Filtrar por ítem o tipo..."
+              class="form-control text-xs pl-8 w-full"
+            />
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-bodytext pointer-events-none">
+              <app-icon name="magnifer" size="xs"></app-icon>
+            </span>
+          </div>
+          <div class="w-full sm:w-64">
+            <app-searchable-select
+              [options]="stockIngredientSelectOptions()"
+              [value]="selectedIngredientFilter()"
+              (valueChange)="selectedIngredientFilter.set($event)"
+              [compact]="true"
+              [allowClear]="true"
+              placeholder="Todos los insumos..."
+              searchPlaceholder="Buscar insumo..."
+              testId="kardex-ingredient-filter"
+            />
+          </div>
         </div>
 
         <div class="text-xs text-bodytext dark:text-darklink font-medium">
@@ -1535,19 +1546,16 @@
 
           <div>
             <label for="initial-ingredient-select" class="block font-semibold mb-1">Insumo del Catálogo Maestro *</label>
-            <select
-              id="initial-ingredient-select"
-              data-testid="initial-ingredient-select"
-              [ngModel]="initialIngredientId()"
-              (ngModelChange)="initialIngredientId.set($event)"
-              class="form-control min-h-[44px] w-full text-xs"
-            >
-              @for (ing of filteredStock(); track ing.ingredientId) {
-                <option [value]="ing.ingredientId">
-                  {{ ing.ingredientName }} ({{ ing.unitOfMeasure }})
-                </option>
-              }
-            </select>
+            <app-searchable-select
+              [options]="stockIngredientSelectOptions()"
+              [value]="initialIngredientId()"
+              (valueChange)="initialIngredientId.set($event)"
+              [compact]="false"
+              [allowClear]="false"
+              placeholder="Seleccione insumo..."
+              searchPlaceholder="Buscar insumo..."
+              testId="initial-ingredient-select"
+            />
           </div>
 
           <div>

@@ -13,6 +13,8 @@ import {
   ButtonComponent,
   EmojiPickerComponent,
   ImageCropperModalComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
 } from '../../shared/components/ui';
 import { DailyMenusComponent } from './menus/daily-menus.component';
 import {
@@ -38,8 +40,9 @@ import {
   ModifierGroupDto,
   UnitOfMeasure,
 } from '../../core/models/catalog.models';
+import { PricingRulesPanelComponent } from './pricing-rules/pricing-rules-panel.component';
 
-export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifiers' | 'ingredients';
+export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifiers' | 'ingredients' | 'rules';
 
 @Component({
   selector: 'app-catalog',
@@ -53,6 +56,8 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
     DailyMenusComponent,
     BadgeComponent,
     ButtonComponent,
+    PricingRulesPanelComponent,
+    SearchableSelectComponent,
   ],
   templateUrl: './catalog.component.html',
 })
@@ -114,9 +119,29 @@ export class CatalogComponent implements OnInit {
   readonly showCreateIngredientModal = signal<boolean>(false);
   readonly showCreateCategoryModal = signal<boolean>(false);
 
-  // Asistente SKU para Combos (PB-078)
+  // Asistente SKU y auto-precio para Combos (PB-078 / TASK-808)
   readonly isComboCodeManuallyEdited = signal<boolean>(false);
   readonly isSuggestingComboCode = signal<boolean>(false);
+  readonly comboPriceManuallySet = signal<boolean>(false);
+
+  // Opciones para selectores buscables (<app-searchable-select>, TASK-809)
+  readonly ingredientSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.ingredients().map((ing) => ({
+      value: ing.id,
+      label: ing.name,
+      code: null,
+      sublabel: `Unidad: ${ing.unitOfMeasure} · Min: ${ing.minStockAlert}`,
+    }))
+  );
+
+  readonly dishSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.dishes().map((d) => ({
+      value: d.dishId,
+      label: d.name,
+      code: d.code,
+      sublabel: `${d.categoryName || 'Catálogo'} · Bs ${Number(d.effectivePrice ?? d.basePrice ?? 0).toFixed(2)}`,
+    }))
+  );
 
   // Complementos asignados al plato en modal Crear/Editar Plato
   readonly selectedDishModifierGroupIds = signal<string[]>([]);
@@ -334,7 +359,7 @@ export class CatalogComponent implements OnInit {
   }
 
   private isValidCatalogTab(tab: string): tab is CatalogTab {
-    return ['dishes', 'menus', 'categories', 'combos', 'modifiers', 'ingredients'].includes(tab);
+    return ['dishes', 'menus', 'categories', 'combos', 'modifiers', 'ingredients', 'rules'].includes(tab);
   }
 
   setTab(tab: CatalogTab): void {
@@ -1284,6 +1309,8 @@ export class CatalogComponent implements OnInit {
       modifierGroupIds: [],
     };
     this.isComboCodeManuallyEdited.set(false);
+    this.comboPriceManuallySet.set(false);
+    this.recalculateComboAutoPrice();
     this.isComboEditorOpen.set(true);
     if (defaultCat) {
       this.suggestComboCodeForCategory(defaultCat);
@@ -1294,6 +1321,7 @@ export class CatalogComponent implements OnInit {
     this.clearAlerts();
     this.editingComboId.set(combo.id);
     this.isComboCodeManuallyEdited.set(true);
+    this.comboPriceManuallySet.set(Number(combo.basePrice ?? 0) > 0);
     this.comboForm = {
       code: combo.code,
       name: combo.name,
@@ -1322,6 +1350,52 @@ export class CatalogComponent implements OnInit {
       modifierGroupIds: (combo.modifierGroups || []).map((g) => g.id),
     };
     this.isComboEditorOpen.set(true);
+  }
+
+  computeComboComponentsPrice(): number {
+    const dishMap = new Map(
+      this.dishes().map((d) => [d.dishId, Number(d.effectivePrice ?? d.basePrice ?? 0)])
+    );
+    let total = 0;
+    for (const item of this.comboForm.items) {
+      if ((item.selectionSource || 'FIXED') === 'FIXED' && item.defaultDishId) {
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        total += (dishMap.get(item.defaultDishId) ?? 0) * qty;
+      }
+    }
+    return Number(total.toFixed(2));
+  }
+
+  recalculateComboAutoPrice(force = false): void {
+    if (!force && this.comboPriceManuallySet() && Number(this.comboForm.basePrice) > 0) {
+      return;
+    }
+    const autoSum = this.computeComboComponentsPrice();
+    if (force || autoSum > 0) {
+      this.comboForm.basePrice = autoSum;
+      if (force) {
+        this.comboPriceManuallySet.set(false);
+      }
+    }
+  }
+
+  onComboPriceManualInput(value: number | string | null): void {
+    const parsed = Math.max(0, Number(value) || 0);
+    this.comboForm.basePrice = parsed;
+    this.comboPriceManuallySet.set(parsed > 0);
+    if (parsed === 0) {
+      this.recalculateComboAutoPrice();
+    }
+  }
+
+  onComboFixedDishChange(item: CreateComboItemRequest, dishId: string): void {
+    item.defaultDishId = dishId || null;
+    this.recalculateComboAutoPrice();
+  }
+
+  onComboFixedQtyChange(item: CreateComboItemRequest, qty: number | string | null): void {
+    item.quantity = Math.max(1, Number(qty) || 1);
+    this.recalculateComboAutoPrice();
   }
 
   closeComboModal(): void {
@@ -1393,10 +1467,12 @@ export class CatalogComponent implements OnInit {
         maxSelections: 1,
       },
     ];
+    this.recalculateComboAutoPrice();
   }
 
   removeComboItem(index: number): void {
     this.comboForm.items = this.comboForm.items.filter((_, idx) => idx !== index);
+    this.recalculateComboAutoPrice();
   }
 
   onComboItemSourceChange(item: CreateComboItemRequest, source: ComboSelectionSource | string): void {
@@ -1429,6 +1505,7 @@ export class CatalogComponent implements OnInit {
       item.options = [];
       item.defaultDishId = item.defaultDishId || this.dishes()[0]?.dishId || null;
     }
+    this.recalculateComboAutoPrice();
   }
 
   onComboItemMinChange(item: CreateComboItemRequest, minVal: number | string | null): void {

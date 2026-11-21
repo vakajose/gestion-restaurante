@@ -80,7 +80,7 @@ export class NavigationRegistryService {
       },
       {
         id: 'branch-mgmt',
-        caption: 'Gestión de Sucursal',
+        caption: labels['branchManagementSection'] || 'Gestión del Restaurante',
         items: [
           {
             id: 'catalog',
@@ -136,6 +136,13 @@ export class NavigationRegistryService {
                 queryParams: { tab: 'ingredients' },
                 testId: 'nav-catalog-ingredients',
                 requiredCapability: 'hasRecipes',
+              },
+              {
+                id: 'catalog-rules',
+                label: 'Reglas de Precios',
+                route: '/catalog',
+                queryParams: { tab: 'rules' },
+                testId: 'nav-catalog-rules',
               },
             ],
           },

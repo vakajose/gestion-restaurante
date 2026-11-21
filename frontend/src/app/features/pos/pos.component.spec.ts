@@ -1049,41 +1049,8 @@ describe('PosComponent', () => {
       expect(syncBtn).toBeTruthy();
     });
 
-    it('debe ocultar el botón de menú contextual [•••] cuando no existen opciones disponibles (TASK-702 / PB-081)', () => {
-      mockAuthService.hasPrivilege.mockReturnValue(false);
-      mockFinanceService.hasOpenShift.set(false);
-      mockFinanceService.hasOpenShift.set(true);
-      component.shiftMenu.set(null);
-      mockPosService.pendingCount.set(0);
-      fixture.detectChanges();
-
-      expect(component.hasContextMenuOptions()).toBe(false);
-      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeFalsy();
-
-      // También debe permanecer oculto si la caja está cerrada pero el usuario no puede abrir turno
-      mockFinanceService.hasOpenShift.set(false);
-      mockAuthService.hasPrivilege.mockReturnValue(false);
-      mockAuthService.currentUser.mockReturnValue({
-        id: 'usr-regular',
-        username: 'mesero1',
-        role: 'WAITER',
-        permissions: [],
-      });
-      fixture.detectChanges();
-
-      expect(component.hasContextMenuOptions()).toBe(false);
-      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeFalsy();
-    });
-
-    it('debe mostrar el botón de menú contextual [•••] cuando exista al menos una opción real (TASK-702 / PB-081)', () => {
-      mockAuthService.hasPrivilege.mockReturnValue(true);
+    it('no debe renderizar el botón de tres puntos [•••] ni el modal de reglas en POS (TASK-813)', () => {
       mockPosService.pendingCount.set(1);
-      fixture.detectChanges();
-
-      expect(component.hasContextMenuOptions()).toBe(true);
-      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeTruthy();
-
-      mockPosService.pendingCount.set(0);
       component.shiftMenu.set({
         id: 'assign-1',
         cashShiftId: 'shift-open-uuid-1',
@@ -1093,38 +1060,20 @@ describe('PosComponent', () => {
       });
       fixture.detectChanges();
 
-      expect(component.hasContextMenuOptions()).toBe(true);
-      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-context-dropdown"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pricing-rules-modal"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="toggle-daily-menu-mode-btn"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="desktop-sync-btn"]')).toBeTruthy();
     });
 
-    it('debe alternar la apertura y cierre del menú contextual táctil en cabecera', () => {
-      mockPosService.pendingCount.set(1);
-      fixture.detectChanges();
-      expect(component.isMobileMenuOpen()).toBe(false);
-
-      const menuBtn = fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]');
-      expect(menuBtn).toBeTruthy();
-
-      menuBtn.click();
-      fixture.detectChanges();
-      expect(component.isMobileMenuOpen()).toBe(true);
-
-      const dropdown = fixture.nativeElement.querySelector('[data-testid="pos-context-dropdown"]');
-      expect(dropdown).toBeTruthy();
-
-      component.closeMobileMenu();
-      fixture.detectChanges();
-      expect(component.isMobileMenuOpen()).toBe(false);
-    });
-
-    it('debe desplegar opción de abrir turno en el menú contextual cuando la caja esté cerrada', () => {
+    it('debe mostrar directamente el botón de abrir turno sin desplegable contextual cuando la caja está cerrada', () => {
       mockFinanceService.hasOpenShift.set(false);
-      component.isMobileMenuOpen.set(true);
       fixture.detectChanges();
 
-      const openShiftBtn = fixture.nativeElement.querySelector('[data-testid="context-open-shift-btn"]');
+      const openShiftBtn = fixture.nativeElement.querySelector('[data-testid="desktop-open-shift-btn"]');
       expect(openShiftBtn).toBeTruthy();
-      expect(openShiftBtn.textContent).toContain('Abrir Turno de Caja');
+      expect(openShiftBtn.textContent).toContain('Abrir Turno');
     });
   });
 
@@ -2086,15 +2035,6 @@ describe('PosComponent', () => {
 
       expect(mockPosService.setOrderDiscount).toHaveBeenCalledWith('FIXED', 15);
       expect(component.showOrderDiscountModal()).toBe(false);
-    });
-
-    it('debe abrir modal de gestión de reglas de precios', () => {
-      component.openPricingRulesModal();
-      expect(component.showPricingRulesModal()).toBe(true);
-      expect(mockPosService.loadPricingRules).toHaveBeenCalled();
-
-      component.closePricingRulesModal();
-      expect(component.showPricingRulesModal()).toBe(false);
     });
   });
 });

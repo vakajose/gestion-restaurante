@@ -31,7 +31,11 @@ public record CreateDailyMenuRequest(
 
     List<UUID> comboIds,
 
-    String defaultDayOfWeek
+    String defaultDayOfWeek,
+
+    List<String> defaultDaysOfWeek,
+
+    Boolean replaceDefaultDayConflicts
 ) {
     public CreateDailyMenuRequest(
         UUID branchId,
@@ -43,7 +47,7 @@ public record CreateDailyMenuRequest(
         boolean isTemplate,
         List<CreateDailyMenuItemRequest> items
     ) {
-        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, List.of(), null);
+        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, List.of(), null, null, false);
     }
 
     public CreateDailyMenuRequest(
@@ -57,11 +61,29 @@ public record CreateDailyMenuRequest(
         List<CreateDailyMenuItemRequest> items,
         List<UUID> comboIds
     ) {
-        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, comboIds, null);
+        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, comboIds, null, null, false);
+    }
+
+    public CreateDailyMenuRequest(
+        UUID branchId,
+        String name,
+        String description,
+        String dayOfWeek,
+        PriceMode priceMode,
+        BigDecimal packagePrice,
+        boolean isTemplate,
+        List<CreateDailyMenuItemRequest> items,
+        List<UUID> comboIds,
+        String defaultDayOfWeek
+    ) {
+        this(branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, items, comboIds, defaultDayOfWeek, null, false);
     }
 
     public CreateDailyMenuRequest {
         items = items != null ? List.copyOf(items) : List.of();
         comboIds = comboIds != null ? comboIds.stream().filter(Objects::nonNull).toList() : List.of();
+        defaultDaysOfWeek = defaultDaysOfWeek != null
+            ? defaultDaysOfWeek.stream().filter(Objects::nonNull).toList()
+            : null;
     }
 }

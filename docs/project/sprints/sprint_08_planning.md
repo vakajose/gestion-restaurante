@@ -25,7 +25,7 @@ last_updated: "2026-11-21"
 
 ---
 
-## 📋 Mapa de Tareas Planificadas — Sprint 8 (`TASK-801`–`TASK-807`)
+## 📋 Mapa de Tareas Planificadas — Sprint 8 (`TASK-801`–`TASK-813`)
 
 | Ola | Tarea | PB Origen | Prioridad | Flyway | Alcance Principal |
 | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -36,10 +36,17 @@ last_updated: "2026-11-21"
 | **3 (A)** | **TASK-804** | `PB-049` | `P1 - Alta` | `V31` | **Guía Inicial Interactiva en Side Panel + Spotlight (`driver.js`):** persistencia backend/offline, **Paso 0** (`/t/:slug` y acceso directo), checklist adaptado a plantilla y botón *"Mostrarme en pantalla"* con resaltado visual paso a paso y salida a *"Solo leer"*. |
 | **3 (B)** | **TASK-805** | `PB-062` | `P1 - Alta` | — | **Wiki / Manual Web Integrado en la Aplicación:** parser Markdown seguro sin XSS, documentación navegable por módulo/rol/rubro en ERP (`/help/wiki`) y Backoffice (`/platform/wiki`). |
 | **4** | **TASK-806** | `PB-058` | `P1 - Alta` | — | **Auditoría Integral OWASP Top 10, E2E Playwright y Certificación Pre-Release:** escaneo SAST/DAST/DevSecOps, pruebas anti-IDOR/SSRF/XSS/RBAC, specs E2E POM, Quality Gates completos y sincronización documental. |
+| **1C (A)** | **TASK-808** | UAT-S8 | `P1 - Alta` | — | **Onboarding Inline sin Modales, Animaciones CSS Globales y Combos 2 Cols + Auto-Precio:** revelación inline de confirmación de contraseña y resumen final, utilidades CSS livianas y grid 2 columnas en creador de combos con auto-suma cuando `basePrice == 0`. |
+| **1C (B)** | **TASK-809** | UAT-S8 | `P1 - Alta` | — | **Componente `<app-searchable-select>` Reutilizable:** búsqueda instantánea por SKU/código y nombre aplicada a Kardex, Carga Múltiple en lote, Catálogo y Menús. |
+| **1C (C)** | **TASK-813** | UAT-S8 | `P1 - Alta` | — | **Limpieza POS 3 Puntos, Reglas de Precios en Catálogo, Renombramiento de Menú y Branding Shell + Footer:** retirar menú 3 puntos en POS, mover gestor de Reglas a Catálogo (`?tab=rules`), renombrar `Gestión de Sucursal` $\rightarrow$ `Gestión del Restaurante`, nombre del restaurante en header sidebar y footer discreto global con soporte plataforma. |
+| **2C (A)** | **TASK-811** | UAT-S8 | `P1 - Alta` | `V32` | **Categoría `General` Obligatoria, Menús Multi-Día Limpios y N-Menús Compatibles:** categoría `General` invariante, retiro de `Modalidad de Cobro`/`Precio Paquete`/`Vender suelto`, filtro por categoría real, múltiples días predeterminados con color, N menús compatibles por Jornada con bloqueo de conflictos por ID y `overridePrice` verificado en POS/checkout. |
+| **2C (B)** | **TASK-812** | UAT-S8 | `P1 - Alta` | — | **Jornadas de Sucursal en Finanzas (`/finance`), Parámetro y Cuadre Consolidado:** parámetro `finance.auto_open_full_catalog_session`, pestaña Jornadas en `/finance` (apertura/cierre, turnos asociados, validación `0` turnos abiertos y resumen consolidado de cuadre). |
+| **3C** | **TASK-810** | UAT-S8 | `P1 - Alta` | — | **Tour Guiado Push-Viewport (`100vh`) y Rediseño Secuencial de Hitos:** panel lateral acoplado desplazando responsivamente Topbar/`<main>`/Footer y nuevos hitos (`Paso 0` + Hitos 1–5 no bloqueantes). |
 
 ---
 
 ## 🚫 Diferidos Explícitos (Fuera de Sprint 8)
 - **`PB-024` / `modules.analytics` (Rentabilidad por producto):** Pospuesto deliberadamente para **Sprint 9** tras el release v2 a Staging.
+- **`PB-084` (Jerarquía tonal y contraste en Dark/Light Mode / Combos):** Registrado en backlog como candidato para **Sprint 9**.
 - **Flujos operativos específicos de `RETAIL` y `GYM`:** Catalogados como `COMING_SOON` (`enabled = false`); se implementarán en sprints dedicados sin contaminar la plantilla `RESTAURANT`.
 - **Bloque multi-sucursal / Web-SEO (`PB-004`, `PB-033`, `PB-005`, `PB-064`–`PB-067`):** Pospuestos para ciclos posteriores.

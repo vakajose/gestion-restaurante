@@ -186,7 +186,7 @@ describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
     expect(component.suggestedSlug()).toBeNull();
   });
 
-  it('debe abrir el modal de confirmación de contraseña y rechazar si no coinciden', () => {
+  it('debe desplegar confirmación inline de contraseña y rechazar si no coinciden', () => {
     component.step1Form.setValue({
       legalName: 'Pizzería Bella Napoli',
       slug: 'bella-napoli',
@@ -198,8 +198,8 @@ describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
     component.requestStep1Advance();
     fixture.detectChanges();
 
-    expect(component.isPasswordModalOpen()).toBe(true);
-    expect(fixture.nativeElement.querySelector('[data-testid="confirm-password-modal"]')).toBeTruthy();
+    expect(component.isConfirmingPasswordInline()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="confirm-password-inline-section"].is-open')).toBeTruthy();
 
     component.confirmPasswordControl.setValue('otraClave');
     component.confirmPasswordAndAdvance();
@@ -210,7 +210,7 @@ describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="password-mismatch-error"]')?.textContent).toContain('Las contraseñas no coinciden.');
   });
 
-  it('debe completar los 3 pasos (rubro, plantilla sin checkbox redundante, resumen, carga y bienvenida -> /pos)', () => {
+  it('debe completar los 3 pasos (rubro, plantilla sin checkbox redundante, resumen inline, carga y bienvenida -> /pos)', () => {
     component.step1Form.setValue({
       legalName: 'Pizzería Bella Napoli',
       slug: 'bella-napoli',
@@ -219,10 +219,10 @@ describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
     });
     component.slugAvailable.set(true);
 
-    // Paso 1 -> Modal confirmar contraseña -> Paso 2
+    // Paso 1 -> Confirmación inline contraseña -> Paso 2
     component.requestStep1Advance();
     component.confirmPasswordControl.setValue('password123');
-    component.confirmPasswordAndAdvance();
+    component.requestStep1Advance();
     fixture.detectChanges();
     expect(component.currentStep()).toBe(2);
 
@@ -236,12 +236,12 @@ describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
     fixture.detectChanges();
     expect(component.currentStep()).toBe(3);
 
-    // Paso 3: elegir TRADITIONAL y abrir modal resumen
+    // Paso 3: elegir TRADITIONAL y abrir confirmación inline (sin paso 4 ni modal flotante)
     component.selectTemplate('TRADITIONAL');
-    component.openSummaryModal();
+    component.openSummaryInline();
     fixture.detectChanges();
-    expect(component.isSummaryModalOpen()).toBe(true);
-    expect(fixture.nativeElement.querySelector('[data-testid="onboarding-summary-modal"]')).toBeTruthy();
+    expect(component.isConfirmingSummaryInline()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="onboarding-summary-inline"]')).toBeTruthy();
 
     // Confirmar alta
     const tourSpy = vi.spyOn(tourService, 'startTour');

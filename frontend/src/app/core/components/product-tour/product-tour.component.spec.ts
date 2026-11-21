@@ -31,21 +31,23 @@ describe('ProductTourComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="product-tour-modal"]')).toBeFalsy();
   });
 
-  it('debe renderizar el modal con el Hito 1 cuando se activa el tour y navegar entre pasos', () => {
+  it('debe renderizar el panel push 100vh con el Hito 1 (Catálogo) cuando se activa el tour y navegar entre pasos (TASK-810)', () => {
     tourService.startTour();
     fixture.detectChanges();
 
-    const modal = fixture.nativeElement.querySelector('[data-testid="product-tour-modal"]');
+    const modal = fixture.nativeElement.querySelector('[data-testid="product-tour-modal"]') as HTMLElement;
     expect(modal).toBeTruthy();
+    expect(modal.className).toContain('lg:static');
+    expect(modal.className).toContain('lg:h-screen');
 
     const title = fixture.nativeElement.querySelector('[data-testid="tour-milestone-title"]');
-    expect(title.textContent).toContain('Hito 1: Apertura de Caja en POS');
+    expect(title.textContent).toContain('Hito 1: Catálogo');
 
     const nextBtn = fixture.nativeElement.querySelector('[data-testid="tour-next-btn"]') as HTMLButtonElement;
     nextBtn.click();
     fixture.detectChanges();
 
-    expect(title.textContent).toContain('Hito 2: Cobro de tu Primer Plato Demo');
+    expect(title.textContent).toContain('Hito 2: Menús y Jornada de Servicio');
   });
 
   it('debe cerrar y saltar el tour al presionar la tecla Escape', () => {

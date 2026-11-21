@@ -164,7 +164,7 @@
   </div>
 
   <!-- Pestañas de Auditoría -->
-  <div class="flex border-b border-border space-x-6">
+  <div class="flex border-b border-border space-x-6 overflow-x-auto">
     <button
       data-testid="tab-shifts"
       type="button"
@@ -172,13 +172,29 @@
       [class]="activeTab() === 'shifts'
         ? 'border-primary text-primary font-semibold'
         : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer"
+      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
     >
       <app-icon name="chart-square" size="sm"></app-icon>
-      <span>Historial de Turnos y Arqueos</span>
+      <span>Turnos y Arqueos</span>
       <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-medium bg-canvas text-gray-700 dark:text-gray-300">
         {{ filteredShifts().length }}
       </span>
+    </button>
+
+    <button
+      data-testid="tab-sessions"
+      type="button"
+      (click)="activeTab.set('sessions')"
+      [class]="activeTab() === 'sessions'
+        ? 'border-primary text-primary font-semibold'
+        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+    >
+      <app-icon name="receipt-list" size="sm"></app-icon>
+      <span>Jornadas</span>
+      @if (activeServiceSession()) {
+        <app-badge color="success" [pill]="true" size="sm">Activa</app-badge>
+      }
     </button>
 
     <button
@@ -217,6 +233,202 @@
       }
     </button>
   </div>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 0: JORNADAS OPERATIVAS Y CONSOLIDACIÓN DE SUCURSAL (TASK-812) -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'sessions') {
+    <div class="space-y-5 tecton-tab-enter" data-testid="finance-sessions-panel">
+      <!-- Tarjeta de Jornada Activa -->
+      <app-card [noPadding]="true">
+        <div class="p-5 sm:p-6 space-y-4" data-testid="active-service-session-card">
+          @if (activeServiceSession(); as active) {
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xl">📅</span>
+                  <h2 class="text-base font-bold text-link dark:text-white">
+                    Jornada en Curso ({{ active.session.serviceDate }})
+                  </h2>
+                  <app-badge [color]="active.session.status === 'ACTIVE' ? 'success' : 'primary'" size="sm">
+                    {{ active.session.status === 'ACTIVE' ? 'En Curso' : 'Configurada' }}
+                  </app-badge>
+                  <app-badge color="info" size="sm">
+                    {{ active.session.menuMode === 'FULL_CATALOG' ? 'Carta Completa' : 'Menú(s) Seleccionados' }}
+                  </app-badge>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="text-bodytext dark:text-darklink font-medium">Menús activos:</span>
+                  @for (mName of (active.session.menuNames?.length ? active.session.menuNames : [active.session.dailyMenuName || 'Carta Completa']); track $index) {
+                    <app-badge color="primary" size="sm">{{ mName }}</app-badge>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center gap-4 text-xs text-bodytext dark:text-darklink pt-1">
+                  <span>Turnos abiertos: <strong class="text-link dark:text-white">{{ active.openShiftsCount }}</strong></span>
+                  <span>Turnos cerrados: <strong class="text-link dark:text-white">{{ active.closedShiftsCount }}</strong></span>
+                  <span>Ventas acumuladas: <strong class="text-primary font-mono">Bs. {{ (active.totalCashSales + active.totalCardSales + active.totalOtherSales) | number:'1.2-2' }}</strong></span>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <app-button
+                  variant="soft-primary"
+                  size="sm"
+                  data-testid="btn-open-service-session"
+                  (btnClick)="openOpenSessionModal()"
+                >
+                  ⚙️ Cambiar Menús de Jornada
+                </app-button>
+                <app-button
+                  variant="danger"
+                  size="sm"
+                  data-testid="btn-close-service-session"
+                  [disabled]="active.openShiftsCount > 0 || isSubmitting()"
+                  [loading]="isSubmitting()"
+                  (btnClick)="closeAndConsolidateSession(active)"
+                >
+                  🔒 Cerrar y Consolidar Jornada
+                </app-button>
+              </div>
+            </div>
+
+            @if (active.openShiftsCount > 0) {
+              <div class="p-3 rounded-lg bg-lightwarning/70 border border-warning/30 text-xs text-warning font-medium" data-testid="session-close-open-shifts-guard">
+                ⚠️ Hay {{ active.openShiftsCount }} turno(s) de caja abierto(s). Todos los cajeros deben cerrar sus turnos antes de poder cerrar y consolidar la Jornada.
+              </div>
+            }
+          } @else {
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <h2 class="text-base font-bold text-link dark:text-white flex items-center gap-2">
+                  <span>📅</span>
+                  <span>No hay Jornada Operativa abierta hoy</span>
+                </h2>
+                <p class="text-xs text-bodytext dark:text-darklink">
+                  Abre la Jornada seleccionando Carta Completa o combinando N menús sin platos/combos repetidos. Los cajeros operarán automáticamente sobre esta Jornada.
+                </p>
+              </div>
+              <app-button
+                variant="primary"
+                size="sm"
+                data-testid="btn-open-service-session"
+                (btnClick)="openOpenSessionModal()"
+              >
+                ＋ Abrir Jornada de Servicio
+              </app-button>
+            </div>
+          }
+        </div>
+      </app-card>
+
+      <!-- Historial de Jornadas y Turnos Asociados -->
+      <app-card [noPadding]="true">
+        <div class="p-4 sm:p-5 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-link dark:text-white">Historial de Jornadas de la Sucursal</h3>
+            <p class="text-xs text-bodytext dark:text-darklink">Consulta turnos vinculados y el arqueo consolidado de cada jornada.</p>
+          </div>
+          <span class="text-xs font-semibold text-bodytext">{{ serviceSessions().length }} jornada(s)</span>
+        </div>
+
+        @if (serviceSessions().length === 0) {
+          <div class="py-10 text-center text-xs text-bodytext dark:text-darklink">
+            No se registraron jornadas operativas todavía en esta sucursal.
+          </div>
+        } @else {
+          <div class="divide-y divide-border dark:divide-darkborder" data-testid="service-sessions-list">
+            @for (item of serviceSessions(); track item.session.id) {
+              <div class="p-4 sm:p-5 space-y-3" [attr.data-testid]="'service-session-row-' + item.session.id">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div class="space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-bold text-sm text-link dark:text-white">{{ item.session.serviceDate }}</span>
+                      <app-badge [color]="item.session.status === 'CLOSED' ? 'neutral' : 'success'" size="sm">
+                        {{ item.session.status === 'CLOSED' ? 'Cerrada' : (item.session.status === 'ACTIVE' ? 'Activa' : 'Configurada') }}
+                      </app-badge>
+                      <span class="text-xs font-semibold text-primary">
+                        {{ item.session.menuNames?.join(' + ') || item.session.dailyMenuName || 'Carta Completa' }}
+                      </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4 text-xs text-bodytext dark:text-darklink">
+                      <span>Turnos: <strong>{{ item.shifts.length }}</strong> ({{ item.openShiftsCount }} abiertos)</span>
+                      <span>Ventas: <strong class="font-mono text-link dark:text-white">Bs. {{ (item.totalCashSales + item.totalCardSales + item.totalOtherSales) | number:'1.2-2' }}</strong></span>
+                      <span>Esperado Ef.: <strong class="font-mono">Bs. {{ item.totalExpectedCash | number:'1.2-2' }}</strong></span>
+                      <span>Diferencia: <strong class="font-mono" [class.text-error]="item.totalDifference < 0" [class.text-success]="item.totalDifference >= 0">Bs. {{ item.totalDifference | number:'1.2-2' }}</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      (click)="toggleExpandedSession(item.session.id)"
+                      [attr.data-testid]="'btn-toggle-session-shifts-' + item.session.id"
+                      class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer"
+                    >
+                      {{ expandedSessionId() === item.session.id ? 'Ocultar Turnos ▲' : 'Ver Turnos (' + item.shifts.length + ') ▼' }}
+                    </button>
+                    <button
+                      type="button"
+                      (click)="openSessionConsolidationModal(item)"
+                      [attr.data-testid]="'btn-view-session-consolidation-' + item.session.id"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-link dark:text-white cursor-pointer"
+                    >
+                      📊 Consolidado
+                    </button>
+                  </div>
+                </div>
+
+                @if (expandedSessionId() === item.session.id) {
+                  <div class="pl-3 border-l-2 border-primary/40 space-y-2">
+                    @if (item.shifts.length === 0) {
+                      <p class="text-xs text-bodytext italic">Sin turnos de caja registrados en esta jornada.</p>
+                    } @else {
+                      <div class="overflow-x-auto border border-border dark:border-darkborder rounded-lg">
+                        <table class="w-full text-xs text-left">
+                          <thead class="bg-canvas text-bodytext font-semibold border-b border-border">
+                            <tr>
+                              <th class="px-3 py-2">Cajero</th>
+                              <th class="px-3 py-2">Apertura</th>
+                              <th class="px-3 py-2 text-center">Estado</th>
+                              <th class="px-3 py-2 text-right">Ventas Ef.</th>
+                              <th class="px-3 py-2 text-right">Real Ef.</th>
+                              <th class="px-3 py-2 text-right">Diferencia</th>
+                              <th class="px-3 py-2 text-right">Detalle</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-border">
+                            @for (sh of item.shifts; track sh.id) {
+                              <tr>
+                                <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ sh.openedByName || 'Cajero' }}</td>
+                                <td class="px-3 py-2 font-mono">{{ sh.openedAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}</td>
+                                <td class="px-3 py-2 text-center">
+                                  <app-badge [color]="sh.status === 'OPEN' ? 'success' : 'neutral'" size="sm">{{ sh.status }}</app-badge>
+                                </td>
+                                <td class="px-3 py-2 text-right font-mono">Bs. {{ sh.totalCashSales | number:'1.2-2' }}</td>
+                                <td class="px-3 py-2 text-right font-mono">{{ sh.actualCash !== null && sh.actualCash !== undefined ? ('Bs. ' + (sh.actualCash | number:'1.2-2')) : '—' }}</td>
+                                <td class="px-3 py-2 text-right font-mono">{{ sh.difference !== null && sh.difference !== undefined ? ('Bs. ' + (sh.difference | number:'1.2-2')) : '—' }}</td>
+                                <td class="px-3 py-2 text-right">
+                                  <button type="button" (click)="openFullShiftDetail(sh.id)" class="text-primary hover:underline font-semibold cursor-pointer">
+                                    Ver Detalle
+                                  </button>
+                                </td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </app-card>
+    </div>
+  }
 
   <!-- ========================================================================= -->
   <!-- TAB 1: HISTORIAL DE TURNOS Y ARQUEOS -->
@@ -983,6 +1195,238 @@
         </select>
       </app-form-field>
     </div>
+  </div>
+</app-modal>
+
+<!-- ========================================================================= -->
+<!-- MODAL: ABRIR / CONFIGURAR JORNADA CON N MENÚS COMPATIBLES (TASK-812) -->
+<!-- ========================================================================= -->
+<app-modal
+  [isOpen]="showOpenSessionModal()"
+  title="Configurar / Abrir Jornada de Sucursal"
+  subtitle="Elige Carta Completa o combina múltiples menús sin platos ni combos repetidos."
+  size="lg"
+  [hasCustomFooter]="true"
+  (closeModal)="closeOpenSessionModal()"
+>
+  <div class="space-y-4 text-xs" data-testid="open-service-session-modal">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <label
+        for="sessionModeDailyMenuRadio"
+        class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+        [ngClass]="sessionMenuModeInput() === 'DAILY_MENU' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+      >
+        <input
+          id="sessionModeDailyMenuRadio"
+          type="radio"
+          name="sessionMenuMode"
+          value="DAILY_MENU"
+          [ngModel]="sessionMenuModeInput()"
+          (ngModelChange)="sessionMenuModeInput.set($event)"
+          class="mt-0.5"
+          data-testid="session-mode-daily-radio"
+        />
+        <div>
+          <div class="font-bold text-link dark:text-white">🍽️ Menú(s) del Día</div>
+          <p class="text-bodytext mt-0.5">Selecciona 1 o varios menús compatibles (ej. Mañana + Tarde).</p>
+        </div>
+      </label>
+
+      <label
+        for="sessionModeFullCatalogRadio"
+        class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+        [ngClass]="sessionMenuModeInput() === 'FULL_CATALOG' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+      >
+        <input
+          id="sessionModeFullCatalogRadio"
+          type="radio"
+          name="sessionMenuMode"
+          value="FULL_CATALOG"
+          [ngModel]="sessionMenuModeInput()"
+          (ngModelChange)="sessionMenuModeInput.set($event)"
+          class="mt-0.5"
+          data-testid="session-mode-full-radio"
+        />
+        <div>
+          <div class="font-bold text-link dark:text-white">📖 Carta Completa</div>
+          <p class="text-bodytext mt-0.5">Habilita todo el catálogo y combos activos de la sucursal.</p>
+        </div>
+      </label>
+    </div>
+
+    @if (sessionMenuModeInput() === 'DAILY_MENU') {
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-link dark:text-white uppercase tracking-wider">
+            Selecciona Menús Compatibles ({{ selectedSessionMenuIds().length }})
+          </span>
+          <a routerLink="/catalog" [queryParams]="{ tab: 'menus' }" class="text-primary hover:underline font-semibold">
+            Crear / Editar Menús →
+          </a>
+        </div>
+
+        @if (selectableDailyMenus().length === 0) {
+          <p class="p-4 rounded-lg border border-dashed border-border text-center text-bodytext">
+            No hay menús personalizados creados en esta sucursal. Puedes usar Carta Completa o crear uno en Catálogo → Menús.
+          </p>
+        } @else {
+          <div class="space-y-2 max-h-60 overflow-y-auto p-2 rounded-lg border border-border dark:border-darkborder">
+            @for (menu of selectableDailyMenus(); track menu.id) {
+              <label
+                [for]="'session-menu-checkbox-' + menu.id"
+                class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer transition-colors"
+                [ngClass]="isSessionMenuSelected(menu.id) ? 'border-primary bg-lightprimary/20' : 'border-transparent hover:bg-canvas'"
+              >
+                <input
+                  [id]="'session-menu-checkbox-' + menu.id"
+                  type="checkbox"
+                  [checked]="isSessionMenuSelected(menu.id)"
+                  (change)="toggleSessionMenuSelection(menu.id)"
+                  [attr.data-testid]="'session-menu-option-' + menu.id"
+                  class="mt-0.5 w-4 h-4 rounded text-primary"
+                />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-link dark:text-white">{{ menu.name }}</span>
+                    @if (menu.isDefaultForToday || suggestedMenuId() === menu.id) {
+                      <app-badge color="success" size="sm">⭐ Por defecto hoy</app-badge>
+                    }
+                  </div>
+                  <p class="text-[11px] text-bodytext mt-0.5">
+                    {{ menu.items.length }} plato(s) · {{ menu.comboIds?.length || 0 }} combo(s)
+                  </p>
+                </div>
+              </label>
+            }
+          </div>
+        }
+
+        @if (selectedSessionMenuOverlaps().length > 0) {
+          <div
+            class="p-3 rounded-lg bg-lighterror text-error border border-error/30 font-semibold"
+            data-testid="session-menu-overlap-warning"
+          >
+            ⚠️ Menú incompatible: hay elementos duplicados entre los menús elegidos ({{ selectedSessionMenuOverlaps().join(', ') }}). Desmarca uno para continuar.
+          </div>
+        }
+      </div>
+    }
+
+    <div>
+      <label for="sessionNotesField" class="block font-semibold text-link dark:text-white mb-1">Notas Operativas (Opcional)</label>
+      <input
+        id="sessionNotesField"
+        type="text"
+        [ngModel]="sessionNotesInput()"
+        (ngModelChange)="sessionNotesInput.set($event)"
+        placeholder="Ej. Servicio almuerzo y cena fin de semana"
+        class="form-control text-xs"
+      />
+    </div>
+  </div>
+
+  <div modalFooter class="flex items-center justify-end gap-2 w-full">
+    <app-button variant="neutral" size="sm" (btnClick)="closeOpenSessionModal()">Cancelar</app-button>
+    <app-button
+      variant="primary"
+      size="sm"
+      data-testid="confirm-open-service-session-btn"
+      [loading]="isSubmitting()"
+      [disabled]="isSubmitting() || (sessionMenuModeInput() === 'DAILY_MENU' && (selectedSessionMenuIds().length === 0 || selectedSessionMenuOverlaps().length > 0))"
+      (btnClick)="confirmOpenServiceSession()"
+    >
+      Guardar y Activar Jornada
+    </app-button>
+  </div>
+</app-modal>
+
+<!-- ========================================================================= -->
+<!-- MODAL: RESUMEN CONSOLIDADO DE JORNADA (ARQUEO GENERAL) (TASK-812) -->
+<!-- ========================================================================= -->
+<app-modal
+  [isOpen]="consolidatedSessionOverview() !== null"
+  title="Consolidado General de Jornada"
+  [subtitle]="consolidatedSessionOverview() ? ('Fecha: ' + consolidatedSessionOverview()!.session.serviceDate + ' · ' + (consolidatedSessionOverview()!.session.menuNames?.join(' + ') || 'Carta Completa')) : ''"
+  size="lg"
+  [hasCustomFooter]="true"
+  (closeModal)="closeSessionConsolidationModal()"
+>
+  @if (consolidatedSessionOverview(); as ov) {
+    <div class="space-y-4 text-xs" data-testid="session-consolidation-modal">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Turnos Cerrados</div>
+          <div class="text-lg font-bold text-link dark:text-white mt-0.5">{{ ov.closedShiftsCount }}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Base Inicial Total</div>
+          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalInitialCash | number:'1.2-2' }}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Ventas Efectivo</div>
+          <div class="text-lg font-bold font-mono text-primary mt-0.5">Bs. {{ ov.totalCashSales | number:'1.2-2' }}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Tarjeta + Otros/QR</div>
+          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ (ov.totalCardSales + ov.totalOtherSales) | number:'1.2-2' }}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Gastos Gaveta</div>
+          <div class="text-lg font-bold font-mono text-error mt-0.5">- Bs. {{ ov.totalCashExpenses | number:'1.2-2' }}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Efectivo Esperado</div>
+          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalExpectedCash | number:'1.2-2' }}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Efectivo Real Contado</div>
+          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalActualCash | number:'1.2-2' }}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-canvas border border-border">
+          <div class="text-bodytext">Diferencia Neta</div>
+          <div
+            class="text-lg font-bold font-mono mt-0.5"
+            [class.text-error]="ov.totalDifference < 0"
+            [class.text-success]="ov.totalDifference >= 0"
+          >
+            {{ ov.totalDifference > 0 ? '+' : '' }}Bs. {{ ov.totalDifference | number:'1.2-2' }}
+          </div>
+        </div>
+      </div>
+
+      @if (ov.shifts.length > 0) {
+        <div class="border border-border dark:border-darkborder rounded-lg overflow-hidden">
+          <table class="w-full text-left">
+            <thead class="bg-canvas text-bodytext font-semibold border-b border-border">
+              <tr>
+                <th class="px-3 py-2">Cajero</th>
+                <th class="px-3 py-2">Estado</th>
+                <th class="px-3 py-2 text-right">Ventas Totales</th>
+                <th class="px-3 py-2 text-right">Esperado Ef.</th>
+                <th class="px-3 py-2 text-right">Real Ef.</th>
+                <th class="px-3 py-2 text-right">Dif.</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (s of ov.shifts; track s.id) {
+                <tr>
+                  <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ s.openedByName || 'Cajero' }}</td>
+                  <td class="px-3 py-2">{{ s.status }}</td>
+                  <td class="px-3 py-2 text-right font-mono">Bs. {{ (s.totalCashSales + s.totalCardSales + s.totalOtherSales) | number:'1.2-2' }}</td>
+                  <td class="px-3 py-2 text-right font-mono">Bs. {{ (s.expectedCash ?? 0) | number:'1.2-2' }}</td>
+                  <td class="px-3 py-2 text-right font-mono">{{ s.actualCash !== null && s.actualCash !== undefined ? ('Bs. ' + (s.actualCash | number:'1.2-2')) : '—' }}</td>
+                  <td class="px-3 py-2 text-right font-mono">{{ s.difference !== null && s.difference !== undefined ? ('Bs. ' + (s.difference | number:'1.2-2')) : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <div modalFooter class="flex items-center justify-end w-full">
+    <app-button variant="primary" size="sm" (btnClick)="closeSessionConsolidationModal()">Cerrar Resumen</app-button>
   </div>
 </app-modal>
 

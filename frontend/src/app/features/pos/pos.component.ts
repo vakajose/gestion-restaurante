@@ -23,8 +23,6 @@ import {
   OrderItemSelectionRequest,
   SelectedModifierRequest,
   OrderType,
-  PricingRuleDto,
-  CreatePricingRuleRequest,
 } from '../../core/models/pos.models';
 import {
   BranchServiceSessionDto,
@@ -81,7 +79,6 @@ export class PosComponent implements OnInit {
   readonly catalogViewMode = signal<'grid' | 'compact' | 'list'>('grid');
   readonly failedImageIds = signal<Set<string>>(new Set());
   readonly isMobileCartOpen = signal<boolean>(false);
-  readonly isMobileMenuOpen = signal<boolean>(false);
 
   // Estados de Modales
   readonly showCheckoutModal = signal<boolean>(false);
@@ -232,25 +229,6 @@ export class PosComponent implements OnInit {
   readonly orderDiscountTypeInput = signal<'NONE' | 'FIXED' | 'PERCENTAGE'>('PERCENTAGE');
   readonly orderDiscountValueInput = signal<number>(0);
 
-  // Estados para Drawer / Modal de Gestión de Reglas de Precios (TASK-714)
-  readonly showPricingRulesModal = signal<boolean>(false);
-  readonly showCreateRuleForm = signal<boolean>(false);
-  readonly isSavingRule = signal<boolean>(false);
-  readonly newRuleName = signal<string>('');
-  readonly newRuleDescription = signal<string>('');
-  readonly newRuleType = signal<'PRODUCT_COMBINATION' | 'QUANTITY_THRESHOLD' | 'ORDER_SUBTOTAL_THRESHOLD'>('ORDER_SUBTOTAL_THRESHOLD');
-  readonly newRuleDiscountType = signal<'FIXED' | 'PERCENTAGE' | 'SPECIAL_PRICE'>('PERCENTAGE');
-  readonly newRuleDiscountValue = signal<number>(10);
-  readonly newRuleTargetScope = signal<'ORDER' | 'MATCHED_ITEMS'>('ORDER');
-  readonly newRuleAutoApply = signal<boolean>(false);
-  readonly newRuleMinSubtotal = signal<number>(100);
-  readonly newRuleMinQuantity = signal<number>(2);
-  readonly newRuleSelectedDishIds = signal<string[]>([]);
-  readonly newRuleStartDate = signal<string>('');
-  readonly newRuleEndDate = signal<string>('');
-  readonly newRuleStartTime = signal<string>('');
-  readonly newRuleEndTime = signal<string>('');
-
   // Computeds defensivos para Reglas de Precios y Descuentos en UI (TASK-714 / TASK-715)
   readonly autoAppliedRules = computed(() =>
     typeof this.posService.autoAppliedRules === 'function' ? this.posService.autoAppliedRules() : []
@@ -264,9 +242,6 @@ export class PosComponent implements OnInit {
   readonly orderDiscountAmount = computed(() =>
     typeof this.posService.orderDiscountAmount === 'function' ? this.posService.orderDiscountAmount() : 0
   );
-  readonly pricingRulesList = computed(() =>
-    typeof this.posService.pricingRules === 'function' ? this.posService.pricingRules() : []
-  );
 
   // Permiso para abrir turno de caja (ADMIN, SUPERADMIN o con permisos explícitos)
   readonly canOpenShift = computed(() => {
@@ -275,15 +250,6 @@ export class PosComponent implements OnInit {
     if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') return true;
     return this.authService.hasPrivilege(['finance:shifts', 'finance:shifts_supervisor']);
   });
-
-  // Visibilidad del menú contextual [•••] (TASK-702 / PB-081)
-  readonly hasContextMenuOptions = computed(
-    () =>
-      (!this.financeService.hasOpenShift() && this.canOpenShift()) ||
-      !!this.shiftMenu() ||
-      this.posService.pendingCount() > 0 ||
-      this.canManagePricingRules()
-  );
 
   // Nombre del cajero en sesión activa para visualización en ticket
   readonly cashierName = computed(() => {
@@ -664,14 +630,6 @@ export class PosComponent implements OnInit {
 
   toggleDailyMenuMode(): void {
     this.isDailyMenuOnly.update((v) => !v);
-  }
-
-  toggleMobileMenu(): void {
-    this.isMobileMenuOpen.update((v) => !v);
-  }
-
-  closeMobileMenu(): void {
-    this.isMobileMenuOpen.set(false);
   }
 
   setCourseFilter(course: string): void {
@@ -2118,111 +2076,6 @@ export class PosComponent implements OnInit {
 
   closeOrderDiscountModal(): void {
     this.showOrderDiscountModal.set(false);
-  }
-
-  openPricingRulesModal(): void {
-    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
-    void this.posService.loadPricingRules(branchId || undefined);
-    this.showCreateRuleForm.set(false);
-    this.showPricingRulesModal.set(true);
-  }
-
-  closePricingRulesModal(): void {
-    this.showPricingRulesModal.set(false);
-    this.showCreateRuleForm.set(false);
-  }
-
-  togglePricingRule(rule: PricingRuleDto): void {
-    this.posService.togglePricingRule(rule.id).subscribe({
-      next: (updated) => {
-        const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
-        void this.posService.loadPricingRules(branchId || undefined);
-        this.showNotification('success', `Regla "${updated.name}" ${updated.isActive ? 'activada' : 'desactivada'}`);
-      },
-      error: () => {
-        this.showNotification('error', 'Error al alternar estado de la regla');
-      },
-    });
-  }
-
-  deletePricingRule(ruleId: string): void {
-    if (!confirm('¿Estás seguro de eliminar esta regla de precios?')) return;
-    this.posService.deletePricingRule(ruleId).subscribe({
-      next: () => {
-        const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
-        void this.posService.loadPricingRules(branchId || undefined);
-        this.showNotification('success', 'Regla de precios eliminada');
-      },
-      error: () => {
-        this.showNotification('error', 'Error al eliminar la regla');
-      },
-    });
-  }
-
-  savePricingRuleSubmit(): void {
-    const name = this.newRuleName().trim();
-    if (!name) {
-      this.showNotification('warning', 'El nombre de la regla es obligatorio');
-      return;
-    }
-    const val = this.newRuleDiscountValue();
-    if (val <= 0) {
-      this.showNotification('warning', 'El valor del descuento debe ser mayor a 0');
-      return;
-    }
-
-    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || null;
-    const ruleType = this.newRuleType();
-    const conditions: Record<string, unknown> = {};
-
-    if (ruleType === 'ORDER_SUBTOTAL_THRESHOLD') {
-      conditions['minSubtotal'] = this.newRuleMinSubtotal();
-    } else if (ruleType === 'QUANTITY_THRESHOLD') {
-      conditions['minQuantity'] = this.newRuleMinQuantity();
-      if (this.newRuleSelectedDishIds().length > 0) {
-        conditions['productIds'] = this.newRuleSelectedDishIds();
-      }
-    } else if (ruleType === 'PRODUCT_COMBINATION') {
-      if (this.newRuleSelectedDishIds().length === 0) {
-        this.showNotification('warning', 'Selecciona al menos un producto para la combinación');
-        return;
-      }
-      conditions['productIds'] = this.newRuleSelectedDishIds();
-    }
-
-    const request: CreatePricingRuleRequest = {
-      branchId,
-      name,
-      description: this.newRuleDescription().trim() || null,
-      ruleType,
-      conditionsJson: JSON.stringify(conditions),
-      discountType: this.newRuleDiscountType(),
-      discountValue: val,
-      targetScope: this.newRuleTargetScope(),
-      autoApply: this.newRuleAutoApply(),
-      startDate: this.newRuleStartDate() || null,
-      endDate: this.newRuleEndDate() || null,
-      startTime: this.newRuleStartTime() ? `${this.newRuleStartTime()}:00` : null,
-      endTime: this.newRuleEndTime() ? `${this.newRuleEndTime()}:00` : null,
-      isActive: true,
-    };
-
-    this.isSavingRule.set(true);
-    this.posService.createPricingRule(request).subscribe({
-      next: (created) => {
-        this.isSavingRule.set(false);
-        this.showCreateRuleForm.set(false);
-        this.newRuleName.set('');
-        this.newRuleDescription.set('');
-        this.newRuleSelectedDishIds.set([]);
-        void this.posService.loadPricingRules(branchId || undefined);
-        this.showNotification('success', `Regla "${created.name}" creada exitosamente`);
-      },
-      error: (err) => {
-        this.isSavingRule.set(false);
-        this.showNotification('error', err.error?.detail || err.error?.message || 'Error al guardar la regla');
-      },
-    });
   }
 
   private showNotification(

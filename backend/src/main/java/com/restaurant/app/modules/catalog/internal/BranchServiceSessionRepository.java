@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.catalog.internal;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,4 +18,6 @@ interface BranchServiceSessionRepository extends JpaRepository<BranchServiceSess
     List<BranchServiceSession> findOpenSessionsByTenant(@Param("tenantId") UUID tenantId);
 
     Optional<BranchServiceSession> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    List<BranchServiceSession> findByTenantIdAndBranchIdOrderByCreatedAtDesc(UUID tenantId, UUID branchId, Pageable pageable);
 }

@@ -26,7 +26,8 @@ class VerticalProfileCatalog {
             "orderSlipLabel", "Comanda",
             "recipeLabel", "Receta",
             "ingredientPlural", "Insumos",
-            "menuPlural", "Menús del Día"
+            "menuPlural", "Menús del Día",
+            "branchManagementSection", "Gestión del Restaurante"
         ),
         "KITCHEN_PREP_CHECK",
         List.of(
@@ -75,7 +76,8 @@ class VerticalProfileCatalog {
             "orderSlipLabel", "Ticket de Venta",
             "recipeLabel", "Composición",
             "ingredientPlural", "Unidades",
-            "menuPlural", "Listas de Precios"
+            "menuPlural", "Listas de Precios",
+            "branchManagementSection", "Gestión del Comercio"
         ),
         "RESTOCK_OR_DAMAGE",
         List.of()
@@ -95,7 +97,8 @@ class VerticalProfileCatalog {
             "orderSlipLabel", "Comprobante",
             "recipeLabel", "Composición",
             "ingredientPlural", "Suplementos",
-            "menuPlural", "Planes Vigentes"
+            "menuPlural", "Planes Vigentes",
+            "branchManagementSection", "Gestión del Gimnasio"
         ),
         "NO_PHYSICAL_IMPACT",
         List.of()

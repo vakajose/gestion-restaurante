@@ -20,10 +20,12 @@ import { filter } from 'rxjs';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
+import { CompanyService } from './core/services/company.service';
 import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
 import { PlatformBrandingService } from './core/services/platform-branding.service';
 import { VerticalProfileService } from './core/services/vertical-profile.service';
+import { TenantBindingService } from './features/auth/tenant-binding.service';
 import {
   NavItem,
   NavigationRegistryService,
@@ -36,7 +38,7 @@ import {
   ThemeCustomizerComponent,
   ToastPortalComponent,
 } from './shared/components/ui';
-import { BranchDto } from './core/models/company.models';
+import { BranchDto, TenantDto } from './core/models/company.models';
 
 @Component({
   selector: 'app-root',
@@ -66,11 +68,29 @@ export class AppComponent implements OnInit {
   readonly platformBrandingService = inject(PlatformBrandingService);
   readonly verticalProfileService = inject(VerticalProfileService);
   readonly navigationRegistry = inject(NavigationRegistryService);
+  private readonly companyService = inject(CompanyService, { optional: true });
+  private readonly tenantBindingService = inject(TenantBindingService, { optional: true });
 
   readonly title = this.platformBrandingService.brandName;
   readonly brandInitial = computed<string>(() => {
     const name = this.title().trim();
     return name.length > 0 ? name.charAt(0).toUpperCase() : 'T';
+  });
+  readonly companyInfo = signal<TenantDto | null>(null);
+  readonly restaurantDisplayName = computed<string>(() => {
+    const legal = this.companyInfo()?.legalName?.trim();
+    if (legal && legal.length > 0) {
+      return legal;
+    }
+    const bound = this.tenantBindingService?.getBoundTenant()?.commercialName?.trim();
+    if (bound && bound.length > 0) {
+      return bound;
+    }
+    return this.title();
+  });
+  readonly restaurantInitial = computed<string>(() => {
+    const name = this.restaurantDisplayName().trim();
+    return name.length > 0 ? name.charAt(0).toUpperCase() : 'R';
   });
 
   readonly isBranchDropdownOpen = signal<boolean>(false);
@@ -79,6 +99,7 @@ export class AppComponent implements OnInit {
   readonly expandedGroupIds = signal<Set<string>>(new Set(['team-security', 'system-config']));
   readonly activeFlyoutGroupId = signal<string | null>(null);
   private lastLoadedVerticalTenantId: string | null = null;
+  private lastLoadedCompanyTenantId: string | null = null;
 
   /**
    * Indica si en pantallas Desktop (>= 1024px) el sidebar está en modo Mini-Rail (76px solo íconos).
@@ -131,6 +152,16 @@ export class AppComponent implements OnInit {
         this.verticalProfileService.loadProfile().subscribe({ error: () => undefined });
       } else if (!user) {
         this.lastLoadedVerticalTenantId = null;
+      }
+      if (user && user.tenantId && user.tenantId !== this.lastLoadedCompanyTenantId) {
+        this.lastLoadedCompanyTenantId = user.tenantId;
+        this.companyService?.getCompany().subscribe({
+          next: (tenant) => this.companyInfo.set(tenant),
+          error: () => undefined,
+        });
+      } else if (!user) {
+        this.lastLoadedCompanyTenantId = null;
+        this.companyInfo.set(null);
       }
     });
   }

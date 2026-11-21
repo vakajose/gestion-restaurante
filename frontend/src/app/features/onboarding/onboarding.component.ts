@@ -152,9 +152,8 @@ export class OnboardingComponent implements OnInit {
   readonly showPassword = signal<boolean>(false);
   readonly showConfirmPassword = signal<boolean>(false);
 
-  // Modal de confirmación de contraseña (Paso 1 -> Paso 2)
-  readonly isPasswordModalOpen = signal<boolean>(false);
-  readonly isPasswordModalClosing = signal<boolean>(false);
+  // Confirmación inline de contraseña (Paso 1) y resumen final inline (Paso 3)
+  readonly isConfirmingPasswordInline = signal<boolean>(false);
   readonly passwordMismatchError = signal<boolean>(false);
 
   // Catálogo de rubros y plantillas
@@ -162,9 +161,8 @@ export class OnboardingComponent implements OnInit {
   readonly selectedVerticalCode = signal<string>('RESTAURANT');
   readonly selectedTemplate = signal<BusinessTemplate>('FAST_FOOD');
 
-  // Modal de resumen (Paso 3 -> Provisión)
-  readonly isSummaryModalOpen = signal<boolean>(false);
-  readonly isSummaryModalClosing = signal<boolean>(false);
+  // Confirmación inline de resumen (Paso 3 -> Provisión sin paso 4)
+  readonly isConfirmingSummaryInline = signal<boolean>(false);
 
   // Estados de provisión y bienvenida
   readonly isSubmitting = signal<boolean>(false);
@@ -174,7 +172,6 @@ export class OnboardingComponent implements OnInit {
   readonly completedCompanyName = signal<string>('');
   readonly completedUsername = signal<string>('');
 
-  private modalCloseTimer: ReturnType<typeof setTimeout> | null = null;
   private welcomeRedirectTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly step1Form = this.fb.group({
@@ -208,13 +205,16 @@ export class OnboardingComponent implements OnInit {
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
-      if (this.modalCloseTimer) {
-        clearTimeout(this.modalCloseTimer);
-      }
       if (this.welcomeRedirectTimer) {
         clearTimeout(this.welcomeRedirectTimer);
       }
     });
+
+    this.step1Form.controls.password.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.passwordMismatchError.set(false);
+      });
 
     this.onboardingService
       .listPublicVerticals()
@@ -345,31 +345,29 @@ export class OnboardingComponent implements OnInit {
     this.showConfirmPassword.update((v) => !v);
   }
 
-  // Paso 1 -> Modal Confirmación de Contraseña -> Paso 2
+  // Paso 1 -> Confirmación inline de contraseña -> Paso 2
   requestStep1Advance(): void {
     if (this.step1Form.invalid || this.slugAvailable() === false) {
       this.step1Form.markAllAsTouched();
       return;
     }
     this.errorMessage.set(null);
-    this.passwordMismatchError.set(false);
-    this.confirmPasswordControl.reset('');
-    this.showConfirmPassword.set(false);
-    this.isPasswordModalClosing.set(false);
-    this.isPasswordModalOpen.set(true);
-  }
 
-  closePasswordModal(immediate = false): void {
-    if (immediate) {
-      this.isPasswordModalClosing.set(false);
-      this.isPasswordModalOpen.set(false);
+    if (!this.isConfirmingPasswordInline()) {
+      this.passwordMismatchError.set(false);
+      this.confirmPasswordControl.reset('');
+      this.showConfirmPassword.set(false);
+      this.isConfirmingPasswordInline.set(true);
       return;
     }
-    this.isPasswordModalClosing.set(true);
-    this.modalCloseTimer = setTimeout(() => {
-      this.isPasswordModalClosing.set(false);
-      this.isPasswordModalOpen.set(false);
-    }, 170);
+
+    this.confirmPasswordAndAdvance();
+  }
+
+  cancelInlinePasswordConfirm(): void {
+    this.isConfirmingPasswordInline.set(false);
+    this.passwordMismatchError.set(false);
+    this.confirmPasswordControl.reset('');
   }
 
   confirmPasswordAndAdvance(): void {
@@ -381,7 +379,7 @@ export class OnboardingComponent implements OnInit {
       return;
     }
     this.passwordMismatchError.set(false);
-    this.closePasswordModal(true);
+    this.isConfirmingPasswordInline.set(false);
     this.currentStep.set(2);
   }
 
@@ -412,28 +410,29 @@ export class OnboardingComponent implements OnInit {
   prevStep(): void {
     const current = this.currentStep();
     if (current === 2) {
+      this.isConfirmingSummaryInline.set(false);
       this.currentStep.set(1);
     } else if (current === 3) {
-      this.currentStep.set(2);
+      if (this.isConfirmingSummaryInline()) {
+        this.isConfirmingSummaryInline.set(false);
+      } else {
+        this.currentStep.set(2);
+      }
     }
   }
 
-  openSummaryModal(): void {
+  openSummaryInline(): void {
     if (this.step1Form.invalid) {
       this.currentStep.set(1);
       this.step1Form.markAllAsTouched();
       return;
     }
-    this.isSummaryModalClosing.set(false);
-    this.isSummaryModalOpen.set(true);
+    this.errorMessage.set(null);
+    this.isConfirmingSummaryInline.set(true);
   }
 
-  closeSummaryModal(): void {
-    this.isSummaryModalClosing.set(true);
-    this.modalCloseTimer = setTimeout(() => {
-      this.isSummaryModalClosing.set(false);
-      this.isSummaryModalOpen.set(false);
-    }, 170);
+  closeSummaryInline(): void {
+    this.isConfirmingSummaryInline.set(false);
   }
 
   confirmAndSubmitOnboarding(): void {
@@ -442,8 +441,7 @@ export class OnboardingComponent implements OnInit {
     }
 
     this.isSubmitting.set(true);
-    this.isSummaryModalOpen.set(false);
-    this.isSummaryModalClosing.set(false);
+    this.isConfirmingSummaryInline.set(false);
     this.provisioningStage.set('loading');
     this.errorMessage.set(null);
 

@@ -396,4 +396,38 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V32__default_general_category_and_multi_menu_sessions.sql should be discovered by Flyway and contain required DDL")
+    void v32ScriptShouldContainGeneralCategoryAndMultiMenuSessions() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v32 = Arrays.stream(flyway.info().all())
+                .filter(m -> "32".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v32).isNotNull();
+        assertThat(v32.getScript()).isEqualTo("V32__default_general_category_and_multi_menu_sessions.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V32__default_general_category_and_multi_menu_sessions.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS daily_menu_default_days");
+        assertThat(sql).containsIgnoringCase("uq_daily_menu_default_days_scope");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS branch_service_session_menus");
+        assertThat(sql).contains("'General'");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

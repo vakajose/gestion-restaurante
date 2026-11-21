@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.catalog.api;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,6 +44,10 @@ public interface DailyMenuPublicApi {
 
     BranchServiceSessionDto closeServiceSession(UUID tenantId, UUID sessionId);
 
+    default List<BranchServiceSessionDto> listServiceSessions(UUID tenantId, UUID branchId, int limit) {
+        return List.of();
+    }
+
     ShiftMenuDto instantiateTemplateForShift(UUID tenantId, UUID branchId, UUID cashShiftId, UUID menuTemplateId, Map<UUID, Integer> customQuotas, UUID assignedBy);
 
     Optional<ShiftMenuDto> getShiftMenu(UUID cashShiftId);
@@ -56,4 +61,13 @@ public interface DailyMenuPublicApi {
     }
 
     Optional<ShiftMenuItemDto> findShiftMenuItem(UUID cashShiftId, UUID dishId);
+
+    default Optional<BigDecimal> findActiveDailyMenuOverridePrice(
+        UUID tenantId,
+        UUID branchId,
+        UUID cashShiftId,
+        UUID dishId
+    ) {
+        return Optional.empty();
+    }
 }

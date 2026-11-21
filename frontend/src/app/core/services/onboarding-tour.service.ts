@@ -47,71 +47,89 @@ export class OnboardingTourService {
     const orderSlipLabel = labels['orderSlipLabel'] || 'Comanda';
     const sellablePlural = labels['sellablePlural'] || 'Platos';
     const ingredientPlural = labels['ingredientPlural'] || 'Insumos';
-    const isDefaultRestaurant = sellablePlural === 'Platos';
 
     return [
       {
-        id: 'open-shift',
+        id: 'customize-catalog',
         index: 0,
         stepNumber: 1,
-        title: 'Hito 1: Apertura de Caja en POS',
-        subtitle: 'Punto de Venta (/pos)',
+        title: `Hito 1: Catálogo (${sellablePlural} y Categorías)`,
+        subtitle: `Categoría General y ${sellablePlural} (/catalog)`,
         description:
-          'Para comenzar tu jornada operativa, abre tu primer turno de caja ingresando el monto inicial en efectivo y selecciona tus ítems en el terminal POS.',
-        icon: '🔓',
-        route: '/pos',
-        actionLabel: 'Ir al Punto de Venta',
-        highlightTip: 'Consejo: Toda venta queda asociada al turno de caja activo de tu sucursal.',
-        tourTargetSelector: '[data-tour="pos-shift-action"]',
-        fallbackSelector: '[data-testid="welcome-open-shift-btn"], [data-testid="pos-topbar-modality-selector"]',
+          `Sin categorías ni ${sellablePlural.toLowerCase()} el sistema no puede operar. Ya incluimos la categoría "General"; crea al menos una categoría adicional si deseas y registra tu primer ${labels['sellableSingular']?.toLowerCase() || 'plato'}. Funciones avanzadas (Combos, Complementos y Reglas de Precios) están detalladas en la Wiki.`,
+        icon: '🍽️',
+        route: '/catalog',
+        actionLabel: 'Ir al Catálogo',
+        highlightTip:
+          'Consejo: Empieza con 1 categoría y 1 plato; consulta la Wiki cuando necesites Combos o Reglas.',
+        tourTargetSelector: '[data-tour="catalog-section"]',
+        fallbackSelector: '[data-testid="create-dish-btn"]',
       },
       {
-        id: 'first-sale',
+        id: 'configure-daily-menu',
         index: 1,
         stepNumber: 2,
-        title: isDefaultRestaurant
-          ? 'Hito 2: Cobro de tu Primer Plato Demo'
-          : `Hito 2: Cobro de tu Primer ${labels['sellableSingular'] || 'Ítem'} Demo`,
-        subtitle: `Emisión de ${orderSlipLabel} Rápida (/pos)`,
+        title: 'Hito 2: Menús y Jornada de Servicio',
+        subtitle: 'Menú del Día vs Carta Completa (/catalog?tab=menus)',
         description:
-          'Hemos precargado 3 elementos de demostración listos para usar. Agrégalos al carrito, elige el método de pago (Efectivo, QR o Tarjeta) y registra tu primera venta en segundos.',
+          'Un Menú limita qué platos y cupos se venden en la jornada del día; si no configuras uno específico, se usará Carta Completa con todo tu catálogo cargado. Abre y consolida cada Jornada en Finanzas → Jornadas.',
+        icon: '📋',
+        route: '/catalog',
+        queryParams: { tab: 'menus' },
+        actionLabel: 'Explorar Menús',
+        highlightTip:
+          'Consejo: Asigna días predeterminados a tus menús o ábrelos manualmente en Finanzas → Jornadas.',
+        tourTargetSelector: '[data-testid="btn-create-menu"]',
+        fallbackSelector: '[data-testid="goto-finance-sessions-link"], [data-tour="catalog-section"]',
+      },
+      {
+        id: 'open-shift',
+        index: 2,
+        stepNumber: 3,
+        title: 'Hito 3: Apertura de Caja, Primer Cobro y Control',
+        subtitle: `POS (/pos) y Control de Caja (/cash-control)`,
+        description:
+          `Abre tu turno ingresando el efectivo inicial y realiza tu primer cobro demo generando una ${orderSlipLabel.toLowerCase()}. En "Control de Caja" (/cash-control) supervisas el arqueo en vivo, gastos de gaveta y anulaciones.`,
         icon: '💳',
         route: '/pos',
-        actionLabel: 'Probar Cobro en POS',
-        highlightTip: 'Consejo: El POS funciona incluso sin internet gracias a su motor Offline-First.',
-        tourTargetSelector: '[data-tour="pos-cart-pay"]',
-        fallbackSelector: '[data-testid="mobile-sheet-checkout-btn"], [data-testid="pos-topbar-modality-selector"]',
+        actionLabel: 'Ir al Punto de Venta',
+        highlightTip:
+          'Consejo: El POS funciona incluso sin internet gracias al motor Offline-First.',
+        tourTargetSelector: '[data-tour="pos-shift-action"]',
+        fallbackSelector: '[data-tour="pos-cart-pay"], [data-testid="desktop-open-shift-btn"]',
       },
       {
         id: 'check-kardex',
-        index: 2,
-        stepNumber: 3,
-        title: 'Hito 3: Validación Automática en Kardex',
-        subtitle: `Inventario e ${ingredientPlural} (/inventory)`,
+        index: 3,
+        stepNumber: 4,
+        title: `Hito 4: Inventario, ${ingredientPlural} y Kardex`,
+        subtitle: `Control de Stock Opcional y Costos (/inventory)`,
         description:
-          `Cada vez que cobras en el POS, el Kardex descuenta automáticamente las existencias de cada ${labels['ingredientSingular']?.toLowerCase() || 'ingrediente'} o unidad de stock en tiempo real.`,
+          `El Kardex es opcional para empezar: puedes vender platos sin receta estricta, o vincular ${ingredientPlural.toLowerCase()} y recetas (BOM) para descontar stock automáticamente en cada venta y controlar costos reales y mermas.`,
         icon: '📦',
         route: '/inventory',
         queryParams: { tab: 'kardex' },
         actionLabel: 'Ver Kardex e Inventario',
-        highlightTip: 'Consejo: Revisa los movimientos de salida automática tras realizar tu venta de prueba.',
+        highlightTip:
+          'Consejo: Activa el inventario cuando quieras calcular rentabilidad neta y alertas de stock bajo.',
         tourTargetSelector: '[data-tour="inventory-kardex"]',
         fallbackSelector: '[data-testid="create-inventory-item-btn"]',
       },
       {
-        id: 'customize-catalog',
-        index: 3,
-        stepNumber: 4,
-        title: 'Hito 4: Subida y Gestión de tu Catálogo',
-        subtitle: `Catálogo y ${sellablePlural} (/catalog)`,
+        id: 'branches-profile-wiki',
+        index: 4,
+        stepNumber: 5,
+        title: 'Hito 5: Sucursales, Perfil y Wiki Operativa',
+        subtitle: 'Multisucursal, Seguridad y Ayuda (/help/wiki)',
         description:
-          'Cuando estés listo para personalizar tu catálogo definitivo, administra tus categorías, precios y productos o elimina los ítems de prueba con un clic.',
-        icon: '🍽️',
-        route: '/catalog',
-        actionLabel: 'Explorar Catálogo',
-        highlightTip: 'Consejo: Puedes ajustar precios por sucursal y definir el costo de cada producto.',
-        tourTargetSelector: '[data-tour="catalog-section"]',
-        fallbackSelector: '[data-testid="create-dish-btn"]',
+          'Desde "Sucursales" administras sedes y zonas horarias, en "Mi Perfil" cambias tu contraseña o PIN supervisor, y en la Wiki encuentras manuales completos de Combos, Reglas y Reportes.',
+        icon: '📘',
+        route: '/help/wiki',
+        actionLabel: 'Abrir Wiki',
+        highlightTip:
+          'Consejo: Puedes volver a abrir esta guía en cualquier momento desde el botón de ayuda superior.',
+        tourTargetSelector: '[data-testid="tour-open-wiki-btn"]',
+        fallbackSelector: '[data-testid="nav-help-wiki"]',
       },
     ];
   });

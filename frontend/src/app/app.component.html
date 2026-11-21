@@ -16,22 +16,23 @@
       [class]="sidebarClasses()"
       (mouseleave)="closeMiniRailFlyout()"
     >
-      <!-- Brand / Header del Sidebar -->
+      <!-- Brand / Header del Sidebar: Nombre del Restaurante / Negocio -->
       <div
-        class="h-16 flex items-center justify-between px-5 border-b border-sidebar-border shrink-0"
+        class="min-h-[64px] py-2.5 flex items-center justify-between px-4 border-b border-sidebar-border shrink-0"
         [class.lg:justify-center]="isMiniRailActive()"
         [class.lg:px-2]="isMiniRailActive()"
       >
         <div class="flex items-center space-x-3 min-w-0">
           <div class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-white font-bold text-lg shadow-xs shrink-0">
-            {{ brandInitial() }}
+            {{ restaurantInitial() }}
           </div>
           <span
-            data-testid="platform-brand-name"
-            class="font-bold text-sidebar-heading text-base tracking-wide truncate"
+            data-testid="restaurant-brand-name"
+            class="font-bold text-sidebar-heading text-sm leading-snug tracking-tight line-clamp-2 break-words"
             [class.lg:hidden]="isMiniRailActive()"
+            [title]="restaurantDisplayName()"
           >
-            {{ title() }}
+            {{ restaurantDisplayName() }}
           </span>
         </div>
         <button
@@ -377,14 +378,47 @@
         </div>
       </header>
 
-      <main class="flex-1 overflow-y-auto bg-canvas transition-colors duration-200 p-4 sm:p-6">
-        <div class="max-w-[1536px] mx-auto w-full">
+      <main class="flex-1 overflow-y-auto bg-canvas transition-colors duration-200 flex flex-col">
+        <div class="max-w-[1536px] mx-auto w-full flex-1 p-4 sm:p-6">
           <router-outlet></router-outlet>
         </div>
+
+        <footer
+          data-testid="app-global-footer"
+          class="mt-auto border-t border-border/60 dark:border-darkborder/70 bg-surface/70 dark:bg-darksurface/60 px-4 sm:px-6 py-2.5 text-[11px] text-bodytext dark:text-darklink shrink-0"
+        >
+          <div class="max-w-[1536px] mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              <span class="font-semibold text-link dark:text-white truncate">{{ restaurantDisplayName() }}</span>
+              @if (branchContextService.activeBranch(); as activeBranch) {
+                <span class="opacity-50">•</span>
+                <span>{{ activeBranch.name }}</span>
+                @if (activeBranch.phone) {
+                  <span class="opacity-50">•</span>
+                  <span>Tel: {{ activeBranch.phone }}</span>
+                }
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 shrink-0">
+              <span>
+                Plataforma: <strong data-testid="platform-brand-name" class="text-link dark:text-white">{{ title() }}</strong>
+              </span>
+              @if (platformBrandingService.supportEmail(); as sEmail) {
+                <span class="opacity-50">•</span>
+                <a [href]="'mailto:' + sEmail" class="hover:text-primary transition-colors">Soporte: {{ sEmail }}</a>
+              }
+              @if (platformBrandingService.supportPhone(); as sPhone) {
+                <span class="opacity-50">•</span>
+                <span>{{ sPhone }}</span>
+              }
+            </div>
+          </div>
+        </footer>
       </main>
     </div>
 
-    <app-product-tour></app-product-tour>
+    <app-product-tour class="shrink-0"></app-product-tour>
     <app-inactivity-modal></app-inactivity-modal>
   </div>
 } @else {

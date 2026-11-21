@@ -11,9 +11,9 @@ tags:
 last_updated: "2026-11-21"
 ---
 
-# 🚀 Backlog — Sprint 8 (`TASK-801`–`TASK-807`)
+# 🚀 Backlog — Sprint 8 (`TASK-801`–`TASK-813`)
 
-> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (Rama feat/sprint-8)`  
+> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (TASK-801..813 ✅ en feat/sprint-8)`  
 > **Backlog Histórico Sprint 8:** [`sprint_08_backlog.md`](./project/sprints/sprint_08_backlog.md)  
 > **Documento Maestro de Planificación:** [`sprint_08_planning.md`](./project/sprints/sprint_08_planning.md)  
 > **Histórico Sprint 7:** [`sprint_07_backlog.md`](./project/sprints/sprint_07_backlog.md)  
@@ -24,9 +24,9 @@ last_updated: "2026-11-21"
 
 ## 📋 Reglas Operativas del Sprint 8
 
-1. **Orden Estricto por Olas:** `Ola 0` (Docs/Rama) $\rightarrow$ `Ola 1` (Base Multi-Rubro, Onboarding/Login UX y Menú 2 Niveles) $\rightarrow$ `Ola 2` (Cancelaciones Multi-Rubro y Hardware ESC/POS) $\rightarrow$ `Ola 3` (Guía Spotlight `driver.js` y Wiki In-App) $\rightarrow$ `Ola 4` (OWASP Top 10, E2E y Sync-Always).
-2. **Flyway Secuencial (`V30`–`V31`):** `V30` (`TASK-801`: `tenants.business_vertical`), `V31` (`TASK-804`: `user_onboarding_progress`). Nunca modificar `V1`–`V29`.
-3. **Diferidos Explícitos:** `PB-024` (`modules.analytics`) y operativa específica de `RETAIL`/`GYM` (`COMING_SOON`) quedan fuera del Sprint 8.
+1. **Orden Estricto por Olas:** `Ola 0` (Docs/Rama) $\rightarrow$ `Olas 1–4` (`TASK-801`–`TASK-807` ✅) $\rightarrow$ **Fase Complementaria:** `Ola 1C` (`TASK-808`, `TASK-809`, `TASK-813`) $\rightarrow$ `Ola 2C` (`TASK-811`, `TASK-812`) $\rightarrow$ `Ola 3C` (`TASK-810`) $\rightarrow$ `Ola 4C` (Quality Gates, E2E Live y Sync-Always).
+2. **Flyway Secuencial (`V30`–`V32`):** `V30` (`TASK-801`), `V31` (`TASK-804`), `V32` (`TASK-811`: categoría `General`, días predeterminados multidía y N-menús por jornada). Nunca modificar migraciones ya aplicadas.
+3. **Diferidos Explícitos:** `PB-024` (`modules.analytics`), `PB-084` (Jerarquía tonal/contraste Dark Mode Sprint 9) y operativa específica de `RETAIL`/`GYM` (`COMING_SOON`) quedan fuera del Sprint 8.
 4. **Quality Gates:** `./mvnw test` (incluyendo `RestaurantModularityTests` y `FlywayMigrationTest`), `frontend/` (`npm run lint && npm test -- --watch=false && npm run build`), `backoffice-frontend/` (`npm run lint && npm test -- --run && npm run build`), `./scripts/security/run-security-scan.sh --quick` y E2E Playwright POM. Prohibido `git push` autónomo.
 
 ---
@@ -60,3 +60,19 @@ last_updated: "2026-11-21"
 ## 🌊 Ola 4 — Auditoría OWASP Top 10, E2E y Cierre Documental
 
 - [x] **TASK-806 [SEC/QA/DOCS] [ALL] (`PB-058`):** Ejecutada auditoría OWASP Top 10 (DevSecOps `--quick`, SpotBugs `0` bugs, `npm audit` `0` vulns, pruebas anti-IDOR/SSRF/XSS/RBAC, acta [`docs/security/owasp_sprint8_audit.md`](./security/owasp_sprint8_audit.md)), ampliado E2E Playwright POM (`sprint8-multivertical.spec.ts` sin `waitForTimeout`/`sleep`), certificados Quality Gates (`264` backend, `53`/`491` ERP frontend, `13`/`28` Backoffice) y sincronizados `sprint_08_backlog.md`, `product_backlog/`, `docs/sdd/` e `inventario_de_pruebas.md`.
+
+---
+
+## 🌊 Fase Complementaria Sprint 8 (`TASK-808`–`TASK-813`)
+
+### Ola 1C — UX Base, Animaciones CSS, Combos 2 Cols, Searchable Select, Branding Shell y Reglas en Catálogo
+- [x] **TASK-808 [UI/UX] [GLOBAL]:** Animaciones globales ligeras en `styles.css`, confirmación inline animada en Onboarding (sin modales flotantes en Paso 1 y Paso 3), y rediseño de Creador de Combos a 2 columnas responsive (`lg:grid-cols-12`) con `Precio Base` destacado y auto-suma desde componentes cuando es `0`.
+- [x] **TASK-809 [UI/UX] [SHARED]:** Componente reutilizable `<app-searchable-select>` con búsqueda por SKU/código y nombre, integrado en Inventario/Kardex/Lotes y Catálogo/Menús.
+- [x] **TASK-813 [POS/CATALOG/SHELL] [UX]:** Retiro del botón de 3 puntos del POS, migración del gestor/editor de **Reglas de Precios** a Catálogo (`?tab=rules` + subítem Sidebar), renombramiento de `Gestión de Sucursal` $\rightarrow$ `Gestión del Restaurante` (por vertical), nombre del restaurante en el header superior izquierdo del sidebar (hasta 2 líneas) y footer global discreto con datos del restaurante, plataforma y contacto del superadmin (`/api/v1/public/platform/branding`).
+
+### Ola 2C — Categoría `General`, Menús Multi-Día, N-Menús Compatibles (`V32`) y Jornadas en Finanzas (`/finance`)
+- [x] **TASK-811 [ARQ/NEG] [CATALOG/POS] (`V32`):** Categoría `General` obligatoria e invariante (incluso plantilla `EMPTY` y bloqueo al eliminar última categoría), limpieza del creador de Menús (retirar `Modalidad de Cobro`, `Precio Paquete`, `"Vender suelto en POS"` y apertura de Jornada; filtro por Categoría real para Platos con `overridePrice` y Combos sin override), múltiples días predeterminados con código de color, N menús compatibles por Jornada con detección estricta de conflicto por ID (`"Menú incompatible"`) y aplicación E2E de `overridePrice` en POS/checkout.
+- [x] **TASK-812 [FINANCE/POS] [ARQ]:** Parámetro `finance.auto_open_full_catalog_session` ajustado (si `false`, exige jornada abierta por Admin; si `true`, auto-inicia con menú predeterminado del día / carta completa), pestaña **"Jornadas"** en Finanzas y Arqueos (`/finance`) para abrir/cerrar Jornadas, listar sus Turnos (`serviceSessionId`), validar cierre de turnos previos y mostrar Modal de Cuadre Consolidado de la Jornada.
+
+### Ola 3C — Tour Guiado Push-Viewport (`100vh`) y Rediseño Secuencial de Hitos
+- [x] **TASK-810 [UX/DOCS] [ERP]:** Convertir Side Panel de Tour Guiado en columna flex push-viewport de `100vh` (desplazando Topbar, `<main>` y Footer responsivamente con transición suave) y rediseñar hitos no bloqueantes (`Paso 0` `/t/:slug`, `Hito 1` Catálogo + `General`, `Hito 2` Menús/Jornada, `Hito 3` POS + Control de Caja, `Hito 4` Inventario/Kardex, `Hito 5` Sucursales, Perfil y Wiki).

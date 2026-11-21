@@ -23,9 +23,11 @@ export class Sprint8Page {
     await this.page.locator('[data-testid="admin-password-input"]').fill(password);
     await this.page.locator('[data-testid="step1-next-btn"]').click();
 
-    await expect(this.page.locator('[data-testid="confirm-password-modal"]')).toBeVisible();
-    await this.page.locator('[data-testid="confirm-password-input"]').fill(password);
-    await this.page.locator('[data-testid="confirm-password-submit-btn"]').click();
+    await expect(this.page.locator('[data-testid="confirm-password-inline-section"]')).toBeVisible();
+    const confirmInput = this.page.locator('[data-testid="confirm-password-input"]');
+    await expect(confirmInput).toBeVisible();
+    await confirmInput.fill(password);
+    await this.page.locator('[data-testid="step1-next-btn"]').click();
 
     await expect(this.page.locator('[data-testid="vertical-card-RESTAURANT"]')).toBeVisible();
     await expect(this.page.locator('[data-testid="vertical-card-RETAIL"]')).toBeDisabled();
@@ -36,7 +38,7 @@ export class Sprint8Page {
     await this.page.locator('[data-testid="template-card-FAST_FOOD"]').click();
     await this.page.locator('[data-testid="open-summary-btn"]').click();
 
-    await expect(this.page.locator('[data-testid="onboarding-summary-modal"]')).toBeVisible();
+    await expect(this.page.locator('[data-testid="onboarding-summary-inline"]')).toBeVisible();
     await this.page.locator('[data-testid="confirm-onboarding-btn"]').click();
 
     const continueBtn = this.page.locator('[data-testid="onboarding-continue-pos-btn"]');
@@ -70,10 +72,17 @@ export class Sprint8Page {
   }
 
   async verifyTwoLevelSidebarAndWiki(): Promise<void> {
+    await expect(this.page.locator('[data-testid="restaurant-brand-name"]')).toBeVisible();
+    await expect(this.page.locator('[data-testid="app-global-footer"]')).toBeVisible();
+    await expect(this.page.locator('[data-testid="main-sidebar"]')).toContainText(
+      'Gestión del Restaurante'
+    );
+
     const catalogToggle = this.page.locator('[data-testid="nav-catalog-toggle"]');
     await expect(catalogToggle).toBeVisible();
     await catalogToggle.click();
     await expect(this.page.locator('[data-testid="nav-catalog-menus"]')).toBeVisible();
+    await expect(this.page.locator('[data-testid="nav-catalog-rules"]')).toBeVisible();
 
     await this.page.locator('[data-testid="nav-help-wiki"]').click();
     await this.page.waitForURL('**/help/wiki', { timeout: 15000 });

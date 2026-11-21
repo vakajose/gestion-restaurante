@@ -25,34 +25,39 @@ describe('OnboardingTourService', () => {
     localStorage.clear();
   });
 
-  it('debe inicializarse con 4 hitos interactivos e inactivo por defecto', () => {
-    expect(service.totalSteps()).toBe(4);
+  it('debe inicializarse con 5 hitos interactivos e inactivo por defecto (TASK-810)', () => {
+    expect(service.totalSteps()).toBe(5);
     expect(service.isTourActive()).toBe(false);
     expect(service.currentStepIndex()).toBe(0);
     expect(service.isCompleted()).toBe(false);
     expect(service.currentMilestone().stepNumber).toBe(1);
+    expect(service.currentMilestone().id).toBe('customize-catalog');
   });
 
-  it('debe iniciar el tour desde el paso 0 al llamar a startTour()', () => {
+  it('debe iniciar el tour desde el hito 1 al llamar a startTour()', () => {
     service.startTour();
     expect(service.isTourActive()).toBe(true);
     expect(service.currentStepIndex()).toBe(0);
-    expect(service.progressPercentage()).toBe(25);
+    expect(service.progressPercentage()).toBe(20);
   });
 
-  it('debe avanzar por los 4 hitos con nextStep() y completar al finalizar el cuarto paso', () => {
+  it('debe avanzar por los 5 hitos con nextStep() y completar al finalizar el quinto paso', () => {
     service.startTour();
 
     service.nextStep();
     expect(service.currentStepIndex()).toBe(1);
-    expect(service.progressPercentage()).toBe(50);
+    expect(service.progressPercentage()).toBe(40);
 
     service.nextStep();
     expect(service.currentStepIndex()).toBe(2);
-    expect(service.progressPercentage()).toBe(75);
+    expect(service.progressPercentage()).toBe(60);
 
     service.nextStep();
     expect(service.currentStepIndex()).toBe(3);
+    expect(service.progressPercentage()).toBe(80);
+
+    service.nextStep();
+    expect(service.currentStepIndex()).toBe(4);
     expect(service.progressPercentage()).toBe(100);
 
     // Al avanzar desde el último paso se completa y cierra el tour
@@ -97,22 +102,22 @@ describe('OnboardingTourService', () => {
   it('debe navegar a la ruta del hito actual con navigateToCurrentMilestoneRoute()', () => {
     service.startTour();
     service.navigateToCurrentMilestoneRoute();
-    expect(router.navigate).toHaveBeenCalledWith(['/pos']);
+    expect(router.navigate).toHaveBeenCalledWith(['/catalog']);
 
     service.currentStepIndex.set(2);
     service.navigateToCurrentMilestoneRoute();
-    expect(router.navigate).toHaveBeenCalledWith(['/inventory']);
+    expect(router.navigate).toHaveBeenCalledWith(['/pos']);
   });
 
   it('debe alternar pasos completados y calcular checklistProgressPercentage', () => {
     expect(service.checklistProgressPercentage()).toBe(0);
+    service.toggleStepCompleted('customize-catalog');
     service.toggleStepCompleted('open-shift');
-    service.toggleStepCompleted('first-sale');
-    expect(service.isStepCompleted('open-shift')).toBe(true);
-    expect(service.checklistProgressPercentage()).toBe(50);
+    expect(service.isStepCompleted('customize-catalog')).toBe(true);
+    expect(service.checklistProgressPercentage()).toBe(40);
 
-    service.toggleStepCompleted('open-shift');
-    expect(service.isStepCompleted('open-shift')).toBe(false);
-    expect(service.checklistProgressPercentage()).toBe(25);
+    service.toggleStepCompleted('customize-catalog');
+    expect(service.isStepCompleted('customize-catalog')).toBe(false);
+    expect(service.checklistProgressPercentage()).toBe(20);
   });
 });

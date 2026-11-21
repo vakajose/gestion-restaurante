@@ -270,6 +270,7 @@ export interface DailyMenuDto {
   isTemplate: boolean;
   isFullCatalog?: boolean;
   defaultDayOfWeek?: string | null;
+  defaultDaysOfWeek?: string[];
   isDefaultForToday?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -295,6 +296,8 @@ export interface CreateDailyMenuRequest {
   description?: string | null;
   dayOfWeek?: string | null;
   defaultDayOfWeek?: string | null;
+  defaultDaysOfWeek?: string[];
+  replaceDefaultDayConflicts?: boolean;
   priceMode: PriceMode;
   packagePrice?: number | null;
   isTemplate?: boolean;
@@ -356,6 +359,8 @@ export interface BranchServiceSessionDto {
   menuMode: ServiceSessionMenuMode | string;
   dailyMenuId?: string | null;
   dailyMenuName?: string | null;
+  menuIds?: string[];
+  menuNames?: string[];
   status: 'CONFIGURED' | 'ACTIVE' | 'CLOSED' | string;
   configuredBy?: string | null;
   notes?: string | null;
@@ -369,6 +374,7 @@ export interface ConfigureServiceSessionRequest {
   branchId: string;
   menuMode: ServiceSessionMenuMode | string;
   dailyMenuId?: string | null;
+  menuIds?: string[] | null;
   customQuotas?: Record<string, number> | null;
   unlimitedDishIds?: string[] | null;
   notes?: string | null;

@@ -84,6 +84,19 @@ class CatalogDataInitializer implements CommandLineRunner {
         return saved;
     }
 
+    private void ensureGeneralCategory(UUID tenantId) {
+        if (tenantId == null || categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "General")) {
+            return;
+        }
+        String prefix = "GEN";
+        int attempt = 0;
+        while (categoryRepository.existsByTenantIdAndCodePrefixIgnoreCase(tenantId, prefix) && attempt < 10) {
+            prefix = "GN" + attempt;
+            attempt++;
+        }
+        categoryRepository.save(new Category(tenantId, "General", "🍽️", 0, prefix));
+    }
+
     @Override
     @Transactional
     public void run(String... args) {
@@ -99,6 +112,7 @@ class CatalogDataInitializer implements CommandLineRunner {
         }
 
         UUID tenantId = demoTenantOpt.get().id();
+        ensureGeneralCategory(tenantId);
         if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "Hamburguesas")) {
             return;
         }
@@ -209,6 +223,7 @@ class CatalogDataInitializer implements CommandLineRunner {
         }
 
         UUID tenantId = tenantOpt.get().id();
+        ensureGeneralCategory(tenantId);
         if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "Hamburguesas Gourmet")) {
             return;
         }
@@ -426,6 +441,7 @@ class CatalogDataInitializer implements CommandLineRunner {
         }
 
         UUID tenantId = tenantOpt.get().id();
+        ensureGeneralCategory(tenantId);
         if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "Pizzas Tradicionales")) {
             return;
         }

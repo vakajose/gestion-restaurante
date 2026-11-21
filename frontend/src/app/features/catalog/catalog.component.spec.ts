@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { CatalogComponent } from './catalog.component';
 import { CatalogService } from '../../core/services/catalog.service';
+import { PosService } from '../../core/services/pos.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
@@ -202,6 +203,17 @@ describe('CatalogComponent', () => {
       providers: [
         provideRouter([]),
         { provide: CatalogService, useValue: catalogServiceSpy },
+        {
+          provide: PosService,
+          useValue: {
+            pricingRules: signal([]),
+            loadPricingRules: vi.fn().mockResolvedValue([]),
+            createPricingRule: vi.fn(),
+            updatePricingRule: vi.fn(),
+            togglePricingRule: vi.fn(),
+            deletePricingRule: vi.fn(),
+          },
+        },
         { provide: AuthService, useValue: authServiceSpy },
         {
           provide: BranchContextService,
@@ -901,6 +913,28 @@ describe('CatalogComponent', () => {
           inventoryCode: 'MAN-01',
         })
       );
+    });
+
+    it('debe autocalcular el precio base del combo sumando componentes fijos cuando no se editó manualmente (TASK-808)', () => {
+      component.activeTab.set('combos');
+      component.openCreateComboModal();
+      fixture.detectChanges();
+
+      // Primer plato seleccionado por defecto: dish-1 con effectivePrice 45.0
+      expect(component.comboForm.basePrice).toBe(45);
+
+      // Al agregar otro bloque fijo, suma automáticamente (45 + 45 = 90)
+      component.addComboItem();
+      expect(component.comboForm.basePrice).toBe(90);
+
+      // Si el usuario fija un precio manual (> 0), añadir o cambiar componentes no lo sobreescribe
+      component.onComboPriceManualInput(79);
+      component.onComboFixedDishChange(component.comboForm.items[1], 'dish-2');
+      expect(component.comboForm.basePrice).toBe(79);
+
+      // Si regresa a 0, vuelve a recalcular desde componentes (45 + 15 = 60)
+      component.onComboPriceManualInput(0);
+      expect(component.comboForm.basePrice).toBe(60);
     });
   });
 });

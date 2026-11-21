@@ -289,7 +289,14 @@ class OrderServiceImpl implements PosPublicApi {
                 validateComboOrderItem(tenantId, request.branchId(), itemReq, restrictedMenuDishIds, comboCache);
             }
 
-            BigDecimal unitPrice = itemReq.unitPrice().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal resolvedUnitPrice = itemReq.unitPrice();
+            if (itemReq.dishId() != null && itemReq.comboId() == null && !Boolean.TRUE.equals(itemReq.priceOverridden())) {
+                resolvedUnitPrice = dailyMenuPublicApi
+                    .findActiveDailyMenuOverridePrice(tenantId, request.branchId(), cashShiftId, itemReq.dishId())
+                    .orElse(itemReq.unitPrice());
+            }
+
+            BigDecimal unitPrice = resolvedUnitPrice.setScale(2, RoundingMode.HALF_UP);
             BigDecimal extraModifiersPrice = BigDecimal.ZERO;
             List<OrderItemModifier> itemModifiers = new ArrayList<>();
 

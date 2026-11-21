@@ -91,22 +91,57 @@ Mantén cuadre exacto entre el efectivo físico en gaveta y los movimientos digi
   },
   {
     id: 'catalogo-menu-del-dia',
-    title: 'Catálogo, combos, recetas y Menú del Día',
+    title: 'Catálogo, Categoría General, Combos, Menús y Reglas de Precios',
     category: 'Catálogo y Menú',
-    summary: 'Organiza categorías, cartas activas, recetas BOM e ítems del menú ejecutivo diario.',
-    tags: ['catalogo', 'platos', 'recetas', 'menu', 'combos'],
+    summary: 'Categoría base General, creador de combos en 2 columnas con autocálculo, menús multi-día y Reglas de Precios.',
+    tags: ['catalogo', 'general', 'platos', 'recetas', 'menu', 'combos', 'reglas', 'precios'],
     verticals: ['RESTAURANT'],
     anyPermissions: ['catalog:write', 'inventory:read'],
     markdown: `
 # Administración de tu carta gastronómica
 
-Desde **Catálogo** gestionas la oferta visible en el POS de cada sucursal.
+Desde **Catálogo** gestionas toda tu oferta comercial por sucursal.
 
-## Componentes del módulo
-- **Platos y Productos:** Define precio base, categoría, imagen o disponibilidad inmediata.
-- **Recetas (BOM):** Asocia porciones exactas de insumos del inventario para descuento automático en Kardex.
-- **Combos Dinámicos:** Agrupa categorías seleccionables con suplementos opcionales.
-- **Menús del Día y Jornadas:** Habilita cartas especiales por turno o día de la semana cuando la sucursal opera por jornada.
+## Categoría Base "General" y Platos
+- Toda empresa incluye una categoría base **General** y el sistema protege la última categoría activa para que tu catálogo nunca quede huérfano.
+- Asocia **Recetas (BOM)** con selector buscable por nombre para descontar insumos en Kardex (opcional según la estrategia de inventario de cada plato).
+
+## Combos en 2 Columnas y Auto-Cálculo
+- El editor de **Combos** organiza a la izquierda los datos y el **Precio Base** destacado, y a la derecha los bloques fijos o dinámicos por categoría.
+- Si dejas el **Precio Base en 0** (o sin edición manual), se calcula automáticamente sumando los platos fijos incluidos; si ingresas un precio promocional manualmente, se respeta sin sobrescribirse.
+
+## Menús Reutilizables y Días Predeterminados
+- Crea menús filtrando platos por su **Categoría real** y ajusta opcionalmente su **Precio en Menú** (\`overridePrice\`) o su **Cupo diario**.
+- Agrega **Combos** con selector buscable (conservando su precio base de catálogo).
+- Puedes marcar **varios días predeterminados** por menú; los días ya asignados a otro menú se distinguen en ámbar para reasignarlos con claridad (máximo 1 menú predeterminado por día).
+
+## Reglas de Precios en Catálogo
+- La pestaña **Catálogo → Reglas** (\`/catalog?tab=rules\`) centraliza la creación, edición, activación y eliminación de descuentos por monto mínimo, volumen o combinación de platos, que el POS evalúa automáticamente en vivo.
+    `.trim(),
+  },
+  {
+    id: 'jornadas-consolidacion-finanzas',
+    title: 'Jornadas de Sucursal (N-Menús) y Consolidado en Finanzas',
+    category: 'Caja y Arqueos',
+    summary: 'Cómo abrir Jornadas combinando menús compatibles, controlar turnos en curso y cerrar el consolidado general.',
+    tags: ['jornada', 'finanzas', 'consolidado', 'turnos', 'multi-menu', 'arqueo'],
+    verticals: ['ALL'],
+    anyPermissions: ['finance:shifts', 'finance:shifts_supervisor', 'finance:reports'],
+    markdown: `
+# Jornadas Operativas en Finanzas (/finance?tab=sessions)
+
+Las **Jornadas de Servicio** se administran de forma centralizada en **Finanzas → Jornadas**.
+
+## Apertura con Carta Completa o N Menús Compatibles
+1. Haz clic en **Abrir Jornada de Servicio**.
+2. Elige **Carta Completa** o selecciona uno o más **Menús del Día**.
+3. El sistema pre-sugiere el menú predeterminado de hoy (sin alterar tu calendario semanal) y bloquea en tiempo real menús incompatibles que repitan el mismo plato o combo.
+
+> Si el parámetro \`finance.auto_open_full_catalog_session\` está activo, cuando un cajero abre turno sin jornada previa el sistema usa automáticamente el menú predeterminado de hoy o, en su defecto, **Carta Completa**. Si está desactivado, exige que administración abra primero la Jornada en Finanzas.
+
+## Cierre Seguro y Arqueo Consolidado
+- El cierre de Jornada queda bloqueado mientras exista al menos un **turno de caja abierto (\`OPEN\`)** para evitar descuadres.
+- Cuando todos los cajeros han cerrado sus turnos, **Cerrar y Consolidar Jornada** genera automáticamente el **Consolidado General** con totales de efectivo inicial, ventas por medio de pago, egresos de gaveta, efectivo esperado, real contado y diferencia neta.
     `.trim(),
   },
   {

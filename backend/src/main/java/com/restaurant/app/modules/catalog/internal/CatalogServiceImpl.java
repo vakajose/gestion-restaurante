@@ -249,6 +249,10 @@ class CatalogServiceImpl implements CatalogPublicApi {
         Category category = categoryRepository.findByIdAndTenantId(categoryId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Categoría", categoryId));
 
+        if (categoryRepository.countByTenantId(tenantId) <= 1) {
+            throw new BusinessRuleException("No se puede eliminar la última categoría del catálogo.");
+        }
+
         if (dishRepository.existsByTenantIdAndCategoryId(tenantId, categoryId)) {
             throw new ResourceConflictException("No se puede eliminar la categoría porque tiene platos asociados.");
         }
@@ -1382,12 +1386,30 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     @org.springframework.context.event.EventListener
     public void onTenantOnboarded(com.restaurant.app.modules.company.api.TenantOnboardedEvent event) {
+        ensureDefaultGeneralCategory(event.tenantId());
         seedDemoCatalog(event.tenantId(), event.branchId(), event.businessTemplate());
+    }
+
+    public void ensureDefaultGeneralCategory(UUID tenantId) {
+        if (tenantId == null || categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "General")) {
+            return;
+        }
+        String prefix = "GEN";
+        int attempt = 0;
+        while (categoryRepository.existsByTenantIdAndCodePrefixIgnoreCase(tenantId, prefix) && attempt < 10) {
+            prefix = "GN" + attempt;
+            attempt++;
+        }
+        if (categoryRepository.existsByTenantIdAndCodePrefixIgnoreCase(tenantId, prefix)) {
+            prefix = "G" + UUID.randomUUID().toString().substring(0, 4).toUpperCase(Locale.ROOT);
+        }
+        categoryRepository.save(new Category(tenantId, "General", "🍽️", 0, prefix));
     }
 
     @Override
     @Transactional
     public void seedDemoCatalog(UUID tenantId, UUID branchId, String businessTemplate) {
+        ensureDefaultGeneralCategory(tenantId);
         if (tenantId == null || businessTemplate == null || businessTemplate.isBlank()) {
             return;
         }

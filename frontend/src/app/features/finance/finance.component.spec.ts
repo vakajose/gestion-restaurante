@@ -6,8 +6,10 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { of } from 'rxjs';
 import { FinanceComponent } from './finance.component';
 import { FinanceService } from '../../core/services/finance.service';
+import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
-import { CashShiftDto, CashShiftSummaryDto, ExpenseDto } from '../../core/models/finance.models';
+import { CashShiftDto, CashShiftSummaryDto, ExpenseDto, ServiceSessionOverviewDto } from '../../core/models/finance.models';
+import { DailyMenuDto } from '../../core/models/catalog.models';
 
 describe('FinanceComponent', () => {
   let component: FinanceComponent;
@@ -61,12 +63,86 @@ describe('FinanceComponent', () => {
     },
   ];
 
+  const mockMenusForSessions: DailyMenuDto[] = [
+    {
+      id: 'm-am',
+      name: 'Menú Desayuno',
+      priceMode: 'INDIVIDUAL_ITEMS',
+      isActive: true,
+      isTemplate: true,
+      isDefaultForToday: true,
+      items: [
+        {
+          id: 'mi-1',
+          dishId: 'dish-1',
+          dishName: 'Café Americano',
+          dishCode: 'CAF-1',
+          suggestedQuota: 20,
+          sortOrder: 1,
+          allowIndividualSale: true,
+          isUnlimited: false,
+        },
+      ],
+      comboIds: ['combo-1'],
+    },
+    {
+      id: 'm-pm-compat',
+      name: 'Menú Cena',
+      priceMode: 'INDIVIDUAL_ITEMS',
+      isActive: true,
+      isTemplate: true,
+      items: [
+        {
+          id: 'mi-2',
+          dishId: 'dish-2',
+          dishName: 'Silpancho',
+          dishCode: 'SIL-1',
+          suggestedQuota: 15,
+          sortOrder: 1,
+          allowIndividualSale: true,
+          isUnlimited: false,
+        },
+      ],
+      comboIds: [],
+    },
+    {
+      id: 'm-overlap',
+      name: 'Menú Solapado',
+      priceMode: 'INDIVIDUAL_ITEMS',
+      isActive: true,
+      isTemplate: true,
+      items: [
+        {
+          id: 'mi-3',
+          dishId: 'dish-1',
+          dishName: 'Café Americano',
+          dishCode: 'CAF-1',
+          suggestedQuota: 10,
+          sortOrder: 1,
+          allowIndividualSale: true,
+          isUnlimited: false,
+        },
+      ],
+      comboIds: [],
+    },
+  ];
+
+  let authService: AuthService;
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FinanceComponent],
       providers: [
         provideRouter([]),
         FinanceService,
+        {
+          provide: CatalogService,
+          useValue: {
+            getDailyMenus: vi.fn().mockReturnValue(of(mockMenusForSessions)),
+            getSuggestedMenu: vi.fn().mockReturnValue(of({ suggestedMenu: mockMenusForSessions[0], hasDefaultForToday: true })),
+            getCombos: vi.fn().mockReturnValue(of([{ id: 'combo-1', name: 'Combo Mañana', code: 'CMB-1', categoryId: 'c1', basePrice: 20, isActive: true, items: [] }])),
+          },
+        },
         AuthService,
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -74,6 +150,15 @@ describe('FinanceComponent', () => {
     }).compileComponents();
 
     financeService = TestBed.inject(FinanceService);
+    authService = TestBed.inject(AuthService);
+    authService.currentUser.set({
+      id: 'user-1',
+      username: 'admin',
+      email: 'admin@test.com',
+      role: 'ADMIN_TENANT',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+    });
 
     // Mock HTTP methods with synchronous observable returns
     financeService.loadCurrentShift = () => {
@@ -94,6 +179,10 @@ describe('FinanceComponent', () => {
     };
     financeService.loadAuthorizations = () => {
       financeService.authorizations.set([]);
+      return of([]);
+    };
+    financeService.loadServiceSessions = () => {
+      financeService.serviceSessions.set([]);
       return of([]);
     };
 
@@ -323,6 +412,83 @@ describe('FinanceComponent', () => {
       // Los filtros se conservan intactos
       expect(component.filterCashierId()).toBe('user-1');
       expect(component.filterDiscrepancy()).toBe('FALTANTE');
+    });
+  });
+
+  describe('Jornadas Operativas de Sucursal y Consolidación (TASK-812)', () => {
+    it('debe detectar incompatibilidad cliente cuando dos menús comparten plato o combo y permitir menús disjuntos', () => {
+      component.activeTab.set('sessions');
+      component.openOpenSessionModal();
+      fixture.detectChanges();
+
+      // Pre-sugiere hoy (m-am) sin tocar configuración semanal
+      expect(component.selectedSessionMenuIds()).toEqual(['m-am']);
+
+      // Combinar con Menú Cena (disjunto) -> válido
+      component.toggleSessionMenuSelection('m-pm-compat');
+      expect(component.selectedSessionMenuOverlaps()).toEqual([]);
+
+      // Agregar Menú Solapado (comparte dish-1 con m-am) -> Menú incompatible
+      component.toggleSessionMenuSelection('m-overlap');
+      fixture.detectChanges();
+      expect(component.selectedSessionMenuOverlaps().length).toBeGreaterThan(0);
+      const alert = fixture.nativeElement.querySelector('[data-testid="session-menu-overlap-warning"]');
+      expect(alert?.textContent).toContain('Menú incompatible');
+    });
+
+    it('debe bloquear cierre si hay turnos OPEN y abrir el modal consolidado al cerrar una jornada sin turnos abiertos', () => {
+      const openSessionOverview: ServiceSessionOverviewDto = {
+        session: {
+          id: 'sess-open-1',
+          tenantId: 'tenant-1',
+          branchId: 'branch-1',
+          serviceDate: '2026-11-21',
+          menuMode: 'DAILY_MENU',
+          dailyMenuId: 'm-am',
+          dailyMenuName: 'Menú Desayuno + Menú Cena',
+          menuIds: ['m-am', 'm-pm-compat'],
+          menuNames: ['Menú Desayuno', 'Menú Cena'],
+          status: 'ACTIVE',
+          createdAt: '2026-11-21T08:00:00Z',
+        },
+        shifts: [mockShift],
+        openShiftsCount: 1,
+        closedShiftsCount: 0,
+        totalInitialCash: 200,
+        totalCashSales: 150,
+        totalCardSales: 50,
+        totalOtherSales: 20,
+        totalCashExpenses: 25,
+        totalCashRefunds: 0,
+        totalExpectedCash: 325,
+        totalActualCash: 0,
+        totalDifference: 0,
+      };
+
+      const closeSpy = vi.spyOn(financeService, 'closeServiceSession');
+      component.closeAndConsolidateSession(openSessionOverview);
+      expect(closeSpy).not.toHaveBeenCalled();
+      expect(component.feedbackMessage()?.type).toBe('error');
+
+      const closedReadyOverview: ServiceSessionOverviewDto = {
+        ...openSessionOverview,
+        openShiftsCount: 0,
+        closedShiftsCount: 2,
+        totalActualCash: 500,
+        totalDifference: 15,
+      };
+      closeSpy.mockReturnValue(of({
+        ...closedReadyOverview,
+        session: { ...closedReadyOverview.session, status: 'CLOSED' },
+      }));
+
+      component.closeAndConsolidateSession(closedReadyOverview);
+      fixture.detectChanges();
+
+      expect(closeSpy).toHaveBeenCalledWith('sess-open-1');
+      expect(component.consolidatedSessionOverview()?.closedShiftsCount).toBe(2);
+      expect(component.consolidatedSessionOverview()?.totalDifference).toBe(15);
+      expect(fixture.nativeElement.querySelector('[data-testid="session-consolidation-modal"]')).toBeTruthy();
     });
   });
 });

@@ -7,6 +7,8 @@ export const DEFAULT_PLATFORM_BRAND_NAME = 'Tecton';
 
 export interface PlatformBrandingResponse {
   brandName: string;
+  supportEmail?: string | null;
+  supportPhone?: string | null;
 }
 
 @Injectable({
@@ -17,7 +19,11 @@ export class PlatformBrandingService {
   private readonly titleService = inject(Title);
 
   private readonly _brandName = signal<string>(DEFAULT_PLATFORM_BRAND_NAME);
+  private readonly _supportEmail = signal<string | null>(null);
+  private readonly _supportPhone = signal<string | null>(null);
   readonly brandName = this._brandName.asReadonly();
+  readonly supportEmail = this._supportEmail.asReadonly();
+  readonly supportPhone = this._supportPhone.asReadonly();
 
   constructor() {
     this.titleService.setTitle(DEFAULT_PLATFORM_BRAND_NAME);
@@ -29,6 +35,12 @@ export class PlatformBrandingService {
     return this.http
       .get<PlatformBrandingResponse>('/api/v1/public/platform/branding', { headers })
       .pipe(
+        tap((response) => {
+          const email = response?.supportEmail?.trim();
+          const phone = response?.supportPhone?.trim();
+          this._supportEmail.set(email && email.length > 0 ? email : null);
+          this._supportPhone.set(phone && phone.length > 0 ? phone : null);
+        }),
         map((response) => {
           const normalized = response?.brandName?.trim();
           return normalized && normalized.length > 0

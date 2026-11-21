@@ -221,9 +221,11 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await page.locator('[data-testid="batch-doc-number"]').fill(docNum);
     await page.locator('[data-testid="batch-supplier"]').fill('Proveedor E2E S.R.L.');
 
-    const itemSelect = page.locator('[data-testid="batch-line-item-select-0"]');
-    await expect(itemSelect.locator('option')).not.toHaveCount(1, { timeout: 15000 });
-    await itemSelect.selectOption({ index: 1 });
+    const itemTrigger = page.locator('[data-testid="batch-line-item-select-0-trigger"]');
+    await expect(itemTrigger).toBeVisible({ timeout: 15000 });
+    await itemTrigger.click();
+    await expect(page.locator('[data-testid="batch-line-item-select-0-panel"]')).toBeVisible();
+    await page.locator('[data-testid^="batch-line-item-select-0-option-"]').first().click();
 
     await page.locator('[data-testid="batch-line-qty-0"]').fill('5');
     await page.locator('[data-testid="batch-line-total-0"]').fill('75');
@@ -406,6 +408,87 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
       path: path.join(SCREENSHOT_DIR, '14_backoffice_wiki_dark.png'),
       animations: 'disabled',
     });
+
+    expect(guard.pageErrors).toEqual([]);
+    expect(guard.serverErrors).toEqual([]);
+  });
+
+  test('6. [S8-TASK808..813] Header Empresa, Footer Global, Tour 100vh Flex-Push, Reglas en Catálogo, Combos 2-Col, Menús Limpios y Finanzas Jornadas', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const guard = attachStabilityListeners(page);
+    const auth = new AuthPage(page);
+    await auth.loginAsAdmin();
+
+    // 6.1 Header empresa + Sidebar Gestión del Restaurante + Footer global + ausencia de [•••] en POS
+    await page.goto('/pos');
+    await expect(page.locator('[data-testid="restaurant-brand-name"]')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-testid="app-global-footer"]')).toBeVisible();
+    await expect(page.locator('[data-testid="main-sidebar"]')).toContainText('Gestión del Restaurante');
+    await expect(page.locator('[data-testid="pos-context-menu-btn"]')).toHaveCount(0);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '15_pos_header_footer_clean.png'),
+      animations: 'disabled',
+    });
+
+    // 6.2 Tour guiado 100vh flex-push sin solapar <main> + Hito 1 Catálogo/Wiki
+    await page.locator('[data-testid="restart-tour-btn"]').click();
+    const tourDrawer = page.locator('[data-testid="product-tour-modal"]');
+    await expect(tourDrawer).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="tour-check-customize-catalog"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tour-open-wiki-btn"]')).toBeVisible();
+
+    const tourBox = await tourDrawer.boundingBox();
+    const mainBox = await page.locator('main').boundingBox();
+    expect(tourBox).not.toBeNull();
+    expect(mainBox).not.toBeNull();
+    if (tourBox && mainBox) {
+      expect(tourBox.height).toBeGreaterThanOrEqual(760);
+      expect(mainBox.x + mainBox.width).toBeLessThanOrEqual(tourBox.x + 4);
+    }
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '16_tour_flex_push.png'),
+      animations: 'disabled',
+    });
+    await page.locator('[data-testid="tour-skip-btn"]').click();
+    await expect(tourDrawer).toBeHidden();
+
+    // 6.3 Catálogo: Reglas de Precios (?tab=rules), Combos 2-Col y Menús Multi-Día con Buscador
+    await page.goto('/catalog?tab=rules');
+    await expect(page.locator('[data-testid="pricing-rules-panel"]')).toBeVisible({ timeout: 15000 });
+
+    await page.locator('[data-testid="tab-combos"]').click();
+    await page.locator('[data-testid="create-combo-btn"]').click();
+    const comboPanel = page.locator('[data-testid="combo-editor-panel"]');
+    await expect(comboPanel).toBeVisible();
+    await expect(comboPanel.locator('.lg\\:grid-cols-12')).toHaveCount(1);
+    await expect(page.locator('[data-testid="combo-price-input"]')).toBeVisible();
+    await page.locator('[data-testid="back-to-combos-btn"]').click();
+
+    await page.locator('[data-testid="tab-menus"]').click();
+    await expect(page.locator('[data-testid="btn-configure-session"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="goto-finance-sessions-link"]')).toBeVisible();
+    await page.locator('[data-testid="btn-create-menu"]').click();
+    await expect(page.locator('[data-testid="default-day-chip-MONDAY"]')).toBeVisible();
+    await expect(page.locator('[data-testid="default-day-chip-SUNDAY"]')).toBeVisible();
+    await expect(page.locator('[data-testid="select-item-dish-trigger"]')).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '17_catalog_rules_and_menus.png'),
+      animations: 'disabled',
+    });
+
+    // 6.4 Finanzas: Tab Jornadas (?tab=sessions) y Modal Abrir Jornada Multi-Menú
+    await page.goto('/finance?tab=sessions');
+    await expect(page.locator('[data-testid="tab-sessions"]')).toHaveClass(/border-primary/);
+    await expect(page.locator('[data-testid="finance-sessions-panel"]')).toBeVisible({ timeout: 15000 });
+    await page.locator('[data-testid="btn-open-service-session"]').first().click();
+    await expect(page.locator('[data-testid="open-service-session-modal"]')).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '18_finance_sessions_modal.png'),
+      animations: 'disabled',
+    });
+    await page.keyboard.press('Escape');
 
     expect(guard.pageErrors).toEqual([]);
     expect(guard.serverErrors).toEqual([]);

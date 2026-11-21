@@ -405,14 +405,59 @@ html, body {
   animation: tectonBackdropOut 180ms ease-in both;
 }
 
+/* Utilidades ligeras de animación GPU para acordeones inline, drawers, tabs y cards (TASK-808) */
+.tecton-expandable {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.tecton-expandable.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.tecton-expandable > .tecton-expandable-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.tecton-drawer-push {
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tecton-tab-enter {
+  animation: tectonFadeSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tecton-surface-hover {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.tecton-surface-hover:hover {
+  transform: translateY(-1px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-auth-enter,
   .animate-step-enter,
   .animate-modal-in,
   .animate-modal-out,
   .animate-backdrop-in,
-  .animate-backdrop-out {
+  .animate-backdrop-out,
+  .tecton-tab-enter {
     animation-duration: 1ms !important;
+  }
+
+  .tecton-expandable,
+  .tecton-drawer-push,
+  .tecton-surface-hover {
+    transition-duration: 1ms !important;
+  }
+
+  .tecton-surface-hover:hover {
+    transform: none;
   }
 }
 

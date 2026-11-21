@@ -1,12 +1,25 @@
 import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { CatalogService } from '../../core/services/catalog.service';
 import { FinanceService } from '../../core/services/finance.service';
-import { CashShiftDto, CashShiftSummaryDto, ExpenseDto, ExpenseType, formatExpenseTypeLabel } from '../../core/models/finance.models';
+import {
+  CashShiftDto,
+  CashShiftSummaryDto,
+  ExpenseDto,
+  ExpenseType,
+  ServiceSessionOverviewDto,
+  formatExpenseTypeLabel,
+} from '../../core/models/finance.models';
+import {
+  ComboDto,
+  DailyMenuDto,
+  ServiceSessionMenuMode,
+} from '../../core/models/catalog.models';
 import { OrderDto } from '../../core/models/pos.models';
 import { exportToCsv } from '../../shared/utils/csv-exporter';
 import { ShiftDetailModalComponent } from './components/shift-detail-modal/shift-detail-modal.component';
@@ -47,12 +60,17 @@ export class FinanceComponent implements OnInit {
   readonly financeService = inject(FinanceService);
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
+  private readonly catalogService = inject(CatalogService, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly currentBranchId = computed(() =>
     this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined
   );
+  readonly branchTimezone = computed(
+    () => this.branchContextService.activeBranch?.()?.timezone || 'America/La_Paz'
+  );
 
-  readonly activeTab = signal<'shifts' | 'expenses' | 'authorizations'>('shifts');
+  readonly activeTab = signal<'sessions' | 'shifts' | 'expenses' | 'authorizations'>('shifts');
   readonly expenseFilter = signal<string>('ALL');
   readonly isSubmitting = signal<boolean>(false);
   readonly feedbackMessage = signal<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -92,6 +110,64 @@ export class FinanceComponent implements OnInit {
   readonly showCloseShiftModal = signal<boolean>(false);
   readonly actualCashInput = signal<number>(0);
   readonly closingNotes = signal<string>('');
+
+  // Jornadas Operativas de Sucursal (TASK-812)
+  readonly availableMenus = signal<DailyMenuDto[]>([]);
+  readonly availableCombos = signal<ComboDto[]>([]);
+  readonly suggestedMenuId = signal<string | null>(null);
+  readonly expandedSessionId = signal<string | null>(null);
+  readonly showOpenSessionModal = signal<boolean>(false);
+  readonly sessionMenuModeInput = signal<ServiceSessionMenuMode>('DAILY_MENU');
+  readonly selectedSessionMenuIds = signal<string[]>([]);
+  readonly sessionNotesInput = signal<string>('');
+  readonly consolidatedSessionOverview = signal<ServiceSessionOverviewDto | null>(null);
+
+  readonly serviceSessions = computed<ServiceSessionOverviewDto[]>(() =>
+    typeof this.financeService.serviceSessions === 'function' ? this.financeService.serviceSessions() : []
+  );
+  readonly activeServiceSession = computed<ServiceSessionOverviewDto | null>(() =>
+    typeof this.financeService.activeServiceSession === 'function' ? this.financeService.activeServiceSession() : null
+  );
+  readonly selectableDailyMenus = computed<DailyMenuDto[]>(() =>
+    this.availableMenus().filter((m) => m.isActive && !m.isFullCatalog)
+  );
+  readonly selectedSessionMenuOverlaps = computed<string[]>(() => {
+    if (this.sessionMenuModeInput() !== 'DAILY_MENU') {
+      return [];
+    }
+    const ids = this.selectedSessionMenuIds();
+    if (ids.length <= 1) {
+      return [];
+    }
+    const selectedMenus = ids
+      .map((id) => this.availableMenus().find((m) => m.id === id))
+      .filter((m): m is DailyMenuDto => Boolean(m));
+
+    const dishOwners = new Map<string, string>();
+    const comboOwners = new Map<string, string>();
+    const conflicts: string[] = [];
+
+    for (const menu of selectedMenus) {
+      for (const item of menu.items || []) {
+        const prev = dishOwners.get(item.dishId);
+        if (prev) {
+          conflicts.push(`Plato "${item.dishName}" (${prev} y ${menu.name})`);
+        } else {
+          dishOwners.set(item.dishId, menu.name);
+        }
+      }
+      for (const cid of menu.comboIds || []) {
+        const prev = comboOwners.get(cid);
+        if (prev) {
+          const comboName = this.availableCombos().find((c) => c.id === cid)?.name || cid;
+          conflicts.push(`Combo "${comboName}" (${prev} y ${menu.name})`);
+        } else {
+          comboOwners.set(cid, menu.name);
+        }
+      }
+    }
+    return conflicts;
+  });
 
   constructor() {
     effect(() => {
@@ -186,6 +262,12 @@ export class FinanceComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.route?.queryParamMap?.subscribe((params) => {
+      const tab = params.get('tab');
+      if (tab === 'sessions' || tab === 'shifts' || tab === 'expenses' || tab === 'authorizations') {
+        this.activeTab.set(tab);
+      }
+    });
     this.refreshAll();
   }
 
@@ -195,6 +277,27 @@ export class FinanceComponent implements OnInit {
     this.applyShiftFilters();
     this.financeService.loadExpenses(branchId).subscribe();
     this.financeService.loadAuthorizations(branchId).subscribe();
+    if (typeof this.financeService.loadServiceSessions === 'function') {
+      this.financeService.loadServiceSessions(branchId).subscribe();
+    }
+    if (this.catalogService && typeof this.catalogService.getDailyMenus === 'function') {
+      this.catalogService.getDailyMenus(branchId, false).subscribe({
+        next: (menus) => this.availableMenus.set(menus || []),
+        error: () => this.availableMenus.set([]),
+      });
+    }
+    if (this.catalogService && typeof this.catalogService.getSuggestedMenu === 'function') {
+      this.catalogService.getSuggestedMenu(branchId).subscribe({
+        next: (res) => this.suggestedMenuId.set(res?.suggestedMenu?.id ?? null),
+        error: () => this.suggestedMenuId.set(null),
+      });
+    }
+    if (this.catalogService && typeof this.catalogService.getCombos === 'function') {
+      this.catalogService.getCombos(branchId).subscribe({
+        next: (combos) => this.availableCombos.set(combos || []),
+        error: () => this.availableCombos.set([]),
+      });
+    }
   }
 
   // --- Filtros y Auditoría Multicriterio de Turnos (TASK-508) ---
@@ -624,5 +727,138 @@ export class FinanceComponent implements OnInit {
         this.feedbackMessage.set({ type: 'error', text: msg });
       },
     });
+  }
+
+  // --- Jornadas Operativas de Sucursal y Consolidación (TASK-812) ---
+
+  toggleExpandedSession(sessionId: string): void {
+    this.expandedSessionId.update((curr) => (curr === sessionId ? null : sessionId));
+  }
+
+  openOpenSessionModal(): void {
+    const active = this.activeServiceSession();
+    const customMenus = this.selectableDailyMenus();
+    if (active) {
+      const mode: ServiceSessionMenuMode =
+        active.session.menuMode === 'FULL_CATALOG' ? 'FULL_CATALOG' : 'DAILY_MENU';
+      this.sessionMenuModeInput.set(mode);
+      const ids =
+        active.session.menuIds && active.session.menuIds.length > 0
+          ? active.session.menuIds
+          : active.session.dailyMenuId
+            ? [active.session.dailyMenuId]
+            : [];
+      this.selectedSessionMenuIds.set(mode === 'DAILY_MENU' ? ids : []);
+      this.sessionNotesInput.set(active.session.notes || '');
+    } else {
+      const suggested =
+        this.suggestedMenuId() ||
+        customMenus.find((m) => m.isDefaultForToday)?.id ||
+        customMenus[0]?.id ||
+        null;
+      this.sessionMenuModeInput.set(suggested ? 'DAILY_MENU' : 'FULL_CATALOG');
+      this.selectedSessionMenuIds.set(suggested ? [suggested] : []);
+      this.sessionNotesInput.set('');
+    }
+    this.showOpenSessionModal.set(true);
+  }
+
+  closeOpenSessionModal(): void {
+    this.showOpenSessionModal.set(false);
+  }
+
+  toggleSessionMenuSelection(menuId: string): void {
+    this.selectedSessionMenuIds.update((list) =>
+      list.includes(menuId) ? list.filter((id) => id !== menuId) : [...list, menuId]
+    );
+  }
+
+  isSessionMenuSelected(menuId: string): boolean {
+    return this.selectedSessionMenuIds().includes(menuId);
+  }
+
+  confirmOpenServiceSession(): void {
+    const branchId = this.currentBranchId();
+    if (!branchId) return;
+    const mode = this.sessionMenuModeInput();
+    const menuIds = this.selectedSessionMenuIds();
+
+    if (mode === 'DAILY_MENU' && menuIds.length === 0) {
+      this.feedbackMessage.set({
+        type: 'error',
+        text: 'Selecciona al menos un menú compatible para abrir la Jornada.',
+      });
+      return;
+    }
+    if (this.selectedSessionMenuOverlaps().length > 0) {
+      this.feedbackMessage.set({
+        type: 'error',
+        text: `Menú incompatible: ${this.selectedSessionMenuOverlaps().join(', ')}`,
+      });
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.financeService
+      .openServiceSession({
+        branchId,
+        menuMode: mode,
+        dailyMenuId: mode === 'DAILY_MENU' ? menuIds[0] : null,
+        menuIds: mode === 'DAILY_MENU' ? menuIds : [],
+        notes: this.sessionNotesInput().trim() || null,
+      })
+      .subscribe({
+        next: (overview) => {
+          this.isSubmitting.set(false);
+          this.showOpenSessionModal.set(false);
+          const names = overview.session.menuNames?.join(' + ') || overview.session.dailyMenuName || 'Carta Completa';
+          this.feedbackMessage.set({
+            type: 'success',
+            text: `Jornada configurada exitosamente (${names}).`,
+          });
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          const msg = err?.problemDetail?.detail || err?.error?.detail || err?.error?.message || 'No se pudo abrir la Jornada.';
+          this.feedbackMessage.set({ type: 'error', text: msg });
+        },
+      });
+  }
+
+  closeAndConsolidateSession(overview: ServiceSessionOverviewDto): void {
+    if (overview.openShiftsCount > 0) {
+      this.feedbackMessage.set({
+        type: 'error',
+        text: 'No se puede cerrar la jornada mientras existan turnos de caja abiertos.',
+      });
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.financeService.closeServiceSession(overview.session.id).subscribe({
+      next: (closedOverview) => {
+        this.isSubmitting.set(false);
+        this.consolidatedSessionOverview.set(closedOverview);
+        this.feedbackMessage.set({
+          type: 'success',
+          text: 'Jornada cerrada y consolidada correctamente.',
+        });
+        this.refreshAll();
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        const msg = err?.problemDetail?.detail || err?.error?.detail || err?.error?.message || 'No se pudo cerrar la Jornada.';
+        this.feedbackMessage.set({ type: 'error', text: msg });
+      },
+    });
+  }
+
+  openSessionConsolidationModal(overview: ServiceSessionOverviewDto): void {
+    this.consolidatedSessionOverview.set(overview);
+  }
+
+  closeSessionConsolidationModal(): void {
+    this.consolidatedSessionOverview.set(null);
   }
 }

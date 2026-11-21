@@ -17,7 +17,7 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados en los Sprints 1–6 fueron archivados en sus respectivos backlogs históricos dentro de [`docs/project/sprints/README.md`](../sprints/README.md). Aquí se mantienen **exclusivamente los requerimientos pendientes o parciales** para optimizar tokens y enfoque operativo.  
-> **Siguiente ID Libre:** **`PB-084`** (histórico correlativo `PB-001`–`PB-083` sin colisiones).
+> **Siguiente ID Libre:** **`PB-085`** (histórico correlativo `PB-001`–`PB-084` sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -68,6 +68,7 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 | **PB-065** | `[WEB/SEO] [MARKETING]` | SEO Técnico (`sitemap.xml`, `robots.txt`, Search Console) e Imagen `og:image` (`1200×630`) | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-065) |
 | **PB-066** | `[ANALYTICS/UX] [BI]` | Analítica de Producto para Embudo de Onboarding y Detección de Fricción | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-066) |
 | **PB-067** | `[PRIVACY/COMPLIANCE] [SEG]` | Gobernanza de Cookies, Banner Simétrico (Aceptar/Rechazar) y Carga Diferida | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-067) |
+| **PB-084** | `[UI/UX] [THEME]` | Jerarquía Tonal y Contraste Visual en Modo Oscuro/Claro (Combos y Superficies) | **P2** | Candidato Sprint 9 *(rel. `PB-052`)* | [Ver en P2](./02_prioridad_p2_media.md#pb-084) |
 | **PB-009** | `[SALON] [UI/UX]` | Mapa Visual Interactivo de Mesas | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-009) |
 | **PB-010** | `[POS] [UI/UX]` | Panel KDS Táctil con Métricas de Despacho | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-010) |
 | **PB-038** | `[SALON] [NEGOCIO]` | Gestión de Reservas y Capacidad de Salón | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-038) |

@@ -8,7 +8,7 @@ last_updated: "2026-11-21"
 
 # 🚀 Sprint 8 Backlog — Histórico de Tareas Completadas
 
-> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (7/7 tareas finalizadas, Quality Gates 100% en verde)`  
+> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (13/13 tareas finalizadas: TASK-801..813, Quality Gates 100% en verde)`  
 > **Documento Maestro de Planificación:** [`sprint_08_planning.md`](./sprint_08_planning.md)  
 > ⬅️ **Navegación:** [Bóveda de Sprints (Histórico y Planificación)](./README.md) | [Product Backlog (Por Prioridades)](../product_backlog/README.md)  
 > **Sprints Históricos:** [Sprint 1](./sprint_01_backlog.md) | [Sprint 2](./sprint_02_backlog.md) | [Sprint 3](./sprint_03_backlog.md) | [Sprint 4](./sprint_04_backlog.md) | [Sprint 5](./sprint_05_backlog.md) | [Sprint 6](./sprint_06_backlog.md) | [Sprint 7](./sprint_07_backlog.md)
@@ -62,7 +62,27 @@ El Sprint 8 ejecutó **7 tareas (`TASK-801`–`TASK-807`)** organizadas en 4 ola
 
 - [x] **TASK-806 [SEC/QA/DOCS] [ALL] (`PB-058`):**
   - Escaneo DevSecOps (`run-security-scan.sh --quick`), SAST Java (`spotbugs:check -Psecurity`, 0 hallazgos), SCA (`npm audit --omit=dev --audit-level=high`, 0 vulnerabilidades) y acta [`owasp_sprint8_audit.md`](../../security/owasp_sprint8_audit.md).
-  - Page Object y especificación E2E `sprint8-multivertical.spec.ts` / `sprint8.page.ts` (Playwright POM, cero `waitForTimeout`/`sleep`), Quality Gates verdes en los 3 módulos y sincronización documental completa.
+  - Page Object y especificación E2E `sprint8-multivertical.spec.ts` / `sprint8.page.ts` (Playwright POM, cero `waitForTimeout`/`sleep`), Quality Gates completos y sincronización documental.
+
+### 🌊 Fase Complementaria Sprint 8 (`TASK-808`–`TASK-813`)
+
+- [x] **TASK-808 [UI/UX] [GLOBAL]:**
+  - Animaciones globales ligeras en `styles.css` (`.tecton-expandable`, `.tecton-drawer-push`, `.tecton-tab-enter`), confirmación inline animada en `OnboardingComponent` (sin modales flotantes en Paso 1 y Paso 3) y editor de Combos de 2 columnas (`lg:grid-cols-12`) con `Precio Base` destacado y auto-suma de componentes cuando no se ha fijado precio manual `> 0`.
+
+- [x] **TASK-809 [UI/UX] [SHARED]:**
+  - Componente reutilizable `<app-searchable-select>` (`shared/components/ui/searchable-select/`) con filtrado instantáneo por SKU/código y nombre, integrado en Kardex/Lotes/Stock Inicial de Inventario y Recetas/Combos/Menús en Catálogo.
+
+- [x] **TASK-813 [POS/CATALOG/SHELL] [UX]:**
+  - Retiro del botón contextual `[•••]` del POS, migración del gestor de **Reglas de Precios** a Catálogo (`?tab=rules` + `nav-catalog-rules`), renombramiento de sección `Gestión de Sucursal` $\rightarrow$ `Gestión del Restaurante`, marca del restaurante (hasta 2 líneas) en esquina superior izquierda del sidebar y footer global discreto alimentado por `PlatformBrandingService` (`/api/v1/public/platform/branding`).
+
+- [x] **TASK-811 [ARQ/NEG] [CATALOG/POS] (`V32`):**
+  - Migración `V32__default_general_category_and_multi_menu_sessions.sql` (backfill categoría `"General"`, `daily_menu_default_days`, `branch_service_session_menus`), categoría `"General"` garantizada incluso en onboarding `EMPTY` con bloqueo al eliminar la última categoría, limpieza del creador de Menús, selector multi-día con códigos de color/reemplazo optativo de conflictos, validación estricta N-menús compatibles (`"Menú incompatible"`) y aplicación autoritativa de `overridePrice` en `OrderServiceImpl`.
+
+- [x] **TASK-812 [FINANCE/POS] [ARQ]:**
+  - Parámetro `finance.auto_open_full_catalog_session` ajustado para respetar menú predeterminado del día, nueva pestaña **"Jornadas"** en Finanzas y Arqueos (`/finance?tab=sessions`) con apertura/cierre de Jornadas multi-menú, listado de turnos vinculados, guardia de turnos `OPEN` y Modal de Cuadre Consolidado (`/api/v1/finance/service-sessions`).
+
+- [x] **TASK-810 [UX/DOCS] [ERP]:**
+  - Rediseño del Tour Guiado `<app-product-tour>` a columna flex push-viewport de `100vh` en escritorio (desplazando Topbar, `<main>` y Footer responsivamente) con flujo no bloqueante (`Paso 0` `/t/:slug` + Hitos 1–5 secuenciales enlazados con Wiki In-App).
 
 ---
 
@@ -70,10 +90,10 @@ El Sprint 8 ejecutó **7 tareas (`TASK-801`–`TASK-807`)** organizadas en 4 ola
 
 | Componente | Comando | Resultado | Estado |
 | :--- | :--- | :--- | :---: |
-| **Backend Unit & Integration** | `cd backend && ./mvnw clean test` | `264` tests run, 0 failures, 0 errors | ✅ **PASS** |
+| **Backend Unit & Integration** | `cd backend && ./mvnw clean test` | `268` tests run, 0 failures, 0 errors | ✅ **PASS** |
 | **Spring Modulith ArchUnit** | `RestaurantModularityTests` | `4` tests run, 0 cycles, 0 boundary violations | ✅ **PASS** |
 | **SAST Java (SpotBugs)** | `./mvnw -B test-compile spotbugs:check -Psecurity` | `0` bugs, `0` errors | ✅ **PASS** |
-| **ERP Frontend Lint / Tests / Build** | `cd frontend && npm run lint && npm test -- --watch=false && npm run build` | `0` lint errors, `53` files / `491` tests passed, build OK | ✅ **PASS** |
+| **ERP Frontend Lint / Tests / Build** | `cd frontend && npm run lint && npm test -- --watch=false && npm run build` | `0` lint errors, `55` files / `497` tests passed, build OK | ✅ **PASS** |
 | **Backoffice React Lint / Tests / Build** | `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` | `0` lint errors, `13` files / `28` tests passed, build OK | ✅ **PASS** |
-| **DevSecOps Security & SCA** | `./scripts/security/run-security-scan.sh --quick` + `npm audit --omit=dev --audit-level=high` | `0` secrets leaked, non-root Dockerfiles, `0` high/critical vulns | ✅ **PASS** |
-| **Playwright E2E Discovery & Lint** | `cd frontend && npx playwright test --list` | `8` archivos `.spec.ts` / `36` tests (`+5` POMs), `0` `waitForTimeout`/`sleep` | ✅ **LISTED** |
+| **DevSecOps Security** | `./scripts/security/run-security-scan.sh --quick` | `failures=0`, `0` secrets leaked, non-root Dockerfiles | ✅ **PASS** |
+| **Playwright E2E Discovery & Live S8** | `npx playwright test` + live `sprint8-multivertical.spec.ts` / `sprint7-8-operations.spec.ts` | `9` archivos `.spec.ts` / `42` tests (`0` `waitForTimeout`/`sleep`), `8/8` live PASS PostgreSQL 16 (`V1`–`V32`) | ✅ **PASS** |

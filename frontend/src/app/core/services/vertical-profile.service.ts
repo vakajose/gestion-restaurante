@@ -28,6 +28,7 @@ export const DEFAULT_RESTAURANT_VERTICAL_PROFILE: VerticalProfileDto = {
     recipeLabel: 'Receta',
     ingredientPlural: 'Insumos',
     menuPlural: 'Menús del Día',
+    branchManagementSection: 'Gestión del Restaurante',
   },
   defaultCancellationPolicy: 'KITCHEN_PREP_CHECK',
   availableTemplates: [],

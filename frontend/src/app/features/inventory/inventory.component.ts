@@ -24,6 +24,8 @@ import {
   IconComponent,
   ModalComponent,
   PageWrapperComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
   UiBadgeColor,
 } from '../../shared/components/ui';
 
@@ -56,6 +58,7 @@ export interface BatchLoadLineDraft {
     ModalComponent,
     FormFieldComponent,
     IconComponent,
+    SearchableSelectComponent,
   ],
   templateUrl: './inventory.component.html',
 })
@@ -189,6 +192,41 @@ export class InventoryComponent implements OnInit {
   readonly activeInventoryItems = computed<InventoryItemDto[]>(() =>
     this.inventoryService.inventoryItems().filter((item) => item.isActive)
   );
+
+  readonly inventoryItemSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.activeInventoryItems().map((item) => ({
+      value: item.id,
+      label: item.name,
+      code: item.code,
+      sublabel: `Unidad: ${item.unit} · Stock actual: ${item.currentStock ?? 0}`,
+    }))
+  );
+
+  readonly stockIngredientSelectOptions = computed<SearchableSelectOption[]>(() => {
+    const seen = new Set<string>();
+    const opts: SearchableSelectOption[] = [];
+    for (const s of this.inventoryService.stockList()) {
+      if (s.ingredientId && !seen.has(s.ingredientId)) {
+        seen.add(s.ingredientId);
+        opts.push({
+          value: s.ingredientId,
+          label: s.ingredientName,
+          sublabel: `Unidad: ${s.unitOfMeasure} · Saldo: ${s.currentQuantity}`,
+        });
+      }
+    }
+    for (const k of this.inventoryService.kardexMovements()) {
+      if (k.ingredientId && !seen.has(k.ingredientId)) {
+        seen.add(k.ingredientId);
+        opts.push({
+          value: k.ingredientId,
+          label: k.ingredientName,
+          sublabel: `Unidad: ${k.unitOfMeasure}`,
+        });
+      }
+    }
+    return opts;
+  });
 
   readonly filteredInventoryItems = computed<InventoryItemDto[]>(() => {
     let list = this.inventoryService.inventoryItems();

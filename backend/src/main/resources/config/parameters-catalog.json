@@ -391,8 +391,8 @@
   },
   {
     "key": "finance.auto_open_full_catalog_session",
-    "name": "Apertura Automática de Jornada con Carta Completa",
-    "description": "Si está activo, abrir caja sin jornada previa crea automáticamente una jornada en modo Carta Completa. Si se desactiva, exige que administración configure primero la jornada y menú del día.",
+    "name": "Apertura Automática de Jornada en Caja",
+    "description": "Si está activo (true), cuando un cajero abre turno sin una jornada previa usa automáticamente el menú predeterminado del día o, si no existe, la Carta Completa. Si está inactivo (false), exige que un administrador abra primero la Jornada Operativa en Finanzas.",
     "category": "FINANCE",
     "type": "BOOLEAN",
     "defaultValue": "true",
