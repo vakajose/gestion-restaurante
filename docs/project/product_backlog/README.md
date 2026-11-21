@@ -7,7 +7,7 @@ tags:
   - requirements
   - priorities
   - sdd
-last_updated: "2026-11-20"
+last_updated: "2026-11-21"
 status: "active"
 ---
 
@@ -17,7 +17,7 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados en los Sprints 1–6 fueron archivados en sus respectivos backlogs históricos dentro de [`docs/project/sprints/README.md`](../sprints/README.md). Aquí se mantienen **exclusivamente los requerimientos pendientes o parciales** para optimizar tokens y enfoque operativo.  
-> **Siguiente ID Libre:** **`PB-083`** (histórico correlativo `PB-001`–`PB-082` sin colisiones).
+> **Siguiente ID Libre:** **`PB-084`** (histórico correlativo `PB-001`–`PB-083` sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -44,8 +44,9 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 | **PB-073** | `[POS/CATALOG] [NEGOCIO]` | Motor de Precios Condicionales por Combinación y Descuentos Granulares (Ítem / Total) | **P1** | Sprint 7 (`TASK-714`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-073) |
 | **PB-074** | `[POS/RBAC] [NEGOCIO]` | Reasignación Libre de Precios por Cajero Autorizado (RBAC/Config) y Precio Base Visible | **P1** | Sprint 7 (`TASK-715`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-074) |
 | **PB-075** | `[REPORTING/POS/FINANCE] [ARQ]` | Motor de Plantillas de Reportes en Texto, Tickets Minimalistas y Reimpresión en Finanzas | **P1** | Sprint 7 (`TASK-716`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-075) |
-| **PB-072** | `[GLOBAL/POS] [ARQ]` | Arquitectura Multi-Rubro Dinámica: Selector de Rubro en Alta y Plantillas por Negocio | **P1** | Sprint 8 (`TASK-801`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-072) |
-| **PB-049** | `[ONBOARDING] [UX]` | Guía Inicial Interactiva en Side Panel con Checklist de Hitos | **P1** | Sprint 8 (`TASK-804`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-049) |
+| **PB-072** | `[GLOBAL/POS] [ARQ]` | Arquitectura Base Multi-Rubro (`VerticalProfile`), Desacoplamiento `Inventory ↔ Catalog` y Menú 2 Niveles | **P1** | Sprint 8 (`TASK-801`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-072) |
+| **PB-083** | `[AUTH/ONBOARDING] [UX]` | Rediseño Split-Screen Unificado de Onboarding (3 Pasos) y Login con Detección de Slug | **P1** | Sprint 8 (`TASK-807`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-083) |
+| **PB-049** | `[ONBOARDING] [UX]` | Guía Inicial Interactiva en Side Panel (`Paso 0` `/t/:slug`) + Spotlight Visual (`driver.js`) | **P1** | Sprint 8 (`TASK-804`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-049) |
 | **PB-062** | `[DOCS/UX] [ERP/BO]` | Wiki / Manual Web Integrado en la Aplicación para Usuario Final | **P1** | Sprint 8 (`TASK-805`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-062) |
 | **PB-021** | `[INVENTORY] [NEGOCIO]` | Ciclo de Abastecimiento, Compras, Lotes y Mermas *(Parcial — articulado en `PB-070`/`PB-071`)* | **P1** | En Backlog / S7 | [Ver en P1](./01_prioridad_p1_alta.md#pb-021) |
 | **PB-004** | `[INVENTORY] [NEGOCIO]` | Transferencias de Insumos entre Sucursales (`StockTransfer`) | **P1** | En Backlog | [Ver en P1](./01_prioridad_p1_alta.md#pb-004) |

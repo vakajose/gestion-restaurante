@@ -1,37 +1,44 @@
 ---
-title: "Sprint 8 Planning: Multi-Rubro Dinámico, Hardware Térmico ESC/POS, Guía Inicial, Wiki In-App y Auditoría OWASP Pre-Release"
+title: "Sprint 8 Planning: Arquitectura Multi-Rubro Base, Onboarding/Login UX Split-Screen, Menú 2 Niveles, ESC/POS, Guía Spotlight, Wiki y OWASP"
 category: "sprints"
 sprint: 8
-status: "planned"
+status: "active"
 tags:
   - sprints
   - planning
   - sprint-8
   - multi-vertical
+  - onboarding-ux
   - hardware
-  - onboarding
+  - spotlight-guide
   - security
-last_updated: "2026-11-20"
+last_updated: "2026-11-21"
 ---
 
-# 🏁 Sprint 8 Planning — Multi-Rubro Dinámico, Hardware Térmico, Guía Inicial, Wiki y Auditoría Pre-Release
+# 🏁 Sprint 8 Planning — Arquitectura Multi-Rubro Base, Onboarding/Login UX, Hardware Térmico, Guía Spotlight, Wiki y Auditoría Pre-Release
 
-> **Estado del Sprint:** `PLANIFICADO (Inicia al concluir Sprint 7)`  
-> **Sprint Previo:** [`sprint_07_planning.md`](./sprint_07_planning.md)  
-> **Objetivo del Sprint:** Capitalizar las bases desacopladas construidas en el Sprint 7 para habilitar la **Arquitectura Multi-Rubro Dinámica (`PB-072`, `PB-076`)**, conectar la **Impresión Directa Multiplataforma ESC/POS / WiFi / Bluetooth (`PB-008`)** sobre el motor de plantillas `PB-075`, entregar la **Guía Inicial Interactiva (`PB-049`)** y **Wiki In-App (`PB-062`)** sobre la experiencia definitiva, y certificar la **Auditoría Integral OWASP Top 10 (`PB-058`)** previa al nuevo release en Staging Nube y Producción.
+> **Estado del Sprint:** `EN EJECUCIÓN (Rama feat/sprint-8 desde feat/sprint-7 @ 8505f9b)`  
+> **Sprint Previo:** [`sprint_07_backlog.md`](./sprint_07_backlog.md)  
+> **Backlog Activo de Ejecución:** [`docs/tasks.md`](../../tasks.md)  
+> **Objetivo del Sprint:** Consolidar las bases agnósticas del Sprint 7 habilitando el perfil de vertical (`VerticalProfile` con **Restaurante** activo y **Retail/Gym** como `COMING_SOON`), cerrar la inversión de dependencia `inventory ↔ catalog`, renovar de cero la experiencia Split-Screen de **Onboarding y Login (`PB-083`)**, desplegar el **Menú Lateral Declarativo de 2 niveles**, generalizar cancelaciones (`PB-076`), habilitar **Impresión Térmica ESC/POS (`PB-008`)**, entregar la **Guía Inicial en Side Panel + Spotlight `driver.js` (`PB-049`)** y **Wiki In-App (`PB-062`)**, y certificar la **Auditoría OWASP Top 10 (`PB-058`)** previa al release en Staging y Producción.
 
 ---
 
-## 📋 Mapa de Tareas Planificadas — Sprint 8 (`TASK-801`–`TASK-806`)
+## 📋 Mapa de Tareas Planificadas — Sprint 8 (`TASK-801`–`TASK-807`)
 
-| Tarea | PB Origen | Prioridad | Dependencia Previa | Alcance Principal |
-| :---: | :---: | :---: | :---: | :--- |
-| **TASK-801** | `PB-072` | `P1 - Alta` | `TASK-708`, `TASK-710`, `TASK-712`, `TASK-714` | **Arquitectura Multi-Rubro Dinámica:** selector de rubro en alta (Backoffice y Self-Onboarding), plantillas predeterminadas por vertical (restaurante, tienda de ropa, farmacia, tienda de barrio, supermercado) y adaptadores dinámicos frontend/backend/BD. |
-| **TASK-802** | `PB-076` | `P2 - Media` | `TASK-712`, `TASK-801` | **Cancelación, Devolución y Descarte Multi-Rubro:** generalizar el flujo de restaurante (*¿elaborado en cocina?*) hacia estrategias por rubro conectadas opcionalmente a `modules.inventory`. |
-| **TASK-803** | `PB-008` | `P2 - Media` | `TASK-716` | **Impresión Directa Multiplataforma y Hardware Térmico:** soporte de anchos `58mm`/`80mm`, ESC/POS TCP/IP, WiFi y Bluetooth con invocación directa según plataforma consumiendo las plantillas de `PB-075`. |
-| **TASK-804** | `PB-049` | `P1 - Alta` | `TASK-707`–`TASK-717` | **Guía Inicial Interactiva en Side Panel:** checklist persistente de hitos y subhitos (Catálogo $\rightarrow$ POS con verificación previa $\rightarrow$ Control de Caja $\rightarrow$ Finanzas/Arqueos) sobre la UI definitiva. |
-| **TASK-805** | `PB-062` *(ex `TASK-639`)* | `P1 - Alta` | `TASK-707`–`TASK-717` | **Wiki / Manual Web Integrado en la Aplicación:** documentación navegable por módulo y rol dentro de ERP/Backoffice (evaluación previa de librería Markdown vs solución liviana). |
-| **TASK-806** | `PB-058` *(ex `TASK-643`)* | `P1 - Alta` | `TASK-801`–`TASK-805` | **Auditoría Integral OWASP Top 10 y Regresión E2E Pre-Release:** escaneo DAST/SAST/Infraestructura, validación multi-tenant/IDOR/TLS y certificación completa antes de liberar a Staging Nube / Producción. |
+| Ola | Tarea | PB Origen | Prioridad | Flyway | Alcance Principal |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| **1 (A/C)** | **TASK-801** | `PB-072` | `P1 - Alta` | `V30` | **Arquitectura Base Multi-Rubro (`VerticalProfile`), Desacoplamiento Final `Inventory ↔ Catalog` y Menú Lateral 2 Niveles:** `business_vertical` en `tenants` (`RESTAURANT` activo; `RETAIL`/`GYM` como `COMING_SOON`), onboarding ligero opcional, menú de ejemplo en plantillas, `ConsumptionResolverPort` en `core.inventory.api`, y `NavigationRegistryService` (RBAC + Plantilla, acordeón + popover Mini-Rail). |
+| **1 (B)** | **TASK-807** | `PB-083` | `P1 - Alta` | — | **Rediseño Split-Screen Unificado de Onboarding (3 Pasos) y Login:** imagen atmosférica generada al lado izquierdo con degradado izquierda $\rightarrow$ derecha, marca/título/invitación izquierda, formulario amplio derecha, animaciones entre vistas/modales, slug auto-inferido editable + ayuda, modal confirmación contraseña, selector rubro y plantillas sin checkbox redundante. |
+| **2 (A)** | **TASK-802** | `PB-076` | `P2 - Media` | — | **Cancelación, Devolución y Descarte Multi-Rubro:** políticas desacopladas (`KITCHEN_PREP_CHECK`, `RESTOCK_OR_DAMAGE`, `NO_PHYSICAL_IMPACT`) en `pos`/`inventory` respetando el perfil de vertical activa. |
+| **2 (B)** | **TASK-803** | `PB-008` | `P2 - Media` | — | **Impresión Directa Multiplataforma y Hardware Térmico:** encoder ESC/POS (`58mm`/`80mm`), soporte `BROWSER_IFRAME`, `WEB_BLUETOOTH`, `WEB_USB_SERIAL` y `NETWORK_TCP` (con protección anti-SSRF estricta) sobre plantillas de `PB-075`. |
+| **3 (A)** | **TASK-804** | `PB-049` | `P1 - Alta` | `V31` | **Guía Inicial Interactiva en Side Panel + Spotlight (`driver.js`):** persistencia backend/offline, **Paso 0** (`/t/:slug` y acceso directo), checklist adaptado a plantilla y botón *"Mostrarme en pantalla"* con resaltado visual paso a paso y salida a *"Solo leer"*. |
+| **3 (B)** | **TASK-805** | `PB-062` | `P1 - Alta` | — | **Wiki / Manual Web Integrado en la Aplicación:** parser Markdown seguro sin XSS, documentación navegable por módulo/rol/rubro en ERP (`/help/wiki`) y Backoffice (`/platform/wiki`). |
+| **4** | **TASK-806** | `PB-058` | `P1 - Alta` | — | **Auditoría Integral OWASP Top 10, E2E Playwright y Certificación Pre-Release:** escaneo SAST/DAST/DevSecOps, pruebas anti-IDOR/SSRF/XSS/RBAC, specs E2E POM, Quality Gates completos y sincronización documental. |
 
-> [!NOTE]
-> Al iniciar el Sprint 8 se evaluará si incorporar ítems adicionales de escalamiento según prioridad comercial del momento (ej. `PB-004`/`PB-033` Inventario Multi-Sucursal, `PB-005`/`PB-024` BI Multi-Sucursal o el bloque Web/SEO/Cookies `PB-064`–`PB-067`).
+---
+
+## 🚫 Diferidos Explícitos (Fuera de Sprint 8)
+- **`PB-024` / `modules.analytics` (Rentabilidad por producto):** Pospuesto deliberadamente para **Sprint 9** tras el release v2 a Staging.
+- **Flujos operativos específicos de `RETAIL` y `GYM`:** Catalogados como `COMING_SOON` (`enabled = false`); se implementarán en sprints dedicados sin contaminar la plantilla `RESTAURANT`.
+- **Bloque multi-sucursal / Web-SEO (`PB-004`, `PB-033`, `PB-005`, `PB-064`–`PB-067`):** Pospuestos para ciclos posteriores.

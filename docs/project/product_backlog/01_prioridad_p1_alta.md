@@ -9,7 +9,7 @@ tags:
   - operations
   - sprint-7
   - sprint-8
-last_updated: "2026-11-20"
+last_updated: "2026-11-21"
 status: "active"
 ---
 
@@ -36,8 +36,9 @@ status: "active"
 | **PB-073** | Motor de Precios Condicionales por Combinación y Descuentos Granulares (Ítem / Total) en Nota de Venta | Motor de Precios & POS | Sprint 7 (Ola 4) | `TASK-714` |
 | **PB-074** | Reasignación Libre de Precios por Cajero Autorizado (RBAC/Config) y Visibilidad de Precio Base | POS, RBAC & Margen | Sprint 7 (Ola 4) | `TASK-715` |
 | **PB-075** | Motor de Plantillas de Reportes en Texto, Comprobantes Térmicos Minimalistas y Reimpresión en Finanzas | Reportería, POS & Finanzas | Sprint 7 (Ola 5) | `TASK-716` |
-| **PB-072** | Arquitectura Multi-Rubro Dinámica: Selector de Rubro en Alta y Adaptación por Plantillas | Plataforma, Onboarding & POS | Sprint 8 | `TASK-801` |
-| **PB-049** | Rediseño Arquitectónico y UX de Cero del Tutorial y Guía Inicial Interactiva en Side Panel | Onboarding & UX | Sprint 8 | `TASK-804` |
+| **PB-072** | Arquitectura Base Multi-Rubro (`VerticalProfile`), Desacoplamiento `Inventory ↔ Catalog` y Menú 2 Niveles | Plataforma, Onboarding, Inventario & Nav | Sprint 8 (Ola 1) | `TASK-801` |
+| **PB-083** | Rediseño Split-Screen Unificado de Onboarding (3 Pasos) y Login con Detección de Slug | Auth, Onboarding & UI/UX | Sprint 8 (Ola 1) | `TASK-807` |
+| **PB-049** | Guía Inicial Interactiva en Side Panel (`Paso 0` `/t/:slug`) + Spotlight Visual en Pantalla (`driver.js`) | Onboarding & UX | Sprint 8 (Ola 3) | `TASK-804` |
 | **PB-062** | Wiki / Manual Web Integrado en la Aplicación para Usuario Final | Documentación In-App / UX | Sprint 8 | `TASK-805` *(ex `TASK-639`)* |
 | **PB-021** | Inicialización de Stock, Recepción de Compras, Lotes y Mermas | Inventario & Kardex | Parcial *(Evoluciona en `PB-070`/`PB-071`)* | `TASK-712`, `TASK-713` |
 | **PB-004** | Transferencias de Insumos entre Sucursales (`StockTransfer`) | Inventario Multi-Sucursal | En Backlog | Por Planificar |
@@ -95,18 +96,19 @@ status: "active"
 ---
 
 <a id="pb-049"></a>
-### PB-049 [ONBOARDING] [UX]: Rediseño Arquitectónico y UX de Cero del Tutorial y Guía Inicial Interactiva en Side Panel
+### PB-049 [ONBOARDING] [UX]: Rediseño Arquitectónico y UX de Cero del Tutorial y Guía Inicial Interactiva en Side Panel + Spotlight (`driver.js`)
 - **Categoría:** Experiencia de Usuario & Onboarding / Activación de Primeros Clientes
 - **Prioridad:** `P1 - Alta`
 - **Criticidad:** `ALTA`
-- **Estado:** `Planificado en Sprint 8 (TASK-804)`
-- **Contexto:** Un cliente nuevo tras darse de alta enfrenta fricción para comprender por dónde empezar. Se requiere una **Guía Inicial en Side Panel** con un **checklist interactivo de hitos y subhitos** que acompañe al usuario en tiempo real hasta completar su primera sesión operativa.
+- **Estado:** `Planificado en Sprint 8 — Ola 3 (TASK-804)`
 - **Alcance Funcional y Técnico:**
-  - **Side Panel Persistente / Desplegable** con progreso visual de hitos y subhitos:
-    1. **Hito A — Catálogo:** *(i)* Categorías, *(ii)* Platos/productos, *(iii)* Combos, *(iv)* Complementos/extras, *(v)* Gestión de menús y jornadas.
-    2. **Hito B — Punto de Venta (`POS`):** *(i)* Pantalla POS y *Abrir turno* (validación proactiva si saltó Catálogo), *(ii)* Apertura de turno y caja, *(iii)* Venta del primer producto, *(iv)* Registro de gastos, *(v)* Devoluciones, *(vi)* Cierre de caja.
+  - **Botón renovado y visible de Tutorial / Guía Inicial** que despliega un **Side Panel persistente** (persistencia backend por tenant/usuario en `V31` + fallback offline `localStorage`) con checklist interactivo adaptado a la plantilla del rubro:
+    0. **Paso 0 — Acceso Rápido:** Mostrar y copiar enlace `/t/:slug` e instrucciones para guardar acceso directo en escritorio o móvil.
+    1. **Hito A — Catálogo:** Categorías, Platos/Productos, Combos, Complementos/Extras, Menús y Jornadas.
+    2. **Hito B — Punto de Venta (`POS`):** Verificación previa de catálogo, Apertura de turno y caja, Venta del primer producto, Gastos, Devoluciones y Cierre de caja.
     3. **Hito C — Control de Caja (`/cash-control`).**
     4. **Hito D — Finanzas y Arqueos (`/finance`).**
+  - **Modo Híbrido Side Panel + Spotlight Visual (`driver.js`):** Cada hito ofrece botón *"Mostrarme en pantalla"* que navega si es necesario, pliega el Side Panel en móvil, oscurece el fondo resaltando paso a paso los componentes reales en pantalla y permite volver en cualquier momento a *"Quitar guía visual / Solo leer"*.
 - **Criterios de Aceptación:**
   - El usuario puede pausar, retomar, minimizar o completar el checklist entre rutas sin perder estado ni bloquear la UI móvil/escritorio.
 
@@ -176,15 +178,33 @@ status: "active"
 ---
 
 <a id="pb-072"></a>
-### PB-072 [GLOBAL/POS] [ARQUITECTURA]: Arquitectura Multi-Rubro Dinámica — Selector de Rubro en Alta y Adaptación por Plantillas
-- **Categoría:** Plataforma, Onboarding, POS & Especialización de Negocio
+### PB-072 [GLOBAL/POS] [ARQUITECTURA]: Arquitectura Base Multi-Rubro (`VerticalProfile`), Desacoplamiento `Inventory ↔ Catalog` y Menú Lateral Declarativo
+- **Categoría:** Plataforma, Inventario, Navegación UX & Especialización de Negocio
 - **Prioridad:** `P1 - Alta`
 - **Criticidad:** `ALTA`
-- **Estado:** `Planificado en Sprint 8 (TASK-801; Origen: OBS-027)`
+- **Estado:** `Planificado en Sprint 8 — Ola 1 (TASK-801; Origen: OBS-027)`
 - **Alcance Funcional y Técnico:**
-  1. Selector de rubro en Self-Onboarding y Backoffice (`/tenants`): restaurante, tienda de ropa, farmacia, tienda de barrio, supermercado.
-  2. Plantillas semilla (*presets*) por vertical que adaptan parámetros, terminología, vistas y capacidades en frontend, backend y BD.
-  3. Capa general del POS/Catálogo/Inventario con adaptadores/estrategias por rubro.
+  1. Modelo `BusinessVertical` y `VerticalProfile` en `tenants` (`V30`), con **`RESTAURANT` como única vertical productiva activa** y `RETAIL` / `GYM` catalogadas como `COMING_SOON` (`enabled = false`) sin implementar aún sus flujos operativos específicos.
+  2. Cierre de inversión de dependencias `modules.inventory ↔ modules.catalog` mediante `ConsumptionResolverPort` en `core.inventory.api` (eliminando `CatalogPublicApi` y DTOs de restaurante dentro de `KardexService`).
+  3. Menú lateral declarativo de hasta **2 niveles** en `NavigationRegistryService` (RBAC + `VerticalProfile`) con acordeón en escritorio, popover en Mini-Rail (`76px`) y navegación directa a sub-secciones de Catálogo e Inventario.
+  4. Siembra de menú diario de ejemplo (`DailyMenu`) en las plantillas de Restaurante (`FAST_FOOD`, `TRADITIONAL`, `CAFE`) manteniendo `EMPTY` limpia.
+
+---
+
+<a id="pb-083"></a>
+### PB-083 [AUTH/ONBOARDING] [UX]: Rediseño Split-Screen Unificado de Onboarding (3 Pasos) y Login con Detección de Slug
+- **Categoría:** Autenticación, Alta Rápida & Experiencia de Usuario
+- **Prioridad:** `P1 - Alta`
+- **Criticidad:** `ALTA`
+- **Estado:** `Planificado en Sprint 8 — Ola 1 (TASK-807)`
+- **Alcance Funcional y Técnico:**
+  1. Layout Split-Screen compartido (`AuthShellComponent`) adaptado a temas Claro/Oscuro: imagen atmosférica generada al lado izquierdo con degradado izquierda $\rightarrow$ derecha hacia superficie plana al lado derecho; marca dinámica (`Tecton`), título, invitación e indicador de pasos a la izquierda y formulario amplio a la derecha.
+  2. Enrutamiento inteligente en entrada raíz: si hay slug en URL (`/t/:slug`, `?empresa=`) o `localStorage` $\rightarrow$ `/auth/login`; sin slug $\rightarrow$ `/onboarding` (con transición animada entre ambos).
+  3. Onboarding simplificado en 3 pasos animados:
+     - **Paso 1:** Nombre de empresa, Slug auto-inferido en label estilizado con botón para editar y ayuda *"¿Qué es esto?"*, Usuario y Contraseña (validando confirmación de contraseña en modal discreto animado al pulsar *Siguiente*). En backend: `branch`, `fullName` y `email` pasan a ser opcionales/inferidos.
+     - **Paso 2:** Selector de rubro en tarjetas largas translúcidas (*Restaurante* habilitado; *Tienda / Retail* y *Gym* marcados *Próximamente*).
+     - **Paso 3:** Plantillas del rubro (3 de Restaurante + *Vacía*, sin checkbox redundante de catálogo demo) $\rightarrow$ modal resumen animado $\rightarrow$ mini carga $\rightarrow$ bienvenida $\rightarrow$ `/pos`.
+  4. Login unificado con la misma estética: muestra nombre comercial cuando detecta slug (o input editable en dispositivo nuevo) y CTA destacado *"¿Eres nuevo? Registra tu Empresa Gratis"*.
 
 ---
 
