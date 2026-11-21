@@ -202,6 +202,7 @@
       role="tab"
       [attr.aria-selected]="activeTab() === 'kardex'"
       data-testid="tab-kardex"
+      data-tour="inventory-kardex"
       (click)="setTab('kardex')"
       class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
       [ngClass]="activeTab() === 'kardex' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"

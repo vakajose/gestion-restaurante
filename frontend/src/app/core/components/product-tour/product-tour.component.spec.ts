@@ -59,4 +59,26 @@ describe('ProductTourComponent', () => {
     expect(tourService.isTourActive()).toBe(false);
     expect(tourService.isCompleted()).toBe(true);
   });
+
+  it('debe renderizar el Paso 0 con URL directa /t/:slug y marcar checklist al copiar enlace', async () => {
+    localStorage.setItem(
+      'tecton_bound_tenant',
+      JSON.stringify({ slug: 'mi-churrasco', commercialName: 'Mi Churrasco' })
+    );
+    tourService.startTour();
+    fixture.detectChanges();
+
+    const stepZero = fixture.nativeElement.querySelector('[data-testid="tour-step-zero"]');
+    const urlText = fixture.nativeElement.querySelector('[data-testid="tour-direct-url"]')?.textContent ?? '';
+    expect(stepZero).toBeTruthy();
+    expect(urlText).toContain('/t/mi-churrasco');
+
+    const copyBtn = fixture.nativeElement.querySelector('[data-testid="copy-direct-link-btn"]') as HTMLButtonElement;
+    copyBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(tourService.isStepCompleted('access-link')).toBe(true);
+    expect(copyBtn.textContent).toContain('¡Copiado!');
+  });
 });

@@ -3,39 +3,66 @@ package com.restaurant.app.modules.company.internal;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
+import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
+import com.restaurant.app.modules.company.api.OnboardingGuideProgressDto;
 import com.restaurant.app.modules.company.api.PublicTenantMetadataDto;
 import com.restaurant.app.modules.company.api.TenantDto;
 import com.restaurant.app.modules.company.api.UpdateCompanyRequest;
+import com.restaurant.app.modules.company.api.UpdateOnboardingGuideRequest;
 import com.restaurant.app.modules.company.api.VerticalProfileDto;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 class CompanyServiceImpl implements CompanyPublicApi {
 
+    private static final Pattern SAFE_STEP_KEY_PATTERN = Pattern.compile("^[a-z0-9_-]{1,64}$");
+
     private final TenantRepository tenantRepository;
     private final VerticalProfileCatalog verticalProfileCatalog;
+    private final UserOnboardingProgressRepository onboardingProgressRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     CompanyServiceImpl(TenantRepository tenantRepository) {
-        this(tenantRepository, new VerticalProfileCatalog());
+        this(tenantRepository, new VerticalProfileCatalog(), null);
     }
 
     @Autowired
-    CompanyServiceImpl(TenantRepository tenantRepository, ObjectProvider<VerticalProfileCatalog> catalogProvider) {
-        this(tenantRepository, catalogProvider.getIfAvailable(VerticalProfileCatalog::new));
+    CompanyServiceImpl(
+        TenantRepository tenantRepository,
+        ObjectProvider<VerticalProfileCatalog> catalogProvider,
+        ObjectProvider<UserOnboardingProgressRepository> onboardingProgressProvider
+    ) {
+        this(
+            tenantRepository,
+            catalogProvider.getIfAvailable(VerticalProfileCatalog::new),
+            onboardingProgressProvider.getIfAvailable()
+        );
     }
 
-    private CompanyServiceImpl(TenantRepository tenantRepository, VerticalProfileCatalog verticalProfileCatalog) {
+    private CompanyServiceImpl(
+        TenantRepository tenantRepository,
+        VerticalProfileCatalog verticalProfileCatalog,
+        UserOnboardingProgressRepository onboardingProgressRepository
+    ) {
         this.tenantRepository = tenantRepository;
         this.verticalProfileCatalog = verticalProfileCatalog;
+        this.onboardingProgressRepository = onboardingProgressRepository;
     }
 
     @Override
@@ -140,5 +167,95 @@ class CompanyServiceImpl implements CompanyPublicApi {
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Empresa", tenantId));
         return verticalProfileCatalog.resolve(tenant.getBusinessVertical());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OnboardingGuideProgressDto getOnboardingGuideProgress(UUID tenantId, UUID userId) {
+        if (tenantId == null || userId == null) {
+            throw new BadCredentialsException("Contexto de usuario y empresa requerido para consultar la guía inicial.");
+        }
+        if (onboardingProgressRepository == null) {
+            return new OnboardingGuideProgressDto(List.of(), false, null);
+        }
+        return onboardingProgressRepository.findByTenantIdAndUserId(tenantId, userId)
+            .map(entity -> new OnboardingGuideProgressDto(
+                parseStepsJson(entity.getCompletedStepsJson()),
+                entity.isDismissed(),
+                entity.getUpdatedAt()
+            ))
+            .orElseGet(() -> new OnboardingGuideProgressDto(List.of(), false, null));
+    }
+
+    @Override
+    @Transactional
+    public OnboardingGuideProgressDto updateOnboardingGuideProgress(
+        UUID tenantId,
+        UUID userId,
+        UpdateOnboardingGuideRequest request
+    ) {
+        if (tenantId == null || userId == null) {
+            throw new BadCredentialsException("Contexto de usuario y empresa requerido para guardar la guía inicial.");
+        }
+        if (onboardingProgressRepository == null) {
+            List<String> steps = sanitizeStepKeys(request != null ? request.completedSteps() : null);
+            return new OnboardingGuideProgressDto(steps, request != null && Boolean.TRUE.equals(request.dismissed()), null);
+        }
+
+        UserOnboardingProgress entity = onboardingProgressRepository.findByTenantIdAndUserId(tenantId, userId)
+            .orElseGet(() -> new UserOnboardingProgress(tenantId, userId));
+
+        if (request != null && request.completedSteps() != null) {
+            List<String> sanitized = sanitizeStepKeys(request.completedSteps());
+            entity.setCompletedStepsJson(serializeStepsJson(sanitized));
+        }
+        if (request != null && request.dismissed() != null) {
+            entity.setDismissed(request.dismissed());
+        }
+
+        UserOnboardingProgress saved = onboardingProgressRepository.save(entity);
+        return new OnboardingGuideProgressDto(
+            parseStepsJson(saved.getCompletedStepsJson()),
+            saved.isDismissed(),
+            saved.getUpdatedAt()
+        );
+    }
+
+    private List<String> sanitizeStepKeys(List<String> rawSteps) {
+        if (rawSteps == null || rawSteps.isEmpty()) {
+            return List.of();
+        }
+        Set<String> clean = new LinkedHashSet<>();
+        for (String step : rawSteps) {
+            String trimmed = step != null ? step.trim() : "";
+            if (!SAFE_STEP_KEY_PATTERN.matcher(trimmed).matches()) {
+                throw new ValidationException("Identificador de hito inválido en la guía inicial.");
+            }
+            clean.add(trimmed);
+            if (clean.size() > 20) {
+                throw new ValidationException("La guía inicial admite como máximo 20 hitos registrados.");
+            }
+        }
+        return new ArrayList<>(clean);
+    }
+
+    private List<String> parseStepsJson(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<String> parsed = objectMapper.readValue(json, new TypeReference<List<String>>() {});
+            return parsed != null ? List.copyOf(parsed) : List.of();
+        } catch (Exception _) {
+            return List.of();
+        }
+    }
+
+    private String serializeStepsJson(List<String> steps) {
+        try {
+            return objectMapper.writeValueAsString(steps != null ? steps : List.of());
+        } catch (Exception _) {
+            return "[]";
+        }
     }
 }

@@ -23,4 +23,8 @@ public interface CompanyPublicApi {
     List<VerticalProfileDto> listVerticalProfiles();
 
     VerticalProfileDto getVerticalProfileForTenant(UUID tenantId);
+
+    OnboardingGuideProgressDto getOnboardingGuideProgress(UUID tenantId, UUID userId);
+
+    OnboardingGuideProgressDto updateOnboardingGuideProgress(UUID tenantId, UUID userId, UpdateOnboardingGuideRequest request);
 }

@@ -13,6 +13,7 @@ import { PlatformSettingsPage } from './pages/PlatformSettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TenantDetailPage } from './pages/TenantDetailPage';
 import { TenantsPage } from './pages/TenantsPage';
+import { WikiPage } from './pages/WikiPage';
 
 export function AppRoutes() {
   return (
@@ -28,6 +29,7 @@ export function AppRoutes() {
           <Route path="/plans" element={<PlansPage />} />
           <Route path="/platform/settings" element={<PlatformSettingsPage />} />
           <Route path="/platform/observability" element={<ObservabilityPage />} />
+          <Route path="/platform/wiki" element={<WikiPage />} />
 
           <Route element={<ProtectedRoute requireSuperAdmin />}>
             <Route path="/platform/admins" element={<AdminsPage />} />

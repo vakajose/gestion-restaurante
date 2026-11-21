@@ -132,6 +132,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'help/wiki',
+    loadComponent: () =>
+      import('./features/wiki/wiki.component').then((m) => m.WikiComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: '**',
     redirectTo: 'pos',
   },

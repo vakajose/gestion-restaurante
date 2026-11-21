@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Activity,
+  BookOpen,
   Building2,
   CreditCard,
   LayoutDashboard,
@@ -32,6 +33,7 @@ export function AppLayout() {
     { to: '/plans', label: 'Planes SaaS', icon: CreditCard, superAdminOnly: false },
     { to: '/platform/settings', label: 'Storage & Config', icon: Settings, superAdminOnly: false },
     { to: '/platform/observability', label: 'Observabilidad & Logs', icon: Activity, superAdminOnly: false },
+    { to: '/platform/wiki', label: 'Wiki / Manuales', icon: BookOpen, superAdminOnly: false },
     { to: '/platform/admins', label: 'Admins Plataforma', icon: UserCog, superAdminOnly: true },
   ].filter((item) => !item.superAdminOnly || isSuperAdmin);
 

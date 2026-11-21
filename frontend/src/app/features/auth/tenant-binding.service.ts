@@ -27,7 +27,7 @@ export interface BeforeInstallPromptEvent extends Event {
   providedIn: 'root',
 })
 export class TenantBindingService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpClient, { optional: true });
   private readonly deferredInstallPrompt = signal<BeforeInstallPromptEvent | null>(null);
   readonly canInstallPwa = computed(() => !!this.deferredInstallPrompt());
 
@@ -44,6 +44,9 @@ export class TenantBindingService {
   }
 
   fetchPublicTenant(slug: string): Observable<PublicTenantMetadata> {
+    if (!this.http) {
+      throw new Error('HttpClient no está disponible para consultar el tenant.');
+    }
     const encodedSlug = encodeURIComponent(slug.trim());
     const headers = new HttpHeaders({ 'X-Skip-Error-Toast': 'true' });
     return this.http.get<PublicTenantMetadata>(`/api/v1/public/tenants/${encodedSlug}`, { headers });

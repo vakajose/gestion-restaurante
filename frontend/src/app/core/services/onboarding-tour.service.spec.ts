@@ -103,4 +103,16 @@ describe('OnboardingTourService', () => {
     service.navigateToCurrentMilestoneRoute();
     expect(router.navigate).toHaveBeenCalledWith(['/inventory']);
   });
+
+  it('debe alternar pasos completados y calcular checklistProgressPercentage', () => {
+    expect(service.checklistProgressPercentage()).toBe(0);
+    service.toggleStepCompleted('open-shift');
+    service.toggleStepCompleted('first-sale');
+    expect(service.isStepCompleted('open-shift')).toBe(true);
+    expect(service.checklistProgressPercentage()).toBe(50);
+
+    service.toggleStepCompleted('open-shift');
+    expect(service.isStepCompleted('open-shift')).toBe(false);
+    expect(service.checklistProgressPercentage()).toBe(25);
+  });
 });

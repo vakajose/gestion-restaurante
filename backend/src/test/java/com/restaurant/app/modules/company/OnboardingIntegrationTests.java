@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -527,6 +528,86 @@ class OnboardingIntegrationTests {
         mockMvc.perform(post("/api/v1/auth/onboarding")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(gymPayload))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("GET/PUT /api/v1/company/onboarding-guide persiste hitos por tenant/usuario, valida claves y aísla entre empresas")
+    void onboardingGuideProgressPersistenceAndTenantIsolation() throws Exception {
+        String s1 = UUID.randomUUID().toString().substring(0, 8);
+        String s2 = UUID.randomUUID().toString().substring(0, 8);
+
+        MvcResult res1 = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "company": { "legalName": "GuiaUno %s", "slug": "guia-uno-%s" },
+                        "businessVertical": "RESTAURANT",
+                        "businessTemplate": "FAST_FOOD",
+                        "adminUser": { "username": "u1_%s", "password": "Password123!" }
+                    }
+                    """.formatted(s1, s1, s1)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String token1 = "Bearer " + objectMapper.readTree(res1.getResponse().getContentAsString()).get("accessToken").asText();
+
+        MvcResult res2 = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "company": { "legalName": "GuiaDos %s", "slug": "guia-dos-%s" },
+                        "businessVertical": "RESTAURANT",
+                        "businessTemplate": "EMPTY",
+                        "adminUser": { "username": "u2_%s", "password": "Password123!" }
+                    }
+                    """.formatted(s2, s2, s2)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String token2 = "Bearer " + objectMapper.readTree(res2.getResponse().getContentAsString()).get("accessToken").asText();
+
+        // Sin auth -> 401
+        mockMvc.perform(get("/api/v1/company/onboarding-guide"))
+            .andExpect(status().isUnauthorized());
+
+        // Estado inicial vacío para tenant 1
+        mockMvc.perform(get("/api/v1/company/onboarding-guide")
+                .header("Authorization", token1))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedSteps").isEmpty())
+            .andExpect(jsonPath("$.dismissed").value(false));
+
+        // Actualizar progreso tenant 1
+        mockMvc.perform(put("/api/v1/company/onboarding-guide")
+                .header("Authorization", token1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "completedSteps": ["access-link", "open-shift"],
+                        "dismissed": true
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedSteps[0]").value("access-link"))
+            .andExpect(jsonPath("$.completedSteps[1]").value("open-shift"))
+            .andExpect(jsonPath("$.dismissed").value(true));
+
+        // Tenant 2 sigue completamente aislado con estado vacío
+        mockMvc.perform(get("/api/v1/company/onboarding-guide")
+                .header("Authorization", token2))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedSteps").isEmpty())
+            .andExpect(jsonPath("$.dismissed").value(false));
+
+        // Rechazar claves malformadas (anti-XSS/inyección)
+        mockMvc.perform(put("/api/v1/company/onboarding-guide")
+                .header("Authorization", token1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "completedSteps": ["<script>alert(1)</script>"],
+                        "dismissed": false
+                    }
+                    """))
             .andExpect(status().isBadRequest());
     }
 }

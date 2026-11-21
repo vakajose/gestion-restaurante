@@ -78,8 +78,8 @@
       </button>
     </div>
 
-    <!-- Acciones Rápidas y Menú Contextual (TASK-411 / PB-028) -->
-    <div class="relative flex items-center gap-2 shrink-0">
+    <!-- Acciones Rápidas y Menú Contextual (TASK-411 / PB-028 / TASK-804) -->
+    <div class="relative flex items-center gap-2 shrink-0" data-tour="pos-shift-action">
       <!-- Botón visible en pantallas medianas y grandes para Abrir Turno cuando la caja está cerrada -->
       @if (!financeService.hasOpenShift() && canOpenShift()) {
         <button
@@ -1389,6 +1389,7 @@
           type="button"
           (click)="openCheckoutModal()"
           data-testid="open-checkout-btn"
+          data-tour="pos-cart-pay"
           [disabled]="posService.cartItems().length === 0 || !financeService.hasOpenShift()"
           class="btn w-full py-3 rounded-[7px] text-sm font-bold bg-primary hover:bg-primaryemphasis text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer transition-colors"
         >

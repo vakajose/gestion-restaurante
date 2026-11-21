@@ -257,6 +257,19 @@ export class NavigationRegistryService {
           },
         ],
       },
+      {
+        id: 'help-support',
+        caption: 'Ayuda y Documentación',
+        items: [
+          {
+            id: 'help-wiki',
+            label: 'Centro de Ayuda / Wiki',
+            icon: 'book-open',
+            route: '/help/wiki',
+            testId: 'nav-help-wiki',
+          },
+        ],
+      },
     ];
 
     return rawSections
