@@ -15,9 +15,9 @@ status: "verified"
 # 04. Esquema de Base de Datos y Catálogo Maestro (PostgreSQL)
 
 > [!NOTE]
-> El DDL ejecutable canónico reside en `backend/src/main/resources/db/migration/V1__*.sql` a `V24__*.sql`. Para los diagramas visuales consulta:
+> El DDL ejecutable canónico reside en `backend/src/main/resources/db/migration/V1__*.sql` a `V29__*.sql`. Para los diagramas visuales consulta:
 > - **ERD Físico ERP & Sistema:** [database_erd.md](../project/architecture/02-domain-and-data/database_erd.md)
-> - **ERD y Diccionario Backoffice (`V17`–`V22`):** [03_backoffice_database_schema.md](../backoffice/sdd/03_backoffice_database_schema.md) y [domain_and_erd_subscriptions.md](../backoffice/architecture/domain_and_erd_subscriptions.md)
+> - **ERD y Diccionario Backoffice (`V17`–`V22`, `V25`):** [03_backoffice_database_schema.md](../backoffice/sdd/03_backoffice_database_schema.md) y [domain_and_erd_subscriptions.md](../backoffice/architecture/domain_and_erd_subscriptions.md)
 
 ## 1. Convenciones Globales
 
@@ -107,11 +107,18 @@ status: "verified"
 | `tenant_daily_telemetry` | `V19` | Read-model CQRS de ventas y cancelaciones diarias por sucursal |
 | `platform_audit_logs` | `V19` | Bitácora inmutable de plataforma (`details_json TEXT`) |
 
-*(Conteo total verificado contra `backend/src/main/resources/db/migration/V*.sql`: **12 + 18 + 5 + 12 + 9 = 56 tablas**).*
+### F. Motor de Precios Condicionales y Reporting Agnóstico (3 tablas — `V28`–`V29`)
+| Tabla | Migración Origen | Propósito Principal |
+| :--- | :---: | :--- |
+| `pricing_rules` | `V28` | Reglas condicionales de precios y promociones (`rule_type`, `conditions_json`, `discount_type`, `discount_value`, `auto_apply`, horarios/fechas vigencia) |
+| `report_templates` | `V29` | Plantillas de reportes en HTML puro con `@page` (`paper_format`: `ROLL_58MM`/`ROLL_80MM`/`LETTER`, presets de sistema o personalizadas) |
+| `report_template_assignments` | `V29` | Asignación jerárquica de plantillas por defecto por sucursal o tenant para `(module_code, report_type)` |
+
+*(Conteo total verificado contra `backend/src/main/resources/db/migration/V*.sql`: **12 + 20 + 7 + 13 + 9 + 2 = 63 tablas**).*
 
 ---
 
-## 3. Historial de Migraciones Flyway (`V1`–`V24`)
+## 3. Historial de Migraciones Flyway (`V1`–`V29`)
 
 | Rango | Migraciones y Alcance |
 | :--- | :--- |
@@ -121,3 +128,4 @@ status: "verified"
 | **`V13`–`V16`** | Delivery fee y `SCHEDULED_PICKUP` (`V13`), `dishes.image_url` (`V14`), `categories.code_prefix` (`V15`), `app_users.phone_number` (`V16`) |
 | **`V17`–`V22`** | Plataforma Backoffice: `platform_admins` y tokens (`V17`), `platform_settings` (`V18`), suscripciones/pagos/telemetría/auditoría (`V19`), `app_users.last_login_at` (`V20`), categorías/ilimitados en planes (`V21`), email opcional y política de claves (`V22`) |
 | **`V23`–`V24`** | Jornadas `branch_service_sessions`, combos `MENU_COURSE`, `daily_menu_combos` y `order_item_selections` (`V23`); ampliación `daily_menus.day_of_week VARCHAR(120)` (`V24`) |
+| **`V25`–`V29`** | Branding dinámico de plataforma (`V25`), combos por categorías `combo_categories`, modificadores en combos `combo_modifier_groups` y `is_full_catalog` (`V26`), desacoplamiento inventario `inventory_items` y cargas masivas `inventory_batch_loads` (`V27`), precios condicionales `pricing_rules` y descuentos granulares en comanda (`V28`), motor de plantillas de impresión `report_templates` y asignaciones jerárquicas `report_template_assignments` (`V29`) |

@@ -8,7 +8,7 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-11-17"
+last_updated: "2026-11-20"
 status: "active"
 ---
 
@@ -16,15 +16,15 @@ status: "active"
 
 > ⬅️ **Navegación:** [Bóveda de Pruebas](./README.md) | [Detalle de Flujos y UAT](./casos_uat_y_regresion.md) | [Guía E2E Playwright](./e2e-testing-guide.md) | [Observaciones y Hallazgos](../observaciones_y_hallazgos.md)
 
-Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`release/sprint-6`, migraciones **`V1`–`V24`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
+Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`feat/sprint-7`, migraciones **`V1`–`V29`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
 
 ---
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
-1. **Backend 100% Verde:** `cd backend && ./mvnw clean test` (**`49` clases Surefire / `213` `@Test`**, incluye `RestaurantModularityTests` y `FlywayMigrationTest` con `V1`–`V24`).
-2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false` (**`43` archivos `.spec.ts` / `390` casos de prueba**).
-3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test && npm run build` (**`11` archivos `.test.*` / `22` tests**).
+1. **Backend 100% Verde:** `cd backend && ./mvnw clean test` (**`257` `@Test` ejecutados**, incluye `RestaurantModularityTests` y `FlywayMigrationTest` con `V1`–`V29`).
+2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false` (**`49` archivos `.spec.ts` / `475` casos de prueba**).
+3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`12` archivos `.test.*` / `26` tests**).
 4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` (**`7` archivos `.spec.ts` / `34` tests + `4` Page Objects**; ver nota de refactor pendiente para `testing-local` en [`e2e-testing-guide.md`](./e2e-testing-guide.md#5-requisitos-previos-por-entorno-y-brecha-pendiente-en-testing-local)).
 5. **Sincronización:** Toda prueba manual UAT validada o corregida se cataloga aquí y en [`casos_uat_y_regresion.md`](./casos_uat_y_regresion.md).
 
@@ -305,7 +305,13 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-UAT-005** | ERP Catálogo / POS / Caja | Edición platos/categorías, precios sucursal, clonado destino y limpieza jerga (`TASK-630`–`632`) | ✅ UAT Validada $\rightarrow$ E2E | [`casos_uat_y_regresion.md#tc-uat-005`](./casos_uat_y_regresion.md#tc-uat-005) |
 | **TC-UAT-006** | ERP Catálogo / Menús / POS | Jornada compartida, menús multi-día (`V24`), combos `MENU_COURSE`, cupos ilimitados y cambio en ticket (`TASK-634` + `82ecd5e`) | ✅ UAT Validada $\rightarrow$ E2E | [`casos_uat_y_regresion.md#tc-uat-006`](./casos_uat_y_regresion.md#tc-uat-006) |
 | **TC-UAT-007** | ERP Insumos / Inventario | CRUD seguro de insumos, Stock Inicial vs Ajuste y costo por Valor Total del Lote (`TASK-635`) | ✅ UAT Validada $\rightarrow$ E2E | [`casos_uat_y_regresion.md#tc-uat-007`](./casos_uat_y_regresion.md#tc-uat-007) |
-| **TC-FUT-001** | ERP POS | Delivery & Llevar (cubierto en `TC-POS-012` y `TC-E2E-S5`; pendiente cableado de parámetros en `TASK-640`) | 🔄 Parcial en E2E | `frontend/e2e/sprint5-journey.spec.ts` |
+| **TC-UAT-008** | ERP POS / Finanzas | Devolución remota con inferencia automática de monto de orden original (`TASK-701`) | ✅ Automatizado | `cash-control.component.spec.ts` |
+| **TC-UAT-009** | ERP Auth / UX | Acceso transparente `/t/:slug`, persistencia en navegador y cambio discreto de empresa (`TASK-707`) | ✅ Automatizado | `login.component.spec.ts`, `onboarding.component.spec.ts` |
+| **TC-UAT-010** | ERP Catálogo / Menús | Combos dinámicos por categorías reales, SKU auto-inferido y menús por día (`TASK-708`–`TASK-710`) | ✅ Automatizado | `catalog.component.spec.ts`, `daily-menus.component.spec.ts` |
+| **TC-UAT-011** | ERP Inventario / Compras | Desacoplamiento SPI `InventoryBridgePort`, auto-sincronización insumos y carga en lote de compras (`TASK-712`–`TASK-713`) | ✅ Automatizado | `inventory.component.spec.ts`, `RestaurantModularityTests.java` |
+| **TC-UAT-012** | ERP POS / Catálogo | Precios condicionales (autoApply vs banner [Aplicar]/[Omitir]), descuentos granulares y precio libre supervisado (`TASK-714`–`TASK-715`) | ✅ Automatizado | `PricingRuleServiceTest.java`, `pos.component.spec.ts`, `pos.service.spec.ts` |
+| **TC-UAT-013** | ERP Reporting / Finanzas | Motor agnóstico de comprobantes en HTML (`ROLL_58MM`/`ROLL_80MM`/`LETTER`), impresión por iframe y vista detalle finanzas (`TASK-716`–`TASK-717`) | ✅ Automatizado | `ReportingServiceTest.java`, `report-print.service.spec.ts`, `finance.component.spec.ts` |
+| **TC-FUT-001** | ERP POS | Delivery & Llevar (cubierto en `TC-POS-012` y `TC-E2E-S5`; cableado de parámetros completado en `TASK-711`) | ✅ Automatizado | `frontend/e2e/sprint5-journey.spec.ts` |
 | **TC-FUT-002** | ERP Fiscal | Facturación Electrónica (NIT/CI y código QR fiscal, `PB-007`) | ⏳ Futuro | Product Backlog P2 |
 | **TC-FUT-003** | ERP Inventario | Mermas directas, pre-elaborados y compras (`TASK-636` / `PB-021`) | 🔄 Parcial en Backend | `OrderCancellationIntegrationTests.java` |
 | **TC-FUT-004** | ERP Inventario | Transferencias de insumos entre sucursales (`PB-004`) | ⏳ Futuro | Product Backlog P1 |

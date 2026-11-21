@@ -2,7 +2,7 @@
 title: "Sprint 7 Planning: Estabilización UAT, Acceso sin Slug, Rediseño Catálogo/Menús, Inventario Desacoplado, Precios Avanzados y Reportería en Texto"
 category: "sprints"
 sprint: 7
-status: "active"
+status: "completed"
 tags:
   - sprints
   - planning
@@ -17,8 +17,9 @@ last_updated: "2026-11-20"
 
 # 🚀 Sprint 7 Planning — Estabilización UAT, Acceso sin Slug, Catálogo/Menús, Inventario Desacoplado, Precios y Reportería en Texto
 
-> **Estado del Sprint:** `PLANIFICADO — LISTO PARA CO-DISEÑO RÁPIDO Y EJECUCIÓN`  
-> **Backlog Activo de Ejecución:** [`docs/tasks.md`](../../tasks.md)  
+> **Estado del Sprint:** `COMPLETADO Y CERRADO (17/17 tareas finalizadas y certificadas)`  
+> **Histórico de Tareas Cerradas:** [`sprint_07_backlog.md`](./sprint_07_backlog.md)  
+> **Backlog de Ejecución:** [`docs/tasks.md`](../../tasks.md)  
 > **Siguiente Sprint Planificado:** [`sprint_08_planning.md`](./sprint_08_planning.md)  
 > **Objetivo del Sprint:** Cerrar bugs bloqueantes detectados en UAT (`PB-077`, `PB-078`), desacoplar la infraestructura OCI (`PB-068`), eliminar la fricción del `tenant_slug` (`PB-082`) y construir las bases estructurales desacopladas de **Catálogo/Combos/Menús (`PB-061`, `PB-079`, `PB-063`)**, **Inventario agnóstico y carga en lote (`PB-071`, `PB-070`)**, **Motor de Precios Condicionales y Precios Libres (`PB-073`, `PB-074`)** y **Motor de Plantillas de Reportes en Texto (`PB-075`, `PB-080`)**, dejando el terreno listo para Multi-Rubro, Hardware ESC/POS, Guía Inicial y Release en Sprint 8.
 
