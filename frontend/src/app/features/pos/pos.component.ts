@@ -135,11 +135,17 @@ export class PosComponent implements OnInit {
   readonly hasNoCatalogDishes = computed(() => this.posService.products().length === 0);
   readonly awaitingEmptyCatalogConfirm = signal<boolean>(false);
 
-  // Menú del Día de Turno Activo y Jornada de Sucursal (ADR-0015 / TASK-634)
+  // Menú del Día de Turno Activo y Jornada de Sucursal (ADR-0015 / TASK-634 / TASK-811)
   readonly shiftMenu = signal<ShiftMenuDto | null>(null);
   readonly activeBranchSession = signal<BranchServiceSessionDto | null>(null);
-  readonly isDailyMenuOnly = signal<boolean>(false);
-  readonly selectedCourseFilter = signal<string>('ALL');
+  readonly isDailyMenuRestricted = computed(() => {
+    const sess = this.activeBranchSession();
+    const shift = this.shiftMenu();
+    if (!shift) return false;
+    if (sess?.menuMode === 'FULL_CATALOG') return false;
+    if (sess?.menuMode === 'DAILY_MENU') return true;
+    return (shift.menuName || '').trim().toLowerCase() !== 'carta completa';
+  });
 
   // Plantillas de Menú para el Modal de Apertura de Turno (PB-050 / PB-079)
   readonly dailyMenuTemplates = signal<DailyMenuDto[]>([]);
@@ -310,9 +316,8 @@ export class PosComponent implements OnInit {
       return [];
     }
     const products = this.effectiveProducts();
-    const dailyOnly = this.isDailyMenuOnly();
+    const dailyOnly = this.isDailyMenuRestricted();
     const shift = this.shiftMenu();
-    const courseFilter = this.selectedCourseFilter();
 
     return products.filter((prod) => {
       if (prod.allowIndividualSale === false) {
@@ -322,10 +327,6 @@ export class PosComponent implements OnInit {
       if (dailyOnly) {
         const inMenu = shift?.items?.some((i) => i.dishId === prod.id && i.allowIndividualSale !== false);
         if (!inMenu) return false;
-      }
-
-      if (courseFilter !== 'ALL' && prod.courseType !== courseFilter) {
-        return false;
       }
 
       const matchesCategory = catId === 'all' || prod.categoryId === catId;
@@ -340,11 +341,12 @@ export class PosComponent implements OnInit {
   // Combos filtrados reactivamente
   readonly filteredCombos = computed(() => {
     const shift = this.shiftMenu();
-    const sourceCombos = this.isDailyMenuOnly()
+    const dailyOnly = this.isDailyMenuRestricted();
+    const sourceCombos = dailyOnly
       ? (shift?.combos || [])
       : this.combos();
     const catId = this.selectedCategoryId();
-    if (!this.isDailyMenuOnly() && catId !== 'all' && catId !== 'combos') {
+    if (!dailyOnly && catId !== 'all' && catId !== 'combos') {
       return [];
     }
     const query = this.searchQuery().toLowerCase().trim();
@@ -399,8 +401,17 @@ export class PosComponent implements OnInit {
   // Lista de categorías con conteo de platos y combos (filtra categorías vacías)
   readonly categoriesWithCount = computed(() => {
     const cats = this.posService.categories();
-    const products = this.posService.products();
-    const combosCount = this.combos().length;
+    const dailyOnly = this.isDailyMenuRestricted();
+    const shift = this.shiftMenu();
+    const allowedDishIds = dailyOnly && shift?.items
+      ? new Set(shift.items.filter((i) => i.allowIndividualSale !== false).map((i) => i.dishId))
+      : null;
+
+    const products = this.effectiveProducts().filter((p) => {
+      if (p.allowIndividualSale === false) return false;
+      return !allowedDishIds || allowedDishIds.has(p.id);
+    });
+    const combosCount = dailyOnly ? (shift?.combos?.length ?? 0) : this.combos().length;
 
     const allCount = products.length + combosCount;
     const list = [
@@ -623,14 +634,6 @@ export class PosComponent implements OnInit {
       next: (session) => this.activeBranchSession.set(session),
       error: () => this.activeBranchSession.set(null),
     });
-  }
-
-  toggleDailyMenuMode(): void {
-    this.isDailyMenuOnly.update((v) => !v);
-  }
-
-  setCourseFilter(course: string): void {
-    this.selectedCourseFilter.set(course);
   }
 
   openOpenShiftModal(preselectedMenuId?: string): void {
@@ -934,9 +937,7 @@ export class PosComponent implements OnInit {
     const shiftByDish = new Map(shiftItems.map((si) => [si.dishId, si]));
 
     if (item.selectionSource === 'CATEGORY' && item.categoryId) {
-      const isDailyRestricted =
-        (this.isDailyMenuOnly() || this.activeBranchSession()?.menuMode === 'DAILY_MENU') &&
-        shiftItems.length > 0;
+      const isDailyRestricted = this.isDailyMenuRestricted() && shiftItems.length > 0;
 
       return this.effectiveProducts()
         .filter((p) => {

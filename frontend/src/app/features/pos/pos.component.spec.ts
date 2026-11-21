@@ -1063,7 +1063,8 @@ describe('PosComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="pos-context-menu-btn"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="pos-context-dropdown"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="pricing-rules-modal"]')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('[data-testid="toggle-daily-menu-mode-btn"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="toggle-daily-menu-mode-btn"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="filter-course-all"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="desktop-sync-btn"]')).toBeTruthy();
     });
 
@@ -1246,24 +1247,35 @@ describe('PosComponent', () => {
       };
       component.shiftMenu.set(mockShiftMenu);
 
-      // Por defecto (Carta Completa), se muestran todos los productos
-      expect(component.isDailyMenuOnly()).toBe(false);
-      expect(component.filteredProducts().length).toBe(3);
-
-      // Activar modo solo menú del día
-      component.toggleDailyMenuMode();
-      expect(component.isDailyMenuOnly()).toBe(true);
-      // Solo p-1 está en el shiftMenu
+      // En modalidad DAILY_MENU restringe automáticamente al menú de la jornada activa
+      component.activeBranchSession.set({
+        id: 'sess-1',
+        tenantId: 'tenant-1',
+        branchId: 'branch-100',
+        serviceDate: '2026-11-21',
+        menuMode: 'DAILY_MENU',
+        status: 'ACTIVE',
+        createdAt: '2026-11-21T10:00:00Z',
+      });
+      expect(component.isDailyMenuRestricted()).toBe(true);
       expect(component.filteredProducts().length).toBe(1);
       expect(component.filteredProducts()[0].id).toBe('p-1');
 
-      // Volver a carta completa
-      component.toggleDailyMenuMode();
-      expect(component.isDailyMenuOnly()).toBe(false);
+      // En modalidad FULL_CATALOG muestra todo el catálogo activo
+      component.activeBranchSession.set({
+        id: 'sess-1',
+        tenantId: 'tenant-1',
+        branchId: 'branch-100',
+        serviceDate: '2026-11-21',
+        menuMode: 'FULL_CATALOG',
+        status: 'ACTIVE',
+        createdAt: '2026-11-21T10:00:00Z',
+      });
+      expect(component.isDailyMenuRestricted()).toBe(false);
       expect(component.filteredProducts().length).toBe(3);
     });
 
-    it('debe filtrar platos del menú por tiempo de servicio', () => {
+    it('debe filtrar únicamente por categorías reales de la jornada activa sin botones de tiempos heredados', () => {
       const mockShiftMenu = {
         id: 'assign-1',
         cashShiftId: 'shift-open-uuid-1',
@@ -1303,19 +1315,24 @@ describe('PosComponent', () => {
         ],
       };
       component.shiftMenu.set(mockShiftMenu);
-      component.isDailyMenuOnly.set(true);
+      component.activeBranchSession.set({
+        id: 'sess-2',
+        tenantId: 'tenant-1',
+        branchId: 'branch-100',
+        serviceDate: '2026-11-21',
+        menuMode: 'DAILY_MENU',
+        status: 'ACTIVE',
+        createdAt: '2026-11-21T10:00:00Z',
+      });
+      fixture.detectChanges();
 
-      // Filtro todos los tiempos
-      component.setCourseFilter('ALL');
+      expect(fixture.nativeElement.querySelector('[data-testid="daily-menu-banner"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="filter-course-all"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="toggle-daily-menu-mode"]')).toBeFalsy();
       expect(component.filteredProducts().length).toBe(2);
 
-      // Filtro solo segundos
-      component.setCourseFilter('MAIN');
-      expect(component.filteredProducts().length).toBe(1);
-      expect(component.filteredProducts()[0].id).toBe('p-1');
-
-      // Filtro solo bebidas
-      component.setCourseFilter('BEVERAGE');
+      // Filtrado por categoría real
+      component.selectCategory('cat-2');
       expect(component.filteredProducts().length).toBe(1);
       expect(component.filteredProducts()[0].id).toBe('p-3');
     });
@@ -1403,7 +1420,6 @@ describe('PosComponent', () => {
       expect(unlimitedProd?.quota).toBeNull();
 
       // Abrir modal de combo dinámico debe ofrecer p-1 en STARTER y p-3 en MAIN
-      component.isDailyMenuOnly.set(true);
       expect(component.filteredCombos().map((c) => c.id)).toContain('combo-lunch');
       component.onComboClicked(dynamicCombo);
       expect(component.showComboModal()).toBe(true);

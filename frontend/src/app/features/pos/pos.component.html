@@ -93,19 +93,6 @@
         </button>
       }
 
-      @if (shiftMenu()) {
-        <button
-          type="button"
-          data-testid="toggle-daily-menu-mode-btn"
-          (click)="toggleDailyMenuMode()"
-          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] bg-lightgray dark:bg-darkborder hover:bg-gray-200 dark:hover:bg-dark text-link dark:text-white text-xs font-semibold cursor-pointer transition-colors"
-          [title]="isDailyMenuOnly() ? 'Ver Catálogo Completo' : 'Ver Solo Menú del Día'"
-        >
-          <span>🍽️</span>
-          <span class="hidden sm:inline">{{ isDailyMenuOnly() ? 'Catálogo Completo' : 'Solo Menú' }}</span>
-        </button>
-      }
-
       <!-- Botón visible de sincronización cuando hay pendientes -->
       @if (posService.pendingCount() > 0 && posService.isOnline()) {
         <button
@@ -352,90 +339,18 @@
           </div>
         </div>
 
-        <!-- Barra de Estado de Menú Diario Activo (ADR-0015 / PB-043 / PB-044) -->
-        @if (shiftMenu(); as sMenu) {
-          <div data-testid="daily-menu-banner" class="bg-lightprimary/60 dark:bg-primary/10 border border-primary/30 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- Barra Informativa de Jornada de Menú Activo (ADR-0015 / TASK-811) -->
+        @if (isDailyMenuRestricted() && shiftMenu(); as sMenu) {
+          <div data-testid="daily-menu-banner" class="bg-lightprimary/60 dark:bg-primary/10 border border-primary/30 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2">
               <span class="text-base">⭐</span>
               <span class="font-bold text-primary dark:text-blue-300">
-                Menú del Día Activo: {{ sMenu.menuName }}
-              </span>
-              <span class="text-[11px] text-bodytext dark:text-slate-300">
-                ({{ sMenu.items.length }} platos con cupo)
+                Jornada Activa: {{ activeBranchSession()?.menuNames?.length ? activeBranchSession()!.menuNames!.join(' + ') : sMenu.menuName }}
               </span>
             </div>
-
-            <div class="flex items-center gap-2">
-              <!-- Filtro de Tiempos de Servicio -->
-              <div class="flex items-center bg-white dark:bg-dark border border-border dark:border-darkborder rounded-md p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  data-testid="filter-course-all"
-                  (click)="setCourseFilter('ALL')"
-                  [class.bg-primary]="selectedCourseFilter() === 'ALL'"
-                  [class.text-white]="selectedCourseFilter() === 'ALL'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Todos
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-entrada"
-                  (click)="setCourseFilter('STARTER')"
-                  [class.bg-primary]="selectedCourseFilter() === 'STARTER'"
-                  [class.text-white]="selectedCourseFilter() === 'STARTER'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Entradas
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-segundo"
-                  (click)="setCourseFilter('MAIN')"
-                  [class.bg-primary]="selectedCourseFilter() === 'MAIN'"
-                  [class.text-white]="selectedCourseFilter() === 'MAIN'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Segundos
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-postre"
-                  (click)="setCourseFilter('DESSERT')"
-                  [class.bg-primary]="selectedCourseFilter() === 'DESSERT'"
-                  [class.text-white]="selectedCourseFilter() === 'DESSERT'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Postres
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-bebida"
-                  (click)="setCourseFilter('BEVERAGE')"
-                  [class.bg-primary]="selectedCourseFilter() === 'BEVERAGE'"
-                  [class.text-white]="selectedCourseFilter() === 'BEVERAGE'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Bebidas
-                </button>
-              </div>
-
-              <!-- Botón Toggle Modo Híbrido -->
-              <button
-                type="button"
-                data-testid="toggle-daily-menu-mode"
-                (click)="toggleDailyMenuMode()"
-                [class.bg-primary]="isDailyMenuOnly()"
-                [class.text-white]="isDailyMenuOnly()"
-                [class.bg-white]="!isDailyMenuOnly()"
-                [class.dark:bg-dark]="!isDailyMenuOnly()"
-                [class.text-slate-800]="!isDailyMenuOnly()"
-                [class.dark:text-white]="!isDailyMenuOnly()"
-                class="px-2.5 py-1 rounded-md border border-primary/40 font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-xs"
-              >
-                <span>{{ isDailyMenuOnly() ? '📖 Ver Carta Completa' : '🍽️ Ver Menú del Día' }}</span>
-              </button>
-            </div>
+            <span class="text-[11px] font-medium text-bodytext dark:text-slate-300">
+              {{ sMenu.items.length }} plato(s) habilitados en este menú
+            </span>
           </div>
         }
 
