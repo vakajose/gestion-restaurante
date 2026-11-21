@@ -1,11 +1,15 @@
 package com.restaurant.app.modules.catalog.internal;
 
+import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
+import com.restaurant.app.core.inventory.api.InventoryItemRef;
 import com.restaurant.app.modules.catalog.api.CourseType;
 import com.restaurant.app.modules.catalog.api.PriceMode;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
 import com.restaurant.app.modules.company.api.TenantDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
@@ -31,6 +35,7 @@ class CatalogDataInitializer implements CommandLineRunner {
     private final ComboRepository comboRepository;
     private final ModifierGroupRepository modifierGroupRepository;
     private final DailyMenuRepository dailyMenuRepository;
+    private final ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider;
 
     CatalogDataInitializer(
         CompanyPublicApi companyPublicApi,
@@ -40,7 +45,8 @@ class CatalogDataInitializer implements CommandLineRunner {
         DishRecipeRepository dishRecipeRepository,
         ComboRepository comboRepository,
         ModifierGroupRepository modifierGroupRepository,
-        DailyMenuRepository dailyMenuRepository
+        DailyMenuRepository dailyMenuRepository,
+        ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider
     ) {
         this.companyPublicApi = companyPublicApi;
         this.categoryRepository = categoryRepository;
@@ -50,6 +56,32 @@ class CatalogDataInitializer implements CommandLineRunner {
         this.comboRepository = comboRepository;
         this.modifierGroupRepository = modifierGroupRepository;
         this.dailyMenuRepository = dailyMenuRepository;
+        this.inventoryBridgePortProvider = inventoryBridgePortProvider;
+    }
+
+    private Ingredient saveDemoIngredient(UUID tenantId, String name, String unitOfMeasure, BigDecimal minStockAlert) {
+        Ingredient saved = ingredientRepository.save(new Ingredient(tenantId, name, unitOfMeasure, minStockAlert));
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        if (bridgePort != null) {
+            Optional<InventoryItemRef> refOpt = bridgePort.createOrLinkCatalogItem(
+                new CreateInventoryBridgeItemCommand(
+                    tenantId,
+                    null,
+                    saved.getId(),
+                    null,
+                    saved.getName(),
+                    saved.getUnitOfMeasure(),
+                    saved.getMinStockAlert()
+                )
+            );
+            if (refOpt.isPresent()) {
+                saved.setInventoryItemId(refOpt.get().id());
+                saved = ingredientRepository.save(saved);
+            }
+        }
+        return saved;
     }
 
     @Override
@@ -79,21 +111,11 @@ class CatalogDataInitializer implements CommandLineRunner {
         Category catSides = categoryRepository.save(new Category(tenantId, "Acompañamientos", "fries", 3));
 
         // 2. Ingredientes demo
-        Ingredient ingMeat = ingredientRepository.save(
-            new Ingredient(tenantId, "Carne de Res molida", "KG", new BigDecimal("5.0000"))
-        );
-        Ingredient ingBread = ingredientRepository.save(
-            new Ingredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("20.0000"))
-        );
-        Ingredient ingCheese = ingredientRepository.save(
-            new Ingredient(tenantId, "Queso Cheddar", "KG", new BigDecimal("2.0000"))
-        );
-        Ingredient ingPotatoes = ingredientRepository.save(
-            new Ingredient(tenantId, "Papas", "KG", new BigDecimal("10.0000"))
-        );
-        Ingredient ingCoke = ingredientRepository.save(
-            new Ingredient(tenantId, "Coca Cola 500ml", "UNIT", new BigDecimal("24.0000"))
-        );
+        Ingredient ingMeat = saveDemoIngredient(tenantId, "Carne de Res molida", "KG", new BigDecimal("5.0000"));
+        Ingredient ingBread = saveDemoIngredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("20.0000"));
+        Ingredient ingCheese = saveDemoIngredient(tenantId, "Queso Cheddar", "KG", new BigDecimal("2.0000"));
+        Ingredient ingPotatoes = saveDemoIngredient(tenantId, "Papas", "KG", new BigDecimal("10.0000"));
+        Ingredient ingCoke = saveDemoIngredient(tenantId, "Coca Cola 500ml", "UNIT", new BigDecimal("24.0000"));
 
         // 3. Platos demo con sus recetas (BOM)
         Dish dishBurger = dishRepository.save(new Dish(
@@ -201,45 +223,19 @@ class CatalogDataInitializer implements CommandLineRunner {
         Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres & Shakes", "cake", 5));
 
         // 2. Ingredientes
-        Ingredient ingBeefAngus = ingredientRepository.save(
-            new Ingredient(tenantId, "Medallón de Res Angus 180g", "UNIT", new BigDecimal("15.0000"))
-        );
-        Ingredient ingBeefSmash = ingredientRepository.save(
-            new Ingredient(tenantId, "Medallón Smash Angus 90g", "UNIT", new BigDecimal("8.0000"))
-        );
-        Ingredient ingBrioche = ingredientRepository.save(
-            new Ingredient(tenantId, "Pan Brioche Artesanal", "UNIT", new BigDecimal("3.0000"))
-        );
-        Ingredient ingBacon = ingredientRepository.save(
-            new Ingredient(tenantId, "Tocino Ahumado Crujiente", "KG", new BigDecimal("55.0000"))
-        );
-        Ingredient ingCheddar = ingredientRepository.save(
-            new Ingredient(tenantId, "Queso Cheddar Inglés", "KG", new BigDecimal("48.0000"))
-        );
-        Ingredient ingGouda = ingredientRepository.save(
-            new Ingredient(tenantId, "Queso Gouda Suizo", "KG", new BigDecimal("52.0000"))
-        );
-        Ingredient ingTruffleSauce = ingredientRepository.save(
-            new Ingredient(tenantId, "Salsa Trufada Especial", "KG", new BigDecimal("60.0000"))
-        );
-        Ingredient ingCaramelOnion = ingredientRepository.save(
-            new Ingredient(tenantId, "Cebolla Caramelizada", "KG", new BigDecimal("20.0000"))
-        );
-        Ingredient ingRusticPotatoes = ingredientRepository.save(
-            new Ingredient(tenantId, "Papas Rústicas con Romero", "KG", new BigDecimal("12.0000"))
-        );
-        Ingredient ingOnionRings = ingredientRepository.save(
-            new Ingredient(tenantId, "Aros de Cebolla Rebozados", "KG", new BigDecimal("18.0000"))
-        );
-        Ingredient ingCokeZero = ingredientRepository.save(
-            new Ingredient(tenantId, "Coca Cola Zero 500ml", "UNIT", new BigDecimal("4.5000"))
-        );
-        Ingredient ingIpaBeer = ingredientRepository.save(
-            new Ingredient(tenantId, "Cerveza IPA Artesanal 330ml", "UNIT", new BigDecimal("11.0000"))
-        );
-        Ingredient ingShake = ingredientRepository.save(
-            new Ingredient(tenantId, "Milkshake Frutilla & Vainilla", "UNIT", new BigDecimal("7.0000"))
-        );
+        Ingredient ingBeefAngus = saveDemoIngredient(tenantId, "Medallón de Res Angus 180g", "UNIT", new BigDecimal("15.0000"));
+        Ingredient ingBeefSmash = saveDemoIngredient(tenantId, "Medallón Smash Angus 90g", "UNIT", new BigDecimal("8.0000"));
+        Ingredient ingBrioche = saveDemoIngredient(tenantId, "Pan Brioche Artesanal", "UNIT", new BigDecimal("3.0000"));
+        Ingredient ingBacon = saveDemoIngredient(tenantId, "Tocino Ahumado Crujiente", "KG", new BigDecimal("55.0000"));
+        Ingredient ingCheddar = saveDemoIngredient(tenantId, "Queso Cheddar Inglés", "KG", new BigDecimal("48.0000"));
+        Ingredient ingGouda = saveDemoIngredient(tenantId, "Queso Gouda Suizo", "KG", new BigDecimal("52.0000"));
+        Ingredient ingTruffleSauce = saveDemoIngredient(tenantId, "Salsa Trufada Especial", "KG", new BigDecimal("60.0000"));
+        Ingredient ingCaramelOnion = saveDemoIngredient(tenantId, "Cebolla Caramelizada", "KG", new BigDecimal("20.0000"));
+        Ingredient ingRusticPotatoes = saveDemoIngredient(tenantId, "Papas Rústicas con Romero", "KG", new BigDecimal("12.0000"));
+        Ingredient ingOnionRings = saveDemoIngredient(tenantId, "Aros de Cebolla Rebozados", "KG", new BigDecimal("18.0000"));
+        Ingredient ingCokeZero = saveDemoIngredient(tenantId, "Coca Cola Zero 500ml", "UNIT", new BigDecimal("4.5000"));
+        Ingredient ingIpaBeer = saveDemoIngredient(tenantId, "Cerveza IPA Artesanal 330ml", "UNIT", new BigDecimal("11.0000"));
+        Ingredient ingShake = saveDemoIngredient(tenantId, "Milkshake Frutilla & Vainilla", "UNIT", new BigDecimal("7.0000"));
 
         // 3. Modificadores
         ModifierGroup mgCooking = new ModifierGroup(tenantId, "Término de la Carne", 1, 1, true);
@@ -444,48 +440,20 @@ class CatalogDataInitializer implements CommandLineRunner {
         Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas & Vinos", "wine", 5, "BEB"));
 
         // 2. Ingredientes
-        Ingredient ingPizzaDough = ingredientRepository.save(
-            new Ingredient(tenantId, "Masa Madre Artesanal Napolitana", "UNIT", new BigDecimal("5.0000"))
-        );
-        Ingredient ingPomodoro = ingredientRepository.save(
-            new Ingredient(tenantId, "Salsa Pomodoro San Marzano", "KG", new BigDecimal("22.0000"))
-        );
-        Ingredient ingMozzarella = ingredientRepository.save(
-            new Ingredient(tenantId, "Queso Mozzarella Fior di Latte", "KG", new BigDecimal("42.0000"))
-        );
-        Ingredient ingPepperoni = ingredientRepository.save(
-            new Ingredient(tenantId, "Pepperoni Premium Curado", "KG", new BigDecimal("65.0000"))
-        );
-        Ingredient ingProsciutto = ingredientRepository.save(
-            new Ingredient(tenantId, "Prosciutto di Parma D.O.P.", "KG", new BigDecimal("95.0000"))
-        );
-        Ingredient ingGorgonzola = ingredientRepository.save(
-            new Ingredient(tenantId, "Queso Gorgonzola D.O.P.", "KG", new BigDecimal("70.0000"))
-        );
-        Ingredient ingBasil = ingredientRepository.save(
-            new Ingredient(tenantId, "Albahaca Fresca Genovesa", "KG", new BigDecimal("18.0000"))
-        );
-        Ingredient ingMushrooms = ingredientRepository.save(
-            new Ingredient(tenantId, "Champiñones Portobello Frescos", "KG", new BigDecimal("25.0000"))
-        );
-        Ingredient ingFettuccine = ingredientRepository.save(
-            new Ingredient(tenantId, "Pasta Fettuccine al Huevo", "KG", new BigDecimal("20.0000"))
-        );
-        Ingredient ingCreamParm = ingredientRepository.save(
-            new Ingredient(tenantId, "Salsa Crema y Parmigiano Reggiano", "KG", new BigDecimal("38.0000"))
-        );
-        Ingredient ingTiramisu = ingredientRepository.save(
-            new Ingredient(tenantId, "Porción Tiramisú Artesanal", "UNIT", new BigDecimal("12.0000"))
-        );
-        Ingredient ingCannoli = ingredientRepository.save(
-            new Ingredient(tenantId, "Cannoli Siciliani con Ricotta (par)", "UNIT", new BigDecimal("10.0000"))
-        );
-        Ingredient ingChiantiWine = ingredientRepository.save(
-            new Ingredient(tenantId, "Copa Vino Chianti Reserva", "UNIT", new BigDecimal("14.0000"))
-        );
-        Ingredient ingPellegrino = ingredientRepository.save(
-            new Ingredient(tenantId, "Agua Mineral San Pellegrino 500ml", "UNIT", new BigDecimal("8.0000"))
-        );
+        Ingredient ingPizzaDough = saveDemoIngredient(tenantId, "Masa Madre Artesanal Napolitana", "UNIT", new BigDecimal("5.0000"));
+        Ingredient ingPomodoro = saveDemoIngredient(tenantId, "Salsa Pomodoro San Marzano", "KG", new BigDecimal("22.0000"));
+        Ingredient ingMozzarella = saveDemoIngredient(tenantId, "Queso Mozzarella Fior di Latte", "KG", new BigDecimal("42.0000"));
+        Ingredient ingPepperoni = saveDemoIngredient(tenantId, "Pepperoni Premium Curado", "KG", new BigDecimal("65.0000"));
+        Ingredient ingProsciutto = saveDemoIngredient(tenantId, "Prosciutto di Parma D.O.P.", "KG", new BigDecimal("95.0000"));
+        Ingredient ingGorgonzola = saveDemoIngredient(tenantId, "Queso Gorgonzola D.O.P.", "KG", new BigDecimal("70.0000"));
+        Ingredient ingBasil = saveDemoIngredient(tenantId, "Albahaca Fresca Genovesa", "KG", new BigDecimal("18.0000"));
+        Ingredient ingMushrooms = saveDemoIngredient(tenantId, "Champiñones Portobello Frescos", "KG", new BigDecimal("25.0000"));
+        Ingredient ingFettuccine = saveDemoIngredient(tenantId, "Pasta Fettuccine al Huevo", "KG", new BigDecimal("20.0000"));
+        Ingredient ingCreamParm = saveDemoIngredient(tenantId, "Salsa Crema y Parmigiano Reggiano", "KG", new BigDecimal("38.0000"));
+        Ingredient ingTiramisu = saveDemoIngredient(tenantId, "Porción Tiramisú Artesanal", "UNIT", new BigDecimal("12.0000"));
+        Ingredient ingCannoli = saveDemoIngredient(tenantId, "Cannoli Siciliani con Ricotta (par)", "UNIT", new BigDecimal("10.0000"));
+        Ingredient ingChiantiWine = saveDemoIngredient(tenantId, "Copa Vino Chianti Reserva", "UNIT", new BigDecimal("14.0000"));
+        Ingredient ingPellegrino = saveDemoIngredient(tenantId, "Agua Mineral San Pellegrino 500ml", "UNIT", new BigDecimal("8.0000"));
 
         // 3. Modificadores
         ModifierGroup mgCrust = new ModifierGroup(tenantId, "Tipo de Masa y Borde", 1, 1, true);

@@ -1407,15 +1407,40 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
     }
 
+    private Ingredient saveDemoIngredient(UUID tenantId, String name, String unitOfMeasure, BigDecimal minStockAlert) {
+        Ingredient saved = ingredientRepository.save(new Ingredient(tenantId, name, unitOfMeasure, minStockAlert));
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        if (bridgePort != null) {
+            Optional<InventoryItemRef> refOpt = bridgePort.createOrLinkCatalogItem(
+                new CreateInventoryBridgeItemCommand(
+                    tenantId,
+                    null,
+                    saved.getId(),
+                    null,
+                    saved.getName(),
+                    saved.getUnitOfMeasure(),
+                    saved.getMinStockAlert()
+                )
+            );
+            if (refOpt.isPresent()) {
+                saved.setInventoryItemId(refOpt.get().id());
+                saved = ingredientRepository.save(saved);
+            }
+        }
+        return saved;
+    }
+
     private void seedFastFoodDemo(UUID tenantId, UUID branchId) {
         Category catFastFood = categoryRepository.save(new Category(tenantId, "Comidas Rápidas", "hamburger", 1));
         Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "cup-soda", 2));
 
-        Ingredient ingBread = ingredientRepository.save(new Ingredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("10")));
-        Ingredient ingBeef = ingredientRepository.save(new Ingredient(tenantId, "Carne de Res Molida", "GRAM", new BigDecimal("1000")));
-        Ingredient ingDough = ingredientRepository.save(new Ingredient(tenantId, "Masa de Pizza", "UNIT", new BigDecimal("10")));
-        Ingredient ingCheese = ingredientRepository.save(new Ingredient(tenantId, "Queso Mozzarella", "GRAM", new BigDecimal("500")));
-        Ingredient ingSoda = ingredientRepository.save(new Ingredient(tenantId, "Refresco 500ml", "UNIT", new BigDecimal("12")));
+        Ingredient ingBread = saveDemoIngredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("10"));
+        Ingredient ingBeef = saveDemoIngredient(tenantId, "Carne de Res Molida", "GRAM", new BigDecimal("1000"));
+        Ingredient ingDough = saveDemoIngredient(tenantId, "Masa de Pizza", "UNIT", new BigDecimal("10"));
+        Ingredient ingCheese = saveDemoIngredient(tenantId, "Queso Mozzarella", "GRAM", new BigDecimal("500"));
+        Ingredient ingSoda = saveDemoIngredient(tenantId, "Refresco 500ml", "UNIT", new BigDecimal("12"));
 
         Dish burger = dishRepository.save(new Dish(
             tenantId,
@@ -1472,9 +1497,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
         Category catMains = categoryRepository.save(new Category(tenantId, "Platos Fuertes", "utensils", 2));
         Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres", "cake", 3));
 
-        Ingredient ingPeanut = ingredientRepository.save(new Ingredient(tenantId, "Maní Molido", "GRAM", new BigDecimal("500")));
-        Ingredient ingSteak = ingredientRepository.save(new Ingredient(tenantId, "Corte Bife Chorizo", "GRAM", new BigDecimal("1500")));
-        Ingredient ingDessert = ingredientRepository.save(new Ingredient(tenantId, "Porción Postre Casero", "UNIT", new BigDecimal("5")));
+        Ingredient ingPeanut = saveDemoIngredient(tenantId, "Maní Molido", "GRAM", new BigDecimal("500"));
+        Ingredient ingSteak = saveDemoIngredient(tenantId, "Corte Bife Chorizo", "GRAM", new BigDecimal("1500"));
+        Ingredient ingDessert = saveDemoIngredient(tenantId, "Porción Postre Casero", "UNIT", new BigDecimal("5"));
 
         Dish soup = dishRepository.save(new Dish(
             tenantId,
@@ -1529,9 +1554,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
         Category catSnacks = categoryRepository.save(new Category(tenantId, "Snacks y Sándwiches", "sandwich", 2));
         Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas Artesanales", "glass-water", 3));
 
-        Ingredient ingCoffee = ingredientRepository.save(new Ingredient(tenantId, "Café en Grano Especial", "GRAM", new BigDecimal("500")));
-        Ingredient ingBread = ingredientRepository.save(new Ingredient(tenantId, "Pan Ciabatta", "UNIT", new BigDecimal("10")));
-        Ingredient ingJuice = ingredientRepository.save(new Ingredient(tenantId, "Jugo Natural", "ML", new BigDecimal("2000")));
+        Ingredient ingCoffee = saveDemoIngredient(tenantId, "Café en Grano Especial", "GRAM", new BigDecimal("500"));
+        Ingredient ingBread = saveDemoIngredient(tenantId, "Pan Ciabatta", "UNIT", new BigDecimal("10"));
+        Ingredient ingJuice = saveDemoIngredient(tenantId, "Jugo Natural", "ML", new BigDecimal("2000"));
 
         Dish espresso = dishRepository.save(new Dish(
             tenantId,

@@ -134,8 +134,8 @@
           </div>
         }
 
-        <div class="md:col-span-3 flex items-center justify-between md:justify-end gap-3">
-          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+        <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               [ngModel]="printer.config().openCashDrawer"
@@ -149,7 +149,7 @@
               size="sm"
               variant="primary"
               data-testid="test-thermal-print-btn"
-              (clicked)="testPrint(tpl)"
+              (btnClick)="testPrint(tpl)"
             >
               Imprimir Prueba
             </app-button>
@@ -311,8 +311,15 @@
                 SIMULACIÓN DE SALIDA TÉRMICA [{{ tpl.paperFormat }}]
               </div>
 
-              <!-- Contenido renderizado -->
-              <div [innerHTML]="previewHtml()"></div>
+              <!-- Contenido renderizado aislado en iframe sin fugas CSS al shell -->
+              <iframe
+                data-testid="reporting-preview-iframe"
+                title="Vista previa de plantilla de comprobante"
+                sandbox=""
+                [srcdoc]="previewHtml()"
+                class="w-full border-0 bg-white block"
+                [ngClass]="tpl.paperFormat === 'LETTER' ? 'h-[560px]' : 'h-[420px]'"
+              ></iframe>
             </div>
           } @else {
             <div class="text-center text-gray-400 text-xs">

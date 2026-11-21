@@ -189,7 +189,7 @@ export class OnboardingTourService {
     this.markCompleted(false);
     this.currentStepIndex.set(0);
     this.isTourActive.set(true);
-    this.persistRemoteProgress();
+    this.persistRemoteProgress(false);
     this.loadRemoteProgress();
   }
 
@@ -280,18 +280,23 @@ export class OnboardingTourService {
     });
   }
 
-  private persistRemoteProgress(): void {
+  private persistRemoteProgress(includeCompletedSteps = true): void {
     if (!this.http || !this.isSessionAuthenticated()) {
       return;
     }
     const headers = new HttpHeaders({ 'X-Skip-Error-Toast': 'true' });
+    const payload = includeCompletedSteps
+      ? {
+          completedSteps: this.completedStepIds(),
+          dismissed: this.isCompleted(),
+        }
+      : {
+          dismissed: this.isCompleted(),
+        };
     this.http
       .put<OnboardingGuideProgressDto>(
         '/api/v1/company/onboarding-guide',
-        {
-          completedSteps: this.completedStepIds(),
-          dismissed: this.isCompleted(),
-        },
+        payload,
         { headers }
       )
       .subscribe({

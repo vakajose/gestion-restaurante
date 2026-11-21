@@ -35,7 +35,7 @@ import { TenantBindingService } from '../../../features/auth/tenant-binding.serv
         role="complementary"
         aria-label="Guía Inicial del Sistema"
         [class.hidden]="tourService.isSpotlightActive()"
-        class="fixed inset-y-0 right-0 z-50 w-full max-w-[420px] bg-surface dark:bg-dark border-l border-border dark:border-darkborder shadow-2xl flex flex-col animate-auth-enter"
+        class="fixed inset-y-0 lg:top-16 right-0 z-40 w-full max-w-[420px] bg-surface dark:bg-dark border-l border-border dark:border-darkborder shadow-2xl flex flex-col animate-auth-enter"
       >
         <!-- Header del Side Panel -->
         <div class="px-5 py-4 bg-gradient-to-r from-primary to-secondary text-white shrink-0">

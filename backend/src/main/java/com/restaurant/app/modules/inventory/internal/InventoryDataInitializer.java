@@ -2,6 +2,7 @@ package com.restaurant.app.modules.inventory.internal;
 
 import com.restaurant.app.core.inventory.api.CatalogItemRef;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
+import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
@@ -32,19 +33,22 @@ class InventoryDataInitializer implements CommandLineRunner {
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final BranchStockRepository branchStockRepository;
     private final KardexService kardexService;
+    private final InventoryItemService inventoryItemService;
 
     InventoryDataInitializer(
         CompanyPublicApi companyPublicApi,
         BranchPublicApi branchPublicApi,
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         BranchStockRepository branchStockRepository,
-        KardexService kardexService
+        KardexService kardexService,
+        InventoryItemService inventoryItemService
     ) {
         this.companyPublicApi = companyPublicApi;
         this.branchPublicApi = branchPublicApi;
         this.consumptionResolverProvider = consumptionResolverProvider;
         this.branchStockRepository = branchStockRepository;
         this.kardexService = kardexService;
+        this.inventoryItemService = inventoryItemService;
     }
 
     @Override
@@ -120,6 +124,21 @@ class InventoryDataInitializer implements CommandLineRunner {
             }
 
             log.info("Initial demo stock successfully seeded for {} ingredients in branch '{}'.", ingredients.size(), branch.name());
+        }
+
+        // Asegurar sincronización idempotente hacia inventory_items (master agnóstico V27)
+        for (CatalogItemRef ing : ingredients) {
+            inventoryItemService.createOrLinkCatalogItem(
+                new CreateInventoryBridgeItemCommand(
+                    tenant.id(),
+                    null,
+                    ing.ingredientId(),
+                    null,
+                    ing.name(),
+                    ing.unitOfMeasure(),
+                    ing.minStockAlert()
+                )
+            );
         }
     }
 }

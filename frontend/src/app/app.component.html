@@ -47,7 +47,11 @@
       </div>
 
       <!-- Navigation Menu Declarativo (Máximo 2 Niveles) -->
-      <nav class="flex-1 py-4 px-3 space-y-3 overflow-y-auto overflow-x-visible" aria-label="Menú principal">
+      <nav
+        class="flex-1 py-4 px-3 space-y-3 overflow-y-auto overflow-x-visible"
+        [class.lg:overflow-visible]="isMiniRailActive()"
+        aria-label="Menú principal"
+      >
         @for (section of navigationRegistry.sections(); track section.id) {
           <div class="space-y-1">
             <div class="caption" [class.lg:hidden]="isMiniRailActive()">
@@ -159,7 +163,7 @@
                   @if (isMiniRailActive() && activeFlyoutGroupId() === item.id) {
                     <div
                       [attr.data-testid]="'sidebar-flyout-' + item.id"
-                      class="hidden lg:block fixed left-[78px] z-50 w-56 rounded-xl bg-surface border border-border shadow-xl py-2 px-1.5 animate-modal-in"
+                      class="hidden lg:block absolute left-full top-0 ml-2 z-50 w-56 rounded-xl bg-surface border border-border shadow-xl py-2 px-1.5 animate-modal-in"
                     >
                       <div class="px-3 py-1.5 text-xs font-bold text-link dark:text-white border-b border-border mb-1">
                         {{ item.label }}

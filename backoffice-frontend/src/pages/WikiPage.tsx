@@ -137,10 +137,10 @@ export function WikiPage() {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-[border-color,opacity] ${
                 selectedCategory === cat
                   ? 'bg-[#3b66e0] text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               {cat === 'TODAS' ? 'Todos los manuales' : cat}
@@ -164,9 +164,9 @@ export function WikiPage() {
                   type="button"
                   data-testid={`bo-wiki-item-${article.id}`}
                   onClick={() => setSelectedId(article.id)}
-                  className={`w-full text-left p-4 rounded-xl border transition-all ${
+                  className={`w-full text-left p-4 rounded-xl border transition-[border-color,box-shadow] ${
                     isSelected
-                      ? 'border-[#3b66e0] bg-blue-50/70 dark:bg-blue-950/30 shadow-sm'
+                      ? 'border-[#3b66e0] bg-blue-50/70 dark:bg-indigo-950/60 shadow-sm'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-300'
                   }`}
                 >

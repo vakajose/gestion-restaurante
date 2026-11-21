@@ -155,4 +155,29 @@ describe('ReportingTemplatesComponent', () => {
     expect(component.formCode()).toBe('POS_RECEIPT_80MM_MINIMAL_CUSTOM');
     expect(component.formPaperFormat()).toBe('ROLL_80MM');
   });
+
+  it('debe aislar estilos body de la plantilla dentro de iframe[srcdoc] sin inyectar <style> en el host', () => {
+    const roll58Template: ReportTemplate = {
+      id: 'tpl-58',
+      code: 'POS_RECEIPT_58MM_MINIMAL',
+      name: 'Ticket POS 58mm Ultra Compacto',
+      moduleCode: 'POS',
+      reportType: 'SALES_RECEIPT',
+      paperFormat: 'ROLL_58MM',
+      stylePreset: 'MINIMALIST',
+      htmlTemplate: '<div class="receipt">Ticket 58mm</div>',
+      cssStyles: 'body { width: 55mm; padding: 1.5mm; }',
+      isSystemPreset: true,
+      isActive: true,
+    };
+
+    component.selectTemplate(roll58Template);
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const iframe = hostEl.querySelector('iframe[data-testid="reporting-preview-iframe"]') as HTMLIFrameElement | null;
+    expect(iframe).toBeTruthy();
+    expect(hostEl.querySelectorAll('style').length).toBe(0);
+    expect(iframe?.getAttribute('srcdoc') || '').toContain('width: 55mm');
+  });
 });

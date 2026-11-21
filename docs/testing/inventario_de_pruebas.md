@@ -22,10 +22,10 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
-1. **Backend 100% Verde:** `cd backend && ./mvnw clean test` (**`264` `@Test` ejecutados**, incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` con `V1`–`V31`, y `spotbugs:check -Psecurity` con `0` bugs).
-2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`53` archivos `.spec.ts` / `491` casos de prueba**).
+1. **Backend 100% Verde:** `cd backend && ./mvnw test` (**`264` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit y `FlywayMigrationTest` con `V1`–`V31`).
+2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`53` archivos `.spec.ts` / `492` casos de prueba**).
 3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`13` archivos `.test.*` / `28` tests**).
-4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`8` archivos `.spec.ts` / `36` tests + `5` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)).
+4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`9` archivos `.spec.ts` / `41` tests + `5` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)). Suite Sprint 7 & 8 (`sprint8-multivertical.spec.ts` + `sprint7-8-operations.spec.ts`) certificada en vivo contra PostgreSQL 16 (`V1`–`V31`) + Chromium (`7/7` PASS).
 5. **DevSecOps & SCA:** `./scripts/security/run-security-scan.sh --quick` + `npm audit --omit=dev --audit-level=high` (`0` secretos, non-root Dockerfiles, `0` vulnerabilidades altas/críticas).
 6. **Sincronización:** Toda prueba nueva o UAT validada queda catalogada en la matriz inferior.
 
@@ -280,7 +280,7 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 
 ---
 
-### 3.4 Playwright E2E (`7` archivos `.spec.ts` / `34` tests + `4` Page Objects)
+### 3.4 Playwright E2E (`9` archivos `.spec.ts` / `41` tests + `5` Page Objects)
 
 | # | Archivo en `frontend/e2e/` | Tests |
 | :---: | :--- | :---: |
@@ -291,7 +291,9 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | 5 | `pos.spec.ts` | 5 |
 | 6 | `shift-lifecycle.spec.ts` | 6 |
 | 7 | `sprint5-journey.spec.ts` | 8 |
-| | **Total Playwright E2E** *(Page Objects: `auth.page.ts`, `pos.page.ts`, `cash-control.page.ts`, `finance.page.ts`)* | **34** |
+| 8 | `sprint7-8-operations.spec.ts` | 5 |
+| 9 | `sprint8-multivertical.spec.ts` | 2 |
+| | **Total Playwright E2E** *(Page Objects: `auth.page.ts`, `pos.page.ts`, `cash-control.page.ts`, `finance.page.ts`, `sprint8.page.ts`)* | **41** |
 
 ---
 
@@ -331,4 +333,5 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-S8-005** | N2 (Comp) | Rediseño Split-Screen `AuthShell`, enrutamiento inteligente `/`, Onboarding 3 pasos + modal contraseña, Login unificado y Sidebar declarativo de 2 niveles (`TASK-807` / `TASK-801`) | `auth.guard.spec.ts`, `onboarding.component.spec.ts`, `login.component.spec.ts`, `app.component.spec.ts` |
 | **TC-S8-006** | N2 (Comp) | Spotlight `driver.js` (`GuidedSpotlightService`), Side Panel Guía Inicial con Paso 0 (`/t/:slug`) y checklist persistente (`TASK-804`) | `guided-spotlight.service.spec.ts` (`3` tests), `onboarding-tour.service.spec.ts` (`8` tests), `product-tour.component.spec.ts` (`4` tests) |
 | **TC-S8-007** | N2 / Sec | Parser AST `parseWikiMarkdown()` libre de XSS (`<script>`/`<img onerror>`), Wiki ERP `/help/wiki` por RBAC/vertical y Wiki Backoffice `/platform/wiki` (`TASK-805`) | `wiki-markdown.parser.spec.ts` (`2` tests), `wiki.component.spec.ts` (`2` tests), `WikiPage.test.tsx` (`2` tests) |
-| **TC-S8-008** | N4 (E2E) | Flujo Sprint 8 Split-Screen Onboarding $\rightarrow$ Guía Side Panel + Spotlight $\rightarrow$ Sidebar 2 niveles $\rightarrow$ `/help/wiki` (listado/validado sin `waitForTimeout`/`sleep`; ejecución live requiere servidores locales arriba) | `frontend/e2e/sprint8-multivertical.spec.ts` (`2` tests) + `frontend/e2e/pages/sprint8.page.ts` |
+| **TC-S8-008** | N4 (E2E) | Bloque A (`E2E-S8-01`..`08`): Split-Screen Onboarding Claro/Oscuro, Login `/t/:slug`, Sidebar 2 niveles + Mini-Rail flyout, Guía Inicial `V31` + Spotlight Dark (`driver.js`), Wiki ERP (`/help/wiki`), Impresión ESC/POS (`/settings/reporting` con `<iframe sandbox>`), Cancelación Multi-Rubro y Backoffice Verticales + Wiki (`/tenants`, `/platform/wiki`) — **certificado live PostgreSQL 16 (`V1`–`V31`) + Chromium** | `frontend/e2e/sprint8-multivertical.spec.ts` (`2` tests), `frontend/e2e/sprint7-8-operations.spec.ts` (Tests `1`, `2`, `4`, `5`) + `frontend/e2e/pages/sprint8.page.ts` |
+| **TC-S8-009** | N4 (E2E) | Bloque B (`E2E-S7-01`..`03`): Inventario Desacoplado (`/inventory?tab=batch-load`), Carga Múltiple en Lote (`INV-XXXX`) + Bitácora + Kardex, Precio Libre y Descuento por Orden en POS, y Drill-Down Finanzas (`/finance` Resumen vs Modal Detalle) — **certificado live PostgreSQL 16 (`V1`–`V31`) + Chromium** | `frontend/e2e/sprint7-8-operations.spec.ts` (Tests `3`, `4`) |

@@ -100,7 +100,7 @@ export class AppComponent implements OnInit {
 
   readonly sidebarClasses = computed<string>(() => {
     const base =
-      'fixed inset-y-0 left-0 z-50 lg:static lg:z-auto w-[270px] flex flex-col flex-shrink-0 sidebar-surface border-r transition-all duration-300 ease-in-out lg:translate-x-0';
+      'fixed inset-y-0 left-0 z-50 lg:relative lg:z-40 w-[270px] flex flex-col flex-shrink-0 sidebar-surface border-r transition-all duration-300 ease-in-out lg:translate-x-0';
     const mobileState = this.isSidebarOpen() ? 'translate-x-0' : '-translate-x-full';
     const desktopState = this.isMiniRailActive()
       ? 'lg:w-[76px]'

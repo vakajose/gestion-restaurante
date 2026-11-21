@@ -73,13 +73,11 @@ export class ReportingTemplatesComponent implements OnInit {
   readonly formHtmlTemplate = signal<string>('');
   readonly formCssStyles = signal<string>('');
 
-  // Previsualización mock segura
+  // Previsualización mock segura aislada en iframe sandboxed (sin fugas CSS al host)
   readonly previewHtml = computed<SafeHtml>(() => {
     const tpl = this.selectedTemplate();
     if (!tpl) {
-      return this.sanitizer.bypassSecurityTrustHtml(
-        '<div class="p-8 text-center text-gray-400">Seleccione una plantilla para previsualizar</div>'
-      );
+      return this.sanitizer.bypassSecurityTrustHtml('');
     }
 
     const mockData: SalesReceiptPrintData = {
@@ -105,9 +103,11 @@ export class ReportingTemplatesComponent implements OnInit {
 
     const rendered = this.reportPrintService.interpolateTemplate(tpl, mockData);
     const pageCss = this.reportPrintService.getExactPageCss(tpl.paperFormat);
-    const combined = `<style>${pageCss}\n${tpl.cssStyles}</style><div class="preview-container">${rendered}</div>`;
+    const previewResetCss =
+      'html, body { max-width: 100%; box-sizing: border-box; margin: 0 auto; overflow-x: hidden; }';
+    const doc = `<!doctype html><html><head><meta charset="utf-8"><style>${pageCss}\n${tpl.cssStyles}\n${previewResetCss}</style></head><body>${rendered}</body></html>`;
 
-    return this.sanitizer.bypassSecurityTrustHtml(combined);
+    return this.sanitizer.bypassSecurityTrustHtml(doc);
   });
 
   // Filtro de plantillas disponibles
