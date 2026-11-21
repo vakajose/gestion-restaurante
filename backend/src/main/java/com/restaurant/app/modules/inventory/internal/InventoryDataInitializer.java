@@ -1,7 +1,7 @@
 package com.restaurant.app.modules.inventory.internal;
 
-import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
+import com.restaurant.app.core.inventory.api.CatalogItemRef;
+import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
@@ -9,6 +9,7 @@ import com.restaurant.app.modules.company.api.TenantDto;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
@@ -28,20 +29,20 @@ class InventoryDataInitializer implements CommandLineRunner {
 
     private final CompanyPublicApi companyPublicApi;
     private final BranchPublicApi branchPublicApi;
-    private final CatalogPublicApi catalogPublicApi;
+    private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final BranchStockRepository branchStockRepository;
     private final KardexService kardexService;
 
     InventoryDataInitializer(
         CompanyPublicApi companyPublicApi,
         BranchPublicApi branchPublicApi,
-        CatalogPublicApi catalogPublicApi,
+        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         BranchStockRepository branchStockRepository,
         KardexService kardexService
     ) {
         this.companyPublicApi = companyPublicApi;
         this.branchPublicApi = branchPublicApi;
-        this.catalogPublicApi = catalogPublicApi;
+        this.consumptionResolverProvider = consumptionResolverProvider;
         this.branchStockRepository = branchStockRepository;
         this.kardexService = kardexService;
     }
@@ -66,7 +67,10 @@ class InventoryDataInitializer implements CommandLineRunner {
             return;
         }
 
-        List<IngredientDto> ingredients = catalogPublicApi.getAllIngredients(tenant.id());
+        ConsumptionResolverPort resolver = consumptionResolverProvider != null
+            ? consumptionResolverProvider.getIfAvailable()
+            : null;
+        List<CatalogItemRef> ingredients = resolver != null ? resolver.listCatalogItems(tenant.id()) : List.of();
         if (ingredients.isEmpty()) {
             return;
         }
@@ -80,7 +84,7 @@ class InventoryDataInitializer implements CommandLineRunner {
 
             log.info("Seeding demo inventory and initial Kardex for branch '{}' of tenant '{}'...", branch.name(), tenant.legalName());
 
-            for (IngredientDto ing : ingredients) {
+            for (CatalogItemRef ing : ingredients) {
                 BigDecimal qty;
                 BigDecimal cost;
 
@@ -111,7 +115,7 @@ class InventoryDataInitializer implements CommandLineRunner {
                 kardexService.registerInitialStock(
                     tenant.id(),
                     branch.id(),
-                    new InitialStockRequest(ing.id(), qty, cost)
+                    new InitialStockRequest(ing.ingredientId(), qty, cost)
                 );
             }
 

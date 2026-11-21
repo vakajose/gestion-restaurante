@@ -207,6 +207,10 @@ describe('LoginComponent', () => {
     expect(branchContextServiceSpy.loadBranches).toHaveBeenCalled();
     expect(component.isLoading()).toBe(false);
     expect(router.navigate).toHaveBeenCalledWith(['/company']);
+
+    // Debe persistir el slug en localStorage tras login manual sin vinculación previa (PB-083)
+    const bound = JSON.parse(localStorage.getItem(BOUND_TENANT_STORAGE_KEY) || '{}');
+    expect(bound.slug).toBe('demo-restaurant');
   });
 
   it('debe invocar authService.login y redirigir a /pos si es CASHIER', () => {

@@ -10,6 +10,7 @@ import com.restaurant.app.core.security.JwtService;
 import com.restaurant.app.core.security.RoleRepository;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
+import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
@@ -66,6 +67,9 @@ class OnboardingIntegrationTests {
 
     @Autowired
     private CatalogPublicApi catalogPublicApi;
+
+    @Autowired
+    private DailyMenuPublicApi dailyMenuPublicApi;
 
     @Autowired
     private JwtService jwtService;
@@ -438,5 +442,91 @@ class OnboardingIntegrationTests {
         assertThat(configurationPublicApi.getInt(SystemParameter.SECURITY_SESSION_INACTIVITY_TIMEOUT_MINUTES, branchId, tenantId))
             .isEqualTo(60);
         assertThat(catalogPublicApi.getActiveMenuForBranch(tenantId, branchId)).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/public/verticals, onboarding ligero (sin branch/email/fullName) y rechazo de rubro COMING_SOON")
+    void publicVerticalsAndLightOnboardingWithSampleDailyMenu() throws Exception {
+        mockMvc.perform(get("/api/v1/public/verticals"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].code").value("RESTAURANT"))
+            .andExpect(jsonPath("$[0].enabled").value(true))
+            .andExpect(jsonPath("$[0].comingSoon").value(false))
+            .andExpect(jsonPath("$[1].code").value("RETAIL"))
+            .andExpect(jsonPath("$[1].enabled").value(false))
+            .andExpect(jsonPath("$[1].comingSoon").value(true))
+            .andExpect(jsonPath("$[2].code").value("GYM"))
+            .andExpect(jsonPath("$[2].enabled").value(false))
+            .andExpect(jsonPath("$[2].comingSoon").value(true));
+
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String slug = "bistro-ligero-" + suffix;
+
+        // Onboarding ligero: sin branch, sin email, sin fullName
+        String lightPayload = """
+            {
+                "company": {
+                    "legalName": "Bistro Ligero %s",
+                    "slug": "%s"
+                },
+                "businessVertical": "RESTAURANT",
+                "businessTemplate": "TRADITIONAL",
+                "includeDemoCatalog": true,
+                "adminUser": {
+                    "username": "dueno_%s",
+                    "password": "Password123!"
+                }
+            }
+            """.formatted(suffix, slug, suffix);
+
+        MvcResult res = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(lightPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.slug").value(slug))
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andReturn();
+
+        JsonNode node = objectMapper.readTree(res.getResponse().getContentAsString());
+        UUID tenantId = UUID.fromString(node.get("tenantId").asText());
+        UUID branchId = UUID.fromString(node.get("branchId").asText());
+        String token = "Bearer " + node.get("accessToken").asText();
+
+        Branch branch = branchRepository.findById(branchId).orElseThrow();
+        assertThat(branch.getName()).isEqualTo("Casa Matriz");
+
+        // Verificar que se sembraron platos Y menú diario de ejemplo
+        assertThat(catalogPublicApi.getActiveMenuForBranch(tenantId, branchId)).hasSize(3);
+        assertThat(dailyMenuPublicApi.findMenus(tenantId, branchId, null))
+            .anyMatch(m -> m.name().contains("Menú Ejecutivo de Ejemplo") && m.items().size() == 3);
+
+        // Consultar vertical-profile autenticado
+        mockMvc.perform(get("/api/v1/company/vertical-profile")
+                .header("Authorization", token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value("RESTAURANT"))
+            .andExpect(jsonPath("$.capabilities.hasDailyMenus").value(true))
+            .andExpect(jsonPath("$.labels.orderSlipLabel").value("Comanda"));
+
+        // Rechazar onboarding de vertical COMING_SOON (GYM)
+        String gymPayload = """
+            {
+                "company": {
+                    "legalName": "Gym Futuro %s",
+                    "slug": "gym-futuro-%s"
+                },
+                "businessVertical": "GYM",
+                "businessTemplate": "EMPTY",
+                "adminUser": {
+                    "username": "admin_gym",
+                    "password": "Password123!"
+                }
+            }
+            """.formatted(suffix, suffix);
+
+        mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(gymPayload))
+            .andExpect(status().isBadRequest());
     }
 }

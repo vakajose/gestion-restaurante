@@ -8,6 +8,9 @@ import com.restaurant.app.modules.company.api.CompanyPublicApi;
 import com.restaurant.app.modules.company.api.PublicTenantMetadataDto;
 import com.restaurant.app.modules.company.api.TenantDto;
 import com.restaurant.app.modules.company.api.UpdateCompanyRequest;
+import com.restaurant.app.modules.company.api.VerticalProfileDto;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,9 +22,20 @@ import java.util.UUID;
 class CompanyServiceImpl implements CompanyPublicApi {
 
     private final TenantRepository tenantRepository;
+    private final VerticalProfileCatalog verticalProfileCatalog;
 
     CompanyServiceImpl(TenantRepository tenantRepository) {
+        this(tenantRepository, new VerticalProfileCatalog());
+    }
+
+    @Autowired
+    CompanyServiceImpl(TenantRepository tenantRepository, ObjectProvider<VerticalProfileCatalog> catalogProvider) {
+        this(tenantRepository, catalogProvider.getIfAvailable(VerticalProfileCatalog::new));
+    }
+
+    private CompanyServiceImpl(TenantRepository tenantRepository, VerticalProfileCatalog verticalProfileCatalog) {
         this.tenantRepository = tenantRepository;
+        this.verticalProfileCatalog = verticalProfileCatalog;
     }
 
     @Override
@@ -73,7 +87,8 @@ class CompanyServiceImpl implements CompanyPublicApi {
                 t.getSlug(),
                 t.getLegalName(),
                 t.getLogoUrl(),
-                t.isActive()
+                t.isActive(),
+                t.getBusinessVertical()
             ));
     }
 
@@ -111,5 +126,19 @@ class CompanyServiceImpl implements CompanyPublicApi {
 
         Tenant updated = tenantRepository.save(tenant);
         return TenantDto.fromEntity(updated);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<VerticalProfileDto> listVerticalProfiles() {
+        return verticalProfileCatalog.listAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VerticalProfileDto getVerticalProfileForTenant(UUID tenantId) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Empresa", tenantId));
+        return verticalProfileCatalog.resolve(tenant.getBusinessVertical());
     }
 }

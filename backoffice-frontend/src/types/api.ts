@@ -270,6 +270,7 @@ export interface OnboardingRequest {
     timezone?: string;
     currency?: string;
   };
+  businessVertical?: string;
   businessTemplate: 'TRADITIONAL' | 'FAST_FOOD' | 'CAFE' | 'BAR' | 'EMPTY';
   includeDemoCatalog: boolean;
   adminUser: {

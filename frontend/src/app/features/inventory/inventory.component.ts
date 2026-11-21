@@ -1,6 +1,7 @@
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { InventoryService } from '../../core/services/inventory.service';
@@ -62,6 +63,7 @@ export class InventoryComponent implements OnInit {
   readonly inventoryService = inject(InventoryService);
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly notificationService = inject(NotificationService, { optional: true });
 
   readonly activeTab = signal<InventoryTab>('stock');
@@ -272,7 +274,17 @@ export class InventoryComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.route?.queryParamMap?.subscribe((params) => {
+      const tab = params.get('tab') as InventoryTab | null;
+      if (tab && this.isValidInventoryTab(tab)) {
+        this.activeTab.set(tab);
+      }
+    });
     this.refresh();
+  }
+
+  private isValidInventoryTab(tab: string): tab is InventoryTab {
+    return ['stock', 'batch-load', 'batch-history', 'kardex'].includes(tab);
   }
 
   refresh(): void {

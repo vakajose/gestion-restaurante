@@ -3,8 +3,8 @@ package com.restaurant.app.modules.inventory.internal;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
-import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
+import com.restaurant.app.core.inventory.api.CatalogItemRef;
+import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.BatchLoadItemRequest;
@@ -41,7 +41,7 @@ class InventoryBatchLoadService {
     private final InventoryBatchLoadItemRepository batchLoadItemRepository;
     private final BranchStockRepository branchStockRepository;
     private final KardexMovementRepository kardexMovementRepository;
-    private final CatalogPublicApi catalogPublicApi;
+    private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
 
     InventoryBatchLoadService(
@@ -50,7 +50,7 @@ class InventoryBatchLoadService {
         InventoryBatchLoadItemRepository batchLoadItemRepository,
         BranchStockRepository branchStockRepository,
         KardexMovementRepository kardexMovementRepository,
-        CatalogPublicApi catalogPublicApi,
+        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider
     ) {
         this.inventoryItemRepository = inventoryItemRepository;
@@ -58,7 +58,7 @@ class InventoryBatchLoadService {
         this.batchLoadItemRepository = batchLoadItemRepository;
         this.branchStockRepository = branchStockRepository;
         this.kardexMovementRepository = kardexMovementRepository;
-        this.catalogPublicApi = catalogPublicApi;
+        this.consumptionResolverProvider = consumptionResolverProvider;
         this.branchPublicApiProvider = branchPublicApiProvider;
     }
 
@@ -294,8 +294,13 @@ class InventoryBatchLoadService {
         BigDecimal resolvedUnitCost,
         BigDecimal exactLineValue
     ) {
-        Optional<IngredientDto> linkedIngOpt = catalogPublicApi.findIngredientByInventoryItemId(tenantId, item.getId());
-        UUID linkedIngredientId = linkedIngOpt.map(IngredientDto::id).orElse(null);
+        ConsumptionResolverPort resolver = consumptionResolverProvider != null
+            ? consumptionResolverProvider.getIfAvailable()
+            : null;
+        Optional<CatalogItemRef> linkedIngOpt = resolver != null
+            ? resolver.findCatalogItemByInventoryItemId(tenantId, item.getId())
+            : Optional.empty();
+        UUID linkedIngredientId = linkedIngOpt.map(CatalogItemRef::ingredientId).orElse(null);
 
         Optional<BranchStock> stockOpt = branchStockRepository
             .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, item.getId());

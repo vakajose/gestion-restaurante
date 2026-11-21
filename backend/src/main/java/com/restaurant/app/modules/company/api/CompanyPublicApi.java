@@ -19,4 +19,8 @@ public interface CompanyPublicApi {
     Optional<PublicTenantMetadataDto> findPublicTenantBySlug(String slug);
 
     TenantDto updateCompany(UUID tenantId, UpdateCompanyRequest request);
+
+    List<VerticalProfileDto> listVerticalProfiles();
+
+    VerticalProfileDto getVerticalProfileForTenant(UUID tenantId);
 }

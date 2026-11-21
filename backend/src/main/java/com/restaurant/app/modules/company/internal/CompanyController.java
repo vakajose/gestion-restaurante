@@ -6,6 +6,7 @@ import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
 import com.restaurant.app.modules.company.api.TenantDto;
 import com.restaurant.app.modules.company.api.UpdateCompanyRequest;
+import com.restaurant.app.modules.company.api.VerticalProfileDto;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -40,6 +41,12 @@ class CompanyController {
     public ResponseEntity<TenantEntitlementView> getEntitlements() {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(tenantEntitlementService.getEntitlementView(tenantId));
+    }
+
+    @GetMapping("/vertical-profile")
+    public ResponseEntity<VerticalProfileDto> getVerticalProfile() {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(companyPublicApi.getVerticalProfileForTenant(tenantId));
     }
 
     @PutMapping

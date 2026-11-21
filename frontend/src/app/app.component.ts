@@ -1,5 +1,20 @@
-import { Component, computed, inject, signal, OnInit, DestroyRef, HostListener } from '@angular/core';
-import { Router, RouterOutlet, RouterLink, RouterLinkActive, NavigationEnd } from '@angular/router';
+import {
+  Component,
+  DestroyRef,
+  HostListener,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { ThemeService } from './core/services/theme.service';
@@ -8,6 +23,11 @@ import { BranchContextService } from './core/services/branch-context.service';
 import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
 import { PlatformBrandingService } from './core/services/platform-branding.service';
+import { VerticalProfileService } from './core/services/vertical-profile.service';
+import {
+  NavItem,
+  NavigationRegistryService,
+} from './core/services/navigation-registry.service';
 import { ProductTourComponent } from './core/components/product-tour/product-tour.component';
 import { InactivityWarningModalComponent } from './core/components/inactivity-modal/inactivity-modal.component';
 import {
@@ -44,6 +64,9 @@ export class AppComponent implements OnInit {
   readonly tourService = inject(OnboardingTourService);
   readonly idleTimerService = inject(IdleTimerService);
   readonly platformBrandingService = inject(PlatformBrandingService);
+  readonly verticalProfileService = inject(VerticalProfileService);
+  readonly navigationRegistry = inject(NavigationRegistryService);
+
   readonly title = this.platformBrandingService.brandName;
   readonly brandInitial = computed<string>(() => {
     const name = this.title().trim();
@@ -52,6 +75,10 @@ export class AppComponent implements OnInit {
 
   readonly isBranchDropdownOpen = signal<boolean>(false);
   readonly isSidebarOpen = signal<boolean>(false);
+  readonly currentUrl = signal<string>('');
+  readonly expandedGroupIds = signal<Set<string>>(new Set(['team-security', 'system-config']));
+  readonly activeFlyoutGroupId = signal<string | null>(null);
+  private lastLoadedVerticalTenantId: string | null = null;
 
   /**
    * Indica si en pantallas Desktop (>= 1024px) el sidebar está en modo Mini-Rail (76px solo íconos).
@@ -84,14 +111,28 @@ export class AppComponent implements OnInit {
   });
 
   constructor() {
+    this.currentUrl.set(this.router.url || '');
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(() => {
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects || event.url);
+        this.autoExpandForUrl(this.currentUrl());
+        this.activeFlyoutGroupId.set(null);
         this.closeSidebar();
       });
+
+    effect(() => {
+      const user = this.authService.currentUser();
+      if (user && user.tenantId && user.tenantId !== this.lastLoadedVerticalTenantId) {
+        this.lastLoadedVerticalTenantId = user.tenantId;
+        this.verticalProfileService.loadProfile().subscribe({ error: () => undefined });
+      } else if (!user) {
+        this.lastLoadedVerticalTenantId = null;
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -102,13 +143,77 @@ export class AppComponent implements OnInit {
     }
   }
 
+  isGroupExpanded(groupId: string): boolean {
+    return this.expandedGroupIds().has(groupId);
+  }
+
+  isGroupRouteActive(item: NavItem): boolean {
+    const url = this.currentUrl();
+    if (item.route && url.startsWith(item.route)) {
+      return true;
+    }
+    if (item.children) {
+      return item.children.some((c) => url.startsWith(c.route));
+    }
+    return false;
+  }
+
+  toggleGroup(item: NavItem): void {
+    if (this.isMiniRailActive()) {
+      this.activeFlyoutGroupId.update((current) => (current === item.id ? null : item.id));
+      return;
+    }
+    this.expandedGroupIds.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(item.id)) {
+        next.delete(item.id);
+      } else {
+        next.add(item.id);
+      }
+      return next;
+    });
+  }
+
+  openMiniRailFlyout(groupId: string): void {
+    if (this.isMiniRailActive()) {
+      this.activeFlyoutGroupId.set(groupId);
+    }
+  }
+
+  closeMiniRailFlyout(): void {
+    this.activeFlyoutGroupId.set(null);
+  }
+
+  private autoExpandForUrl(url: string): void {
+    const sections = this.navigationRegistry.sections();
+    const matchedIds: string[] = [];
+    for (const section of sections) {
+      for (const item of section.items) {
+        if (item.children && item.children.some((c) => url.startsWith(c.route))) {
+          matchedIds.push(item.id);
+        }
+      }
+    }
+    if (matchedIds.length > 0) {
+      this.expandedGroupIds.update((prev) => {
+        const next = new Set(prev);
+        for (const id of matchedIds) {
+          next.add(id);
+        }
+        return next;
+      });
+    }
+  }
+
   toggleSidebar(): void {
     this.isSidebarOpen.update((open) => !open);
     this.themeService.toggleDesktopSidebar();
+    this.activeFlyoutGroupId.set(null);
   }
 
   closeSidebar(): void {
     this.isSidebarOpen.set(false);
+    this.activeFlyoutGroupId.set(null);
   }
 
   openSidebar(): void {
@@ -117,6 +222,9 @@ export class AppComponent implements OnInit {
 
   @HostListener('window:keydown.escape')
   handleEscape(): void {
+    if (this.activeFlyoutGroupId()) {
+      this.closeMiniRailFlyout();
+    }
     if (this.isSidebarOpen()) {
       this.closeSidebar();
     }
@@ -150,6 +258,7 @@ export class AppComponent implements OnInit {
   logout(): void {
     this.idleTimerService.stopWatching();
     this.branchContextService.clear();
+    this.verticalProfileService.clear();
     this.authService.logout();
     this.closeSidebar();
   }

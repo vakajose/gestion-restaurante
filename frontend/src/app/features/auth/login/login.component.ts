@@ -10,11 +10,13 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
 import { ProblemDetail } from '../../../core/models/auth.models';
 import { BoundTenantInfo, TenantBindingService } from '../tenant-binding.service';
+import { AuthShellComponent } from '../auth-shell/auth-shell.component';
+import { IconComponent } from '../../../shared/components/ui';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, AuthShellComponent, IconComponent],
   templateUrl: './login.component.html',
 })
 export class LoginComponent implements OnInit {
@@ -144,7 +146,16 @@ export class LoginComponent implements OnInit {
 
     this.authService.login(loginValue, passwordValue, tenantIdentifierValue).subscribe({
       next: (response) => {
-        // Inicializar contexto de sucursales autorizadas
+        if (!this.boundTenant()) {
+          const resolvedSlug = (response.user.tenantSlug || tenantIdentifierValue).trim();
+          if (resolvedSlug.length > 0) {
+            this.tenantBindingService.saveBoundTenant({
+              slug: resolvedSlug,
+              commercialName: resolvedSlug,
+              logoUrl: null,
+            });
+          }
+        }
         this.branchContextService.loadBranches().subscribe({
           next: () => {
             this.isLoading.set(false);

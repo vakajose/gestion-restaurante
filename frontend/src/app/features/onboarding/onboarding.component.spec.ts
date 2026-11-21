@@ -10,13 +10,15 @@ import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { OnboardingTourService } from '../../core/services/onboarding-tour.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { DEFAULT_RESTAURANT_VERTICAL_PROFILE, VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { OnboardingResultDto } from '../../core/models/company.models';
 import { BOUND_TENANT_STORAGE_KEY } from '../auth/tenant-binding.service';
 
-describe('OnboardingComponent', () => {
+describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
   let component: OnboardingComponent;
   let fixture: ComponentFixture<OnboardingComponent>;
   let onboardingServiceSpy: {
+    listPublicVerticals: ReturnType<typeof vi.fn>;
     checkSlugAvailability: ReturnType<typeof vi.fn>;
     checkAvailability: ReturnType<typeof vi.fn>;
     registerOnboarding: ReturnType<typeof vi.fn>;
@@ -26,6 +28,9 @@ describe('OnboardingComponent', () => {
   };
   let branchContextSpy: {
     loadBranches: ReturnType<typeof vi.fn>;
+  };
+  let verticalProfileSpy: {
+    loadProfile: ReturnType<typeof vi.fn>;
   };
   let tourService: OnboardingTourService;
   let router: Router;
@@ -39,11 +44,12 @@ describe('OnboardingComponent', () => {
     token: 'jwt-new-token',
     user: {
       id: 'admin-new-1',
-      username: 'admin',
-      email: 'carlos@napoli.com',
+      username: 'carlos',
+      email: null,
       role: 'ADMIN_TENANT',
       tenantId: 'tenant-new-1',
       branchId: 'branch-new-1',
+      tenantSlug: 'bella-napoli',
     },
   };
 
@@ -51,6 +57,50 @@ describe('OnboardingComponent', () => {
     localStorage.clear();
 
     onboardingServiceSpy = {
+      listPublicVerticals: vi.fn().mockReturnValue(of([
+        {
+          ...DEFAULT_RESTAURANT_VERTICAL_PROFILE,
+          availableTemplates: [
+            {
+              code: 'FAST_FOOD',
+              title: 'Comida Rápida / Pizzería',
+              subtitle: 'Flujo ágil',
+              sampleItems: ['Hamburguesa Clásica'],
+              emptyTemplate: false,
+            },
+            {
+              code: 'TRADITIONAL',
+              title: 'Restaurante a la Carta',
+              subtitle: 'Atención tradicional',
+              sampleItems: ['Sopa de Maní'],
+              emptyTemplate: false,
+            },
+            {
+              code: 'EMPTY',
+              title: 'Empezar en Blanco (Vacía)',
+              subtitle: 'Sin catálogo de ejemplo',
+              sampleItems: [],
+              emptyTemplate: true,
+            },
+          ],
+        },
+        {
+          ...DEFAULT_RESTAURANT_VERTICAL_PROFILE,
+          code: 'RETAIL',
+          displayName: 'Tienda / Retail',
+          enabled: false,
+          comingSoon: true,
+          availableTemplates: [],
+        },
+        {
+          ...DEFAULT_RESTAURANT_VERTICAL_PROFILE,
+          code: 'GYM',
+          displayName: 'Gimnasio / Fitness',
+          enabled: false,
+          comingSoon: true,
+          availableTemplates: [],
+        },
+      ])),
       checkSlugAvailability: vi.fn().mockReturnValue(of({ available: true })),
       checkAvailability: vi.fn().mockReturnValue(of({ available: true })),
       registerOnboarding: vi.fn().mockReturnValue(of(mockOnboardingResult)),
@@ -64,6 +114,10 @@ describe('OnboardingComponent', () => {
       loadBranches: vi.fn().mockReturnValue(of([])),
     };
 
+    verticalProfileSpy = {
+      loadProfile: vi.fn().mockReturnValue(of(DEFAULT_RESTAURANT_VERTICAL_PROFILE)),
+    };
+
     await TestBed.configureTestingModule({
       imports: [OnboardingComponent],
       providers: [
@@ -75,6 +129,7 @@ describe('OnboardingComponent', () => {
         { provide: OnboardingService, useValue: onboardingServiceSpy },
         { provide: AuthService, useValue: authServiceSpy },
         { provide: BranchContextService, useValue: branchContextSpy },
+        { provide: VerticalProfileService, useValue: verticalProfileSpy },
       ],
     }).compileComponents();
 
@@ -90,54 +145,39 @@ describe('OnboardingComponent', () => {
     localStorage.clear();
   });
 
-  it('debe inicializarse en el Paso 1 con valores predeterminados', () => {
+  it('debe inicializarse en el Paso 1 con slug no editable por defecto y ayuda "¿Qué es esto?"', () => {
     expect(component).toBeTruthy();
     expect(component.currentStep()).toBe(1);
-    expect(component.step2Form.controls.name.value).toBe('Sucursal Principal');
-    expect(component.step2Form.controls.timezone.value).toBe('America/La_Paz');
-    expect(component.step2Form.controls.currency.value).toBe('BOB');
+    expect(component.isEditingSlug()).toBe(false);
+    expect(component.selectedVerticalCode()).toBe('RESTAURANT');
     expect(component.selectedTemplate()).toBe('FAST_FOOD');
-    expect(component.includeDemoCatalog()).toBe(true);
+
+    expect(fixture.nativeElement.querySelector('[data-testid="slug-display-label"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="slug-input"]')).toBeFalsy();
+
+    // Toggle "¿Qué es esto?"
+    const helpBtn = fixture.nativeElement.querySelector('[data-testid="slug-help-toggle-btn"]') as HTMLButtonElement;
+    helpBtn.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="slug-tooltip-content"]')?.textContent).toContain('Empresa y Sucursales');
+
+    // Toggle "Modificar" slug
+    const editBtn = fixture.nativeElement.querySelector('[data-testid="toggle-slug-edit-btn"]') as HTMLButtonElement;
+    editBtn.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="slug-input"]')).toBeTruthy();
   });
 
-  it('debe inferir automáticamente el slug a partir de legalName sin requerir NIT', () => {
+  it('debe inferir automáticamente el slug desde legalName y permitir aplicar sugerido si está ocupado', () => {
     component.step1Form.controls.legalName.setValue('Pizzería Bella Nápoli');
     expect(component.step1Form.controls.slug.value).toBe('pizzeria-bella-napoli');
 
-    // Completar el resto del paso 1 dejando NIT vacío
-    component.step1Form.controls.fullName.setValue('Carlos Mendoza');
-    component.step1Form.controls.username.setValue('carlos');
-    component.step1Form.controls.password.setValue('secret123');
-    component.step1Form.controls.confirmPassword.setValue('secret123');
-
-    expect(component.step1Form.valid).toBe(true);
-  });
-
-  it('debe invalidar Paso 1 cuando password y confirmPassword no coinciden', () => {
-    component.step1Form.controls.legalName.setValue('Pizzería Bella Nápoli');
-    component.step1Form.controls.fullName.setValue('Carlos Mendoza');
-    component.step1Form.controls.username.setValue('carlos');
-    component.step1Form.controls.password.setValue('secret123');
-    component.step1Form.controls.confirmPassword.setValue('otraClave123');
-    component.step1Form.controls.confirmPassword.markAsTouched();
-    fixture.detectChanges();
-
-    expect(component.step1Form.hasError('passwordMismatch')).toBe(true);
-    expect(component.step1Form.invalid).toBe(true);
-    const mismatchMsg = fixture.nativeElement.querySelector('[data-testid="password-mismatch-error"]');
-    expect(mismatchMsg?.textContent).toContain('Las contraseñas no coinciden.');
-  });
-
-  it('debe permitir aplicar en un clic el suggestedSlug cuando el slug está ocupado', () => {
     component.slugAvailable.set(false);
     component.suggestedSlug.set('bella-napoli-2');
     fixture.detectChanges();
 
-    const applyBtn = fixture.nativeElement.querySelector(
-      '[data-testid="apply-suggested-slug-btn"]'
-    ) as HTMLButtonElement;
+    const applyBtn = fixture.nativeElement.querySelector('[data-testid="apply-suggested-slug-btn"]') as HTMLButtonElement;
     expect(applyBtn).toBeTruthy();
-
     applyBtn.click();
     fixture.detectChanges();
 
@@ -146,90 +186,98 @@ describe('OnboardingComponent', () => {
     expect(component.suggestedSlug()).toBeNull();
   });
 
-  it('debe avanzar del Paso 1 al Paso 2 y al Paso 3, seleccionar plantilla y confirmar el alta', () => {
-    // Paso 1
+  it('debe abrir el modal de confirmación de contraseña y rechazar si no coinciden', () => {
     component.step1Form.setValue({
       legalName: 'Pizzería Bella Napoli',
       slug: 'bella-napoli',
-      nitOrTaxId: '',
-      fullName: 'Carlos Mendoza',
       username: 'carlos',
-      email: 'carlos@napoli.com',
       password: 'password123',
-      confirmPassword: 'password123',
     });
     component.slugAvailable.set(true);
 
-    component.nextStep();
+    component.requestStep1Advance();
+    fixture.detectChanges();
+
+    expect(component.isPasswordModalOpen()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="confirm-password-modal"]')).toBeTruthy();
+
+    component.confirmPasswordControl.setValue('otraClave');
+    component.confirmPasswordAndAdvance();
+    fixture.detectChanges();
+
+    expect(component.passwordMismatchError()).toBe(true);
+    expect(component.currentStep()).toBe(1);
+    expect(fixture.nativeElement.querySelector('[data-testid="password-mismatch-error"]')?.textContent).toContain('Las contraseñas no coinciden.');
+  });
+
+  it('debe completar los 3 pasos (rubro, plantilla sin checkbox redundante, resumen, carga y bienvenida -> /pos)', () => {
+    component.step1Form.setValue({
+      legalName: 'Pizzería Bella Napoli',
+      slug: 'bella-napoli',
+      username: 'carlos',
+      password: 'password123',
+    });
+    component.slugAvailable.set(true);
+
+    // Paso 1 -> Modal confirmar contraseña -> Paso 2
+    component.requestStep1Advance();
+    component.confirmPasswordControl.setValue('password123');
+    component.confirmPasswordAndAdvance();
+    fixture.detectChanges();
     expect(component.currentStep()).toBe(2);
 
-    // Paso 2: probar preset de ciudad Santa Cruz
-    component.selectCityPreset({ name: 'Santa Cruz', latitude: -17.7833, longitude: -63.1821 });
-    expect(component.step2Form.controls.latitude.value).toBe(-17.7833);
+    // Paso 2: verificar tarjetas RETAIL y GYM deshabilitadas (Próximamente)
+    const retailCard = fixture.nativeElement.querySelector('[data-testid="vertical-card-RETAIL"]') as HTMLButtonElement;
+    const gymCard = fixture.nativeElement.querySelector('[data-testid="vertical-card-GYM"]') as HTMLButtonElement;
+    expect(retailCard.disabled).toBe(true);
+    expect(gymCard.disabled).toBe(true);
 
     component.nextStep();
+    fixture.detectChanges();
     expect(component.currentStep()).toBe(3);
 
-    // Paso 3: elegir plantilla TRADITIONAL y abrir resumen
+    // Paso 3: elegir TRADITIONAL y abrir modal resumen
     component.selectTemplate('TRADITIONAL');
-    expect(component.selectedTemplate()).toBe('TRADITIONAL');
-    expect(component.includeDemoCatalog()).toBe(true);
-
     component.openSummaryModal();
+    fixture.detectChanges();
     expect(component.isSummaryModalOpen()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="onboarding-summary-modal"]')).toBeTruthy();
 
-    // Confirmar y enviar
+    // Confirmar alta
     const tourSpy = vi.spyOn(tourService, 'startTour');
     component.confirmAndSubmitOnboarding();
+    fixture.detectChanges();
 
-    expect(onboardingServiceSpy.registerOnboarding).toHaveBeenCalledWith({
-      company: {
-        legalName: 'Pizzería Bella Napoli',
-        slug: 'bella-napoli',
-        nitOrTaxId: null,
-      },
-      branch: {
-        name: 'Sucursal Principal',
-        address: null,
-        phone: null,
-        latitude: -17.7833,
-        longitude: -63.1821,
-        timezone: 'America/La_Paz',
-        currency: 'BOB',
-      },
-      businessTemplate: 'TRADITIONAL',
-      includeDemoCatalog: true,
-      adminUser: {
-        fullName: 'Carlos Mendoza',
-        username: 'carlos',
-        email: 'carlos@napoli.com',
-        password: 'password123',
-      },
-    });
+    expect(onboardingServiceSpy.registerOnboarding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        company: {
+          legalName: 'Pizzería Bella Napoli',
+          slug: 'bella-napoli',
+        },
+        businessVertical: 'RESTAURANT',
+        businessTemplate: 'TRADITIONAL',
+        includeDemoCatalog: true,
+        adminUser: {
+          username: 'carlos',
+          password: 'password123',
+        },
+      })
+    );
 
     expect(authServiceSpy.establishSessionFromOnboarding).toHaveBeenCalledWith(mockOnboardingResult);
     expect(branchContextSpy.loadBranches).toHaveBeenCalledWith('branch-new-1');
+    expect(verticalProfileSpy.loadProfile).toHaveBeenCalled();
 
-    // Verificar vinculación automática en localStorage y tarjeta de acceso directo con QR (TASK-707 / PB-082)
     const boundRaw = localStorage.getItem(BOUND_TENANT_STORAGE_KEY);
-    expect(boundRaw).toBeTruthy();
     expect(JSON.parse(boundRaw!)).toEqual({
       slug: 'bella-napoli',
       commercialName: 'Pizzería Bella Napoli',
       logoUrl: null,
     });
 
-    fixture.detectChanges();
-    const completionCard = fixture.nativeElement.querySelector('[data-testid="onboarding-completion-card"]');
-    const directUrlEl = fixture.nativeElement.querySelector('[data-testid="direct-access-url"]');
-    const qrSvg = fixture.nativeElement.querySelector('[data-testid="tenant-qr-svg"]');
-    const backupSlugEl = fixture.nativeElement.querySelector('[data-testid="backup-slug-value"]');
-    const guideEl = fixture.nativeElement.querySelector('[data-testid="install-bookmark-guide"]');
-    expect(completionCard).toBeTruthy();
-    expect(directUrlEl?.textContent).toContain('/t/bella-napoli');
-    expect(qrSvg).toBeTruthy();
-    expect(backupSlugEl?.textContent).toContain('bella-napoli');
-    expect(guideEl?.textContent).toContain('Marcador');
+    // Pantalla de bienvenida
+    expect(component.provisioningStage()).toBe('welcome');
+    expect(fixture.nativeElement.querySelector('[data-testid="onboarding-welcome-screen"]')).toBeTruthy();
 
     const continueBtn = fixture.nativeElement.querySelector('[data-testid="onboarding-continue-pos-btn"]') as HTMLButtonElement;
     continueBtn.click();
@@ -237,10 +285,22 @@ describe('OnboardingComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/pos']);
   });
 
-  it('debe desactivar includeDemoCatalog automáticamente si se elige la plantilla EMPTY', () => {
+  it('debe enviar includeDemoCatalog=false cuando se selecciona plantilla EMPTY', () => {
+    component.step1Form.setValue({
+      legalName: 'Restaurante Blanco',
+      slug: 'restaurante-blanco',
+      username: 'carlos',
+      password: 'password123',
+    });
     component.selectTemplate('EMPTY');
-    expect(component.selectedTemplate()).toBe('EMPTY');
-    expect(component.includeDemoCatalog()).toBe(false);
+    component.confirmAndSubmitOnboarding();
+
+    expect(onboardingServiceSpy.registerOnboarding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        businessTemplate: 'EMPTY',
+        includeDemoCatalog: false,
+      })
+    );
   });
 
   it('debe mostrar alerta de error RFC 7807 si falla registerOnboarding', () => {
@@ -257,18 +317,15 @@ describe('OnboardingComponent', () => {
     component.step1Form.setValue({
       legalName: 'Pizzería Bella Napoli',
       slug: 'bella-napoli',
-      nitOrTaxId: '',
-      fullName: 'Carlos Mendoza',
       username: 'carlos',
-      email: '',
       password: 'password123',
-      confirmPassword: 'password123',
     });
 
     component.confirmAndSubmitOnboarding();
     fixture.detectChanges();
 
     expect(component.isSubmitting()).toBe(false);
+    expect(component.provisioningStage()).toBe('idle');
     expect(component.errorMessage()).toBe('El identificador bella-napoli ya se encuentra registrado.');
   });
 });

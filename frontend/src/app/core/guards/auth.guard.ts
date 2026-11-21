@@ -1,6 +1,38 @@
 import { CanActivateFn, Router, ActivatedRouteSnapshot } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
+import { TenantBindingService } from '../../features/auth/tenant-binding.service';
+
+/**
+ * Guard inteligente para la ruta raíz ('').
+ * - Si está autenticado: /pos (o /profile si mustChangePassword).
+ * - Si existe slug en query params (?empresa= / ?tenant=) o empresa vinculada en localStorage: /auth/login.
+ * - Si no existe contexto de empresa en dispositivo nuevo: /onboarding.
+ */
+export const entryRedirectGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const tenantBindingService = inject(TenantBindingService);
+
+  if (authService.isAuthenticated()) {
+    if (authService.currentUser()?.mustChangePassword) {
+      return router.parseUrl('/profile');
+    }
+    return router.parseUrl('/pos');
+  }
+
+  const queryEmpresa = (route.queryParamMap.get('empresa') || '').trim();
+  const queryTenant = (route.queryParamMap.get('tenant') || '').trim();
+  if (queryEmpresa.length > 0 || queryTenant.length > 0) {
+    return router.createUrlTree(['/auth/login'], { queryParams: route.queryParams });
+  }
+
+  if (tenantBindingService.getBoundTenant()) {
+    return router.parseUrl('/auth/login');
+  }
+
+  return router.parseUrl('/onboarding');
+};
 
 /**
  * Guard funcional que protege rutas autenticadas (/pos, /inventory, /finance, /company).

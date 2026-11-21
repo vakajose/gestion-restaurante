@@ -43,6 +43,7 @@ public interface OnboardingPublicApi {
     record OnboardingRequest(
         OnboardingCompanyDto company,
         OnboardingBranchDto branch,
+        String businessVertical,
         String businessTemplate, // FAST_FOOD, TRADITIONAL, CAFE, BAR, EMPTY
         Boolean includeDemoCatalog,
         OnboardingAdminDto adminUser
@@ -51,10 +52,20 @@ public interface OnboardingPublicApi {
             OnboardingCompanyDto company,
             OnboardingBranchDto branch,
             String businessTemplate,
+            Boolean includeDemoCatalog,
+            OnboardingAdminDto adminUser
+        ) {
+            this(company, branch, "RESTAURANT", businessTemplate, includeDemoCatalog, adminUser);
+        }
+
+        public OnboardingRequest(
+            OnboardingCompanyDto company,
+            OnboardingBranchDto branch,
+            String businessTemplate,
             boolean includeDemoCatalog,
             OnboardingAdminDto adminUser
         ) {
-            this(company, branch, businessTemplate, Boolean.valueOf(includeDemoCatalog), adminUser);
+            this(company, branch, "RESTAURANT", businessTemplate, Boolean.valueOf(includeDemoCatalog), adminUser);
         }
 
         public boolean shouldIncludeDemoCatalog() {

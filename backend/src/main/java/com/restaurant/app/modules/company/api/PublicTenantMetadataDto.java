@@ -4,5 +4,15 @@ public record PublicTenantMetadataDto(
     String slug,
     String commercialName,
     String logoUrl,
-    boolean active
-) {}
+    boolean active,
+    String businessVertical
+) {
+    public PublicTenantMetadataDto(
+        String slug,
+        String commercialName,
+        String logoUrl,
+        boolean active
+    ) {
+        this(slug, commercialName, logoUrl, active, "RESTAURANT");
+    }
+}

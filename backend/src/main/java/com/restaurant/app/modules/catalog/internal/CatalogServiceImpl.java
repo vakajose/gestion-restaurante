@@ -17,10 +17,13 @@ import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.CategoryDto;
 import com.restaurant.app.modules.catalog.api.CloneDishRequest;
 import com.restaurant.app.modules.catalog.api.ComboDto;
+import com.restaurant.app.modules.catalog.api.CourseType;
 import com.restaurant.app.modules.catalog.api.CreateCategoryRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboItemOptionRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboItemRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboRequest;
+import com.restaurant.app.modules.catalog.api.CreateDailyMenuItemRequest;
+import com.restaurant.app.modules.catalog.api.CreateDailyMenuRequest;
 import com.restaurant.app.modules.catalog.api.CreateDishRequest;
 import com.restaurant.app.modules.catalog.api.CreateIngredientRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
@@ -34,6 +37,7 @@ import com.restaurant.app.modules.catalog.api.InventoryStrategy;
 import com.restaurant.app.modules.catalog.api.LinkIngredientInventoryRequest;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
+import com.restaurant.app.modules.catalog.api.PriceMode;
 import com.restaurant.app.modules.catalog.api.RecipeIngredientDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
@@ -1394,16 +1398,16 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
 
         switch (template) {
-            case "FAST_FOOD" -> seedFastFoodDemo(tenantId);
-            case "TRADITIONAL" -> seedTraditionalDemo(tenantId);
-            case "CAFE", "BAR", "CAFE_BAR" -> seedCafeBarDemo(tenantId);
+            case "FAST_FOOD" -> seedFastFoodDemo(tenantId, branchId);
+            case "TRADITIONAL" -> seedTraditionalDemo(tenantId, branchId);
+            case "CAFE", "BAR", "CAFE_BAR" -> seedCafeBarDemo(tenantId, branchId);
             default -> {
                 // Unknown template or custom -> no demo dishes
             }
         }
     }
 
-    private void seedFastFoodDemo(UUID tenantId) {
+    private void seedFastFoodDemo(UUID tenantId, UUID branchId) {
         Category catFastFood = categoryRepository.save(new Category(tenantId, "Comidas Rápidas", "hamburger", 1));
         Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "cup-soda", 2));
 
@@ -1453,9 +1457,17 @@ class CatalogServiceImpl implements CatalogPublicApi {
             true
         ));
         dishRecipeRepository.save(new DishRecipe(soda.getId(), ingSoda.getId(), new BigDecimal("1.0000")));
+
+        seedSampleDailyMenu(
+            tenantId,
+            branchId,
+            "Menú Express de Ejemplo",
+            "Menú sugerido de ejemplo para servicio rápido con platos de la plantilla.",
+            List.of(burger, pizza, soda)
+        );
     }
 
-    private void seedTraditionalDemo(UUID tenantId) {
+    private void seedTraditionalDemo(UUID tenantId, UUID branchId) {
         Category catStarters = categoryRepository.save(new Category(tenantId, "Entradas y Sopas", "soup", 1));
         Category catMains = categoryRepository.save(new Category(tenantId, "Platos Fuertes", "utensils", 2));
         Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres", "cake", 3));
@@ -1502,9 +1514,17 @@ class CatalogServiceImpl implements CatalogPublicApi {
             true
         ));
         dishRecipeRepository.save(new DishRecipe(dessert.getId(), ingDessert.getId(), new BigDecimal("1.0000")));
+
+        seedSampleDailyMenu(
+            tenantId,
+            branchId,
+            "Menú Ejecutivo de Ejemplo",
+            "Menú de almuerzo de ejemplo con entrada, plato fuerte y postre.",
+            List.of(soup, steak, dessert)
+        );
     }
 
-    private void seedCafeBarDemo(UUID tenantId) {
+    private void seedCafeBarDemo(UUID tenantId, UUID branchId) {
         Category catCoffee = categoryRepository.save(new Category(tenantId, "Cafetería", "coffee", 1));
         Category catSnacks = categoryRepository.save(new Category(tenantId, "Snacks y Sándwiches", "sandwich", 2));
         Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas Artesanales", "glass-water", 3));
@@ -1551,6 +1571,54 @@ class CatalogServiceImpl implements CatalogPublicApi {
             true
         ));
         dishRecipeRepository.save(new DishRecipe(drink.getId(), ingJuice.getId(), new BigDecimal("350.0000")));
+
+        seedSampleDailyMenu(
+            tenantId,
+            branchId,
+            "Carta Cafetería de Ejemplo",
+            "Selección sugerida de cafés, sándwiches y bebidas artesanales.",
+            List.of(espresso, sandwich, drink)
+        );
+    }
+
+    private void seedSampleDailyMenu(
+        UUID tenantId,
+        UUID branchId,
+        String menuName,
+        String description,
+        List<Dish> dishes
+    ) {
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService == null || dishes == null || dishes.isEmpty()) {
+            return;
+        }
+        List<CreateDailyMenuItemRequest> menuItems = new ArrayList<>();
+        for (int i = 0; i < dishes.size(); i++) {
+            Dish dish = dishes.get(i);
+            menuItems.add(new CreateDailyMenuItemRequest(
+                dish.getId(),
+                CourseType.GENERAL,
+                25,
+                null,
+                false,
+                i + 1,
+                true,
+                false
+            ));
+        }
+        dailyMenuService.createMenu(
+            tenantId,
+            new CreateDailyMenuRequest(
+                branchId,
+                menuName,
+                description,
+                null,
+                PriceMode.INDIVIDUAL_ITEMS,
+                null,
+                true,
+                menuItems
+            )
+        );
     }
 
     @Override

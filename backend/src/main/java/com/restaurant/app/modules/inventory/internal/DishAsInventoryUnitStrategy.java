@@ -1,7 +1,7 @@
 package com.restaurant.app.modules.inventory.internal;
 
 import com.restaurant.app.core.common.exception.InsufficientStockException;
-import com.restaurant.app.modules.catalog.api.InventoryStrategy;
+import com.restaurant.app.core.inventory.api.CatalogConsumptionPolicy;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,8 +29,8 @@ class DishAsInventoryUnitStrategy implements InventoryDeductionStrategy {
     }
 
     @Override
-    public boolean supports(InventoryStrategy strategy) {
-        return strategy == InventoryStrategy.DISH_AS_INVENTORY_UNIT;
+    public boolean supports(CatalogConsumptionPolicy policy) {
+        return policy == CatalogConsumptionPolicy.DIRECT_UNIT;
     }
 
     @Override

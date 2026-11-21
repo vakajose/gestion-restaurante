@@ -1,87 +1,83 @@
-<div class="min-h-screen flex items-center justify-center relative bg-lightprimary dark:bg-dark text-bodytext dark:text-darklink p-4 transition-colors duration-200">
-  <!-- Botón de cambio de tema (Dark/Light) en la esquina superior -->
-  <div class="absolute top-6 right-6 z-20">
-    <button
-      type="button"
-      data-testid="theme-toggle-btn"
-      (click)="toggleTheme()"
-      class="px-3.5 py-2 rounded-md bg-white dark:bg-darkcard border border-border dark:border-darkborder shadow-sm text-link dark:text-white hover:bg-lightgray dark:hover:bg-dark transition-all flex items-center gap-2 text-xs font-medium focus:outline-none focus:border-primary"
-      aria-label="Cambiar tema de la aplicación"
-    >
-      <span aria-hidden="true">{{ themeService.isDarkMode() ? '☀️' : '🌙' }}</span>
-      <span>{{ themeService.isDarkMode() ? 'Modo Claro' : 'Modo Oscuro' }}</span>
-    </button>
-  </div>
-
-  <!-- Tarjeta centrada de Autenticación TailwindAdmin -->
-  <div class="card max-w-[460px] w-full bg-white dark:bg-darkcard shadow-md dark:shadow-dark-md rounded-md p-8 sm:p-10 border border-border dark:border-darkborder">
-    <!-- Header / Brand -->
+<app-auth-shell
+  eyebrow="Acceso al Sistema"
+  heroTitle="Bienvenido de vuelta"
+  heroSubtitle="Ingresa con tus credenciales para continuar operando ventas, caja e inventario en tiempo real."
+>
+  <div class="space-y-6">
+    <!-- Encabezado de Empresa Vinculada vs Genérico -->
     @if (boundTenant(); as bound) {
-      <div data-testid="bound-tenant-banner" class="text-center mb-6">
+      <div
+        data-testid="bound-tenant-banner"
+        class="p-4 rounded-xl border border-primary/25 bg-lightprimary/40 dark:bg-primary/10 flex items-center gap-4 animate-step-enter"
+      >
         @if (resolvedLogoUrl(); as logoSrc) {
           <img
             data-testid="bound-tenant-logo"
             [src]="logoSrc"
             [alt]="bound.commercialName"
             (error)="onLogoError()"
-            class="w-16 h-16 rounded-lg object-cover border border-border dark:border-darkborder shadow-sm mx-auto mb-3 bg-white"
+            class="w-14 h-14 rounded-xl object-cover border border-border shadow-xs shrink-0 bg-white"
           />
         } @else {
           <div
             data-testid="bound-tenant-monogram"
-            class="w-14 h-14 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-2xl shadow-sm mx-auto mb-3"
+            class="w-14 h-14 rounded-xl bg-primary flex items-center justify-center text-white font-bold text-2xl shadow-sm shrink-0"
           >
             {{ bound.commercialName.charAt(0).toUpperCase() }}
           </div>
         }
-        <h1 data-testid="bound-tenant-name" class="text-2xl font-bold text-link dark:text-white tracking-tight">
-          {{ bound.commercialName }}
-        </h1>
-        <p class="text-sm text-bodytext dark:text-darklink mt-1">
-          Inicia sesión con tu usuario y contraseña
-        </p>
-        <div class="mt-2.5 flex items-center justify-center gap-2 text-xs">
-          <span class="px-2 py-0.5 rounded-full bg-lightprimary text-primary font-mono font-medium">
-            {{ bound.slug }}
-          </span>
-          <button
-            type="button"
-            data-testid="change-tenant-btn"
-            (click)="changeTenant()"
-            class="text-bodytext dark:text-darklink hover:text-primary underline transition-colors cursor-pointer"
+        <div class="min-w-0 flex-1">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-primary">
+            Empresa Detectada
+          </p>
+          <h2
+            data-testid="bound-tenant-name"
+            class="text-xl font-bold text-link dark:text-white tracking-tight truncate"
           >
-            Cambiar de empresa
-          </button>
+            {{ bound.commercialName }}
+          </h2>
+          <div class="mt-1 flex items-center flex-wrap gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-border text-primary font-mono font-medium">
+              {{ bound.slug }}
+            </span>
+            <button
+              type="button"
+              data-testid="change-tenant-btn"
+              (click)="changeTenant()"
+              class="text-bodytext dark:text-darklink hover:text-primary underline transition-colors cursor-pointer"
+            >
+              Cambiar de empresa
+            </button>
+          </div>
         </div>
       </div>
     } @else {
-      <div class="text-center mb-6">
-        <div class="w-12 h-12 rounded-md bg-primary flex items-center justify-center text-white font-bold text-xl shadow-sm mx-auto mb-3">
-          R
-        </div>
-        <h1 class="text-2xl font-bold text-link dark:text-white tracking-tight">
-          Gestión Restaurante
-        </h1>
-        <p class="text-sm text-bodytext dark:text-darklink mt-1">
-          Inicia sesión para ingresar al sistema
+      <div class="space-y-1.5">
+        <h2 class="text-2xl sm:text-3xl font-bold text-link dark:text-white tracking-tight">
+          Iniciar Sesión
+        </h2>
+        <p class="text-sm text-bodytext dark:text-darklink">
+          Introduce el identificador de tu empresa junto a tu usuario y contraseña.
         </p>
       </div>
     }
 
     @if (isResolvingTenant()) {
-      <div data-testid="resolving-tenant-indicator" class="mb-4 p-3 rounded-md bg-lightprimary/60 dark:bg-dark border border-primary/20 text-xs text-primary font-medium text-center animate-pulse">
+      <div
+        data-testid="resolving-tenant-indicator"
+        class="p-3.5 rounded-xl bg-lightprimary/60 dark:bg-primary/15 border border-primary/20 text-xs text-primary font-medium text-center animate-pulse"
+      >
         Verificando enlace de la empresa...
       </div>
     }
 
-    <!-- Alerta de Error Estilizada (RFC 7807 Problem Detail o amigable) -->
     @if (errorMessage()) {
       <div
         role="alert"
-        class="mb-5 p-3.5 rounded-md bg-lighterror dark:bg-red-950/40 border border-error/30 text-error text-sm flex items-start justify-between gap-3 animate-fadeIn"
+        class="p-4 rounded-xl bg-lighterror dark:bg-red-950/40 border border-error/30 text-error text-sm flex items-start justify-between gap-3 animate-step-enter"
       >
         <div class="flex items-start gap-2.5">
-          <span class="text-base select-none" aria-hidden="true">⚠️</span>
+          <app-icon name="danger-triangle" size="md" class="shrink-0 mt-0.5"></app-icon>
           <div>
             <p class="font-semibold text-xs uppercase tracking-wider text-error">Error de autenticación</p>
             <p class="text-xs mt-0.5 text-link dark:text-white">{{ errorMessage() }}</p>
@@ -90,38 +86,35 @@
         <button
           type="button"
           (click)="clearError()"
-          class="text-error/70 hover:text-error text-sm p-1 leading-none rounded"
+          class="text-error/70 hover:text-error p-1 leading-none rounded cursor-pointer"
           aria-label="Cerrar alerta"
         >
-          ✕
+          <app-icon name="close" size="sm"></app-icon>
         </button>
       </div>
     }
 
-    <!-- Formulario Reactivo de Autenticación Adaptativa y Calificada -->
-    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate class="space-y-4">
-      <!-- Campo 1: Identificador de Empresa (Slug o NIT) - Oculto cuando el dispositivo está vinculado -->
+    <!-- Formulario Principal -->
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate class="space-y-5">
       @if (!boundTenant()) {
         <div data-testid="tenant-identifier-field">
           <label
             for="tenant-input"
-            class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5"
+            class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-2"
           >
-            Empresa / Identificador
+            Empresa / Slug o NIT
           </label>
-          <div class="relative">
-            <input
-              id="tenant-input"
-              type="text"
-              formControlName="tenantIdentifier"
-              autocomplete="organization"
-              placeholder="ej: demo-restaurant o 12345678"
-              class="form-control"
-              [class.border-error]="loginForm.controls.tenantIdentifier.touched && loginForm.controls.tenantIdentifier.invalid"
-            />
-          </div>
+          <input
+            id="tenant-input"
+            type="text"
+            formControlName="tenantIdentifier"
+            autocomplete="organization"
+            placeholder="ej: mi-restaurante o 12345678"
+            class="form-control py-3 px-4 text-base rounded-xl"
+            [class.border-error]="loginForm.controls.tenantIdentifier.touched && loginForm.controls.tenantIdentifier.invalid"
+          />
           @if (loginForm.controls.tenantIdentifier.touched && loginForm.controls.tenantIdentifier.invalid) {
-            <p class="text-xs text-error mt-1">
+            <p class="text-xs text-error mt-1.5">
               @if (loginForm.controls.tenantIdentifier.errors?.['required']) {
                 El identificador de empresa es requerido.
               } @else if (loginForm.controls.tenantIdentifier.errors?.['minlength']) {
@@ -132,27 +125,24 @@
         </div>
       }
 
-      <!-- Campo 2: Usuario o Correo Electrónico -->
       <div>
         <label
           for="login-input"
-          class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5"
+          class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-2"
         >
           Usuario o Correo Electrónico
         </label>
-        <div class="relative">
-          <input
-            id="login-input"
-            type="text"
-            formControlName="login"
-            autocomplete="username"
-            placeholder="ej: admin o admin@restaurant.com"
-            class="form-control"
-            [class.border-error]="loginForm.controls.login.touched && loginForm.controls.login.invalid"
-          />
-        </div>
+        <input
+          id="login-input"
+          type="text"
+          formControlName="login"
+          autocomplete="username"
+          placeholder="ej: admin o cajero1"
+          class="form-control py-3 px-4 text-base rounded-xl"
+          [class.border-error]="loginForm.controls.login.touched && loginForm.controls.login.invalid"
+        />
         @if (loginForm.controls.login.touched && loginForm.controls.login.invalid) {
-          <p class="text-xs text-error mt-1">
+          <p class="text-xs text-error mt-1.5">
             @if (loginForm.controls.login.errors?.['required']) {
               El usuario o correo electrónico es requerido.
             } @else if (loginForm.controls.login.errors?.['minlength']) {
@@ -162,11 +152,10 @@
         }
       </div>
 
-      <!-- Campo 2: Contraseña -->
       <div>
         <label
           for="password-input"
-          class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5"
+          class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-2"
         >
           Contraseña
         </label>
@@ -177,20 +166,20 @@
             formControlName="password"
             autocomplete="current-password"
             placeholder="••••••••"
-            class="form-control pr-10"
+            class="form-control py-3 px-4 pr-12 text-base rounded-xl"
             [class.border-error]="loginForm.controls.password.touched && loginForm.controls.password.invalid"
           />
           <button
             type="button"
             (click)="togglePasswordVisibility()"
-            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-bodytext hover:text-link dark:hover:text-white text-xs px-1.5 py-1 rounded"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-bodytext hover:text-link dark:hover:text-white text-xs px-2 py-1.5 rounded-lg cursor-pointer"
             [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
           >
-            {{ showPassword() ? '👁️‍🗨️' : '👁️' }}
+            {{ showPassword() ? 'Ocultar' : 'Ver' }}
           </button>
         </div>
         @if (loginForm.controls.password.touched && loginForm.controls.password.invalid) {
-          <p class="text-xs text-error mt-1">
+          <p class="text-xs text-error mt-1.5">
             @if (loginForm.controls.password.errors?.['required']) {
               La contraseña es requerida.
             } @else if (loginForm.controls.password.errors?.['minlength']) {
@@ -200,15 +189,14 @@
         }
       </div>
 
-      <!-- Botón de Envío Primario TailwindAdmin -->
       <button
         type="submit"
         data-testid="login-submit-btn"
         [disabled]="loginForm.invalid || isLoading()"
-        class="btn w-full py-3 mt-2 font-semibold shadow-sm"
+        class="btn w-full py-3.5 text-base font-semibold rounded-xl shadow-sm"
       >
         @if (isLoading()) {
-          <svg class="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+          <svg class="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" aria-hidden="true">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
@@ -219,110 +207,69 @@
       </button>
     </form>
 
-    <!-- Enlace de Autoregistro / Onboarding (TASK-335 / PB-001) -->
-    <div class="mt-5 text-center">
+    <!-- Invitación destacada a registro / onboarding -->
+    <div class="pt-5 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-bodytext dark:text-darklink">
+          ¿Eres nuevo?
+        </p>
+        <p class="text-xs text-bodytext/80 dark:text-darklink/80">
+          Crea el espacio de tu negocio en menos de un minuto.
+        </p>
+      </div>
       <a
         routerLink="/onboarding"
         data-testid="go-to-onboarding-link"
-        class="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline transition-colors"
+        class="btn-light-primary rounded-xl py-2.5 px-4 text-sm font-semibold shrink-0 border border-primary/25"
       >
-        <span>¿Nuevo restaurante? Registra tu empresa en 2 minutos →</span>
+        <span>Registra tu Empresa Gratis</span>
+        <app-icon name="alt-arrow-right" size="sm"></app-icon>
       </a>
     </div>
 
     @if (showDemoShortcuts() && !boundTenant()) {
-      <!-- Atajos de Acceso Rápido para Demostración Multitenant (solo dev) -->
-      <div data-testid="demo-shortcuts-section" class="mt-6 pt-5 border-t border-border dark:border-darkborder">
-      <p class="text-xs text-center font-semibold text-bodytext dark:text-darklink mb-3 uppercase tracking-wider">
-        Acceso Rápido a Empresas Demo:
-      </p>
+      <div data-testid="demo-shortcuts-section" class="pt-4 border-t border-border">
+        <p class="text-[11px] font-semibold text-bodytext dark:text-darklink mb-2.5 uppercase tracking-wider">
+          Acceso Rápido Dev (Entorno Local)
+        </p>
+        <div class="grid grid-cols-1 gap-2">
+          <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-canvas border border-border text-xs">
+            <span class="font-medium text-link dark:text-white">Restaurante Demo</span>
+            <div class="flex gap-1.5">
+              <button type="button" data-testid="demo-admin-btn" (click)="fillDemoAdmin()" class="px-2.5 py-1 rounded bg-primary/10 hover:bg-primary text-primary hover:text-white transition-colors font-medium cursor-pointer">
+                Admin
+              </button>
+              <button type="button" data-testid="demo-cashier-btn" (click)="fillDemoCashier()" class="px-2.5 py-1 rounded bg-success/10 hover:bg-success text-success hover:text-white transition-colors font-medium cursor-pointer">
+                Cajero
+              </button>
+            </div>
+          </div>
 
-      <div class="space-y-2.5">
-        <!-- Empresa 1: Restaurante Demo -->
-        <div class="flex items-center justify-between p-2 rounded-md bg-lightgray dark:bg-dark border border-border dark:border-darkborder text-xs">
-          <div class="flex items-center gap-1.5 font-medium text-link dark:text-white">
-            <span aria-hidden="true">🍽️</span>
-            <span>Restaurante Demo</span>
+          <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-canvas border border-border text-xs">
+            <span class="font-medium text-link dark:text-white">Burger Station</span>
+            <div class="flex gap-1.5">
+              <button type="button" data-testid="demo-burger-admin-btn" (click)="fillBurgerStationAdmin()" class="px-2.5 py-1 rounded bg-primary/10 hover:bg-primary text-primary hover:text-white transition-colors font-medium cursor-pointer">
+                Admin
+              </button>
+              <button type="button" data-testid="demo-burger-cashier-btn" (click)="fillBurgerStationCashier()" class="px-2.5 py-1 rounded bg-success/10 hover:bg-success text-success hover:text-white transition-colors font-medium cursor-pointer">
+                Cajero
+              </button>
+            </div>
           </div>
-          <div class="flex gap-1.5">
-            <button
-              type="button"
-              data-testid="demo-admin-btn"
-              (click)="fillDemoAdmin()"
-              class="px-2.5 py-1 rounded bg-primary/10 hover:bg-primary text-primary hover:text-white transition-colors font-medium"
-              title="Admin Demo"
-            >
-              👑 Admin
-            </button>
-            <button
-              type="button"
-              data-testid="demo-cashier-btn"
-              (click)="fillDemoCashier()"
-              class="px-2.5 py-1 rounded bg-success/10 hover:bg-success text-success hover:text-white transition-colors font-medium"
-              title="Cajero Demo"
-            >
-              🏷️ Cajero
-            </button>
-          </div>
-        </div>
 
-        <!-- Empresa 2: Burger Station Gourmet -->
-        <div class="flex items-center justify-between p-2 rounded-md bg-lightgray dark:bg-dark border border-border dark:border-darkborder text-xs">
-          <div class="flex items-center gap-1.5 font-medium text-link dark:text-white">
-            <span aria-hidden="true">🍔</span>
-            <span>Burger Station</span>
-          </div>
-          <div class="flex gap-1.5">
-            <button
-              type="button"
-              data-testid="demo-burger-admin-btn"
-              (click)="fillBurgerStationAdmin()"
-              class="px-2.5 py-1 rounded bg-primary/10 hover:bg-primary text-primary hover:text-white transition-colors font-medium"
-              title="Admin Burger Station"
-            >
-              👑 Admin
-            </button>
-            <button
-              type="button"
-              data-testid="demo-burger-cashier-btn"
-              (click)="fillBurgerStationCashier()"
-              class="px-2.5 py-1 rounded bg-success/10 hover:bg-success text-success hover:text-white transition-colors font-medium"
-              title="Cajero Burger Station"
-            >
-              🏷️ Cajero
-            </button>
-          </div>
-        </div>
-
-        <!-- Empresa 3: Bella Italia Pizzería -->
-        <div class="flex items-center justify-between p-2 rounded-md bg-lightgray dark:bg-dark border border-border dark:border-darkborder text-xs">
-          <div class="flex items-center gap-1.5 font-medium text-link dark:text-white">
-            <span aria-hidden="true">🍕</span>
-            <span>Bella Italia</span>
-          </div>
-          <div class="flex gap-1.5">
-            <button
-              type="button"
-              data-testid="demo-italia-admin-btn"
-              (click)="fillBellaItaliaAdmin()"
-              class="px-2.5 py-1 rounded bg-primary/10 hover:bg-primary text-primary hover:text-white transition-colors font-medium"
-              title="Admin Bella Italia"
-            >
-              👑 Admin
-            </button>
-            <button
-              type="button"
-              data-testid="demo-italia-cashier-btn"
-              (click)="fillBellaItaliaCashier()"
-              class="px-2.5 py-1 rounded bg-success/10 hover:bg-success text-success hover:text-white transition-colors font-medium"
-              title="Cajero Bella Italia"
-            >
-              🏷️ Cajero
-            </button>
+          <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-canvas border border-border text-xs">
+            <span class="font-medium text-link dark:text-white">Bella Italia</span>
+            <div class="flex gap-1.5">
+              <button type="button" data-testid="demo-italia-admin-btn" (click)="fillBellaItaliaAdmin()" class="px-2.5 py-1 rounded bg-primary/10 hover:bg-primary text-primary hover:text-white transition-colors font-medium cursor-pointer">
+                Admin
+              </button>
+              <button type="button" data-testid="demo-italia-cashier-btn" (click)="fillBellaItaliaCashier()" class="px-2.5 py-1 rounded bg-success/10 hover:bg-success text-success hover:text-white transition-colors font-medium cursor-pointer">
+                Cajero
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
     }
   </div>
-</div>
+</app-auth-shell>
