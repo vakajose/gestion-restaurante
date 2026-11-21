@@ -44,10 +44,10 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 | **PB-073** | `[POS/CATALOG] [NEGOCIO]` | Motor de Precios Condicionales por Combinación y Descuentos Granulares (Ítem / Total) | **P1** | Sprint 7 (`TASK-714`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-073) |
 | **PB-074** | `[POS/RBAC] [NEGOCIO]` | Reasignación Libre de Precios por Cajero Autorizado (RBAC/Config) y Precio Base Visible | **P1** | Sprint 7 (`TASK-715`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-074) |
 | **PB-075** | `[REPORTING/POS/FINANCE] [ARQ]` | Motor de Plantillas de Reportes en Texto, Tickets Minimalistas y Reimpresión en Finanzas | **P1** | Sprint 7 (`TASK-716`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-075) |
-| **PB-072** | `[GLOBAL/POS] [ARQ]` | Arquitectura Base Multi-Rubro (`VerticalProfile`), Desacoplamiento `Inventory ↔ Catalog` y Menú 2 Niveles | **P1** | Sprint 8 (`TASK-801`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-072) |
-| **PB-083** | `[AUTH/ONBOARDING] [UX]` | Rediseño Split-Screen Unificado de Onboarding (3 Pasos) y Login con Detección de Slug | **P1** | Sprint 8 (`TASK-807`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-083) |
-| **PB-049** | `[ONBOARDING] [UX]` | Guía Inicial Interactiva en Side Panel (`Paso 0` `/t/:slug`) + Spotlight Visual (`driver.js`) | **P1** | Sprint 8 (`TASK-804`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-049) |
-| **PB-062** | `[DOCS/UX] [ERP/BO]` | Wiki / Manual Web Integrado en la Aplicación para Usuario Final | **P1** | Sprint 8 (`TASK-805`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-062) |
+| **PB-072** | `[GLOBAL/POS] [ARQ]` | Arquitectura Base Multi-Rubro (`VerticalProfile`), Desacoplamiento `Inventory ↔ Catalog` y Menú 2 Niveles | **P1** | Sprint 8 ✅ (`TASK-801`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-072) |
+| **PB-083** | `[AUTH/ONBOARDING] [UX]` | Rediseño Split-Screen Unificado de Onboarding (3 Pasos) y Login con Detección de Slug | **P1** | Sprint 8 ✅ (`TASK-807`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-083) |
+| **PB-049** | `[ONBOARDING] [UX]` | Guía Inicial Interactiva en Side Panel (`Paso 0` `/t/:slug`) + Spotlight Visual (`driver.js`) | **P1** | Sprint 8 ✅ (`TASK-804`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-049) |
+| **PB-062** | `[DOCS/UX] [ERP/BO]` | Wiki / Manual Web Integrado en la Aplicación para Usuario Final | **P1** | Sprint 8 ✅ (`TASK-805`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-062) |
 | **PB-021** | `[INVENTORY] [NEGOCIO]` | Ciclo de Abastecimiento, Compras, Lotes y Mermas *(Parcial — articulado en `PB-070`/`PB-071`)* | **P1** | En Backlog / S7 | [Ver en P1](./01_prioridad_p1_alta.md#pb-021) |
 | **PB-004** | `[INVENTORY] [NEGOCIO]` | Transferencias de Insumos entre Sucursales (`StockTransfer`) | **P1** | En Backlog | [Ver en P1](./01_prioridad_p1_alta.md#pb-004) |
 | **PB-033** | `[INVENTORY] [ARQUITECTURA]` | Modelo de Inventario Centralizado vs Sucursal | **P1** | En Backlog | [Ver en P1](./01_prioridad_p1_alta.md#pb-033) |
@@ -57,8 +57,8 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 | **PB-069** | `[BACKOFFICE] [UI/UX]` | Corrección de Contraste en Modo Oscuro en Backoffice (Observabilidad y Nav) | **P2** | Sprint 7 (`TASK-703`) | [Ver en P2](./02_prioridad_p2_media.md#pb-069) |
 | **PB-050** | `[CATALOG/POS] [UI/UX]` | Edición Dinámica y Duplicación de Plantillas de Menú en Apertura de Turno | **P2** | Sprint 7 (`TASK-710`) | [Ver en P2](./02_prioridad_p2_media.md#pb-050) |
 | **PB-080** | `[FINANCE] [UI/UX]` | Separación de Resumen Ejecutivo (Modal) y Detalle Completo Navegable en Finanzas | **P2** | Sprint 7 (`TASK-717`) | [Ver en P2](./02_prioridad_p2_media.md#pb-080) |
-| **PB-076** | `[POS/INVENTORY] [ARQ]` | Generalización de Cancelación, Devolución y Descarte Multi-Rubro con Inventario | **P2** | Sprint 8 (`TASK-802`) | [Ver en P2](./02_prioridad_p2_media.md#pb-076) |
-| **PB-008** | `[POS] [INFRA]` | Impresión Directa Multiplataforma y Hardware Térmico (ESC/POS, WiFi, Bluetooth) | **P2** | Sprint 8 (`TASK-803`) | [Ver en P2](./02_prioridad_p2_media.md#pb-008) |
+| **PB-076** | `[POS/INVENTORY] [ARQ]` | Generalización de Cancelación, Devolución y Descarte Multi-Rubro con Inventario | **P2** | Sprint 8 ✅ (`TASK-802`) | [Ver en P2](./02_prioridad_p2_media.md#pb-076) |
+| **PB-008** | `[POS] [INFRA]` | Impresión Directa Multiplataforma y Hardware Térmico (ESC/POS, WiFi, Bluetooth) | **P2** | Sprint 8 ✅ (`TASK-803`) | [Ver en P2](./02_prioridad_p2_media.md#pb-008) |
 | **PB-006** | `[CORE] [ARQUITECTURA]` | Desacoplamiento Multi-Motor SQL | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-006) |
 | **PB-007** | `[POS] [NEGOCIO]` | Facturación Electrónica Oficial | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-007) |
 | **PB-013** | `[CORE] [ARQUITECTURA]` | Evolución a Modelo de Dominio Rico | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-013) |

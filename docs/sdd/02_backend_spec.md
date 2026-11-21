@@ -7,7 +7,7 @@ tags:
   - java25
   - spring-boot
   - spring-modulith
-last_updated: "2026-11-17"
+last_updated: "2026-11-21"
 status: "verified"
 ---
 
@@ -18,7 +18,7 @@ status: "verified"
 
 ## 1. Stack Base, Perfiles Twelve-Factor y Errores
 
-- **Runtime:** Java 25 LTS (Amazon Corretto), Spring Boot `4.1.1`, Spring Modulith `2.1.1`, Virtual Threads (`spring.threads.virtual.enabled=true`), Jackson UTC (`write-dates-as-timestamps: false`), Flyway (`V1`–`V24`), PostgreSQL 16.
+- **Runtime:** Java 25 LTS (Amazon Corretto), Spring Boot `4.1.1`, Spring Modulith `2.1.1`, Virtual Threads (`spring.threads.virtual.enabled=true`), Jackson UTC (`write-dates-as-timestamps: false`), Flyway (`V1`–`V31`), PostgreSQL 16.
 - **Perfiles reales (`backend/src/main/resources/application*.yml`):**
   - `dev` (default): PostgreSQL `restaurant_dev` (o `SPRING_DATASOURCE_URL`), ejecuta `DataInitializer` y seeders demo (`@Profile({"dev", "test"})`).
   - `testing-local`: Contenerizado sin seeds demo (`restaurant_testing`).
@@ -45,12 +45,13 @@ La verificación `ApplicationModules.of(RestaurantApplication.class).verify()` (
 ### 2.2 Módulos de Negocio `modules.*`
 | Módulo | API Pública `.api` / Eventos | Controladores REST |
 | :--- | :--- | :--- |
-| **`modules.company`** | `CompanyPublicApi`, `BranchPublicApi`, `OnboardingPublicApi`, `TenantOnboardedEvent` | `CompanyController` (`/api/v1/company`, `/entitlements`), `BranchController` (`/api/v1/branches`), `OnboardingController` (`/api/v1/auth/onboarding`, `/check-slug`, `/onboarding/check-availability` y **`POST /api/v1/backoffice/tenants`**) |
-| **`modules.configuration`** | `ConfigurationPublicApi`, `SystemParameter` (20 parámetros), `ParameterUpdatedEvent` | `ConfigurationController` (`/api/v1/parameters` con `ETag` SHA-256, `PATCH /{key}`, `DELETE /{key}`) |
-| **`modules.catalog`** | `CatalogPublicApi`, `DailyMenuPublicApi` (`BranchServiceSessionDto`, `ShiftMenuDto`, `ComboDto`, `ModifierGroupDto`) | `CatalogController` (`/api/v1/catalog/{categories,ingredients,dishes,combos,modifier-groups}`), `DailyMenuController` (`/api/v1/catalog/{menus,service-sessions,shifts}`) |
-| **`modules.inventory`** | `InventoryPublicApi` (`getAvailableStock`, `getBranchStockSummary`, `registerInitialStock`, `adjustStock`, `getKardexMovements`, `getTenantInventoryMetrics`) | `InventoryController` (`/api/v1/inventory/{stock,kardex,stock/adjust,stock/initial}`) |
-| **`modules.pos`** | `PosPublicApi` (`placeOrder`, `cancelOrder`, `getShiftSalesSummary`, `countActiveOrdersInRange`), `OrderPaidEvent`, `OrderCancelledEvent` | `OrderController` (`/api/v1/pos/orders`, `/sync`, `/{orderId}/cancel`), `PromotionController` (`/api/v1/pos/promotions`, `/active`) |
+| **`modules.company`** | `CompanyPublicApi`, `BranchPublicApi`, `OnboardingPublicApi`, `VerticalProfileDto`, `OnboardingGuideProgressDto`, `TenantOnboardedEvent` | `CompanyController` (`/api/v1/company`, `/entitlements`, `/vertical-profile`, `/onboarding-guide`), `PublicVerticalController` (`/api/v1/public/verticals`), `BranchController` (`/api/v1/branches`), `OnboardingController` (`/api/v1/auth/onboarding`, `/check-slug`, `/onboarding/check-availability`, `POST /api/v1/backoffice/tenants`) |
+| **`modules.configuration`** | `ConfigurationPublicApi`, `SystemParameter` (24 parámetros), `ParameterUpdatedEvent` | `ConfigurationController` (`/api/v1/parameters` con `ETag` SHA-256, `PATCH /{key}`, `DELETE /{key}`) |
+| **`modules.catalog`** | `CatalogPublicApi`, `DailyMenuPublicApi`, `CatalogConsumptionResolver` (`ConsumptionResolverPort`) | `CatalogController` (`/api/v1/catalog/{categories,ingredients,dishes,combos,modifier-groups}`), `DailyMenuController` (`/api/v1/catalog/{menus,service-sessions,shifts}`) |
+| **`modules.inventory`** | `InventoryPublicApi`, `core.inventory.api.ConsumptionResolverPort` | `InventoryController` (`/api/v1/inventory/{items,stock,kardex,batch-loads,stock/adjust,stock/initial}`) |
+| **`modules.pos`** | `PosPublicApi`, `OrderPaidEvent`, `OrderCancelledEvent` (`CancellationPolicy`, `CancellationStockDisposition`) | `OrderController` (`/api/v1/pos/orders`, `/sync`, `/{orderId}/cancel`), `PromotionController` (`/api/v1/pos/{promotions,pricing-rules}`) |
 | **`modules.finance`** | `FinancePublicApi` (`openShift`, `findActiveShift`, `findActiveShiftForUser`, `listActiveShifts`, `recordSale`, `recordRefund`, `validateSupervisorPin`, `createAuthorizationRequest`, `approveAuthorization`) | `FinanceController` (`/api/v1/finance/{shifts,expenses}`, `/shifts/history`, `/shifts/{id}/audit-detail`), `AuthorizationController` (`/api/v1/finance/authorizations`, `/validate-pin`, `/{id}/approve`, `/{id}/reject`) |
+| **`modules.reporting`** | `ReportingPublicApi`, `TcpPrintRequest`, `TcpPrintResultDto` | `ReportingController` (`/api/v1/reporting/{templates,assignments,print/tcp}`) |
 | **`modules.backoffice`** | Implementa `TenantEntitlementPort` + `BackofficeTelemetryListener` | `/api/v1/backoffice/**` (ver [02_backoffice_backend_api_spec.md](../backoffice/sdd/02_backoffice_backend_api_spec.md)) |
 | **`modules.analytics`** | *(Stub `package-info.java`)* | Sin endpoints activos (planificado en `PB-024`) |
 

@@ -8,25 +8,26 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-11-20"
+last_updated: "2026-11-21"
 status: "active"
 ---
 
 # 🧪 Inventario Maestro de Pruebas y Matriz de Regresión
 
-> ⬅️ **Navegación:** [Bóveda de Pruebas](./README.md) | [Detalle de Flujos y UAT](./casos_uat_y_regresion.md) | [Guía E2E Playwright](./e2e-testing-guide.md) | [Observaciones y Hallazgos](../observaciones_y_hallazgos.md)
+> ⬅️ **Navegación:** [Bóveda de Pruebas](./README.md) | [Detalle de Flujos y UAT](./casos_uat_y_regresion.md) | [Guía E2E Playwright](./e2e-testing-guide.md) | [Auditoría OWASP Sprint 8](../security/owasp_sprint8_audit.md) | [Observaciones y Hallazgos](../observaciones_y_hallazgos.md)
 
-Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`feat/sprint-7`, migraciones **`V1`–`V29`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
+Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`feat/sprint-8`, migraciones **`V1`–`V31`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
 
 ---
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
-1. **Backend 100% Verde:** `cd backend && ./mvnw clean test` (**`257` `@Test` ejecutados**, incluye `RestaurantModularityTests` y `FlywayMigrationTest` con `V1`–`V29`).
-2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false` (**`49` archivos `.spec.ts` / `475` casos de prueba**).
-3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`12` archivos `.test.*` / `26` tests**).
-4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` (**`7` archivos `.spec.ts` / `34` tests + `4` Page Objects**; ver nota de refactor pendiente para `testing-local` en [`e2e-testing-guide.md`](./e2e-testing-guide.md#5-requisitos-previos-por-entorno-y-brecha-pendiente-en-testing-local)).
-5. **Sincronización:** Toda prueba manual UAT validada o corregida se cataloga aquí y en [`casos_uat_y_regresion.md`](./casos_uat_y_regresion.md).
+1. **Backend 100% Verde:** `cd backend && ./mvnw clean test` (**`264` `@Test` ejecutados**, incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` con `V1`–`V31`, y `spotbugs:check -Psecurity` con `0` bugs).
+2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`53` archivos `.spec.ts` / `491` casos de prueba**).
+3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`13` archivos `.test.*` / `28` tests**).
+4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`8` archivos `.spec.ts` / `36` tests + `5` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)).
+5. **DevSecOps & SCA:** `./scripts/security/run-security-scan.sh --quick` + `npm audit --omit=dev --audit-level=high` (`0` secretos, non-root Dockerfiles, `0` vulnerabilidades altas/críticas).
+6. **Sincronización:** Toda prueba nueva o UAT validada queda catalogada en la matriz inferior.
 
 ---
 
@@ -316,3 +317,18 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-FUT-003** | ERP Inventario | Mermas directas, pre-elaborados y compras (`TASK-636` / `PB-021`) | 🔄 Parcial en Backend | `OrderCancellationIntegrationTests.java` |
 | **TC-FUT-004** | ERP Inventario | Transferencias de insumos entre sucursales (`PB-004`) | ⏳ Futuro | Product Backlog P1 |
 | **TC-FUT-005** | ERP Finanzas | Arqueo Ciego (*Blind Count*) — cubierto en `TC-FIN-013` / `TC-E2E-S5` | 🔄 Parcial en E2E | `frontend/e2e/sprint5-journey.spec.ts` |
+
+---
+
+## 5. Pruebas Agregadas y Certificadas en Sprint 8 (`TASK-801`–`TASK-807`)
+
+| ID Caso | Nivel | Descripción / Cobertura Verificada | Casos / Archivo Ejecutable |
+| :--- | :---: | :--- | :--- |
+| **TC-S8-001** | N3 (Arq) | Regla ArchUnit `inventoryShouldNotDependOnCatalogDirectly()` + `ConsumptionResolverPort` (`TASK-801`) | `RestaurantModularityTests.java` (`4` `@Test`) |
+| **TC-S8-002** | N3 (Integr) | Verticales públicas (`/api/v1/public/verticals`), rechazo `COMING_SOON` (`GYM`), onboarding ligero con `DailyMenu` demo (`V30`), progreso Guía Inicial (`V31`), aislamiento multi-tenant y rechazo anti-XSS en step keys | `OnboardingIntegrationTests.java` (`7` `@Test`) |
+| **TC-S8-003** | N1 / N2 | Políticas multi-rubro de cancelación y stock (`KITCHEN_PREP_CHECK`, `RESTOCK_OR_DAMAGE`, `NO_PHYSICAL_IMPACT`) en Kardex y CashControl (`TASK-802`) | `KardexServiceTest.java` (`8` `@Test`), `cash-control.component.spec.ts` |
+| **TC-S8-004** | N1 / Sec | Validación anti-SSRF en impresión TCP (`169.254.169.254`, `8.8.8.8`, puerto `22`), parámetro `reporting.tcp_printing_enabled` y catálogo de 24 parámetros (`TASK-803`) | `TcpPrinterClientServiceTest.java` (`3` `@Test`), `SystemParameterCatalogTest.java` (`8` `@Test`), `esc-pos-encoder.service.spec.ts` (`1` test) |
+| **TC-S8-005** | N2 (Comp) | Rediseño Split-Screen `AuthShell`, enrutamiento inteligente `/`, Onboarding 3 pasos + modal contraseña, Login unificado y Sidebar declarativo de 2 niveles (`TASK-807` / `TASK-801`) | `auth.guard.spec.ts`, `onboarding.component.spec.ts`, `login.component.spec.ts`, `app.component.spec.ts` |
+| **TC-S8-006** | N2 (Comp) | Spotlight `driver.js` (`GuidedSpotlightService`), Side Panel Guía Inicial con Paso 0 (`/t/:slug`) y checklist persistente (`TASK-804`) | `guided-spotlight.service.spec.ts` (`3` tests), `onboarding-tour.service.spec.ts` (`8` tests), `product-tour.component.spec.ts` (`4` tests) |
+| **TC-S8-007** | N2 / Sec | Parser AST `parseWikiMarkdown()` libre de XSS (`<script>`/`<img onerror>`), Wiki ERP `/help/wiki` por RBAC/vertical y Wiki Backoffice `/platform/wiki` (`TASK-805`) | `wiki-markdown.parser.spec.ts` (`2` tests), `wiki.component.spec.ts` (`2` tests), `WikiPage.test.tsx` (`2` tests) |
+| **TC-S8-008** | N4 (E2E) | Flujo Sprint 8 Split-Screen Onboarding $\rightarrow$ Guía Side Panel + Spotlight $\rightarrow$ Sidebar 2 niveles $\rightarrow$ `/help/wiki` (listado/validado sin `waitForTimeout`/`sleep`; ejecución live requiere servidores locales arriba) | `frontend/e2e/sprint8-multivertical.spec.ts` (`2` tests) + `frontend/e2e/pages/sprint8.page.ts` |

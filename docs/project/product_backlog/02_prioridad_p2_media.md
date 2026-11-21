@@ -62,7 +62,7 @@ status: "active"
 
 <a id="pb-008"></a>
 ### PB-008 [POS] [INFRA]: Módulo de Impresión Directa Multiplataforma y Hardware Térmico (ESC/POS, Red/WiFi, Bluetooth)
-- **Categoría:** Hardware / POS & Conectividad Multiplataforma | **Prioridad:** `P2 - Media` | **Estado:** `Planificado en Sprint 8 (TASK-803; base PB-075)`
+- **Categoría:** Hardware / POS & Conectividad Multiplataforma | **Prioridad:** `P2 - Media` | **Estado:** `Completado en Sprint 8 (TASK-803; base PB-075)`
 - **Alcance:** Compatibilidad con impresoras térmicas de rollo de distintos anchos (`58mm`, `80mm`) vía Red TCP/IP / WiFi, Bluetooth y USB/local según plataforma, con invocación directa consumiendo las plantillas de texto de [`PB-075`](./01_prioridad_p1_alta.md#pb-075).
 
 ---
@@ -132,7 +132,7 @@ status: "active"
 
 <a id="pb-076"></a>
 ### PB-076 [POS/INVENTORY] [ARQ/NEGOCIO]: Generalización del Flujo de Cancelación, Devolución y Descarte Multi-Rubro con Integración Opcional a Inventario
-- **Categoría:** POS, Devoluciones & Inventario / Multi-Rubro | **Prioridad:** `P2 - Media` | **Estado:** `Planificado en Sprint 8 (TASK-802; Origen: Punto 6)`
+- **Categoría:** POS, Devoluciones & Inventario / Multi-Rubro | **Prioridad:** `P2 - Media` | **Estado:** `Completado en Sprint 8 (TASK-802; Origen: Punto 6)`
 - **Alcance:** Abstraer la consulta de cancelación/devolución de restaurante (*¿elaborado en cocina?*) hacia estrategias por rubro (merma/descarte vs reingreso a stock) conectadas opcionalmente a `modules.inventory` (`PB-071`).
 
 ---

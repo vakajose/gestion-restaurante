@@ -100,7 +100,7 @@ status: "active"
 - **Categoría:** Experiencia de Usuario & Onboarding / Activación de Primeros Clientes
 - **Prioridad:** `P1 - Alta`
 - **Criticidad:** `ALTA`
-- **Estado:** `Planificado en Sprint 8 — Ola 3 (TASK-804)`
+- **Estado:** `Completado en Sprint 8 — Ola 3 (TASK-804)`
 - **Alcance Funcional y Técnico:**
   - **Botón renovado y visible de Tutorial / Guía Inicial** que despliega un **Side Panel persistente** (persistencia backend por tenant/usuario en `V31` + fallback offline `localStorage`) con checklist interactivo adaptado a la plantilla del rubro:
     0. **Paso 0 — Acceso Rápido:** Mostrar y copiar enlace `/t/:slug` e instrucciones para guardar acceso directo en escritorio o móvil.
@@ -134,7 +134,7 @@ status: "active"
 ### PB-062 [DOCS/UX] [ERP/BACKOFFICE]: Wiki / Manual Web Integrado en la Aplicación para Usuario Final
 - **Categoría:** Documentación In-App / Experiencia de Usuario
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 8 (TASK-805; ex TASK-639)`
+- **Estado:** `Completado en Sprint 8 — Ola 3 (TASK-805; ex TASK-639)`
 - **Alcance Funcional y Técnico:**
   - Evaluar librerías Markdown ligeras frente a implementación propia (peso en bundle y mantenimiento) y exponer manual navegable contextualizado por módulo y rol dentro de la aplicación.
 
@@ -182,7 +182,7 @@ status: "active"
 - **Categoría:** Plataforma, Inventario, Navegación UX & Especialización de Negocio
 - **Prioridad:** `P1 - Alta`
 - **Criticidad:** `ALTA`
-- **Estado:** `Planificado en Sprint 8 — Ola 1 (TASK-801; Origen: OBS-027)`
+- **Estado:** `Completado en Sprint 8 — Ola 1 (TASK-801; Origen: OBS-027)`
 - **Alcance Funcional y Técnico:**
   1. Modelo `BusinessVertical` y `VerticalProfile` en `tenants` (`V30`), con **`RESTAURANT` como única vertical productiva activa** y `RETAIL` / `GYM` catalogadas como `COMING_SOON` (`enabled = false`) sin implementar aún sus flujos operativos específicos.
   2. Cierre de inversión de dependencias `modules.inventory ↔ modules.catalog` mediante `ConsumptionResolverPort` en `core.inventory.api` (eliminando `CatalogPublicApi` y DTOs de restaurante dentro de `KardexService`).
@@ -196,7 +196,7 @@ status: "active"
 - **Categoría:** Autenticación, Alta Rápida & Experiencia de Usuario
 - **Prioridad:** `P1 - Alta`
 - **Criticidad:** `ALTA`
-- **Estado:** `Planificado en Sprint 8 — Ola 1 (TASK-807)`
+- **Estado:** `Completado en Sprint 8 — Ola 1 (TASK-807)`
 - **Alcance Funcional y Técnico:**
   1. Layout Split-Screen compartido (`AuthShellComponent`) adaptado a temas Claro/Oscuro: imagen atmosférica generada al lado izquierdo con degradado izquierda $\rightarrow$ derecha hacia superficie plana al lado derecho; marca dinámica (`Tecton`), título, invitación e indicador de pasos a la izquierda y formulario amplio a la derecha.
   2. Enrutamiento inteligente en entrada raíz: si hay slug en URL (`/t/:slug`, `?empresa=`) o `localStorage` $\rightarrow$ `/auth/login`; sin slug $\rightarrow$ `/onboarding` (con transición animada entre ambos).

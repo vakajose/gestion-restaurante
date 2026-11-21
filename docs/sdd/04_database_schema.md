@@ -8,14 +8,14 @@ tags:
   - flyway
   - erd
   - multi-tenant
-last_updated: "2026-11-17"
+last_updated: "2026-11-21"
 status: "verified"
 ---
 
 # 04. Esquema de Base de Datos y Catálogo Maestro (PostgreSQL)
 
 > [!NOTE]
-> El DDL ejecutable canónico reside en `backend/src/main/resources/db/migration/V1__*.sql` a `V29__*.sql`. Para los diagramas visuales consulta:
+> El DDL ejecutable canónico reside en `backend/src/main/resources/db/migration/V1__*.sql` a `V31__*.sql`. Para los diagramas visuales consulta:
 > - **ERD Físico ERP & Sistema:** [database_erd.md](../project/architecture/02-domain-and-data/database_erd.md)
 > - **ERD y Diccionario Backoffice (`V17`–`V22`, `V25`):** [03_backoffice_database_schema.md](../backoffice/sdd/03_backoffice_database_schema.md) y [domain_and_erd_subscriptions.md](../backoffice/architecture/domain_and_erd_subscriptions.md)
 
@@ -34,7 +34,8 @@ status: "verified"
 ### A. Tenancy, Seguridad, RBAC y Parametría (12 tablas)
 | Tabla | Migración Origen | Propósito Principal |
 | :--- | :---: | :--- |
-| `tenants` | `V1` (`V3`, `V6`) | Empresas registradas (`slug` único, `nit_or_tax_id` nullable con índice único parcial, `logo_url`, `is_active`) |
+| `tenants` | `V1` (`V3`, `V6`, `V30`) | Empresas registradas (`slug` único, `nit_or_tax_id` nullable con índice único parcial, `logo_url`, `is_active`, `business_vertical` default `'RESTAURANT'`) |
+| `user_onboarding_progress` | `V31` | Progreso persistente de la Guía Inicial (`completed_steps_json`, `dismissed`) por `(tenant_id, user_id)` |
 | `branches` | `V1` (`V6`) | Sucursales físicas, coordenadas opcionales, `currency` (`BOB`) y `timezone` IANA (`America/La_Paz`) |
 | `app_users` | `V1` (`V7`, `V12`, `V16`, `V20`) | Cuentas de usuario (`username` único por tenant, `email` nullable, `role_id`, `role_valid_until`, `must_change_password`, `pin_hash`, `phone_number`, `last_login_at`) |
 | `user_preferences` | `V1` | Preferencias por usuario (`theme`, `language`) |
@@ -114,11 +115,11 @@ status: "verified"
 | `report_templates` | `V29` | Plantillas de reportes en HTML puro con `@page` (`paper_format`: `ROLL_58MM`/`ROLL_80MM`/`LETTER`, presets de sistema o personalizadas) |
 | `report_template_assignments` | `V29` | Asignación jerárquica de plantillas por defecto por sucursal o tenant para `(module_code, report_type)` |
 
-*(Conteo total verificado contra `backend/src/main/resources/db/migration/V*.sql`: **12 + 20 + 7 + 13 + 9 + 2 = 63 tablas**).*
+*(Conteo total verificado contra `backend/src/main/resources/db/migration/V*.sql`: esquema incremental `V1`–`V31`)*
 
 ---
 
-## 3. Historial de Migraciones Flyway (`V1`–`V29`)
+## 3. Historial de Migraciones Flyway (`V1`–`V31`)
 
 | Rango | Migraciones y Alcance |
 | :--- | :--- |
@@ -129,3 +130,4 @@ status: "verified"
 | **`V17`–`V22`** | Plataforma Backoffice: `platform_admins` y tokens (`V17`), `platform_settings` (`V18`), suscripciones/pagos/telemetría/auditoría (`V19`), `app_users.last_login_at` (`V20`), categorías/ilimitados en planes (`V21`), email opcional y política de claves (`V22`) |
 | **`V23`–`V24`** | Jornadas `branch_service_sessions`, combos `MENU_COURSE`, `daily_menu_combos` y `order_item_selections` (`V23`); ampliación `daily_menus.day_of_week VARCHAR(120)` (`V24`) |
 | **`V25`–`V29`** | Branding dinámico de plataforma (`V25`), combos por categorías `combo_categories`, modificadores en combos `combo_modifier_groups` y `is_full_catalog` (`V26`), desacoplamiento inventario `inventory_items` y cargas masivas `inventory_batch_loads` (`V27`), precios condicionales `pricing_rules` y descuentos granulares en comanda (`V28`), motor de plantillas de impresión `report_templates` y asignaciones jerárquicas `report_template_assignments` (`V29`) |
+| **`V30`–`V31`** | Identidad multi-rubro `tenants.business_vertical` default `'RESTAURANT'` (`V30`), progreso persistente de Guía Inicial por usuario y empresa `user_onboarding_progress` (`V31`) |

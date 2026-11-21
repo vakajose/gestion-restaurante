@@ -2,7 +2,7 @@
 title: "Sprint 8 Planning: Arquitectura Multi-Rubro Base, Onboarding/Login UX Split-Screen, Menú 2 Niveles, ESC/POS, Guía Spotlight, Wiki y OWASP"
 category: "sprints"
 sprint: 8
-status: "active"
+status: "completed"
 tags:
   - sprints
   - planning
@@ -17,7 +17,8 @@ last_updated: "2026-11-21"
 
 # 🏁 Sprint 8 Planning — Arquitectura Multi-Rubro Base, Onboarding/Login UX, Hardware Térmico, Guía Spotlight, Wiki y Auditoría Pre-Release
 
-> **Estado del Sprint:** `EN EJECUCIÓN (Rama feat/sprint-8 desde feat/sprint-7 @ 8505f9b)`  
+> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (Ver cierre en sprint_08_backlog.md)`  
+> **Backlog Cerrado Sprint 8:** [`sprint_08_backlog.md`](./sprint_08_backlog.md)  
 > **Sprint Previo:** [`sprint_07_backlog.md`](./sprint_07_backlog.md)  
 > **Backlog Activo de Ejecución:** [`docs/tasks.md`](../../tasks.md)  
 > **Objetivo del Sprint:** Consolidar las bases agnósticas del Sprint 7 habilitando el perfil de vertical (`VerticalProfile` con **Restaurante** activo y **Retail/Gym** como `COMING_SOON`), cerrar la inversión de dependencia `inventory ↔ catalog`, renovar de cero la experiencia Split-Screen de **Onboarding y Login (`PB-083`)**, desplegar el **Menú Lateral Declarativo de 2 niveles**, generalizar cancelaciones (`PB-076`), habilitar **Impresión Térmica ESC/POS (`PB-008`)**, entregar la **Guía Inicial en Side Panel + Spotlight `driver.js` (`PB-049`)** y **Wiki In-App (`PB-062`)**, y certificar la **Auditoría OWASP Top 10 (`PB-058`)** previa al release en Staging y Producción.
