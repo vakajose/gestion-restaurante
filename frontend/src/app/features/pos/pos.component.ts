@@ -31,7 +31,6 @@ import {
   CourseType,
   CreateDailyMenuRequest,
   DailyMenuDto,
-  DailyMenuItemDto,
   ModifierDto,
   ModifierGroupDto,
   ShiftMenuDto,
@@ -150,8 +149,6 @@ export class PosComponent implements OnInit {
   readonly suggestedMenuResponse = signal<SuggestedMenuResponse | null>(null);
   readonly suggestedMenuId = computed(() => this.suggestedMenuResponse()?.suggestedMenu?.id ?? null);
   readonly selectedMenuTemplateId = signal<string>('');
-  readonly customQuotasMap = signal<Record<string, number>>({});
-  readonly selectedTemplateItems = signal<DailyMenuItemDto[]>([]);
 
   // Creación rápida inline de Menú desde Apertura de Turno (PB-050)
   readonly showQuickCreateMenu = signal<boolean>(false);
@@ -643,8 +640,6 @@ export class PosComponent implements OnInit {
     }
     this.initialCashInput.set(200);
     this.selectedMenuTemplateId.set(preselectedMenuId || '');
-    this.customQuotasMap.set({});
-    this.selectedTemplateItems.set([]);
     this.awaitingEmptyCatalogConfirm.set(false);
     this.suggestedMenuResponse.set(null);
     this.showQuickCreateMenu.set(false);
@@ -697,26 +692,6 @@ export class PosComponent implements OnInit {
 
   onMenuTemplateChange(templateId: string): void {
     this.selectedMenuTemplateId.set(templateId);
-    if (!templateId) {
-      this.selectedTemplateItems.set([]);
-      this.customQuotasMap.set({});
-      return;
-    }
-
-    const tpl = this.dailyMenuTemplates().find((t) => t.id === templateId);
-    if (tpl && tpl.items) {
-      this.selectedTemplateItems.set(tpl.items);
-      const quotas: Record<string, number> = {};
-      for (const item of tpl.items) {
-        if (!item.isUnlimited) {
-          quotas[item.dishId] = item.suggestedQuota || 20;
-        }
-      }
-      this.customQuotasMap.set(quotas);
-    } else {
-      this.selectedTemplateItems.set([]);
-      this.customQuotasMap.set({});
-    }
   }
 
   useSuggestedMenu(): void {
@@ -832,14 +807,6 @@ export class PosComponent implements OnInit {
     });
   }
 
-  updateCustomQuota(dishId: string, quota: number): void {
-    const val = isNaN(quota) ? 0 : Math.max(0, quota);
-    this.customQuotasMap.update((prev) => ({
-      ...prev,
-      [dishId]: val,
-    }));
-  }
-
   closeOpenShiftModal(): void {
     this.showOpenShiftModal.set(false);
   }
@@ -863,14 +830,13 @@ export class PosComponent implements OnInit {
 
     const existingSession = this.activeBranchSession();
     const templateId = existingSession ? null : (this.selectedMenuTemplateId() || null);
-    const customQuotas = templateId ? this.customQuotasMap() : null;
 
     this.isOpeningShift.set(true);
     this.financeService.openShift({
       branchId,
       initialCash: amount,
       menuTemplateId: templateId,
-      customQuotas: customQuotas,
+      customQuotas: null,
     }).subscribe({
       next: (shift) => {
         this.isOpeningShift.set(false);

@@ -1112,7 +1112,7 @@ describe('PosComponent', () => {
   });
 
   describe('Menú del Día y Control de Cupos Reactivo (TASK-409 / ADR-0015 / PB-043 / PB-044)', () => {
-    it('debe cargar plantillas de menú al abrir el modal de turno y enviar customQuotas al confirmar', () => {
+    it('debe cargar plantillas de menú al abrir el modal de turno sin permitir modificar cupos desde caja', () => {
       const mockTemplates = [
         {
           id: 'tpl-1',
@@ -1139,26 +1139,23 @@ describe('PosComponent', () => {
       mockCatalogService.getDailyMenus.mockReturnValue(of(mockTemplates));
 
       component.openOpenShiftModal();
+      fixture.detectChanges();
       expect(mockCatalogService.getDailyMenus).toHaveBeenCalledWith('branch-100', true);
       expect(component.dailyMenuTemplates().length).toBe(1);
 
-      // Seleccionar la plantilla
+      // Seleccionar la plantilla y verificar que no se rendericen inputs editables de cupos para cajero
       component.onMenuTemplateChange('tpl-1');
-      expect(component.selectedTemplateItems().length).toBe(1);
-      expect(component.customQuotasMap()['p-1']).toBe(20);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid^="quota-input-"]').length).toBe(0);
 
-      // Modificar cupo personalizado
-      component.updateCustomQuota('p-1', 15);
-      expect(component.customQuotasMap()['p-1']).toBe(15);
-
-      // Confirmar apertura de turno
+      // Confirmar apertura de turno sin enviar customQuotas desde POS
       component.confirmOpenShift();
       expect(mockFinanceService.openShift).toHaveBeenCalledWith(
         expect.objectContaining({
           branchId: 'branch-100',
           initialCash: 200,
           menuTemplateId: 'tpl-1',
-          customQuotas: { 'p-1': 15 },
+          customQuotas: null,
         })
       );
     });

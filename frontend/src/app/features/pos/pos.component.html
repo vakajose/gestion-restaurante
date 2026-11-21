@@ -2523,7 +2523,11 @@
 
         <div class="p-5 flex flex-col gap-4 max-h-[75vh] overflow-y-auto">
           <p class="text-xs text-bodytext dark:text-darklink leading-relaxed">
-            Ingresa el importe de fondo inicial en efectivo y selecciona el Menú o Carta Completa para operar durante el turno.
+            @if (activeBranchSession()) {
+              Ingresa el importe de fondo inicial en efectivo para iniciar tu turno dentro de la jornada activa.
+            } @else {
+              Ingresa el importe de fondo inicial en efectivo y selecciona el Menú o Carta Completa para operar durante el turno.
+            }
           </p>
 
           <div>
@@ -2555,7 +2559,7 @@
                 </div>
                 <p class="text-link dark:text-white">
                   Modalidad activa:
-                  <strong>{{ branchSess.menuMode === 'DAILY_MENU' ? ('Menú: ' + (branchSess.dailyMenuName || 'Asignado')) : 'Carta Completa' }}</strong>
+                  <strong>{{ branchSess.menuMode === 'DAILY_MENU' ? ('Menú: ' + ((branchSess.menuNames?.length ? branchSess.menuNames.join(' + ') : branchSess.dailyMenuName) || 'Asignado')) : 'Carta Completa' }}</strong>
                 </p>
                 <p class="text-[11px] text-bodytext">Tu caja compartirá automáticamente la disponibilidad de esta jornada.</p>
               </div>
@@ -2772,55 +2776,6 @@
                   </div>
                 </div>
               }
-            </div>
-          }
-
-          <!-- Ajuste de Cupos del Menú Seleccionado -->
-          @if (selectedTemplateItems().length > 0) {
-            <div class="bg-lightgray/50 dark:bg-darkborder/20 p-3 rounded-lg border border-border dark:border-darkborder space-y-2">
-              <div class="flex items-center justify-between text-xs font-bold text-primary">
-                <span>Platos y Cupos para el Turno</span>
-                <span class="text-[10px] text-bodytext font-normal">Ajusta según preparación del día</span>
-              </div>
-
-              <div class="max-h-48 overflow-y-auto divide-y divide-border/60 text-xs">
-                @for (item of selectedTemplateItems(); track item.dishId) {
-                  <div class="py-1.5 flex items-center justify-between gap-2">
-                    <div class="min-w-0 flex-1 truncate">
-                      <span class="font-semibold text-link dark:text-white truncate block">
-                        {{ item.dishName || item.dishCode }}
-                      </span>
-                      <div class="flex items-center gap-2 text-[10px] text-bodytext">
-                        @if (item.courseType) {
-                          <span>{{ item.courseType }}</span>
-                        }
-                        @if (item.overridePrice !== null && item.overridePrice !== undefined) {
-                          <span class="font-bold text-primary">Precio menú: Bs. {{ item.overridePrice | number:'1.2-2' }}</span>
-                        }
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-1 shrink-0">
-                      @if (item.isUnlimited) {
-                        <span class="px-2 py-0.5 rounded bg-lightprimary text-primary text-[11px] font-bold">
-                          ∞ Ilimitado
-                        </span>
-                      } @else {
-                        <label [for]="'quota-input-' + item.dishId" class="text-[11px] text-bodytext">Cupo:</label>
-                        <input
-                          [id]="'quota-input-' + item.dishId"
-                          type="number"
-                          min="0"
-                          [ngModel]="customQuotasMap()[item.dishId]"
-                          (ngModelChange)="updateCustomQuota(item.dishId, $event)"
-                          [attr.data-testid]="'quota-input-' + item.dishId"
-                          class="w-16 px-2 py-1 text-center font-bold text-xs rounded border border-border bg-white dark:bg-dark text-link dark:text-white focus:border-primary"
-                        />
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
             </div>
           }
 
