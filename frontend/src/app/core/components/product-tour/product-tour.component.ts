@@ -14,7 +14,7 @@ import { TenantBindingService } from '../../../features/auth/tenant-binding.serv
       @if (tourService.isSpotlightActive()) {
         <div
           data-testid="spotlight-floating-controls"
-          class="fixed bottom-4 right-4 z-[100001] flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface dark:bg-dark border border-primary/40 shadow-2xl animate-auth-enter"
+          class="fixed bottom-4 right-4 z-[100001] pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface dark:bg-dark border border-primary/40 shadow-2xl animate-auth-enter"
         >
           <span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
           <span class="text-xs font-semibold text-link dark:text-white">Guía visual activa</span>

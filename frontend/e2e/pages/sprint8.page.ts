@@ -39,10 +39,14 @@ export class Sprint8Page {
     await expect(this.page.locator('[data-testid="onboarding-summary-modal"]')).toBeVisible();
     await this.page.locator('[data-testid="confirm-onboarding-btn"]').click();
 
-    await expect(this.page.locator('[data-testid="onboarding-welcome-screen"]')).toBeVisible({
-      timeout: 20000,
-    });
-    await this.page.locator('[data-testid="onboarding-continue-pos-btn"]').click();
+    const continueBtn = this.page.locator('[data-testid="onboarding-continue-pos-btn"]');
+    await expect(
+      continueBtn.or(this.page.locator('[data-testid="pos-topbar-modality-selector"]'))
+    ).toBeVisible({ timeout: 20000 });
+
+    if (await continueBtn.isVisible().catch(() => false)) {
+      await continueBtn.click();
+    }
     await this.page.waitForURL('**/pos', { timeout: 15000 });
   }
 

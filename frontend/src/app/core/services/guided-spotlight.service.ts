@@ -52,14 +52,21 @@ export class GuidedSpotlightService {
     const instance = driver({
       allowClose: true,
       allowKeyboardControl: true,
+      overlayClickBehavior: 'close',
       animate: true,
       overlayOpacity: 0.55,
       stagePadding: 8,
       stageRadius: 10,
       showProgress: false,
       popoverClass: 'tecton-driver-popover',
-      doneBtnText: 'Entendido (Esc)',
+      doneBtnText: 'Entendido · Solo leer (Esc)',
       closeBtnLabel: 'Cerrar guía visual',
+      allowedElements: () =>
+        Array.from(
+          document.querySelectorAll(
+            '[data-testid="spotlight-floating-controls"], [data-testid="stop-spotlight-btn"]'
+          )
+        ),
       onDestroyed: () => {
         this.activeDriver = null;
         this.isActive.set(false);
@@ -75,7 +82,7 @@ export class GuidedSpotlightService {
             side: 'bottom',
             align: 'start',
             showButtons: ['next', 'close'],
-            doneBtnText: 'Entendido (Esc)',
+            doneBtnText: 'Entendido · Solo leer (Esc)',
             onNextClick: () => {
               this.stop();
             },
@@ -86,6 +93,11 @@ export class GuidedSpotlightService {
 
     this.activeDriver = instance;
     instance.drive(0);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        this.activeDriver?.refresh();
+      });
+    }
     return true;
   }
 
