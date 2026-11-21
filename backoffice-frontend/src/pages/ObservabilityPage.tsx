@@ -229,8 +229,8 @@ export function ObservabilityPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
                 active
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#3b66e0] text-white shadow-sm'
+                  : 'bg-surface text-slate-700 border border-border hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -248,8 +248,8 @@ export function ObservabilityPage() {
         <div className="space-y-4">
           <div className="card p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase text-slate-400">Estado Global del Backend</p>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Estado Global del Backend</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Verificado: {formatInstantDateTime(health.checkedAt)}
               </p>
             </div>
@@ -264,11 +264,11 @@ export function ObservabilityPage() {
                   <StatusBadge value={node.status} />
                 </div>
                 {Object.keys(node.details).length > 0 && (
-                  <dl className="text-xs space-y-1 bg-slate-50 rounded-lg p-2.5 overflow-x-auto">
+                  <dl className="text-xs space-y-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 rounded-lg p-2.5 overflow-x-auto">
                     {Object.entries(node.details).map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-3">
-                        <dt className="text-slate-500 font-medium">{k}</dt>
-                        <dd className="font-mono text-slate-700 truncate">{String(v)}</dd>
+                        <dt className="text-slate-600 dark:text-slate-300 font-medium">{k}</dt>
+                        <dd className="font-mono text-slate-800 dark:text-slate-100 truncate">{String(v)}</dd>
                       </div>
                     ))}
                   </dl>
@@ -295,16 +295,19 @@ export function ObservabilityPage() {
                     {metric.description && <p className="text-xs text-slate-500">{metric.description}</p>}
                   </div>
                   {metric.baseUnit && (
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-mono text-slate-600">
+                    <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-mono text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       {metric.baseUnit}
                     </span>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-3 pt-1">
                   {metric.measurements.map((m) => (
-                    <div key={m.statistic} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs">
-                      <span className="text-slate-400 mr-1.5">{m.statistic}:</span>
-                      <span className="font-mono font-bold text-slate-800">
+                    <div
+                      key={m.statistic}
+                      className="rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800/90"
+                    >
+                      <span className="text-slate-500 dark:text-slate-300 mr-1.5">{m.statistic}:</span>
+                      <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
                         {Number.isFinite(m.value) ? m.value.toLocaleString('es-BO', { maximumFractionDigits: 3 }) : String(m.value)}
                       </span>
                     </div>
@@ -322,7 +325,7 @@ export function ObservabilityPage() {
           {hasVerboseLoggers && (
             <div
               role="alert"
-              className="flex items-start gap-3 rounded-xl border border-amber-300 bg-warning-light px-4 py-3 text-sm text-warning"
+              className="flex items-start gap-3 rounded-xl border border-amber-300 bg-warning-light px-4 py-3 text-sm text-warning dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
             >
               <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
               <div>
@@ -386,10 +389,10 @@ export function ObservabilityPage() {
 
           {loggersData && (
             <div className="card overflow-hidden">
-              <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex items-center justify-between text-xs text-slate-500">
+              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-b border-border flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                 <span>
-                  Mostrando <strong className="text-slate-800">{filteredLoggers.length}</strong> de{' '}
-                  <strong className="text-slate-800">{loggersData.loggers.length}</strong> loggers
+                  Mostrando <strong className="text-slate-800 dark:text-slate-100">{filteredLoggers.length}</strong> de{' '}
+                  <strong className="text-slate-800 dark:text-slate-100">{loggersData.loggers.length}</strong> loggers
                 </span>
               </div>
               {filteredLoggers.length === 0 ? (
@@ -397,25 +400,27 @@ export function ObservabilityPage() {
               ) : (
                 <div className="overflow-x-auto max-h-[520px]">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 border-b border-border text-xs uppercase text-slate-500 sticky top-0">
+                    <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-border text-xs uppercase text-slate-600 dark:text-slate-300 sticky top-0">
                       <tr>
                         <th className="py-3 px-4">Logger / Paquete</th>
                         <th className="py-3 px-4">Nivel Efectivo</th>
                         <th className="py-3 px-4 text-right">Cambiar en Caliente</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {filteredLoggers.map((l) => (
-                        <tr key={l.name} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-4 font-mono text-xs text-slate-800">{l.name}</td>
+                        <tr key={l.name} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60">
+                          <td className="py-2.5 px-4 font-mono text-xs text-slate-800 dark:text-slate-100">{l.name}</td>
                           <td className="py-2.5 px-4">
                             <span
-                              className={`inline-flex rounded px-2 py-0.5 text-xs font-bold ${
+                              className={`inline-flex rounded border px-2 py-0.5 text-xs font-bold ${
                                 l.effectiveLevel === 'DEBUG' || l.effectiveLevel === 'TRACE'
-                                  ? 'bg-warning-light text-warning'
+                                  ? 'border-amber-200 bg-warning-light text-warning dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                                   : l.effectiveLevel === 'ERROR'
-                                    ? 'bg-danger-light text-danger'
-                                    : 'bg-slate-100 text-slate-700'
+                                    ? 'border-rose-200 bg-danger-light text-danger dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                    : l.effectiveLevel === 'WARN'
+                                      ? 'border-sky-200 bg-info-light text-info dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                                      : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                               }`}
                             >
                               {l.effectiveLevel ?? 'INHERITED'}
@@ -426,7 +431,7 @@ export function ObservabilityPage() {
                               <select
                                 aria-label={`Nivel para ${l.name}`}
                                 disabled={updatingLogger === l.name}
-                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono"
+                                className="rounded-lg border border-slate-300 bg-white text-slate-800 px-2.5 py-1 text-xs font-mono focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                 value={l.configuredLevel ?? l.effectiveLevel ?? 'INFO'}
                                 onChange={(e) => handleChangeLoggerLevel(l.name, e.target.value)}
                               >
@@ -437,7 +442,7 @@ export function ObservabilityPage() {
                                 ))}
                               </select>
                             ) : (
-                              <span className="text-xs text-slate-400">Solo SUPERADMIN</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">Solo SUPERADMIN</span>
                             )}
                           </td>
                         </tr>
@@ -462,17 +467,17 @@ export function ObservabilityPage() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-border uppercase text-slate-500">
+              <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-border uppercase text-slate-600 dark:text-slate-300">
                 <tr>
                   <th className="py-2.5 px-3">Propiedad</th>
                   <th className="py-2.5 px-3">Valor Efectivo (Secretos Enmascarados)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {Object.entries(envData.properties).map(([k, v]) => (
                   <tr key={k}>
-                    <td className="py-2 px-3 font-mono font-semibold text-slate-700">{k}</td>
-                    <td className="py-2 px-3 font-mono text-slate-600">{v}</td>
+                    <td className="py-2 px-3 font-mono font-semibold text-slate-700 dark:text-slate-200">{k}</td>
+                    <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-300">{v}</td>
                   </tr>
                 ))}
               </tbody>
@@ -566,7 +571,7 @@ export function ObservabilityPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-border uppercase text-slate-500">
+                  <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-border uppercase text-slate-600 dark:text-slate-300">
                     <tr>
                       <th className="py-3 px-4">Fecha</th>
                       <th className="py-3 px-4">Actor</th>
@@ -576,19 +581,19 @@ export function ObservabilityPage() {
                       <th className="py-3 px-4">Detalle</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {auditLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-4 whitespace-nowrap text-slate-500">
+                      <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60">
+                        <td className="py-2.5 px-4 whitespace-nowrap text-slate-600 dark:text-slate-300">
                           {formatInstantDateTime(log.createdAt)}
                         </td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-800">{log.actorUsername}</td>
-                        <td className="py-2.5 px-4 font-mono text-primary font-semibold">{log.action}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-600">
+                        <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-100">{log.actorUsername}</td>
+                        <td className="py-2.5 px-4 font-mono text-primary dark:text-indigo-300 font-semibold">{log.action}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
                           {log.targetType}: {log.targetId ?? '—'}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-slate-500">{log.ipAddress ?? '—'}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-600">
+                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">{log.ipAddress ?? '—'}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
                           <div className="flex items-center justify-between gap-2 max-w-xs">
                             <span className="truncate">{log.detailsJson ?? '—'}</span>
                             <button
@@ -611,7 +616,7 @@ export function ObservabilityPage() {
               </div>
             )}
 
-            <div className="px-4 py-3 bg-slate-50 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
               <span>
                 Página <strong>{auditTotalPages === 0 ? 0 : auditPage + 1}</strong> de{' '}
                 <strong>{auditTotalPages}</strong> · <strong>{auditTotal}</strong> registros totales
@@ -666,26 +671,26 @@ export function ObservabilityPage() {
         {selectedAuditLog && (
           <>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 rounded-lg p-3 border border-border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-slate-800/80 rounded-lg p-3 border border-border">
               <div>
-                <span className="text-slate-400">Objetivo:</span>{' '}
-                <span className="font-mono font-semibold text-slate-800">
+                <span className="text-slate-500 dark:text-slate-400">Objetivo:</span>{' '}
+                <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
                   {selectedAuditLog.targetType}: {selectedAuditLog.targetId ?? '—'}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400">IP Origen:</span>{' '}
-                <span className="font-mono text-slate-700">{selectedAuditLog.ipAddress ?? '—'}</span>
+                <span className="text-slate-500 dark:text-slate-400">IP Origen:</span>{' '}
+                <span className="font-mono text-slate-700 dark:text-slate-200">{selectedAuditLog.ipAddress ?? '—'}</span>
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto rounded-xl bg-slate-900 text-slate-100 p-4 text-xs font-mono leading-relaxed">
+            <div className="flex-1 overflow-auto rounded-xl bg-slate-900 text-slate-100 p-4 text-xs font-mono leading-relaxed border border-slate-800">
               <pre data-testid="audit-json-pre" className="whitespace-pre-wrap break-words">
                 {formattedSelectedJson}
               </pre>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => void handleCopyAuditJson()}
@@ -693,7 +698,7 @@ export function ObservabilityPage() {
               >
                 {copiedJson ? (
                   <>
-                    <Check className="h-4 w-4 text-success" />
+                    <Check className="h-4 w-4 text-success dark:text-emerald-400" />
                     Copiado
                   </>
                 ) : (

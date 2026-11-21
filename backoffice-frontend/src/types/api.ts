@@ -270,6 +270,7 @@ export interface OnboardingRequest {
     timezone?: string;
     currency?: string;
   };
+  businessVertical?: string;
   businessTemplate: 'TRADITIONAL' | 'FAST_FOOD' | 'CAFE' | 'BAR' | 'EMPTY';
   includeDemoCatalog: boolean;
   adminUser: {
@@ -385,6 +386,10 @@ export interface PlatformSettingDto {
   description: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
+}
+
+export interface PlatformBrandingDto {
+  brandName: string;
 }
 
 export interface StorageConnectionTestResult {

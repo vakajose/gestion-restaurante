@@ -12,35 +12,62 @@ import {
   PendingOrderEntity,
   SyncOrdersResponse,
 } from '../models/pos.models';
-import { DishPriceDto } from '../models/catalog.models';
-import { RestaurantPosDb } from '../db/app.database';
+import { DishPriceDto, ComboDto, ShiftMenuDto } from '../models/catalog.models';
+import {
+  RestaurantPosDb,
+  type CachedCombo,
+  type CachedShiftMenu,
+} from '../db/app.database';
+
+function createScopedPosTableMock<T extends { id: string }>(initial: T[] = []) {
+  const data: T[] = [...initial];
+  return {
+    data,
+    async bulkPut(items: T[]) {
+      for (const item of items) {
+        const idx = data.findIndex((existing) => existing.id === item.id);
+        if (idx >= 0) {
+          data[idx] = { ...item };
+        } else {
+          data.push({ ...item });
+        }
+      }
+    },
+    async bulkDelete(ids: string[]) {
+      for (let i = data.length - 1; i >= 0; i--) {
+        if (ids.includes(data[i].id)) {
+          data.splice(i, 1);
+        }
+      }
+    },
+    where(field: string) {
+      return {
+        equals(val: unknown) {
+          return {
+            async toArray() {
+              return data.filter(
+                (row) => (row as unknown as Record<string, unknown>)[field] === val
+              );
+            },
+          };
+        },
+      };
+    },
+    async toArray() {
+      return [...data];
+    },
+    async clear() {
+      data.length = 0;
+    },
+  };
+}
 
 function createMockPosDb(): RestaurantPosDb {
   const mock = {
-    cachedCategories: {
-      data: [] as CachedCategory[],
-      async bulkPut(items: CachedCategory[]) {
-        this.data = [...items];
-      },
-      async toArray() {
-        return [...this.data];
-      },
-      async clear() {
-        this.data = [];
-      },
-    },
-    cachedProducts: {
-      data: [] as CachedProduct[],
-      async bulkPut(items: CachedProduct[]) {
-        this.data = [...items];
-      },
-      async toArray() {
-        return [...this.data];
-      },
-      async clear() {
-        this.data = [];
-      },
-    },
+    cachedCategories: createScopedPosTableMock<CachedCategory & { tenantId?: string; branchId?: string }>(),
+    cachedProducts: createScopedPosTableMock<CachedProduct & { tenantId?: string; branchId?: string }>(),
+    cachedCombos: createScopedPosTableMock<CachedCombo>(),
+    cachedShiftMenus: createScopedPosTableMock<CachedShiftMenu>(),
     pendingOrders: {
       data: [] as PendingOrderEntity[],
       nextId: 1,
@@ -91,7 +118,13 @@ function createMockPosDb(): RestaurantPosDb {
 describe('PosService', () => {
   let service: PosService;
   let httpTesting: HttpTestingController;
-  let catalogServiceSpy: { getCategories: ReturnType<typeof vi.fn>; getDishes: ReturnType<typeof vi.fn> };
+  let catalogServiceSpy: {
+    getCategories: ReturnType<typeof vi.fn>;
+    getDishes: ReturnType<typeof vi.fn>;
+    getCombos: ReturnType<typeof vi.fn>;
+    getShiftMenu: ReturnType<typeof vi.fn>;
+    getCurrentServiceSession: ReturnType<typeof vi.fn>;
+  };
   let authServiceSpy: { currentUser: ReturnType<typeof vi.fn> };
 
 
@@ -129,6 +162,9 @@ describe('PosService', () => {
         ])
       ),
       getDishes: vi.fn().mockReturnValue(of(mockDishes)),
+      getCombos: vi.fn().mockReturnValue(of([])),
+      getShiftMenu: vi.fn().mockReturnValue(of(null)),
+      getCurrentServiceSession: vi.fn().mockReturnValue(of(null)),
     };
 
     authServiceSpy = {
@@ -312,7 +348,13 @@ describe('PosService', () => {
 
     it('debe recurrir a Dexie local si la petición HTTP falla', async () => {
       await service.db.cachedCategories.bulkPut([
-        { id: 'cat-offline', name: 'Comida Rápida', sortOrder: 1 },
+        {
+          id: 'cat-offline',
+          name: 'Comida Rápida',
+          sortOrder: 1,
+          tenantId: 'tenant-uuid-1',
+          branchId: 'branch-uuid-100',
+        },
       ]);
       await service.db.cachedProducts.bulkPut([
         {
@@ -322,6 +364,8 @@ describe('PosService', () => {
           name: 'Plato Offline',
           salePrice: 25.0,
           isAvailable: true,
+          tenantId: 'tenant-uuid-1',
+          branchId: 'branch-uuid-100',
         },
       ]);
 
@@ -703,6 +747,245 @@ describe('PosService', () => {
       const result = await promise;
       expect(result).toEqual(mockPromos);
       expect(service.activePromotions()).toEqual(mockPromos);
+    });
+  });
+
+  describe('Caché Offline Dexie v3 para Combos y Menú del Turno (TASK-711)', () => {
+    it('debe sincronizar combos con bloques CATEGORY y modifierGroups en Dexie v3 y recuperar offline aislados por tenant/branch', async () => {
+      const sampleCombo: ComboDto = {
+        id: 'combo-offline-1',
+        tenantId: 'tenant-uuid-1',
+        branchId: null,
+        categoryId: 'cat-1',
+        code: 'CMB-OFF-1',
+        name: 'Combo Familiar',
+        basePrice: 80,
+        isActive: true,
+        items: [
+          {
+            id: 'slot-cat-1',
+            name: 'Bebidas',
+            selectionMode: 'CHOICE',
+            selectionSource: 'CATEGORY',
+            categoryId: 'cat-2',
+            minSelections: 1,
+            maxSelections: 2,
+            isRequired: true,
+            quantity: 1,
+            sortOrder: 1,
+            options: [],
+          },
+        ],
+        modifierGroups: [
+          {
+            id: 'mg-1',
+            name: 'Extras',
+            minSelectable: 0,
+            maxSelectable: 1,
+            isRequired: false,
+            modifiers: [{ id: 'm-1', name: 'Tocino', additionalPrice: 6, sortOrder: 1 }],
+          },
+        ],
+      };
+
+      // Pre-poblar registro de otro tenant para verificar no contaminación
+      await service.localCatalogRepo.saveCombos(
+        [{ ...sampleCombo, id: 'combo-other-tenant', name: 'Ajeno' }],
+        'tenant-otro',
+        'branch-uuid-100'
+      );
+
+      catalogServiceSpy.getCombos.mockReturnValue(of([sampleCombo]));
+      service.isOnline.set(true);
+      await service.loadCombos('branch-uuid-100');
+
+      // Cambiar a offline y recargar
+      service.combos.set([]);
+      service.isOnline.set(false);
+      const offlineCombos = await service.loadCombos('branch-uuid-100');
+
+      expect(offlineCombos.length).toBe(1);
+      expect(offlineCombos[0].id).toBe('combo-offline-1');
+      expect(offlineCombos[0].items[0].selectionSource).toBe('CATEGORY');
+      expect(offlineCombos[0].items[0].categoryId).toBe('cat-2');
+      expect(offlineCombos[0].items[0].minSelections).toBe(1);
+      expect(offlineCombos[0].items[0].maxSelections).toBe(2);
+      expect(offlineCombos[0].modifierGroups?.[0].modifiers[0].name).toBe('Tocino');
+
+      // Verificar que combos de otra sucursal/tenant sigan aislados
+      const emptyForOtherBranch = await service.localCatalogRepo.getCombos('tenant-uuid-1', 'branch-otro');
+      expect(emptyForOtherBranch).toEqual([]);
+    });
+
+    it('debe cachear ShiftMenu en Dexie v3 (overridePrice, cupos, combos habilitados), recuperarlo offline y descontar cupo al cobrar', async () => {
+      const mockMenu: ShiftMenuDto = {
+        id: 'sm-1',
+        cashShiftId: 'shift-1',
+        menuId: 'dm-1',
+        menuName: 'Menú Especial Turno',
+        items: [
+          {
+            id: 'smi-1',
+            dishId: 'dish-1',
+            dishName: 'Hamburguesa Doble',
+            dishCode: 'HAMB-01',
+            courseType: 'MAIN',
+            initialQuota: 5,
+            currentQuota: 3,
+            soldCount: 2,
+            effectivePrice: 29.0,
+            isSoldOut: false,
+            version: 1,
+            allowIndividualSale: true,
+            isUnlimited: false,
+            overridePrice: 29.0,
+          } as ShiftMenuDto['items'][number] & { overridePrice?: number },
+        ],
+        combos: [
+          {
+            id: 'combo-shift-1',
+            categoryId: 'cat-1',
+            code: 'CSH-1',
+            name: 'Combo Turno',
+            basePrice: 50,
+            isActive: true,
+            items: [],
+          },
+        ],
+      };
+
+      catalogServiceSpy.getShiftMenu.mockReturnValue(of(mockMenu));
+      service.isOnline.set(true);
+      await service.loadShiftMenu('shift-1', 'branch-uuid-100');
+
+      // Fallo de red / modo offline recupera menú cacheado del turno
+      service.activeShiftMenu.set(null);
+      service.isOnline.set(false);
+      const offlineMenu = await service.loadShiftMenu('shift-1', 'branch-uuid-100');
+
+      expect(offlineMenu?.menuName).toBe('Menú Especial Turno');
+      expect((offlineMenu?.items[0] as { overridePrice?: number }).overridePrice).toBe(29.0);
+      expect(offlineMenu?.items[0].currentQuota).toBe(3);
+      expect(offlineMenu?.combos?.length).toBe(1);
+
+      // Cobrar 3 unidades offline agota el cupo en caché Dexie y en signal activeShiftMenu
+      service.addToCart(mockDishes[0], 3);
+      await service.checkout('CASH', 'Offline test', 'branch-uuid-100', 'shift-1');
+
+      const cachedAfterCheckout = await service.localCatalogRepo.getShiftMenu(
+        'tenant-uuid-1',
+        'branch-uuid-100',
+        'shift-1'
+      );
+      expect(cachedAfterCheckout?.items[0].currentQuota).toBe(0);
+      expect(cachedAfterCheckout?.items[0].isSoldOut).toBe(true);
+      expect(service.activeShiftMenu()?.items[0].currentQuota).toBe(0);
+    });
+  });
+
+  describe('TASK-714 & TASK-715: Motor de Precios Condicionales y Descuentos Granulares en POS Service', () => {
+    it('debe clasificar regla autoApply=true en autoAppliedRules y descontar de totalAmount', () => {
+      service.clearCart();
+      service.pricingRules.set([
+        {
+          id: 'rule-subtotal-auto',
+          name: '10% por consumo mayor a Bs 50',
+          ruleType: 'ORDER_SUBTOTAL_THRESHOLD',
+          conditionsJson: JSON.stringify({ minSubtotal: 50 }),
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+          targetScope: 'ORDER',
+          autoApply: true,
+          isActive: true,
+        },
+      ]);
+
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70 Bs (cumple >= 50)
+
+      expect(service.autoAppliedRules().length).toBe(1);
+      expect(service.autoAppliedRules()[0].ruleName).toBe('10% por consumo mayor a Bs 50');
+      expect(service.orderDiscountAmount()).toBe(7); // 10% de 70
+      expect(service.totalAmount()).toBe(63); // 70 - 7
+    });
+
+    it('debe clasificar regla autoApply=false en pendingRulesToConfirm y aplicarla tras confirmación', () => {
+      service.clearCart();
+      const ruleManual = {
+        id: 'rule-subtotal-manual',
+        name: 'Descuento 5 Bs en pedidos de más de 30 Bs',
+        ruleType: 'ORDER_SUBTOTAL_THRESHOLD',
+        conditionsJson: JSON.stringify({ minSubtotal: 30 }),
+        discountType: 'FIXED',
+        discountValue: 5,
+        targetScope: 'ORDER',
+        autoApply: false,
+        isActive: true,
+      };
+      service.pricingRules.set([ruleManual]);
+
+      service.addToCart(mockDishes[0], 1); // 1 x 35 = 35 Bs (cumple >= 30)
+
+      expect(service.pendingRulesToConfirm().length).toBe(1);
+      expect(service.pendingRulesToConfirm()[0].ruleId).toBe('rule-subtotal-manual');
+      expect(service.orderDiscountAmount()).toBe(0); // Todavía no se aplica
+
+      // El cajero confirma
+      service.applyConditionalRule(service.pendingRulesToConfirm()[0]);
+
+      expect(service.pendingRulesToConfirm().length).toBe(0);
+      expect(service.orderDiscountAmount()).toBe(5);
+      expect(service.totalAmount()).toBe(30); // 35 - 5
+
+      // Si omite
+      service.dismissConditionalRule('rule-subtotal-manual');
+      expect(service.pendingRulesToConfirm().length).toBe(0);
+      expect(service.orderDiscountAmount()).toBe(0);
+    });
+
+    it('debe aplicar descuento granular por ítem (PERCENTAGE y FIXED)', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70
+
+      // Descuento porcentual 10% en el ítem 0
+      service.setItemDiscount(0, 'PERCENTAGE', 10);
+      expect(service.itemDiscountsTotal()).toBe(7);
+      expect(service.subtotalAfterItemDiscounts()).toBe(63);
+
+      // Descuento fijo 15 Bs en el ítem 0
+      service.setItemDiscount(0, 'FIXED', 15);
+      expect(service.itemDiscountsTotal()).toBe(15);
+      expect(service.subtotalAfterItemDiscounts()).toBe(55);
+    });
+
+    it('debe permitir sobreescritura libre de precio unitario y detectarlo con hasAnyPriceOverridden', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 1); // Precio original 35
+      expect(service.hasAnyPriceOverridden()).toBe(false);
+
+      service.overrideItemPrice(0, 28);
+      expect(service.cartItems()[0].unitPrice).toBe(28);
+      expect(service.cartItems()[0].priceOverridden).toBe(true);
+      expect(service.hasAnyPriceOverridden()).toBe(true);
+      expect(service.totalAmount()).toBe(28);
+
+      // Restaurar precio original
+      service.overrideItemPrice(0, null);
+      expect(service.cartItems()[0].unitPrice).toBe(35);
+      expect(service.cartItems()[0].priceOverridden).toBe(false);
+      expect(service.hasAnyPriceOverridden()).toBe(false);
+    });
+
+    it('debe aplicar descuento a la orden y cuadrar el total al centavo', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 70 Bs
+
+      service.setOrderDiscount('PERCENTAGE', 10); // 10% de 70 = 7
+      expect(service.orderDiscountAmount()).toBe(7);
+      expect(service.totalAmount()).toBe(63);
+
+      service.setOrderDiscount('FIXED', 20); // 20 Bs
+      expect(service.orderDiscountAmount()).toBe(20);
+      expect(service.totalAmount()).toBe(50);
     });
   });
 });

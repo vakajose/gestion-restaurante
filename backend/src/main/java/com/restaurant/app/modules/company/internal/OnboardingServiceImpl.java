@@ -13,6 +13,7 @@ import com.restaurant.app.core.security.api.CreateUserRequest;
 import com.restaurant.app.core.security.api.SessionPublicApi;
 import com.restaurant.app.core.security.api.UserPublicApi;
 import com.restaurant.app.core.security.api.UserSummaryDto;
+import com.restaurant.app.modules.company.api.BusinessVertical;
 import com.restaurant.app.modules.company.api.OnboardingPublicApi;
 import com.restaurant.app.modules.company.api.TenantOnboardedEvent;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
@@ -124,33 +125,43 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             throw new ResourceConflictException("El NIT o identificación fiscal '" + nit + "' ya se encuentra registrado.");
         }
 
+        BusinessVertical vertical = BusinessVertical.fromCode(request.businessVertical());
+        if (!vertical.isEnabled()) {
+            throw new ValidationException("El rubro '" + vertical.getDisplayName() + "' estará disponible próximamente.");
+        }
+
         String logoUrl = (request.company().logoUrl() != null && !request.company().logoUrl().isBlank())
             ? request.company().logoUrl().trim()
             : null;
 
         // 1. Persistir Tenant
         Tenant tenant = new Tenant(legalName, nit, slug, logoUrl);
+        tenant.setBusinessVertical(vertical.name());
         tenant = tenantRepository.save(tenant);
 
-        // 2. Persistir Branch Matriz
-        String timezone = validateTimezone(request.branch().timezone());
-        String currency = (request.branch().currency() != null && !request.branch().currency().isBlank())
-            ? request.branch().currency().trim().toUpperCase()
+        // 2. Persistir Branch Matriz (con inferencia automática para onboarding ligero)
+        OnboardingBranchDto branchReq = request.branch();
+        String branchName = (branchReq != null && branchReq.name() != null && !branchReq.name().isBlank())
+            ? branchReq.name().trim()
+            : "Casa Matriz";
+        String timezone = validateTimezone(branchReq != null ? branchReq.timezone() : null);
+        String currency = (branchReq != null && branchReq.currency() != null && !branchReq.currency().isBlank())
+            ? branchReq.currency().trim().toUpperCase()
             : DEFAULT_CURRENCY;
 
-        Branch branch = new Branch(tenant.getId(), request.branch().name().trim(), timezone);
-        branch.setAddress(request.branch().address() != null && !request.branch().address().isBlank()
-            ? request.branch().address().trim()
+        Branch branch = new Branch(tenant.getId(), branchName, timezone);
+        branch.setAddress(branchReq != null && branchReq.address() != null && !branchReq.address().isBlank()
+            ? branchReq.address().trim()
             : null);
-        branch.setPhone(request.branch().phone() != null && !request.branch().phone().isBlank()
-            ? request.branch().phone().trim()
+        branch.setPhone(branchReq != null && branchReq.phone() != null && !branchReq.phone().isBlank()
+            ? branchReq.phone().trim()
             : null);
         branch.setCurrency(currency);
-        if (request.branch().latitude() != null) {
-            branch.setLatitude(BigDecimal.valueOf(request.branch().latitude()));
+        if (branchReq != null && branchReq.latitude() != null) {
+            branch.setLatitude(BigDecimal.valueOf(branchReq.latitude()));
         }
-        if (request.branch().longitude() != null) {
-            branch.setLongitude(BigDecimal.valueOf(request.branch().longitude()));
+        if (branchReq != null && branchReq.longitude() != null) {
+            branch.setLongitude(BigDecimal.valueOf(branchReq.longitude()));
         }
         branch = branchRepository.save(branch);
 
@@ -184,10 +195,11 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
 
         applyOperationalPresets(tenant.getId(), adminUser.id(), template, currency, timezone);
 
-        // 6. Semillar Catálogo Demo si fue solicitado y no es plantilla vacía
-        if (request.shouldIncludeDemoCatalog() && !"EMPTY".equals(template)) {
-            eventPublisher.publishEvent(new TenantOnboardedEvent(tenant.getId(), branch.getId(), template));
-        }
+        // 6. Semillar Catálogo Demo si fue solicitado y no es plantilla vacía (siempre garantiza categoría General)
+        String effectiveCatalogTemplate = (request.shouldIncludeDemoCatalog() && !"EMPTY".equals(template))
+            ? template
+            : "EMPTY";
+        eventPublisher.publishEvent(new TenantOnboardedEvent(tenant.getId(), branch.getId(), effectiveCatalogTemplate));
 
         // 7. Emitir sesión JWT "Ready to Sell"
         Set<String> permissions = new LinkedHashSet<>(SystemPermissions.ALL_PERMISSIONS);
@@ -405,9 +417,6 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         }
         if (request.company() == null || request.company().legalName() == null || request.company().legalName().isBlank()) {
             throw new ValidationException("El nombre comercial o razón social de la empresa es obligatorio");
-        }
-        if (request.branch() == null || request.branch().name() == null || request.branch().name().isBlank()) {
-            throw new ValidationException("El nombre de la sucursal principal es obligatorio");
         }
         if (request.adminUser() == null || request.adminUser().username() == null || request.adminUser().username().isBlank()) {
             throw new ValidationException("El nombre de usuario del administrador es obligatorio");

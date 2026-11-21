@@ -17,29 +17,38 @@ public record DishPriceDto(
     boolean isAvailable,
     List<ModifierGroupDto> modifierGroups,
     String imageUrl,
-    UUID branchId
+    UUID branchId,
+    InventoryStrategy inventoryStrategy
 ) {
     public DishPriceDto(UUID dishId, String code, String name, String description,
                         UUID categoryId, String categoryName, BigDecimal basePrice,
                         BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable,
+                        List<ModifierGroupDto> modifierGroups, String imageUrl, UUID branchId) {
+        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, modifierGroups, imageUrl, branchId, InventoryStrategy.RECIPE_BOM_STRICT);
+    }
+
+    public DishPriceDto(UUID dishId, String code, String name, String description,
+                        UUID categoryId, String categoryName, BigDecimal basePrice,
+                        BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable,
                         List<ModifierGroupDto> modifierGroups, String imageUrl) {
-        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, modifierGroups, imageUrl, null);
+        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, modifierGroups, imageUrl, null, InventoryStrategy.RECIPE_BOM_STRICT);
     }
 
     public DishPriceDto(UUID dishId, String code, String name, String description,
                         UUID categoryId, String categoryName, BigDecimal basePrice,
                         BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable,
                         List<ModifierGroupDto> modifierGroups) {
-        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, modifierGroups, null, null);
+        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, modifierGroups, null, null, InventoryStrategy.RECIPE_BOM_STRICT);
     }
 
     public DishPriceDto(UUID dishId, String code, String name, String description,
                         UUID categoryId, String categoryName, BigDecimal basePrice,
                         BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable) {
-        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, List.of(), null, null);
+        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, List.of(), null, null, InventoryStrategy.RECIPE_BOM_STRICT);
     }
 
     public DishPriceDto {
         modifierGroups = modifierGroups != null ? List.copyOf(modifierGroups) : List.of();
+        inventoryStrategy = inventoryStrategy != null ? inventoryStrategy : InventoryStrategy.RECIPE_BOM_STRICT;
     }
 }

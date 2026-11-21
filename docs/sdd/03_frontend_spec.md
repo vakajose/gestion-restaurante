@@ -8,7 +8,7 @@ tags:
   - zoneless
   - dexie
   - signals
-last_updated: "2026-11-17"
+last_updated: "2026-11-21"
 status: "verified"
 ---
 
@@ -22,18 +22,21 @@ status: "verified"
 - **Framework y Detección de Cambios:** Angular 22 Standalone sin `NgModule`, configurado con `provideZonelessChangeDetection()` en `frontend/src/app/app.config.ts` (exportando alias `provideExperimentalZonelessChangeDetection`).
 - **Estado y Formularios:** Angular Signals (`signal()`, `computed()`, `effect()`, `input()`, `output()`, `model()`) en servicios singleton (`providedIn: 'root'`) y componentes; formularios construidos con **`ReactiveFormsModule`** (`auth`, `onboarding`, `company`, `users`, `roles`, `profile`) y **`FormsModule`** (`pos`, `catalog`, `daily-menus`, `inventory`, `cash-control`, `finance`, `parameters`) integrados con Signals.
 - **Rutas Activas (`frontend/src/app/app.routes.ts`):**
-  - Públicas (`guestGuard`): `/auth/login` (redirección desde `/auth`), `/onboarding`.
+  - Públicas y Entrada (`entryRedirectGuard` / `guestGuard`): `/` (redirige a `/auth/login` si detecta slug en URL/`localStorage`, o a `/onboarding`), `/auth/login`, `/t/:slug`, `/onboarding` (`AuthShellComponent` Split-Screen unificado).
   - Protegidas (`authGuard` + `permissionGuard` RBAC):
     - `/pos` (`pos:access`): Terminal POS, modalidades, combos `MENU_COURSE`, modificadores y cola offline.
-    - `/cash-control` (`finance:shifts`): Turno vivo del cajero, gastos de caja chica, cancelaciones y cola de autorizaciones.
-    - `/catalog` (`catalog:read`): Categorías (emoji/prefijo), platos, fotos WebP 4:3, recetas, modificadores, combos e insumos.
+    - `/cash-control` (`finance:shifts`): Turno vivo del cajero, gastos de caja chica, cancelaciones multi-rubro y cola de autorizaciones.
+    - `/catalog` (`catalog:read`): Categorías (emoji/prefijo), platos, fotos WebP 4:3, recetas, modificadores, combos e insumos (con soporte `?tab=`).
     - `/catalog/menus` (`catalog:read`): Plantillas de menú diario y jornadas de servicio (`BranchServiceSession`).
-    - `/inventory` (`inventory:read`): Existencias por sucursal, stock inicial, ajustes y Kardex.
+    - `/inventory` (`inventory:read`): Existencias por sucursal, stock inicial, cargas múltiples, ajustes y Kardex (con soporte `?tab=`).
     - `/finance` (`finance:reports` | `finance:shifts_supervisor` | `finance:expenses_approve` | `reports:view`): Arqueos, histórico multicriterio, drill-down y exportador CSV (`csv-exporter.ts`).
     - `/company` (`company:read`): Datos de empresa y sucursales.
     - `/users` (`users:read`), `/users/roles` y `/settings/roles` (`users:read`): Personal, reseteo de contraseña, asignación multi-sucursal y roles dinámicos.
-    - `/settings/parameters` (`settings:read`): Consola humanizada de 20 parámetros con ayuda contextual.
+    - `/settings/parameters` (`settings:read`): Consola humanizada de parámetros (`24` parámetros) con ayuda contextual.
+    - `/settings/reporting` (`settings:read`): Plantillas de comprobantes HTML y estación de impresión térmica ESC/POS (`BROWSER_IFRAME`, `WEB_BLUETOOTH`, `WEB_USB_SERIAL`, `NETWORK_TCP`).
     - `/profile` (`authGuard`): Perfil autoservicio, contraseña y PIN de supervisor.
+    - `/help/wiki` (`authGuard`): Centro de Ayuda / Wiki in-app con parser AST Markdown libre de XSS (`parseWikiMarkdown`), búsqueda en vivo y filtrado RBAC + `VerticalProfileService`.
+  - **Navegación & Onboarding Guiado:** `NavigationRegistryService` (menú declarativo 2 niveles con acordeón + popover Mini-Rail `76px` filtrado por RBAC y capacidades de rubro) y `ProductTourComponent` / `OnboardingTourService` + `GuidedSpotlightService` (`driver.js` con Side Panel, **Paso 0** `/t/:slug`, salida *"Solo leer"* y sincronización `GET/PUT /api/v1/company/onboarding-guide`).
   - *Honestidad de alcance:* Las rutas `/kds` (Kitchen Display System, `PB-010`) y `/analytics` (`PB-024`) no existen implementadas actualmente y permanecen en backlog futuro.
 
 ---

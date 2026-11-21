@@ -32,6 +32,9 @@ class KardexMovement {
     @Column(name = "dish_id")
     private UUID dishId;
 
+    @Column(name = "inventory_item_id")
+    private UUID inventoryItemId;
+
     @Column(name = "movement_type", nullable = false, length = 30)
     private String movementType;
 
@@ -152,6 +155,14 @@ class KardexMovement {
 
     public void setDishId(UUID dishId) {
         this.dishId = dishId;
+    }
+
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
+    }
+
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
     }
 
     public String getMovementType() {

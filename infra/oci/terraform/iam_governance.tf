@@ -38,6 +38,20 @@ resource "oci_identity_policy" "s3_storage_least_privilege" {
   ]
 }
 
+# Política IAM raíz requerida para que Object Storage ejecute Lifecycle Policies (> 30 días)
+# Activar create_iam_lifecycle_policy = true si aplicas Terraform como Root (o crear en Paso A5 / P1 como Root).
+resource "oci_identity_policy" "objectstorage_lifecycle" {
+  count          = var.create_iam_lifecycle_policy ? 1 : 0
+  provider       = oci.home
+  compartment_id = var.tenancy_ocid
+  name           = "pol-${var.project_prefix}-objectstorage-lifecycle"
+  description    = "Autoriza a Object Storage (${var.region}) a gestionar reglas Lifecycle (> 30 días) en cmp-${var.project_prefix}"
+
+  statements = [
+    "Allow service objectstorage-${var.region} to manage object-family in compartment id ${local.compartment_id}"
+  ]
+}
+
 # Budget mensual de seguridad ($1.00 USD por defecto) con alertas al 50% y 100%
 resource "oci_budget_budget" "always_free_guard" {
   count                 = var.create_budget ? 1 : 0

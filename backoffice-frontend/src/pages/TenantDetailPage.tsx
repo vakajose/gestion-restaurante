@@ -121,10 +121,10 @@ export function TenantDetailPage() {
               : 'Pendiente'}
           </p>
           {ent.suspensionReason && (
-            <p className="text-xs font-semibold text-danger">Motivo bloqueo: {ent.suspensionReason}</p>
+            <p className="text-xs font-semibold text-danger dark:text-rose-400">Motivo bloqueo: {ent.suspensionReason}</p>
           )}
           {ent.graceUntil && (
-            <p className="text-xs text-warning">
+            <p className="text-xs text-warning dark:text-amber-300">
               Gracia hasta {formatInstantDateTime(ent.graceUntil)}
               {ent.graceMaxOrders !== null
                 ? ` · Ventas gracia: ${ent.graceOrdersUsed}/${ent.graceMaxOrders}`
@@ -135,14 +135,14 @@ export function TenantDetailPage() {
 
         <div className="flex flex-wrap gap-4 text-right text-sm">
           <div>
-            <p className="text-xs text-slate-400 uppercase font-semibold">Saldo Pendiente</p>
-            <p className={`text-lg font-bold ${ent.pendingBalance > 0 ? 'text-warning' : 'text-slate-800'}`}>
+            <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Saldo Pendiente</p>
+            <p className={`text-lg font-bold ${ent.pendingBalance > 0 ? 'text-warning dark:text-amber-300' : 'text-slate-800 dark:text-slate-100'}`}>
               {formatCurrency(ent.pendingBalance, ent.currency)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-slate-400 uppercase font-semibold">Ventas 30d</p>
-            <p className="text-lg font-bold text-slate-900">
+            <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Ventas 30d</p>
+            <p className="text-lg font-bold text-slate-900 dark:text-slate-100">
               {formatCurrency(detail.salesLast30Days, ent.currency)}
             </p>
           </div>
@@ -167,8 +167,8 @@ export function TenantDetailPage() {
             onClick={() => setActiveTab(tab.id as TenantTab)}
             className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
               activeTab === tab.id
-                ? 'bg-primary text-white shadow-sm'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                ? 'bg-[#3b66e0] text-white shadow-sm'
+                : 'bg-surface text-slate-700 border border-border hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700'
             }`}
           >
             {tab.label}

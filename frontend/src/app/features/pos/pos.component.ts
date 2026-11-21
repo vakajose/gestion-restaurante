@@ -1,15 +1,23 @@
 import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { PosService } from '../../core/services/pos.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CatalogService } from '../../core/services/catalog.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { FinanceService } from '../../core/services/finance.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
+import { ReportingService } from '../../core/reporting/reporting.service';
+import { ReportTemplate } from '../../core/reporting/reporting.models';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   CachedProduct,
+  CartItem,
   PaymentMethod,
   OrderDto,
   OrderItemSelectionRequest,
@@ -21,11 +29,13 @@ import {
   ComboDto,
   ComboItemDto,
   CourseType,
+  CreateDailyMenuRequest,
   DailyMenuDto,
-  DailyMenuItemDto,
   ModifierDto,
+  ModifierGroupDto,
   ShiftMenuDto,
   ShiftMenuItemDto,
+  SuggestedMenuResponse,
 } from '../../core/models/catalog.models';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
 
@@ -42,11 +52,22 @@ export class PosComponent implements OnInit {
   readonly branchContextService = inject(BranchContextService);
   readonly financeService = inject(FinanceService);
   readonly configurationService = inject(ConfigurationService);
+  readonly notificationService = inject(NotificationService, { optional: true });
+  readonly reportPrintService = inject(ReportPrintService);
+  readonly reportingService = inject(ReportingService, { optional: true });
+  readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
 
   getProductImageUrl(prod: { imageUrl?: string | null }): string | null {
     return resolveMediaUrl(prod.imageUrl);
   }
+
+  // Plantillas de Impresión de Comprobantes (PB-075 / TASK-716)
+  readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
+  readonly selectedReceiptTemplateId = signal<string>('');
+  readonly isPrintingReceipt = signal<boolean>(false);
 
   // Filtros y Búsqueda
   readonly searchQuery = signal<string>('');
@@ -57,7 +78,6 @@ export class PosComponent implements OnInit {
   readonly catalogViewMode = signal<'grid' | 'compact' | 'list'>('grid');
   readonly failedImageIds = signal<Set<string>>(new Set());
   readonly isMobileCartOpen = signal<boolean>(false);
-  readonly isMobileMenuOpen = signal<boolean>(false);
 
   // Estados de Modales
   readonly showCheckoutModal = signal<boolean>(false);
@@ -68,6 +88,8 @@ export class PosComponent implements OnInit {
   readonly showComboModal = signal<boolean>(false);
   readonly selectedCombo = signal<ComboDto | null>(null);
   readonly comboSelections = signal<Record<string, string>>({});
+  readonly comboSelectionCounts = signal<Record<string, Record<string, number>>>({});
+  readonly selectedComboModifiers = signal<SelectedModifierRequest[]>([]);
   readonly comboValidationError = signal<string | null>(null);
   readonly showModifierModal = signal<boolean>(false);
   readonly selectedDishForModifiers = signal<CachedProduct | null>(null);
@@ -85,6 +107,14 @@ export class PosComponent implements OnInit {
   readonly deliveryFee = signal<number>(0);
   readonly deliveryNotes = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
+
+  // Parámetros operativos POS (TASK-711 / Configuración por Sucursal)
+  readonly allowScheduledPickup = signal<boolean>(true);
+  readonly deliveryFeeEnabled = signal<boolean>(false);
+  readonly deliveryFeeDefault = signal<number>(0);
+  private hasManuallySelectedOrderType = false;
+  private hasManuallyEditedDeliveryFee = false;
+  private lastParamBranchId: string | null | undefined = undefined;
 
   // Computeds para modalidades de servicio (ADR-0020 / TASK-505)
   readonly isDelivery = computed(() => this.selectedOrderType() === 'DELIVERY');
@@ -105,17 +135,116 @@ export class PosComponent implements OnInit {
   readonly hasNoCatalogDishes = computed(() => this.posService.products().length === 0);
   readonly awaitingEmptyCatalogConfirm = signal<boolean>(false);
 
-  // Menú del Día de Turno Activo y Jornada de Sucursal (ADR-0015 / TASK-634)
+  // Menú del Día de Turno Activo y Jornada de Sucursal (ADR-0015 / TASK-634 / TASK-811)
   readonly shiftMenu = signal<ShiftMenuDto | null>(null);
   readonly activeBranchSession = signal<BranchServiceSessionDto | null>(null);
-  readonly isDailyMenuOnly = signal<boolean>(false);
-  readonly selectedCourseFilter = signal<string>('ALL');
+  readonly isDailyMenuRestricted = computed(() => {
+    const sess = this.activeBranchSession();
+    const shift = this.shiftMenu();
+    if (!shift) return false;
+    if (sess?.menuMode === 'FULL_CATALOG') return false;
+    if (sess?.menuMode === 'DAILY_MENU') return true;
+    return (shift.menuName || '').trim().toLowerCase() !== 'carta completa';
+  });
 
-  // Plantillas de Menú para el Modal de Apertura de Turno
+  // Plantillas de Menú para el Modal de Apertura de Turno (PB-050 / PB-079)
   readonly dailyMenuTemplates = signal<DailyMenuDto[]>([]);
+  readonly selectableCustomMenus = computed(() =>
+    this.dailyMenuTemplates().filter((t) => !t.isFullCatalog)
+  );
+  readonly suggestedMenuResponse = signal<SuggestedMenuResponse | null>(null);
+  readonly suggestedMenuId = computed(() => this.suggestedMenuResponse()?.suggestedMenu?.id ?? null);
   readonly selectedMenuTemplateId = signal<string>('');
-  readonly customQuotasMap = signal<Record<string, number>>({});
-  readonly selectedTemplateItems = signal<DailyMenuItemDto[]>([]);
+
+  // Creación rápida inline de Menú desde Apertura de Turno (PB-050)
+  readonly showQuickCreateMenu = signal<boolean>(false);
+  readonly isSavingQuickMenu = signal<boolean>(false);
+  readonly quickMenuError = signal<string | null>(null);
+  readonly quickMenuName = signal<string>('');
+  readonly quickMenuDefaultDay = signal<string>('');
+  readonly quickMenuSearch = signal<string>('');
+  readonly quickMenuSelectedDishes = signal<
+    {
+      dishId: string;
+      dishName: string;
+      dishCode: string;
+      basePrice: number;
+      suggestedQuota: number;
+      isUnlimited: boolean;
+      overridePrice: number | null;
+    }[]
+  >([]);
+  readonly quickMenuFilteredCatalog = computed(() => {
+    const q = this.quickMenuSearch().toLowerCase().trim();
+    const selectedIds = new Set(this.quickMenuSelectedDishes().map((d) => d.dishId));
+    return this.posService
+      .products()
+      .filter((p) => !selectedIds.has(p.id) && (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)))
+      .slice(0, 12);
+  });
+  readonly quickMenuDayOptions: { value: string; label: string }[] = [
+    { value: '', label: 'Ninguno' },
+    { value: 'MONDAY', label: 'Lunes' },
+    { value: 'TUESDAY', label: 'Martes' },
+    { value: 'WEDNESDAY', label: 'Miércoles' },
+    { value: 'THURSDAY', label: 'Jueves' },
+    { value: 'FRIDAY', label: 'Viernes' },
+    { value: 'SATURDAY', label: 'Sábado' },
+    { value: 'SUNDAY', label: 'Domingo' },
+  ];
+
+  // Parámetro y Permisos de Descuentos Granulares y Precio Libre (TASK-714 / TASK-715)
+  readonly allowManualPriceOverrideParam = signal<boolean>(true);
+
+  canManualPriceOverride(): boolean {
+    if (!this.allowManualPriceOverrideParam()) return false;
+    const user = this.authService.currentUser();
+    if (!user) return false;
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') return true;
+    return this.authService.hasPrivilege('pos:price_override');
+  }
+
+  canApplyDiscounts(): boolean {
+    const user = this.authService.currentUser();
+    if (!user) return false;
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') return true;
+    return this.authService.hasPrivilege('pos:discount_apply');
+  }
+
+  canManagePricingRules(): boolean {
+    const user = this.authService.currentUser();
+    if (!user) return false;
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') return true;
+    return this.authService.hasPrivilege(['catalog:write', 'settings:write']);
+  }
+
+  // Estados para Modales de Descuento Granular y Precio Libre
+  readonly showItemDiscountModal = signal<boolean>(false);
+  readonly selectedItemIndexForDiscount = signal<number | null>(null);
+  readonly itemDiscountType = signal<'NONE' | 'FIXED' | 'PERCENTAGE'>('PERCENTAGE');
+  readonly itemDiscountValue = signal<number>(0);
+
+  readonly showItemPriceOverrideModal = signal<boolean>(false);
+  readonly selectedItemIndexForOverride = signal<number | null>(null);
+  readonly overridePriceInput = signal<number>(0);
+
+  readonly showOrderDiscountModal = signal<boolean>(false);
+  readonly orderDiscountTypeInput = signal<'NONE' | 'FIXED' | 'PERCENTAGE'>('PERCENTAGE');
+  readonly orderDiscountValueInput = signal<number>(0);
+
+  // Computeds defensivos para Reglas de Precios y Descuentos en UI (TASK-714 / TASK-715)
+  readonly autoAppliedRules = computed(() =>
+    typeof this.posService.autoAppliedRules === 'function' ? this.posService.autoAppliedRules() : []
+  );
+  readonly pendingRulesToConfirm = computed(() =>
+    typeof this.posService.pendingRulesToConfirm === 'function' ? this.posService.pendingRulesToConfirm() : []
+  );
+  readonly itemDiscountsTotal = computed(() =>
+    typeof this.posService.itemDiscountsTotal === 'function' ? this.posService.itemDiscountsTotal() : 0
+  );
+  readonly orderDiscountAmount = computed(() =>
+    typeof this.posService.orderDiscountAmount === 'function' ? this.posService.orderDiscountAmount() : 0
+  );
 
   // Permiso para abrir turno de caja (ADMIN, SUPERADMIN o con permisos explícitos)
   readonly canOpenShift = computed(() => {
@@ -137,10 +266,14 @@ export class PosComponent implements OnInit {
   // Notificaciones de feedback temporal
   readonly notification = signal<{ type: 'success' | 'error' | 'warning' | 'info'; message: string } | null>(null);
 
-  // Productos con cupos de menú del día mapeados reactivamente
+  // Productos con cupos y overridePrice de menú del día mapeados reactivamente
   readonly effectiveProducts = computed<CachedProduct[]>(() => {
     const rawProducts = this.posService.products();
-    const currentShiftMenu = this.shiftMenu();
+    const serviceShiftMenu =
+      typeof (this.posService as { activeShiftMenu?: () => ShiftMenuDto | null }).activeShiftMenu === 'function'
+        ? (this.posService as { activeShiftMenu: () => ShiftMenuDto | null }).activeShiftMenu()
+        : null;
+    const currentShiftMenu = this.shiftMenu() ?? serviceShiftMenu;
     if (!currentShiftMenu || !currentShiftMenu.items || currentShiftMenu.items.length === 0) {
       return rawProducts;
     }
@@ -155,8 +288,14 @@ export class PosComponent implements OnInit {
       if (shiftItem) {
         const isUnlimited = Boolean(shiftItem.isUnlimited);
         const soldOut = !isUnlimited && (shiftItem.isSoldOut || shiftItem.currentQuota <= 0);
+        const overridePrice = (shiftItem as { overridePrice?: number | null }).overridePrice;
+        const resolvedPrice =
+          overridePrice !== undefined && overridePrice !== null
+            ? overridePrice
+            : (shiftItem.effectivePrice ?? p.salePrice);
         return {
           ...p,
+          salePrice: resolvedPrice,
           quota: isUnlimited ? null : shiftItem.currentQuota,
           isUnlimited,
           allowIndividualSale: shiftItem.allowIndividualSale !== false,
@@ -177,9 +316,8 @@ export class PosComponent implements OnInit {
       return [];
     }
     const products = this.effectiveProducts();
-    const dailyOnly = this.isDailyMenuOnly();
+    const dailyOnly = this.isDailyMenuRestricted();
     const shift = this.shiftMenu();
-    const courseFilter = this.selectedCourseFilter();
 
     return products.filter((prod) => {
       if (prod.allowIndividualSale === false) {
@@ -189,10 +327,6 @@ export class PosComponent implements OnInit {
       if (dailyOnly) {
         const inMenu = shift?.items?.some((i) => i.dishId === prod.id && i.allowIndividualSale !== false);
         if (!inMenu) return false;
-      }
-
-      if (courseFilter !== 'ALL' && prod.courseType !== courseFilter) {
-        return false;
       }
 
       const matchesCategory = catId === 'all' || prod.categoryId === catId;
@@ -207,11 +341,12 @@ export class PosComponent implements OnInit {
   // Combos filtrados reactivamente
   readonly filteredCombos = computed(() => {
     const shift = this.shiftMenu();
-    const sourceCombos = this.isDailyMenuOnly()
+    const dailyOnly = this.isDailyMenuRestricted();
+    const sourceCombos = dailyOnly
       ? (shift?.combos || [])
       : this.combos();
     const catId = this.selectedCategoryId();
-    if (!this.isDailyMenuOnly() && catId !== 'all' && catId !== 'combos') {
+    if (!dailyOnly && catId !== 'all' && catId !== 'combos') {
       return [];
     }
     const query = this.searchQuery().toLowerCase().trim();
@@ -266,8 +401,17 @@ export class PosComponent implements OnInit {
   // Lista de categorías con conteo de platos y combos (filtra categorías vacías)
   readonly categoriesWithCount = computed(() => {
     const cats = this.posService.categories();
-    const products = this.posService.products();
-    const combosCount = this.combos().length;
+    const dailyOnly = this.isDailyMenuRestricted();
+    const shift = this.shiftMenu();
+    const allowedDishIds = dailyOnly && shift?.items
+      ? new Set(shift.items.filter((i) => i.allowIndividualSale !== false).map((i) => i.dishId))
+      : null;
+
+    const products = this.effectiveProducts().filter((p) => {
+      if (p.allowIndividualSale === false) return false;
+      return !allowedDishIds || allowedDishIds.has(p.id);
+    });
+    const combosCount = dailyOnly ? (shift?.combos?.length ?? 0) : this.combos().length;
 
     const allCount = products.length + combosCount;
     const list = [
@@ -327,6 +471,9 @@ export class PosComponent implements OnInit {
       const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
       if (branchId) {
         this.financeService.loadCurrentShift(branchId).subscribe();
+        if (this.lastParamBranchId !== undefined && this.lastParamBranchId !== branchId) {
+          this.loadPosParameters(branchId);
+        }
       }
     });
 
@@ -345,80 +492,161 @@ export class PosComponent implements OnInit {
     this.financeService.loadCurrentShift(branchId || undefined).subscribe();
     this.initCatalogViewMode();
     this.loadCatalog();
+    this.loadReceiptTemplates();
+
+    const shouldOpenShift = this.route?.snapshot?.queryParamMap?.get('openShift') === '1';
+    const returnMenuId = this.route?.snapshot?.queryParamMap?.get('menuId') || undefined;
+    if (shouldOpenShift && !this.financeService.hasOpenShift() && this.canOpenShift()) {
+      this.openOpenShiftModal(returnMenuId);
+      if (this.router) {
+        void this.router.navigate([], {
+          queryParams: { openShift: null, menuId: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      }
+    }
   }
 
   initCatalogViewMode(): void {
     const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || 'default';
     const storageKey = `pos_catalog_view_mode_${branchId}`;
+    let hasSavedMode = false;
     try {
       const savedMode = localStorage.getItem(storageKey) as 'grid' | 'compact' | 'list' | null;
       if (savedMode && (savedMode === 'grid' || savedMode === 'compact' || savedMode === 'list')) {
         this.catalogViewMode.set(savedMode);
-        return;
+        hasSavedMode = true;
       }
     } catch {
       // ignore
     }
 
-    // Consulta de parámetro pos.display_dish_images (ADR-0021 / PB-036)
+    this.loadPosParameters(branchId === 'default' ? null : branchId, hasSavedMode);
+  }
+
+  loadPosParameters(branchId?: string | null, keepSavedViewMode = false): void {
+    const effectiveBranchId =
+      branchId !== undefined
+        ? branchId
+        : this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || null;
+    this.lastParamBranchId = effectiveBranchId;
+
     this.configurationService
-      .loadParameters('BRANCH', 'POS', branchId === 'default' ? null : branchId)
+      .loadParameters('BRANCH', 'POS', effectiveBranchId || null)
       .subscribe({
         next: (params) => {
-          const param = params.find((p) => p.key === 'pos.display_dish_images');
-          if (param) {
-            const isEnabled = param.effectiveValue === 'true' || param.defaultValue === 'true';
-            this.catalogViewMode.set(isEnabled ? 'grid' : 'compact');
+          const list = params || [];
+          const findParam = (key: string) => list.find((p) => p.key === key);
+
+          if (!keepSavedViewMode) {
+            const viewParam = findParam('pos.display_dish_images');
+            if (viewParam) {
+              const isEnabled =
+                (viewParam.effectiveValue ?? viewParam.defaultValue) === 'true';
+              this.catalogViewMode.set(isEnabled ? 'grid' : 'compact');
+            }
+          }
+
+          const pickupParam = findParam('pos.allow_scheduled_pickup');
+          const pickupAllowed = pickupParam
+            ? (pickupParam.effectiveValue ?? pickupParam.defaultValue ?? 'true').toLowerCase() !== 'false'
+            : true;
+          this.allowScheduledPickup.set(pickupAllowed);
+          if (!pickupAllowed && this.selectedOrderType() === 'SCHEDULED_PICKUP') {
+            this.selectedOrderType.set('DINE_IN');
+            this.deliveryFee.set(0);
+          }
+
+          const feeEnabledParam = findParam('pos.delivery_fee_enabled');
+          const feeEnabled = feeEnabledParam
+            ? (feeEnabledParam.effectiveValue ?? feeEnabledParam.defaultValue ?? 'false').toLowerCase() === 'true'
+            : false;
+          this.deliveryFeeEnabled.set(feeEnabled);
+
+          const feeDefaultParam = findParam('pos.delivery_fee_default');
+          const rawFeeDefault = Number(
+            feeDefaultParam?.effectiveValue ?? feeDefaultParam?.defaultValue ?? '0'
+          );
+          const resolvedDefaultFee =
+            Number.isFinite(rawFeeDefault) && rawFeeDefault >= 0 ? rawFeeDefault : 0;
+          this.deliveryFeeDefault.set(resolvedDefaultFee);
+
+          const defaultModeParam = findParam('pos.default_order_mode');
+          const defaultMode = (
+            defaultModeParam?.effectiveValue ?? defaultModeParam?.defaultValue
+          ) as OrderType | undefined;
+          if (
+            !this.hasManuallySelectedOrderType &&
+            defaultMode &&
+            (['DINE_IN', 'TAKEOUT', 'DELIVERY', 'SCHEDULED_PICKUP'] as OrderType[]).includes(defaultMode) &&
+            (defaultMode !== 'SCHEDULED_PICKUP' || pickupAllowed)
+          ) {
+            this.selectedOrderType.set(defaultMode);
+          }
+
+          if (this.selectedOrderType() === 'DELIVERY' && !this.hasManuallyEditedDeliveryFee) {
+            this.deliveryFee.set(feeEnabled ? resolvedDefaultFee : 0);
+          }
+
+          const allowOverrideParam = findParam('pos.allow_manual_price_override');
+          const allowOverride = allowOverrideParam
+            ? (allowOverrideParam.effectiveValue ?? allowOverrideParam.defaultValue ?? 'true').toLowerCase() === 'true'
+            : true;
+          this.allowManualPriceOverrideParam.set(allowOverride);
+          if ((this.canManualPriceOverride() || this.canManagePricingRules()) && typeof this.posService.loadCatalogBaseCosts === 'function') {
+            void this.posService.loadCatalogBaseCosts(effectiveBranchId || undefined).catch(() => undefined);
           }
         },
         error: () => {
-          this.catalogViewMode.set('grid');
+          if (!keepSavedViewMode) {
+            this.catalogViewMode.set('grid');
+          }
         },
       });
   }
 
   loadShiftMenu(shiftId: string): void {
-    this.catalogService.getShiftMenu(shiftId).subscribe({
-      next: (menu) => {
-        this.shiftMenu.set(menu);
-      },
-      error: () => {
-        this.shiftMenu.set(null);
-      },
-    });
     const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
+    if (typeof this.posService.loadShiftMenu === 'function') {
+      void this.posService
+        .loadShiftMenu(shiftId, branchId || undefined)
+        .then((menu) => {
+          this.shiftMenu.set(menu);
+          if (menu?.combos && menu.combos.length > 0 && this.combos().length === 0) {
+            this.combos.set(menu.combos);
+          }
+        })
+        .catch(() => {
+          this.shiftMenu.set(null);
+        });
+    } else {
+      this.catalogService.getShiftMenu(shiftId).subscribe({
+        next: (menu) => {
+          this.shiftMenu.set(menu);
+        },
+        error: () => {
+          this.shiftMenu.set(null);
+        },
+      });
+    }
     this.catalogService.getCurrentServiceSession?.(branchId || null).subscribe({
       next: (session) => this.activeBranchSession.set(session),
       error: () => this.activeBranchSession.set(null),
     });
   }
 
-  toggleDailyMenuMode(): void {
-    this.isDailyMenuOnly.update((v) => !v);
-  }
-
-  toggleMobileMenu(): void {
-    this.isMobileMenuOpen.update((v) => !v);
-  }
-
-  closeMobileMenu(): void {
-    this.isMobileMenuOpen.set(false);
-  }
-
-  setCourseFilter(course: string): void {
-    this.selectedCourseFilter.set(course);
-  }
-
-  openOpenShiftModal(): void {
+  openOpenShiftModal(preselectedMenuId?: string): void {
     if (!this.canOpenShift()) {
       this.showNotification('warning', 'No tienes permisos para abrir turnos de caja');
       return;
     }
     this.initialCashInput.set(200);
-    this.selectedMenuTemplateId.set('');
-    this.customQuotasMap.set({});
-    this.selectedTemplateItems.set([]);
+    this.selectedMenuTemplateId.set(preselectedMenuId || '');
     this.awaitingEmptyCatalogConfirm.set(false);
+    this.suggestedMenuResponse.set(null);
+    this.showQuickCreateMenu.set(false);
+    this.quickMenuError.set(null);
 
     const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
     this.catalogService.getCurrentServiceSession?.(branchId || null).subscribe({
@@ -428,10 +656,37 @@ export class PosComponent implements OnInit {
 
     this.catalogService.getDailyMenus(branchId || undefined, true).subscribe({
       next: (templates) => {
-        this.dailyMenuTemplates.set(templates || []);
+        const list = templates || [];
+        this.dailyMenuTemplates.set(list);
+        if (preselectedMenuId) {
+          this.onMenuTemplateChange(preselectedMenuId);
+        } else if (this.selectedMenuTemplateId()) {
+          this.onMenuTemplateChange(this.selectedMenuTemplateId());
+        } else {
+          const defaultToday = list.find((t) => t.isDefaultForToday && !t.isFullCatalog);
+          if (defaultToday) {
+            this.onMenuTemplateChange(defaultToday.id);
+          }
+        }
       },
       error: () => {
         this.dailyMenuTemplates.set([]);
+      },
+    });
+
+    this.catalogService.getSuggestedMenu?.(branchId || null).subscribe({
+      next: (suggested) => {
+        this.suggestedMenuResponse.set(suggested);
+        if (!preselectedMenuId && suggested?.hasDefaultForToday && suggested.suggestedMenu?.id) {
+          const suggestedMenu = suggested.suggestedMenu;
+          this.dailyMenuTemplates.update((curr) =>
+            curr.some((t) => t.id === suggestedMenu.id) ? curr : [suggestedMenu, ...curr]
+          );
+          this.onMenuTemplateChange(suggestedMenu.id);
+        }
+      },
+      error: () => {
+        this.suggestedMenuResponse.set(null);
       },
     });
 
@@ -440,32 +695,119 @@ export class PosComponent implements OnInit {
 
   onMenuTemplateChange(templateId: string): void {
     this.selectedMenuTemplateId.set(templateId);
-    if (!templateId) {
-      this.selectedTemplateItems.set([]);
-      this.customQuotasMap.set({});
-      return;
-    }
+  }
 
-    const tpl = this.dailyMenuTemplates().find((t) => t.id === templateId);
-    if (tpl && tpl.items) {
-      this.selectedTemplateItems.set(tpl.items);
-      const quotas: Record<string, number> = {};
-      for (const item of tpl.items) {
-        quotas[item.dishId] = item.suggestedQuota || 20;
-      }
-      this.customQuotasMap.set(quotas);
-    } else {
-      this.selectedTemplateItems.set([]);
-      this.customQuotasMap.set({});
+  useSuggestedMenu(): void {
+    const id = this.suggestedMenuId();
+    if (id) {
+      this.onMenuTemplateChange(id);
     }
   }
 
-  updateCustomQuota(dishId: string, quota: number): void {
-    const val = isNaN(quota) ? 0 : Math.max(0, quota);
-    this.customQuotasMap.update((prev) => ({
-      ...prev,
-      [dishId]: val,
-    }));
+  getDayLabel(day?: string | null): string {
+    if (!day) return '';
+    return this.quickMenuDayOptions.find((d) => d.value === day)?.label || day;
+  }
+
+  toggleQuickCreateMenu(): void {
+    const next = !this.showQuickCreateMenu();
+    this.showQuickCreateMenu.set(next);
+    this.quickMenuError.set(null);
+    if (next) {
+      this.quickMenuName.set('');
+      this.quickMenuDefaultDay.set('');
+      this.quickMenuSearch.set('');
+      this.quickMenuSelectedDishes.set([]);
+    }
+  }
+
+  addDishToQuickMenu(prod: CachedProduct): void {
+    if (this.quickMenuSelectedDishes().some((d) => d.dishId === prod.id)) return;
+    this.quickMenuError.set(null);
+    this.quickMenuSelectedDishes.update((list) => [
+      ...list,
+      {
+        dishId: prod.id,
+        dishName: prod.name,
+        dishCode: prod.code,
+        basePrice: prod.salePrice,
+        suggestedQuota: 20,
+        isUnlimited: false,
+        overridePrice: null,
+      },
+    ]);
+  }
+
+  removeDishFromQuickMenu(dishId: string): void {
+    this.quickMenuSelectedDishes.update((list) => list.filter((d) => d.dishId !== dishId));
+  }
+
+  updateQuickMenuDish(
+    dishId: string,
+    patch: Partial<{ suggestedQuota: number; isUnlimited: boolean; overridePrice: number | null }>
+  ): void {
+    this.quickMenuSelectedDishes.update((list) =>
+      list.map((d) => (d.dishId === dishId ? { ...d, ...patch } : d))
+    );
+  }
+
+  saveQuickMenu(): void {
+    const name = this.quickMenuName().trim();
+    const dishes = this.quickMenuSelectedDishes();
+    if (!name) {
+      this.quickMenuError.set('Ingresa un nombre para el menú.');
+      return;
+    }
+    if (dishes.length === 0) {
+      this.quickMenuError.set('Agrega al menos un plato del catálogo.');
+      return;
+    }
+
+    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || null;
+    const req: CreateDailyMenuRequest = {
+      branchId,
+      name,
+      description: 'Creado rápidamente desde Apertura de Turno POS',
+      defaultDayOfWeek: this.quickMenuDefaultDay() || null,
+      priceMode: 'INDIVIDUAL_ITEMS',
+      isTemplate: true,
+      items: dishes.map((d, idx) => ({
+        dishId: d.dishId,
+        suggestedQuota: d.isUnlimited ? 0 : Math.max(0, Number(d.suggestedQuota) || 0),
+        isUnlimited: d.isUnlimited,
+        overridePrice:
+          d.overridePrice !== null && d.overridePrice !== undefined && !isNaN(Number(d.overridePrice))
+            ? Number(d.overridePrice)
+            : null,
+        sortOrder: idx + 1,
+        allowIndividualSale: true,
+      })),
+    };
+
+    this.isSavingQuickMenu.set(true);
+    this.quickMenuError.set(null);
+    this.catalogService.createDailyMenu?.(req).subscribe({
+      next: (created) => {
+        this.isSavingQuickMenu.set(false);
+        this.dailyMenuTemplates.update((curr) => [created, ...curr.filter((c) => c.id !== created.id)]);
+        this.onMenuTemplateChange(created.id);
+        this.showQuickCreateMenu.set(false);
+        this.showNotification('success', `Menú "${created.name}" creado y seleccionado`);
+      },
+      error: (err) => {
+        this.isSavingQuickMenu.set(false);
+        const msg = err?.error?.detail || err?.error?.message || 'No se pudo crear el menú rápido';
+        this.quickMenuError.set(msg);
+      },
+    });
+  }
+
+  goToCatalogMenusFromOpenShift(): void {
+    if (!this.router) return;
+    this.showOpenShiftModal.set(false);
+    void this.router.navigate(['/catalog'], {
+      queryParams: { tab: 'menus', returnTo: '/pos' },
+    });
   }
 
   closeOpenShiftModal(): void {
@@ -491,14 +833,13 @@ export class PosComponent implements OnInit {
 
     const existingSession = this.activeBranchSession();
     const templateId = existingSession ? null : (this.selectedMenuTemplateId() || null);
-    const customQuotas = templateId ? this.customQuotasMap() : null;
 
     this.isOpeningShift.set(true);
     this.financeService.openShift({
       branchId,
       initialCash: amount,
       menuTemplateId: templateId,
-      customQuotas: customQuotas,
+      customQuotas: null,
     }).subscribe({
       next: (shift) => {
         this.isOpeningShift.set(false);
@@ -509,7 +850,7 @@ export class PosComponent implements OnInit {
       error: (err) => {
         this.isOpeningShift.set(false);
         const msg = err.error?.detail || err.error?.message || 'Error al abrir el turno de caja';
-        this.showNotification('error', msg);
+        this.showNotification('error', msg, Boolean(err?.problemDetail));
       },
     });
   }
@@ -522,16 +863,64 @@ export class PosComponent implements OnInit {
       this.showNotification('warning', 'Catálogo cargado en modo sin conexión');
     }
 
-    this.catalogService.getCombos(branchId).subscribe({
-      next: (c) => this.combos.set(c || []),
-      error: () => {
-        this.showNotification('info', 'No se pudieron sincronizar combos remotos');
-      },
-    });
+    if (typeof this.posService.loadCombos === 'function') {
+      try {
+        const cachedOrRemoteCombos = await this.posService.loadCombos(branchId || undefined);
+        this.combos.set(cachedOrRemoteCombos || []);
+      } catch {
+        this.showNotification('info', 'No se pudieron sincronizar combos');
+      }
+    } else {
+      this.catalogService.getCombos(branchId).subscribe({
+        next: (c) => this.combos.set(c || []),
+        error: () => {
+          this.showNotification('info', 'No se pudieron sincronizar combos remotos');
+        },
+      });
+    }
 
     this.posService.loadActivePromotions(branchId || undefined).catch(() => {
       // Ignorar si falla la carga offline de promociones
     });
+
+    if (typeof this.posService.loadPricingRules === 'function') {
+      this.posService.loadPricingRules(branchId || undefined).catch(() => {
+        // Ignorar si falla carga offline
+      });
+    }
+    if ((this.canManualPriceOverride() || this.canManagePricingRules()) && typeof this.posService.loadCatalogBaseCosts === 'function') {
+      this.posService.loadCatalogBaseCosts(branchId || undefined).catch(() => {
+        // Ignorar si no tiene permisos o falla
+      });
+    }
+  }
+
+  getSlotKey(item: ComboItemDto): string {
+    return item.id || item.name;
+  }
+
+  getComboItemMin(item: ComboItemDto): number {
+    if (typeof item.minSelections === 'number' && !isNaN(item.minSelections)) {
+      return Math.max(0, item.minSelections);
+    }
+    return item.isRequired === false ? 0 : 1;
+  }
+
+  getComboItemMax(item: ComboItemDto): number {
+    const min = this.getComboItemMin(item);
+    if (typeof item.maxSelections === 'number' && !isNaN(item.maxSelections) && item.maxSelections > 0) {
+      return Math.max(min, item.maxSelections);
+    }
+    return Math.max(min, 1);
+  }
+
+  isComboItemSelectable(item: ComboItemDto): boolean {
+    return (
+      item.selectionSource === 'CATEGORY' ||
+      item.selectionSource === 'MENU_COURSE' ||
+      item.selectionSource === 'SPECIFIC_OPTIONS' ||
+      item.selectionMode === 'CHOICE'
+    );
   }
 
   getComboItemChoices(
@@ -546,6 +935,34 @@ export class PosComponent implements OnInit {
   }[] {
     const shiftItems = this.shiftMenu()?.items || [];
     const shiftByDish = new Map(shiftItems.map((si) => [si.dishId, si]));
+
+    if (item.selectionSource === 'CATEGORY' && item.categoryId) {
+      const isDailyRestricted = this.isDailyMenuRestricted() && shiftItems.length > 0;
+
+      return this.effectiveProducts()
+        .filter((p) => {
+          if (p.categoryId !== item.categoryId) return false;
+          if (!p.isAvailable && !p.isSoldOut) return false;
+          if (isDailyRestricted && !shiftByDish.has(p.id)) return false;
+          return true;
+        })
+        .map((p) => {
+          const si = shiftByDish.get(p.id);
+          const isUnlimited = si ? Boolean(si.isUnlimited) : (p.isUnlimited ?? true);
+          const remainingQuota = si ? (isUnlimited ? null : si.currentQuota) : (p.quota ?? null);
+          const isSoldOut = si
+            ? !isUnlimited && (si.isSoldOut || si.currentQuota <= 0)
+            : Boolean(p.isSoldOut);
+          return {
+            dishId: p.id,
+            dishName: p.name,
+            priceAdjustment: 0,
+            remainingQuota,
+            isUnlimited,
+            isSoldOut,
+          };
+        });
+    }
 
     if (item.selectionSource === 'MENU_COURSE' && item.courseType) {
       return shiftItems
@@ -592,18 +1009,86 @@ export class PosComponent implements OnInit {
     }
   }
 
+  getSlotTotalSelected(item: ComboItemDto): number {
+    const key = this.getSlotKey(item);
+    const counts = this.comboSelectionCounts()[key];
+    if (counts) {
+      return Object.values(counts).reduce((sum, qty) => sum + (qty || 0), 0);
+    }
+    return this.comboSelections()[key] ? 1 : 0;
+  }
+
+  getDishSelectionCount(item: ComboItemDto, dishId: string): number {
+    const key = this.getSlotKey(item);
+    const counts = this.comboSelectionCounts()[key];
+    if (counts) {
+      return counts[dishId] || 0;
+    }
+    return this.comboSelections()[key] === dishId ? 1 : 0;
+  }
+
+  getSlotCardinalityLabel(item: ComboItemDto): string {
+    const min = this.getComboItemMin(item);
+    const max = this.getComboItemMax(item);
+    const total = this.getSlotTotalSelected(item);
+    if (min === 0 && max === 1) {
+      return `Opcional (${total}/1)`;
+    }
+    if (min === 0) {
+      return `Opcional (${total}/${max})`;
+    }
+    if (min === max) {
+      return `Elige ${min} (${total}/${max})`;
+    }
+    return `Elige ${min}–${max} (${total}/${max})`;
+  }
+
+  getSlotStatusHint(item: ComboItemDto): { text: string; tone: 'warning' | 'success' | 'neutral' } {
+    const min = this.getComboItemMin(item);
+    const max = this.getComboItemMax(item);
+    const total = this.getSlotTotalSelected(item);
+
+    if (min > 0 && total < min) {
+      const missing = min - total;
+      return {
+        text: missing === 1 ? 'Falta 1 selección obligatoria' : `Faltan ${missing} selecciones obligatorias`,
+        tone: 'warning',
+      };
+    }
+    if (max > 1 && total < max) {
+      const remaining = max - total;
+      return {
+        text: `Seleccionados ${total} de ${max} (puedes elegir ${remaining} más)`,
+        tone: 'neutral',
+      };
+    }
+    if (min === 0 && total === 0) {
+      return {
+        text: 'Opcional — sin selección',
+        tone: 'neutral',
+      };
+    }
+    return {
+      text: 'Selección completa ✓',
+      tone: 'success',
+    };
+  }
+
   onComboClicked(combo: ComboDto): void {
     if (!this.financeService.hasOpenShift()) {
       this.showNotification('warning', '🔴 Caja Cerrada — Debes abrir un turno para comenzar a vender');
       return;
     }
 
-    const hasChoices = combo.items.some(
-      (i) =>
-        i.selectionSource === 'MENU_COURSE' ||
-        (i.selectionSource === 'SPECIFIC_OPTIONS' && i.options.length > 0) ||
-        (i.selectionMode === 'CHOICE' && i.options.length > 1)
-    );
+    const hasChoices =
+      (combo.modifierGroups?.length ?? 0) > 0 ||
+      combo.items.some(
+        (i) =>
+          i.selectionSource === 'CATEGORY' ||
+          i.selectionSource === 'MENU_COURSE' ||
+          (i.selectionSource === 'SPECIFIC_OPTIONS' && (i.options?.length ?? 0) > 0) ||
+          (i.selectionMode === 'CHOICE' && (i.options?.length ?? 0) > 1)
+      );
     if (!hasChoices) {
       this.posService.addComboToCart(combo);
       this.showNotification('success', `Combo "${combo.name}" agregado`);
@@ -611,21 +1096,54 @@ export class PosComponent implements OnInit {
     }
 
     const initialSelections: Record<string, string> = {};
+    const initialCounts: Record<string, Record<string, number>> = {};
+
     for (const item of combo.items) {
-      const key = item.id || item.name;
-      if (item.selectionSource === 'MENU_COURSE') {
+      const key = this.getSlotKey(item);
+      const min = this.getComboItemMin(item);
+
+      if (item.selectionSource === 'CATEGORY') {
+        const choices = this.getComboItemChoices(item);
+        const available = choices.filter((c) => !c.isSoldOut);
+        if (min > 0 && available.length > 0) {
+          const slotMap: Record<string, number> = {};
+          let remaining = min;
+          for (const choice of available) {
+            if (remaining <= 0) break;
+            slotMap[choice.dishId] = (slotMap[choice.dishId] || 0) + 1;
+            remaining--;
+          }
+          if (remaining > 0) {
+            slotMap[available[0].dishId] = (slotMap[available[0].dishId] || 0) + remaining;
+          }
+          initialCounts[key] = slotMap;
+          const firstKey = Object.keys(slotMap)[0];
+          if (firstKey) initialSelections[key] = firstKey;
+        } else {
+          initialCounts[key] = {};
+        }
+      } else if (item.selectionSource === 'MENU_COURSE') {
         const choices = this.getComboItemChoices(item);
         const firstAvailable = choices.find((c) => !c.isSoldOut) || choices[0];
         if (firstAvailable) {
           initialSelections[key] = firstAvailable.dishId;
+          initialCounts[key] = { [firstAvailable.dishId]: 1 };
         }
-      } else if (item.options.length > 0) {
-        const defaultOpt = item.options.find((o) => o.isDefault) || item.options[0];
-        initialSelections[key] = defaultOpt.dishId;
+      } else if (item.options.length > 0 && (item.selectionMode === 'CHOICE' || item.selectionSource === 'SPECIFIC_OPTIONS')) {
+        if (min > 0) {
+          const defaultOpt = item.options.find((o) => o.isDefault) || item.options[0];
+          initialSelections[key] = defaultOpt.dishId;
+          initialCounts[key] = { [defaultOpt.dishId]: 1 };
+        } else {
+          initialCounts[key] = {};
+        }
       }
     }
+
     this.comboValidationError.set(null);
     this.comboSelections.set(initialSelections);
+    this.comboSelectionCounts.set(initialCounts);
+    this.selectedComboModifiers.set([]);
     this.selectedCombo.set(combo);
     this.showComboModal.set(true);
   }
@@ -636,21 +1154,193 @@ export class PosComponent implements OnInit {
       ...prev,
       [itemId]: dishId,
     }));
+    this.comboSelectionCounts.update((prev) => ({
+      ...prev,
+      [itemId]: dishId ? { [dishId]: 1 } : {},
+    }));
   }
+
+  toggleComboDishSelection(item: ComboItemDto, dishId: string): void {
+    const key = this.getSlotKey(item);
+    const min = this.getComboItemMin(item);
+    const max = this.getComboItemMax(item);
+    const choice = this.getComboItemChoices(item).find((c) => c.dishId === dishId);
+    if (choice?.isSoldOut) return;
+
+    this.comboValidationError.set(null);
+
+    if (max === 1) {
+      const currentCount = this.getDishSelectionCount(item, dishId);
+      if (currentCount > 0 && min === 0) {
+        this.comboSelectionCounts.update((prev) => ({ ...prev, [key]: {} }));
+        this.comboSelections.update((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      } else {
+        this.setComboOption(key, dishId);
+      }
+      return;
+    }
+
+    const currentCounts = { ...(this.comboSelectionCounts()[key] || {}) };
+    if ((currentCounts[dishId] || 0) > 0) {
+      delete currentCounts[dishId];
+    } else {
+      const currentTotal = Object.values(currentCounts).reduce((sum, n) => sum + (n || 0), 0);
+      if (currentTotal >= max) {
+        this.comboValidationError.set(`Máximo ${max} selección(es) permitidas en "${item.name}".`);
+        return;
+      }
+      currentCounts[dishId] = 1;
+    }
+
+    this.comboSelectionCounts.update((prev) => ({ ...prev, [key]: currentCounts }));
+    const firstDish = Object.keys(currentCounts)[0];
+    this.comboSelections.update((prev) => {
+      const next = { ...prev };
+      if (firstDish) next[key] = firstDish;
+      else delete next[key];
+      return next;
+    });
+  }
+
+  incrementComboDishCount(item: ComboItemDto, dishId: string): void {
+    const key = this.getSlotKey(item);
+    const max = this.getComboItemMax(item);
+    const choice = this.getComboItemChoices(item).find((c) => c.dishId === dishId);
+    if (choice?.isSoldOut) return;
+
+    const currentCounts = { ...(this.comboSelectionCounts()[key] || {}) };
+    const currentTotal = Object.values(currentCounts).reduce((sum, n) => sum + (n || 0), 0);
+    if (currentTotal >= max) {
+      this.comboValidationError.set(`Máximo ${max} selección(es) permitidas en "${item.name}".`);
+      return;
+    }
+
+    this.comboValidationError.set(null);
+    currentCounts[dishId] = (currentCounts[dishId] || 0) + 1;
+    this.comboSelectionCounts.update((prev) => ({ ...prev, [key]: currentCounts }));
+    if (!this.comboSelections()[key]) {
+      this.comboSelections.update((prev) => ({ ...prev, [key]: dishId }));
+    }
+  }
+
+  decrementComboDishCount(item: ComboItemDto, dishId: string): void {
+    const key = this.getSlotKey(item);
+    const currentCounts = { ...(this.comboSelectionCounts()[key] || {}) };
+    const currentQty = currentCounts[dishId] || 0;
+    if (currentQty <= 0) return;
+
+    this.comboValidationError.set(null);
+    if (currentQty <= 1) {
+      delete currentCounts[dishId];
+    } else {
+      currentCounts[dishId] = currentQty - 1;
+    }
+    this.comboSelectionCounts.update((prev) => ({ ...prev, [key]: currentCounts }));
+    const firstDish = Object.keys(currentCounts)[0];
+    this.comboSelections.update((prev) => {
+      const next = { ...prev };
+      if (firstDish) next[key] = firstDish;
+      else delete next[key];
+      return next;
+    });
+  }
+
+  toggleComboModifier(group: ModifierGroupDto, mod: ModifierDto): void {
+    this.comboValidationError.set(null);
+    this.selectedComboModifiers.update((current) => {
+      const exists = current.some((m) => m.modifierId === mod.id);
+      if (exists) {
+        return current.filter((m) => m.modifierId !== mod.id);
+      }
+
+      const groupModIds = new Set((group.modifiers || []).map((gm) => gm.id));
+      const inGroup = current.filter((m) => groupModIds.has(m.modifierId));
+      const max = group.maxSelectable ?? 0;
+
+      if (max === 1) {
+        const withoutGroup = current.filter((m) => !groupModIds.has(m.modifierId));
+        return [
+          ...withoutGroup,
+          {
+            modifierId: mod.id,
+            modifierName: mod.name,
+            name: mod.name,
+            additionalPrice: mod.additionalPrice,
+            unitPrice: mod.additionalPrice,
+            ingredientId: mod.ingredientId,
+            quantityConsumed: mod.quantityConsumed,
+          },
+        ];
+      }
+
+      if (max > 1 && inGroup.length >= max) {
+        const msg = `Puedes seleccionar como máximo ${max} opción(es) en "${group.name}"`;
+        this.comboValidationError.set(msg);
+        this.showNotification('warning', msg);
+        return current;
+      }
+
+      return [
+        ...current,
+        {
+          modifierId: mod.id,
+          modifierName: mod.name,
+          name: mod.name,
+          additionalPrice: mod.additionalPrice,
+          unitPrice: mod.additionalPrice,
+          ingredientId: mod.ingredientId,
+          quantityConsumed: mod.quantityConsumed,
+        },
+      ];
+    });
+  }
+
+  isComboModifierSelected(modId: string): boolean {
+    return this.selectedComboModifiers().some((m) => m.modifierId === modId);
+  }
+
+  readonly comboModifierExtraTotal = computed(() =>
+    Number(
+      this.selectedComboModifiers()
+        .reduce((acc, m) => acc + (m.additionalPrice || 0), 0)
+        .toFixed(2)
+    )
+  );
 
   readonly selectedComboExtraPrice = computed(() => {
     const combo = this.selectedCombo();
     const selections = this.comboSelections();
+    const countsMap = this.comboSelectionCounts();
     if (!combo) return 0;
+
     let extra = 0;
     for (const item of combo.items) {
-      const key = item.id || item.name;
-      const dishId = selections[key];
-      const choice = this.getComboItemChoices(item).find((c) => c.dishId === dishId);
-      if (choice?.priceAdjustment) {
-        extra += choice.priceAdjustment;
+      const key = this.getSlotKey(item);
+      const choices = this.getComboItemChoices(item);
+      const slotCounts = countsMap[key];
+
+      if (slotCounts && Object.keys(slotCounts).length > 0) {
+        for (const [dishId, count] of Object.entries(slotCounts)) {
+          if (count > 0) {
+            const choice = choices.find((c) => c.dishId === dishId);
+            if (choice?.priceAdjustment) {
+              extra += choice.priceAdjustment * count;
+            }
+          }
+        }
+      } else {
+        const dishId = selections[key];
+        const choice = choices.find((c) => c.dishId === dishId);
+        if (choice?.priceAdjustment) {
+          extra += choice.priceAdjustment;
+        }
       }
     }
+    extra += this.comboModifierExtraTotal();
     return Number(extra.toFixed(2));
   });
 
@@ -659,42 +1349,84 @@ export class PosComponent implements OnInit {
     if (!combo) return;
 
     const selectionsMap = this.comboSelections();
+    const countsMap = this.comboSelectionCounts();
     const componentIds: string[] = [];
     const orderSelections: OrderItemSelectionRequest[] = [];
     const noteParts: string[] = [];
 
     for (const item of combo.items) {
-      const key = item.id || item.name;
+      const key = this.getSlotKey(item);
       const choices = this.getComboItemChoices(item);
+      const selectable =
+        item.selectionSource === 'CATEGORY' ||
+        item.selectionSource === 'MENU_COURSE' ||
+        (item.selectionSource === 'SPECIFIC_OPTIONS' && choices.length > 0) ||
+        (item.selectionMode === 'CHOICE' && choices.length > 0);
 
-      if (item.selectionSource === 'MENU_COURSE' || (item.selectionMode === 'CHOICE' && choices.length > 0)) {
-        const selectedDishId = selectionsMap[key];
-        const chosen = choices.find((c) => c.dishId === selectedDishId);
-        if (item.isRequired && (!selectedDishId || !chosen)) {
-          const msg = `Debes seleccionar una opción para "${item.name}"`;
+      if (selectable) {
+        const min = this.getComboItemMin(item);
+        const max = this.getComboItemMax(item);
+        const slotCounts: Record<string, number> =
+          countsMap[key] && Object.keys(countsMap[key]).length > 0
+            ? countsMap[key]
+            : selectionsMap[key]
+              ? { [selectionsMap[key]]: 1 }
+              : {};
+
+        const validEntries: { dishId: string; count: number; choice: (typeof choices)[number] }[] = [];
+        let totalSelected = 0;
+
+        for (const [dishId, count] of Object.entries(slotCounts)) {
+          if (count <= 0) continue;
+          const chosen = choices.find((c) => c.dishId === dishId);
+          if (!chosen) continue;
+          if (chosen.isSoldOut) {
+            const msg = `La opción "${chosen.dishName}" está agotada`;
+            this.comboValidationError.set(msg);
+            this.showNotification('error', msg);
+            return;
+          }
+          totalSelected += count;
+          validEntries.push({ dishId, count, choice: chosen });
+        }
+
+        if (totalSelected < min) {
+          const msg =
+            min === 1
+              ? `Debes seleccionar una opción para "${item.name}"`
+              : `Debes seleccionar al menos ${min} opciones para "${item.name}"`;
           this.comboValidationError.set(msg);
           this.showNotification('warning', msg);
           return;
         }
-        if (chosen?.isSoldOut) {
-          const msg = `La opción "${chosen.dishName}" está agotada`;
+
+        if (totalSelected > max) {
+          const msg = `Puedes seleccionar como máximo ${max} opciones para "${item.name}"`;
           this.comboValidationError.set(msg);
-          this.showNotification('error', msg);
+          this.showNotification('warning', msg);
           return;
         }
-        if (selectedDishId && chosen) {
-          const qty = Math.max(1, item.quantity || 1);
-          for (let q = 0; q < qty; q++) {
-            componentIds.push(selectedDishId);
+
+        const countMultiplier = item.selectionSource === 'CATEGORY' ? 1 : Math.max(1, item.quantity || 1);
+        const slotChosenLabels: string[] = [];
+
+        for (const entry of validEntries) {
+          const effectiveQty = entry.count * countMultiplier;
+          for (let q = 0; q < effectiveQty; q++) {
+            componentIds.push(entry.dishId);
           }
           orderSelections.push({
             slotLabel: item.name,
-            selectedDishId,
-            selectedDishName: chosen.dishName,
-            quantity: qty,
-            priceAdjustment: chosen.priceAdjustment || 0,
+            selectedDishId: entry.dishId,
+            selectedDishName: entry.choice.dishName,
+            quantity: effectiveQty,
+            priceAdjustment: (entry.choice.priceAdjustment || 0) * entry.count,
           });
-          noteParts.push(`${item.name}: ${chosen.dishName}`);
+          slotChosenLabels.push(entry.count > 1 ? `${entry.count}x ${entry.choice.dishName}` : entry.choice.dishName);
+        }
+
+        if (slotChosenLabels.length > 0) {
+          noteParts.push(`${item.name}: ${slotChosenLabels.join(', ')}`);
         }
       } else {
         const fixedDishId = item.defaultDishId || item.options?.[0]?.dishId;
@@ -718,18 +1450,108 @@ export class PosComponent implements OnInit {
       }
     }
 
+    const comboModifiers = this.selectedComboModifiers();
+    if (combo.modifierGroups && combo.modifierGroups.length > 0) {
+      for (const group of combo.modifierGroups) {
+        const countInGroup = comboModifiers.filter((m) =>
+          (group.modifiers || []).some((gm) => gm.id === m.modifierId)
+        ).length;
+        if (group.isRequired && countInGroup < (group.minSelectable || 1)) {
+          const msg = `Debes seleccionar al menos ${group.minSelectable || 1} opción(es) en "${group.name}"`;
+          this.comboValidationError.set(msg);
+          this.showNotification('error', msg);
+          return;
+        }
+        if (group.maxSelectable && countInGroup > group.maxSelectable) {
+          const msg = `Puedes seleccionar como máximo ${group.maxSelectable} opción(es) en "${group.name}"`;
+          this.comboValidationError.set(msg);
+          this.showNotification('error', msg);
+          return;
+        }
+      }
+    }
+
+    if (comboModifiers.length > 0) {
+      noteParts.push(`Extras: ${comboModifiers.map((m) => m.modifierName).join(', ')}`);
+    }
+
     const summaryNotes = noteParts.length > 0 ? noteParts.join(' · ') : undefined;
     const dailyMenuId = this.shiftMenu()?.menuId ?? null;
 
-    this.posService.addComboToCart(combo, 1, componentIds, summaryNotes, orderSelections, dailyMenuId);
+    if (comboModifiers.length === 0) {
+      this.posService.addComboToCart(combo, 1, componentIds, summaryNotes, orderSelections, dailyMenuId);
+    } else {
+      this.addComboWithModifiersToCart(combo, componentIds, summaryNotes, orderSelections, dailyMenuId, comboModifiers);
+    }
+
     this.comboValidationError.set(null);
     this.showComboModal.set(false);
     this.selectedCombo.set(null);
+    this.selectedComboModifiers.set([]);
     this.showNotification('success', `Combo "${combo.name}" personalizado agregado`);
+  }
+
+  private addComboWithModifiersToCart(
+    combo: ComboDto,
+    componentIds: string[],
+    summaryNotes: string | undefined,
+    selections: OrderItemSelectionRequest[],
+    dailyMenuId: string | null,
+    modifiers: SelectedModifierRequest[]
+  ): void {
+    const defaultDishId =
+      combo.items.find((i) => i.defaultDishId)?.defaultDishId ||
+      combo.items[0]?.options?.[0]?.dishId ||
+      combo.id;
+    const extraSelectionPrice = selections.reduce((sum, s) => sum + (s.priceAdjustment ?? 0), 0);
+    const modPrice = modifiers.reduce((sum, m) => sum + (m.additionalPrice ?? m.unitPrice ?? 0), 0);
+    const unitPrice = Number((combo.basePrice + extraSelectionPrice + modPrice).toFixed(2));
+    const effectiveNotes = summaryNotes || `Pack: ${combo.name}`;
+    const cleanSelections = selections.length > 0 ? selections : undefined;
+
+    const comboItem: CartItem = {
+      dishId: defaultDishId,
+      code: combo.code,
+      name: combo.name,
+      unitPrice,
+      quantity: 1,
+      subtotal: unitPrice,
+      notes: effectiveNotes,
+      comboId: combo.id,
+      dailyMenuId,
+      componentDishIds: componentIds,
+      selections: cleanSelections,
+      isCombo: true,
+      selectedModifiers: modifiers,
+    };
+
+    const selKey = cleanSelections
+      ? cleanSelections.map((s) => `${s.slotLabel}:${s.selectedDishId}:${s.quantity}`).join('|')
+      : '';
+    const modKey = modifiers.map((m) => m.modifierId).sort().join('|');
+
+    this.posService.cartItems.update((items) => {
+      const idx = items.findIndex((i) => {
+        const iSelKey = i.selections
+          ? i.selections.map((s) => `${s.slotLabel}:${s.selectedDishId}:${s.quantity}`).join('|')
+          : '';
+        const iModKey = (i.selectedModifiers || []).map((m) => m.modifierId).sort().join('|');
+        return i.comboId === combo.id && i.notes === effectiveNotes && iSelKey === selKey && iModKey === modKey;
+      });
+      if (idx >= 0) {
+        const existing = items[idx];
+        const qty = existing.quantity + 1;
+        const copy = [...items];
+        copy[idx] = { ...existing, quantity: qty, subtotal: Number((qty * existing.unitPrice).toFixed(2)) };
+        return copy;
+      }
+      return [...items, comboItem];
+    });
   }
 
   closeComboModal(): void {
     this.comboValidationError.set(null);
+    this.selectedComboModifiers.set([]);
     this.showComboModal.set(false);
     this.selectedCombo.set(null);
   }
@@ -882,16 +1704,29 @@ export class PosComponent implements OnInit {
   }
 
   setOrderType(type: OrderType): void {
+    if (type === 'SCHEDULED_PICKUP' && !this.allowScheduledPickup()) {
+      this.showNotification('warning', 'Recogida programada deshabilitada por configuración de la sucursal.');
+      return;
+    }
+
+    this.hasManuallySelectedOrderType = true;
     this.selectedOrderType.set(type);
-    if (type !== 'DELIVERY') {
+
+    if (type === 'DELIVERY') {
+      this.hasManuallyEditedDeliveryFee = false;
+      this.deliveryFee.set(this.deliveryFeeEnabled() ? this.deliveryFeeDefault() : 0);
+    } else {
+      this.hasManuallyEditedDeliveryFee = false;
       this.deliveryFee.set(0);
     }
+
     if (this.showCheckoutModal() && this.selectedPaymentMethod() === 'CASH') {
       this.setExactAmount();
     }
   }
 
   onDeliveryFeeChange(fee: number | null): void {
+    this.hasManuallyEditedDeliveryFee = true;
     const validFee = fee == null || isNaN(fee) || fee < 0 ? 0 : Number(fee);
     this.deliveryFee.set(validFee);
     if (this.selectedPaymentMethod() === 'CASH') {
@@ -968,6 +1803,12 @@ export class PosComponent implements OnInit {
 
       if (order.ticketNumber.startsWith('LOCAL-')) {
         this.showNotification('warning', `Pedido guardado localmente (${order.ticketNumber}). Se sincronizará al volver la conexión.`);
+        if (typeof this.posService.activeShiftMenu === 'function') {
+          const updatedLocalMenu = this.posService.activeShiftMenu();
+          if (updatedLocalMenu) {
+            this.shiftMenu.set(updatedLocalMenu);
+          }
+        }
       } else {
         this.showNotification('success', `Pedido ${order.ticketNumber} registrado y pagado con éxito.`);
         if (cashShiftId && this.shiftMenu()) {
@@ -991,9 +1832,90 @@ export class PosComponent implements OnInit {
     this.lastOrder.set(null);
   }
 
-  printTicket(): void {
-    if (typeof window !== 'undefined') {
-      window.print();
+  loadReceiptTemplates(): void {
+    if (!this.reportingService) return;
+    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
+    this.reportingService.getTemplates('POS', 'SALES_RECEIPT').subscribe({
+      next: (templates) => {
+        const activeTemplates = (templates || []).filter((t) => t.isActive);
+        this.availableReceiptTemplates.set(activeTemplates);
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (defaultTpl) => {
+            if (defaultTpl) {
+              this.selectedReceiptTemplateId.set(defaultTpl.id);
+            } else if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+          error: () => {
+            if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+        });
+      },
+      error: () => {
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (tpl) => {
+            if (tpl) {
+              this.availableReceiptTemplates.set([tpl]);
+              this.selectedReceiptTemplateId.set(tpl.id);
+            }
+          },
+        });
+      },
+    });
+  }
+
+  async printTicket(): Promise<void> {
+    const order = this.lastOrder();
+    if (!order) {
+      this.showNotification('warning', 'No hay comprobante disponible para imprimir.');
+      return;
+    }
+
+    try {
+      this.isPrintingReceipt.set(true);
+
+      let template: ReportTemplate | undefined;
+      const selectedId = this.selectedReceiptTemplateId();
+      if (selectedId) {
+        template = this.availableReceiptTemplates().find((t) => t.id === selectedId);
+      }
+
+      if (!template && this.reportingService) {
+        const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined;
+        try {
+          template = await firstValueFrom(
+            this.reportingService.resolveTemplate('POS', 'SALES_RECEIPT', branchId)
+          );
+        } catch {
+          template = FALLBACK_POS_RECEIPT_TEMPLATE;
+        }
+      }
+
+      if (!template) {
+        template = FALLBACK_POS_RECEIPT_TEMPLATE;
+      }
+
+      const brandName = this.platformBrandingService?.brandName() || 'Tecton';
+      const companyName = this.authService.currentUser()?.tenantSlug || undefined;
+      const branchName = this.branchContextService.activeBranch()?.name;
+      const cashierName = this.authService.currentUser()?.fullName || this.authService.currentUser()?.username || order.cashierName;
+
+      const printData = this.reportPrintService.buildSalesReceiptData(order, {
+        brandName,
+        companyName,
+        branchName,
+        cashierName,
+      });
+
+      await this.reportPrintService.printReceipt(template, printData);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al imprimir comprobante.';
+      this.showNotification('error', msg);
+    } finally {
+      this.isPrintingReceipt.set(false);
     }
   }
 
@@ -1023,8 +1945,115 @@ export class PosComponent implements OnInit {
     }
   }
 
-  private showNotification(type: 'success' | 'error' | 'warning' | 'info', message: string): void {
+  // =========================================================================
+  // GESTIÓN DE DESCUENTOS GRANULARES Y PRECIO LIBRE (TASK-714 / TASK-715)
+  // =========================================================================
+
+  getItemBaseCost(dishId: string): number | null {
+    if (typeof this.posService.catalogBaseCosts !== 'function') return null;
+    const costs = this.posService.catalogBaseCosts();
+    return costs ? (costs[dishId] ?? null) : null;
+  }
+
+  isOverrideBelowCost(dishId: string, price: number): boolean {
+    const baseCost = this.getItemBaseCost(dishId);
+    return baseCost !== null && price < baseCost;
+  }
+
+  openItemDiscountModal(index: number): void {
+    const item = this.posService.cartItems()[index];
+    if (!item) return;
+    this.selectedItemIndexForDiscount.set(index);
+    this.itemDiscountType.set(item.discountType === 'FIXED' ? 'FIXED' : 'PERCENTAGE');
+    this.itemDiscountValue.set(item.discountValue || 0);
+    this.showItemDiscountModal.set(true);
+  }
+
+  confirmItemDiscount(): void {
+    const idx = this.selectedItemIndexForDiscount();
+    if (idx !== null && idx >= 0) {
+      const type = this.itemDiscountType();
+      const val = Math.max(0, this.itemDiscountValue());
+      this.posService.setItemDiscount(idx, type, val);
+    }
+    this.closeItemDiscountModal();
+  }
+
+  removeItemDiscount(index?: number): void {
+    const idx = index !== undefined ? index : this.selectedItemIndexForDiscount();
+    if (idx !== null && idx >= 0) {
+      this.posService.setItemDiscount(idx, 'NONE', 0);
+    }
+    this.closeItemDiscountModal();
+  }
+
+  closeItemDiscountModal(): void {
+    this.showItemDiscountModal.set(false);
+    this.selectedItemIndexForDiscount.set(null);
+  }
+
+  openItemPriceOverrideModal(index: number): void {
+    const item = this.posService.cartItems()[index];
+    if (!item) return;
+    this.selectedItemIndexForOverride.set(index);
+    this.overridePriceInput.set(item.unitPrice);
+    this.showItemPriceOverrideModal.set(true);
+  }
+
+  confirmItemPriceOverride(): void {
+    const idx = this.selectedItemIndexForOverride();
+    if (idx !== null && idx >= 0) {
+      const price = Math.max(0, this.overridePriceInput());
+      this.posService.overrideItemPrice(idx, price);
+    }
+    this.closeItemPriceOverrideModal();
+  }
+
+  resetItemPriceOverride(index?: number): void {
+    const idx = index !== undefined ? index : this.selectedItemIndexForOverride();
+    if (idx !== null && idx >= 0) {
+      this.posService.overrideItemPrice(idx, null);
+    }
+    this.closeItemPriceOverrideModal();
+  }
+
+  closeItemPriceOverrideModal(): void {
+    this.showItemPriceOverrideModal.set(false);
+    this.selectedItemIndexForOverride.set(null);
+  }
+
+  openOrderDiscountModal(): void {
+    const currentType = this.posService.orderDiscountType();
+    this.orderDiscountTypeInput.set(currentType === 'FIXED' ? 'FIXED' : 'PERCENTAGE');
+    this.orderDiscountValueInput.set(this.posService.orderDiscountValue() || 0);
+    this.showOrderDiscountModal.set(true);
+  }
+
+  confirmOrderDiscount(): void {
+    const type = this.orderDiscountTypeInput();
+    const val = Math.max(0, this.orderDiscountValueInput());
+    this.posService.setOrderDiscount(type, val);
+    this.closeOrderDiscountModal();
+  }
+
+  removeOrderDiscount(): void {
+    this.posService.setOrderDiscount('NONE', 0);
+    this.closeOrderDiscountModal();
+  }
+
+  closeOrderDiscountModal(): void {
+    this.showOrderDiscountModal.set(false);
+  }
+
+  private showNotification(
+    type: 'success' | 'error' | 'warning' | 'info',
+    message: string,
+    skipPortalToast = false
+  ): void {
     this.notification.set({ type, message });
+    if (!skipPortalToast) {
+      this.notificationService?.[type](message);
+    }
     setTimeout(() => {
       this.notification.set(null);
     }, 4500);

@@ -19,9 +19,47 @@ public record OrderCancelledEvent(
     List<OrderItemSummary> items,
     Instant cancelledAt,
     UUID cancelledBy,
-    UUID authorizedBy
+    UUID authorizedBy,
+    String cancellationPolicy,
+    String stockDisposition
 ) {
     public OrderCancelledEvent {
         items = items != null ? List.copyOf(items) : List.of();
+    }
+
+    public OrderCancelledEvent(
+        UUID eventId,
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        UUID cashShiftId,
+        String ticketNumber,
+        BigDecimal totalAmount,
+        String refundMethod,
+        boolean wasPrepared,
+        String wastePolicyApplied,
+        List<OrderItemSummary> items,
+        Instant cancelledAt,
+        UUID cancelledBy,
+        UUID authorizedBy
+    ) {
+        this(
+            eventId,
+            tenantId,
+            branchId,
+            orderId,
+            cashShiftId,
+            ticketNumber,
+            totalAmount,
+            refundMethod,
+            wasPrepared,
+            wastePolicyApplied,
+            items,
+            cancelledAt,
+            cancelledBy,
+            authorizedBy,
+            "KITCHEN_PREP_CHECK",
+            wasPrepared ? "WASTE" : "RESTOCK"
+        );
     }
 }

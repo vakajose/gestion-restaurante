@@ -3,12 +3,11 @@ package com.restaurant.app.modules.inventory.internal;
 import com.restaurant.app.core.common.exception.InsufficientStockException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.config.api.TenantConfigService;
-import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
-import com.restaurant.app.modules.catalog.api.DishDto;
-import com.restaurant.app.modules.catalog.api.DishRecipeDto;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
-import com.restaurant.app.modules.catalog.api.InventoryStrategy;
-import com.restaurant.app.modules.catalog.api.RecipeIngredientDto;
+import com.restaurant.app.core.inventory.api.CatalogConsumptionPolicy;
+import com.restaurant.app.core.inventory.api.CatalogItemRef;
+import com.restaurant.app.core.inventory.api.ConsumptionLine;
+import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
+import com.restaurant.app.core.inventory.api.SellableConsumptionSpec;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
@@ -23,6 +22,8 @@ import com.restaurant.app.modules.pos.api.OrderPaidEvent;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,7 +46,7 @@ class KardexService implements InventoryPublicApi {
 
     private final BranchStockRepository branchStockRepository;
     private final KardexMovementRepository kardexMovementRepository;
-    private final CatalogPublicApi catalogPublicApi;
+    private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final TenantConfigService tenantConfigService;
     private final ManualIsolatedStrategy manualIsolatedStrategy;
     private final AutomaticPermissiveStrategy automaticPermissiveStrategy;
@@ -53,22 +54,25 @@ class KardexService implements InventoryPublicApi {
     private final InventoryStrategyFactory inventoryStrategyFactory;
     private final ConfigurationPublicApi configurationPublicApi;
     private final PreparedDishBufferRepository preparedDishBufferRepository;
+    private final ObjectProvider<InventoryItemRepository> inventoryItemRepositoryProvider;
 
+    @Autowired
     KardexService(
         BranchStockRepository branchStockRepository,
         KardexMovementRepository kardexMovementRepository,
-        CatalogPublicApi catalogPublicApi,
+        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         TenantConfigService tenantConfigService,
         ManualIsolatedStrategy manualIsolatedStrategy,
         AutomaticPermissiveStrategy automaticPermissiveStrategy,
         AutomaticStrictStrategy automaticStrictStrategy,
         InventoryStrategyFactory inventoryStrategyFactory,
         ConfigurationPublicApi configurationPublicApi,
-        PreparedDishBufferRepository preparedDishBufferRepository
+        PreparedDishBufferRepository preparedDishBufferRepository,
+        ObjectProvider<InventoryItemRepository> inventoryItemRepositoryProvider
     ) {
         this.branchStockRepository = branchStockRepository;
         this.kardexMovementRepository = kardexMovementRepository;
-        this.catalogPublicApi = catalogPublicApi;
+        this.consumptionResolverProvider = consumptionResolverProvider;
         this.tenantConfigService = tenantConfigService;
         this.manualIsolatedStrategy = manualIsolatedStrategy;
         this.automaticPermissiveStrategy = automaticPermissiveStrategy;
@@ -76,6 +80,7 @@ class KardexService implements InventoryPublicApi {
         this.inventoryStrategyFactory = inventoryStrategyFactory;
         this.configurationPublicApi = configurationPublicApi;
         this.preparedDishBufferRepository = preparedDishBufferRepository;
+        this.inventoryItemRepositoryProvider = inventoryItemRepositoryProvider;
     }
 
     public void processOrderDeduction(OrderPaidEvent event) {
@@ -106,18 +111,19 @@ class KardexService implements InventoryPublicApi {
             // Se mantiene el default derivado de modeStr
         }
 
+        ConsumptionResolverPort resolver = getConsumptionResolver();
         log.info("Procesando deducción polimórfica para ticket {} ({} ítems)...", event.ticketNumber(), event.items().size());
         for (OrderItemSummary orderItem : event.items()) {
-            Optional<DishDto> dishOpt = orderItem.dishId() != null
-                ? catalogPublicApi.findDishById(orderItem.dishId())
+            Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
+                ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
                 : Optional.empty();
-            InventoryStrategy strategy = dishOpt.map(DishDto::inventoryStrategy)
-                .orElse(InventoryStrategy.RECIPE_BOM_STRICT);
+            CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
+                .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
 
-            boolean allowNegative = dishOpt.flatMap(d -> Optional.ofNullable(d.allowNegativeStockOverride()))
+            boolean allowNegative = specOpt.flatMap(s -> Optional.ofNullable(s.allowNegativeStockOverride()))
                 .orElse(globalAllowNegative);
 
-            InventoryDeductionStrategy deductionStrategy = inventoryStrategyFactory.getStrategy(strategy);
+            InventoryDeductionStrategy deductionStrategy = inventoryStrategyFactory.getStrategy(policy);
             deductionStrategy.deduct(tenantId, branchId, event.orderId(), orderItem, allowNegative);
 
             // Deducción atómica de modificadores / extras con insumo asociado (SALE_CONSUMPTION)
@@ -166,6 +172,7 @@ class KardexService implements InventoryPublicApi {
             branchStockRepository.save(stock);
         } else {
             stock = new BranchStock(tenantId, branchId, ingredientId, null, newQuantity, unitCost);
+            ensureLinkedInventoryItemId(stock, ingredientId);
             branchStockRepository.save(stock);
         }
 
@@ -184,7 +191,9 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             null
         );
+        movement.setInventoryItemId(stock.getInventoryItemId());
         kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, stock.getInventoryItemId(), neededQty.negate(), null);
     }
 
     public void processOrderCancellation(OrderCancelledEvent event) {
@@ -197,104 +206,147 @@ class KardexService implements InventoryPublicApi {
         UUID orderId = event.orderId();
         boolean wasPrepared = event.wasPrepared();
         String wastePolicy = event.wastePolicyApplied() != null ? event.wastePolicyApplied() : "ALLOW_AUTO_BUFFER_REUSE";
+        String cancellationPolicy = event.cancellationPolicy() != null && !event.cancellationPolicy().isBlank()
+            ? event.cancellationPolicy().trim().toUpperCase(java.util.Locale.ROOT)
+            : "KITCHEN_PREP_CHECK";
+        String stockDisposition = event.stockDisposition() != null && !event.stockDisposition().isBlank()
+            ? event.stockDisposition().trim().toUpperCase(java.util.Locale.ROOT)
+            : (wasPrepared ? "WASTE" : "RESTOCK");
 
-        log.info("Procesando cancelación de comanda {} en Kardex (wasPrepared={}, wastePolicy={})...",
-            event.ticketNumber(), wasPrepared, wastePolicy);
+        log.info("Procesando cancelación de ticket {} en Kardex (policy={}, disposition={}, wasPrepared={}, wastePolicy={})...",
+            event.ticketNumber(), cancellationPolicy, stockDisposition, wasPrepared, wastePolicy);
 
+        ConsumptionResolverPort resolver = getConsumptionResolver();
+
+        if ("NO_PHYSICAL_IMPACT".equals(cancellationPolicy)) {
+            log.debug("Cancelación sin impacto físico de inventario para ticket {}.", event.ticketNumber());
+            return;
+        }
+
+        if ("RESTOCK_OR_DAMAGE".equals(cancellationPolicy)) {
+            boolean restock = "RESTOCK".equals(stockDisposition);
+            processStockDispositionForItems(
+                tenantId,
+                branchId,
+                orderId,
+                event.items(),
+                resolver,
+                restock ? "RETURN_IN" : "WASTE_OUT",
+                restock
+            );
+            return;
+        }
+
+        // Política por defecto (Restaurante): KITCHEN_PREP_CHECK
         if (!wasPrepared) {
-            // Caso 1: NO preparado en cocina -> Reincorporar insumos con CANCELLATION_REVERSAL
+            processStockDispositionForItems(
+                tenantId,
+                branchId,
+                orderId,
+                event.items(),
+                resolver,
+                "CANCELLATION_REVERSAL",
+                true
+            );
+        } else if ("STRICT_WASTE".equalsIgnoreCase(wastePolicy)) {
+            processStockDispositionForItems(
+                tenantId,
+                branchId,
+                orderId,
+                event.items(),
+                resolver,
+                "WASTE_ADJUSTMENT",
+                false
+            );
+        } else {
+            // Buffer de vitrina: Guardar en prepared_dish_buffer para despacho sin nuevo descuento
             for (OrderItemSummary orderItem : event.items()) {
-                Optional<DishDto> dishOpt = orderItem.dishId() != null
-                    ? catalogPublicApi.findDishById(orderItem.dishId())
-                    : Optional.empty();
-                InventoryStrategy strategy = dishOpt.map(DishDto::inventoryStrategy)
-                    .orElse(InventoryStrategy.RECIPE_BOM_STRICT);
-
-                if (strategy == InventoryStrategy.COMMERCIAL_NO_INVENTORY) {
-                    continue;
+                List<UUID> targetDishes = resolveTargetDishes(orderItem);
+                for (UUID targetDishId : targetDishes) {
+                    PreparedDishBuffer bufferItem = new PreparedDishBuffer(
+                        tenantId,
+                        branchId,
+                        orderId,
+                        targetDishId,
+                        orderItem.quantity(),
+                        Instant.now().plus(java.time.Duration.ofHours(8)),
+                        false
+                    );
+                    preparedDishBufferRepository.save(bufferItem);
                 }
+            }
+        }
+    }
 
-                BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
+    private void processStockDispositionForItems(
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        List<OrderItemSummary> items,
+        ConsumptionResolverPort resolver,
+        String movementType,
+        boolean addBackToStock
+    ) {
+        for (OrderItemSummary orderItem : items) {
+            Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
+                ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
+                : Optional.empty();
+            CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
+                .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
 
-                if (strategy == InventoryStrategy.RECIPE_BOM_STRICT) {
-                    List<UUID> targetDishes = resolveTargetDishes(orderItem);
-                    for (UUID targetDishId : targetDishes) {
-                        Optional<DishRecipeDto> recipeOpt = catalogPublicApi.getRecipeForDish(tenantId, targetDishId);
-                        if (recipeOpt.isPresent() && recipeOpt.get().items() != null) {
-                            for (RecipeIngredientDto recipeItem : recipeOpt.get().items()) {
-                                BigDecimal neededQty = recipeItem.quantity().multiply(orderQty);
-                                restituteStock(tenantId, branchId, orderId, recipeItem.ingredientId(), neededQty);
-                            }
+            if (policy == CatalogConsumptionPolicy.NO_INVENTORY) {
+                continue;
+            }
+
+            BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
+
+            if (policy == CatalogConsumptionPolicy.BOM_RECIPE && resolver != null) {
+                List<UUID> targetSellables = resolveTargetDishes(orderItem);
+                for (UUID targetSellableId : targetSellables) {
+                    Optional<SellableConsumptionSpec> targetSpec = resolver.resolveSellableConsumption(tenantId, targetSellableId);
+                    if (targetSpec.isPresent()) {
+                        for (ConsumptionLine line : targetSpec.get().lines()) {
+                            BigDecimal neededQty = line.quantityPerUnit().multiply(orderQty);
+                            applyCancellationMovement(tenantId, branchId, orderId, line.ingredientId(), null, neededQty, movementType, addBackToStock);
                         }
                     }
                 }
+            } else if (policy == CatalogConsumptionPolicy.DIRECT_UNIT && orderItem.dishId() != null) {
+                applyCancellationMovement(tenantId, branchId, orderId, null, orderItem.dishId(), orderQty, movementType, addBackToStock);
+            }
 
-                // Reversión de modificadores con insumo
-                if (orderItem.modifiers() != null && !orderItem.modifiers().isEmpty()) {
-                    for (ModifierItemSummary mod : orderItem.modifiers()) {
-                        if (mod.ingredientId() != null && mod.quantityConsumed() != null && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
-                            BigDecimal neededQty = mod.quantityConsumed().multiply(orderQty);
-                            restituteStock(tenantId, branchId, orderId, mod.ingredientId(), neededQty);
-                        }
+            if (orderItem.modifiers() != null && !orderItem.modifiers().isEmpty()) {
+                for (ModifierItemSummary mod : orderItem.modifiers()) {
+                    if (mod.ingredientId() != null && mod.quantityConsumed() != null && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal neededQty = mod.quantityConsumed().multiply(orderQty);
+                        applyCancellationMovement(tenantId, branchId, orderId, mod.ingredientId(), null, neededQty, movementType, addBackToStock);
                     }
                 }
             }
+        }
+    }
+
+    private void applyCancellationMovement(
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        UUID ingredientId,
+        UUID dishId,
+        BigDecimal qty,
+        String movementType,
+        boolean addBackToStock
+    ) {
+        if (addBackToStock) {
+            if (ingredientId != null) {
+                restituteStock(tenantId, branchId, orderId, ingredientId, qty, movementType);
+            } else if (dishId != null) {
+                restituteDishStock(tenantId, branchId, orderId, dishId, qty, movementType);
+            }
         } else {
-            // Caso 2: SÍ preparado en cocina
-            if ("STRICT_WASTE".equalsIgnoreCase(wastePolicy)) {
-                // Registrar WASTE_ADJUSTMENT para auditar la pérdida económica
-                for (OrderItemSummary orderItem : event.items()) {
-                    Optional<DishDto> dishOpt = orderItem.dishId() != null
-                        ? catalogPublicApi.findDishById(orderItem.dishId())
-                        : Optional.empty();
-                    InventoryStrategy strategy = dishOpt.map(DishDto::inventoryStrategy)
-                        .orElse(InventoryStrategy.RECIPE_BOM_STRICT);
-
-                    if (strategy == InventoryStrategy.COMMERCIAL_NO_INVENTORY) {
-                        continue;
-                    }
-
-                    BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
-
-                    if (strategy == InventoryStrategy.RECIPE_BOM_STRICT) {
-                        List<UUID> targetDishes = resolveTargetDishes(orderItem);
-                        for (UUID targetDishId : targetDishes) {
-                            Optional<DishRecipeDto> recipeOpt = catalogPublicApi.getRecipeForDish(tenantId, targetDishId);
-                            if (recipeOpt.isPresent() && recipeOpt.get().items() != null) {
-                                for (RecipeIngredientDto recipeItem : recipeOpt.get().items()) {
-                                    BigDecimal neededQty = recipeItem.quantity().multiply(orderQty);
-                                    recordWasteMovement(tenantId, branchId, orderId, recipeItem.ingredientId(), neededQty);
-                                }
-                            }
-                        }
-                    }
-
-                    if (orderItem.modifiers() != null && !orderItem.modifiers().isEmpty()) {
-                        for (ModifierItemSummary mod : orderItem.modifiers()) {
-                            if (mod.ingredientId() != null && mod.quantityConsumed() != null && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
-                                BigDecimal neededQty = mod.quantityConsumed().multiply(orderQty);
-                                recordWasteMovement(tenantId, branchId, orderId, mod.ingredientId(), neededQty);
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Buffer de vitrina: Guardar en prepared_dish_buffer para despacho sin nuevo descuento
-                for (OrderItemSummary orderItem : event.items()) {
-                    List<UUID> targetDishes = resolveTargetDishes(orderItem);
-                    for (UUID targetDishId : targetDishes) {
-                        PreparedDishBuffer bufferItem = new PreparedDishBuffer(
-                            tenantId,
-                            branchId,
-                            orderId,
-                            targetDishId,
-                            orderItem.quantity(),
-                            Instant.now().plus(java.time.Duration.ofHours(8)),
-                            false
-                        );
-                        preparedDishBufferRepository.save(bufferItem);
-                    }
-                }
+            if (ingredientId != null) {
+                recordWasteMovement(tenantId, branchId, orderId, ingredientId, qty, movementType);
+            } else if (dishId != null) {
+                recordDishWasteMovement(tenantId, branchId, orderId, dishId, qty, movementType);
             }
         }
     }
@@ -309,7 +361,7 @@ class KardexService implements InventoryPublicApi {
         return List.of();
     }
 
-    private void restituteStock(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal qtyToRestitute) {
+    private void restituteStock(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal qtyToRestitute, String movementType) {
         BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, ingredientId)
             .orElse(null);
 
@@ -322,6 +374,7 @@ class KardexService implements InventoryPublicApi {
             branchStockRepository.save(stock);
         } else {
             stock = new BranchStock(tenantId, branchId, ingredientId, null, newQuantity, unitCost);
+            ensureLinkedInventoryItemId(stock, ingredientId);
             branchStockRepository.save(stock);
         }
 
@@ -331,7 +384,42 @@ class KardexService implements InventoryPublicApi {
             branchId,
             ingredientId,
             null,
-            "CANCELLATION_REVERSAL",
+            movementType,
+            qtyToRestitute,
+            unitCost,
+            totalCost,
+            newQuantity,
+            orderId,
+            Instant.now(),
+            null
+        );
+        movement.setInventoryItemId(stock.getInventoryItemId());
+        kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, stock.getInventoryItemId(), qtyToRestitute, null);
+    }
+
+    private void restituteDishStock(UUID tenantId, UUID branchId, UUID orderId, UUID dishId, BigDecimal qtyToRestitute, String movementType) {
+        BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId)
+            .orElse(null);
+        BigDecimal currentQty = stock != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+        BigDecimal unitCost = stock != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+        BigDecimal newQuantity = currentQty.add(qtyToRestitute);
+
+        if (stock != null) {
+            stock.setCurrentQuantity(newQuantity);
+            branchStockRepository.save(stock);
+        } else {
+            stock = new BranchStock(tenantId, branchId, null, dishId, newQuantity, unitCost);
+            branchStockRepository.save(stock);
+        }
+
+        BigDecimal totalCost = unitCost.multiply(qtyToRestitute).setScale(2, RoundingMode.HALF_UP);
+        KardexMovement movement = new KardexMovement(
+            tenantId,
+            branchId,
+            null,
+            dishId,
+            movementType,
             qtyToRestitute,
             unitCost,
             totalCost,
@@ -343,7 +431,7 @@ class KardexService implements InventoryPublicApi {
         kardexMovementRepository.save(movement);
     }
 
-    private void recordWasteMovement(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal wasteQty) {
+    private void recordWasteMovement(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal wasteQty, String movementType) {
         BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, ingredientId)
             .orElse(null);
 
@@ -356,7 +444,35 @@ class KardexService implements InventoryPublicApi {
             branchId,
             ingredientId,
             null,
-            "WASTE_ADJUSTMENT",
+            movementType,
+            wasteQty,
+            unitCost,
+            totalCost,
+            currentQty,
+            orderId,
+            Instant.now(),
+            null
+        );
+        if (stock != null) {
+            movement.setInventoryItemId(stock.getInventoryItemId());
+        }
+        kardexMovementRepository.save(movement);
+    }
+
+    private void recordDishWasteMovement(UUID tenantId, UUID branchId, UUID orderId, UUID dishId, BigDecimal wasteQty, String movementType) {
+        BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId)
+            .orElse(null);
+
+        BigDecimal currentQty = stock != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+        BigDecimal unitCost = stock != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+        BigDecimal totalCost = unitCost.multiply(wasteQty).setScale(2, RoundingMode.HALF_UP);
+
+        KardexMovement movement = new KardexMovement(
+            tenantId,
+            branchId,
+            null,
+            dishId,
+            movementType,
             wasteQty,
             unitCost,
             totalCost,
@@ -378,17 +494,20 @@ class KardexService implements InventoryPublicApi {
     @Override
     @Transactional(readOnly = true)
     public List<StockBalanceDto> getBranchStockSummary(UUID tenantId, UUID branchId) {
-        Map<UUID, IngredientDto> ingredientMap = catalogPublicApi.getAllIngredients(tenantId)
+        ConsumptionResolverPort resolver = getConsumptionResolver();
+        List<CatalogItemRef> catalogItems = resolver != null ? resolver.listCatalogItems(tenantId) : List.of();
+        Map<UUID, CatalogItemRef> ingredientMap = catalogItems
             .stream()
-            .collect(Collectors.toMap(IngredientDto::id, i -> i, (a, b) -> a));
+            .collect(Collectors.toMap(CatalogItemRef::ingredientId, i -> i, (a, b) -> a));
 
         Map<UUID, BranchStock> stockMap = branchStockRepository.findByTenantIdAndBranchId(tenantId, branchId)
             .stream()
+            .filter(s -> s.getIngredientId() != null)
             .collect(Collectors.toMap(BranchStock::getIngredientId, s -> s, (a, b) -> a));
 
         List<StockBalanceDto> summary = new ArrayList<>();
-        for (IngredientDto ing : ingredientMap.values()) {
-            BranchStock stock = stockMap.get(ing.id());
+        for (CatalogItemRef ing : ingredientMap.values()) {
+            BranchStock stock = stockMap.get(ing.ingredientId());
             BigDecimal qty = stock != null && stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
             BigDecimal cost = stock != null && stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
             BigDecimal totalVal = qty.multiply(cost).setScale(2, RoundingMode.HALF_UP);
@@ -397,7 +516,7 @@ class KardexService implements InventoryPublicApi {
 
             summary.add(new StockBalanceDto(
                 stock != null ? stock.getId() : null,
-                ing.id(),
+                ing.ingredientId(),
                 ing.name(),
                 ing.unitOfMeasure(),
                 qty,
@@ -421,6 +540,8 @@ class KardexService implements InventoryPublicApi {
         BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, request.ingredientId())
             .orElseGet(() -> new BranchStock(tenantId, branchId, request.ingredientId(), BigDecimal.ZERO, BigDecimal.ZERO));
 
+        BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+        ensureLinkedInventoryItemId(stock, request.ingredientId());
         stock.setCurrentQuantity(request.quantity());
         stock.setAverageUnitCost(request.unitCost());
         BranchStock saved = branchStockRepository.save(stock);
@@ -440,7 +561,9 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             null
         );
+        movement.setInventoryItemId(saved.getInventoryItemId());
         kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, saved.getInventoryItemId(), request.quantity().subtract(prevQty), request.unitCost());
     }
 
     @Override
@@ -455,6 +578,7 @@ class KardexService implements InventoryPublicApi {
         BigDecimal unitCost = request.unitCost() != null ? request.unitCost()
             : (stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO);
 
+        ensureLinkedInventoryItemId(stock, request.ingredientId());
         stock.setCurrentQuantity(newQty);
         stock.setAverageUnitCost(unitCost);
         BranchStock saved = branchStockRepository.save(stock);
@@ -474,9 +598,14 @@ class KardexService implements InventoryPublicApi {
             Instant.now(),
             userId
         );
+        movement.setInventoryItemId(saved.getInventoryItemId());
         kardexMovementRepository.save(movement);
+        syncInventoryItemDelta(tenantId, saved.getInventoryItemId(), diff, unitCost);
 
-        IngredientDto ing = catalogPublicApi.findIngredientById(request.ingredientId()).orElse(null);
+        ConsumptionResolverPort resolver = getConsumptionResolver();
+        CatalogItemRef ing = resolver != null
+            ? resolver.findCatalogItemById(request.ingredientId()).orElse(null)
+            : null;
         String name = ing != null ? ing.name() : "Insumo";
         String uom = ing != null ? ing.unitOfMeasure() : "UNIT";
         BigDecimal alert = ing != null && ing.minStockAlert() != null ? ing.minStockAlert() : BigDecimal.ZERO;
@@ -497,19 +626,38 @@ class KardexService implements InventoryPublicApi {
 
     @Transactional(readOnly = true)
     public List<KardexMovementDto> getKardexMovements(UUID tenantId, UUID branchId, UUID ingredientId) {
-        Map<UUID, IngredientDto> ingredientMap = catalogPublicApi.getAllIngredients(tenantId)
+        ConsumptionResolverPort resolver = getConsumptionResolver();
+        Map<UUID, CatalogItemRef> ingredientMap = (resolver != null ? resolver.listCatalogItems(tenantId) : List.<CatalogItemRef>of())
             .stream()
-            .collect(Collectors.toMap(IngredientDto::id, i -> i, (a, b) -> a));
+            .collect(Collectors.toMap(CatalogItemRef::ingredientId, i -> i, (a, b) -> a));
 
         List<KardexMovement> movements = (ingredientId != null)
             ? kardexMovementRepository.findByTenantIdAndBranchIdAndIngredientIdOrderByMovementDateDesc(tenantId, branchId, ingredientId)
             : kardexMovementRepository.findByTenantIdAndBranchIdOrderByMovementDateDesc(tenantId, branchId);
 
+        InventoryItemRepository itemRepo = inventoryItemRepositoryProvider != null
+            ? inventoryItemRepositoryProvider.getIfAvailable()
+            : null;
+        Map<UUID, InventoryItem> itemMap = Map.of();
+        if (itemRepo != null) {
+            List<UUID> itemIds = movements.stream()
+                .map(KardexMovement::getInventoryItemId)
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+            if (!itemIds.isEmpty()) {
+                itemMap = itemRepo.findByTenantIdAndIdIn(tenantId, itemIds).stream()
+                    .collect(Collectors.toMap(InventoryItem::getId, item -> item, (a, b) -> a));
+            }
+        }
+        final Map<UUID, InventoryItem> resolvedItemMap = itemMap;
+
         return movements.stream()
             .map(m -> {
-                IngredientDto ing = ingredientMap.get(m.getIngredientId());
-                String name = ing != null ? ing.name() : "Desconocido";
-                String uom = ing != null ? ing.unitOfMeasure() : "UNIT";
+                CatalogItemRef ing = ingredientMap.get(m.getIngredientId());
+                InventoryItem item = m.getInventoryItemId() != null ? resolvedItemMap.get(m.getInventoryItemId()) : null;
+                String name = ing != null ? ing.name() : (item != null ? item.getName() : "Desconocido");
+                String uom = ing != null ? ing.unitOfMeasure() : (item != null ? item.getUnit() : "UNIT");
                 return new KardexMovementDto(
                     m.getId(),
                     m.getIngredientId(),
@@ -526,6 +674,42 @@ class KardexService implements InventoryPublicApi {
                 );
             })
             .toList();
+    }
+
+    private ConsumptionResolverPort getConsumptionResolver() {
+        return consumptionResolverProvider != null ? consumptionResolverProvider.getIfAvailable() : null;
+    }
+
+    private void ensureLinkedInventoryItemId(BranchStock stock, UUID ingredientId) {
+        if (stock.getInventoryItemId() != null || ingredientId == null) {
+            return;
+        }
+        ConsumptionResolverPort resolver = getConsumptionResolver();
+        if (resolver != null) {
+            resolver.findCatalogItemById(ingredientId)
+                .map(CatalogItemRef::inventoryItemId)
+                .ifPresent(stock::setInventoryItemId);
+        }
+    }
+
+    private void syncInventoryItemDelta(UUID tenantId, UUID inventoryItemId, BigDecimal qtyDelta, BigDecimal updatedUnitCost) {
+        if (inventoryItemId == null || inventoryItemRepositoryProvider == null) {
+            return;
+        }
+        InventoryItemRepository itemRepo = inventoryItemRepositoryProvider.getIfAvailable();
+        if (itemRepo == null) {
+            return;
+        }
+        itemRepo.findByIdAndTenantId(inventoryItemId, tenantId).ifPresent(item -> {
+            if (qtyDelta != null) {
+                BigDecimal prev = item.getCurrentStock() != null ? item.getCurrentStock() : BigDecimal.ZERO;
+                item.setCurrentStock(prev.add(qtyDelta).setScale(4, RoundingMode.HALF_UP));
+            }
+            if (updatedUnitCost != null) {
+                item.setBaseUnitCost(updatedUnitCost.setScale(4, RoundingMode.HALF_UP));
+            }
+            itemRepo.save(item);
+        });
     }
 
     @Override

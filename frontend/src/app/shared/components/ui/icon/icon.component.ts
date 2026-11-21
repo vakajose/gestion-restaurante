@@ -37,6 +37,7 @@ export const SOLAR_ICON_REGISTRY = {
   'unlock': `<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></g>`,
   'chart-square': `<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="M8 17v-4m4 4v-8m4 8v-5"/></g>`,
   'receipt-list': `<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M4 4v16l2.5-1.5L9 20l2.5-1.5L14 20l2.5-1.5L19 20V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1Z"/><path d="M8 8h8m-8 4h8m-8 4h5"/></g>`,
+  'book-open': `<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5Zm20 0A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22V5.5Z"/></g>`,
 } as const;
 
 export type SolarIconName = keyof typeof SOLAR_ICON_REGISTRY;

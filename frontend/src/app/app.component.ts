@@ -1,12 +1,35 @@
-import { Component, computed, inject, signal, OnInit, DestroyRef, HostListener } from '@angular/core';
-import { Router, RouterOutlet, RouterLink, RouterLinkActive, NavigationEnd } from '@angular/router';
+import {
+  Component,
+  DestroyRef,
+  HostListener,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
+import { CompanyService } from './core/services/company.service';
 import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
+import { PlatformBrandingService } from './core/services/platform-branding.service';
+import { VerticalProfileService } from './core/services/vertical-profile.service';
+import { TenantBindingService } from './features/auth/tenant-binding.service';
+import {
+  NavItem,
+  NavigationRegistryService,
+} from './core/services/navigation-registry.service';
 import { ProductTourComponent } from './core/components/product-tour/product-tour.component';
 import { InactivityWarningModalComponent } from './core/components/inactivity-modal/inactivity-modal.component';
 import {
@@ -15,7 +38,7 @@ import {
   ThemeCustomizerComponent,
   ToastPortalComponent,
 } from './shared/components/ui';
-import { BranchDto } from './core/models/company.models';
+import { BranchDto, TenantDto } from './core/models/company.models';
 
 @Component({
   selector: 'app-root',
@@ -42,10 +65,41 @@ export class AppComponent implements OnInit {
   readonly branchContextService = inject(BranchContextService);
   readonly tourService = inject(OnboardingTourService);
   readonly idleTimerService = inject(IdleTimerService);
-  readonly title = 'Gestión Restaurante';
+  readonly platformBrandingService = inject(PlatformBrandingService);
+  readonly verticalProfileService = inject(VerticalProfileService);
+  readonly navigationRegistry = inject(NavigationRegistryService);
+  private readonly companyService = inject(CompanyService, { optional: true });
+  private readonly tenantBindingService = inject(TenantBindingService, { optional: true });
+
+  readonly title = this.platformBrandingService.brandName;
+  readonly brandInitial = computed<string>(() => {
+    const name = this.title().trim();
+    return name.length > 0 ? name.charAt(0).toUpperCase() : 'T';
+  });
+  readonly companyInfo = signal<TenantDto | null>(null);
+  readonly restaurantDisplayName = computed<string>(() => {
+    const legal = this.companyInfo()?.legalName?.trim();
+    if (legal && legal.length > 0) {
+      return legal;
+    }
+    const bound = this.tenantBindingService?.getBoundTenant()?.commercialName?.trim();
+    if (bound && bound.length > 0) {
+      return bound;
+    }
+    return this.title();
+  });
+  readonly restaurantInitial = computed<string>(() => {
+    const name = this.restaurantDisplayName().trim();
+    return name.length > 0 ? name.charAt(0).toUpperCase() : 'R';
+  });
 
   readonly isBranchDropdownOpen = signal<boolean>(false);
   readonly isSidebarOpen = signal<boolean>(false);
+  readonly currentUrl = signal<string>('');
+  readonly expandedGroupIds = signal<Set<string>>(new Set(['team-security', 'system-config']));
+  readonly activeFlyoutGroupId = signal<string | null>(null);
+  private lastLoadedVerticalTenantId: string | null = null;
+  private lastLoadedCompanyTenantId: string | null = null;
 
   /**
    * Indica si en pantallas Desktop (>= 1024px) el sidebar está en modo Mini-Rail (76px solo íconos).
@@ -67,7 +121,7 @@ export class AppComponent implements OnInit {
 
   readonly sidebarClasses = computed<string>(() => {
     const base =
-      'fixed inset-y-0 left-0 z-50 lg:static lg:z-auto w-[270px] flex flex-col flex-shrink-0 sidebar-surface border-r transition-all duration-300 ease-in-out lg:translate-x-0';
+      'fixed inset-y-0 left-0 z-50 lg:relative lg:z-40 w-[270px] flex flex-col flex-shrink-0 sidebar-surface border-r transition-all duration-300 ease-in-out lg:translate-x-0';
     const mobileState = this.isSidebarOpen() ? 'translate-x-0' : '-translate-x-full';
     const desktopState = this.isMiniRailActive()
       ? 'lg:w-[76px]'
@@ -78,30 +132,119 @@ export class AppComponent implements OnInit {
   });
 
   constructor() {
+    this.currentUrl.set(this.router.url || '');
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(() => {
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects || event.url);
+        this.autoExpandForUrl(this.currentUrl());
+        this.activeFlyoutGroupId.set(null);
         this.closeSidebar();
       });
+
+    effect(() => {
+      const user = this.authService.currentUser();
+      if (user && user.tenantId && user.tenantId !== this.lastLoadedVerticalTenantId) {
+        this.lastLoadedVerticalTenantId = user.tenantId;
+        this.verticalProfileService.loadProfile().subscribe({ error: () => undefined });
+      } else if (!user) {
+        this.lastLoadedVerticalTenantId = null;
+      }
+      if (user && user.tenantId && user.tenantId !== this.lastLoadedCompanyTenantId) {
+        this.lastLoadedCompanyTenantId = user.tenantId;
+        this.companyService?.getCompany().subscribe({
+          next: (tenant) => this.companyInfo.set(tenant),
+          error: () => undefined,
+        });
+      } else if (!user) {
+        this.lastLoadedCompanyTenantId = null;
+        this.companyInfo.set(null);
+      }
+    });
   }
 
   ngOnInit(): void {
+    this.platformBrandingService.loadBranding().subscribe();
     if (this.authService.isAuthenticated()) {
       this.branchContextService.loadBranches().subscribe();
       this.idleTimerService.startWatching();
     }
   }
 
+  isGroupExpanded(groupId: string): boolean {
+    return this.expandedGroupIds().has(groupId);
+  }
+
+  isGroupRouteActive(item: NavItem): boolean {
+    const url = this.currentUrl();
+    if (item.route && url.startsWith(item.route)) {
+      return true;
+    }
+    if (item.children) {
+      return item.children.some((c) => url.startsWith(c.route));
+    }
+    return false;
+  }
+
+  toggleGroup(item: NavItem): void {
+    if (this.isMiniRailActive()) {
+      this.activeFlyoutGroupId.update((current) => (current === item.id ? null : item.id));
+      return;
+    }
+    this.expandedGroupIds.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(item.id)) {
+        next.delete(item.id);
+      } else {
+        next.add(item.id);
+      }
+      return next;
+    });
+  }
+
+  openMiniRailFlyout(groupId: string): void {
+    if (this.isMiniRailActive()) {
+      this.activeFlyoutGroupId.set(groupId);
+    }
+  }
+
+  closeMiniRailFlyout(): void {
+    this.activeFlyoutGroupId.set(null);
+  }
+
+  private autoExpandForUrl(url: string): void {
+    const sections = this.navigationRegistry.sections();
+    const matchedIds: string[] = [];
+    for (const section of sections) {
+      for (const item of section.items) {
+        if (item.children && item.children.some((c) => url.startsWith(c.route))) {
+          matchedIds.push(item.id);
+        }
+      }
+    }
+    if (matchedIds.length > 0) {
+      this.expandedGroupIds.update((prev) => {
+        const next = new Set(prev);
+        for (const id of matchedIds) {
+          next.add(id);
+        }
+        return next;
+      });
+    }
+  }
+
   toggleSidebar(): void {
     this.isSidebarOpen.update((open) => !open);
     this.themeService.toggleDesktopSidebar();
+    this.activeFlyoutGroupId.set(null);
   }
 
   closeSidebar(): void {
     this.isSidebarOpen.set(false);
+    this.activeFlyoutGroupId.set(null);
   }
 
   openSidebar(): void {
@@ -110,6 +253,9 @@ export class AppComponent implements OnInit {
 
   @HostListener('window:keydown.escape')
   handleEscape(): void {
+    if (this.activeFlyoutGroupId()) {
+      this.closeMiniRailFlyout();
+    }
     if (this.isSidebarOpen()) {
       this.closeSidebar();
     }
@@ -143,6 +289,7 @@ export class AppComponent implements OnInit {
   logout(): void {
     this.idleTimerService.stopWatching();
     this.branchContextService.clear();
+    this.verticalProfileService.clear();
     this.authService.logout();
     this.closeSidebar();
   }

@@ -1,0 +1,194 @@
+import { TestBed } from '@angular/core/testing';
+import { ReportPrintService } from './report-print.service';
+import { ReportTemplate, SalesReceiptPrintData } from './reporting.models';
+import { OrderDto } from '../models/pos.models';
+
+describe('ReportPrintService', () => {
+  let service: ReportPrintService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [ReportPrintService],
+    });
+    service = TestBed.inject(ReportPrintService);
+  });
+
+  it('debe crearse correctamente', () => {
+    expect(service).toBeTruthy();
+  });
+
+  describe('escapeHtml y sanitizeHtml', () => {
+    it('debe escapar caracteres peligrosos para prevenir XSS', () => {
+      const malicious = '<script>alert("hack")</script>&<img src="x" onerror="evil()"/>';
+      const escaped = service.escapeHtml(malicious);
+
+      expect(escaped).not.toContain('<script>');
+      expect(escaped).toContain('&lt;script&gt;');
+      expect(escaped).toContain('&amp;');
+      expect(escaped).toContain('&quot;');
+    });
+
+    it('debe sanitizar tags script, iframe y eventos inline en HTML', () => {
+      const rawHtml = `
+        <div>
+          <script>alert(1)</script>
+          <iframe src="evil.com"></iframe>
+          <button onclick="steal()">Click</button>
+          <a href="javascript:void(0)">Link</a>
+          <span>Válido</span>
+        </div>
+      `;
+      const sanitized = service.sanitizeHtml(rawHtml);
+
+      expect(sanitized).not.toContain('<script');
+      expect(sanitized).not.toContain('<iframe');
+      expect(sanitized).not.toContain('onclick=');
+      expect(sanitized).not.toContain('javascript:');
+      expect(sanitized).toContain('<span>Válido</span>');
+    });
+  });
+
+  describe('getExactPageCss', () => {
+    it('debe emitir @page exacto para ROLL_58MM', () => {
+      const css = service.getExactPageCss('ROLL_58MM');
+      expect(css).toContain('size: 58mm auto;');
+      expect(css).toContain('margin: 1.5mm;');
+    });
+
+    it('debe emitir @page exacto para ROLL_80MM', () => {
+      const css = service.getExactPageCss('ROLL_80MM');
+      expect(css).toContain('size: 80mm auto;');
+      expect(css).toContain('margin: 2mm;');
+    });
+
+    it('debe emitir @page exacto para LETTER', () => {
+      const css = service.getExactPageCss('LETTER');
+      expect(css).toContain('size: letter;');
+      expect(css).toContain('margin: 12mm;');
+    });
+  });
+
+  describe('interpolateTemplate', () => {
+    const mockTemplate80: ReportTemplate = {
+      id: 'tpl-1',
+      code: 'POS_80_TEST',
+      name: 'Ticket Test 80mm',
+      moduleCode: 'POS',
+      reportType: 'SALES_RECEIPT',
+      paperFormat: 'ROLL_80MM',
+      stylePreset: 'DETAILED',
+      htmlTemplate: `
+        <div class="ticket">
+          <h1>{{brandName}}</h1>
+          <p>Tck: #{{ticketNumber}} - {{branchName}}</p>
+          <p>Cliente: {{customerName}} | Atendido: {{cashierName}}</p>
+          <table>{{itemsRows}}</table>
+          <p>Subtotal: {{subtotal}} | Total: {{total}}</p>
+          <p>Pago: {{paymentMethod}}</p>
+          {{notes}}
+        </div>
+      `,
+      cssStyles: '@page { size: 80mm auto; }',
+      isSystemPreset: true,
+      isActive: true,
+    };
+
+    const mockData: SalesReceiptPrintData = {
+      brandName: 'Restaurante El Gaucho <script>evil()</script>',
+      branchName: 'Sucursal Central',
+      ticketNumber: '1024',
+      issuedAt: '2026-11-20 18:30',
+      cashierName: 'Juan Pérez',
+      modalityLabel: 'Mesa 4',
+      customerName: 'Carlos <img src=x onerror=alert(1)>',
+      items: [
+        { name: 'Hamburguesa Especial', quantity: 2, unitPrice: 35.0, total: 70.0 },
+        { name: 'Gaseosa 500ml', quantity: 1, unitPrice: 10.0, total: 10.0 },
+      ],
+      subtotal: 80.0,
+      total: 80.0,
+      paymentMethod: 'EFECTIVO',
+      notes: 'Sin cebolla <script>drop()</script>',
+    };
+
+    it('debe interpolar correctamente todos los placeholders escapando datos de usuario', () => {
+      const rendered = service.interpolateTemplate(mockTemplate80, mockData);
+
+      expect(rendered).toContain('Restaurante El Gaucho');
+      expect(rendered).not.toContain('<script>evil()</script>');
+      expect(rendered).toContain('#1024');
+      expect(rendered).toContain('Carlos &lt;img');
+      expect(rendered).not.toContain('onerror=alert(1)');
+      expect(rendered).toContain('2x Hamburguesa Especial');
+      expect(rendered).toContain('80.00');
+      expect(rendered).toContain('EFECTIVO');
+      expect(rendered).toContain('Sin cebolla');
+      expect(rendered).not.toContain('<script>drop()</script>');
+    });
+
+    it('debe construir el documento HTML completo con estilos y @page', () => {
+      const fullDoc = service.buildFullHtmlDocument(mockTemplate80, mockData);
+
+      expect(fullDoc).toContain('<!DOCTYPE html>');
+      expect(fullDoc).toContain('@page { size: 80mm auto; margin: 2mm; }');
+      expect(fullDoc).toContain('Restaurante El Gaucho');
+    });
+  });
+
+  describe('buildSalesReceiptData', () => {
+    it('debe mapear un OrderDto a SalesReceiptPrintData con branding y desglose de descuentos', () => {
+      const mockOrder = {
+        id: 'ord-123',
+        branchId: 'b-1',
+        ticketNumber: '105',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 90,
+        subtotalBeforeDiscounts: 110,
+        itemDiscountsTotal: 10,
+        orderDiscountAmount: 10,
+        appliedRuleIds: 'RULE-COMBO-PROMO',
+        customerName: 'María Pérez',
+        cashierName: 'Cajero 1',
+        createdAt: '2026-11-20T20:00:00.000Z',
+        items: [
+          {
+            dishName: 'Hamburguesa Triple',
+            quantity: 2,
+            unitPrice: 50,
+            subtotal: 90,
+            discountAmount: 10,
+            discountType: 'PERCENTAGE',
+            discountValue: 10,
+          },
+          {
+            dishName: 'Gaseosa',
+            quantity: 1,
+            unitPrice: 10,
+            subtotal: 10,
+            discountAmount: 0,
+          },
+        ],
+      } as unknown as OrderDto;
+
+      const result = service.buildSalesReceiptData(mockOrder, {
+        brandName: 'Mi Restaurante Gourmet',
+        branchName: 'Sucursal Norte',
+        companyName: 'Holding Gastronómico',
+      });
+
+      expect(result.brandName).toBe('Mi Restaurante Gourmet');
+      expect(result.branchName).toBe('Sucursal Norte');
+      expect(result.ticketNumber).toBe('105');
+      expect(result.customerName).toBe('María Pérez');
+      expect(result.items.length).toBe(2);
+      expect(result.total).toBe(90);
+      expect(result.subtotal).toBe(110);
+      expect(result.discounts?.length).toBe(2);
+      expect(result.discounts?.[0].label).toContain('Desc. Hamburguesa Triple (10%)');
+      expect(result.discounts?.[0].amount).toBe(10);
+      expect(result.discounts?.[1].label).toContain('RULE-COMBO-PROMO');
+      expect(result.discounts?.[1].amount).toBe(10);
+    });
+  });
+});

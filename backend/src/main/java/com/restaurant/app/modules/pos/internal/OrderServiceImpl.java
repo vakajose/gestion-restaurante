@@ -7,12 +7,22 @@ import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.security.SystemPermissions;
+import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.security.api.UserPublicApi;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.ComboDto;
+import com.restaurant.app.modules.catalog.api.ComboItemDto;
+import com.restaurant.app.modules.catalog.api.DailyMenuDto;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.catalog.api.DishDto;
+import com.restaurant.app.modules.catalog.api.ShiftMenuDto;
+import com.restaurant.app.modules.catalog.api.ShiftMenuItemDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
@@ -48,11 +58,16 @@ import com.restaurant.app.modules.pos.api.PosPublicApi;
 import com.restaurant.app.modules.pos.api.ShiftSalesSummaryDto;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -121,6 +136,21 @@ class OrderServiceImpl implements PosPublicApi {
         return userId;
     }
 
+    private boolean isSpringSecurityAuthorized(String permission) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) {
+            return false;
+        }
+        return auth.getAuthorities().stream().anyMatch(a ->
+            a.getAuthority().equals(permission) ||
+            a.getAuthority().equals("*") ||
+            a.getAuthority().equals("ROLE_ADMIN_TENANT") ||
+            a.getAuthority().equals("ROLE_SUPERADMIN") ||
+            a.getAuthority().equals("ADMIN_TENANT") ||
+            a.getAuthority().equals("SUPERADMIN")
+        );
+    }
+
     @Override
     public OrderDto placeOrder(CreateOrderRequest request) {
         return createOrder(request).order();
@@ -187,7 +217,60 @@ class OrderServiceImpl implements PosPublicApi {
         // 4. Generación de ticket_number secuencial diario por sucursal
         String ticketNumber = generateDailyTicketNumber(tenantId, request.branchId());
 
+        // 4.1. Resolución de menú activo y validación de combos dinámicos (PB-061)
+        Map<UUID, ComboDto> comboCache = new HashMap<>();
+        boolean hasComboItems = request.items().stream().anyMatch(i -> i.comboId() != null);
+        Set<UUID> restrictedMenuDishIds = hasComboItems
+            ? resolveRestrictedDailyMenuDishIds(tenantId, request.branchId(), cashShiftId)
+            : null;
+
+        // 4.2. Validación de Seguridad RBAC y Precio Libre / Descuentos Granulares (TASK-715)
+        boolean isPriceOverridden = Boolean.TRUE.equals(request.priceOverridden())
+            || request.items().stream().anyMatch(i -> Boolean.TRUE.equals(i.priceOverridden()));
+
+        boolean hasOrderDiscount = (request.orderDiscountAmount() != null && request.orderDiscountAmount().compareTo(BigDecimal.ZERO) > 0)
+            || (request.orderDiscountType() != null && !"NONE".equalsIgnoreCase(request.orderDiscountType()) && request.orderDiscountValue() != null && request.orderDiscountValue().compareTo(BigDecimal.ZERO) > 0);
+
+        boolean hasItemDiscount = request.items().stream().anyMatch(i ->
+            (i.discountAmount() != null && i.discountAmount().compareTo(BigDecimal.ZERO) > 0)
+            || (i.discountType() != null && !"NONE".equalsIgnoreCase(i.discountType()) && i.discountValue() != null && i.discountValue().compareTo(BigDecimal.ZERO) > 0)
+        );
+
+        TenantContext tenantContext = TenantContextHolder.getContext().orElse(null);
+        boolean hasPriceOverridePerm = (tenantContext != null && tenantContext.hasPermission(SystemPermissions.POS_PRICE_OVERRIDE))
+            || isSpringSecurityAuthorized(SystemPermissions.POS_PRICE_OVERRIDE);
+
+        boolean hasDiscountApplyPerm = (tenantContext != null && (tenantContext.hasPermission(SystemPermissions.POS_DISCOUNT_APPLY) || tenantContext.hasPermission(SystemPermissions.POS_PRICE_OVERRIDE)))
+            || isSpringSecurityAuthorized(SystemPermissions.POS_DISCOUNT_APPLY)
+            || isSpringSecurityAuthorized(SystemPermissions.POS_PRICE_OVERRIDE);
+
+        if (isPriceOverridden) {
+            boolean allowManualOverride = configurationPublicApi.getBoolean(
+                SystemParameter.POS_ALLOW_MANUAL_PRICE_OVERRIDE,
+                request.branchId(),
+                tenantId
+            );
+            if (!allowManualOverride) {
+                throw new AccessDeniedException(
+                    "La modificación manual de precios (precio libre) está deshabilitada en la sucursal"
+                );
+            }
+            if (!hasPriceOverridePerm) {
+                throw new AccessDeniedException(
+                    "No cuenta con autorización para sobreescribir precios manualmente (pos:price_override)"
+                );
+            }
+        }
+
+        if ((hasOrderDiscount || hasItemDiscount) && !hasDiscountApplyPerm) {
+            throw new AccessDeniedException(
+                "No cuenta con autorización para aplicar descuentos (pos:discount_apply)"
+            );
+        }
+
         // 5. Cálculo de totales y creación de ítems
+        BigDecimal subtotalBeforeDiscountsTotal = BigDecimal.ZERO;
+        BigDecimal itemDiscountsTotal = BigDecimal.ZERO;
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<OrderItem> orderItems = new ArrayList<>();
 
@@ -202,7 +285,18 @@ class OrderServiceImpl implements PosPublicApi {
                 throw new ValidationException("El precio unitario no puede ser nulo ni negativo");
             }
 
-            BigDecimal unitPrice = itemReq.unitPrice().setScale(2, RoundingMode.HALF_UP);
+            if (itemReq.comboId() != null) {
+                validateComboOrderItem(tenantId, request.branchId(), itemReq, restrictedMenuDishIds, comboCache);
+            }
+
+            BigDecimal resolvedUnitPrice = itemReq.unitPrice();
+            if (itemReq.dishId() != null && itemReq.comboId() == null && !Boolean.TRUE.equals(itemReq.priceOverridden())) {
+                resolvedUnitPrice = dailyMenuPublicApi
+                    .findActiveDailyMenuOverridePrice(tenantId, request.branchId(), cashShiftId, itemReq.dishId())
+                    .orElse(itemReq.unitPrice());
+            }
+
+            BigDecimal unitPrice = resolvedUnitPrice.setScale(2, RoundingMode.HALF_UP);
             BigDecimal extraModifiersPrice = BigDecimal.ZERO;
             List<OrderItemModifier> itemModifiers = new ArrayList<>();
 
@@ -245,8 +339,23 @@ class OrderServiceImpl implements PosPublicApi {
             if (effectiveUnitPrice.compareTo(BigDecimal.ZERO) < 0) {
                 effectiveUnitPrice = BigDecimal.ZERO;
             }
-            BigDecimal subtotal = effectiveUnitPrice.multiply(BigDecimal.valueOf(itemReq.quantity())).setScale(2, RoundingMode.HALF_UP);
-            totalAmount = totalAmount.add(subtotal);
+
+            BigDecimal itemRawSubtotal = effectiveUnitPrice.multiply(BigDecimal.valueOf(itemReq.quantity())).setScale(2, RoundingMode.HALF_UP);
+            subtotalBeforeDiscountsTotal = subtotalBeforeDiscountsTotal.add(itemRawSubtotal);
+
+            BigDecimal itemDiscount = BigDecimal.ZERO;
+            if (itemReq.discountAmount() != null && itemReq.discountAmount().compareTo(BigDecimal.ZERO) > 0) {
+                itemDiscount = itemReq.discountAmount().min(itemRawSubtotal).setScale(2, RoundingMode.HALF_UP);
+            } else if ("PERCENTAGE".equalsIgnoreCase(itemReq.discountType()) && itemReq.discountValue() != null && itemReq.discountValue().compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal rate = itemReq.discountValue().divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+                itemDiscount = itemRawSubtotal.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+            } else if ("FIXED".equalsIgnoreCase(itemReq.discountType()) && itemReq.discountValue() != null && itemReq.discountValue().compareTo(BigDecimal.ZERO) > 0) {
+                itemDiscount = itemReq.discountValue().min(itemRawSubtotal).setScale(2, RoundingMode.HALF_UP);
+            }
+
+            itemDiscountsTotal = itemDiscountsTotal.add(itemDiscount);
+            BigDecimal itemNetSubtotal = itemRawSubtotal.subtract(itemDiscount).max(BigDecimal.ZERO);
+            totalAmount = totalAmount.add(itemNetSubtotal);
 
             OrderItem item = new OrderItem(
                 tenantId,
@@ -254,11 +363,17 @@ class OrderServiceImpl implements PosPublicApi {
                 itemReq.dishId(),
                 itemReq.quantity(),
                 effectiveUnitPrice,
-                subtotal,
+                itemNetSubtotal,
                 itemReq.notes(),
                 itemReq.comboId()
             );
             item.setDailyMenuId(itemReq.dailyMenuId());
+            item.setOriginalUnitPrice(itemReq.originalUnitPrice() != null ? itemReq.originalUnitPrice().setScale(2, RoundingMode.HALF_UP) : unitPrice);
+            item.setDiscountType(itemReq.discountType() != null ? itemReq.discountType().trim().toUpperCase() : "NONE");
+            item.setDiscountValue(itemReq.discountValue() != null ? itemReq.discountValue().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+            item.setDiscountAmount(itemDiscount);
+            item.setPriceOverridden(Boolean.TRUE.equals(itemReq.priceOverridden()));
+            item.setAppliedRuleId(itemReq.appliedRuleId());
 
             for (OrderItemModifier oim : itemModifiers) {
                 item.addModifier(oim);
@@ -268,6 +383,18 @@ class OrderServiceImpl implements PosPublicApi {
             }
             orderItems.add(item);
         }
+
+        // 5.1. Descuento general de orden (manual o regla de orden)
+        BigDecimal orderDiscountAmount = BigDecimal.ZERO;
+        if (request.orderDiscountAmount() != null && request.orderDiscountAmount().compareTo(BigDecimal.ZERO) > 0) {
+            orderDiscountAmount = request.orderDiscountAmount().min(totalAmount).setScale(2, RoundingMode.HALF_UP);
+        } else if ("PERCENTAGE".equalsIgnoreCase(request.orderDiscountType()) && request.orderDiscountValue() != null && request.orderDiscountValue().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal rate = request.orderDiscountValue().divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+            orderDiscountAmount = totalAmount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+        } else if ("FIXED".equalsIgnoreCase(request.orderDiscountType()) && request.orderDiscountValue() != null && request.orderDiscountValue().compareTo(BigDecimal.ZERO) > 0) {
+            orderDiscountAmount = request.orderDiscountValue().min(totalAmount).setScale(2, RoundingMode.HALF_UP);
+        }
+        totalAmount = totalAmount.subtract(orderDiscountAmount).max(BigDecimal.ZERO);
 
         totalAmount = totalAmount.setScale(2, RoundingMode.HALF_UP);
 
@@ -343,27 +470,43 @@ class OrderServiceImpl implements PosPublicApi {
         }
 
         // 5.2. Invariante de Control Atómico de Cupos de Menú Diario (ADR-0015 / PB-034)
-        java.util.Map<UUID, Integer> dishQuantities = new java.util.HashMap<>();
+        Map<UUID, Integer> dishQuantities = new HashMap<>();
         for (CreateOrderItemRequest itemReq : request.items()) {
-            if (itemReq.dishId() != null) {
-                dishQuantities.merge(itemReq.dishId(), itemReq.quantity(), Integer::sum);
-            }
-            if (itemReq.selections() != null && !itemReq.selections().isEmpty()) {
-                for (OrderItemSelectionRequest selReq : itemReq.selections()) {
-                    if (selReq.selectedDishId() != null) {
-                        int qty = Math.max(1, selReq.quantity()) * itemReq.quantity();
-                        dishQuantities.merge(selReq.selectedDishId(), qty, Integer::sum);
-                    }
-                }
-            } else if (itemReq.componentDishIds() != null && !itemReq.componentDishIds().isEmpty()) {
-                for (UUID compDishId : itemReq.componentDishIds()) {
-                    if (compDishId != null) {
+            if (itemReq.comboId() != null) {
+                List<UUID> comboDishes = resolveComboUnitComponentDishIds(
+                    itemReq.comboId(),
+                    itemReq.selections(),
+                    itemReq.componentDishIds(),
+                    comboCache
+                );
+                if (!comboDishes.isEmpty()) {
+                    for (UUID compDishId : comboDishes) {
                         dishQuantities.merge(compDishId, itemReq.quantity(), Integer::sum);
+                    }
+                } else if (itemReq.dishId() != null) {
+                    dishQuantities.merge(itemReq.dishId(), itemReq.quantity(), Integer::sum);
+                }
+            } else {
+                if (itemReq.dishId() != null) {
+                    dishQuantities.merge(itemReq.dishId(), itemReq.quantity(), Integer::sum);
+                }
+                if (itemReq.selections() != null && !itemReq.selections().isEmpty()) {
+                    for (OrderItemSelectionRequest selReq : itemReq.selections()) {
+                        if (selReq.selectedDishId() != null) {
+                            int qty = Math.max(1, selReq.quantity()) * itemReq.quantity();
+                            dishQuantities.merge(selReq.selectedDishId(), qty, Integer::sum);
+                        }
+                    }
+                } else if (itemReq.componentDishIds() != null && !itemReq.componentDishIds().isEmpty()) {
+                    for (UUID compDishId : itemReq.componentDishIds()) {
+                        if (compDishId != null) {
+                            dishQuantities.merge(compDishId, itemReq.quantity(), Integer::sum);
+                        }
                     }
                 }
             }
         }
-        for (java.util.Map.Entry<UUID, Integer> entry : dishQuantities.entrySet()) {
+        for (Map.Entry<UUID, Integer> entry : dishQuantities.entrySet()) {
             dailyMenuPublicApi.enforceAndDecrementQuota(request.branchId(), cashShiftId, entry.getKey(), entry.getValue());
         }
 
@@ -378,6 +521,19 @@ class OrderServiceImpl implements PosPublicApi {
         String orderType = request.orderType() != null && !request.orderType().isBlank()
             ? request.orderType().trim().toUpperCase()
             : "DINE_IN";
+
+        if ("SCHEDULED_PICKUP".equalsIgnoreCase(orderType)) {
+            boolean allowScheduledPickup = configurationPublicApi.getBoolean(
+                SystemParameter.POS_ALLOW_SCHEDULED_PICKUP,
+                request.branchId(),
+                tenantId
+            );
+            if (!allowScheduledPickup) {
+                throw new BusinessRuleException(
+                    "Los pedidos con horario pactado (SCHEDULED_PICKUP) están deshabilitados para esta sucursal"
+                );
+            }
+        }
 
         if ("DELIVERY".equalsIgnoreCase(orderType)) {
             if (request.deliveryAddress() == null || request.deliveryAddress().trim().isBlank()) {
@@ -410,6 +566,15 @@ class OrderServiceImpl implements PosPublicApi {
             deliveryNotes
         );
         order.setCashShiftId(cashShiftId);
+        order.setSubtotalBeforeDiscounts(subtotalBeforeDiscountsTotal);
+        order.setItemDiscountsTotal(itemDiscountsTotal);
+        order.setOrderDiscountType(request.orderDiscountType() != null ? request.orderDiscountType().trim().toUpperCase() : "NONE");
+        order.setOrderDiscountValue(request.orderDiscountValue() != null ? request.orderDiscountValue().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+        order.setOrderDiscountAmount(orderDiscountAmount);
+        order.setAppliedRuleIds(request.appliedRuleIds());
+        if (isPriceOverridden) {
+            order.setPriceOverrideBy(userId);
+        }
 
         for (OrderItem item : orderItems) {
             order.addItem(item);
@@ -656,7 +821,12 @@ class OrderServiceImpl implements PosPublicApi {
                     item.getComboId(),
                     modDtos,
                     item.getDailyMenuId(),
-                    selectionDtos
+                    selectionDtos,
+                    item.getOriginalUnitPrice(),
+                    item.getDiscountType(),
+                    item.getDiscountValue(),
+                    item.isPriceOverridden(),
+                    item.getAppliedRuleId()
                 );
             })
             .toList();
@@ -691,7 +861,14 @@ class OrderServiceImpl implements PosPublicApi {
             order.getCancelledBy(),
             order.getCancellationAuthorizedBy(),
             order.getRefundMethod(),
-            order.getWastePolicyApplied()
+            order.getWastePolicyApplied(),
+            order.getSubtotalBeforeDiscounts(),
+            order.getItemDiscountsTotal(),
+            order.getOrderDiscountType(),
+            order.getOrderDiscountValue(),
+            order.getOrderDiscountAmount(),
+            order.getAppliedRuleIds(),
+            order.getPriceOverrideBy()
         );
     }
 
@@ -722,16 +899,31 @@ class OrderServiceImpl implements PosPublicApi {
             throw new ValidationException("Debe proporcionar el PIN del supervisor o el ID de una solicitud de autorización aprobada");
         }
 
+        String effectivePolicy = resolveEffectiveCancellationPolicy(request);
+        String effectiveDisposition;
         String wastePolicy;
-        if (request.wasPrepared()) {
-            String configVal = configurationPublicApi.getString(
-                SystemParameter.POS_CANCELLATION_PREPARED_WASTE_POLICY,
-                order.getBranchId(),
-                tenantId
-            );
-            wastePolicy = configVal != null && !configVal.isBlank() ? configVal : "ALLOW_AUTO_BUFFER_REUSE";
+
+        if ("NO_PHYSICAL_IMPACT".equalsIgnoreCase(effectivePolicy)) {
+            effectiveDisposition = "NONE";
+            wastePolicy = "NO_PHYSICAL_IMPACT";
+        } else if ("RESTOCK_OR_DAMAGE".equalsIgnoreCase(effectivePolicy)) {
+            boolean isWaste = "WASTE".equalsIgnoreCase(request.stockDisposition()) || request.wasPrepared();
+            effectiveDisposition = isWaste ? "WASTE" : "RESTOCK";
+            wastePolicy = isWaste ? "WASTE_ADJUSTMENT" : "RESTOCK_RETURN_IN";
         } else {
-            wastePolicy = "CANCELLATION_REVERSAL";
+            effectivePolicy = "KITCHEN_PREP_CHECK";
+            if (request.wasPrepared()) {
+                effectiveDisposition = "WASTE";
+                String configVal = configurationPublicApi.getString(
+                    SystemParameter.POS_CANCELLATION_PREPARED_WASTE_POLICY,
+                    order.getBranchId(),
+                    tenantId
+                );
+                wastePolicy = configVal != null && !configVal.isBlank() ? configVal : "ALLOW_AUTO_BUFFER_REUSE";
+            } else {
+                effectiveDisposition = "RESTOCK";
+                wastePolicy = "CANCELLATION_REVERSAL";
+            }
         }
 
         String refundMethod = request.refundMethod() != null ? request.refundMethod().trim().toUpperCase() : "CASH";
@@ -789,27 +981,44 @@ class OrderServiceImpl implements PosPublicApi {
             summaries,
             saved.getCancelledAt(),
             saved.getCancelledBy(),
-            saved.getCancellationAuthorizedBy()
+            saved.getCancellationAuthorizedBy(),
+            effectivePolicy,
+            effectiveDisposition
         ));
 
         return toOrderDto(saved);
     }
 
-    private String resolveOrderItemTitle(OrderItem item) {
-        if (item.getDishId() != null) {
-            return catalogPublicApi.findDishById(item.getDishId())
-                .map(DishDto::name)
-                .orElse("Plato");
+    private String resolveEffectiveCancellationPolicy(CancelOrderRequest request) {
+        if (request.cancellationPolicy() != null && !request.cancellationPolicy().isBlank()) {
+            return request.cancellationPolicy().trim().toUpperCase(java.util.Locale.ROOT);
         }
+        return "KITCHEN_PREP_CHECK";
+    }
+
+    private String resolveOrderItemTitle(OrderItem item) {
         if (item.getComboId() != null) {
             return catalogPublicApi.findComboById(item.getComboId())
                 .map(ComboDto::name)
                 .orElse("Combo");
         }
+        if (item.getDishId() != null) {
+            return catalogPublicApi.findDishById(item.getDishId())
+                .map(DishDto::name)
+                .orElse("Plato");
+        }
         return "Menú del Día";
     }
 
     private List<UUID> resolveComponentDishIds(OrderItem item) {
+        if (item.getComboId() != null) {
+            List<OrderItemSelectionRequest> selReqs = item.getSelections() != null
+                ? item.getSelections().stream()
+                    .map(s -> new OrderItemSelectionRequest(s.getSlotLabel(), s.getSelectedDishId(), s.getQuantity(), s.getPriceAdjustment()))
+                    .toList()
+                : List.of();
+            return List.copyOf(resolveComboUnitComponentDishIds(item.getComboId(), selReqs, List.of(), new HashMap<>()));
+        }
         if (item.getSelections() != null && !item.getSelections().isEmpty()) {
             List<UUID> expanded = new ArrayList<>();
             for (OrderItemSelection sel : item.getSelections()) {
@@ -820,15 +1029,184 @@ class OrderServiceImpl implements PosPublicApi {
             }
             return List.copyOf(expanded);
         }
-        if (item.getComboId() != null) {
-            return catalogPublicApi.findComboById(item.getComboId())
-                .map(combo -> combo.items().stream()
-                    .filter(ci -> ci.defaultDishId() != null)
-                    .map(ci -> ci.defaultDishId())
-                    .toList())
-                .orElse(List.of());
-        }
         return List.of();
+    }
+
+    private Set<UUID> resolveRestrictedDailyMenuDishIds(UUID tenantId, UUID branchId, UUID cashShiftId) {
+        Optional<BranchServiceSessionDto> sessionOpt = dailyMenuPublicApi.getActiveServiceSession(tenantId, branchId);
+        if (sessionOpt.isPresent()) {
+            BranchServiceSessionDto session = sessionOpt.get();
+            boolean fullCatalog = "FULL_CATALOG".equalsIgnoreCase(session.menuMode());
+            if (!fullCatalog && session.dailyMenuId() != null) {
+                try {
+                    fullCatalog = dailyMenuPublicApi.getMenuById(session.dailyMenuId()).isFullCatalog();
+                } catch (Exception ignored) {
+                    fullCatalog = false;
+                }
+            }
+            if (fullCatalog) {
+                return null;
+            }
+            ShiftMenuDto shiftMenu = session.shiftMenu() != null
+                ? session.shiftMenu()
+                : dailyMenuPublicApi.getShiftMenu(cashShiftId).orElse(null);
+            if (shiftMenu != null) {
+                return shiftMenu.items().stream().map(ShiftMenuItemDto::dishId).collect(Collectors.toSet());
+            }
+            return Set.of();
+        }
+        Optional<ShiftMenuDto> shiftMenuOpt = dailyMenuPublicApi.getShiftMenu(cashShiftId);
+        if (shiftMenuOpt.isPresent() && shiftMenuOpt.get().menuId() != null) {
+            try {
+                DailyMenuDto menu = dailyMenuPublicApi.getMenuById(shiftMenuOpt.get().menuId());
+                if (!menu.isFullCatalog()) {
+                    return shiftMenuOpt.get().items().stream().map(ShiftMenuItemDto::dishId).collect(Collectors.toSet());
+                }
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private void validateComboOrderItem(
+        UUID tenantId,
+        UUID branchId,
+        CreateOrderItemRequest itemReq,
+        Set<UUID> restrictedMenuDishIds,
+        Map<UUID, ComboDto> comboCache
+    ) {
+        ComboDto combo = comboCache.computeIfAbsent(itemReq.comboId(), id ->
+            catalogPublicApi.findComboById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Combo", id))
+        );
+        if (!tenantId.equals(combo.tenantId()) || !combo.isActive()) {
+            throw new BusinessRuleException("El combo '" + combo.name() + "' no está activo.");
+        }
+
+        List<OrderItemSelectionRequest> selections = itemReq.selections() != null ? itemReq.selections() : List.of();
+        Map<String, List<OrderItemSelectionRequest>> selectionsBySlot = new HashMap<>();
+        for (OrderItemSelectionRequest sel : selections) {
+            String key = sel.slotLabel() != null ? sel.slotLabel().trim().toLowerCase(Locale.ROOT) : "";
+            selectionsBySlot.computeIfAbsent(key, k -> new ArrayList<>()).add(sel);
+        }
+
+        for (ComboItemDto comboItem : combo.items()) {
+            if (!"CATEGORY".equalsIgnoreCase(comboItem.selectionSource())) {
+                continue;
+            }
+            String slotKey = comboItem.name() != null ? comboItem.name().trim().toLowerCase(Locale.ROOT) : "";
+            List<OrderItemSelectionRequest> slotSelections = selectionsBySlot.getOrDefault(slotKey, List.of());
+
+            int totalSelected = slotSelections.stream()
+                .mapToInt(s -> Math.max(1, s.quantity()))
+                .sum();
+
+            if (totalSelected < comboItem.minSelections()) {
+                throw new ValidationException(
+                    "El bloque '" + comboItem.name() + "' del combo '" + combo.name() +
+                    "' requiere al menos " + comboItem.minSelections() + " selección(es)."
+                );
+            }
+            if (totalSelected > comboItem.maxSelections()) {
+                throw new ValidationException(
+                    "El bloque '" + comboItem.name() + "' del combo '" + combo.name() +
+                    "' permite como máximo " + comboItem.maxSelections() + " selección(es)."
+                );
+            }
+
+            for (OrderItemSelectionRequest sel : slotSelections) {
+                DishDto dish = catalogPublicApi.findDishById(sel.selectedDishId())
+                    .orElseThrow(() -> new EntityNotFoundException("Plato", sel.selectedDishId()));
+                if (!tenantId.equals(dish.tenantId()) || !dish.isActive()) {
+                    throw new BusinessRuleException("El plato '" + dish.name() + "' no está activo.");
+                }
+                if (comboItem.categoryId() != null && !comboItem.categoryId().equals(dish.categoryId())) {
+                    throw new ValidationException(
+                        "El plato '" + dish.name() + "' no pertenece a la categoría permitida para el bloque '" +
+                        comboItem.name() + "'."
+                    );
+                }
+                if (!catalogPublicApi.isDishAvailableInBranch(dish.id(), branchId)) {
+                    throw new BusinessRuleException(
+                        "El plato '" + dish.name() + "' no está disponible en esta sucursal."
+                    );
+                }
+                if (restrictedMenuDishIds != null && !restrictedMenuDishIds.contains(dish.id())) {
+                    throw new BusinessRuleException(
+                        "El plato '" + dish.name() + "' no está disponible en el menú activo de la jornada."
+                    );
+                }
+            }
+        }
+    }
+
+    private List<UUID> resolveComboUnitComponentDishIds(
+        UUID comboId,
+        List<OrderItemSelectionRequest> selections,
+        List<UUID> fallbackComponentDishIds,
+        Map<UUID, ComboDto> comboCache
+    ) {
+        List<UUID> resolved = new ArrayList<>();
+        Set<String> coveredSlots = new HashSet<>();
+
+        if (selections != null && !selections.isEmpty()) {
+            for (OrderItemSelectionRequest sel : selections) {
+                if (sel.selectedDishId() != null) {
+                    int repeat = Math.max(1, sel.quantity());
+                    for (int i = 0; i < repeat; i++) {
+                        resolved.add(sel.selectedDishId());
+                    }
+                }
+                if (sel.slotLabel() != null) {
+                    coveredSlots.add(sel.slotLabel().trim().toLowerCase(Locale.ROOT));
+                }
+            }
+
+            ComboDto combo = comboCache.computeIfAbsent(comboId, id ->
+                catalogPublicApi.findComboById(id).orElse(null)
+            );
+            if (combo != null) {
+                for (ComboItemDto ci : combo.items()) {
+                    String slotKey = ci.name() != null ? ci.name().trim().toLowerCase(Locale.ROOT) : "";
+                    if ("FIXED".equalsIgnoreCase(ci.selectionSource())
+                        && ci.defaultDishId() != null
+                        && !coveredSlots.contains(slotKey)) {
+                        int repeat = Math.max(1, ci.quantity());
+                        for (int i = 0; i < repeat; i++) {
+                            resolved.add(ci.defaultDishId());
+                        }
+                    }
+                }
+            }
+            return resolved;
+        }
+
+        if (fallbackComponentDishIds != null && !fallbackComponentDishIds.isEmpty()) {
+            for (UUID compId : fallbackComponentDishIds) {
+                if (compId != null) {
+                    resolved.add(compId);
+                }
+            }
+            return resolved;
+        }
+
+        ComboDto combo = comboCache.computeIfAbsent(comboId, id ->
+            catalogPublicApi.findComboById(id).orElse(null)
+        );
+        if (combo != null) {
+            for (ComboItemDto ci : combo.items()) {
+                if (ci.defaultDishId() != null
+                    && !"CATEGORY".equalsIgnoreCase(ci.selectionSource())
+                    && !"MENU_COURSE".equalsIgnoreCase(ci.selectionSource())) {
+                    int repeat = Math.max(1, ci.quantity());
+                    for (int i = 0; i < repeat; i++) {
+                        resolved.add(ci.defaultDishId());
+                    }
+                }
+            }
+        }
+        return resolved;
     }
 
     private String resolveUserName(UUID userId) {

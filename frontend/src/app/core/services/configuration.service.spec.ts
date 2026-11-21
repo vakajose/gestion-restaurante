@@ -216,4 +216,43 @@ describe('ConfigurationService', () => {
     service.setSearchQuery('inexistente_xyz');
     expect(service.filteredParameters().length).toBe(0);
   });
+
+  it('debe actualizar sessionInactivityTimeoutMinutes y emitir en sessionInactivityTimeout$ al modificar security.session_inactivity_timeout_minutes', () => {
+    localStorage.clear();
+    const emitted: (number | null)[] = [];
+    const sub = service.sessionInactivityTimeout$.subscribe((val) => emitted.push(val));
+
+    const updatedTimeoutDto: SystemParameterDto = {
+      key: 'security.session_inactivity_timeout_minutes',
+      name: 'Timeout de Sesión',
+      description: 'Minutos de inactividad',
+      type: 'INTEGER',
+      category: 'SECURITY',
+      scope: 'TENANT',
+      inheritedFrom: 'GLOBAL',
+      defaultValue: '15',
+      effectiveValue: '8',
+      isOverridden: true,
+      criticality: 'HIGH',
+      requiresRestart: false,
+      options: [],
+      help: { impact: 'Seguridad', example: '15' },
+    };
+
+    service
+      .updateParameter('security.session_inactivity_timeout_minutes', {
+        scope: 'TENANT',
+        value: '8',
+      })
+      .subscribe();
+
+    const patchReq = httpTesting.expectOne('/api/v1/parameters/security.session_inactivity_timeout_minutes');
+    expect(patchReq.request.method).toBe('PATCH');
+    patchReq.flush(updatedTimeoutDto);
+
+    expect(service.sessionInactivityTimeoutMinutes()).toBe(8);
+    expect(emitted[emitted.length - 1]).toBe(8);
+    sub.unsubscribe();
+    localStorage.clear();
+  });
 });

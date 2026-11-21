@@ -64,6 +64,7 @@ public class SecurityConfig {
                     "/api/v1/auth/onboarding",
                     "/api/v1/auth/onboarding/**",
                     "/api/v1/auth/check-slug",
+                    "/api/v1/public/**",
                     "/uploads/**",
                     "/error"
                 ).permitAll()

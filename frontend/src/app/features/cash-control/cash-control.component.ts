@@ -2,7 +2,7 @@ import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, OnDestroy, computed, inject, signal, DestroyRef, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { interval, Subscription } from 'rxjs';
+import { interval, Subscription, firstValueFrom } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../core/services/auth.service';
@@ -10,6 +10,11 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { FinanceService } from '../../core/services/finance.service';
 import { PosService } from '../../core/services/pos.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
+import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
+import { ReportingService } from '../../core/reporting/reporting.service';
+import { ReportTemplate } from '../../core/reporting/reporting.models';
 import { CashShiftDto, ExpenseDto, ExpenseType, formatExpenseTypeLabel } from '../../core/models/finance.models';
 import { OrderDto, CancellationReason, RefundMethod } from '../../core/models/pos.models';
 
@@ -48,7 +53,18 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
   readonly notifService = inject(NotificationService);
+  readonly reportPrintService = inject(ReportPrintService);
+  readonly verticalProfileService = inject(VerticalProfileService);
+  readonly cancellationPolicy = this.verticalProfileService.defaultCancellationPolicy;
+  readonly cancelStockDisposition = signal<'RESTOCK' | 'WASTE'>('RESTOCK');
+  readonly reportingService = inject(ReportingService, { optional: true });
+  readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
+
+  // Plantillas de Impresión y Reimpresión (PB-075 / TASK-716)
+  readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
+  readonly selectedReceiptTemplateId = signal<string>('');
+  readonly isPrintingReceipt = signal<boolean>(false);
 
   readonly currentBranchId = computed(() =>
     this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined
@@ -216,6 +232,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.refreshAll();
+    this.loadReceiptTemplates();
 
     // Auto-refresh silencioso cada 30 segundos
     this.autoRefreshSub = interval(30000)
@@ -367,9 +384,86 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.selectedOrder.set(null);
   }
 
-  printOrder(order: OrderDto): void {
-    this.notifService.info(`Enviando a impresión ticket #${order.ticketNumber}...`);
-    window.print();
+  loadReceiptTemplates(): void {
+    if (!this.reportingService) return;
+    const branchId = this.currentBranchId();
+    this.reportingService.getTemplates('POS', 'SALES_RECEIPT').subscribe({
+      next: (templates) => {
+        const activeTemplates = (templates || []).filter((t) => t.isActive);
+        this.availableReceiptTemplates.set(activeTemplates);
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (defaultTpl) => {
+            if (defaultTpl) {
+              this.selectedReceiptTemplateId.set(defaultTpl.id);
+            } else if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+          error: () => {
+            if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+        });
+      },
+      error: () => {
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (tpl) => {
+            if (tpl) {
+              this.availableReceiptTemplates.set([tpl]);
+              this.selectedReceiptTemplateId.set(tpl.id);
+            }
+          },
+        });
+      },
+    });
+  }
+
+  async printOrder(order: OrderDto): Promise<void> {
+    try {
+      this.isPrintingReceipt.set(true);
+      this.notifService.info(`Enviando a impresión ticket #${order.ticketNumber}...`);
+
+      let template: ReportTemplate | undefined;
+      const selectedId = this.selectedReceiptTemplateId();
+      if (selectedId) {
+        template = this.availableReceiptTemplates().find((t) => t.id === selectedId);
+      }
+
+      if (!template && this.reportingService) {
+        const branchId = this.currentBranchId() || undefined;
+        try {
+          template = await firstValueFrom(
+            this.reportingService.resolveTemplate('POS', 'SALES_RECEIPT', branchId)
+          );
+        } catch {
+          template = FALLBACK_POS_RECEIPT_TEMPLATE;
+        }
+      }
+
+      if (!template) {
+        template = FALLBACK_POS_RECEIPT_TEMPLATE;
+      }
+
+      const brandName = this.platformBrandingService?.brandName() || 'Tecton';
+      const companyName = this.currentUser()?.tenantSlug || undefined;
+      const branchName = this.branchContextService.activeBranch()?.name;
+      const cashierName = order.cashierName || this.currentUser()?.fullName || this.currentUser()?.username;
+
+      const printData = this.reportPrintService.buildSalesReceiptData(order, {
+        brandName,
+        companyName,
+        branchName,
+        cashierName,
+      });
+
+      await this.reportPrintService.printReceipt(template, printData);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al imprimir ticket.';
+      this.notifService.error(msg);
+    } finally {
+      this.isPrintingReceipt.set(false);
+    }
   }
 
   // --- Acciones de Gastos Menores ---
@@ -473,6 +567,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.cancelReason.set('CUSTOMER_RETRACTED');
     this.cancelRefundMethod.set(order.paymentMethod?.toUpperCase() === 'CASH' ? 'CASH' : 'DIGITAL');
     this.cancelWasPrepared.set(false);
+    this.cancelStockDisposition.set('RESTOCK');
     this.cancelNotes.set('');
     this.supervisorPin.set('');
     this.authIdToResolve.set(null);
@@ -510,15 +605,28 @@ export class CashControlComponent implements OnInit, OnDestroy {
     }
 
     this.isSubmittingCancel.set(true);
-    this.posService
-      .cancelOrder(order.id, {
-        cancellationReason: this.cancelReason(),
-        cancellationNotes: this.cancelNotes().trim() || undefined,
-        refundMethod: this.cancelRefundMethod(),
-        wasPrepared: this.cancelWasPrepared(),
-        supervisorPin: pin,
-        authorizationRequestId: this.authIdToResolve() || undefined,
-      })
+    const activePolicy = this.cancellationPolicy();
+    const basePayload = {
+      cancellationReason: this.cancelReason(),
+      cancellationNotes: this.cancelNotes().trim() || undefined,
+      refundMethod: this.cancelRefundMethod(),
+      wasPrepared: this.cancelWasPrepared(),
+      supervisorPin: pin,
+      authorizationRequestId: this.authIdToResolve() || undefined,
+    };
+    const requestPayload =
+      activePolicy === 'KITCHEN_PREP_CHECK'
+        ? basePayload
+        : {
+            ...basePayload,
+            cancellationPolicy: activePolicy as 'RESTOCK_OR_DAMAGE' | 'NO_PHYSICAL_IMPACT',
+            stockDisposition:
+              activePolicy === 'NO_PHYSICAL_IMPACT'
+                ? ('NONE' as const)
+                : this.cancelStockDisposition(),
+          };
+
+    this.posService.cancelOrder(order.id, requestPayload)
       .subscribe({
         next: (res) => {
           this.isSubmittingCancel.set(false);
@@ -547,7 +655,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
         cashShiftId: this.activeShift()?.id,
         requestType: 'ORDER_CANCELLATION',
         referenceId: order.id,
-        amount: this.cancelRefundMethod() === 'CASH' ? order.totalAmount : undefined,
+        amount: order.totalAmount,
         justification: `Cancelación comanda #${order.ticketNumber} (${this.cancelReason()}). ${this.cancelNotes() || ''}`.trim(),
       })
       .subscribe({

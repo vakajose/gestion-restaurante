@@ -11,6 +11,8 @@ import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.security.api.UserPublicApi;
 import com.restaurant.app.core.security.api.UserSummaryDto;
+import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
+import com.restaurant.app.modules.catalog.api.ConfigureServiceSessionRequest;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
@@ -21,6 +23,7 @@ import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.ExpenseDto;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.OrderAuditSummaryDto;
+import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.PageRequest;
@@ -39,9 +42,11 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -684,5 +689,119 @@ class CashShiftService {
         return userPublicApi.findUserSummary(userId)
             .map(u -> (u.fullName() != null && !u.fullName().isBlank()) ? u.fullName() : u.username())
             .orElse("Usuario");
+    }
+
+    // ------------------------------------------------------------------------
+    // Jornadas Operativas de Sucursal y Consolidación (TASK-812)
+    // ------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public List<ServiceSessionOverviewDto> listServiceSessions(UUID branchId, int limit) {
+        UUID tenantId = currentTenantId();
+        UUID effectiveBranchId = branchId != null ? branchId : TenantContextHolder.getBranchId();
+        if (effectiveBranchId == null) {
+            return List.of();
+        }
+        int effectiveLimit = limit > 0 ? Math.min(limit, 50) : 20;
+        List<BranchServiceSessionDto> sessions = dailyMenuPublicApi.listServiceSessions(tenantId, effectiveBranchId, effectiveLimit);
+        if (sessions.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> sessionIds = sessions.stream().map(BranchServiceSessionDto::id).toList();
+        Map<UUID, List<CashShiftDto>> shiftsBySession = cashShiftRepository
+            .findByTenantIdAndBranchIdAndServiceSessionIdInOrderByOpenedAtDesc(tenantId, effectiveBranchId, sessionIds)
+            .stream()
+            .collect(Collectors.groupingBy(
+                CashShift::getServiceSessionId,
+                Collectors.mapping(
+                    s -> "OPEN".equalsIgnoreCase(s.getStatus()) ? enrichActiveShiftDto(s) : toDto(s, s.getExpectedCash()),
+                    Collectors.toList()
+                )
+            ));
+
+        return sessions.stream()
+            .map(s -> buildServiceSessionOverview(s, shiftsBySession.getOrDefault(s.id(), List.of())))
+            .toList();
+    }
+
+    public ServiceSessionOverviewDto openServiceSession(ConfigureServiceSessionRequest request) {
+        UUID tenantId = currentTenantId();
+        UUID userId = currentUserId();
+        tenantEntitlementService.assertPosAndShiftOperationsAllowed(tenantId);
+
+        BranchServiceSessionDto saved = dailyMenuPublicApi.configureServiceSession(tenantId, userId, request);
+        List<CashShiftDto> attachedShifts = cashShiftRepository
+            .findByTenantIdAndServiceSessionIdOrderByOpenedAtDesc(tenantId, saved.id())
+            .stream()
+            .map(s -> "OPEN".equalsIgnoreCase(s.getStatus()) ? enrichActiveShiftDto(s) : toDto(s, s.getExpectedCash()))
+            .toList();
+
+        return buildServiceSessionOverview(saved, attachedShifts);
+    }
+
+    public ServiceSessionOverviewDto closeServiceSession(UUID sessionId) {
+        UUID tenantId = currentTenantId();
+        if (cashShiftRepository.existsByTenantIdAndServiceSessionIdAndStatus(tenantId, sessionId, "OPEN")) {
+            throw new BusinessRuleException("No se puede cerrar la jornada mientras existan turnos de caja abiertos.");
+        }
+        BranchServiceSessionDto closed = dailyMenuPublicApi.closeServiceSession(tenantId, sessionId);
+        List<CashShiftDto> attachedShifts = cashShiftRepository
+            .findByTenantIdAndServiceSessionIdOrderByOpenedAtDesc(tenantId, closed.id())
+            .stream()
+            .map(s -> "OPEN".equalsIgnoreCase(s.getStatus()) ? enrichActiveShiftDto(s) : toDto(s, s.getExpectedCash()))
+            .toList();
+
+        return buildServiceSessionOverview(closed, attachedShifts);
+    }
+
+    private ServiceSessionOverviewDto buildServiceSessionOverview(BranchServiceSessionDto session, List<CashShiftDto> shifts) {
+        int openCount = 0;
+        int closedCount = 0;
+        BigDecimal totalInitial = BigDecimal.ZERO;
+        BigDecimal totalCashSales = BigDecimal.ZERO;
+        BigDecimal totalCardSales = BigDecimal.ZERO;
+        BigDecimal totalOtherSales = BigDecimal.ZERO;
+        BigDecimal totalExpenses = BigDecimal.ZERO;
+        BigDecimal totalRefunds = BigDecimal.ZERO;
+        BigDecimal totalExpected = BigDecimal.ZERO;
+        BigDecimal totalActual = BigDecimal.ZERO;
+        BigDecimal totalDiff = BigDecimal.ZERO;
+
+        for (CashShiftDto s : shifts) {
+            if ("OPEN".equalsIgnoreCase(s.status())) {
+                openCount++;
+            } else {
+                closedCount++;
+            }
+            totalInitial = totalInitial.add(zeroIfNull(s.initialCash()));
+            totalCashSales = totalCashSales.add(zeroIfNull(s.totalCashSales()));
+            totalCardSales = totalCardSales.add(zeroIfNull(s.totalCardSales()));
+            totalOtherSales = totalOtherSales.add(zeroIfNull(s.totalOtherSales()));
+            totalExpenses = totalExpenses.add(zeroIfNull(s.totalCashExpenses()));
+            totalRefunds = totalRefunds.add(zeroIfNull(s.totalCashRefunds()));
+            totalExpected = totalExpected.add(zeroIfNull(s.expectedCash()));
+            totalActual = totalActual.add(zeroIfNull(s.actualCash()));
+            totalDiff = totalDiff.add(zeroIfNull(s.difference()));
+        }
+
+        return new ServiceSessionOverviewDto(
+            session,
+            shifts,
+            openCount,
+            closedCount,
+            totalInitial.setScale(2, RoundingMode.HALF_UP),
+            totalCashSales.setScale(2, RoundingMode.HALF_UP),
+            totalCardSales.setScale(2, RoundingMode.HALF_UP),
+            totalOtherSales.setScale(2, RoundingMode.HALF_UP),
+            totalExpenses.setScale(2, RoundingMode.HALF_UP),
+            totalRefunds.setScale(2, RoundingMode.HALF_UP),
+            totalExpected.setScale(2, RoundingMode.HALF_UP),
+            totalActual.setScale(2, RoundingMode.HALF_UP),
+            totalDiff.setScale(2, RoundingMode.HALF_UP)
+        );
+    }
+
+    private BigDecimal zeroIfNull(BigDecimal val) {
+        return val != null ? val : BigDecimal.ZERO;
     }
 }

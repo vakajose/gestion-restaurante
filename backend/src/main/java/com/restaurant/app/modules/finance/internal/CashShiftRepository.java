@@ -3,6 +3,7 @@ package com.restaurant.app.modules.finance.internal;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,4 +25,14 @@ interface CashShiftRepository extends JpaRepository<CashShift, UUID>, JpaSpecifi
     List<CashShift> findByTenantIdAndBranchIdOrderByOpenedAtDesc(UUID tenantId, UUID branchId);
 
     List<CashShift> findByTenantIdOrderByOpenedAtDesc(UUID tenantId);
+
+    List<CashShift> findByTenantIdAndBranchIdAndServiceSessionIdInOrderByOpenedAtDesc(
+        UUID tenantId,
+        UUID branchId,
+        Collection<UUID> serviceSessionIds
+    );
+
+    List<CashShift> findByTenantIdAndServiceSessionIdOrderByOpenedAtDesc(UUID tenantId, UUID serviceSessionId);
+
+    boolean existsByTenantIdAndServiceSessionIdAndStatus(UUID tenantId, UUID serviceSessionId, String status);
 }

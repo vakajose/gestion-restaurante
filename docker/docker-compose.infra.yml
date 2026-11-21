@@ -1,0 +1,70 @@
+# ==============================================================================
+# VM 1 Infraestructura Compartida 24/7 — Reverse Proxy & Logs (ADR-0026 / PB-068)
+# Agnóstica al ambiente: enruta tráfico hacia 'prod' y/o 'staging' vía red externa.
+# Prerrequisito:
+#   docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
+# Uso:
+#   docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
+# ==============================================================================
+
+name: restaurant-infra
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  dozzle:
+    image: amir20/dozzle:v8.12.7
+    container_name: restaurant-infra-dozzle
+    restart: unless-stopped
+    environment:
+      DOZZLE_NO_ANALYTICS: "true"
+      DOZZLE_ENABLE_ACTIONS: "false"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    logging: *default-logging
+    networks:
+      - restaurant_edge
+
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: restaurant-infra-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL}
+      API_DOMAIN: ${API_DOMAIN}
+      APP_DOMAIN: ${APP_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      LOGS_DOMAIN: ${LOGS_DOMAIN}
+      DOZZLE_ADMIN_USER: ${DOZZLE_ADMIN_USER}
+      DOZZLE_ADMIN_PASSWORD_HASH: ${DOZZLE_ADMIN_PASSWORD_HASH}
+      STAGING_API_DOMAIN: ${STAGING_API_DOMAIN:-staging-api.invalid}
+      STAGING_APP_DOMAIN: ${STAGING_APP_DOMAIN:-staging-app.invalid}
+      STAGING_ADMIN_DOMAIN: ${STAGING_ADMIN_DOMAIN:-staging-admin.invalid}
+      STAGING_BASIC_AUTH_USER: ${STAGING_BASIC_AUTH_USER:-qa}
+      STAGING_BASIC_AUTH_HASH: ${STAGING_BASIC_AUTH_HASH:-}
+    # Principio de mínimo privilegio (ADR-0026): Caddy NO monta /var/run/docker.sock
+    volumes:
+      - ./caddy/Caddyfile.cloud:/etc/caddy/Caddyfile:ro
+      - ./caddy/conf.d:/etc/caddy/conf.d:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *default-logging
+    networks:
+      - restaurant_edge
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  restaurant_edge:
+    name: restaurant_edge
+    external: true

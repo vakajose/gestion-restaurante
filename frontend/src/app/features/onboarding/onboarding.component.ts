@@ -1,58 +1,127 @@
-import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime, distinctUntilChanged, filter, switchMap, catchError, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, filter, of, switchMap } from 'rxjs';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { OnboardingTourService } from '../../core/services/onboarding-tour.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import {
   BusinessTemplate,
   CheckAvailabilityResultDto,
   OnboardingRequest,
+  OnboardingResultDto,
+  VerticalProfileDto,
+  VerticalTemplateOptionDto,
 } from '../../core/models/company.models';
 import { ProblemDetail } from '../../core/models/auth.models';
+import { TenantBindingService } from '../auth/tenant-binding.service';
+import { AuthShellComponent, AuthShellStepItem } from '../auth/auth-shell/auth-shell.component';
+import { IconComponent } from '../../shared/components/ui';
 
-export interface BolivianCityPreset {
-  name: string;
-  latitude: number;
-  longitude: number;
-}
-
-export interface BusinessTemplateOption {
-  id: BusinessTemplate;
-  title: string;
-  subtitle: string;
-  icon: string;
-  sampleDishes: string[];
-}
-
-function passwordsMatchValidator(): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    const password = control.get('password')?.value;
-    const confirmPassword = control.get('confirmPassword')?.value;
-    if (!confirmPassword) {
-      return null;
-    }
-    return password === confirmPassword ? null : { passwordMismatch: true };
-  };
-}
+const FALLBACK_VERTICALS: VerticalProfileDto[] = [
+  {
+    code: 'RESTAURANT',
+    displayName: 'Restaurante y Gastronomía',
+    description: 'Carta, menús del día, combos por categoría, recetas, modificadores y comandas.',
+    enabled: true,
+    comingSoon: false,
+    capabilities: {
+      hasRecipes: true,
+      hasDailyMenus: true,
+      hasModifiers: true,
+      hasServiceModalities: true,
+      hasKitchenComanda: true,
+      hasDirectInventory: true,
+    },
+    labels: {
+      sellableSingular: 'Plato',
+      sellablePlural: 'Platos',
+      catalogTitle: 'Catálogo y Carta',
+      orderSlipLabel: 'Comanda',
+      recipeLabel: 'Receta',
+      ingredientPlural: 'Insumos',
+      menuPlural: 'Menús del Día',
+    },
+    defaultCancellationPolicy: 'KITCHEN_PREP_CHECK',
+    availableTemplates: [
+      {
+        code: 'FAST_FOOD',
+        title: 'Comida Rápida / Pizzería',
+        subtitle: 'Flujo ágil en mostrador, emisión rápida de comanda y control por porción.',
+        sampleItems: ['Hamburguesa Clásica', 'Pizza Personal', 'Refresco 500ml', 'Menú Express del Día'],
+        emptyTemplate: false,
+      },
+      {
+        code: 'TRADITIONAL',
+        title: 'Restaurante a la Carta',
+        subtitle: 'Atención tradicional en salón, platos fuertes, recetas detalladas y menú ejecutivo.',
+        sampleItems: ['Sopa de Maní', 'Bife Chorizo a la Carta', 'Postre de la Casa', 'Menú Ejecutivo del Día'],
+        emptyTemplate: false,
+      },
+      {
+        code: 'CAFE',
+        title: 'Cafetería / Bar',
+        subtitle: 'Cobro rápido en barra, bebidas calientes/frías, pastelería y snacks.',
+        sampleItems: ['Café Especial Espresso', 'Sándwich Gourmet', 'Jugo Artesanal', 'Carta de Temporada'],
+        emptyTemplate: false,
+      },
+      {
+        code: 'EMPTY',
+        title: 'Empezar en Blanco (Vacía)',
+        subtitle: 'Sin catálogo ni menús de ejemplo: construye tu propia estructura desde cero.',
+        sampleItems: [],
+        emptyTemplate: true,
+      },
+    ],
+  },
+  {
+    code: 'RETAIL',
+    displayName: 'Tienda / Retail',
+    description: 'Venta directa de productos por SKU, códigos de barras, packs y control directo de stock.',
+    enabled: false,
+    comingSoon: true,
+    capabilities: {
+      hasRecipes: false,
+      hasDailyMenus: false,
+      hasModifiers: false,
+      hasServiceModalities: false,
+      hasKitchenComanda: false,
+      hasDirectInventory: true,
+    },
+    labels: {},
+    defaultCancellationPolicy: 'RESTOCK_OR_DAMAGE',
+    availableTemplates: [],
+  },
+  {
+    code: 'GYM',
+    displayName: 'Gimnasio / Fitness',
+    description: 'Planes, membresías, clases, control de vigencia y barra de suplementos.',
+    enabled: false,
+    comingSoon: true,
+    capabilities: {
+      hasRecipes: false,
+      hasDailyMenus: false,
+      hasModifiers: false,
+      hasServiceModalities: false,
+      hasKitchenComanda: false,
+      hasDirectInventory: true,
+    },
+    labels: {},
+    defaultCancellationPolicy: 'NO_PHYSICAL_IMPACT',
+    availableTemplates: [],
+  },
+];
 
 @Component({
   selector: 'app-onboarding',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, AuthShellComponent, IconComponent],
   templateUrl: './onboarding.component.html',
 })
 export class OnboardingComponent implements OnInit {
@@ -61,11 +130,20 @@ export class OnboardingComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly branchContextService = inject(BranchContextService);
   private readonly tourService = inject(OnboardingTourService);
+  private readonly tenantBindingService = inject(TenantBindingService);
+  private readonly verticalProfileService = inject(VerticalProfileService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly themeService = inject(ThemeService);
 
+  readonly shellSteps: AuthShellStepItem[] = [
+    { number: 1, title: 'Tu Cuenta', subtitle: 'Empresa y acceso' },
+    { number: 2, title: 'Tu Rubro', subtitle: 'Tipo de negocio' },
+    { number: 3, title: 'Plantilla', subtitle: 'Estructura inicial' },
+  ];
+
   readonly currentStep = signal<1 | 2 | 3>(1);
+  readonly isEditingSlug = signal<boolean>(false);
   readonly slugManuallyEdited = signal<boolean>(false);
   readonly isCheckingSlug = signal<boolean>(false);
   readonly slugAvailable = signal<boolean | null>(null);
@@ -74,84 +152,83 @@ export class OnboardingComponent implements OnInit {
   readonly showPassword = signal<boolean>(false);
   readonly showConfirmPassword = signal<boolean>(false);
 
+  // Confirmación inline de contraseña (Paso 1) y resumen final inline (Paso 3)
+  readonly isConfirmingPasswordInline = signal<boolean>(false);
+  readonly passwordMismatchError = signal<boolean>(false);
+
+  // Catálogo de rubros y plantillas
+  readonly verticalOptions = signal<VerticalProfileDto[]>(FALLBACK_VERTICALS);
+  readonly selectedVerticalCode = signal<string>('RESTAURANT');
   readonly selectedTemplate = signal<BusinessTemplate>('FAST_FOOD');
-  readonly includeDemoCatalog = signal<boolean>(true);
-  readonly isSummaryModalOpen = signal<boolean>(false);
+
+  // Confirmación inline de resumen (Paso 3 -> Provisión sin paso 4)
+  readonly isConfirmingSummaryInline = signal<boolean>(false);
+
+  // Estados de provisión y bienvenida
   readonly isSubmitting = signal<boolean>(false);
+  readonly provisioningStage = signal<'idle' | 'loading' | 'welcome'>('idle');
   readonly errorMessage = signal<string | null>(null);
+  readonly completedOnboarding = signal<OnboardingResultDto | null>(null);
+  readonly completedCompanyName = signal<string>('');
+  readonly completedUsername = signal<string>('');
 
-  readonly bolivianCities: BolivianCityPreset[] = [
-    { name: 'La Paz', latitude: -16.5, longitude: -68.15 },
-    { name: 'Santa Cruz', latitude: -17.7833, longitude: -63.1821 },
-    { name: 'Cochabamba', latitude: -17.3895, longitude: -66.1568 },
-    { name: 'El Alto', latitude: -16.5047, longitude: -68.1633 },
-    { name: 'Tarija', latitude: -21.5355, longitude: -64.7296 },
-    { name: 'Sucre', latitude: -19.0333, longitude: -65.2627 },
-  ];
+  private welcomeRedirectTimer: ReturnType<typeof setTimeout> | null = null;
 
-  readonly templateOptions: BusinessTemplateOption[] = [
-    {
-      id: 'FAST_FOOD',
-      title: 'Comida Rápida / Pizzería',
-      subtitle: 'Flujo ágil en mostrador, emisión rápida de comanda y control por porción.',
-      icon: '🍕',
-      sampleDishes: ['Pizza Margarita', 'Hamburguesa Clásica', 'Gaseosa 500ml'],
-    },
-    {
-      id: 'TRADITIONAL',
-      title: 'Restaurante a la Carta',
-      subtitle: 'Atención tradicional en salón, platos fuertes y recetas detalladas.',
-      icon: '🍽️',
-      sampleDishes: ['Pique Macho', 'Silpancho Tradicional', 'Jarra de Limonada'],
-    },
-    {
-      id: 'CAFE',
-      title: 'Cafetería / Bar',
-      subtitle: 'Cobro rápido en barra, bebidas calientes/frías, pastelería y snacks.',
-      icon: '☕',
-      sampleDishes: ['Cappuccino Italiano', 'Croissant de Jamón y Queso', 'Jugo Natural'],
-    },
-    {
-      id: 'EMPTY',
-      title: 'En Blanco / Personalizado',
-      subtitle: 'Sin productos de ejemplo. Ideal si deseas subir tu propio menú desde cero.',
-      icon: '⚙️',
-      sampleDishes: [],
-    },
-  ];
-
-  readonly step1Form = this.fb.group(
-    {
-      legalName: ['', [Validators.required, Validators.minLength(2)]],
-      slug: ['', [Validators.required, Validators.minLength(2), Validators.pattern(/^[a-z0-9-]+$/)]],
-      nitOrTaxId: [''],
-      fullName: ['', [Validators.required, Validators.minLength(2)]],
-      username: ['admin', [Validators.required, Validators.minLength(3)]],
-      email: ['', [Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
-      confirmPassword: ['', [Validators.required]],
-    },
-    { validators: passwordsMatchValidator() }
-  );
-
-  readonly step2Form = this.fb.group({
-    name: ['Sucursal Principal', [Validators.required, Validators.minLength(2)]],
-    address: [''],
-    phone: [''],
-    latitude: [-16.5 as number | null],
-    longitude: [-68.15 as number | null],
-    timezone: ['America/La_Paz', [Validators.required]],
-    currency: ['BOB', [Validators.required]],
+  readonly step1Form = this.fb.group({
+    legalName: ['', [Validators.required, Validators.minLength(2)]],
+    slug: ['', [Validators.required, Validators.minLength(2), Validators.pattern(/^[a-z0-9-]+$/)]],
+    username: ['admin', [Validators.required, Validators.minLength(3)]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
   });
 
-  readonly selectedTemplateInfo = computed<BusinessTemplateOption>(
+  readonly confirmPasswordControl = this.fb.control('', [Validators.required]);
+
+  readonly selectedVerticalProfile = computed<VerticalProfileDto>(
     () =>
-      this.templateOptions.find((t) => t.id === this.selectedTemplate()) ??
-      this.templateOptions[0]
+      this.verticalOptions().find((v) => v.code === this.selectedVerticalCode()) ??
+      this.verticalOptions()[0]
+  );
+
+  readonly availableTemplates = computed<VerticalTemplateOptionDto[]>(() => {
+    const profile = this.selectedVerticalProfile();
+    if (profile?.availableTemplates && profile.availableTemplates.length > 0) {
+      return profile.availableTemplates;
+    }
+    return FALLBACK_VERTICALS[0].availableTemplates;
+  });
+
+  readonly selectedTemplateInfo = computed<VerticalTemplateOptionDto>(
+    () =>
+      this.availableTemplates().find((t) => t.code === this.selectedTemplate()) ??
+      this.availableTemplates()[0]
   );
 
   ngOnInit(): void {
-    // Inferencia reactiva de slug a partir de legalName cuando no ha sido editado manualmente
+    this.destroyRef.onDestroy(() => {
+      if (this.welcomeRedirectTimer) {
+        clearTimeout(this.welcomeRedirectTimer);
+      }
+    });
+
+    this.step1Form.controls.password.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.passwordMismatchError.set(false);
+      });
+
+    this.onboardingService
+      .listPublicVerticals()
+      .pipe(
+        catchError(() => of(FALLBACK_VERTICALS)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((verticals) => {
+        if (verticals && verticals.length > 0) {
+          this.verticalOptions.set(verticals);
+        }
+      });
+
+    // Inferencia reactiva de slug a partir del nombre de la empresa
     this.step1Form.controls.legalName.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((legalNameVal) => {
@@ -161,7 +238,7 @@ export class OnboardingComponent implements OnInit {
         }
       });
 
-    // Validación asíncrona con debounce de disponibilidad de slug
+    // Validación asíncrona de disponibilidad de slug
     this.step1Form.controls.slug.valueChanges
       .pipe(
         debounceTime(300),
@@ -191,9 +268,6 @@ export class OnboardingComponent implements OnInit {
       });
   }
 
-  /**
-   * Transforma un nombre comercial en un identificador slug limpio (minúsculas, sin acentos, separado por guiones).
-   */
   slugify(text: string): string {
     return text
       .toLowerCase()
@@ -203,6 +277,10 @@ export class OnboardingComponent implements OnInit {
       .trim()
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-');
+  }
+
+  toggleSlugEdit(): void {
+    this.isEditingSlug.update((editing) => !editing);
   }
 
   onSlugInput(): void {
@@ -267,142 +345,167 @@ export class OnboardingComponent implements OnInit {
     this.showConfirmPassword.update((v) => !v);
   }
 
-  selectCityPreset(city: BolivianCityPreset): void {
-    this.step2Form.patchValue({
-      latitude: city.latitude,
-      longitude: city.longitude,
-    });
-  }
-
-  selectTemplate(templateId: BusinessTemplate): void {
-    this.selectedTemplate.set(templateId);
-    if (templateId === 'EMPTY') {
-      this.includeDemoCatalog.set(false);
-    } else {
-      this.includeDemoCatalog.set(true);
-    }
-  }
-
-  toggleIncludeDemoCatalog(): void {
-    if (this.selectedTemplate() === 'EMPTY') {
+  // Paso 1 -> Confirmación inline de contraseña -> Paso 2
+  requestStep1Advance(): void {
+    if (this.step1Form.invalid || this.slugAvailable() === false) {
+      this.step1Form.markAllAsTouched();
       return;
     }
-    this.includeDemoCatalog.update((v) => !v);
+    this.errorMessage.set(null);
+
+    if (!this.isConfirmingPasswordInline()) {
+      this.passwordMismatchError.set(false);
+      this.confirmPasswordControl.reset('');
+      this.showConfirmPassword.set(false);
+      this.isConfirmingPasswordInline.set(true);
+      return;
+    }
+
+    this.confirmPasswordAndAdvance();
   }
 
-  goToStep(step: 1 | 2 | 3): void {
-    if (step === 2 && this.currentStep() === 1) {
-      if (this.step1Form.invalid || this.slugAvailable() === false) {
-        this.step1Form.markAllAsTouched();
-        return;
-      }
+  cancelInlinePasswordConfirm(): void {
+    this.isConfirmingPasswordInline.set(false);
+    this.passwordMismatchError.set(false);
+    this.confirmPasswordControl.reset('');
+  }
+
+  confirmPasswordAndAdvance(): void {
+    const password = this.step1Form.controls.password.value ?? '';
+    const confirm = this.confirmPasswordControl.value ?? '';
+    if (!confirm || password !== confirm) {
+      this.confirmPasswordControl.markAsTouched();
+      this.passwordMismatchError.set(true);
+      return;
     }
-    if (step === 3 && this.currentStep() === 2) {
-      if (this.step2Form.invalid) {
-        this.step2Form.markAllAsTouched();
-        return;
-      }
+    this.passwordMismatchError.set(false);
+    this.isConfirmingPasswordInline.set(false);
+    this.currentStep.set(2);
+  }
+
+  selectVertical(vertical: VerticalProfileDto): void {
+    if (!vertical.enabled || vertical.comingSoon) {
+      return;
     }
-    this.errorMessage.set(null);
-    this.currentStep.set(step);
+    this.selectedVerticalCode.set(vertical.code);
+  }
+
+  selectTemplate(templateCode: string): void {
+    this.selectedTemplate.set(templateCode as BusinessTemplate);
   }
 
   nextStep(): void {
     const current = this.currentStep();
     if (current === 1) {
-      this.goToStep(2);
+      this.requestStep1Advance();
     } else if (current === 2) {
-      this.goToStep(3);
+      if (!this.selectedVerticalProfile().enabled) {
+        return;
+      }
+      this.errorMessage.set(null);
+      this.currentStep.set(3);
     }
   }
 
   prevStep(): void {
     const current = this.currentStep();
     if (current === 2) {
+      this.isConfirmingSummaryInline.set(false);
       this.currentStep.set(1);
     } else if (current === 3) {
-      this.currentStep.set(2);
+      if (this.isConfirmingSummaryInline()) {
+        this.isConfirmingSummaryInline.set(false);
+      } else {
+        this.currentStep.set(2);
+      }
     }
   }
 
-  openSummaryModal(): void {
+  openSummaryInline(): void {
     if (this.step1Form.invalid) {
       this.currentStep.set(1);
       this.step1Form.markAllAsTouched();
       return;
     }
-    if (this.step2Form.invalid) {
-      this.currentStep.set(2);
-      this.step2Form.markAllAsTouched();
-      return;
-    }
-    this.isSummaryModalOpen.set(true);
+    this.errorMessage.set(null);
+    this.isConfirmingSummaryInline.set(true);
   }
 
-  closeSummaryModal(): void {
-    this.isSummaryModalOpen.set(false);
+  closeSummaryInline(): void {
+    this.isConfirmingSummaryInline.set(false);
   }
 
   confirmAndSubmitOnboarding(): void {
-    if (this.isSubmitting()) {
-      return;
-    }
-    if (this.step1Form.invalid || this.step2Form.invalid) {
+    if (this.isSubmitting() || this.step1Form.invalid) {
       return;
     }
 
     this.isSubmitting.set(true);
+    this.isConfirmingSummaryInline.set(false);
+    this.provisioningStage.set('loading');
     this.errorMessage.set(null);
 
     const s1 = this.step1Form.getRawValue();
-    const s2 = this.step2Form.getRawValue();
+    const template = this.selectedTemplate();
+    const browserTimezone = this.resolveBrowserTimezone();
 
     const payload: OnboardingRequest = {
       company: {
         legalName: (s1.legalName ?? '').trim(),
         slug: (s1.slug ?? '').trim(),
-        nitOrTaxId: s1.nitOrTaxId && s1.nitOrTaxId.trim().length > 0 ? s1.nitOrTaxId.trim() : null,
       },
       branch: {
-        name: (s2.name ?? 'Sucursal Principal').trim(),
-        address: s2.address && s2.address.trim().length > 0 ? s2.address.trim() : null,
-        phone: s2.phone && s2.phone.trim().length > 0 ? s2.phone.trim() : null,
-        latitude: s2.latitude ?? null,
-        longitude: s2.longitude ?? null,
-        timezone: s2.timezone || 'America/La_Paz',
-        currency: s2.currency || 'BOB',
+        timezone: browserTimezone,
+        currency: 'BOB',
       },
-      businessTemplate: this.selectedTemplate(),
-      includeDemoCatalog: this.selectedTemplate() === 'EMPTY' ? false : this.includeDemoCatalog(),
+      businessVertical: this.selectedVerticalCode(),
+      businessTemplate: template,
+      includeDemoCatalog: template !== 'EMPTY',
       adminUser: {
-        fullName: (s1.fullName ?? '').trim(),
         username: (s1.username ?? '').trim(),
-        email: s1.email && s1.email.trim().length > 0 ? s1.email.trim() : null,
         password: s1.password ?? '',
       },
     };
 
     this.onboardingService.registerOnboarding(payload).subscribe({
       next: (result) => {
+        const commercialName = payload.company.legalName;
+        this.tenantBindingService.saveBoundTenant({
+          slug: result.slug,
+          commercialName,
+          logoUrl: null,
+        });
         this.authService.establishSessionFromOnboarding(result);
-        this.branchContextService.loadBranches(result.branchId).subscribe({
+
+        const showWelcome = (): void => {
+          this.isSubmitting.set(false);
+          this.completedOnboarding.set(result);
+          this.completedCompanyName.set(commercialName);
+          this.completedUsername.set(result.user?.username || payload.adminUser.username);
+          this.provisioningStage.set('welcome');
+          this.welcomeRedirectTimer = setTimeout(() => {
+            this.enterApplication();
+          }, 1100);
+        };
+
+        this.verticalProfileService.loadProfile().subscribe({
           next: () => {
-            this.isSubmitting.set(false);
-            this.isSummaryModalOpen.set(false);
-            this.tourService.startTour();
-            this.router.navigate(['/pos']);
+            this.branchContextService.loadBranches(result.branchId).subscribe({
+              next: showWelcome,
+              error: showWelcome,
+            });
           },
           error: () => {
-            this.isSubmitting.set(false);
-            this.isSummaryModalOpen.set(false);
-            this.tourService.startTour();
-            this.router.navigate(['/pos']);
+            this.branchContextService.loadBranches(result.branchId).subscribe({
+              next: showWelcome,
+              error: showWelcome,
+            });
           },
         });
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
-        this.isSummaryModalOpen.set(false);
+        this.provisioningStage.set('idle');
         if (err instanceof HttpErrorResponse) {
           if (err.error && typeof err.error === 'object') {
             const problem = err.error as ProblemDetail;
@@ -421,11 +524,29 @@ export class OnboardingComponent implements OnInit {
     });
   }
 
+  enterApplication(): void {
+    if (this.welcomeRedirectTimer) {
+      clearTimeout(this.welcomeRedirectTimer);
+      this.welcomeRedirectTimer = null;
+    }
+    this.tourService.startTour();
+    this.router.navigate(['/pos']);
+  }
+
   toggleTheme(): void {
     this.themeService.toggleTheme();
   }
 
   clearError(): void {
     this.errorMessage.set(null);
+  }
+
+  private resolveBrowserTimezone(): string {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return tz && tz.trim().length > 0 ? tz : 'America/La_Paz';
+    } catch {
+      return 'America/La_Paz';
+    }
   }
 }

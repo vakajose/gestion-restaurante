@@ -8,25 +8,26 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-11-17"
+last_updated: "2026-11-21"
 status: "active"
 ---
 
 # 🧪 Inventario Maestro de Pruebas y Matriz de Regresión
 
-> ⬅️ **Navegación:** [Bóveda de Pruebas](./README.md) | [Detalle de Flujos y UAT](./casos_uat_y_regresion.md) | [Guía E2E Playwright](./e2e-testing-guide.md) | [Observaciones y Hallazgos](../observaciones_y_hallazgos.md)
+> ⬅️ **Navegación:** [Bóveda de Pruebas](./README.md) | [Detalle de Flujos y UAT](./casos_uat_y_regresion.md) | [Guía E2E Playwright](./e2e-testing-guide.md) | [Auditoría OWASP Sprint 8](../security/owasp_sprint8_audit.md) | [Observaciones y Hallazgos](../observaciones_y_hallazgos.md)
 
-Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`release/sprint-6`, migraciones **`V1`–`V24`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
+Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`feat/sprint-8`, migraciones **`V1`–`V31`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
 
 ---
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
-1. **Backend 100% Verde:** `cd backend && ./mvnw clean test` (**`49` clases Surefire / `213` `@Test`**, incluye `RestaurantModularityTests` y `FlywayMigrationTest` con `V1`–`V24`).
-2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false` (**`43` archivos `.spec.ts` / `390` casos de prueba**).
-3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test && npm run build` (**`11` archivos `.test.*` / `22` tests**).
-4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` (**`7` archivos `.spec.ts` / `34` tests + `4` Page Objects**; ver nota de refactor pendiente para `testing-local` en [`e2e-testing-guide.md`](./e2e-testing-guide.md#5-requisitos-previos-por-entorno-y-brecha-pendiente-en-testing-local)).
-5. **Sincronización:** Toda prueba manual UAT validada o corregida se cataloga aquí y en [`casos_uat_y_regresion.md`](./casos_uat_y_regresion.md).
+1. **Backend 100% Verde:** `cd backend && ./mvnw test` (**`264` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit y `FlywayMigrationTest` con `V1`–`V31`).
+2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`53` archivos `.spec.ts` / `492` casos de prueba**).
+3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`13` archivos `.test.*` / `28` tests**).
+4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`9` archivos `.spec.ts` / `41` tests + `5` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)). Suite Sprint 7 & 8 (`sprint8-multivertical.spec.ts` + `sprint7-8-operations.spec.ts`) certificada en vivo contra PostgreSQL 16 (`V1`–`V31`) + Chromium (`7/7` PASS).
+5. **DevSecOps & SCA:** `./scripts/security/run-security-scan.sh --quick` + `npm audit --omit=dev --audit-level=high` (`0` secretos, non-root Dockerfiles, `0` vulnerabilidades altas/críticas).
+6. **Sincronización:** Toda prueba nueva o UAT validada queda catalogada en la matriz inferior.
 
 ---
 
@@ -279,7 +280,7 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 
 ---
 
-### 3.4 Playwright E2E (`7` archivos `.spec.ts` / `34` tests + `4` Page Objects)
+### 3.4 Playwright E2E (`9` archivos `.spec.ts` / `41` tests + `5` Page Objects)
 
 | # | Archivo en `frontend/e2e/` | Tests |
 | :---: | :--- | :---: |
@@ -290,7 +291,9 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | 5 | `pos.spec.ts` | 5 |
 | 6 | `shift-lifecycle.spec.ts` | 6 |
 | 7 | `sprint5-journey.spec.ts` | 8 |
-| | **Total Playwright E2E** *(Page Objects: `auth.page.ts`, `pos.page.ts`, `cash-control.page.ts`, `finance.page.ts`)* | **34** |
+| 8 | `sprint7-8-operations.spec.ts` | 5 |
+| 9 | `sprint8-multivertical.spec.ts` | 2 |
+| | **Total Playwright E2E** *(Page Objects: `auth.page.ts`, `pos.page.ts`, `cash-control.page.ts`, `finance.page.ts`, `sprint8.page.ts`)* | **41** |
 
 ---
 
@@ -305,8 +308,35 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-UAT-005** | ERP Catálogo / POS / Caja | Edición platos/categorías, precios sucursal, clonado destino y limpieza jerga (`TASK-630`–`632`) | ✅ UAT Validada $\rightarrow$ E2E | [`casos_uat_y_regresion.md#tc-uat-005`](./casos_uat_y_regresion.md#tc-uat-005) |
 | **TC-UAT-006** | ERP Catálogo / Menús / POS | Jornada compartida, menús multi-día (`V24`), combos `MENU_COURSE`, cupos ilimitados y cambio en ticket (`TASK-634` + `82ecd5e`) | ✅ UAT Validada $\rightarrow$ E2E | [`casos_uat_y_regresion.md#tc-uat-006`](./casos_uat_y_regresion.md#tc-uat-006) |
 | **TC-UAT-007** | ERP Insumos / Inventario | CRUD seguro de insumos, Stock Inicial vs Ajuste y costo por Valor Total del Lote (`TASK-635`) | ✅ UAT Validada $\rightarrow$ E2E | [`casos_uat_y_regresion.md#tc-uat-007`](./casos_uat_y_regresion.md#tc-uat-007) |
-| **TC-FUT-001** | ERP POS | Delivery & Llevar (cubierto en `TC-POS-012` y `TC-E2E-S5`; pendiente cableado de parámetros en `TASK-640`) | 🔄 Parcial en E2E | `frontend/e2e/sprint5-journey.spec.ts` |
+| **TC-UAT-008** | ERP POS / Finanzas | Devolución remota con inferencia automática de monto de orden original (`TASK-701`) | ✅ Automatizado | `cash-control.component.spec.ts` |
+| **TC-UAT-009** | ERP Auth / UX | Acceso transparente `/t/:slug`, persistencia en navegador y cambio discreto de empresa (`TASK-707`) | ✅ Automatizado | `login.component.spec.ts`, `onboarding.component.spec.ts` |
+| **TC-UAT-010** | ERP Catálogo / Menús | Combos dinámicos por categorías reales, SKU auto-inferido y menús por día (`TASK-708`–`TASK-710`) | ✅ Automatizado | `catalog.component.spec.ts`, `daily-menus.component.spec.ts` |
+| **TC-UAT-011** | ERP Inventario / Compras | Desacoplamiento SPI `InventoryBridgePort`, auto-sincronización insumos y carga en lote de compras (`TASK-712`–`TASK-713`) | ✅ Automatizado | `inventory.component.spec.ts`, `RestaurantModularityTests.java` |
+| **TC-UAT-012** | ERP POS / Catálogo | Precios condicionales (autoApply vs banner [Aplicar]/[Omitir]), descuentos granulares y precio libre supervisado (`TASK-714`–`TASK-715`) | ✅ Automatizado | `PricingRuleServiceTest.java`, `pos.component.spec.ts`, `pos.service.spec.ts` |
+| **TC-UAT-013** | ERP Reporting / Finanzas | Motor agnóstico de comprobantes en HTML (`ROLL_58MM`/`ROLL_80MM`/`LETTER`), impresión por iframe y vista detalle finanzas (`TASK-716`–`TASK-717`) | ✅ Automatizado | `ReportingServiceTest.java`, `report-print.service.spec.ts`, `finance.component.spec.ts` |
+| **TC-FUT-001** | ERP POS | Delivery & Llevar (cubierto en `TC-POS-012` y `TC-E2E-S5`; cableado de parámetros completado en `TASK-711`) | ✅ Automatizado | `frontend/e2e/sprint5-journey.spec.ts` |
 | **TC-FUT-002** | ERP Fiscal | Facturación Electrónica (NIT/CI y código QR fiscal, `PB-007`) | ⏳ Futuro | Product Backlog P2 |
 | **TC-FUT-003** | ERP Inventario | Mermas directas, pre-elaborados y compras (`TASK-636` / `PB-021`) | 🔄 Parcial en Backend | `OrderCancellationIntegrationTests.java` |
 | **TC-FUT-004** | ERP Inventario | Transferencias de insumos entre sucursales (`PB-004`) | ⏳ Futuro | Product Backlog P1 |
 | **TC-FUT-005** | ERP Finanzas | Arqueo Ciego (*Blind Count*) — cubierto en `TC-FIN-013` / `TC-E2E-S5` | 🔄 Parcial en E2E | `frontend/e2e/sprint5-journey.spec.ts` |
+
+---
+
+## 5. Pruebas Agregadas y Certificadas en Sprint 8 (`TASK-801`–`TASK-813`)
+
+| ID Caso | Nivel | Descripción / Cobertura Verificada | Casos / Archivo Ejecutable |
+| :--- | :---: | :--- | :--- |
+| **TC-S8-001** | N3 (Arq) | Regla ArchUnit `inventoryShouldNotDependOnCatalogDirectly()` + `ConsumptionResolverPort` (`TASK-801`) | `RestaurantModularityTests.java` (`4` `@Test`) |
+| **TC-S8-002** | N3 (Integr) | Verticales públicas (`/api/v1/public/verticals`), rechazo `COMING_SOON` (`GYM`), onboarding ligero con `DailyMenu` demo (`V30`), progreso Guía Inicial (`V31`), aislamiento multi-tenant y rechazo anti-XSS en step keys | `OnboardingIntegrationTests.java` (`7` `@Test`) |
+| **TC-S8-003** | N1 / N2 | Políticas multi-rubro de cancelación y stock (`KITCHEN_PREP_CHECK`, `RESTOCK_OR_DAMAGE`, `NO_PHYSICAL_IMPACT`) en Kardex y CashControl (`TASK-802`) | `KardexServiceTest.java` (`8` `@Test`), `cash-control.component.spec.ts` |
+| **TC-S8-004** | N1 / Sec | Validación anti-SSRF en impresión TCP (`169.254.169.254`, `8.8.8.8`, puerto `22`), parámetro `reporting.tcp_printing_enabled` y catálogo de 24 parámetros (`TASK-803`) | `TcpPrinterClientServiceTest.java` (`3` `@Test`), `SystemParameterCatalogTest.java` (`8` `@Test`), `esc-pos-encoder.service.spec.ts` (`1` test) |
+| **TC-S8-005** | N2 (Comp) | Rediseño Split-Screen `AuthShell`, enrutamiento inteligente `/`, Onboarding 3 pasos inline, Login unificado y Sidebar declarativo de 2 niveles (`TASK-807` / `TASK-801` / `TASK-808`) | `auth.guard.spec.ts`, `onboarding.component.spec.ts`, `login.component.spec.ts`, `app.component.spec.ts` |
+| **TC-S8-006** | N2 (Comp) | Spotlight `driver.js` (`GuidedSpotlightService`), Tour Guiado push-viewport `100vh` con Paso 0 (`/t/:slug`) y Hitos 1–5 (`TASK-804` / `TASK-810`) | `guided-spotlight.service.spec.ts`, `onboarding-tour.service.spec.ts`, `product-tour.component.spec.ts` |
+| **TC-S8-007** | N2 / Sec | Parser AST `parseWikiMarkdown()` libre de XSS (`<script>`/`<img onerror>`), Wiki ERP `/help/wiki` por RBAC/vertical y Wiki Backoffice `/platform/wiki` (`TASK-805`) | `wiki-markdown.parser.spec.ts`, `wiki.component.spec.ts`, `WikiPage.test.tsx` (`2` tests) |
+| **TC-S8-008** | N4 (E2E) | Bloque A (`E2E-S8-01`..`08`): Split-Screen Onboarding Claro/Oscuro, Login `/t/:slug`, Sidebar 2 niveles + Mini-Rail flyout, Guía Inicial `V31` + Spotlight Dark (`driver.js`), Wiki ERP (`/help/wiki`), Impresión ESC/POS (`/settings/reporting` con `<iframe sandbox>`), Cancelación Multi-Rubro y Backoffice Verticales + Wiki (`/tenants`, `/platform/wiki`) — **certificado live PostgreSQL 16 (`V1`–`V32`) + Chromium** | `frontend/e2e/sprint8-multivertical.spec.ts` (`2` tests), `frontend/e2e/sprint7-8-operations.spec.ts` (Tests `1`, `2`, `4`, `5`, `6`) + `frontend/e2e/pages/sprint8.page.ts` |
+| **TC-S8-009** | N4 (E2E) | Bloque B (`E2E-S7-01`..`03`): Inventario Desacoplado (`/inventory?tab=batch-load`), Carga Múltiple en Lote (`<app-searchable-select>`) + Bitácora + Kardex, Precio Libre y Descuento por Orden en POS, y Drill-Down Finanzas (`/finance` Resumen vs Modal Detalle) — **certificado live PostgreSQL 16 (`V1`–`V32`) + Chromium** | `frontend/e2e/sprint7-8-operations.spec.ts` (Tests `3`, `4`) |
+| **TC-S8-010** | N2 (Comp) | Onboarding inline sin modales flotantes y Creador de Combos 2 columnas (`lg:grid-cols-12`) con auto-cálculo inteligente de Precio Base (`TASK-808`) | `onboarding.component.spec.ts`, `catalog.component.spec.ts` (`39` tests) |
+| **TC-S8-011** | N2 (Comp) | Componente `<app-searchable-select>` reutilizable con filtrado por SKU/código y nombre e integración en Inventario y Catálogo (`TASK-809`) | `searchable-select.component.spec.ts`, `inventory.component.spec.ts` (`17` tests), `daily-menus.component.spec.ts` |
+| **TC-S8-012** | N2 (Comp) | Retiro de `[•••]` en POS, migración de Reglas de Precios a Catálogo (`?tab=rules`), nombre de empresa en header sidebar y footer global con soporte plataforma (`TASK-813`) | `pricing-rules-panel.component.spec.ts` (`3` tests), `pos.component.spec.ts` (`71` tests), `app.component.spec.ts` (`16` tests) |
+| **TC-S8-013** | N3 (Integr) | Migración `V32` (categoría `General` garantizada incluso en `EMPTY`, bloqueo de última categoría), días predeterminados multi-día con `replaceDefaultDayConflicts`, N-menús compatibles (`"Menú incompatible"`), `overridePrice` en `OrderServiceImpl` y ciclo Jornadas (`/api/v1/finance/service-sessions/open` & `/close`) (`TASK-811`, `TASK-812`) | `FlywayMigrationTest.java`, `DailyMenuAndServiceSessionIntegrationTests.java` (`6` `@Test`), `finance.component.spec.ts` (`19` tests) |
+| **TC-S8-014** | N4 (E2E) | Test 6 live (`S8-TASK808..813`): Header empresa + `Gestión del Restaurante` + Footer global + ausencia `[•••]` en POS, Tour `100vh` flex-push sin solapar `<main>`, Catálogo (`?tab=rules`, Combos 2-col, Menús con 7 chips + buscador) y Finanzas `?tab=sessions` Modal Abrir Jornada — **certificado live PostgreSQL 16 (`V1`–`V32`) + Chromium (`8/8` PASS)** | `frontend/e2e/sprint7-8-operations.spec.ts` (Test `6`) |

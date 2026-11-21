@@ -3,44 +3,74 @@ import { APP_DATABASE } from './app-database.token';
 import { LocalOrderRepository } from './local-order.repository';
 import { LocalCatalogRepository } from './local-catalog.repository';
 import { LocalShiftRepository } from './local-shift.repository';
-import { RestaurantPosDb } from '../db/app.database';
+import {
+  RestaurantPosDb,
+  type CachedCombo,
+  type CachedShiftMenu,
+} from '../db/app.database';
 import {
   ActiveShiftEntity,
   CachedCategory,
   CachedProduct,
   PendingOrderEntity,
 } from '../models/pos.models';
+import { ComboDto, ShiftMenuDto } from '../models/catalog.models';
 
 function createInMemoryMockDb(): RestaurantPosDb {
-  const categories: CachedCategory[] = [];
-  const products: CachedProduct[] = [];
+  const categories: (CachedCategory & { tenantId?: string; branchId?: string })[] = [];
+  const products: (CachedProduct & { tenantId?: string; branchId?: string })[] = [];
+  const combos: CachedCombo[] = [];
+  const shiftMenus: CachedShiftMenu[] = [];
   const orders: PendingOrderEntity[] = [];
   const shifts: ActiveShiftEntity[] = [];
   let nextOrderId = 1;
 
+  function createScopedTableMock<T extends { id: string }>(backing: T[]) {
+    return {
+      async bulkPut(items: T[]) {
+        for (const item of items) {
+          const idx = backing.findIndex((existing) => existing.id === item.id);
+          if (idx >= 0) {
+            backing[idx] = { ...item };
+          } else {
+            backing.push({ ...item });
+          }
+        }
+      },
+      async bulkDelete(ids: string[]) {
+        for (let i = backing.length - 1; i >= 0; i--) {
+          if (ids.includes(backing[i].id)) {
+            backing.splice(i, 1);
+          }
+        }
+      },
+      where(field: string) {
+        return {
+          equals(val: unknown) {
+            return {
+              async toArray() {
+                return backing.filter(
+                  (row) => (row as unknown as Record<string, unknown>)[field] === val
+                );
+              },
+            };
+          },
+        };
+      },
+      async toArray() {
+        return [...backing];
+      },
+      async clear() {
+        backing.length = 0;
+      },
+    };
+  }
+
   const mockDb = {
-    cachedCategories: {
-      async bulkPut(items: CachedCategory[]) {
-        categories.push(...items);
-      },
-      async toArray() {
-        return [...categories];
-      },
-      async clear() {
-        categories.length = 0;
-      },
-    },
-    cachedProducts: {
-      async bulkPut(items: CachedProduct[]) {
-        products.push(...items);
-      },
-      async toArray() {
-        return [...products];
-      },
-      async clear() {
-        products.length = 0;
-      },
-    },
+    cachedCategories: createScopedTableMock(categories),
+    cachedProducts: createScopedTableMock(products),
+    cachedCombos: createScopedTableMock(combos),
+    cachedShiftMenus: createScopedTableMock(shiftMenus),
     pendingOrders: {
       async add(item: PendingOrderEntity) {
         const entity = { ...item, localId: nextOrderId++ };
@@ -207,6 +237,175 @@ describe('Repositories (Data Access Layer for Dexie.js)', () => {
 
       expect(savedCategories.length).toBe(0);
       expect(savedProducts.length).toBe(0);
+    });
+
+    it('debe definir version(4) en RestaurantPosDb conservando v1/v2/v3 y agregando cachedPricingRules con índices requeridos', () => {
+      const dbSchema = new RestaurantPosDb();
+      expect(dbSchema.verno).toBe(4);
+      const comboIndexes = dbSchema.cachedCombos.schema.indexes.map((i) => i.name);
+      expect(dbSchema.cachedCombos.schema.primKey.name).toBe('id');
+      expect(comboIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId']));
+
+      const shiftMenuIndexes = dbSchema.cachedShiftMenus.schema.indexes.map((i) => i.name);
+      expect(dbSchema.cachedShiftMenus.schema.primKey.name).toBe('id');
+      expect(shiftMenuIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId']));
+
+      const pricingRuleIndexes = dbSchema.cachedPricingRules.schema.indexes.map((i) => i.name);
+      expect(dbSchema.cachedPricingRules.schema.primKey.name).toBe('id');
+      expect(pricingRuleIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'ruleType', 'isActive']));
+    });
+
+    it('debe persistir Combos offline con bloques CATEGORY (categoryId, minSelections/maxSelections) y modifierGroups aislados por tenantId y branchId', async () => {
+      const comboT1B1: ComboDto = {
+        id: 'combo-t1-b1',
+        tenantId: 'tenant-1',
+        branchId: null,
+        categoryId: 'cat-combos',
+        code: 'CMB-01',
+        name: 'Almuerzo Ejecutivo',
+        basePrice: 45,
+        isActive: true,
+        items: [
+          {
+            id: 'slot-cat',
+            name: 'Guarniciones',
+            selectionMode: 'CHOICE',
+            selectionSource: 'CATEGORY',
+            categoryId: 'cat-sides',
+            minSelections: 1,
+            maxSelections: 2,
+            isRequired: true,
+            quantity: 1,
+            sortOrder: 1,
+            options: [],
+          },
+        ],
+        modifierGroups: [
+          {
+            id: 'mg-1',
+            name: 'Salsas',
+            minSelectable: 0,
+            maxSelectable: 2,
+            isRequired: false,
+            modifiers: [
+              { id: 'mod-1', name: 'Llajua', additionalPrice: 0, sortOrder: 1 },
+            ],
+          },
+        ],
+      };
+
+      const comboT2B1: ComboDto = {
+        ...comboT1B1,
+        id: 'combo-t2-b1',
+        tenantId: 'tenant-2',
+        code: 'CMB-T2',
+        name: 'Combo Otro Tenant',
+      };
+
+      const comboT1B2: ComboDto = {
+        ...comboT1B1,
+        id: 'combo-t1-b2',
+        tenantId: 'tenant-1',
+        branchId: 'branch-2',
+        code: 'CMB-B2',
+        name: 'Combo Otra Sucursal',
+      };
+
+      await catalogRepo.saveCombos([comboT1B1], 'tenant-1', 'branch-1');
+      await catalogRepo.saveCombos([comboT2B1], 'tenant-2', 'branch-1');
+      await catalogRepo.saveCombos([comboT1B2], 'tenant-1', 'branch-2');
+
+      const t1b1 = await catalogRepo.getCombos('tenant-1', 'branch-1');
+      expect(t1b1.length).toBe(1);
+      expect(t1b1[0].tenantId).toBe('tenant-1');
+      expect(t1b1[0].branchId).toBe('branch-1');
+      expect(t1b1[0].items[0].selectionSource).toBe('CATEGORY');
+      expect(t1b1[0].items[0].categoryId).toBe('cat-sides');
+      expect(t1b1[0].items[0].minSelections).toBe(1);
+      expect(t1b1[0].items[0].maxSelections).toBe(2);
+      expect(t1b1[0].modifierGroups?.[0].name).toBe('Salsas');
+
+      const t2b1 = await catalogRepo.getCombos('tenant-2', 'branch-1');
+      expect(t2b1.length).toBe(1);
+      expect(t2b1[0].id).toBe('combo-t2-b1');
+
+      const t1b2 = await catalogRepo.getCombos('tenant-1', 'branch-2');
+      expect(t1b2.length).toBe(1);
+      expect(t1b2[0].id).toBe('combo-t1-b2');
+
+      // Otro scope sin combos debe devolver vacío sin fugas cruzadas
+      const t2b2 = await catalogRepo.getCombos('tenant-2', 'branch-2');
+      expect(t2b2).toEqual([]);
+    });
+
+    it('debe persistir y aislar ShiftMenu offline con overridePrice, cupos, decremento local y combos habilitados', async () => {
+      const shiftMenuT1B1: ShiftMenuDto = {
+        id: 'shift-menu-t1-b1',
+        cashShiftId: 'shift-1',
+        menuId: 'daily-menu-1',
+        menuName: 'Menú Viernes',
+        items: [
+          {
+            id: 'smi-1',
+            dishId: 'dish-1',
+            dishName: 'Silpancho',
+            dishCode: 'PLA-1',
+            courseType: 'MAIN',
+            initialQuota: 10,
+            currentQuota: 4,
+            soldCount: 6,
+            effectivePrice: 32,
+            isSoldOut: false,
+            version: 1,
+            allowIndividualSale: true,
+            isUnlimited: false,
+            overridePrice: 32,
+          } as ShiftMenuDto['items'][number] & { overridePrice?: number },
+        ],
+        combos: [
+          {
+            id: 'combo-day-1',
+            categoryId: 'cat-1',
+            code: 'DAY-1',
+            name: 'Combo del Día',
+            basePrice: 38,
+            isActive: true,
+            items: [],
+            modifierGroups: [],
+          },
+        ],
+      };
+
+      const shiftMenuT2B1: ShiftMenuDto = {
+        ...shiftMenuT1B1,
+        id: 'shift-menu-t2-b1',
+        menuName: 'Menú Tenant 2',
+      };
+
+      await catalogRepo.saveShiftMenu(shiftMenuT1B1, 'tenant-1', 'branch-1');
+      await catalogRepo.saveShiftMenu(shiftMenuT2B1, 'tenant-2', 'branch-1');
+
+      const readT1B1 = await catalogRepo.getShiftMenu('tenant-1', 'branch-1', 'shift-1');
+      expect(readT1B1?.menuName).toBe('Menú Viernes');
+      expect(readT1B1?.items[0].overridePrice).toBe(32);
+      expect(readT1B1?.items[0].currentQuota).toBe(4);
+      expect(readT1B1?.combos?.length).toBe(1);
+      expect(readT1B1?.combos?.[0].name).toBe('Combo del Día');
+
+      // Otro tenant/sucursal no accede ni al menú ni a combos de tenant-1/branch-1
+      expect(await catalogRepo.getShiftMenu('tenant-1', 'branch-2')).toBeNull();
+      expect((await catalogRepo.getShiftMenu('tenant-2', 'branch-1'))?.menuName).toBe('Menú Tenant 2');
+
+      // Decrementar cupo offline
+      const updated = await catalogRepo.decrementShiftMenuQuotas(
+        [{ dishId: 'dish-1', quantity: 4 }],
+        'tenant-1',
+        'branch-1',
+        'shift-1'
+      );
+      expect(updated?.items[0].currentQuota).toBe(0);
+      expect(updated?.items[0].soldCount).toBe(10);
+      expect(updated?.items[0].isSoldOut).toBe(true);
     });
   });
 

@@ -29,12 +29,42 @@ public record CreateOrderItemRequest(
 
     UUID dailyMenuId,
 
-    List<@Valid OrderItemSelectionRequest> selections
+    List<@Valid OrderItemSelectionRequest> selections,
+
+    BigDecimal originalUnitPrice,
+
+    String discountType,
+
+    BigDecimal discountValue,
+
+    BigDecimal discountAmount,
+
+    Boolean priceOverridden,
+
+    UUID appliedRuleId
 ) {
     public CreateOrderItemRequest {
         componentDishIds = componentDishIds != null ? List.copyOf(componentDishIds) : List.of();
         selectedModifiers = selectedModifiers != null ? List.copyOf(selectedModifiers) : List.of();
         selections = selections != null ? List.copyOf(selections) : List.of();
+        discountType = discountType != null ? discountType : "NONE";
+        discountValue = discountValue != null ? discountValue : BigDecimal.ZERO;
+        discountAmount = discountAmount != null ? discountAmount : BigDecimal.ZERO;
+        priceOverridden = Boolean.TRUE.equals(priceOverridden);
+    }
+
+    public CreateOrderItemRequest(
+        UUID dishId,
+        int quantity,
+        BigDecimal unitPrice,
+        String notes,
+        UUID comboId,
+        List<UUID> componentDishIds,
+        List<SelectedModifierRequest> selectedModifiers,
+        UUID dailyMenuId,
+        List<OrderItemSelectionRequest> selections
+    ) {
+        this(dishId, quantity, unitPrice, notes, comboId, componentDishIds, selectedModifiers, dailyMenuId, selections, unitPrice, "NONE", BigDecimal.ZERO, BigDecimal.ZERO, false, null);
     }
 
     public CreateOrderItemRequest(UUID dishId, int quantity, BigDecimal unitPrice, String notes) {

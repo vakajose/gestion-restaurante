@@ -42,6 +42,7 @@ export function TenantsPage() {
   const [branchName, setBranchName] = useState('Casa Matriz');
   const [branchAddress, setBranchAddress] = useState('');
   const [timezone, setTimezone] = useState('America/La_Paz');
+  const [businessVertical, setBusinessVertical] = useState('RESTAURANT');
   const [businessTemplate, setBusinessTemplate] =
     useState<OnboardingRequest['businessTemplate']>('TRADITIONAL');
   const [includeDemoCatalog, setIncludeDemoCatalog] = useState(true);
@@ -97,6 +98,7 @@ export function TenantsPage() {
           timezone: timezone.trim() || 'America/La_Paz',
           currency: 'BOB',
         },
+        businessVertical,
         businessTemplate,
         includeDemoCatalog,
         adminUser: {
@@ -239,14 +241,14 @@ export function TenantsPage() {
                         )}
                       </div>
                       {t.overQuota && (
-                        <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger">
+                        <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger dark:text-rose-400">
                           <AlertTriangle className="h-3.5 w-3.5" />
                           Excedido: {t.overQuotaResources.join(', ')}
                         </div>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right font-semibold">
-                      <span className={t.pendingBalance > 0 ? 'text-warning' : 'text-slate-600'}>
+                      <span className={t.pendingBalance > 0 ? 'text-warning dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'}>
                         {formatCurrency(t.pendingBalance)}
                       </span>
                     </td>
@@ -306,7 +308,7 @@ export function TenantsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label htmlFor="onb-slug" className="label-text">
                     Slug Identificador
@@ -321,6 +323,25 @@ export function TenantsPage() {
                       setSlug(e.target.value);
                     }}
                   />
+                </div>
+                <div>
+                  <label htmlFor="onb-vertical" className="label-text">
+                    Rubro / Vertical
+                  </label>
+                  <select
+                    id="onb-vertical"
+                    className="input-field"
+                    value={businessVertical}
+                    onChange={(e) => setBusinessVertical(e.target.value)}
+                  >
+                    <option value="RESTAURANT">Restaurante (Activo)</option>
+                    <option value="RETAIL" disabled>
+                      Tienda / Retail (Próximamente)
+                    </option>
+                    <option value="GYM" disabled>
+                      Gimnasio / Fitness (Próximamente)
+                    </option>
+                  </select>
                 </div>
                 <div>
                   <label htmlFor="onb-tpl" className="label-text">

@@ -13,7 +13,7 @@ Este Runbook cubre **únicamente los pasos diferenciales** para promover el sist
 
 ## 📋 Checklist Rápido de Go-Live Producción
 
-- [ ] **P1. Tareas Pre-Producción cerradas:** `TASK-641` (Lifecycle Policy `> 30d` en `erp-db-backups`), `TASK-642` (Branding/título definitivo desde Backoffice) y `TASK-643` (Auditoría OWASP Top 10 / DAST end-to-end).
+- [ ] **P1. Tareas Pre-Producción cerradas:** `TASK-705` *(ex `TASK-641`)* (Lifecycle Policy `> 30d` en `erp-db-backups`), `TASK-706` *(ex `TASK-642`)* (Branding/título definitivo desde Backoffice) y `TASK-643` (Auditoría OWASP Top 10 / DAST end-to-end).
 - [ ] **P2. Dominio propio y DNS configurados:** Registros `A` (`app`, `admin`, `api`, `logs`) apuntando a `129.80.29.124`.
 - [ ] **P3. `.env` de `VM 1` actualizado para Producción:** `IMAGE_TAG=latest`, dominios reales, `CORS_ALLOWED_ORIGINS` y `ACME_EMAIL`.
 - [ ] **P4. Variables y Aprobación en GitHub:** `OCI_PROD_DEPLOY_ENABLED=true`, `APP_DOMAIN` definitivo y `Required reviewers` en `Environment: production`.
@@ -26,8 +26,8 @@ Este Runbook cubre **únicamente los pasos diferenciales** para promover el sist
 
 ### PASO P1 — Cerrar Prerrequisitos de Seguridad y Branding (`docs/tasks.md`)
 Antes de abrir tráfico a clientes reales:
-1. **`TASK-641`:** Activar en `root` la política `Allow service objectstorage-us-ashburn-1 to manage object-family in compartment cmp-erp` y habilitar la regla Lifecycle (`> 30 días`) sobre `erp-db-backups`.
-2. **`TASK-642`:** Configurar el nombre comercial definitivo de la aplicación desde Backoffice (`platform_settings`).
+1. **`TASK-705` *(ex `TASK-641`)*:** Confirmar en `root` la política `Allow service objectstorage-us-ashburn-1 to manage object-family in compartment id <OCID_CMP_ERP>` (vía Consola o `create_iam_lifecycle_policy = true` en `iam_governance.tf`) y verificar `enable_bucket_lifecycle = true` (`> 30 días`) sobre `erp-db-backups` (`storage.tf`).
+2. **`TASK-706` *(ex `TASK-642`)*:** Configurar el nombre comercial definitivo de la aplicación desde Backoffice (`platform_settings`).
 3. **`TASK-643`:** Ejecutar el escaneo integral **OWASP Top 10** y pruebas de seguridad de extremo a extremo contra el entorno de QA/Staging antes de promover a `main`.
 
 ---
@@ -51,7 +51,7 @@ Una vez comprado tu dominio definitivo (ej. `miapp.com` en Cloudflare Registrar,
 
 ### PASO P3 — Actualizar `/opt/gestion-restaurante/.env` en `VM 1`
 Conéctate a `VM 1` (`ssh oci-vm1`) y edita `/opt/gestion-restaurante/.env`:
-1. Cambia **`IMAGE_TAG=staging`** por **`IMAGE_TAG=latest`** *(a partir del primer release a `main`, Producción usará `:latest` y quedará desacoplada de Staging)*.
+1. Verifica **`IMAGE_TAG=latest`** *(a partir del primer release a `main`, `docker-compose.prod.yml` usará `:latest` / `:sha-...` desacoplada de `docker-compose.infra.yml` y `docker-compose.staging.yml` mediante la red externa `restaurant_edge`)*.
 2. Actualiza los dominios de Producción y CORS:
    ```env
    ACME_EMAIL=ops@<tu-dominio>
@@ -62,7 +62,7 @@ Conéctate a `VM 1` (`ssh oci-vm1`) y edita `/opt/gestion-restaurante/.env`:
    CORS_ALLOWED_ORIGINS=https://app.<tu-dominio>,https://admin.<tu-dominio>
    ```
 3. Verifica que `PROD_DB_NAME=erp_prod`, `S3_BUCKET=erp-media-prod` y `BACKUP_S3_BUCKET=erp-db-backups` estén correctos.
-4. *(Opcional recomendado)* Verifica que en `VM 1` siga apagado el stack de Staging si no lo estás usando en ese momento.
+4. *(Opcional recomendado)* Verifica que en `VM 1` esté activa la infra compartida (`docker-compose.infra.yml`) y siga apagado el stack de Staging si no lo estás usando en ese momento.
 
 ---
 
@@ -103,6 +103,6 @@ Según [cd-production.yml](../../.github/workflows/cd-production.yml):
    ```bash
    cd /opt/gestion-restaurante
    rm -f docker/caddy/conf.d/staging.caddy
-   docker compose -f docker/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+   docker compose -f docker/docker-compose.infra.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
    docker compose -f docker/docker-compose.staging.yml --profile staging down
    ```

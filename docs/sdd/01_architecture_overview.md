@@ -6,7 +6,7 @@ tags:
   - architecture
   - modulith
   - multi-tenant
-last_updated: "2026-11-17"
+last_updated: "2026-11-21"
 status: "verified"
 ---
 
@@ -27,12 +27,13 @@ El sistema combina **tres aplicaciones** en monorepo con un backend estructurado
 - **`core.entitlements`:** Puerto SPI (`TenantEntitlementPort`), servicio y caché en memoria `O(1)` (`TenantEntitlementService`) para validar estado de suscripción, bloqueos y cuotas sin acoplar módulos ERP a `modules.backoffice`.
 - **`core.storage`:** Contrato agnóstico `MediaStorageService` con Strategy Pattern (`LocalStorageStrategy` y `S3CompatibleStorageStrategy` para OCI Object Storage / S3 / R2 / MinIO).
 - **`core.audit`:** Paquete reservado (`package-info.java`) para futura auditoría transversal ERP sobre `audit_logs`. *(Actualmente la auditoría inmutable activa reside en `platform_audit_logs` dentro de `modules.backoffice` y en `system_parameter_values` para parametría).*
-- **`modules.company`:** Gestión de empresa, sucursales y asistente de onboarding (`OnboardingController` / `OnboardingPublicApi`).
-- **`modules.configuration`:** Motor de **20 parámetros** tipados en `SystemParameter` + catálogo JSON `parameters-catalog.json` con resolución en cascada (`BRANCH` $\rightarrow$ `TENANT` $\rightarrow$ default), caché concurrente y evento `ParameterUpdatedEvent`.
-- **`modules.catalog`:** Categorías con `code_prefix`, insumos, platos maestros/sucursal y clonación, recetas BOM, `combos` (incluidos bloques dinámicos `MENU_COURSE`), `modifier_groups` / `modifiers`, `daily_menus` y jornadas de servicio (`branch_service_sessions`).
-- **`modules.inventory`:** Existencias en `branch_stock`, costo promedio ponderado, `prepared_dish_buffer`, Kardex inmutable (`kardex_movements`) y deducción polimórfica ante `OrderPaidEvent` / `OrderCancelledEvent`. *(Nota de alcance: las tablas `purchases` y `purchase_items` existen en esquema `V1` como capacidad futura sin controlador ni UI activos; ver `PB-021` / `TASK-636`).*
-- **`modules.pos`:** Comandas (`orders`, `order_items`, `order_item_modifiers`, `order_item_selections`), modalidades (`DINE_IN`, `TAKEOUT`, `DELIVERY`, `SCHEDULED_PICKUP`), `promotions`, cancelaciones con PIN/autorización y sincronización idempotente (`client_transaction_id`).
-- **`modules.finance`:** Turnos de caja (`cash_shifts`) con soporte único por sucursal o por cajero (`SINGLE_PER_BRANCH` | `INDIVIDUAL_PER_CASHIER`), gastos menores, cola de autorizaciones (`shift_authorizations`), histórico multicriterio y arqueo.
+- **`modules.company`:** Gestión de empresa, sucursales, perfiles verticales (`BusinessVertical` / `VerticalProfile` en `V30`: `RESTAURANT` activo; `RETAIL`/`GYM` como `COMING_SOON`), asistente de onboarding ligero y progreso persistente de la Guía Inicial (`V31`: `user_onboarding_progress`).
+- **`modules.configuration`:** Motor de **24 parámetros** tipados en `SystemParameter` + catálogo JSON `parameters-catalog.json` con resolución en cascada (`BRANCH` $\rightarrow$ `TENANT` $\rightarrow$ default), caché concurrente y evento `ParameterUpdatedEvent` (incluyendo canales de impresión térmica `reporting.*`).
+- **`modules.catalog`:** Categorías con `code_prefix`, insumos vinculados a inventario vía `InventoryBridgePort`, platos maestros/sucursal y clonación, recetas BOM, implementación `CatalogConsumptionResolver` (`ConsumptionResolverPort`), `combos` dinámicos, `modifier_groups`, `daily_menus` (con siembra demo en onboarding) y jornadas de servicio (`branch_service_sessions`).
+- **`modules.inventory`:** Existencias en `branch_stock`, costo promedio ponderado, `inventory_items` maestros desacoplados del POS, cargas masivas de compras (`inventory_batch_loads`), Kardex inmutable (`kardex_movements`), `prepared_dish_buffer` y deducción/reversión polimórfica ante `OrderPaidEvent` / `OrderCancelledEvent` (`CancellationPolicy`: `KITCHEN_PREP_CHECK`, `RESTOCK_OR_DAMAGE`, `NO_PHYSICAL_IMPACT`) desacoplada vía `ConsumptionResolverPort` en `core.inventory.api` (cero dependencias directas hacia `modules.catalog`).
+- **`modules.pos`:** Comandas (`orders`, `order_items`, `order_item_modifiers`, `order_item_selections`), modalidades (`DINE_IN`, `TAKEOUT`, `DELIVERY`, `SCHEDULED_PICKUP`), motor de reglas condicionales `pricing_rules`, descuentos granulares y precio libre supervisado por costo base de almacén, cancelaciones multi-rubro con PIN/autorización (`CancellationStockDisposition`) y sincronización idempotente (`client_transaction_id`).
+- **`modules.finance`:** Turnos de caja (`cash_shifts`) con soporte único por sucursal o por cajero (`SINGLE_PER_BRANCH` | `INDIVIDUAL_PER_CASHIER`), gastos menores, cola de autorizaciones (`shift_authorizations`), resumen sintético vs vista completa analítica y arqueo.
+- **`modules.reporting`:** Motor agnóstico de plantillas en HTML puro con `@page` (`ROLL_58MM`, `ROLL_80MM`, `LETTER`), asignaciones jerárquicas, soporte ESC/POS multi-canal (`BROWSER_IFRAME`, `WEB_BLUETOOTH`, `WEB_USB_SERIAL`, `NETWORK_TCP`) y despacho TCP/LAN (`TcpPrinterClientService`) con validación estricta anti-SSRF.
 - **`modules.backoffice`:** Plano de control SaaS multi-tenant (administradores de plataforma, planes, suscripciones, cargos FIFO, gracia condicional, telemetría CQRS `BackofficeTelemetryListener` y observabilidad Actuator). Ver [01_backoffice_architecture.md](../backoffice/sdd/01_backoffice_architecture.md).
 - **`modules.analytics`:** Módulo *stub* (`package-info.java` únicamente), planificado en backlog futuro (`PB-024`). *(Al igual que la vista KDS `/kds`, aún no forma parte del alcance implementado).*
 

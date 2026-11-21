@@ -40,4 +40,32 @@ class RestaurantModularityTests {
 
         rule.check(productionClasses);
     }
+
+    @Test
+    void catalogShouldOnlyAccessInventoryViaCoreBridgePort() {
+        JavaClasses productionClasses = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.restaurant.app");
+
+        ArchRule rule = noClasses()
+            .that().resideInAPackage("com.restaurant.app.modules.catalog..")
+            .should().dependOnClassesThat().resideInAPackage("com.restaurant.app.modules.inventory..")
+            .because("Catalog must stay decoupled from Inventory and communicate strictly via core.inventory.api.InventoryBridgePort");
+
+        rule.check(productionClasses);
+    }
+
+    @Test
+    void inventoryShouldNotDependOnCatalogDirectly() {
+        JavaClasses productionClasses = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.restaurant.app");
+
+        ArchRule rule = noClasses()
+            .that().resideInAPackage("com.restaurant.app.modules.inventory..")
+            .should().dependOnClassesThat().resideInAPackage("com.restaurant.app.modules.catalog..")
+            .because("Inventory must stay agnostic and resolve catalog consumption strictly via core.inventory.api.ConsumptionResolverPort");
+
+        rule.check(productionClasses);
+    }
 }

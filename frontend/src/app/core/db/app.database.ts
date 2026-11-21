@@ -4,11 +4,52 @@ import {
   CachedCategory,
   CachedProduct,
   PendingOrderEntity,
+  PricingRuleDto,
 } from '../models/pos.models';
+import { ComboDto, ShiftMenuDto, ShiftMenuItemDto } from '../models/catalog.models';
+
+export interface ScopedCachedCategory extends CachedCategory {
+  tenantId?: string;
+  branchId?: string;
+}
+
+export interface ScopedCachedProduct extends CachedProduct {
+  tenantId?: string;
+  branchId?: string;
+}
+
+export interface CachedCombo extends ComboDto {
+  tenantId: string;
+  branchId: string;
+  sourceBranchId?: string | null;
+  cachedAt?: string;
+}
+
+export interface CachedShiftMenuItem extends ShiftMenuItemDto {
+  overridePrice?: number | null;
+}
+
+export interface CachedShiftMenu extends Omit<ShiftMenuDto, 'tenantId' | 'branchId' | 'items'> {
+  tenantId: string;
+  branchId: string;
+  categoryId?: string | null;
+  menuMode?: string;
+  serviceDate?: string | null;
+  items: CachedShiftMenuItem[];
+  cachedAt?: string;
+}
+
+export interface CachedPricingRule extends PricingRuleDto {
+  tenantId?: string;
+  branchId?: string | null;
+}
 
 export class RestaurantPosDb extends Dexie {
-  cachedCategories!: Table<CachedCategory, string>;
-  cachedProducts!: Table<CachedProduct, string>;
+  cachedCategories!: Table<ScopedCachedCategory, string>;
+  cachedProducts!: Table<ScopedCachedProduct, string>;
+  cachedCombos!: Table<CachedCombo, string>;
+  cachedShiftMenus!: Table<CachedShiftMenu, string>;
+  cachedPricingRules!: Table<CachedPricingRule, string>;
   pendingOrders!: Table<PendingOrderEntity, number>;
   activeShift!: Table<ActiveShiftEntity, string>;
 
@@ -29,6 +70,15 @@ export class RestaurantPosDb extends Dexie {
       if (keysToDelete.length > 0) {
         await table.bulkDelete(keysToDelete);
       }
+    });
+    this.version(3).stores({
+      cachedCategories: 'id, tenantId, branchId, name, sortOrder',
+      cachedProducts: 'id, tenantId, branchId, categoryId, code, name, salePrice, isAvailable',
+      cachedCombos: 'id, tenantId, branchId, categoryId, code, name, isActive',
+      cachedShiftMenus: 'id, tenantId, branchId, categoryId, cashShiftId, menuId, serviceSessionId',
+    });
+    this.version(4).stores({
+      cachedPricingRules: 'id, tenantId, branchId, ruleType, isActive',
     });
   }
 }

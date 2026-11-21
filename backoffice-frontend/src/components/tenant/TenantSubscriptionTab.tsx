@@ -276,7 +276,7 @@ export function TenantSubscriptionTab({
       {/* Gracia Condicional */}
       <form onSubmit={handleGrantGrace} className="card p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <CalendarClock className="h-5 w-5 text-warning" />
+          <CalendarClock className="h-5 w-5 text-warning dark:text-amber-300" />
           <h2 className="text-base font-bold text-slate-800">Otorgar Gracia Condicional</h2>
         </div>
         <p className="text-xs text-slate-500">
@@ -334,7 +334,7 @@ export function TenantSubscriptionTab({
         <>
           <form onSubmit={handleSuspend} className="card p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <Ban className="h-5 w-5 text-danger" />
+              <Ban className="h-5 w-5 text-danger dark:text-rose-400" />
               <h2 className="text-base font-bold text-slate-800">Suspensión Manual (SUPERADMIN)</h2>
             </div>
 
@@ -378,7 +378,7 @@ export function TenantSubscriptionTab({
 
           <div className="card p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <RotateCcw className="h-5 w-5 text-success" />
+              <RotateCcw className="h-5 w-5 text-success dark:text-emerald-400" />
               <h2 className="text-base font-bold text-slate-800">Reactivación & Política Automática</h2>
             </div>
 

@@ -14,8 +14,7 @@ public record CreateShiftAuthorizationRequest(
     @NotBlank(message = "El tipo de solicitud es obligatorio")
     String requestType,
     UUID referenceId,
-    @NotNull(message = "El monto es obligatorio")
-    @DecimalMin(value = "0.01", message = "El monto debe ser mayor a 0")
+    @DecimalMin(value = "0.00", message = "El monto no puede ser negativo")
     BigDecimal amount,
     String justification
 ) {}

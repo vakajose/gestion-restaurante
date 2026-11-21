@@ -1,6 +1,6 @@
 # Infraestructura Docker, Staging On-Demand y Producción OCI (ADR-0026)
 
-Este directorio contiene la topología completa de contenedores para los entornos dockerizados del sistema (`testing-local`, `staging-nube` y `prod`) manteniendo separación estricta entre **VM 1 (Aplicaciones + Reverse Proxy Caddy + Dozzle)** y **VM 2 (PostgreSQL 16)**.
+Este directorio contiene la topología completa de contenedores para los entornos dockerizados del sistema (`testing-local`, `staging-nube` y `prod`) manteniendo separación estricta entre **VM 1 (Infra compartida Caddy/Dozzle + Aplicaciones Prod/Staging desacopladas)** y **VM 2 (PostgreSQL 16)**.
 
 ---
 
@@ -10,8 +10,9 @@ Este directorio contiene la topología completa de contenedores para los entorno
 | :--- | :--- |
 | `docker-compose.yml` | PostgreSQL 16 local persistente exclusivamente para desarrollo nativo (`dev` en IDE). |
 | `docker-compose.testing-local.yml` | Emulación local completa (`Caddy` + `Backend` + `Nginx ERP` + `Nginx Backoffice` + `Dozzle` + `PostgreSQL` efímero) a costo `$0`. |
-| `docker-compose.prod.yml` | Stack VM 1 de Producción 24/7 (sin BD local; conecta por VCN privada a VM 2). |
-| `docker-compose.staging.yml` | Stack **Staging Efímero On-Demand** mediante Compose `profiles: ["staging"]` (apagado por defecto = `0 MB` RAM). |
+| `docker-compose.infra.yml` | Infraestructura compartida agnóstica al ambiente en VM 1 (`Caddy` + `Dozzle`) conectada a la red externa compartida `restaurant_edge`. |
+| `docker-compose.prod.yml` | Stack exclusivo de servicios de aplicación de Producción 24/7 en VM 1 (`backend`, `erp-frontend`, `backoffice-frontend`) conectado a `restaurant_edge` (sin BD local). |
+| `docker-compose.staging.yml` | Stack **Staging Efímero On-Demand** mediante Compose `profiles: ["staging"]` conectado a `restaurant_edge` (apagado por defecto = `0 MB` RAM, sin levantar `prod`). |
 | `caddy/Caddyfile.testing-local` | Enrutamiento HTTP local (`app.localhost`, `admin.localhost`, `api.localhost`, `logs.localhost`). |
 | `caddy/Caddyfile.cloud` | Proxy reverso TLS automático (Let's Encrypt) + `basic_auth` sobre Dozzle, **sin montar `/var/run/docker.sock`**. |
 | `caddy/conf.d/staging.caddy.template` | Plantilla de subdominios staging protegidos con `basic_auth` (copiar a `staging.caddy` al activar staging). |
@@ -47,18 +48,22 @@ docker compose -f docker/docker-compose.testing-local.yml up --build -d
 ```bash
 cp docker/.env.cloud.example .env
 # Completar secretos y dominios en .env
+docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
+docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
 docker compose -f docker/docker-compose.prod.yml --env-file .env up -d
 ```
 
 ### D. Staging Efímero On-Demand (VM 1)
 ```bash
+docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
 cp docker/caddy/conf.d/staging.caddy.template docker/caddy/conf.d/staging.caddy
-docker compose -f docker/docker-compose.prod.yml -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d
-docker compose -f docker/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
+docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d
+docker compose -f docker/docker-compose.infra.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 
-# Al finalizar la certificación QA (libera 100% RAM/CPU):
+# Al finalizar la certificación QA (libera 100% RAM/CPU de staging sin afectar infra ni prod):
 rm -f docker/caddy/conf.d/staging.caddy
-docker compose -f docker/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+docker compose -f docker/docker-compose.infra.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 docker compose -f docker/docker-compose.staging.yml --profile staging down
 ```
 

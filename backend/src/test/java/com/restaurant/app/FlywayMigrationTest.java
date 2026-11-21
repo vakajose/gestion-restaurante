@@ -243,4 +243,191 @@ class FlywayMigrationTest {
         assertThat(sql).contains("chk_branch_stock_target");
         assertThat(sql).contains("chk_kardex_target");
     }
+
+    @Test
+    @DisplayName("V26__catalog_dynamic_combos_categories_and_full_menu.sql should be discovered by Flyway and contain required DDL")
+    void v26ScriptShouldContainDynamicCombosAndFullMenuSchema() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v26 = Arrays.stream(flyway.info().all())
+                .filter(m -> "26".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v26).isNotNull();
+        assertThat(v26.getScript()).isEqualTo("V26__catalog_dynamic_combos_categories_and_full_menu.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V26__catalog_dynamic_combos_categories_and_full_menu.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("category_id UUID REFERENCES categories(id)");
+        assertThat(sql).containsIgnoringCase("min_selections INT NOT NULL DEFAULT 1");
+        assertThat(sql).containsIgnoringCase("max_selections INT NOT NULL DEFAULT 1");
+        assertThat(sql).contains("'CATEGORY'");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS combo_modifier_groups");
+        assertThat(sql).containsIgnoringCase("is_full_catalog BOOLEAN NOT NULL DEFAULT FALSE");
+        assertThat(sql).containsIgnoringCase("default_day_of_week VARCHAR(20)");
+        assertThat(sql).containsIgnoringCase("uq_daily_menus_default_day");
+        assertThat(sql).containsIgnoringCase("override_price NUMERIC(12,2)");
+        assertThat(sql).containsIgnoringCase("ALTER COLUMN course_type DROP NOT NULL");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V27__decoupled_inventory_items_sync_and_batch_loads.sql should be discovered by Flyway and contain required DDL")
+    void v27ScriptShouldContainDecoupledInventoryAndBatchLoads() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v27 = Arrays.stream(flyway.info().all())
+                .filter(m -> "27".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v27).isNotNull();
+        assertThat(v27.getScript()).isEqualTo("V27__decoupled_inventory_items_sync_and_batch_loads.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V27__decoupled_inventory_items_sync_and_batch_loads.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_items");
+        assertThat(sql).containsIgnoringCase("uq_inventory_item_code UNIQUE (tenant_id, code)");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_batch_loads");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_batch_load_items");
+        assertThat(sql).containsIgnoringCase("ADD COLUMN IF NOT EXISTS inventory_item_id UUID");
+        assertThat(sql).contains("chk_branch_stock_target");
+        assertThat(sql).contains("chk_kardex_target");
+        assertThat(sql).contains("idx_inventory_items_search");
+        assertThat(sql).contains("idx_inventory_batch_loads_history");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V28__pricing_rules_and_order_granular_discounts.sql should be discovered by Flyway and contain required DDL")
+    void v28ScriptShouldContainPricingRulesAndDiscountsSchema() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v28 = Arrays.stream(flyway.info().all())
+                .filter(m -> "28".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v28).isNotNull();
+        assertThat(v28.getScript()).isEqualTo("V28__pricing_rules_and_order_granular_discounts.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V28__pricing_rules_and_order_granular_discounts.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS pricing_rules");
+        assertThat(sql).containsIgnoringCase("discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0");
+        assertThat(sql).containsIgnoringCase("item_discounts_total NUMERIC(12, 2) NOT NULL DEFAULT 0");
+        assertThat(sql).containsIgnoringCase("order_discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0");
+        assertThat(sql).containsIgnoringCase("pos:price_override");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V29__reporting_templates_and_assignments.sql should be discovered by Flyway and contain required DDL")
+    void v29ScriptShouldContainReportingTemplatesAndAssignments() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v29 = Arrays.stream(flyway.info().all())
+                .filter(m -> "29".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v29).isNotNull();
+        assertThat(v29.getScript()).isEqualTo("V29__reporting_templates_and_assignments.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V29__reporting_templates_and_assignments.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS report_templates");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS report_template_assignments");
+        assertThat(sql).contains("POS_RECEIPT_80MM_MINIMAL");
+        assertThat(sql).contains("POS_RECEIPT_58MM_MINIMAL");
+        assertThat(sql).contains("POS_RECEIPT_80MM_DETAILED");
+        assertThat(sql).contains("POS_RECEIPT_LETTER");
+        assertThat(sql).contains("ROLL_58MM");
+        assertThat(sql).contains("ROLL_80MM");
+        assertThat(sql).contains("LETTER");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V32__default_general_category_and_multi_menu_sessions.sql should be discovered by Flyway and contain required DDL")
+    void v32ScriptShouldContainGeneralCategoryAndMultiMenuSessions() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v32 = Arrays.stream(flyway.info().all())
+                .filter(m -> "32".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v32).isNotNull();
+        assertThat(v32.getScript()).isEqualTo("V32__default_general_category_and_multi_menu_sessions.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V32__default_general_category_and_multi_menu_sessions.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS daily_menu_default_days");
+        assertThat(sql).containsIgnoringCase("uq_daily_menu_default_days_scope");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS branch_service_session_menus");
+        assertThat(sql).contains("'General'");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

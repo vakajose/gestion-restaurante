@@ -16,5 +16,15 @@ public interface CompanyPublicApi {
 
     Optional<TenantDto> findCompanyBySlug(String slug);
 
+    Optional<PublicTenantMetadataDto> findPublicTenantBySlug(String slug);
+
     TenantDto updateCompany(UUID tenantId, UpdateCompanyRequest request);
+
+    List<VerticalProfileDto> listVerticalProfiles();
+
+    VerticalProfileDto getVerticalProfileForTenant(UUID tenantId);
+
+    OnboardingGuideProgressDto getOnboardingGuideProgress(UUID tenantId, UUID userId);
+
+    OnboardingGuideProgressDto updateOnboardingGuideProgress(UUID tenantId, UUID userId, UpdateOnboardingGuideRequest request);
 }

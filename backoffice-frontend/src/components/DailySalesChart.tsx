@@ -9,7 +9,7 @@ interface DailySalesChartProps {
 export function DailySalesChart({ points, currency = 'BOB' }: DailySalesChartProps) {
   if (points.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+      <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
         No existen ventas registradas en el rango seleccionado.
       </div>
     );
@@ -19,7 +19,7 @@ export function DailySalesChart({ points, currency = 'BOB' }: DailySalesChartPro
 
   return (
     <div className="space-y-3">
-      <div className="h-44 flex items-end gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-4 overflow-x-auto">
+      <div className="h-44 flex items-end gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-4 overflow-x-auto">
         {points.map((pt) => {
           const heightPct = Math.max(6, Math.round((pt.grossSalesAmount / maxSales) * 100));
           return (

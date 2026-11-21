@@ -391,8 +391,8 @@
   },
   {
     "key": "finance.auto_open_full_catalog_session",
-    "name": "Apertura Automática de Jornada con Carta Completa",
-    "description": "Si está activo, abrir caja sin jornada previa crea automáticamente una jornada en modo Carta Completa. Si se desactiva, exige que administración configure primero la jornada y menú del día.",
+    "name": "Apertura Automática de Jornada en Caja",
+    "description": "Si está activo (true), cuando un cajero abre turno sin una jornada previa usa automáticamente el menú predeterminado del día o, si no existe, la Carta Completa. Si está inactivo (false), exige que un administrador abra primero la Jornada Operativa en Finanzas.",
     "category": "FINANCE",
     "type": "BOOLEAN",
     "defaultValue": "true",
@@ -404,5 +404,90 @@
       "example": "Desactívalo cuando varios cajeros abren su propia caja y solo gerencia define el Menú del Día."
     },
     "options": []
+  },
+  {
+    "key": "inventory.auto_sync_from_catalog",
+    "name": "Sincronización Automática de Insumos a Inventario",
+    "description": "Define si al crear un insumo en el catálogo se genera y vincula automáticamente su ítem en el maestro de inventario.",
+    "category": "INVENTORY",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Habilita el puente automático Insumo -> Inventario para que cada ingrediente nuevo cuente con SKU y control de stock inmediato.",
+      "example": "Actívalo para operar recetas y compras en lote de inmediato; desactívalo si el catálogo gastronómico se gestiona separado de almacén."
+    },
+    "options": []
+  },
+  {
+    "key": "pos.allow_manual_price_override",
+    "name": "Permitir Modificación Manual de Precio (Precio Libre)",
+    "description": "Permite a los usuarios autorizados modificar manualmente el precio unitario final de ítems y comanda en POS.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Habilita a cajeros o administradores con permiso pos:price_override a sobreescribir el precio de venta en comanda.",
+      "example": "Permite fijar un precio preferencial negociado a un cliente habitual o corregir manualmente una tarifa en mostrador."
+    },
+    "options": []
+  },
+  {
+    "key": "reporting.tcp_printing_enabled",
+    "name": "Habilitar Puente de Impresión Térmica TCP/LAN",
+    "description": "Autoriza al servidor backend a despachar comandos ESC/POS directamente hacia impresoras térmicas en red local privada (puerto 9100-9109).",
+    "category": "GENERAL",
+    "type": "BOOLEAN",
+    "defaultValue": "false",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Solo debe activarse cuando el servidor opera en la misma red local (LAN/VPN) de las impresoras térmicas. Bloquea IPs públicas y metadatos cloud.",
+      "example": "Actívalo en servidores on-premise con impresoras Ethernet/WiFi 192.168.x.x:9100."
+    },
+    "options": []
+  },
+  {
+    "key": "reporting.default_printer_mode",
+    "name": "Modo Predeterminado de Impresión de Comprobantes",
+    "description": "Define el canal predeterminado de impresión térmica para tickets POS y cierres de caja en la sucursal.",
+    "category": "GENERAL",
+    "type": "ENUM",
+    "defaultValue": "BROWSER_IFRAME",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Selecciona entre impresión nativa del navegador, Web Bluetooth, Web Serial/USB o puente TCP/IP ESC/POS.",
+      "example": "BROWSER_IFRAME es universal; WEB_BLUETOOTH conecta impresoras térmicas portátiles BLE desde tablet o móvil."
+    },
+    "options": [
+      {
+        "value": "BROWSER_IFRAME",
+        "label": "Navegador / Sistema (Iframe HTML)",
+        "description": "Impresión universal usando los drivers del sistema operativo."
+      },
+      {
+        "value": "WEB_BLUETOOTH",
+        "label": "Bluetooth BLE Directo (ESC/POS)",
+        "description": "Conexión directa desde navegador compatible hacia impresora portátil BLE."
+      },
+      {
+        "value": "WEB_USB_SERIAL",
+        "label": "USB / Serial Directo (ESC/POS)",
+        "description": "Envío binario directo por puerto Serial/USB vía Web Serial API."
+      },
+      {
+        "value": "NETWORK_TCP",
+        "label": "Red Local TCP/WiFi (RAW 9100)",
+        "description": "Envío de comandos ESC/POS a impresora Ethernet/WiFi en LAN."
+      }
+    ]
   }
 ]

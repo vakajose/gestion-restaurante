@@ -1,17 +1,30 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, permissionGuard } from './core/guards/auth.guard';
+import { authGuard, entryRedirectGuard, guestGuard, permissionGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: 'pos',
+    canActivate: [entryRedirectGuard],
+    loadComponent: () =>
+      import('./features/auth/login/login.component').then((m) => m.LoginComponent),
   },
   {
     path: 'auth/login',
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
     canActivate: [guestGuard],
+  },
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./features/auth/login/login.component').then((m) => m.LoginComponent),
+    canActivate: [guestGuard],
+  },
+  {
+    path: 't/:slug',
+    loadComponent: () =>
+      import('./features/auth/tenant-link/tenant-link.component').then((m) => m.TenantLinkComponent),
   },
   {
     path: 'onboarding',
@@ -41,9 +54,9 @@ export const routes: Routes = [
   {
     path: 'catalog/menus',
     loadComponent: () =>
-      import('./features/catalog/menus/daily-menus.component').then((m) => m.DailyMenusComponent),
+      import('./features/catalog/catalog.component').then((m) => m.CatalogComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { permissions: ['catalog:read'], anyPermissions: ['catalog:write', 'inventory:read'] },
+    data: { initialTab: 'menus', permissions: ['catalog:read'], anyPermissions: ['catalog:write', 'inventory:read'] },
   },
   {
     path: 'catalog',
@@ -104,9 +117,24 @@ export const routes: Routes = [
     data: { permissions: ['settings:read'] },
   },
   {
+    path: 'settings/reporting',
+    loadComponent: () =>
+      import('./features/settings/reporting/reporting-templates.component').then(
+        (m) => m.ReportingTemplatesComponent
+      ),
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['settings:read'] },
+  },
+  {
     path: 'profile',
     loadComponent: () =>
       import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'help/wiki',
+    loadComponent: () =>
+      import('./features/wiki/wiki.component').then((m) => m.WikiComponent),
     canActivate: [authGuard],
   },
   {

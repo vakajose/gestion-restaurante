@@ -4,8 +4,11 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { CatalogComponent } from './catalog.component';
 import { CatalogService } from '../../core/services/catalog.service';
+import { PosService } from '../../core/services/pos.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { ConfigurationService } from '../../core/services/configuration.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { BranchDto } from '../../core/models/company.models';
 import {
   CategoryDto,
@@ -35,6 +38,7 @@ describe('CatalogComponent', () => {
     assignModifierGroupsToDish: ReturnType<typeof vi.fn>;
     createDish: ReturnType<typeof vi.fn>;
     updateDish: ReturnType<typeof vi.fn>;
+    updateDishInventoryStrategy: ReturnType<typeof vi.fn>;
     getDishRecipe: ReturnType<typeof vi.fn>;
     updateDishRecipe: ReturnType<typeof vi.fn>;
     setBranchOverride: ReturnType<typeof vi.fn>;
@@ -42,11 +46,23 @@ describe('CatalogComponent', () => {
     createIngredient: ReturnType<typeof vi.fn>;
     updateIngredient: ReturnType<typeof vi.fn>;
     deleteIngredient: ReturnType<typeof vi.fn>;
+    linkIngredientToInventory: ReturnType<typeof vi.fn>;
     createCategory: ReturnType<typeof vi.fn>;
     updateCategory: ReturnType<typeof vi.fn>;
     deleteCategory: ReturnType<typeof vi.fn>;
     uploadDishImage: ReturnType<typeof vi.fn>;
     suggestNextDishCode: ReturnType<typeof vi.fn>;
+    suggestNextComboCode: ReturnType<typeof vi.fn>;
+    getDailyMenus: ReturnType<typeof vi.fn>;
+    getCurrentServiceSession: ReturnType<typeof vi.fn>;
+    duplicateDailyMenu: ReturnType<typeof vi.fn>;
+    getSuggestedMenu: ReturnType<typeof vi.fn>;
+    createDailyMenu: ReturnType<typeof vi.fn>;
+    updateDailyMenu: ReturnType<typeof vi.fn>;
+    deleteDailyMenu: ReturnType<typeof vi.fn>;
+    cloneDailyMenu: ReturnType<typeof vi.fn>;
+    configureServiceSession: ReturnType<typeof vi.fn>;
+    closeServiceSession: ReturnType<typeof vi.fn>;
   };
   let authServiceSpy: {
     currentUser: ReturnType<typeof vi.fn>;
@@ -69,8 +85,22 @@ describe('CatalogComponent', () => {
   ];
 
   const mockIngredients: IngredientDto[] = [
-    { id: 'ing-1', name: 'Carne Molida', unitOfMeasure: 'KG', minStockAlert: 5 },
-    { id: 'ing-2', name: 'Pan Brioche', unitOfMeasure: 'UNIT', minStockAlert: 10 },
+    {
+      id: 'ing-1',
+      name: 'Carne Molida',
+      unitOfMeasure: 'KG',
+      minStockAlert: 5,
+      inventoryItemId: 'inv-1',
+      linkedToInventory: true,
+    },
+    {
+      id: 'ing-2',
+      name: 'Pan Brioche',
+      unitOfMeasure: 'UNIT',
+      minStockAlert: 10,
+      inventoryItemId: null,
+      linkedToInventory: false,
+    },
   ];
 
   const mockDishes: DishPriceDto[] = [
@@ -126,6 +156,7 @@ describe('CatalogComponent', () => {
       assignModifierGroupsToDish: vi.fn().mockReturnValue(of(void 0)),
       createDish: vi.fn().mockReturnValue(of({ id: 'dish-3', name: 'Nuevo' } as DishDto)),
       updateDish: vi.fn().mockReturnValue(of({ id: 'dish-1', name: 'Hamburguesa Editada' } as DishDto)),
+      updateDishInventoryStrategy: vi.fn().mockReturnValue(of({ id: 'dish-1', name: 'Hamburguesa Doble', inventoryStrategy: 'COMMERCIAL_NO_INVENTORY' } as DishDto)),
       getDishRecipe: vi.fn().mockReturnValue(of(mockRecipe)),
       updateDishRecipe: vi.fn().mockReturnValue(of(mockRecipe)),
       setBranchOverride: vi.fn().mockReturnValue(of(void 0)),
@@ -133,11 +164,29 @@ describe('CatalogComponent', () => {
       createIngredient: vi.fn().mockReturnValue(of(mockIngredients[0])),
       updateIngredient: vi.fn().mockReturnValue(of({ ...mockIngredients[0], name: 'Carne Selecta' })),
       deleteIngredient: vi.fn().mockReturnValue(of(void 0)),
+      linkIngredientToInventory: vi.fn().mockReturnValue(
+        of({
+          ...mockIngredients[1],
+          inventoryItemId: 'inv-2',
+          linkedToInventory: true,
+        })
+      ),
       createCategory: vi.fn().mockReturnValue(of(mockCategories[0])),
       updateCategory: vi.fn().mockReturnValue(of({ ...mockCategories[0], name: 'Platos Editados' })),
       deleteCategory: vi.fn().mockReturnValue(of(void 0)),
       uploadDishImage: vi.fn().mockReturnValue(of({ id: 'dish-1', name: 'Hamburguesa Doble', imageUrl: '/uploads/dishes/hamb.webp' } as DishDto)),
       suggestNextDishCode: vi.fn().mockReturnValue(of({ nextCode: 'PLA-1', prefix: 'PLA', suggestedSequence: 1 })),
+      suggestNextComboCode: vi.fn().mockReturnValue(of({ nextCode: 'CMB-PLA-1', prefix: 'CMB-PLA', suggestedSequence: 1 })),
+      getDailyMenus: vi.fn().mockReturnValue(of([])),
+      getCurrentServiceSession: vi.fn().mockReturnValue(of(null)),
+      duplicateDailyMenu: vi.fn(),
+      getSuggestedMenu: vi.fn().mockReturnValue(of(null)),
+      createDailyMenu: vi.fn(),
+      updateDailyMenu: vi.fn(),
+      deleteDailyMenu: vi.fn(),
+      cloneDailyMenu: vi.fn(),
+      configureServiceSession: vi.fn(),
+      closeServiceSession: vi.fn(),
     };
 
     authServiceSpy = {
@@ -154,6 +203,17 @@ describe('CatalogComponent', () => {
       providers: [
         provideRouter([]),
         { provide: CatalogService, useValue: catalogServiceSpy },
+        {
+          provide: PosService,
+          useValue: {
+            pricingRules: signal([]),
+            loadPricingRules: vi.fn().mockResolvedValue([]),
+            createPricingRule: vi.fn(),
+            updatePricingRule: vi.fn(),
+            togglePricingRule: vi.fn(),
+            deletePricingRule: vi.fn(),
+          },
+        },
         { provide: AuthService, useValue: authServiceSpy },
         {
           provide: BranchContextService,
@@ -568,26 +628,128 @@ describe('CatalogComponent', () => {
     });
   });
 
-  describe('Combos y Grupos de Complementos (TASK-634)', () => {
-    it('debe crear un combo dinámico MENU_COURSE desde el modal', () => {
+  describe('Combos Embebidos, Auto-código, Categorías Reales y Notificaciones (TASK-708 / TASK-709 / TASK-710)', () => {
+    it('debe renderizar título Catálogo y las 6 pestañas incluyendo Menús integrado', () => {
+      const heading = fixture.nativeElement.querySelector('h1');
+      expect(heading?.textContent?.trim()).toContain('Catálogo');
+      expect(heading?.textContent?.trim()).not.toContain('Recetas');
+
+      const tabButtons = Array.from(
+        fixture.nativeElement.querySelectorAll('[role="tab"]')
+      ) as HTMLElement[];
+      const labels = tabButtons.map((b) => b.textContent?.trim());
+      expect(labels).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('Platos'),
+          expect.stringContaining('Menús'),
+          expect.stringContaining('Categorías'),
+          expect.stringContaining('Combos'),
+          expect.stringContaining('Complementos'),
+          expect.stringContaining('Insumos'),
+        ])
+      );
+
+      component.activeTab.set('menus');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-daily-menus')).toBeTruthy();
+    });
+
+    it('debe abrir el editor de combo embebido (sin modal bloqueante), inferir código y permitir volver a Combos', () => {
+      catalogServiceSpy.suggestNextComboCode
+        .mockReturnValueOnce(of({ nextCode: 'CMB-PLA-01', prefix: 'CMB-PLA', suggestedSequence: 1 }))
+        .mockReturnValueOnce(of({ nextCode: 'CMB-BEB-02', prefix: 'CMB-BEB', suggestedSequence: 2 }));
+
+      component.activeTab.set('combos');
       component.openCreateComboModal();
-      component.comboForm.code = 'ALM-01';
-      component.comboForm.name = 'Almuerzo Dinámico';
-      component.comboForm.basePrice = 25;
-      component.onComboItemSourceChange(component.comboForm.items[0], 'MENU_COURSE');
-      component.comboForm.items[0].courseType = 'MAIN';
+      fixture.detectChanges();
+
+      expect(component.isComboEditorOpen()).toBe(true);
+      const editorPanel = fixture.nativeElement.querySelector('[data-testid="combo-editor-panel"]');
+      expect(editorPanel).toBeTruthy();
+      expect(editorPanel.classList.contains('fixed')).toBe(false);
+      expect(catalogServiceSpy.suggestNextComboCode).toHaveBeenCalledWith('cat-1');
+      expect(component.comboForm.code).toBe('CMB-PLA-01');
+
+      // Al cambiar categoría de combo nuevo, vuelve a inferir código
+      component.onComboCategoryChange('cat-2');
+      expect(catalogServiceSpy.suggestNextComboCode).toHaveBeenCalledWith('cat-2');
+      expect(component.comboForm.code).toBe('CMB-BEB-02');
+
+      // Volver a lista con botón "Volver a Combos"
+      const backBtn = fixture.nativeElement.querySelector('[data-testid="back-to-combos-btn"]') as HTMLButtonElement;
+      expect(backBtn?.textContent).toContain('Volver a Combos');
+      backBtn.click();
+      fixture.detectChanges();
+      expect(component.isComboEditorOpen()).toBe(false);
+    });
+
+    it('no debe sobreescribir el código del combo si fue editado manualmente', () => {
+      catalogServiceSpy.suggestNextComboCode.mockReturnValue(
+        of({ nextCode: 'CMB-PLA-01', prefix: 'CMB-PLA', suggestedSequence: 1 })
+      );
+
+      component.openCreateComboModal();
+      component.comboForm.code = 'MI-COMBO-PROPIO';
+      component.onComboCodeManualInput();
+
+      component.onComboCategoryChange('cat-2');
+      expect(component.comboForm.code).toBe('MI-COMBO-PROPIO');
+    });
+
+    it('debe crear un combo dinámico CATEGORY con cardinalidad 0..* y modifierGroupIds', () => {
+      const notificationService = TestBed.inject(NotificationService);
+      const notifySpy = vi.spyOn(notificationService, 'success');
+
+      component.activeTab.set('combos');
+      component.openCreateComboModal();
+      component.comboForm.code = 'ALM-CAT-01';
+      component.comboForm.name = 'Combo Familiar';
+      component.comboForm.basePrice = 65;
+
+      const slot = component.comboForm.items[0];
+      component.onComboItemSourceChange(slot, 'CATEGORY');
+      slot.categoryId = 'cat-2';
+      component.onComboItemMinChange(slot, 0);
+      slot.maxSelections = 3;
+      component.toggleComboModifierGroup('mg-1');
 
       component.saveCombo();
 
       expect(catalogServiceSpy.createCombo).toHaveBeenCalledWith(
         expect.objectContaining({
-          code: 'ALM-01',
-          name: 'Almuerzo Dinámico',
+          code: 'ALM-CAT-01',
+          name: 'Combo Familiar',
+          modifierGroupIds: ['mg-1'],
           items: expect.arrayContaining([
-            expect.objectContaining({ selectionSource: 'MENU_COURSE', courseType: 'MAIN' }),
+            expect.objectContaining({
+              selectionSource: 'CATEGORY',
+              categoryId: 'cat-2',
+              minSelections: 0,
+              maxSelections: 3,
+              isRequired: false,
+            }),
           ]),
         })
       );
+      expect(notifySpy).toHaveBeenCalled();
+      expect(component.isComboEditorOpen()).toBe(false);
+    });
+
+    it('debe enrutar errores de validación al NotificationService y mostrar feedback inline dentro del formulario activo', () => {
+      const notificationService = TestBed.inject(NotificationService);
+      const errorSpy = vi.spyOn(notificationService, 'error');
+
+      component.activeTab.set('combos');
+      component.openCreateComboModal();
+      component.comboForm.name = '';
+      component.comboForm.code = '';
+      component.saveCombo();
+      fixture.detectChanges();
+
+      expect(errorSpy).toHaveBeenCalled();
+      const inlineAlert = fixture.nativeElement.querySelector('[data-testid="active-form-error"]');
+      expect(inlineAlert).toBeTruthy();
+      expect(inlineAlert.textContent).toContain('Código, nombre y categoría son obligatorios');
     });
 
     it('debe crear un grupo de complementos y asignarlo al guardar un plato', () => {
@@ -623,6 +785,156 @@ describe('CatalogComponent', () => {
       component.requestDeleteIngredient(mockIngredients[1]);
       component.confirmDeleteIngredient();
       expect(catalogServiceSpy.deleteIngredient).toHaveBeenCalledWith('ing-2');
+    });
+  });
+
+  describe('Selector de InventoryStrategy por Plato (ADR-0015 / TASK-711)', () => {
+    it('debe mostrar el selector de InventoryStrategy en el modal y enviar PATCH cuando cambia en edición', () => {
+      component.openEditDishModal(mockDishes[0]);
+      fixture.detectChanges();
+
+      const select = fixture.nativeElement.querySelector(
+        '[data-testid="dish-inventory-strategy-select"]'
+      ) as HTMLSelectElement | null;
+      expect(select).toBeTruthy();
+
+      component.newDishForm.inventoryStrategy = 'DISH_AS_INVENTORY_UNIT';
+      component.saveDish();
+
+      expect(catalogServiceSpy.updateDish).toHaveBeenCalledWith(
+        'dish-1',
+        expect.objectContaining({ inventoryStrategy: 'DISH_AS_INVENTORY_UNIT' })
+      );
+      expect(catalogServiceSpy.updateDishInventoryStrategy).toHaveBeenCalledWith(
+        'dish-1',
+        'DISH_AS_INVENTORY_UNIT'
+      );
+    });
+
+    it('debe permitir cambiar la estrategia desde la fila de la tabla llamando a PATCH /inventory-strategy', () => {
+      component.onRowInventoryStrategyChange(mockDishes[0], 'COMMERCIAL_NO_INVENTORY');
+
+      expect(catalogServiceSpy.updateDishInventoryStrategy).toHaveBeenCalledWith(
+        'dish-1',
+        'COMMERCIAL_NO_INVENTORY'
+      );
+      const updatedDish = component.dishes().find((d) => d.dishId === 'dish-1');
+      expect(updatedDish?.inventoryStrategy).toBe('COMMERCIAL_NO_INVENTORY');
+    });
+  });
+
+  describe('Puente Insumos -> Inventario (TASK-712 / PB-071)', () => {
+    it('debe mostrar badges Vinculado a Inventario vs Solo Catálogo y el botón Vincular a Inventario solo para insumos no vinculados', () => {
+      component.setTab('ingredients');
+      fixture.detectChanges();
+
+      const badgeLinked = fixture.nativeElement.querySelector('[data-testid="ingredient-status-badge-ing-1"]') as HTMLElement;
+      const badgeUnlinked = fixture.nativeElement.querySelector('[data-testid="ingredient-status-badge-ing-2"]') as HTMLElement;
+      expect(badgeLinked.textContent).toContain('Vinculado a Inventario');
+      expect(badgeUnlinked.textContent).toContain('Solo Catálogo');
+
+      const linkBtnIng1 = fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-1"]');
+      const linkBtnIng2 = fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-2"]');
+      expect(linkBtnIng1).toBeFalsy();
+      expect(linkBtnIng2).toBeTruthy();
+    });
+
+    it('debe vincular un insumo existente en 1 clic llamando a linkIngredientToInventory() y actualizar su badge', () => {
+      component.setTab('ingredients');
+      fixture.detectChanges();
+
+      const linkBtn = fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-2"] button') as HTMLButtonElement;
+      expect(linkBtn).toBeTruthy();
+      linkBtn.click();
+      fixture.detectChanges();
+
+      expect(catalogServiceSpy.linkIngredientToInventory).toHaveBeenCalledWith('ing-2');
+      const updatedIng = component.ingredients().find((i) => i.id === 'ing-2');
+      expect(updatedIng?.linkedToInventory).toBe(true);
+      expect(updatedIng?.inventoryItemId).toBe('inv-2');
+
+      const badgeNowLinked = fixture.nativeElement.querySelector('[data-testid="ingredient-status-badge-ing-2"]') as HTMLElement;
+      expect(badgeNowLinked.textContent).toContain('Vinculado a Inventario');
+      expect(fixture.nativeElement.querySelector('[data-testid="link-ingredient-btn-ing-2"]')).toBeFalsy();
+    });
+
+    it('debe inicializar el toggle de sincronización desde inventory.auto_sync_from_catalog y enviar syncToInventory e inventoryCode al crear insumo', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([
+          {
+            key: 'inventory.auto_sync_from_catalog',
+            name: 'Auto sync',
+            description: '',
+            category: 'INVENTORY',
+            type: 'BOOLEAN',
+            effectiveValue: 'false',
+            defaultValue: 'true',
+            scope: 'BRANCH',
+            inheritedFrom: 'BRANCH',
+            isOverridden: true,
+            criticality: 'MEDIUM',
+            requiresRestart: false,
+            options: [],
+          },
+        ])
+      );
+
+      component.loadInventoryAutoSyncParameter();
+      expect(component.autoSyncFromCatalogDefault()).toBe(false);
+
+      component.openCreateIngredientModal();
+      fixture.detectChanges();
+
+      const syncCheckbox = fixture.nativeElement.querySelector('[data-testid="ingredient-sync-checkbox"]') as HTMLInputElement;
+      expect(syncCheckbox).toBeTruthy();
+      expect(component.newIngredientForm.syncToInventory).toBe(false);
+
+      // Activar manualmente mediante clic en el checkbox e ingresar SKU opcional
+      syncCheckbox.click();
+      fixture.detectChanges();
+
+      expect(component.newIngredientForm.syncToInventory).toBe(true);
+      const skuInput = fixture.nativeElement.querySelector('[data-testid="ingredient-inventory-code-input"]') as HTMLInputElement;
+      expect(skuInput).toBeTruthy();
+
+      component.newIngredientForm.name = 'Mantequilla';
+      component.newIngredientForm.unitOfMeasure = 'KG';
+      component.newIngredientForm.minStockAlert = 2;
+      component.newIngredientForm.inventoryCode = 'MAN-01';
+      component.saveIngredient();
+
+      expect(catalogServiceSpy.createIngredient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Mantequilla',
+          unitOfMeasure: 'KG',
+          minStockAlert: 2,
+          syncToInventory: true,
+          inventoryCode: 'MAN-01',
+        })
+      );
+    });
+
+    it('debe autocalcular el precio base del combo sumando componentes fijos cuando no se editó manualmente (TASK-808)', () => {
+      component.activeTab.set('combos');
+      component.openCreateComboModal();
+      fixture.detectChanges();
+
+      // Primer plato seleccionado por defecto: dish-1 con effectivePrice 45.0
+      expect(component.comboForm.basePrice).toBe(45);
+
+      // Al agregar otro bloque fijo, suma automáticamente (45 + 45 = 90)
+      component.addComboItem();
+      expect(component.comboForm.basePrice).toBe(90);
+
+      // Si el usuario fija un precio manual (> 0), añadir o cambiar componentes no lo sobreescribe
+      component.onComboPriceManualInput(79);
+      component.onComboFixedDishChange(component.comboForm.items[1], 'dish-2');
+      expect(component.comboForm.basePrice).toBe(79);
+
+      // Si regresa a 0, vuelve a recalcular desde componentes (45 + 15 = 60)
+      component.onComboPriceManualInput(0);
+      expect(component.comboForm.basePrice).toBe(60);
     });
   });
 });

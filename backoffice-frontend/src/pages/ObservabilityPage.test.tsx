@@ -125,4 +125,73 @@ describe('ObservabilityPage (TASK-616)', () => {
     const pre = await screen.findByTestId('audit-json-pre');
     expect(pre.textContent).toContain('"mustChangePassword": true');
   });
+
+  it('aplica clases dark: con contraste WCAG AA en tabs, badges de métricas, loggers y select (TASK-703)', async () => {
+    vi.spyOn(operationsApi, 'getHealth').mockResolvedValue({
+      status: 'UP',
+      checkedAt: '2026-11-20T10:00:00Z',
+      components: {
+        db: { status: 'UP', details: { database: 'PostgreSQL' }, components: {} },
+      },
+    });
+    vi.spyOn(operationsApi, 'getMetrics').mockResolvedValue({
+      collectedAt: '2026-11-20T10:00:00Z',
+      totalAvailableMeters: 42,
+      metrics: [
+        {
+          name: 'jvm.memory.used',
+          description: 'Memoria usada JVM',
+          baseUnit: 'bytes',
+          measurements: [{ statistic: 'VALUE', value: 1024 }],
+        },
+      ],
+    });
+    vi.spyOn(operationsApi, 'getLoggers').mockResolvedValue({
+      supportedLevels: ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'OFF'],
+      loggers: [
+        { name: 'com.restaurant.app.modules.pos', configuredLevel: 'DEBUG', effectiveLevel: 'DEBUG' },
+        { name: 'com.restaurant.app.modules.finance', configuredLevel: 'INFO', effectiveLevel: 'INFO' },
+      ],
+    });
+    vi.spyOn(operationsApi, 'getEnvironment').mockResolvedValue({
+      activeProfiles: ['prod'],
+      defaultProfiles: ['default'],
+      properties: { 'spring.application.name': 'restaurant-pos-erp' },
+    });
+
+    renderWithAuth(<ObservabilityPage />);
+    const user = userEvent.setup();
+
+    // Tabs inactivos deben incluir soporte dark mode legible
+    const metricsTabBtn = await screen.findByRole('button', { name: /Métricas JVM & HTTP/i });
+    expect(metricsTabBtn.className).toContain('dark:bg-slate-800');
+    expect(metricsTabBtn.className).toContain('dark:text-slate-200');
+
+    await user.click(metricsTabBtn);
+    const unitBadge = await screen.findByText('bytes');
+    expect(unitBadge.className).toContain('dark:bg-slate-800');
+    expect(unitBadge.className).toContain('dark:text-slate-200');
+
+    const statLabel = screen.getByText(/VALUE:/i);
+    expect(statLabel.className).toContain('dark:text-slate-300');
+
+    // Loggers: alerta preventiva, badge efectivo y select deben incluir clases dark: legibles
+    await user.click(screen.getByRole('button', { name: /Loggers en Caliente/i }));
+    const debugBadge = await screen.findByText('DEBUG', { selector: 'span' });
+    expect(debugBadge.className).toContain('dark:bg-amber-950/60');
+    expect(debugBadge.className).toContain('dark:text-amber-300');
+
+    const infoBadge = screen.getByText('INFO', { selector: 'span' });
+    expect(infoBadge.className).toContain('dark:bg-slate-800');
+    expect(infoBadge.className).toContain('dark:text-slate-200');
+
+    const loggerSelect = screen.getByLabelText(/Nivel para com.restaurant.app.modules.pos/i);
+    expect(loggerSelect.className).toContain('dark:bg-slate-900');
+    expect(loggerSelect.className).toContain('dark:text-slate-100');
+
+    // Perfiles activos en Configuración Activa (StatusBadge INFO)
+    await user.click(screen.getByRole('button', { name: /Configuración Activa/i }));
+    const profileBadge = await screen.findByText('prod', { selector: 'span' });
+    expect(profileBadge.className).toContain('dark:text-sky-300');
+  });
 });

@@ -1,15 +1,20 @@
 # ==============================================================================
-# Staging Efímero On-Demand en VM 1 — Profile "staging" (ADR-0026)
-# Apagado por defecto ($0 RAM en operación normal).
-# Levantar junto con prod para certificar release:
+# Staging Efímero On-Demand en VM 1 — Profile "staging" (ADR-0026 / PB-068)
+# Apagado por defecto ($0 RAM en operación normal). Opera con infra compartida
+# (docker-compose.infra.yml) sin levantar contenedores de aplicación prod.
+# Levantar junto con infra para certificar release:
+#   docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
 #   cp docker/caddy/conf.d/staging.caddy.template docker/caddy/conf.d/staging.caddy
-#   docker compose -f docker/docker-compose.prod.yml -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d
-#   docker compose -f docker/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+#   docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
+#   docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d
+#   docker compose -f docker/docker-compose.infra.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 # Apagar al terminar QA:
 #   rm -f docker/caddy/conf.d/staging.caddy
-#   docker compose -f docker/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+#   docker compose -f docker/docker-compose.infra.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 #   docker compose -f docker/docker-compose.staging.yml --profile staging down
 # ==============================================================================
+
+name: restaurant-staging
 
 x-logging: &default-logging
   driver: "json-file"
@@ -98,4 +103,4 @@ volumes:
 networks:
   restaurant_edge:
     name: restaurant_edge
-    driver: bridge
+    external: true

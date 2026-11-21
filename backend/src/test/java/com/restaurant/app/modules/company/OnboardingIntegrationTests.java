@@ -10,6 +10,7 @@ import com.restaurant.app.core.security.JwtService;
 import com.restaurant.app.core.security.RoleRepository;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
+import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
@@ -36,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +68,9 @@ class OnboardingIntegrationTests {
 
     @Autowired
     private CatalogPublicApi catalogPublicApi;
+
+    @Autowired
+    private DailyMenuPublicApi dailyMenuPublicApi;
 
     @Autowired
     private JwtService jwtService;
@@ -438,5 +443,171 @@ class OnboardingIntegrationTests {
         assertThat(configurationPublicApi.getInt(SystemParameter.SECURITY_SESSION_INACTIVITY_TIMEOUT_MINUTES, branchId, tenantId))
             .isEqualTo(60);
         assertThat(catalogPublicApi.getActiveMenuForBranch(tenantId, branchId)).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/public/verticals, onboarding ligero (sin branch/email/fullName) y rechazo de rubro COMING_SOON")
+    void publicVerticalsAndLightOnboardingWithSampleDailyMenu() throws Exception {
+        mockMvc.perform(get("/api/v1/public/verticals"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].code").value("RESTAURANT"))
+            .andExpect(jsonPath("$[0].enabled").value(true))
+            .andExpect(jsonPath("$[0].comingSoon").value(false))
+            .andExpect(jsonPath("$[1].code").value("RETAIL"))
+            .andExpect(jsonPath("$[1].enabled").value(false))
+            .andExpect(jsonPath("$[1].comingSoon").value(true))
+            .andExpect(jsonPath("$[2].code").value("GYM"))
+            .andExpect(jsonPath("$[2].enabled").value(false))
+            .andExpect(jsonPath("$[2].comingSoon").value(true));
+
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String slug = "bistro-ligero-" + suffix;
+
+        // Onboarding ligero: sin branch, sin email, sin fullName
+        String lightPayload = """
+            {
+                "company": {
+                    "legalName": "Bistro Ligero %s",
+                    "slug": "%s"
+                },
+                "businessVertical": "RESTAURANT",
+                "businessTemplate": "TRADITIONAL",
+                "includeDemoCatalog": true,
+                "adminUser": {
+                    "username": "dueno_%s",
+                    "password": "Password123!"
+                }
+            }
+            """.formatted(suffix, slug, suffix);
+
+        MvcResult res = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(lightPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.slug").value(slug))
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andReturn();
+
+        JsonNode node = objectMapper.readTree(res.getResponse().getContentAsString());
+        UUID tenantId = UUID.fromString(node.get("tenantId").asText());
+        UUID branchId = UUID.fromString(node.get("branchId").asText());
+        String token = "Bearer " + node.get("accessToken").asText();
+
+        Branch branch = branchRepository.findById(branchId).orElseThrow();
+        assertThat(branch.getName()).isEqualTo("Casa Matriz");
+
+        // Verificar que se sembraron platos Y menú diario de ejemplo
+        assertThat(catalogPublicApi.getActiveMenuForBranch(tenantId, branchId)).hasSize(3);
+        assertThat(dailyMenuPublicApi.findMenus(tenantId, branchId, null))
+            .anyMatch(m -> m.name().contains("Menú Ejecutivo de Ejemplo") && m.items().size() == 3);
+
+        // Consultar vertical-profile autenticado
+        mockMvc.perform(get("/api/v1/company/vertical-profile")
+                .header("Authorization", token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value("RESTAURANT"))
+            .andExpect(jsonPath("$.capabilities.hasDailyMenus").value(true))
+            .andExpect(jsonPath("$.labels.orderSlipLabel").value("Comanda"));
+
+        // Rechazar onboarding de vertical COMING_SOON (GYM)
+        String gymPayload = """
+            {
+                "company": {
+                    "legalName": "Gym Futuro %s",
+                    "slug": "gym-futuro-%s"
+                },
+                "businessVertical": "GYM",
+                "businessTemplate": "EMPTY",
+                "adminUser": {
+                    "username": "admin_gym",
+                    "password": "Password123!"
+                }
+            }
+            """.formatted(suffix, suffix);
+
+        mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(gymPayload))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("GET/PUT /api/v1/company/onboarding-guide persiste hitos por tenant/usuario, valida claves y aísla entre empresas")
+    void onboardingGuideProgressPersistenceAndTenantIsolation() throws Exception {
+        String s1 = UUID.randomUUID().toString().substring(0, 8);
+        String s2 = UUID.randomUUID().toString().substring(0, 8);
+
+        MvcResult res1 = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "company": { "legalName": "GuiaUno %s", "slug": "guia-uno-%s" },
+                        "businessVertical": "RESTAURANT",
+                        "businessTemplate": "FAST_FOOD",
+                        "adminUser": { "username": "u1_%s", "password": "Password123!" }
+                    }
+                    """.formatted(s1, s1, s1)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String token1 = "Bearer " + objectMapper.readTree(res1.getResponse().getContentAsString()).get("accessToken").asText();
+
+        MvcResult res2 = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "company": { "legalName": "GuiaDos %s", "slug": "guia-dos-%s" },
+                        "businessVertical": "RESTAURANT",
+                        "businessTemplate": "EMPTY",
+                        "adminUser": { "username": "u2_%s", "password": "Password123!" }
+                    }
+                    """.formatted(s2, s2, s2)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String token2 = "Bearer " + objectMapper.readTree(res2.getResponse().getContentAsString()).get("accessToken").asText();
+
+        // Sin auth -> 401
+        mockMvc.perform(get("/api/v1/company/onboarding-guide"))
+            .andExpect(status().isUnauthorized());
+
+        // Estado inicial vacío para tenant 1
+        mockMvc.perform(get("/api/v1/company/onboarding-guide")
+                .header("Authorization", token1))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedSteps").isEmpty())
+            .andExpect(jsonPath("$.dismissed").value(false));
+
+        // Actualizar progreso tenant 1
+        mockMvc.perform(put("/api/v1/company/onboarding-guide")
+                .header("Authorization", token1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "completedSteps": ["access-link", "open-shift"],
+                        "dismissed": true
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedSteps[0]").value("access-link"))
+            .andExpect(jsonPath("$.completedSteps[1]").value("open-shift"))
+            .andExpect(jsonPath("$.dismissed").value(true));
+
+        // Tenant 2 sigue completamente aislado con estado vacío
+        mockMvc.perform(get("/api/v1/company/onboarding-guide")
+                .header("Authorization", token2))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedSteps").isEmpty())
+            .andExpect(jsonPath("$.dismissed").value(false));
+
+        // Rechazar claves malformadas (anti-XSS/inyección)
+        mockMvc.perform(put("/api/v1/company/onboarding-guide")
+                .header("Authorization", token1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "completedSteps": ["<script>alert(1)</script>"],
+                        "dismissed": false
+                    }
+                    """))
+            .andExpect(status().isBadRequest());
     }
 }

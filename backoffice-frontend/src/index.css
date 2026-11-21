@@ -64,7 +64,7 @@ html.dark .border-slate-200 {
   }
 
   .btn-primary {
-    @apply btn bg-primary text-white hover:bg-primary-hover;
+    @apply btn bg-[#3b66e0] text-white hover:bg-[#3155c4] dark:bg-[#4364e8] dark:hover:bg-[#3554d1];
   }
 
   .btn-secondary {

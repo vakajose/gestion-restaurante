@@ -37,6 +37,8 @@ resource "oci_objectstorage_object_lifecycle_policy" "db_backups_retention" {
     time_amount = 30
     time_unit   = "DAYS"
   }
+
+  depends_on = [oci_identity_policy.objectstorage_lifecycle]
 }
 
 # Bucket de medios para Producción (lectura directa de imágenes por URL exacta sin permitir listar el bucket)

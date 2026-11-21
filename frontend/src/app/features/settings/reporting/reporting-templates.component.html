@@ -1,0 +1,426 @@
+<div class="space-y-6">
+  <!-- Cabecera de la Sección -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2">
+        <span>🖨️</span> Motor de Reportería y Plantillas de Impresión
+      </h1>
+      <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+        Configure formatos físicos de papel (58mm, 80mm o Carta) y asigne plantillas predeterminadas por empresa o sucursal.
+      </p>
+    </div>
+
+    <!-- Filtros de Módulo y Tipo -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <select
+        [(ngModel)]="activeModuleFilter"
+        (change)="loadData()"
+        class="text-xs py-1.5 px-3 rounded-lg border border-border bg-canvas text-gray-800 dark:text-gray-200 font-medium focus:ring-1 focus:ring-primary focus:outline-none"
+      >
+        <option value="POS">Módulo: POS</option>
+        <option value="FINANCE">Módulo: Finanzas</option>
+        <option value="INVENTORY">Módulo: Inventario</option>
+      </select>
+
+      <select
+        [(ngModel)]="activeTypeFilter"
+        (change)="loadData()"
+        class="text-xs py-1.5 px-3 rounded-lg border border-border bg-canvas text-gray-800 dark:text-gray-200 font-medium focus:ring-1 focus:ring-primary focus:outline-none"
+      >
+        <option value="SALES_RECEIPT">Tipo: Comprobante / Nota de Venta</option>
+        <option value="SHIFT_SUMMARY">Tipo: Resumen de Turno</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Feedback Banner -->
+  @if (feedbackMessage(); as msg) {
+    <div
+      [class]="msg.type === 'success'
+        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+        : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800'"
+      class="p-3 rounded-lg border text-xs flex items-center justify-between animate-in fade-in"
+    >
+      <span>{{ msg.text }}</span>
+      <button type="button" (click)="feedbackMessage.set(null)" class="text-sm font-bold opacity-60 hover:opacity-100">&times;</button>
+    </div>
+  }
+
+  <!-- Estación de Impresión y Hardware Térmico ESC/POS (PB-008 / TASK-803) -->
+  @if (thermalPrinterService; as printer) {
+    <app-card
+      title="Estación de Impresión Térmica (ESC/POS)"
+      subtitle="Configura impresión local de este dispositivo: navegador, Red TCP/WiFi (9100), Bluetooth BLE o USB/Serial."
+    >
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end text-xs">
+        <div class="md:col-span-4">
+          <label for="printer-mode-select" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+            Canal de Impresión Local
+          </label>
+          <select
+            id="printer-mode-select"
+            data-testid="printer-mode-select"
+            [ngModel]="printer.config().mode"
+            (ngModelChange)="onPrinterModeChange($event)"
+            class="w-full py-2 px-3 rounded-md bg-canvas border border-border focus:outline-none"
+          >
+            <option value="BROWSER_IFRAME">Navegador / Driver del Sistema (Default)</option>
+            <option value="NETWORK_TCP">Red Local TCP / WiFi (RAW ESC/POS)</option>
+            <option value="WEB_BLUETOOTH">Bluetooth BLE Directo</option>
+            <option value="WEB_USB_SERIAL">USB / Serial Directo</option>
+          </select>
+        </div>
+
+        @if (printer.config().mode === 'NETWORK_TCP') {
+          <div class="md:col-span-3">
+            <label for="printer-tcp-host" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              IP Local Impresora (LAN)
+            </label>
+            <input
+              id="printer-tcp-host"
+              type="text"
+              data-testid="printer-tcp-host"
+              [ngModel]="printer.config().tcpHost"
+              (ngModelChange)="onPrinterTcpConfigChange($event, printer.config().tcpPort)"
+              placeholder="192.168.1.100"
+              class="w-full py-2 px-3 rounded-md bg-canvas border border-border font-mono"
+            />
+          </div>
+          <div class="md:col-span-2">
+            <label for="printer-tcp-port" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              Puerto RAW
+            </label>
+            <input
+              id="printer-tcp-port"
+              type="number"
+              [ngModel]="printer.config().tcpPort"
+              (ngModelChange)="onPrinterTcpConfigChange(printer.config().tcpHost, $event)"
+              min="9100"
+              max="9109"
+              class="w-full py-2 px-3 rounded-md bg-canvas border border-border font-mono"
+            />
+          </div>
+        }
+
+        @if (printer.config().mode === 'WEB_BLUETOOTH') {
+          <div class="md:col-span-5 flex items-center gap-2">
+            <app-button
+              size="sm"
+              variant="outline-primary"
+              (btnClick)="connectBluetoothPrinter()"
+              [disabled]="!printer.supportsWebBluetooth()"
+            >
+              Emparejar Bluetooth BLE
+            </app-button>
+            <span class="text-gray-500">
+              {{ printer.config().bluetoothDeviceName || (printer.supportsWebBluetooth() ? 'Sin vincular' : 'No soportado en este navegador') }}
+            </span>
+          </div>
+        }
+
+        @if (printer.config().mode === 'WEB_USB_SERIAL') {
+          <div class="md:col-span-5 flex items-center gap-2">
+            <app-button
+              size="sm"
+              variant="outline-primary"
+              (btnClick)="connectSerialPrinter()"
+              [disabled]="!printer.supportsWebSerial()"
+            >
+              Conectar Puerto USB/Serial
+            </app-button>
+            <span class="text-gray-500">
+              {{ printer.supportsWebSerial() ? 'Listo para vincular' : 'No soportado en este navegador' }}
+            </span>
+          </div>
+        }
+
+        <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              [ngModel]="printer.config().openCashDrawer"
+              (ngModelChange)="onToggleCashDrawer($event)"
+              class="rounded border-border text-primary"
+            />
+            <span>Abrir gaveta al imprimir</span>
+          </label>
+          @if (selectedTemplate(); as tpl) {
+            <app-button
+              size="sm"
+              variant="primary"
+              data-testid="test-thermal-print-btn"
+              (btnClick)="testPrint(tpl)"
+            >
+              Imprimir Prueba
+            </app-button>
+          }
+        </div>
+      </div>
+    </app-card>
+  }
+
+  <!-- Layout Principal: 2 Columnas -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Columna Izquierda: Listado de Plantillas (5 cols) -->
+    <div class="lg:col-span-5 space-y-4">
+      <app-card title="Plantillas Disponibles" subtitle="Presets de sistema y plantillas personalizadas de su empresa">
+        <div class="space-y-3">
+          @for (tpl of filteredTemplates(); track tpl.id) {
+            <div
+              tabindex="0"
+              role="button"
+              (click)="selectTemplate(tpl)"
+              (keydown.enter)="selectTemplate(tpl)"
+              [class.border-primary]="selectedTemplate()?.id === tpl.id"
+              [class.bg-primary/5]="selectedTemplate()?.id === tpl.id"
+              [class.border-border]="selectedTemplate()?.id !== tpl.id"
+              class="p-3.5 rounded-xl border transition-all cursor-pointer hover:border-primary/50 relative group bg-surface"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-sm text-gray-900 dark:text-gray-100">{{ tpl.name }}</span>
+                    @if (tpl.id === currentBranchDefaultTemplateId()) {
+                      <app-badge color="success" size="sm">✓ POR DEFECTO</app-badge>
+                    }
+                  </div>
+                  <div class="flex items-center gap-2 mt-1 flex-wrap text-xs text-gray-500">
+                    <span class="font-mono text-[11px] bg-canvas px-1.5 py-0.5 rounded border border-border">{{ tpl.code }}</span>
+                    <span>•</span>
+                    <span class="font-semibold">{{ tpl.paperFormat === 'ROLL_58MM' ? '58 mm' : tpl.paperFormat === 'ROLL_80MM' ? '80 mm' : 'Carta' }}</span>
+                    <span>•</span>
+                    <span>{{ tpl.stylePreset }}</span>
+                  </div>
+                </div>
+
+                <div>
+                  @if (tpl.isSystemPreset) {
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      PRESET
+                    </span>
+                  } @else {
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                      CUSTOM
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <!-- Acciones de Plantilla -->
+              <div class="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between gap-1 flex-wrap text-xs">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    (click)="setAsDefault(tpl, 'branch'); $event.stopPropagation()"
+                    class="px-2 py-1 rounded bg-canvas hover:bg-primary/10 text-primary border border-border hover:border-primary/30 font-medium text-[11px] transition-colors"
+                    title="Usar como plantilla predeterminada en esta sucursal"
+                  >
+                    Usar Sucursal
+                  </button>
+                  <button
+                    type="button"
+                    (click)="setAsDefault(tpl, 'company'); $event.stopPropagation()"
+                    class="px-2 py-1 rounded bg-canvas hover:bg-indigo-50 text-indigo-600 dark:text-indigo-400 border border-border hover:border-indigo-300 font-medium text-[11px] transition-colors"
+                    title="Usar como plantilla predeterminada para todas las sucursales de la empresa"
+                  >
+                    Usar Empresa
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-1">
+                  <button
+                    type="button"
+                    (click)="openCloneModal(tpl); $event.stopPropagation()"
+                    class="px-2 py-1 rounded bg-canvas hover:bg-gray-100 text-gray-700 dark:text-gray-300 border border-border text-[11px] font-medium"
+                    title="Clonar y personalizar esta plantilla"
+                  >
+                    Clonar
+                  </button>
+                  @if (!tpl.isSystemPreset) {
+                    <button
+                      type="button"
+                      (click)="openEditModal(tpl); $event.stopPropagation()"
+                      class="px-2 py-1 rounded bg-canvas hover:bg-gray-100 text-amber-600 border border-border text-[11px] font-medium"
+                      title="Editar plantilla"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      (click)="deleteTemplate(tpl); $event.stopPropagation()"
+                      class="px-2 py-1 rounded bg-canvas hover:bg-rose-50 text-rose-600 border border-border text-[11px] font-medium"
+                      title="Eliminar plantilla personalizada"
+                    >
+                      &times;
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+          } @empty {
+            <div class="py-8 text-center text-gray-400 text-xs">
+              No hay plantillas registradas para el módulo y tipo seleccionados.
+            </div>
+          }
+        </div>
+      </app-card>
+    </div>
+
+    <!-- Columna Derecha: Previsualización en Vivo de Papel Físico (7 cols) -->
+    <div class="lg:col-span-7 space-y-4">
+      <app-card [noPadding]="true">
+        <!-- Barra de herramientas de preview -->
+        <div class="p-3.5 border-b border-border flex items-center justify-between gap-3 bg-canvas/60">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+              Vista Previa en Vivo:
+            </span>
+            @if (selectedTemplate(); as tpl) {
+              <span class="text-xs font-semibold text-gray-800 dark:text-gray-200">{{ tpl.name }}</span>
+              <span class="text-[11px] text-gray-400 font-mono">
+                ({{ tpl.paperFormat === 'ROLL_58MM' ? 'Ancho 58mm' : tpl.paperFormat === 'ROLL_80MM' ? 'Ancho 80mm' : 'Formato Carta' }})
+              </span>
+            }
+          </div>
+
+          <div class="flex items-center gap-2">
+            @if (selectedTemplate(); as tpl) {
+              <app-button
+                size="xs"
+                variant="neutral"
+                (btnClick)="testPrint(tpl)"
+              >
+                <span>🖨️</span>
+                <span>Imprimir Prueba</span>
+              </app-button>
+            }
+          </div>
+        </div>
+
+        <!-- Escenario de Simulación de Papel Físico -->
+        <div class="p-6 bg-gray-100 dark:bg-gray-900/60 min-h-[480px] flex items-center justify-center overflow-x-auto">
+          @if (selectedTemplate(); as tpl) {
+            <div
+              [class.max-w-[260px]]="tpl.paperFormat === 'ROLL_58MM'"
+              [class.max-w-[340px]]="tpl.paperFormat === 'ROLL_80MM'"
+              [class.max-w-[620px]]="tpl.paperFormat === 'LETTER'"
+              class="w-full bg-white text-gray-900 shadow-xl rounded-sm border border-gray-300 p-4 font-mono transition-all duration-200"
+            >
+              <!-- Regla de ancho simulado -->
+              <div class="text-[9px] text-center text-gray-400 border-b border-dashed border-gray-300 pb-1 mb-3 select-none">
+                SIMULACIÓN DE SALIDA TÉRMICA [{{ tpl.paperFormat }}]
+              </div>
+
+              <!-- Contenido renderizado aislado en iframe sin fugas CSS al shell -->
+              <iframe
+                data-testid="reporting-preview-iframe"
+                title="Vista previa de plantilla de comprobante"
+                sandbox=""
+                [srcdoc]="previewHtml()"
+                class="w-full border-0 bg-white block"
+                [ngClass]="tpl.paperFormat === 'LETTER' ? 'h-[560px]' : 'h-[420px]'"
+              ></iframe>
+            </div>
+          } @else {
+            <div class="text-center text-gray-400 text-xs">
+              Seleccione una plantilla del listado para previsualizar su renderizado.
+            </div>
+          }
+        </div>
+      </app-card>
+    </div>
+  </div>
+
+  <!-- Modal: Crear / Clonar / Editar Plantilla -->
+  <app-modal
+    [isOpen]="showEditModal()"
+    [title]="isCloning() ? 'Crear Plantilla Personalizada (Clonación)' : 'Editar Plantilla Personalizada'"
+    subtitle="Ajuste el diseño HTML y estilos CSS con interpolación segura de placeholders"
+    confirmLabel="Guardar Plantilla"
+    confirmVariant="primary"
+    [confirmLoading]="isSaving()"
+    size="xl"
+    (closeModal)="closeEditModal()"
+    (confirmModal)="saveTemplate()"
+  >
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @if (isCloning()) {
+          <app-form-field label="Código de Plantilla" [required]="true">
+            <input
+              type="text"
+              [(ngModel)]="formCode"
+              class="w-full text-xs py-2 px-3 rounded-md bg-canvas border border-border focus:outline-none uppercase font-mono"
+            />
+          </app-form-field>
+        }
+
+        <app-form-field label="Nombre Descriptivo" [required]="true">
+          <input
+            type="text"
+            [(ngModel)]="formName"
+            class="w-full text-xs py-2 px-3 rounded-md bg-canvas border border-border focus:outline-none"
+          />
+        </app-form-field>
+
+        <app-form-field label="Formato de Papel" [required]="true">
+          <select
+            [(ngModel)]="formPaperFormat"
+            class="w-full text-xs py-2 px-3 rounded-md bg-canvas border border-border focus:outline-none"
+          >
+            <option value="ROLL_80MM">Rollo Térmico 80 mm</option>
+            <option value="ROLL_58MM">Rollo Térmico 58 mm</option>
+            <option value="LETTER">Hoja Carta (Completa)</option>
+          </select>
+        </app-form-field>
+
+        <app-form-field label="Preset de Estilo" [required]="true">
+          <select
+            [(ngModel)]="formStylePreset"
+            class="w-full text-xs py-2 px-3 rounded-md bg-canvas border border-border focus:outline-none"
+          >
+            <option value="DETAILED">Detallado (Incluye cajero, modalidad y notas)</option>
+            <option value="MINIMALIST">Minimalista (Ahorrador de papel)</option>
+          </select>
+        </app-form-field>
+      </div>
+
+      <!-- Ayuda de Placeholders Disponibles -->
+      <div class="p-2.5 rounded-lg bg-canvas border border-border text-[11px] text-gray-600 dark:text-gray-400 space-y-1">
+        <strong>Placeholders disponibles:</strong>
+        <div ngNonBindable class="flex flex-wrap gap-1 mt-1">
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{brandName}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{branchName}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{companyName}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{ticketNumber}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{issuedAt}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{cashierName}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{modalityLabel}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{customerName}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{itemsRows}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{subtotal}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{discountsRows}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{total}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{paymentMethod}}</span>
+          <span class="font-mono bg-surface px-1 py-0.5 rounded border border-border">{{notes}}</span>
+        </div>
+      </div>
+
+      <app-form-field label="Plantilla HTML" [required]="true">
+        <textarea
+          [(ngModel)]="formHtmlTemplate"
+          rows="6"
+          class="w-full text-xs font-mono p-2.5 rounded-md bg-canvas border border-border focus:outline-none"
+        ></textarea>
+      </app-form-field>
+
+      <app-form-field label="Estilos CSS (@page y fuentes)" [required]="true">
+        <textarea
+          [(ngModel)]="formCssStyles"
+          rows="5"
+          class="w-full text-xs font-mono p-2.5 rounded-md bg-canvas border border-border focus:outline-none"
+        ></textarea>
+      </app-form-field>
+    </div>
+  </app-modal>
+</div>

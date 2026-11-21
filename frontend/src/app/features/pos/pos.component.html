@@ -46,20 +46,22 @@
         <span>🥡</span>
         <span class="hidden sm:inline">Llevar</span>
       </button>
-      <button
-        type="button"
-        (click)="setOrderType('SCHEDULED_PICKUP')"
-        [class.bg-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-        [class.text-white]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-        [class.shadow-xs]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-        [class.text-link]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-        [class.dark:text-darklink]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-        class="px-2.5 py-1.5 rounded-[5px] transition-all flex items-center gap-1 cursor-pointer hover:text-primary"
-        data-testid="topbar-modality-pickup"
-      >
-        <span>🛍️</span>
-        <span class="hidden sm:inline">Recoger</span>
-      </button>
+      @if (allowScheduledPickup()) {
+        <button
+          type="button"
+          (click)="setOrderType('SCHEDULED_PICKUP')"
+          [class.bg-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+          [class.text-white]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+          [class.shadow-xs]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+          [class.text-link]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
+          [class.dark:text-darklink]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
+          class="px-2.5 py-1.5 rounded-[5px] transition-all flex items-center gap-1 cursor-pointer hover:text-primary"
+          data-testid="topbar-modality-pickup"
+        >
+          <span>🛍️</span>
+          <span class="hidden sm:inline">Recoger</span>
+        </button>
+      }
       <button
         type="button"
         (click)="setOrderType('DELIVERY')"
@@ -76,15 +78,15 @@
       </button>
     </div>
 
-    <!-- Acciones Rápidas y Menú Contextual (TASK-411 / PB-028) -->
-    <div class="relative flex items-center gap-2 shrink-0">
-      <!-- Botón visible en pantallas medianas y grandes para Abrir Turno cuando la caja está cerrada -->
+    <!-- Acciones Rápidas de Turno y Sincronización (TASK-411 / PB-028 / TASK-804 / TASK-813) -->
+    <div class="relative flex items-center gap-2 shrink-0" data-tour="pos-shift-action">
+      <!-- Botón visible para Abrir Turno cuando la caja está cerrada -->
       @if (!financeService.hasOpenShift() && canOpenShift()) {
         <button
           type="button"
           data-testid="desktop-open-shift-btn"
           (click)="openOpenShiftModal()"
-          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-primary hover:bg-primaryemphasis text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-primary hover:bg-primaryemphasis text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
         >
           <span>🔓</span>
           <span>Abrir Turno</span>
@@ -98,7 +100,7 @@
           data-testid="desktop-sync-btn"
           (click)="syncNow()"
           [disabled]="posService.isSyncing()"
-          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-lightprimary hover:bg-primary hover:text-white text-primary text-xs font-semibold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-lightprimary hover:bg-primary hover:text-white text-primary text-xs font-semibold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
         >
           <span [class.animate-spin]="posService.isSyncing()">🔄</span>
           <span>Sincronizar ({{ posService.pendingCount() }})</span>
@@ -116,75 +118,6 @@
           <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
           <span class="hidden xs:inline">Caja Cerrada</span>
         </span>
-      }
-
-      <!-- Botón Menú Contextual Táctil [···] -->
-      <button
-        type="button"
-        data-testid="pos-context-menu-btn"
-        (click)="toggleMobileMenu()"
-        class="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-md bg-lightgray dark:bg-darkborder hover:bg-gray-200 dark:hover:bg-dark border border-border dark:border-darkborder text-link dark:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-        title="Opciones rápidas del POS"
-        aria-label="Opciones rápidas del POS"
-        [attr.aria-expanded]="isMobileMenuOpen()"
-      >
-        <span class="text-base font-bold tracking-widest select-none">•••</span>
-      </button>
-
-      <!-- Dropdown Flotante del Menú Contextual -->
-      @if (isMobileMenuOpen()) {
-        <!-- Backdrop para descartar -->
-        <div
-          class="fixed inset-0 z-40"
-          (click)="closeMobileMenu()"
-          aria-hidden="true"
-        ></div>
-
-        <div
-          data-testid="pos-context-dropdown"
-          class="absolute right-0 top-full mt-2 w-56 rounded-lg shadow-xl bg-white dark:bg-dark border border-border dark:border-darkborder py-1.5 z-50 text-xs text-link dark:text-white divide-y divide-border dark:divide-darkborder"
-        >
-          <div class="px-3 py-1.5 font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider text-[10px]">
-            Opciones del Turno
-          </div>
-
-          <div class="py-1">
-            @if (!financeService.hasOpenShift() && canOpenShift()) {
-              <button
-                type="button"
-                data-testid="context-open-shift-btn"
-                (click)="openOpenShiftModal(); closeMobileMenu()"
-                class="w-full text-left px-3 py-2 hover:bg-lightgray/50 dark:hover:bg-darkborder/50 flex items-center gap-2 cursor-pointer font-medium text-emerald-600 dark:text-emerald-400"
-              >
-                <span>🔓</span>
-                <span>Abrir Turno de Caja</span>
-              </button>
-            }
-
-            @if (shiftMenu()) {
-              <button
-                type="button"
-                (click)="toggleDailyMenuMode(); closeMobileMenu()"
-                class="w-full text-left px-3 py-2 hover:bg-lightgray/50 dark:hover:bg-darkborder/50 flex items-center gap-2 cursor-pointer font-medium"
-              >
-                <span>🍽️</span>
-                <span>{{ isDailyMenuOnly() ? 'Ver Catálogo Completo' : 'Ver Solo Menú del Día' }}</span>
-              </button>
-            }
-
-            @if (posService.pendingCount() > 0) {
-              <button
-                type="button"
-                (click)="syncNow(); closeMobileMenu()"
-                [disabled]="posService.isSyncing() || !posService.isOnline()"
-                class="w-full text-left px-3 py-2 hover:bg-lightgray/50 dark:hover:bg-darkborder/50 flex items-center gap-2 cursor-pointer font-medium text-amber-600 dark:text-amber-400 disabled:opacity-50"
-              >
-                <span [class.animate-spin]="posService.isSyncing()">🔄</span>
-                <span>Sincronizar ({{ posService.pendingCount() }})</span>
-              </button>
-            }
-          </div>
-        </div>
       }
     </div>
   </header>
@@ -406,90 +339,18 @@
           </div>
         </div>
 
-        <!-- Barra de Estado de Menú Diario Activo (ADR-0015 / PB-043 / PB-044) -->
-        @if (shiftMenu(); as sMenu) {
-          <div data-testid="daily-menu-banner" class="bg-lightprimary/60 dark:bg-primary/10 border border-primary/30 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- Barra Informativa de Jornada de Menú Activo (ADR-0015 / TASK-811) -->
+        @if (isDailyMenuRestricted() && shiftMenu(); as sMenu) {
+          <div data-testid="daily-menu-banner" class="bg-lightprimary/60 dark:bg-primary/10 border border-primary/30 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2">
               <span class="text-base">⭐</span>
               <span class="font-bold text-primary dark:text-blue-300">
-                Menú del Día Activo: {{ sMenu.menuName }}
-              </span>
-              <span class="text-[11px] text-bodytext dark:text-slate-300">
-                ({{ sMenu.items.length }} platos con cupo)
+                Jornada Activa: {{ activeBranchSession()?.menuNames?.length ? activeBranchSession()!.menuNames!.join(' + ') : sMenu.menuName }}
               </span>
             </div>
-
-            <div class="flex items-center gap-2">
-              <!-- Filtro de Tiempos de Servicio -->
-              <div class="flex items-center bg-white dark:bg-dark border border-border dark:border-darkborder rounded-md p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  data-testid="filter-course-all"
-                  (click)="setCourseFilter('ALL')"
-                  [class.bg-primary]="selectedCourseFilter() === 'ALL'"
-                  [class.text-white]="selectedCourseFilter() === 'ALL'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Todos
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-entrada"
-                  (click)="setCourseFilter('STARTER')"
-                  [class.bg-primary]="selectedCourseFilter() === 'STARTER'"
-                  [class.text-white]="selectedCourseFilter() === 'STARTER'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Entradas
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-segundo"
-                  (click)="setCourseFilter('MAIN')"
-                  [class.bg-primary]="selectedCourseFilter() === 'MAIN'"
-                  [class.text-white]="selectedCourseFilter() === 'MAIN'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Segundos
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-postre"
-                  (click)="setCourseFilter('DESSERT')"
-                  [class.bg-primary]="selectedCourseFilter() === 'DESSERT'"
-                  [class.text-white]="selectedCourseFilter() === 'DESSERT'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Postres
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-course-bebida"
-                  (click)="setCourseFilter('BEVERAGE')"
-                  [class.bg-primary]="selectedCourseFilter() === 'BEVERAGE'"
-                  [class.text-white]="selectedCourseFilter() === 'BEVERAGE'"
-                  class="px-2 py-0.5 rounded font-medium cursor-pointer transition-colors"
-                >
-                  Bebidas
-                </button>
-              </div>
-
-              <!-- Botón Toggle Modo Híbrido -->
-              <button
-                type="button"
-                data-testid="toggle-daily-menu-mode"
-                (click)="toggleDailyMenuMode()"
-                [class.bg-primary]="isDailyMenuOnly()"
-                [class.text-white]="isDailyMenuOnly()"
-                [class.bg-white]="!isDailyMenuOnly()"
-                [class.dark:bg-dark]="!isDailyMenuOnly()"
-                [class.text-slate-800]="!isDailyMenuOnly()"
-                [class.dark:text-white]="!isDailyMenuOnly()"
-                class="px-2.5 py-1 rounded-md border border-primary/40 font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-xs"
-              >
-                <span>{{ isDailyMenuOnly() ? '📖 Ver Carta Completa' : '🍽️ Ver Menú del Día' }}</span>
-              </button>
-            </div>
+            <span class="text-[11px] font-medium text-bodytext dark:text-slate-300">
+              {{ sMenu.items.length }} plato(s) habilitados en este menú
+            </span>
           </div>
         }
 
@@ -1115,6 +976,54 @@
 
       <!-- Lista de Ítems en el Carrito -->
       <div class="flex-1 overflow-y-auto p-3 divide-y divide-border dark:divide-darkborder">
+        <!-- Notificación No Invasiva de Reglas Condicionales (TASK-714) -->
+        @if (autoAppliedRules().length > 0) {
+          <div class="mb-2 p-2 rounded-[6px] bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-1 shadow-xs" data-testid="auto-applied-rules-banner">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span>🏷️</span>
+              <span class="font-medium truncate">
+                Regla aplicada: {{ autoAppliedRules()[0].ruleName }}
+                @if (autoAppliedRules().length > 1) {
+                  (+{{ autoAppliedRules().length - 1 }} más)
+                }
+              </span>
+            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded text-emerald-700 dark:text-emerald-300 shrink-0">Automático</span>
+          </div>
+        }
+
+        @for (pendingRule of pendingRulesToConfirm(); track pendingRule.ruleId) {
+          <div class="mb-2 p-2 rounded-[6px] bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 shadow-xs" data-testid="pending-rule-banner">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1">
+                <span>✨</span>
+                <span class="font-bold truncate">{{ pendingRule.ruleName }}</span>
+              </div>
+              <p class="text-[11px] text-amber-700 dark:text-amber-300">
+                ¡Cumple la condición de descuento!
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                (click)="posService.applyConditionalRule(pendingRule)"
+                class="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shadow-xs cursor-pointer"
+                data-testid="apply-rule-btn"
+              >
+                Aplicar
+              </button>
+              <button
+                type="button"
+                (click)="posService.dismissConditionalRule(pendingRule.ruleId)"
+                class="px-1.5 py-1 text-amber-800 dark:text-amber-300 hover:bg-amber-200/50 dark:hover:bg-amber-900/40 rounded text-[11px] cursor-pointer"
+                data-testid="dismiss-rule-btn"
+              >
+                Omitir
+              </button>
+            </div>
+          </div>
+        }
+
         @if (posService.cartItems().length === 0) {
           <div class="h-full flex flex-col items-center justify-center p-6 text-center text-bodytext dark:text-darklink">
             <span class="text-4xl mb-3">🛒</span>
@@ -1127,18 +1036,42 @@
           @for (item of posService.cartItems(); track $index; let idx = $index) {
             <div class="py-2.5 first:pt-0 last:pb-0 flex flex-col gap-1.5">
               <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="flex items-center gap-1.5">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     @if (item.isCombo) {
                       <span class="px-1.5 py-0.5 rounded bg-primary text-white text-[9px] font-bold">🎁 PACK</span>
+                    }
+                    @if (item.priceOverridden) {
+                      <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 text-[9px] font-bold" data-testid="price-overridden-badge">
+                        ✏️ Precio Manual
+                      </span>
+                    }
+                    @if (item.discountAmount && item.discountAmount > 0) {
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-[9px] font-bold" data-testid="item-discount-badge">
+                        🏷️ -Bs. {{ item.discountAmount | number:'1.2-2' }}
+                      </span>
                     }
                     <h4 class="text-sm font-semibold text-link dark:text-white leading-tight">
                       {{ item.name }}
                     </h4>
                   </div>
-                  <span class="text-xs text-bodytext dark:text-darklink font-mono">
-                    {{ item.code }} &bull; Bs. {{ item.unitPrice | number:'1.2-2' }} c/u
-                  </span>
+                  <div class="flex items-center gap-2 flex-wrap text-xs text-bodytext dark:text-darklink font-mono">
+                    <span>{{ item.code }} &bull; Bs. {{ item.unitPrice | number:'1.2-2' }} c/u</span>
+                    @if (item.originalUnitPrice && item.originalUnitPrice !== item.unitPrice) {
+                      <span class="line-through text-gray-400 text-[11px]">Bs. {{ item.originalUnitPrice | number:'1.2-2' }}</span>
+                    }
+                    @if (canManualPriceOverride() && getItemBaseCost(item.dishId) !== null) {
+                      @if (isOverrideBelowCost(item.dishId, item.unitPrice)) {
+                        <span class="text-[10px] text-rose-600 dark:text-rose-400 font-bold bg-rose-50 dark:bg-rose-950/50 px-1 rounded" data-testid="below-cost-warning">
+                          ⚠️ Bajo costo (Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }})
+                        </span>
+                      } @else {
+                        <span class="text-[10px] text-gray-500 dark:text-gray-400" data-testid="base-cost-info">
+                          (Costo base: Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }})
+                        </span>
+                      }
+                    }
+                  </div>
                   @if (item.selections && item.selections.length > 0) {
                     <div class="mt-1 space-y-0.5 text-[10px] text-bodytext dark:text-darklink">
                       @for (sel of item.selections; track sel.selectedDishId + $index) {
@@ -1161,7 +1094,7 @@
                     </div>
                   }
                 </div>
-                <div class="text-right">
+                <div class="text-right shrink-0">
                   <div class="text-sm font-bold text-link dark:text-white">
                     Bs. {{ item.subtotal | number:'1.2-2' }}
                   </div>
@@ -1177,8 +1110,8 @@
                 </div>
               </div>
 
-              <!-- Selector de Cantidad -->
-              <div class="flex items-center justify-between mt-1">
+              <!-- Selector de Cantidad y Acciones Granulares -->
+              <div class="flex items-center justify-between mt-1 flex-wrap gap-2">
                 <div class="flex items-center gap-1.5 bg-lightgray dark:bg-darkborder p-1 rounded-[7px]">
                   <button
                     type="button"
@@ -1203,11 +1136,31 @@
                   </button>
                 </div>
 
-                @if (item.notes) {
-                  <span class="text-[11px] text-bodytext dark:text-darklink italic truncate max-w-[150px]">
-                    📝 {{ item.notes }}
-                  </span>
-                }
+                <!-- Botones Granulares por Ítem (TASK-714 / TASK-715) -->
+                <div class="flex items-center gap-1">
+                  @if (canApplyDiscounts()) {
+                    <button
+                      type="button"
+                      (click)="openItemDiscountModal(idx)"
+                      class="px-2 py-1 rounded text-[11px] font-medium bg-lightgray hover:bg-gray-200 dark:bg-darkborder dark:hover:bg-darkcard text-link dark:text-white border border-border dark:border-darkborder cursor-pointer transition-colors"
+                      title="Aplicar descuento a este ítem"
+                      data-testid="item-discount-btn"
+                    >
+                      % Desc
+                    </button>
+                  }
+                  @if (canManualPriceOverride()) {
+                    <button
+                      type="button"
+                      (click)="openItemPriceOverrideModal(idx)"
+                      class="px-2 py-1 rounded text-[11px] font-medium bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 cursor-pointer transition-colors"
+                      title="Modificar precio unitario"
+                      data-testid="item-price-override-btn"
+                    >
+                      ✏️ Precio
+                    </button>
+                  }
+                </div>
               </div>
             </div>
           }
@@ -1221,15 +1174,45 @@
           <span class="font-bold text-link dark:text-white">{{ posService.totalItemsCount() }}</span>
         </div>
 
-        @if (posService.discountAmount() > 0) {
+        @if (posService.rawSubtotal() !== posService.totalAmount()) {
           <div class="flex items-center justify-between text-xs text-bodytext dark:text-darklink">
-            <span>Subtotal:</span>
+            <span>Subtotal Bruto:</span>
             <span class="font-medium">Bs. {{ posService.rawSubtotal() | number:'1.2-2' }}</span>
           </div>
+        }
 
+        @if (itemDiscountsTotal() > 0) {
+          <div class="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold" data-testid="cart-item-discounts-row">
+            <span>Descuentos en ítems:</span>
+            <span>-Bs. {{ itemDiscountsTotal() | number:'1.2-2' }}</span>
+          </div>
+        }
+
+        @if (orderDiscountAmount() > 0) {
+          <div class="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold" data-testid="cart-order-discount-row">
+            <span>Descuento en orden ({{ posService.orderDiscountType() === 'PERCENTAGE' ? (posService.orderDiscountValue() + '%') : 'Fijo' }}):</span>
+            <span>-Bs. {{ orderDiscountAmount() | number:'1.2-2' }}</span>
+          </div>
+        }
+
+        @if (posService.discountAmount() > 0) {
           <div class="flex items-center justify-between text-xs text-success font-semibold" data-testid="cart-discount-row">
-            <span>Descuento ({{ posService.effectivePromotion()?.name }}):</span>
+            <span>Descuento Promo/Regla ({{ posService.effectivePromotion()?.name || 'Condicional' }}):</span>
             <span>-Bs. {{ posService.discountAmount() | number:'1.2-2' }}</span>
+          </div>
+        }
+
+        @if (canApplyDiscounts()) {
+          <div class="flex justify-end">
+            <button
+              type="button"
+              (click)="openOrderDiscountModal()"
+              class="text-[11px] text-primary hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+              data-testid="open-order-discount-btn"
+            >
+              <span>🏷️</span>
+              <span>{{ posService.orderDiscountAmount() > 0 ? 'Modificar Descuento Orden' : '+ Descuento a la Orden' }}</span>
+            </button>
           </div>
         }
 
@@ -1251,6 +1234,7 @@
           type="button"
           (click)="openCheckoutModal()"
           data-testid="open-checkout-btn"
+          data-tour="pos-cart-pay"
           [disabled]="posService.cartItems().length === 0 || !financeService.hasOpenShift()"
           class="btn w-full py-3 rounded-[7px] text-sm font-bold bg-primary hover:bg-primaryemphasis text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer transition-colors"
         >
@@ -1467,20 +1451,22 @@
                   <span>🥡</span>
                   <span>Para Llevar</span>
                 </button>
-                <button
-                  type="button"
-                  (click)="setOrderType('SCHEDULED_PICKUP')"
-                  [class.border-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-                  [class.bg-lightprimary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-                  [class.text-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-                  [class.border-bordergray]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-                  [class.dark:border-darkborder]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-                  class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
-                  data-testid="order-type-pickup"
-                >
-                  <span>🛍️</span>
-                  <span>Recoger</span>
-                </button>
+                @if (allowScheduledPickup()) {
+                  <button
+                    type="button"
+                    (click)="setOrderType('SCHEDULED_PICKUP')"
+                    [class.border-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+                    [class.bg-lightprimary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+                    [class.text-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+                    [class.border-bordergray]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
+                    [class.dark:border-darkborder]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
+                    class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
+                    data-testid="order-type-pickup"
+                  >
+                    <span>🛍️</span>
+                    <span>Recoger</span>
+                  </button>
+                }
                 <button
                   type="button"
                   (click)="setOrderType('DELIVERY')"
@@ -1554,9 +1540,20 @@
 
                 <!-- Costo de Envío / Delivery Fee -->
                 <div>
-                  <label for="pos-delivery-fee" class="text-xs font-semibold text-link dark:text-darklink block mb-1">
-                    Costo de Envío (Bs.)
-                  </label>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <label for="pos-delivery-fee" class="text-xs font-semibold text-link dark:text-darklink block">
+                      Costo de Envío (Bs.)
+                    </label>
+                    @if (deliveryFeeEnabled() && deliveryFeeDefault() > 0) {
+                      <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-lightprimary text-primary" data-testid="delivery-fee-auto-badge">
+                        Tarifa sugerida: Bs. {{ deliveryFeeDefault().toFixed(2) }}
+                      </span>
+                    } @else if (!deliveryFeeEnabled()) {
+                      <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-lightgray dark:bg-dark text-bodytext/75 dark:text-darklink/75" data-testid="delivery-fee-disabled-badge">
+                        Tarifa automática desactivada
+                      </span>
+                    }
+                  </div>
                   <input
                     id="pos-delivery-fee"
                     type="number"
@@ -1970,14 +1967,32 @@
 
         <!-- Botones de Acción del Modal de Ticket -->
         <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between gap-2">
-          <button
-            type="button"
-            (click)="printTicket()"
-            class="btn btn-light-primary text-xs py-2 px-3 rounded-[7px] font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>🖨️</span>
-            <span>Imprimir</span>
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="printTicket()"
+              [disabled]="isPrintingReceipt()"
+              data-testid="print-ticket-btn"
+              class="btn btn-light-primary text-xs py-2 px-3 rounded-[7px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <span>🖨️</span>
+              <span>{{ isPrintingReceipt() ? 'Imprimiendo...' : 'Imprimir' }}</span>
+            </button>
+
+            @if (availableReceiptTemplates().length > 1) {
+              <select
+                [ngModel]="selectedReceiptTemplateId()"
+                (ngModelChange)="selectedReceiptTemplateId.set($event)"
+                class="form-select text-xs py-1.5 px-2 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
+                data-testid="pos-select-receipt-template"
+                title="Seleccionar Plantilla de Impresión"
+              >
+                @for (tpl of availableReceiptTemplates(); track tpl.id) {
+                  <option [value]="tpl.id">{{ tpl.name }} ({{ tpl.paperFormat }})</option>
+                }
+              </select>
+            }
+          </div>
 
           <button
             type="button"
@@ -1999,7 +2014,7 @@
   <!-- ========================================================================= -->
   @if (showComboModal() && selectedCombo(); as combo) {
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       data-testid="combo-selection-modal"
     >
       <div class="card w-full max-w-lg bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px] shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -2015,7 +2030,7 @@
           <button
             type="button"
             (click)="closeComboModal()"
-            class="text-bodytext hover:text-link dark:text-darklink text-lg p-1"
+            class="text-bodytext hover:text-link dark:text-darklink text-lg p-1 cursor-pointer"
           >
             ✕
           </button>
@@ -2033,74 +2048,223 @@
           </div>
         }
 
-        <!-- Contenido: Opciones por item (Fijo, Opciones Específicas o Tiempo del Menú del Día) -->
+        <!-- Contenido: Opciones por item (Fijo, Opciones Específicas, Categoría Dinámica) y Complementos -->
         <div class="p-4 overflow-y-auto space-y-4">
           @for (item of combo.items; track item.id || item.name) {
-            <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/20 dark:bg-dark/40">
-              <div class="flex items-center justify-between mb-2">
+            <div
+              class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/20 dark:bg-dark/40"
+              [attr.data-testid]="'combo-slot-' + getSlotKey(item)"
+            >
+              <div class="flex items-center justify-between gap-2 mb-1.5">
                 <span class="font-semibold text-sm text-link dark:text-white">
                   {{ item.name }}
                 </span>
-                <div class="flex items-center gap-1.5">
-                  @if (item.selectionSource === 'MENU_COURSE' && item.courseType) {
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                  @if (item.selectionSource === 'CATEGORY') {
+                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-lightprimary text-primary">
+                      📁 {{ item.categoryName || 'Categoría' }}
+                    </span>
+                  } @else if (item.selectionSource === 'MENU_COURSE' && item.courseType) {
                     <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-lightprimary text-primary">
                       {{ getCourseLabel(item.courseType) }}
                     </span>
                   }
-                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-bodytext">
-                    Cant: {{ item.quantity }}
-                  </span>
+                  @if (isComboItemSelectable(item)) {
+                    <span
+                      data-testid="combo-slot-cardinality"
+                      class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-bodytext"
+                    >
+                      {{ getSlotCardinalityLabel(item) }}
+                    </span>
+                  } @else {
+                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-bodytext">
+                      Cant: {{ item.quantity }}
+                    </span>
+                  }
                 </div>
               </div>
 
-              @if (item.selectionSource === 'MENU_COURSE' || item.selectionMode === 'CHOICE') {
+              @if (isComboItemSelectable(item)) {
                 @let choices = getComboItemChoices(item);
+                @let maxSel = getComboItemMax(item);
+                @let minSel = getComboItemMin(item);
+                @let hint = getSlotStatusHint(item);
+
+                <p
+                  data-testid="combo-slot-hint"
+                  class="text-[11px] font-medium mb-2"
+                  [class.text-warning]="hint.tone === 'warning'"
+                  [class.text-success]="hint.tone === 'success'"
+                  [class.text-bodytext]="hint.tone === 'neutral'"
+                >
+                  {{ hint.text }}
+                </p>
+
                 @if (choices.length > 0) {
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-                    @for (opt of choices; track opt.dishId) {
-                      <label
-                        class="flex items-center gap-2 p-2 rounded-[7px] border transition-all text-xs"
-                        [class.cursor-pointer]="!opt.isSoldOut"
-                        [class.opacity-50]="opt.isSoldOut"
-                        [class.cursor-not-allowed]="opt.isSoldOut"
-                        [class.border-primary]="comboSelections()[item.id || item.name] === opt.dishId && !opt.isSoldOut"
-                        [class.bg-lightprimary]="comboSelections()[item.id || item.name] === opt.dishId && !opt.isSoldOut"
-                        [class.dark:bg-primary/10]="comboSelections()[item.id || item.name] === opt.dishId && !opt.isSoldOut"
-                        [class.border-border]="comboSelections()[item.id || item.name] !== opt.dishId || opt.isSoldOut"
-                        [class.dark:border-darkborder]="comboSelections()[item.id || item.name] !== opt.dishId || opt.isSoldOut"
-                      >
-                        <input
-                          type="radio"
-                          [name]="'item-choice-' + (item.id || item.name)"
-                          [value]="opt.dishId"
-                          [disabled]="opt.isSoldOut"
-                          [checked]="comboSelections()[item.id || item.name] === opt.dishId"
-                          (change)="setComboOption(item.id || item.name, opt.dishId)"
-                          class="text-primary focus:ring-primary"
-                        />
-                        <div class="flex-1 min-w-0">
-                          <span class="font-medium text-link dark:text-white block truncate">{{ opt.dishName }}</span>
-                          @if (opt.isSoldOut) {
-                            <span class="text-[10px] text-error font-bold">Agotado</span>
-                          } @else if (opt.remainingQuota !== null) {
-                            <span class="text-[10px] text-bodytext">Quedan {{ opt.remainingQuota }}</span>
+                  @if (maxSel === 1) {
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                      @for (opt of choices; track opt.dishId) {
+                        @let isSelected = getDishSelectionCount(item, opt.dishId) > 0;
+                        <label
+                          class="flex items-center gap-2 p-2 rounded-[7px] border transition-all text-xs"
+                          [class.cursor-pointer]="!opt.isSoldOut"
+                          [class.opacity-50]="opt.isSoldOut"
+                          [class.cursor-not-allowed]="opt.isSoldOut"
+                          [class.border-primary]="isSelected && !opt.isSoldOut"
+                          [class.bg-lightprimary]="isSelected && !opt.isSoldOut"
+                          [class.dark:bg-primary/10]="isSelected && !opt.isSoldOut"
+                          [class.border-border]="!isSelected || opt.isSoldOut"
+                          [class.dark:border-darkborder]="!isSelected || opt.isSoldOut"
+                        >
+                          <input
+                            [type]="minSel === 0 ? 'checkbox' : 'radio'"
+                            [name]="'item-choice-' + getSlotKey(item)"
+                            [value]="opt.dishId"
+                            [disabled]="opt.isSoldOut"
+                            [checked]="isSelected"
+                            (change)="toggleComboDishSelection(item, opt.dishId)"
+                            [attr.data-testid]="'combo-choice-' + opt.dishId"
+                            class="text-primary focus:ring-primary"
+                          />
+                          <div class="flex-1 min-w-0">
+                            <span class="font-medium text-link dark:text-white block truncate">{{ opt.dishName }}</span>
+                            @if (opt.isSoldOut) {
+                              <span class="text-[10px] text-error font-bold">Agotado</span>
+                            } @else if (opt.remainingQuota !== null) {
+                              <span class="text-[10px] text-bodytext">Quedan {{ opt.remainingQuota }}</span>
+                            }
+                          </div>
+                          @if (opt.priceAdjustment && opt.priceAdjustment > 0) {
+                            <span class="text-[10px] text-primary font-bold shrink-0">+Bs. {{ opt.priceAdjustment | number:'1.2-2' }}</span>
                           }
+                        </label>
+                      }
+                    </div>
+                  } @else {
+                    <!-- Selección Múltiple / Contadores (maxSelections > 1) -->
+                    <div class="space-y-2 mt-1">
+                      @for (opt of choices; track opt.dishId) {
+                        @let count = getDishSelectionCount(item, opt.dishId);
+                        <div
+                          class="flex items-center justify-between gap-2 p-2 rounded-[7px] border transition-all text-xs"
+                          [class.opacity-50]="opt.isSoldOut"
+                          [class.border-primary]="count > 0 && !opt.isSoldOut"
+                          [class.bg-lightprimary]="count > 0 && !opt.isSoldOut"
+                          [class.dark:bg-primary/10]="count > 0 && !opt.isSoldOut"
+                          [class.border-border]="count === 0 || opt.isSoldOut"
+                          [class.dark:border-darkborder]="count === 0 || opt.isSoldOut"
+                        >
+                          <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              [disabled]="opt.isSoldOut"
+                              [checked]="count > 0"
+                              (change)="toggleComboDishSelection(item, opt.dishId)"
+                              [attr.data-testid]="'combo-multi-check-' + opt.dishId"
+                              class="rounded text-primary focus:ring-primary"
+                            />
+                            <div class="min-w-0 flex-1">
+                              <span class="font-medium text-link dark:text-white block truncate">{{ opt.dishName }}</span>
+                              @if (opt.isSoldOut) {
+                                <span class="text-[10px] text-error font-bold">Agotado</span>
+                              } @else if (opt.remainingQuota !== null) {
+                                <span class="text-[10px] text-bodytext">Quedan {{ opt.remainingQuota }}</span>
+                              }
+                            </div>
+                          </label>
+
+                          <div class="flex items-center gap-1 shrink-0">
+                            @if (opt.priceAdjustment && opt.priceAdjustment > 0) {
+                              <span class="text-[10px] text-primary font-bold mr-1">+Bs. {{ opt.priceAdjustment | number:'1.2-2' }}</span>
+                            }
+                            <button
+                              type="button"
+                              (click)="decrementComboDishCount(item, opt.dishId)"
+                              [disabled]="opt.isSoldOut || count <= 0"
+                              [attr.data-testid]="'combo-qty-dec-' + opt.dishId"
+                              class="w-6 h-6 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <span
+                              class="w-5 text-center font-bold text-link dark:text-white"
+                              [attr.data-testid]="'combo-qty-val-' + opt.dishId"
+                            >
+                              {{ count }}
+                            </span>
+                            <button
+                              type="button"
+                              (click)="incrementComboDishCount(item, opt.dishId)"
+                              [disabled]="opt.isSoldOut || getSlotTotalSelected(item) >= maxSel"
+                              [attr.data-testid]="'combo-qty-inc-' + opt.dishId"
+                              class="w-6 h-6 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
-                        @if (opt.priceAdjustment && opt.priceAdjustment > 0) {
-                          <span class="text-[10px] text-primary font-bold shrink-0">+Bs. {{ opt.priceAdjustment | number:'1.2-2' }}</span>
-                        }
-                      </label>
-                    }
-                  </div>
+                      }
+                    </div>
+                  }
                 } @else {
-                  <p class="text-xs text-warning italic">
-                    No hay platos cargados para "{{ getCourseLabel(item.courseType) }}" en la jornada actual.
-                  </p>
+                  @if (item.selectionSource === 'CATEGORY') {
+                    <p class="text-xs text-warning italic" data-testid="combo-slot-empty">
+                      No hay platos activos disponibles en la categoría "{{ item.categoryName || item.name }}".@if (minSel === 0) { Puedes continuar porque este bloque es opcional. }
+                    </p>
+                  } @else {
+                    <p class="text-xs text-warning italic" data-testid="combo-slot-empty">
+                      No hay opciones disponibles configuradas para "{{ item.name }}".
+                    </p>
+                  }
                 }
               } @else {
                 <p class="text-xs text-bodytext dark:text-darklink italic">
                   Componente fijo: {{ item.defaultDishName || item.options[0]?.dishName || item.name }}
                 </p>
+              }
+            </div>
+          }
+
+          <!-- Grupos de Complementos asignados al Combo (TASK-708 / PB-061) -->
+          @if (combo.modifierGroups && combo.modifierGroups.length > 0) {
+            <div class="pt-2 border-t border-border dark:border-darkborder space-y-3" data-testid="combo-modifiers-section">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-bodytext">Complementos / Extras del Combo</h4>
+              @for (group of combo.modifierGroups; track group.id) {
+                <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/10 dark:bg-dark/30 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-semibold text-xs text-link dark:text-white">{{ group.name }}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold"
+                      [class]="group.isRequired ? 'bg-lightwarning text-warning' : 'bg-lightgray text-bodytext'">
+                      {{ group.isRequired ? 'Obligatorio' : 'Opcional' }}@if (group.maxSelectable) { · Máx. {{ group.maxSelectable }} }
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    @for (mod of group.modifiers; track mod.id) {
+                      @let modSelected = isComboModifierSelected(mod.id);
+                      <label
+                        class="flex items-center justify-between gap-2 p-2 rounded-[6px] border text-xs cursor-pointer transition-colors"
+                        [class.border-primary]="modSelected"
+                        [class.bg-lightprimary/60]="modSelected"
+                        [class.border-border]="!modSelected"
+                        [class.dark:border-darkborder]="!modSelected"
+                      >
+                        <div class="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            [checked]="modSelected"
+                            (change)="toggleComboModifier(group, mod)"
+                            [attr.data-testid]="'combo-mod-checkbox-' + mod.id"
+                            class="rounded text-primary focus:ring-primary"
+                          />
+                          <span class="text-link dark:text-white truncate">{{ mod.name }}</span>
+                        </div>
+                        @if (mod.additionalPrice > 0) {
+                          <span class="text-[10px] font-bold text-primary shrink-0">+Bs. {{ mod.additionalPrice | number:'1.2-2' }}</span>
+                        }
+                      </label>
+                    }
+                  </div>
+                </div>
               }
             </div>
           }
@@ -2110,13 +2274,13 @@
         <div class="p-4 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
           <div>
             <span class="text-xs text-bodytext">Total combo:</span>
-            <span class="text-lg font-bold text-primary ml-1">Bs. {{ (combo.basePrice + selectedComboExtraPrice()) | number:'1.2-2' }}</span>
+            <span class="text-lg font-bold text-primary ml-1" data-testid="combo-modal-total">Bs. {{ (combo.basePrice + selectedComboExtraPrice()) | number:'1.2-2' }}</span>
           </div>
           <div class="flex items-center gap-2">
             <button
               type="button"
               (click)="closeComboModal()"
-              class="btn btn-light-danger text-xs py-2 px-3 rounded-[7px] font-semibold"
+              class="btn btn-light-danger text-xs py-2 px-3 rounded-[7px] font-semibold cursor-pointer"
             >
               Cancelar
             </button>
@@ -2124,7 +2288,7 @@
               type="button"
               (click)="confirmComboSelection()"
               data-testid="confirm-combo-btn"
-              class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-4 rounded-[7px] font-bold shadow-md"
+              class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-4 rounded-[7px] font-bold shadow-md cursor-pointer"
             >
               Agregar a la Comanda
             </button>
@@ -2256,7 +2420,7 @@
   <!-- MODAL DE APERTURA RÁPIDA DE TURNO EN POS (ADR-0013 / ADR-0015 / PB-041 / PB-043) -->
   <!-- ========================================================================= -->
   @if (showOpenShiftModal()) {
-    <div data-testid="open-shift-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div data-testid="open-shift-modal" class="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="card w-full max-w-lg bg-white dark:bg-dark rounded-xl shadow-2xl border border-border dark:border-darkborder overflow-hidden flex flex-col">
         <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between bg-lightprimary/40 dark:bg-dark">
           <div class="flex items-center gap-2">
@@ -2274,7 +2438,11 @@
 
         <div class="p-5 flex flex-col gap-4 max-h-[75vh] overflow-y-auto">
           <p class="text-xs text-bodytext dark:text-darklink leading-relaxed">
-            Ingresa el importe de fondo inicial en efectivo y opcionalmente selecciona una plantilla de Menú del Día para asignar cupos del turno.
+            @if (activeBranchSession()) {
+              Ingresa el importe de fondo inicial en efectivo para iniciar tu turno dentro de la jornada activa.
+            } @else {
+              Ingresa el importe de fondo inicial en efectivo y selecciona el Menú o Carta Completa para operar durante el turno.
+            }
           </p>
 
           <div>
@@ -2306,16 +2474,69 @@
                 </div>
                 <p class="text-link dark:text-white">
                   Modalidad activa:
-                  <strong>{{ branchSess.menuMode === 'DAILY_MENU' ? ('Menú del Día: ' + (branchSess.dailyMenuName || 'Asignado')) : 'Toda la Carta' }}</strong>
+                  <strong>{{ branchSess.menuMode === 'DAILY_MENU' ? ('Menú: ' + ((branchSess.menuNames?.length ? branchSess.menuNames.join(' + ') : branchSess.dailyMenuName) || 'Asignado')) : 'Carta Completa' }}</strong>
                 </p>
                 <p class="text-[11px] text-bodytext">Tu caja compartirá automáticamente la disponibilidad de esta jornada.</p>
               </div>
             </div>
           } @else {
-            <div class="border-t border-border dark:border-darkborder pt-3">
-              <label for="pos-menu-template" class="block text-xs font-semibold text-link dark:text-white mb-1.5">
-                Plantilla de Menú del Día (Opcional)
-              </label>
+            <div class="border-t border-border dark:border-darkborder pt-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="pos-menu-template" class="block text-xs font-semibold text-link dark:text-white">
+                  Menú para el Turno (Opcional)
+                </label>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="toggleQuickCreateMenu()"
+                    data-testid="quick-create-menu-toggle-btn"
+                    class="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                  >
+                    {{ showQuickCreateMenu() ? 'Cerrar creación rápida' : '+ Crear nuevo menú' }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="goToCatalogMenusFromOpenShift()"
+                    data-testid="goto-catalog-menus-link"
+                    class="text-[11px] text-bodytext hover:text-primary underline cursor-pointer"
+                  >
+                    Abrir en Catálogo ↗
+                  </button>
+                </div>
+              </div>
+
+              @if (suggestedMenuResponse()?.hasDefaultForToday && suggestedMenuResponse()?.suggestedMenu; as suggested) {
+                <div
+                  data-testid="suggested-menu-banner"
+                  class="flex items-center justify-between gap-2 px-3 py-2 rounded-[7px] bg-lightprimary/50 border border-primary/30 text-xs"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      data-testid="suggested-menu-badge"
+                      class="px-2 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold shrink-0"
+                    >
+                      ⭐ Sugerido para hoy
+                    </span>
+                    <span class="font-semibold text-link dark:text-white truncate">
+                      {{ suggested.name }}
+                      @if (suggested.defaultDayOfWeek) {
+                        ({{ getDayLabel(suggested.defaultDayOfWeek) }})
+                      }
+                    </span>
+                  </div>
+                  @if (selectedMenuTemplateId() !== suggested.id) {
+                    <button
+                      type="button"
+                      (click)="useSuggestedMenu()"
+                      data-testid="use-suggested-menu-btn"
+                      class="text-[11px] font-bold text-primary hover:underline shrink-0 cursor-pointer"
+                    >
+                      Seleccionar
+                    </button>
+                  }
+                </div>
+              }
+
               <select
                 id="pos-menu-template"
                 [ngModel]="selectedMenuTemplateId()"
@@ -2323,51 +2544,153 @@
                 data-testid="select-menu-template"
                 class="w-full px-3 py-2 text-xs rounded-[7px] border border-bordergray dark:border-darkborder bg-surface dark:bg-darksurface text-link dark:text-white focus:border-primary focus:outline-none"
               >
-                <option value="">Ninguno (Solo Carta Abierta)</option>
-                @for (tpl of dailyMenuTemplates(); track tpl.id) {
+                <option value="">Carta Completa (Todo el catálogo)</option>
+                @for (tpl of selectableCustomMenus(); track tpl.id) {
                   <option [value]="tpl.id">
-                    {{ tpl.name }} ({{ tpl.dayOfWeek || 'Todos los días' }})
+                    {{ tpl.name }}{{ tpl.defaultDayOfWeek ? ' · Default ' + getDayLabel(tpl.defaultDayOfWeek) : (tpl.dayOfWeek ? ' (' + tpl.dayOfWeek + ')' : '') }}{{ tpl.id === suggestedMenuId() ? ' ★ Sugerido para hoy' : '' }}
                   </option>
                 }
               </select>
-            </div>
-          }
 
-          <!-- Ajuste de Cupos del Menú Seleccionado -->
-          @if (selectedTemplateItems().length > 0) {
-            <div class="bg-lightgray/50 dark:bg-darkborder/20 p-3 rounded-lg border border-border dark:border-darkborder space-y-2">
-              <div class="flex items-center justify-between text-xs font-bold text-primary">
-                <span>Platos y Cupos para el Turno</span>
-                <span class="text-[10px] text-bodytext font-normal">Ajusta según preparación del día</span>
-              </div>
+              <!-- Panel Inline: Creación rápida de Menú desde POS -->
+              @if (showQuickCreateMenu()) {
+                <div
+                  data-testid="quick-create-menu-panel"
+                  class="p-3 rounded-[7px] border border-primary/30 bg-lightgray/40 dark:bg-darkborder/20 space-y-2.5 text-xs"
+                >
+                  <div class="font-bold text-link dark:text-white flex items-center justify-between">
+                    <span>Nuevo Menú Rápido</span>
+                    <span class="text-[10px] font-normal text-bodytext">Se seleccionará al guardar</span>
+                  </div>
 
-              <div class="max-h-48 overflow-y-auto divide-y divide-border/60 text-xs">
-                @for (item of selectedTemplateItems(); track item.dishId) {
-                  <div class="py-1.5 flex items-center justify-between gap-2">
-                    <div class="min-w-0 flex-1 truncate">
-                      <span class="font-semibold text-link dark:text-white truncate block">
-                        {{ item.dishName || item.dishCode }}
-                      </span>
-                      <span class="text-[10px] text-bodytext">
-                        {{ item.courseType }}
-                      </span>
+                  @if (quickMenuError(); as qErr) {
+                    <div
+                      data-testid="quick-menu-error"
+                      class="px-2.5 py-1.5 rounded bg-lighterror border border-error/40 text-error text-[11px] font-semibold"
+                    >
+                      {{ qErr }}
                     </div>
+                  }
 
-                    <div class="flex items-center gap-1 shrink-0">
-                      <label [for]="'quota-input-' + item.dishId" class="text-[11px] text-bodytext">Cupo:</label>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label for="quick-menu-name" class="block text-[11px] font-semibold text-bodytext mb-1">Nombre *</label>
                       <input
-                        [id]="'quota-input-' + item.dishId"
-                        type="number"
-                        min="0"
-                        [ngModel]="customQuotasMap()[item.dishId]"
-                        (ngModelChange)="updateCustomQuota(item.dishId, $event)"
-                        [attr.data-testid]="'quota-input-' + item.dishId"
-                        class="w-16 px-2 py-1 text-center font-bold text-xs rounded border border-border bg-white dark:bg-dark text-link dark:text-white focus:border-primary"
+                        id="quick-menu-name"
+                        type="text"
+                        [ngModel]="quickMenuName()"
+                        (ngModelChange)="quickMenuName.set($event)"
+                        placeholder="Ej: Menú Ejecutivo"
+                        data-testid="quick-menu-name-input"
+                        class="w-full px-2.5 py-1.5 text-xs rounded border border-bordergray dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:border-primary focus:outline-none"
                       />
                     </div>
+                    <div>
+                      <label for="quick-menu-day" class="block text-[11px] font-semibold text-bodytext mb-1">Día por defecto</label>
+                      <select
+                        id="quick-menu-day"
+                        [ngModel]="quickMenuDefaultDay()"
+                        (ngModelChange)="quickMenuDefaultDay.set($event)"
+                        data-testid="quick-menu-default-day-select"
+                        class="w-full px-2.5 py-1.5 text-xs rounded border border-bordergray dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:border-primary focus:outline-none"
+                      >
+                        @for (d of quickMenuDayOptions; track d.value) {
+                          <option [value]="d.value">{{ d.label }}</option>
+                        }
+                      </select>
+                    </div>
                   </div>
-                }
-              </div>
+
+                  <div>
+                    <input
+                      type="text"
+                      [ngModel]="quickMenuSearch()"
+                      (ngModelChange)="quickMenuSearch.set($event)"
+                      placeholder="Buscar plato para agregar..."
+                      data-testid="quick-menu-dish-search"
+                      class="w-full px-2.5 py-1.5 text-xs rounded border border-bordergray dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:border-primary focus:outline-none"
+                    />
+                    <div class="flex flex-wrap gap-1.5 mt-1.5 max-h-24 overflow-y-auto">
+                      @for (prod of quickMenuFilteredCatalog(); track prod.id) {
+                        <button
+                          type="button"
+                          (click)="addDishToQuickMenu(prod)"
+                          [attr.data-testid]="'quick-menu-add-dish-' + prod.id"
+                          class="px-2 py-1 rounded bg-white dark:bg-dark border border-border hover:border-primary text-[11px] font-medium text-link dark:text-white cursor-pointer"
+                        >
+                          + {{ prod.name }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  @if (quickMenuSelectedDishes().length > 0) {
+                    <div class="space-y-1.5 max-h-32 overflow-y-auto border-t border-border pt-2">
+                      @for (qd of quickMenuSelectedDishes(); track qd.dishId) {
+                        <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-dark p-1.5 rounded border border-border">
+                          <span class="font-medium text-link dark:text-white truncate flex-1">{{ qd.dishName }}</span>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <label class="flex items-center gap-1 text-[10px] text-bodytext cursor-pointer">
+                              <input
+                                type="checkbox"
+                                [ngModel]="qd.isUnlimited"
+                                (ngModelChange)="updateQuickMenuDish(qd.dishId, { isUnlimited: $event })"
+                              />
+                              Ilimit.
+                            </label>
+                            @if (!qd.isUnlimited) {
+                              <input
+                                type="number"
+                                min="0"
+                                [ngModel]="qd.suggestedQuota"
+                                (ngModelChange)="updateQuickMenuDish(qd.dishId, { suggestedQuota: +$event || 0 })"
+                                title="Cupo"
+                                class="w-12 px-1.5 py-0.5 text-[11px] text-center rounded border border-border bg-white dark:bg-dark"
+                              />
+                            }
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              [ngModel]="qd.overridePrice"
+                              (ngModelChange)="updateQuickMenuDish(qd.dishId, { overridePrice: $event === '' || $event === null ? null : +$event })"
+                              placeholder="Bs."
+                              title="Precio opcional en este menú"
+                              class="w-14 px-1.5 py-0.5 text-[11px] text-center rounded border border-border bg-white dark:bg-dark"
+                            />
+                            <button
+                              type="button"
+                              (click)="removeDishFromQuickMenu(qd.dishId)"
+                              class="text-error font-bold px-1 cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  <div class="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      (click)="toggleQuickCreateMenu()"
+                      class="px-2.5 py-1 rounded text-[11px] font-semibold text-bodytext hover:text-link cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      (click)="saveQuickMenu()"
+                      [disabled]="isSavingQuickMenu()"
+                      data-testid="quick-menu-save-btn"
+                      class="px-3 py-1 rounded bg-primary text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                    >
+                      {{ isSavingQuickMenu() ? 'Guardando...' : 'Guardar y Usar' }}
+                    </button>
+                  </div>
+                </div>
+              }
             </div>
           }
 
@@ -2423,6 +2746,315 @@
               <span>Confirmar Apertura</span>
             }
           </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: DESCUENTO POR ÍTEM (TASK-714 / PB-073)                             -->
+  <!-- ========================================================================= -->
+  @if (showItemDiscountModal()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      data-testid="item-discount-modal"
+    >
+      <div
+        class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-lg shadow-xl w-full max-w-sm overflow-hidden"
+      >
+        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <h3 class="font-bold text-sm text-link dark:text-white flex items-center gap-1.5">
+            <span>🏷️</span>
+            <span>Descuento por Ítem</span>
+          </h3>
+          <button
+            type="button"
+            (click)="closeItemDiscountModal()"
+            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer text-lg font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-4 text-xs">
+          <div>
+            <span class="block text-bodytext dark:text-darklink font-medium mb-1.5">Tipo de Descuento</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="itemDiscountType.set('PERCENTAGE')"
+                [class.bg-primary]="itemDiscountType() === 'PERCENTAGE'"
+                [class.text-white]="itemDiscountType() === 'PERCENTAGE'"
+                [class.border-primary]="itemDiscountType() === 'PERCENTAGE'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="item-discount-pct-btn"
+              >
+                % Porcentual
+              </button>
+              <button
+                type="button"
+                (click)="itemDiscountType.set('FIXED')"
+                [class.bg-primary]="itemDiscountType() === 'FIXED'"
+                [class.text-white]="itemDiscountType() === 'FIXED'"
+                [class.border-primary]="itemDiscountType() === 'FIXED'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="item-discount-fixed-btn"
+              >
+                Bs Monto Fijo
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="item-discount-val-input" class="block text-bodytext dark:text-darklink font-medium mb-1.5">
+              {{ itemDiscountType() === 'PERCENTAGE' ? 'Porcentaje de descuento (%)' : 'Monto de descuento (Bs)' }}
+            </label>
+            <input
+              id="item-discount-val-input"
+              type="number"
+              min="0"
+              [max]="itemDiscountType() === 'PERCENTAGE' ? 100 : 99999"
+              [ngModel]="itemDiscountValue()"
+              (ngModelChange)="itemDiscountValue.set($event)"
+              class="w-full px-3 py-2 text-base font-bold rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="0"
+              data-testid="item-discount-value-input"
+            />
+          </div>
+        </div>
+
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
+          <button
+            type="button"
+            (click)="removeItemDiscount()"
+            class="text-error hover:underline text-xs font-semibold cursor-pointer"
+            data-testid="remove-item-discount-btn"
+          >
+            Quitar Descuento
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="closeItemDiscountModal()"
+              class="btn btn-light-primary text-xs py-1.5 px-3 rounded font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="confirmItemDiscount()"
+              class="btn bg-primary text-white text-xs py-1.5 px-3 rounded font-bold shadow-xs cursor-pointer hover:bg-primaryemphasis"
+              data-testid="confirm-item-discount-btn"
+            >
+              Aplicar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: PRECIO LIBRE / OVERRIDE (TASK-715 / PB-074)                        -->
+  <!-- ========================================================================= -->
+  @if (showItemPriceOverrideModal()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      data-testid="item-price-override-modal"
+    >
+      <div
+        class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-lg shadow-xl w-full max-w-sm overflow-hidden"
+      >
+        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <h3 class="font-bold text-sm text-link dark:text-white flex items-center gap-1.5">
+            <span>✏️</span>
+            <span>Precio Libre / Sobreescritura</span>
+          </h3>
+          <button
+            type="button"
+            (click)="closeItemPriceOverrideModal()"
+            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer text-lg font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3 text-xs">
+          @if (selectedItemIndexForOverride() !== null && posService.cartItems()[selectedItemIndexForOverride()!]; as item) {
+            <div>
+              <p class="font-semibold text-link dark:text-white">{{ item.name }}</p>
+              <p class="text-bodytext dark:text-darklink text-[11px]">
+                Precio de catálogo: Bs. {{ item.originalUnitPrice || item.unitPrice | number:'1.2-2' }}
+              </p>
+            </div>
+
+            <!-- Costo base de almacén (TASK-715) -->
+            @if (getItemBaseCost(item.dishId) !== null) {
+              <div class="p-2.5 rounded bg-lightprimary/40 dark:bg-darkborder border border-primary/20 text-xs">
+                <span class="font-semibold text-primary">📦 Costo Base de Almacén:</span>
+                <span class="font-bold ml-1">Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }}</span>
+              </div>
+            }
+
+            <div>
+              <label for="override-price-val-input" class="block text-bodytext dark:text-darklink font-medium mb-1">
+                Nuevo Precio Unitario (Bs)
+              </label>
+              <input
+                id="override-price-val-input"
+                type="number"
+                min="0"
+                step="0.50"
+                [ngModel]="overridePriceInput()"
+                (ngModelChange)="overridePriceInput.set($event)"
+                class="w-full px-3 py-2 text-lg font-bold rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                placeholder="0.00"
+                data-testid="override-price-input"
+              />
+            </div>
+
+            <!-- Advertencia si está por debajo del costo base -->
+            @if (isOverrideBelowCost(item.dishId, overridePriceInput())) {
+              <div class="p-2.5 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300 text-xs flex items-start gap-1.5" data-testid="override-below-cost-alert">
+                <span class="text-sm">⚠️</span>
+                <div>
+                  <p class="font-bold">¡Precio por debajo del costo base!</p>
+                  <p class="text-[11px]">El costo es Bs. {{ getItemBaseCost(item.dishId) | number:'1.2-2' }}. Esta venta generará margen negativo.</p>
+                </div>
+              </div>
+            }
+          }
+        </div>
+
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
+          <button
+            type="button"
+            (click)="resetItemPriceOverride()"
+            class="text-bodytext hover:underline text-xs font-semibold cursor-pointer"
+            data-testid="reset-price-override-btn"
+          >
+            Restaurar Original
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="closeItemPriceOverrideModal()"
+              class="btn btn-light-primary text-xs py-1.5 px-3 rounded font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="confirmItemPriceOverride()"
+              class="btn bg-primary text-white text-xs py-1.5 px-3 rounded font-bold shadow-xs cursor-pointer hover:bg-primaryemphasis"
+              data-testid="confirm-price-override-btn"
+            >
+              Guardar Precio
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: DESCUENTO A LA ORDEN (TASK-714 / PB-073)                           -->
+  <!-- ========================================================================= -->
+  @if (showOrderDiscountModal()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      data-testid="order-discount-modal"
+    >
+      <div
+        class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-lg shadow-xl w-full max-w-sm overflow-hidden"
+      >
+        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <h3 class="font-bold text-sm text-link dark:text-white flex items-center gap-1.5">
+            <span>🏷️</span>
+            <span>Descuento General de Orden</span>
+          </h3>
+          <button
+            type="button"
+            (click)="closeOrderDiscountModal()"
+            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer text-lg font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-4 text-xs">
+          <div>
+            <span class="block text-bodytext dark:text-darklink font-medium mb-1.5">Tipo de Descuento</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="orderDiscountTypeInput.set('PERCENTAGE')"
+                [class.bg-primary]="orderDiscountTypeInput() === 'PERCENTAGE'"
+                [class.text-white]="orderDiscountTypeInput() === 'PERCENTAGE'"
+                [class.border-primary]="orderDiscountTypeInput() === 'PERCENTAGE'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="order-discount-pct-btn"
+              >
+                % Porcentual
+              </button>
+              <button
+                type="button"
+                (click)="orderDiscountTypeInput.set('FIXED')"
+                [class.bg-primary]="orderDiscountTypeInput() === 'FIXED'"
+                [class.text-white]="orderDiscountTypeInput() === 'FIXED'"
+                [class.border-primary]="orderDiscountTypeInput() === 'FIXED'"
+                class="py-2 px-3 rounded border border-border dark:border-darkborder text-center font-bold cursor-pointer transition-all"
+                data-testid="order-discount-fixed-btn"
+              >
+                Bs Monto Fijo
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="order-discount-val-input" class="block text-bodytext dark:text-darklink font-medium mb-1.5">
+              {{ orderDiscountTypeInput() === 'PERCENTAGE' ? 'Porcentaje de descuento (%)' : 'Monto de descuento (Bs)' }}
+            </label>
+            <input
+              id="order-discount-val-input"
+              type="number"
+              min="0"
+              [max]="orderDiscountTypeInput() === 'PERCENTAGE' ? 100 : 99999"
+              [ngModel]="orderDiscountValueInput()"
+              (ngModelChange)="orderDiscountValueInput.set($event)"
+              class="w-full px-3 py-2 text-base font-bold rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="0"
+              data-testid="order-discount-value-input"
+            />
+          </div>
+        </div>
+
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
+          <button
+            type="button"
+            (click)="removeOrderDiscount()"
+            class="text-error hover:underline text-xs font-semibold cursor-pointer"
+            data-testid="remove-order-discount-btn"
+          >
+            Quitar Descuento
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="closeOrderDiscountModal()"
+              class="btn btn-light-primary text-xs py-1.5 px-3 rounded font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="confirmOrderDiscount()"
+              class="btn bg-primary text-white text-xs py-1.5 px-3 rounded font-bold shadow-xs cursor-pointer hover:bg-primaryemphasis"
+              data-testid="confirm-order-discount-btn"
+            >
+              Aplicar a la Orden
+            </button>
+          </div>
         </div>
       </div>
     </div>

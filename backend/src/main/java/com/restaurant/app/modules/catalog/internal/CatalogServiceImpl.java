@@ -4,8 +4,12 @@ import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
+import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
+import com.restaurant.app.core.inventory.api.InventoryItemRef;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.storage.api.MediaStorageService;
 import com.restaurant.app.modules.catalog.api.BranchOverrideRequest;
@@ -13,12 +17,13 @@ import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.CategoryDto;
 import com.restaurant.app.modules.catalog.api.CloneDishRequest;
 import com.restaurant.app.modules.catalog.api.ComboDto;
-import com.restaurant.app.modules.catalog.api.ComboItemDto;
-import com.restaurant.app.modules.catalog.api.ComboItemOptionDto;
+import com.restaurant.app.modules.catalog.api.CourseType;
 import com.restaurant.app.modules.catalog.api.CreateCategoryRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboItemOptionRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboItemRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboRequest;
+import com.restaurant.app.modules.catalog.api.CreateDailyMenuItemRequest;
+import com.restaurant.app.modules.catalog.api.CreateDailyMenuRequest;
 import com.restaurant.app.modules.catalog.api.CreateDishRequest;
 import com.restaurant.app.modules.catalog.api.CreateIngredientRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
@@ -28,9 +33,11 @@ import com.restaurant.app.modules.catalog.api.DishPriceDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
 import com.restaurant.app.modules.catalog.api.IngredientDto;
-import com.restaurant.app.modules.catalog.api.ModifierDto;
+import com.restaurant.app.modules.catalog.api.InventoryStrategy;
+import com.restaurant.app.modules.catalog.api.LinkIngredientInventoryRequest;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
+import com.restaurant.app.modules.catalog.api.PriceMode;
 import com.restaurant.app.modules.catalog.api.RecipeIngredientDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
@@ -40,10 +47,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.Collection;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -56,6 +67,10 @@ import java.util.stream.Collectors;
 @Transactional
 class CatalogServiceImpl implements CatalogPublicApi {
 
+    private static final Set<String> VALID_COMBO_SELECTION_SOURCES = Set.of(
+        "FIXED", "SPECIFIC_OPTIONS", "CATEGORY", "MENU_COURSE"
+    );
+
     private final CategoryRepository categoryRepository;
     private final IngredientRepository ingredientRepository;
     private final DishRepository dishRepository;
@@ -67,6 +82,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
     private final MediaStorageService mediaStorageService;
     private final TenantEntitlementService tenantEntitlementService;
     private final ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider;
+    private final ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider;
+    private final ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider;
 
     CatalogServiceImpl(
         CategoryRepository categoryRepository,
@@ -82,7 +99,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     ) {
         this(categoryRepository, ingredientRepository, dishRepository, dishRecipeRepository,
             branchDishRepository, comboRepository, modifierGroupRepository, modifierRepository,
-            mediaStorageService, tenantEntitlementService, null);
+            mediaStorageService, tenantEntitlementService, null, null, null);
     }
 
     @Autowired
@@ -97,7 +114,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
         ModifierRepository modifierRepository,
         MediaStorageService mediaStorageService,
         TenantEntitlementService tenantEntitlementService,
-        ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider
+        ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider,
+        ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider,
+        ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider
     ) {
         this.categoryRepository = categoryRepository;
         this.ingredientRepository = ingredientRepository;
@@ -110,6 +129,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
         this.mediaStorageService = mediaStorageService;
         this.tenantEntitlementService = tenantEntitlementService;
         this.configurationPublicApiProvider = configurationPublicApiProvider;
+        this.dailyMenuServiceProvider = dailyMenuServiceProvider;
+        this.inventoryBridgePortProvider = inventoryBridgePortProvider;
     }
 
     private boolean isBranchIsolatedScope(UUID tenantId) {
@@ -228,6 +249,10 @@ class CatalogServiceImpl implements CatalogPublicApi {
         Category category = categoryRepository.findByIdAndTenantId(categoryId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Categoría", categoryId));
 
+        if (categoryRepository.countByTenantId(tenantId) <= 1) {
+            throw new BusinessRuleException("No se puede eliminar la última categoría del catálogo.");
+        }
+
         if (dishRepository.existsByTenantIdAndCategoryId(tenantId, categoryId)) {
             throw new ResourceConflictException("No se puede eliminar la categoría porque tiene platos asociados.");
         }
@@ -237,21 +262,36 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     @Transactional(readOnly = true)
     public NextDishCodeResponse suggestNextDishCode(UUID categoryId) {
+        return suggestNextCodeByCategory(categoryId);
+    }
+
+    @Transactional(readOnly = true)
+    public NextDishCodeResponse suggestNextComboCode(UUID categoryId) {
+        return suggestNextCodeByCategory(categoryId);
+    }
+
+    private NextDishCodeResponse suggestNextCodeByCategory(UUID categoryId) {
         UUID tenantId = currentTenantId();
         Category category = categoryRepository.findByIdAndTenantId(categoryId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Categoría no encontrada"));
         String prefix = category.getCodePrefix().toUpperCase();
-        List<String> codes = dishRepository.findCodesByTenantAndPrefixPattern(tenantId, prefix + "-%");
+        String pattern = prefix + "-%";
+
+        List<String> codes = new ArrayList<>();
+        codes.addAll(dishRepository.findCodesByTenantAndPrefixPattern(tenantId, pattern));
+        codes.addAll(comboRepository.findCodesByTenantAndPrefixPattern(tenantId, pattern));
 
         int maxSeq = 0;
         for (String code : codes) {
-            String suffix = code.substring(prefix.length() + 1);
-            try {
-                int seq = Integer.parseInt(suffix);
-                if (seq > maxSeq) {
-                    maxSeq = seq;
-                }
-            } catch (NumberFormatException ignored) {}
+            if (code != null && code.length() > prefix.length() + 1) {
+                String suffix = code.substring(prefix.length() + 1);
+                try {
+                    int seq = Integer.parseInt(suffix);
+                    if (seq > maxSeq) {
+                        maxSeq = seq;
+                    }
+                } catch (NumberFormatException ignored) {}
+            }
         }
         int next = maxSeq + 1;
         return new NextDishCodeResponse(prefix + "-" + next, prefix, next);
@@ -272,6 +312,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     public IngredientDto createIngredient(CreateIngredientRequest request) {
         UUID tenantId = currentTenantId();
+        UUID branchId = TenantContextHolder.getBranchId();
         long currentCount = ingredientRepository.countByTenantId(tenantId);
         tenantEntitlementService.assertQuotaAvailable(tenantId, QuotaResource.INVENTORY_ITEMS, currentCount + 1);
 
@@ -286,7 +327,85 @@ class CatalogServiceImpl implements CatalogPublicApi {
             request.minStockAlert()
         );
         Ingredient saved = ingredientRepository.save(ingredient);
+
+        boolean shouldSync = request.syncToInventory() != null
+            ? request.syncToInventory()
+            : isInventoryAutoSyncEnabled(tenantId, branchId);
+
+        if (shouldSync) {
+            InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+                ? inventoryBridgePortProvider.getIfAvailable()
+                : null;
+            if (bridgePort != null) {
+                Optional<InventoryItemRef> refOpt = bridgePort.createOrLinkCatalogItem(
+                    new CreateInventoryBridgeItemCommand(
+                        tenantId,
+                        branchId,
+                        saved.getId(),
+                        request.inventoryCode(),
+                        saved.getName(),
+                        saved.getUnitOfMeasure(),
+                        saved.getMinStockAlert()
+                    )
+                );
+                if (refOpt.isPresent()) {
+                    saved.setInventoryItemId(refOpt.get().id());
+                    saved = ingredientRepository.save(saved);
+                }
+            }
+        }
+
         return toIngredientDto(saved);
+    }
+
+    public IngredientDto linkIngredientToInventory(UUID ingredientId, LinkIngredientInventoryRequest request) {
+        UUID tenantId = currentTenantId();
+        UUID branchId = TenantContextHolder.getBranchId();
+        Ingredient ingredient = ingredientRepository.findByIdAndTenantId(ingredientId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Insumo", ingredientId));
+
+        if (ingredient.getInventoryItemId() != null) {
+            return toIngredientDto(ingredient);
+        }
+
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        if (bridgePort == null) {
+            throw new BusinessRuleException("El módulo de inventario no está disponible para vincular el insumo");
+        }
+
+        String suggestedCode = request != null ? request.inventoryCode() : null;
+        Optional<InventoryItemRef> refOpt = bridgePort.createOrLinkCatalogItem(
+            new CreateInventoryBridgeItemCommand(
+                tenantId,
+                branchId,
+                ingredient.getId(),
+                suggestedCode,
+                ingredient.getName(),
+                ingredient.getUnitOfMeasure(),
+                ingredient.getMinStockAlert()
+            )
+        );
+        if (refOpt.isPresent()) {
+            ingredient.setInventoryItemId(refOpt.get().id());
+            ingredient = ingredientRepository.save(ingredient);
+        }
+        return toIngredientDto(ingredient);
+    }
+
+    private boolean isInventoryAutoSyncEnabled(UUID tenantId, UUID branchId) {
+        ConfigurationPublicApi configApi = configurationPublicApiProvider != null
+            ? configurationPublicApiProvider.getIfAvailable()
+            : null;
+        if (configApi == null) {
+            return true;
+        }
+        try {
+            return configApi.getBoolean(SystemParameter.INVENTORY_AUTO_SYNC_FROM_CATALOG, branchId, tenantId);
+        } catch (Exception ignored) {
+            return true;
+        }
     }
 
     public IngredientDto updateIngredient(UUID ingredientId, CreateIngredientRequest request) {
@@ -381,6 +500,11 @@ class CatalogServiceImpl implements CatalogPublicApi {
             setDishRecipeInternal(saved.getId(), tenantId, request.recipeItems());
         }
 
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null && saved.isActive()) {
+            dailyMenuService.onDishCreatedOrActivated(saved);
+        }
+
         return toDishDto(saved, category.getName());
     }
 
@@ -434,9 +558,46 @@ class CatalogServiceImpl implements CatalogPublicApi {
         if (request.imageUrl() != null) {
             dish.setImageUrl(request.imageUrl().isBlank() ? null : request.imageUrl().trim());
         }
+        if (request.inventoryStrategy() != null) {
+            dish.setInventoryStrategy(request.inventoryStrategy());
+        }
+        if (request.allowNegativeStockOverride() != null) {
+            dish.setAllowNegativeStockOverride(request.allowNegativeStockOverride());
+        }
 
         Dish updated = dishRepository.save(dish);
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null) {
+            dailyMenuService.onDishUpdated(updated);
+        }
         return toDishDto(updated, category.getName());
+    }
+
+    public DishDto updateDishInventoryStrategy(UUID dishId, String rawStrategy) {
+        UUID tenantId = currentTenantId();
+        if (rawStrategy == null || rawStrategy.isBlank()) {
+            throw new ValidationException("La estrategia de inventario es obligatoria");
+        }
+
+        InventoryStrategy strategy;
+        try {
+            strategy = InventoryStrategy.valueOf(rawStrategy.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ValidationException(
+                "Estrategia de inventario inválida: '" + rawStrategy +
+                "'. Valores permitidos: RECIPE_BOM_STRICT, DISH_AS_INVENTORY_UNIT, COMMERCIAL_NO_INVENTORY"
+            );
+        }
+
+        Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Plato", dishId));
+
+        dish.setInventoryStrategy(strategy);
+        Dish saved = dishRepository.save(dish);
+
+        Category category = categoryRepository.findByIdAndTenantId(saved.getCategoryId(), tenantId).orElse(null);
+        String categoryName = category != null ? category.getName() : "";
+        return toDishDto(saved, categoryName);
     }
 
     @Transactional
@@ -526,6 +687,11 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
         branchDishRepository.save(branchDish);
 
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null) {
+            dailyMenuService.onBranchOverrideUpdated(tenantId, request.branchId(), dish);
+        }
+
         Category category = categoryRepository.findByIdAndTenantId(dish.getCategoryId(), tenantId).orElse(null);
         String categoryName = category != null ? category.getName() : "";
 
@@ -544,7 +710,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
             hasOverride,
             branchDish.isAvailable(),
             List.of(),
-            dish.getImageUrl()
+            dish.getImageUrl(),
+            dish.getBranchId(),
+            dish.getInventoryStrategy()
         );
     }
 
@@ -596,6 +764,11 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
         Category category = categoryRepository.findByIdAndTenantId(savedCloned.getCategoryId(), tenantId).orElse(null);
         String categoryName = category != null ? category.getName() : "";
+
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null && savedCloned.isActive()) {
+            dailyMenuService.onDishCreatedOrActivated(savedCloned);
+        }
 
         return toDishDto(savedCloned, categoryName);
     }
@@ -658,6 +831,41 @@ class CatalogServiceImpl implements CatalogPublicApi {
     @Override
     @Transactional(readOnly = true)
     public List<DishPriceDto> getActiveMenuForBranch(UUID tenantId, UUID branchId) {
+        Objects.requireNonNull(tenantId, "tenantId cannot be null");
+        Objects.requireNonNull(branchId, "branchId cannot be null");
+
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null) {
+            Optional<ShiftMenuAssignment> activeMenuAssignment =
+                dailyMenuService.findActiveSpecificDailyMenuAssignment(tenantId, branchId);
+            if (activeMenuAssignment.isPresent()) {
+                Map<UUID, String> categoryMap = getCategoryMap(tenantId);
+                return activeMenuAssignment.get().getItems().stream()
+                    .map(smi -> {
+                        Dish dish = smi.getDish();
+                        BigDecimal effectivePrice = smi.getEffectivePrice();
+                        boolean hasOverride = effectivePrice.compareTo(dish.getSalePrice()) != 0;
+                        boolean isAvailable = dish.isActive() && !smi.isSoldOut();
+                        return new DishPriceDto(
+                            dish.getId(),
+                            dish.getCode(),
+                            dish.getName(),
+                            dish.getDescription(),
+                            dish.getCategoryId(),
+                            categoryMap.getOrDefault(dish.getCategoryId(), ""),
+                            dish.getSalePrice(),
+                            effectivePrice,
+                            hasOverride,
+                            isAvailable,
+                            CatalogMapper.toModifierGroupDtos(dish.getModifierGroups()),
+                            dish.getImageUrl(),
+                            dish.getBranchId(),
+                            dish.getInventoryStrategy()
+                        );
+                    })
+                    .toList();
+            }
+        }
         return getCatalogDishesForBranch(tenantId, branchId, false);
     }
 
@@ -698,9 +906,10 @@ class CatalogServiceImpl implements CatalogPublicApi {
                     effectivePrice,
                     hasOverride,
                     isAvailable,
-                    toModifierGroupDtos(dish.getModifierGroups()),
+                    CatalogMapper.toModifierGroupDtos(dish.getModifierGroups()),
                     dish.getImageUrl(),
-                    dish.getBranchId()
+                    dish.getBranchId(),
+                    dish.getInventoryStrategy()
                 );
             })
             .toList();
@@ -740,6 +949,16 @@ class CatalogServiceImpl implements CatalogPublicApi {
     @Transactional(readOnly = true)
     public Optional<IngredientDto> findIngredientById(UUID ingredientId) {
         return ingredientRepository.findById(ingredientId)
+            .map(this::toIngredientDto);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<IngredientDto> findIngredientByInventoryItemId(UUID tenantId, UUID inventoryItemId) {
+        if (tenantId == null || inventoryItemId == null) {
+            return Optional.empty();
+        }
+        return ingredientRepository.findByTenantIdAndInventoryItemId(tenantId, inventoryItemId)
             .map(this::toIngredientDto);
     }
 
@@ -814,6 +1033,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             ingredient.getName(),
             ingredient.getUnitOfMeasure(),
             ingredient.getMinStockAlert(),
+            ingredient.getInventoryItemId(),
+            ingredient.getInventoryItemId() != null,
             ingredient.getCreatedAt()
         );
     }
@@ -847,11 +1068,17 @@ class CatalogServiceImpl implements CatalogPublicApi {
     @Transactional(readOnly = true)
     public List<ComboDto> getActiveCombosForBranch(UUID tenantId, UUID branchId) {
         List<Combo> combos = comboRepository.findActiveCombosForBranch(tenantId, branchId);
-        Map<UUID, String> dishNames = dishRepository.findByTenantId(tenantId).stream()
-            .collect(Collectors.toMap(Dish::getId, Dish::getName, (a, b) -> a));
+        if (combos.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> comboIds = combos.stream().map(Combo::getId).toList();
+        comboRepository.findWithModifierGroupsByIdIn(comboIds);
+
+        Map<UUID, String> dishNames = getDishNameMap(tenantId);
+        Map<UUID, String> categoryNames = getCategoryMap(tenantId);
 
         return combos.stream()
-            .map(c -> toComboDto(c, dishNames))
+            .map(c -> CatalogMapper.toComboDto(c, dishNames, categoryNames))
             .toList();
     }
 
@@ -860,9 +1087,10 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public Optional<ComboDto> findComboById(UUID comboId) {
         return comboRepository.findById(comboId)
             .map(c -> {
-                Map<UUID, String> dishNames = dishRepository.findByTenantId(c.getTenantId()).stream()
-                    .collect(Collectors.toMap(Dish::getId, Dish::getName, (a, b) -> a));
-                return toComboDto(c, dishNames);
+                comboRepository.findWithModifierGroupsByIdIn(List.of(c.getId()));
+                Map<UUID, String> dishNames = getDishNameMap(c.getTenantId());
+                Map<UUID, String> categoryNames = getCategoryMap(c.getTenantId());
+                return CatalogMapper.toComboDto(c, dishNames, categoryNames);
             });
     }
 
@@ -877,6 +1105,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
             throw new ResourceConflictException("Ya existe un combo con el código: " + request.code());
         }
 
+        categoryRepository.findByIdAndTenantId(request.categoryId(), tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Categoría", request.categoryId()));
+
         Combo combo = new Combo(
             tenantId,
             request.branchId(),
@@ -888,13 +1119,17 @@ class CatalogServiceImpl implements CatalogPublicApi {
         );
 
         if (request.items() != null) {
-            populateComboItems(combo, request.items());
+            populateComboItems(combo, tenantId, request.items());
+        }
+        populateComboModifierGroups(combo, tenantId, request.modifierGroupIds());
+
+        Combo saved = comboRepository.saveAndFlush(combo);
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null && saved.isActive()) {
+            dailyMenuService.onComboCreatedOrActivated(saved);
         }
 
-        Combo saved = comboRepository.save(combo);
-        Map<UUID, String> dishNames = dishRepository.findByTenantId(tenantId).stream()
-            .collect(Collectors.toMap(Dish::getId, Dish::getName, (a, b) -> a));
-        return toComboDto(saved, dishNames);
+        return CatalogMapper.toComboDto(saved, getDishNameMap(tenantId), getCategoryMap(tenantId));
     }
 
     public ComboDto updateCombo(UUID comboId, CreateComboRequest request) {
@@ -910,6 +1145,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
                 });
         }
 
+        categoryRepository.findByIdAndTenantId(request.categoryId(), tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Categoría", request.categoryId()));
+
         combo.setBranchId(request.branchId());
         combo.setCategoryId(request.categoryId());
         combo.setCode(request.code());
@@ -917,16 +1155,21 @@ class CatalogServiceImpl implements CatalogPublicApi {
         combo.setDescription(request.description());
         combo.setBasePrice(request.basePrice());
         combo.getItems().clear();
+        combo.getModifierGroups().clear();
         comboRepository.flush();
 
         if (request.items() != null) {
-            populateComboItems(combo, request.items());
+            populateComboItems(combo, tenantId, request.items());
         }
+        populateComboModifierGroups(combo, tenantId, request.modifierGroupIds());
 
         Combo saved = comboRepository.saveAndFlush(combo);
-        Map<UUID, String> dishNames = dishRepository.findByTenantId(tenantId).stream()
-            .collect(Collectors.toMap(Dish::getId, Dish::getName, (a, b) -> a));
-        return toComboDto(saved, dishNames);
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null && saved.isActive()) {
+            dailyMenuService.onComboCreatedOrActivated(saved);
+        }
+
+        return CatalogMapper.toComboDto(saved, getDishNameMap(tenantId), getCategoryMap(tenantId));
     }
 
     public void deleteCombo(UUID comboId) {
@@ -934,31 +1177,65 @@ class CatalogServiceImpl implements CatalogPublicApi {
         Combo combo = comboRepository.findByIdAndTenantId(comboId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Combo no encontrado con ID: " + comboId));
         combo.setActive(false);
-        comboRepository.save(combo);
+        Combo saved = comboRepository.save(combo);
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService != null) {
+            dailyMenuService.onComboDeactivated(saved);
+        }
     }
 
-    private void populateComboItems(Combo combo, List<CreateComboItemRequest> items) {
+    private void populateComboItems(Combo combo, UUID tenantId, List<CreateComboItemRequest> items) {
         for (CreateComboItemRequest itemReq : items) {
             String selectionSource = itemReq.resolvedSelectionSource();
+            if (!VALID_COMBO_SELECTION_SOURCES.contains(selectionSource)) {
+                throw new ValidationException("selectionSource inválido para '" + itemReq.name() + "': " + selectionSource);
+            }
             if ("MENU_COURSE".equals(selectionSource) && itemReq.courseType() == null) {
-                throw new IllegalArgumentException(
+                throw new ValidationException(
                     "El componente '" + itemReq.name() + "' de tipo Menú del Día requiere especificar un tipo de tiempo (courseType)."
                 );
             }
+            if ("CATEGORY".equals(selectionSource)) {
+                if (itemReq.categoryId() == null) {
+                    throw new ValidationException(
+                        "El componente '" + itemReq.name() + "' de tipo Categoría requiere especificar categoryId."
+                    );
+                }
+                categoryRepository.findByIdAndTenantId(itemReq.categoryId(), tenantId)
+                    .orElseThrow(() -> new EntityNotFoundException("Categoría", itemReq.categoryId()));
+            }
+
+            int minSelections = itemReq.resolvedMinSelections();
+            int maxSelections = itemReq.resolvedMaxSelections();
+            if (minSelections < 0) {
+                throw new ValidationException("minSelections no puede ser negativo para '" + itemReq.name() + "'.");
+            }
+            if (maxSelections < minSelections) {
+                throw new ValidationException(
+                    "maxSelections (" + maxSelections + ") no puede ser menor que minSelections (" +
+                    minSelections + ") para '" + itemReq.name() + "'."
+                );
+            }
+
             String selectionMode = itemReq.selectionMode();
             if (selectionMode == null || selectionMode.isBlank()) {
                 selectionMode = "FIXED".equals(selectionSource) ? "FIXED" : "CHOICE";
             }
+
             ComboItem item = new ComboItem(
                 itemReq.name(),
                 selectionMode,
-                itemReq.isRequired(),
+                itemReq.resolvedIsRequired(),
                 itemReq.defaultDishId(),
                 itemReq.quantity(),
                 itemReq.sortOrder()
             );
             item.setSelectionSource(selectionSource);
             item.setCourseType(itemReq.courseType());
+            item.setCategoryId(itemReq.categoryId());
+            item.setMinSelections(minSelections);
+            item.setMaxSelections(maxSelections);
+
             if (itemReq.options() != null) {
                 for (CreateComboItemOptionRequest optReq : itemReq.options()) {
                     item.addOption(new ComboItemOption(
@@ -972,49 +1249,29 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
     }
 
-    private ComboDto toComboDto(Combo combo, Map<UUID, String> dishNames) {
-        List<ComboItemDto> itemDtos = combo.getItems().stream().map(item -> {
-            List<ComboItemOptionDto> optDtos = item.getOptions().stream().map(opt ->
-                new ComboItemOptionDto(
-                    opt.getId(),
-                    opt.getDishId(),
-                    dishNames.getOrDefault(opt.getDishId(), "Plato"),
-                    opt.getPriceAdjustment(),
-                    opt.isDefault()
-                )
-            ).toList();
+    private void populateComboModifierGroups(Combo combo, UUID tenantId, List<UUID> modifierGroupIds) {
+        if (modifierGroupIds == null || modifierGroupIds.isEmpty()) {
+            return;
+        }
+        int sortOrder = 0;
+        Set<UUID> seen = new HashSet<>();
+        for (UUID groupId : modifierGroupIds) {
+            if (groupId == null || !seen.add(groupId)) {
+                continue;
+            }
+            ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(groupId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Grupo de modificadores", groupId));
+            combo.addModifierGroup(group, sortOrder++);
+        }
+    }
 
-            String defaultDishName = item.getDefaultDishId() != null
-                ? dishNames.getOrDefault(item.getDefaultDishId(), null)
-                : null;
+    private Map<UUID, String> getDishNameMap(UUID tenantId) {
+        return dishRepository.findByTenantId(tenantId).stream()
+            .collect(Collectors.toMap(Dish::getId, Dish::getName, (a, b) -> a));
+    }
 
-            return new ComboItemDto(
-                item.getId(),
-                item.getName(),
-                item.getSelectionMode(),
-                item.isRequired(),
-                item.getDefaultDishId(),
-                defaultDishName,
-                item.getQuantity(),
-                item.getSortOrder(),
-                optDtos,
-                item.getSelectionSource(),
-                item.getCourseType()
-            );
-        }).toList();
-
-        return new ComboDto(
-            combo.getId(),
-            combo.getTenantId(),
-            combo.getBranchId(),
-            combo.getCategoryId(),
-            combo.getCode(),
-            combo.getName(),
-            combo.getDescription(),
-            combo.getBasePrice(),
-            combo.isActive(),
-            itemDtos
-        );
+    private DailyMenuServiceImpl getDailyMenuService() {
+        return dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
     }
 
     // -------------------------------------------------------------------------
@@ -1026,7 +1283,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public List<ModifierGroupDto> getModifierGroups(UUID tenantId) {
         return modifierGroupRepository.findAllWithModifiersByTenantId(tenantId)
             .stream()
-            .map(this::toModifierGroupDto)
+            .map(CatalogMapper::toModifierGroupDto)
             .toList();
     }
 
@@ -1056,7 +1313,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
 
         ModifierGroup saved = modifierGroupRepository.save(group);
-        return toModifierGroupDto(saved);
+        return CatalogMapper.toModifierGroupDto(saved);
     }
 
     public ModifierGroupDto updateModifierGroup(UUID tenantId, UUID groupId, CreateModifierGroupRequest request) {
@@ -1086,7 +1343,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
 
         ModifierGroup saved = modifierGroupRepository.saveAndFlush(group);
-        return toModifierGroupDto(saved);
+        return CatalogMapper.toModifierGroupDto(saved);
     }
 
     public void deleteModifierGroup(UUID tenantId, UUID groupId) {
@@ -1094,6 +1351,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             .orElseThrow(() -> new EntityNotFoundException("Grupo de modificadores no encontrado con ID: " + groupId));
         dishRepository.findByTenantId(tenantId)
             .forEach(d -> d.getModifierGroups().removeIf(mg -> mg.getId().equals(groupId)));
+        comboRepository.findByTenantId(tenantId)
+            .forEach(c -> c.getModifierGroups().removeIf(cmg -> cmg.getModifierGroup().getId().equals(groupId)));
         modifierGroupRepository.delete(group);
         modifierGroupRepository.flush();
     }
@@ -1117,7 +1376,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     @Transactional(readOnly = true)
     public List<ModifierGroupDto> getModifierGroupsForDish(UUID dishId) {
         return dishRepository.findById(dishId)
-            .map(dish -> toModifierGroupDtos(dish.getModifierGroups()))
+            .map(dish -> CatalogMapper.toModifierGroupDtos(dish.getModifierGroups()))
             .orElse(List.of());
     }
 
@@ -1127,12 +1386,30 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     @org.springframework.context.event.EventListener
     public void onTenantOnboarded(com.restaurant.app.modules.company.api.TenantOnboardedEvent event) {
+        ensureDefaultGeneralCategory(event.tenantId());
         seedDemoCatalog(event.tenantId(), event.branchId(), event.businessTemplate());
+    }
+
+    public void ensureDefaultGeneralCategory(UUID tenantId) {
+        if (tenantId == null || categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "General")) {
+            return;
+        }
+        String prefix = "GEN";
+        int attempt = 0;
+        while (categoryRepository.existsByTenantIdAndCodePrefixIgnoreCase(tenantId, prefix) && attempt < 10) {
+            prefix = "GN" + attempt;
+            attempt++;
+        }
+        if (categoryRepository.existsByTenantIdAndCodePrefixIgnoreCase(tenantId, prefix)) {
+            prefix = "G" + UUID.randomUUID().toString().substring(0, 4).toUpperCase(Locale.ROOT);
+        }
+        categoryRepository.save(new Category(tenantId, "General", "🍽️", 0, prefix));
     }
 
     @Override
     @Transactional
     public void seedDemoCatalog(UUID tenantId, UUID branchId, String businessTemplate) {
+        ensureDefaultGeneralCategory(tenantId);
         if (tenantId == null || businessTemplate == null || businessTemplate.isBlank()) {
             return;
         }
@@ -1143,24 +1420,49 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
 
         switch (template) {
-            case "FAST_FOOD" -> seedFastFoodDemo(tenantId);
-            case "TRADITIONAL" -> seedTraditionalDemo(tenantId);
-            case "CAFE", "BAR", "CAFE_BAR" -> seedCafeBarDemo(tenantId);
+            case "FAST_FOOD" -> seedFastFoodDemo(tenantId, branchId);
+            case "TRADITIONAL" -> seedTraditionalDemo(tenantId, branchId);
+            case "CAFE", "BAR", "CAFE_BAR" -> seedCafeBarDemo(tenantId, branchId);
             default -> {
                 // Unknown template or custom -> no demo dishes
             }
         }
     }
 
-    private void seedFastFoodDemo(UUID tenantId) {
+    private Ingredient saveDemoIngredient(UUID tenantId, String name, String unitOfMeasure, BigDecimal minStockAlert) {
+        Ingredient saved = ingredientRepository.save(new Ingredient(tenantId, name, unitOfMeasure, minStockAlert));
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        if (bridgePort != null) {
+            Optional<InventoryItemRef> refOpt = bridgePort.createOrLinkCatalogItem(
+                new CreateInventoryBridgeItemCommand(
+                    tenantId,
+                    null,
+                    saved.getId(),
+                    null,
+                    saved.getName(),
+                    saved.getUnitOfMeasure(),
+                    saved.getMinStockAlert()
+                )
+            );
+            if (refOpt.isPresent()) {
+                saved.setInventoryItemId(refOpt.get().id());
+                saved = ingredientRepository.save(saved);
+            }
+        }
+        return saved;
+    }
+
+    private void seedFastFoodDemo(UUID tenantId, UUID branchId) {
         Category catFastFood = categoryRepository.save(new Category(tenantId, "Comidas Rápidas", "hamburger", 1));
         Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "cup-soda", 2));
 
-        Ingredient ingBread = ingredientRepository.save(new Ingredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("10")));
-        Ingredient ingBeef = ingredientRepository.save(new Ingredient(tenantId, "Carne de Res Molida", "GRAM", new BigDecimal("1000")));
-        Ingredient ingDough = ingredientRepository.save(new Ingredient(tenantId, "Masa de Pizza", "UNIT", new BigDecimal("10")));
-        Ingredient ingCheese = ingredientRepository.save(new Ingredient(tenantId, "Queso Mozzarella", "GRAM", new BigDecimal("500")));
-        Ingredient ingSoda = ingredientRepository.save(new Ingredient(tenantId, "Refresco 500ml", "UNIT", new BigDecimal("12")));
+        Ingredient ingBread = saveDemoIngredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("10"));
+        Ingredient ingBeef = saveDemoIngredient(tenantId, "Carne de Res Molida", "GRAM", new BigDecimal("1000"));
+        Ingredient ingDough = saveDemoIngredient(tenantId, "Masa de Pizza", "UNIT", new BigDecimal("10"));
+        Ingredient ingCheese = saveDemoIngredient(tenantId, "Queso Mozzarella", "GRAM", new BigDecimal("500"));
+        Ingredient ingSoda = saveDemoIngredient(tenantId, "Refresco 500ml", "UNIT", new BigDecimal("12"));
 
         Dish burger = dishRepository.save(new Dish(
             tenantId,
@@ -1202,16 +1504,24 @@ class CatalogServiceImpl implements CatalogPublicApi {
             true
         ));
         dishRecipeRepository.save(new DishRecipe(soda.getId(), ingSoda.getId(), new BigDecimal("1.0000")));
+
+        seedSampleDailyMenu(
+            tenantId,
+            branchId,
+            "Menú Express de Ejemplo",
+            "Menú sugerido de ejemplo para servicio rápido con platos de la plantilla.",
+            List.of(burger, pizza, soda)
+        );
     }
 
-    private void seedTraditionalDemo(UUID tenantId) {
+    private void seedTraditionalDemo(UUID tenantId, UUID branchId) {
         Category catStarters = categoryRepository.save(new Category(tenantId, "Entradas y Sopas", "soup", 1));
         Category catMains = categoryRepository.save(new Category(tenantId, "Platos Fuertes", "utensils", 2));
         Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres", "cake", 3));
 
-        Ingredient ingPeanut = ingredientRepository.save(new Ingredient(tenantId, "Maní Molido", "GRAM", new BigDecimal("500")));
-        Ingredient ingSteak = ingredientRepository.save(new Ingredient(tenantId, "Corte Bife Chorizo", "GRAM", new BigDecimal("1500")));
-        Ingredient ingDessert = ingredientRepository.save(new Ingredient(tenantId, "Porción Postre Casero", "UNIT", new BigDecimal("5")));
+        Ingredient ingPeanut = saveDemoIngredient(tenantId, "Maní Molido", "GRAM", new BigDecimal("500"));
+        Ingredient ingSteak = saveDemoIngredient(tenantId, "Corte Bife Chorizo", "GRAM", new BigDecimal("1500"));
+        Ingredient ingDessert = saveDemoIngredient(tenantId, "Porción Postre Casero", "UNIT", new BigDecimal("5"));
 
         Dish soup = dishRepository.save(new Dish(
             tenantId,
@@ -1251,16 +1561,24 @@ class CatalogServiceImpl implements CatalogPublicApi {
             true
         ));
         dishRecipeRepository.save(new DishRecipe(dessert.getId(), ingDessert.getId(), new BigDecimal("1.0000")));
+
+        seedSampleDailyMenu(
+            tenantId,
+            branchId,
+            "Menú Ejecutivo de Ejemplo",
+            "Menú de almuerzo de ejemplo con entrada, plato fuerte y postre.",
+            List.of(soup, steak, dessert)
+        );
     }
 
-    private void seedCafeBarDemo(UUID tenantId) {
+    private void seedCafeBarDemo(UUID tenantId, UUID branchId) {
         Category catCoffee = categoryRepository.save(new Category(tenantId, "Cafetería", "coffee", 1));
         Category catSnacks = categoryRepository.save(new Category(tenantId, "Snacks y Sándwiches", "sandwich", 2));
         Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas Artesanales", "glass-water", 3));
 
-        Ingredient ingCoffee = ingredientRepository.save(new Ingredient(tenantId, "Café en Grano Especial", "GRAM", new BigDecimal("500")));
-        Ingredient ingBread = ingredientRepository.save(new Ingredient(tenantId, "Pan Ciabatta", "UNIT", new BigDecimal("10")));
-        Ingredient ingJuice = ingredientRepository.save(new Ingredient(tenantId, "Jugo Natural", "ML", new BigDecimal("2000")));
+        Ingredient ingCoffee = saveDemoIngredient(tenantId, "Café en Grano Especial", "GRAM", new BigDecimal("500"));
+        Ingredient ingBread = saveDemoIngredient(tenantId, "Pan Ciabatta", "UNIT", new BigDecimal("10"));
+        Ingredient ingJuice = saveDemoIngredient(tenantId, "Jugo Natural", "ML", new BigDecimal("2000"));
 
         Dish espresso = dishRepository.save(new Dish(
             tenantId,
@@ -1300,35 +1618,120 @@ class CatalogServiceImpl implements CatalogPublicApi {
             true
         ));
         dishRecipeRepository.save(new DishRecipe(drink.getId(), ingJuice.getId(), new BigDecimal("350.0000")));
-    }
 
-    private List<ModifierGroupDto> toModifierGroupDtos(Set<ModifierGroup> groups) {
-        if (groups == null || groups.isEmpty()) {
-            return List.of();
-        }
-        return groups.stream().map(this::toModifierGroupDto).toList();
-    }
-
-    private ModifierGroupDto toModifierGroupDto(ModifierGroup mg) {
-        List<ModifierDto> modifierDtos = mg.getModifiers().stream()
-            .map(m -> new ModifierDto(
-                m.getId(),
-                m.getName(),
-                m.getAdditionalPrice(),
-                m.getIngredientId(),
-                m.getQuantityConsumed(),
-                m.isActive(),
-                m.getSortOrder()
-            ))
-            .toList();
-
-        return new ModifierGroupDto(
-            mg.getId(),
-            mg.getName(),
-            mg.getMinSelectable(),
-            mg.getMaxSelectable(),
-            mg.isRequired(),
-            modifierDtos
+        seedSampleDailyMenu(
+            tenantId,
+            branchId,
+            "Carta Cafetería de Ejemplo",
+            "Selección sugerida de cafés, sándwiches y bebidas artesanales.",
+            List.of(espresso, sandwich, drink)
         );
+    }
+
+    private void seedSampleDailyMenu(
+        UUID tenantId,
+        UUID branchId,
+        String menuName,
+        String description,
+        List<Dish> dishes
+    ) {
+        DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
+        if (dailyMenuService == null || dishes == null || dishes.isEmpty()) {
+            return;
+        }
+        List<CreateDailyMenuItemRequest> menuItems = new ArrayList<>();
+        for (int i = 0; i < dishes.size(); i++) {
+            Dish dish = dishes.get(i);
+            menuItems.add(new CreateDailyMenuItemRequest(
+                dish.getId(),
+                CourseType.GENERAL,
+                25,
+                null,
+                false,
+                i + 1,
+                true,
+                false
+            ));
+        }
+        dailyMenuService.createMenu(
+            tenantId,
+            new CreateDailyMenuRequest(
+                branchId,
+                menuName,
+                description,
+                null,
+                PriceMode.INDIVIDUAL_ITEMS,
+                null,
+                true,
+                menuItems
+            )
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> getCatalogBaseCosts(UUID tenantId, UUID branchId) {
+        if (tenantId == null) {
+            return Collections.emptyMap();
+        }
+
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+
+        List<Dish> dishes = dishRepository.findByTenantId(tenantId);
+        if (dishes.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        Map<UUID, List<DishRecipe>> recipesByDish = new HashMap<>();
+        Set<UUID> allIngredientIds = new HashSet<>();
+
+        for (Dish dish : dishes) {
+            List<DishRecipe> recipes = dishRecipeRepository.findByDishId(dish.getId());
+            if (recipes != null && !recipes.isEmpty()) {
+                recipesByDish.put(dish.getId(), recipes);
+                for (DishRecipe dr : recipes) {
+                    allIngredientIds.add(dr.getIngredientId());
+                }
+            }
+        }
+
+        Map<UUID, UUID> ingredientToInventoryItem = new HashMap<>();
+        Set<UUID> inventoryItemIds = new HashSet<>();
+        if (!allIngredientIds.isEmpty()) {
+            List<Ingredient> ingredients = ingredientRepository.findAllById(allIngredientIds);
+            for (Ingredient ing : ingredients) {
+                if (ing.getInventoryItemId() != null) {
+                    ingredientToInventoryItem.put(ing.getId(), ing.getInventoryItemId());
+                    inventoryItemIds.add(ing.getInventoryItemId());
+                }
+            }
+        }
+
+        Map<UUID, BigDecimal> baseUnitCosts = (bridgePort != null && !inventoryItemIds.isEmpty())
+            ? bridgePort.getBaseUnitCosts(tenantId, branchId, inventoryItemIds)
+            : Collections.emptyMap();
+
+        Map<UUID, BigDecimal> result = new LinkedHashMap<>();
+        for (Dish dish : dishes) {
+            List<DishRecipe> recipes = recipesByDish.get(dish.getId());
+            if (recipes != null && !recipes.isEmpty()) {
+                BigDecimal dishCost = BigDecimal.ZERO;
+                for (DishRecipe dr : recipes) {
+                    UUID invId = ingredientToInventoryItem.get(dr.getIngredientId());
+                    BigDecimal unitCost = invId != null ? baseUnitCosts.getOrDefault(invId, BigDecimal.ZERO) : BigDecimal.ZERO;
+                    if (unitCost != null && unitCost.compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal ingCost = dr.getQuantity().multiply(unitCost);
+                        dishCost = dishCost.add(ingCost);
+                    }
+                }
+                result.put(dish.getId(), dishCost.setScale(2, RoundingMode.HALF_UP));
+            } else {
+                result.put(dish.getId(), BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+
+        return result;
     }
 }

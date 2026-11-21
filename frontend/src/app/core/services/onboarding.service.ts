@@ -5,6 +5,7 @@ import {
   CheckAvailabilityResultDto,
   OnboardingRequest,
   OnboardingResultDto,
+  VerticalProfileDto,
 } from '../models/company.models';
 
 @Injectable({
@@ -12,6 +13,13 @@ import {
 })
 export class OnboardingService {
   private readonly http = inject(HttpClient);
+
+  /**
+   * Obtiene el catálogo público de rubros / verticales de negocio disponibles.
+   */
+  listPublicVerticals(): Observable<VerticalProfileDto[]> {
+    return this.http.get<VerticalProfileDto[]>('/api/v1/public/verticals');
+  }
 
   /**
    * Verifica la disponibilidad de un slug empresarial en tiempo real.

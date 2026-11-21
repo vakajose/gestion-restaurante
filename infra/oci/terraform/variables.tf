@@ -51,6 +51,12 @@ variable "s3_service_group_name" {
   default     = "grp-erp-s3"
 }
 
+variable "create_iam_lifecycle_policy" {
+  description = "Mantener false si la política pol-erp-objectstorage-lifecycle ya fue creada en raíz (requiere permisos en Tenancy raíz). Activar true al aplicar como Root."
+  type        = bool
+  default     = false
+}
+
 variable "create_budget" {
   description = "Mantener false si el Budget fue creado en Paso A por el administrador raíz (los Budgets requieren permisos en Tenancy raíz)."
   type        = bool
@@ -76,9 +82,9 @@ variable "create_compartment_quota" {
 }
 
 variable "enable_bucket_lifecycle" {
-  description = "Opcional: borrado automático en OCI Object Storage >30d (requiere política previa para service objectstorage-us-ashburn-1 en root)."
+  description = "Borrado automático en OCI Object Storage >30d para erp-db-backups (requiere política previa para service objectstorage-<region> en root)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 # --- Red VCN Zero-Trust ---

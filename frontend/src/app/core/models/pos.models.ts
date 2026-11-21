@@ -13,6 +13,9 @@ export type CancellationReason =
 
 export type RefundMethod = 'CASH' | 'DIGITAL';
 
+export type CancellationPolicyType = 'KITCHEN_PREP_CHECK' | 'RESTOCK_OR_DAMAGE' | 'NO_PHYSICAL_IMPACT';
+export type CancellationStockDispositionType = 'WASTE' | 'RESTOCK' | 'NONE';
+
 export interface CancelOrderRequest {
   cancellationReason: CancellationReason | string;
   cancellationNotes?: string;
@@ -20,6 +23,8 @@ export interface CancelOrderRequest {
   wasPrepared: boolean;
   supervisorPin?: string;
   authorizationRequestId?: string;
+  cancellationPolicy?: CancellationPolicyType;
+  stockDisposition?: CancellationStockDispositionType;
 }
 
 export type SyncStatus = 'PENDING' | 'SYNCED' | 'FAILED';
@@ -78,6 +83,11 @@ export interface CreateOrderItemRequest {
   selections?: OrderItemSelectionRequest[];
   discountAmount?: number;
   selectedModifiers?: SelectedModifierRequest[];
+  originalUnitPrice?: number;
+  discountType?: string;
+  discountValue?: number;
+  priceOverridden?: boolean;
+  appliedRuleId?: string | null;
 }
 
 export interface CreateOrderRequest {
@@ -101,6 +111,14 @@ export interface CreateOrderRequest {
   cancellationAuthorizedBy?: string;
   refundMethod?: string;
   wastePolicyApplied?: string;
+  subtotalBeforeDiscounts?: number;
+  itemDiscountsTotal?: number;
+  orderDiscountType?: string;
+  orderDiscountValue?: number;
+  orderDiscountAmount?: number;
+  appliedRuleIds?: string;
+  priceOverridden?: boolean;
+  priceOverrideBy?: string;
 }
 
 export interface OrderItemDto {
@@ -116,6 +134,11 @@ export interface OrderItemDto {
   dailyMenuId?: string | null;
   modifiers?: SelectedModifierRequest[];
   selections?: OrderItemSelectionDto[];
+  originalUnitPrice?: number;
+  discountType?: string;
+  discountValue?: number;
+  priceOverridden?: boolean;
+  appliedRuleId?: string | null;
 }
 
 export interface OrderDto {
@@ -147,6 +170,14 @@ export interface OrderDto {
   cancellationAuthorizedBy?: string;
   refundMethod?: string;
   wastePolicyApplied?: string;
+  subtotalBeforeDiscounts?: number;
+  itemDiscountsTotal?: number;
+  orderDiscountType?: string;
+  orderDiscountValue?: number;
+  orderDiscountAmount?: number;
+  appliedRuleIds?: string;
+  priceOverrideBy?: string;
+  priceOverridden?: boolean;
 }
 
 export interface SyncOrdersRequest {
@@ -174,6 +205,12 @@ export interface CartItem {
   isCombo?: boolean;
   discountAmount?: number;
   selectedModifiers?: SelectedModifierRequest[];
+  originalUnitPrice?: number;
+  discountType?: 'NONE' | 'FIXED' | 'PERCENTAGE';
+  discountValue?: number;
+  priceOverridden?: boolean;
+  appliedRuleId?: string | null;
+  baseWarehouseCost?: number | null;
 }
 
 export interface PendingOrderEntity {
@@ -259,4 +296,100 @@ export interface CreatePromotionRequest {
   endDate?: string;
   minOrderAmount?: number;
   branchIds?: string[];
+}
+
+export type PricingRuleType = 'PRODUCT_COMBINATION' | 'QUANTITY_THRESHOLD' | 'ORDER_SUBTOTAL_THRESHOLD';
+export type PricingRuleDiscountType = 'FIXED' | 'PERCENTAGE' | 'SPECIAL_PRICE';
+export type PricingRuleTargetScope = 'ORDER' | 'MATCHED_ITEMS';
+
+export interface PricingRuleConditions {
+  productIds?: string[];
+  categoryIds?: string[];
+  minQuantity?: number;
+  minSubtotal?: number;
+}
+
+export interface PricingRuleDto {
+  id: string;
+  tenantId?: string;
+  branchId?: string | null;
+  name: string;
+  description?: string | null;
+  ruleType: PricingRuleType | string;
+  conditionsJson: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  discountType: PricingRuleDiscountType | string;
+  discountValue: number;
+  targetScope: PricingRuleTargetScope | string;
+  autoApply: boolean;
+  isActive: boolean;
+  createdAt?: string;
+  version?: number;
+}
+
+export interface CreatePricingRuleRequest {
+  branchId?: string | null;
+  name: string;
+  description?: string | null;
+  ruleType: string;
+  conditionsJson: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  discountType: string;
+  discountValue: number;
+  targetScope?: string;
+  autoApply?: boolean;
+  isActive?: boolean;
+}
+
+export interface UpdatePricingRuleRequest {
+  branchId?: string | null;
+  name: string;
+  description?: string | null;
+  ruleType: string;
+  conditionsJson: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  discountType: string;
+  discountValue: number;
+  targetScope?: string;
+  autoApply?: boolean;
+  isActive?: boolean;
+}
+
+export interface ApplicableRuleDto {
+  ruleId: string;
+  ruleName: string;
+  ruleType: string;
+  targetScope: string;
+  autoApply: boolean;
+  discountType: string;
+  discountValue: number;
+  calculatedDiscountAmount: number;
+  message: string;
+  matchedDishIds: string[];
+}
+
+export interface PricingEvaluationResultDto {
+  applicableRules: ApplicableRuleDto[];
+  totalSuggestedDiscount: number;
+}
+
+export interface EvaluatePricingRequest {
+  branchId?: string;
+  items: {
+    dishId?: string;
+    categoryId?: string;
+    quantity: number;
+    unitPrice: number;
+    subtotal: number;
+  }[];
+  subtotal?: number;
 }

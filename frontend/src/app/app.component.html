@@ -10,31 +10,31 @@
       ></div>
     }
 
-    <!-- Sidebar TailwindAdmin v3.0:
-         - Móvil/Tablet (< 1024px): Drawer Off-Canvas de 270px (z-50)
-         - Desktop (>= 1024px): Expandido (270px), Mini-Rail (76px solo íconos) u Oculto Total (0px) -->
+    <!-- Sidebar TailwindAdmin v3.0: Declarativo 2 Niveles por RBAC + Plantilla Vertical -->
     <aside
       data-testid="main-sidebar"
       [class]="sidebarClasses()"
+      (mouseleave)="closeMiniRailFlyout()"
     >
-      <!-- Brand / Header del Sidebar -->
+      <!-- Brand / Header del Sidebar: Nombre del Restaurante / Negocio -->
       <div
-        class="h-16 flex items-center justify-between px-5 border-b border-sidebar-border shrink-0"
+        class="min-h-[64px] py-2.5 flex items-center justify-between px-4 border-b border-sidebar-border shrink-0"
         [class.lg:justify-center]="isMiniRailActive()"
         [class.lg:px-2]="isMiniRailActive()"
       >
         <div class="flex items-center space-x-3 min-w-0">
           <div class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-white font-bold text-lg shadow-xs shrink-0">
-            R
+            {{ restaurantInitial() }}
           </div>
           <span
-            class="font-bold text-sidebar-heading text-base tracking-wide truncate"
+            data-testid="restaurant-brand-name"
+            class="font-bold text-sidebar-heading text-sm leading-snug tracking-tight line-clamp-2 break-words"
             [class.lg:hidden]="isMiniRailActive()"
+            [title]="restaurantDisplayName()"
           >
-            {{ title }}
+            {{ restaurantDisplayName() }}
           </span>
         </div>
-        <!-- Botón de cierre visible en pantallas móviles (< 1024px) -->
         <button
           type="button"
           data-testid="sidebar-close-btn"
@@ -47,175 +47,162 @@
         </button>
       </div>
 
-      <!-- Navigation Menu Dinámico por RBAC Granular con Iconografía Solar -->
-      <nav class="flex-1 py-4 px-3 space-y-3 overflow-y-auto overflow-x-hidden">
-        <!-- Bloque 1: Operaciones Diarias -->
-        @if (authService.hasPermission('pos:access') || authService.hasPermission('finance:shifts')) {
+      <!-- Navigation Menu Declarativo (Máximo 2 Niveles) -->
+      <nav
+        class="flex-1 py-4 px-3 space-y-3 overflow-y-auto overflow-x-visible"
+        [class.lg:overflow-visible]="isMiniRailActive()"
+        aria-label="Menú principal"
+      >
+        @for (section of navigationRegistry.sections(); track section.id) {
           <div class="space-y-1">
-            <div class="caption" [class.lg:hidden]="isMiniRailActive()">Operaciones Diarias</div>
-            @if (authService.hasPermission('pos:access')) {
-              <a
-                routerLink="/pos"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Punto de Venta (POS)"
-                data-testid="nav-pos"
-              >
-                <app-icon name="pos-terminal" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Punto de Venta (POS)</span>
-              </a>
-            }
-            @if (authService.hasPermission('finance:shifts')) {
-              <a
-                routerLink="/cash-control"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Control de Caja"
-                data-testid="nav-cash-control"
-              >
-                <app-icon name="wallet-money" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Control de Caja</span>
-              </a>
-            }
-          </div>
-        }
+            <div class="caption" [class.lg:hidden]="isMiniRailActive()">
+              {{ section.caption }}
+            </div>
 
-        <!-- Bloque 2: Gestión de Sucursal -->
-        @if (authService.hasPermission('inventory:read') || authService.hasPrivilege(['finance:reports', 'finance:shifts_supervisor', 'finance:expenses_approve', 'reports:view'])) {
-          <div class="space-y-1">
-            <div class="caption" [class.lg:hidden]="isMiniRailActive()">Gestión de Sucursal</div>
-            @if (authService.hasPermission('inventory:read')) {
-              <a
-                routerLink="/inventory"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Inventario y Kardex"
-                data-testid="nav-inventory"
-              >
-                <app-icon name="box-minimalistic" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Inventario y Kardex</span>
-              </a>
-            }
-            @if (authService.hasPrivilege(['finance:reports', 'finance:shifts_supervisor', 'finance:expenses_approve', 'reports:view'])) {
-              <a
-                routerLink="/finance"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Finanzas y Arqueos"
-                data-testid="nav-finance"
-              >
-                <app-icon name="chart-square" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Finanzas y Arqueos</span>
-              </a>
-            }
-          </div>
-        }
+            @for (item of section.items; track item.id) {
+              @if (item.children && item.children.length > 0) {
+                <!-- Grupo Desplegable de 2 Niveles -->
+                <div
+                  class="relative"
+                  (mouseenter)="openMiniRailFlyout(item.id)"
+                >
+                  <div class="flex items-center gap-1">
+                    @if (item.route) {
+                      <a
+                        [routerLink]="item.route"
+                        routerLinkActive="activemenu"
+                        [routerLinkActiveOptions]="{ exact: false }"
+                        (click)="closeSidebar()"
+                        class="sidebar-link flex-1 min-w-0"
+                        [class.lg:justify-center]="isMiniRailActive()"
+                        [class.lg:px-0]="isMiniRailActive()"
+                        [title]="item.label"
+                        [attr.data-testid]="item.testId"
+                      >
+                        <app-icon [name]="item.icon" size="md"></app-icon>
+                        <span class="truncate flex-1" [class.lg:hidden]="isMiniRailActive()">
+                          {{ item.label }}
+                        </span>
+                      </a>
+                      <button
+                        type="button"
+                        (click)="toggleGroup(item)"
+                        class="p-2 rounded-md text-sidebar-text hover:text-primary hover:bg-canvas/50 transition-colors cursor-pointer shrink-0"
+                        [class.lg:hidden]="isMiniRailActive()"
+                        [attr.aria-expanded]="isGroupExpanded(item.id)"
+                        [attr.aria-label]="'Desplegar submenú de ' + item.label"
+                        [attr.data-testid]="item.testId + '-toggle'"
+                      >
+                        <app-icon
+                          name="alt-arrow-down"
+                          size="xs"
+                          class="transition-transform duration-200"
+                          [class.rotate-180]="isGroupExpanded(item.id)"
+                        ></app-icon>
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        (click)="toggleGroup(item)"
+                        class="sidebar-link justify-between cursor-pointer"
+                        [class.lg:justify-center]="isMiniRailActive()"
+                        [class.lg:px-0]="isMiniRailActive()"
+                        [class.text-primary]="isGroupRouteActive(item)"
+                        [title]="item.label"
+                        [attr.aria-expanded]="isGroupExpanded(item.id)"
+                        [attr.data-testid]="item.testId"
+                      >
+                        <span class="flex items-center gap-3 min-w-0">
+                          <app-icon [name]="item.icon" size="md"></app-icon>
+                          <span class="truncate" [class.lg:hidden]="isMiniRailActive()">
+                            {{ item.label }}
+                          </span>
+                        </span>
+                        <app-icon
+                          name="alt-arrow-down"
+                          size="xs"
+                          class="transition-transform duration-200 shrink-0"
+                          [class.lg:hidden]="isMiniRailActive()"
+                          [class.rotate-180]="isGroupExpanded(item.id)"
+                        ></app-icon>
+                      </button>
+                    }
+                  </div>
 
-        <!-- Bloque 3: Administración Corporativa -->
-        @if (authService.hasPrivilege(['catalog:write', 'inventory:read', 'company:read', 'users:read', 'settings:read']) || authService.hasRole('ADMIN_TENANT') || authService.hasRole('BRANCH_MANAGER') || authService.hasRole('SUPERADMIN')) {
-          <div class="space-y-1">
-            <div class="caption" [class.lg:hidden]="isMiniRailActive()">Administración</div>
-            @if (authService.hasPrivilege(['catalog:write', 'inventory:read']) || authService.hasRole('ADMIN_TENANT') || authService.hasRole('BRANCH_MANAGER') || authService.hasRole('SUPERADMIN')) {
-              <a
-                routerLink="/catalog"
-                routerLinkActive="activemenu"
-                [routerLinkActiveOptions]="{ exact: true }"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Catálogo y Recetas"
-                data-testid="nav-catalog"
-              >
-                <app-icon name="chef-hat" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Catálogo y Recetas</span>
-              </a>
-              <a
-                routerLink="/catalog/menus"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Menús del Día"
-                data-testid="nav-daily-menus"
-              >
-                <app-icon name="check-circle" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Menús del Día</span>
-              </a>
-            }
-            @if (authService.hasPermission('company:read')) {
-              <a
-                routerLink="/company"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Empresa y Sucursales"
-                data-testid="nav-company"
-              >
-                <app-icon name="buildings-2" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Empresa y Sucursales</span>
-              </a>
-            }
-            @if (authService.hasPermission('users:read')) {
-              <a
-                routerLink="/users"
-                routerLinkActive="activemenu"
-                [routerLinkActiveOptions]="{ exact: true }"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Gestión de Personal"
-                data-testid="nav-users"
-              >
-                <app-icon name="users-group" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Gestión de Personal</span>
-              </a>
-            }
-            @if (authService.hasPermission('users:read') || authService.hasPermission('roles:manage') || authService.hasRole('ADMIN_TENANT') || authService.hasRole('SUPERADMIN')) {
-              <a
-                routerLink="/users/roles"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Roles y Privilegios"
-                data-testid="nav-roles"
-              >
-                <app-icon name="shield-user" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Roles y Privilegios</span>
-              </a>
-            }
-            @if (authService.hasPermission('settings:read') || authService.hasRole('ADMIN_TENANT') || authService.hasRole('BRANCH_MANAGER') || authService.hasRole('SUPERADMIN')) {
-              <a
-                routerLink="/settings/parameters"
-                routerLinkActive="activemenu"
-                (click)="closeSidebar()"
-                class="sidebar-link"
-                [class.lg:justify-center]="isMiniRailActive()"
-                [class.lg:px-0]="isMiniRailActive()"
-                title="Parámetros del Sistema"
-                data-testid="nav-parameters"
-              >
-                <app-icon name="settings" size="md"></app-icon>
-                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">Parámetros del Sistema</span>
-              </a>
+                  <!-- Subnivel en Modo Expandido (Acordeón CSS suave) -->
+                  <div
+                    class="grid transition-[grid-template-rows,opacity] duration-200 ease-out"
+                    [class.lg:hidden]="isMiniRailActive()"
+                    [class.grid-rows-[1fr]]="isGroupExpanded(item.id)"
+                    [class.opacity-100]="isGroupExpanded(item.id)"
+                    [class.grid-rows-[0fr]]="!isGroupExpanded(item.id)"
+                    [class.opacity-0]="!isGroupExpanded(item.id)"
+                    [attr.aria-hidden]="!isGroupExpanded(item.id)"
+                  >
+                    <div class="overflow-hidden">
+                      <div class="mt-0.5 ml-4 pl-3 border-l border-sidebar-border space-y-0.5 py-0.5">
+                        @for (child of item.children; track child.id) {
+                          <a
+                            [routerLink]="child.route"
+                            [queryParams]="child.queryParams ?? null"
+                            routerLinkActive="text-primary font-semibold bg-lightprimary/60 dark:bg-primary/15"
+                            [routerLinkActiveOptions]="{ exact: child.exactRoute ?? false, queryParams: child.queryParams ? 'exact' : 'ignored' }"
+                            (click)="closeSidebar()"
+                            [attr.tabindex]="isGroupExpanded(item.id) ? 0 : -1"
+                            [attr.data-testid]="child.testId"
+                            class="flex items-center gap-2 rounded-md px-3 py-2 text-[13px] text-sidebar-text hover:text-primary hover:bg-canvas/50 transition-colors truncate"
+                          >
+                            <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
+                            <span class="truncate">{{ child.label }}</span>
+                          </a>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Popover Lateral en Modo Mini-Rail (76px) -->
+                  @if (isMiniRailActive() && activeFlyoutGroupId() === item.id) {
+                    <div
+                      [attr.data-testid]="'sidebar-flyout-' + item.id"
+                      class="hidden lg:block absolute left-full top-0 ml-2 z-50 w-56 rounded-xl bg-surface border border-border shadow-xl py-2 px-1.5 animate-modal-in"
+                    >
+                      <div class="px-3 py-1.5 text-xs font-bold text-link dark:text-white border-b border-border mb-1">
+                        {{ item.label }}
+                      </div>
+                      @for (child of item.children; track child.id) {
+                        <a
+                          [routerLink]="child.route"
+                          [queryParams]="child.queryParams ?? null"
+                          (click)="closeMiniRailFlyout()"
+                          class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-bodytext dark:text-darklink hover:bg-lightprimary hover:text-primary transition-colors"
+                        >
+                          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
+                          <span class="truncate">{{ child.label }}</span>
+                        </a>
+                      }
+                    </div>
+                  }
+                </div>
+              } @else if (item.route) {
+                <!-- Enlace Directo de Nivel 1 -->
+                <a
+                  [routerLink]="item.route"
+                  [queryParams]="item.queryParams ?? null"
+                  routerLinkActive="activemenu"
+                  [routerLinkActiveOptions]="{ exact: item.exactRoute ?? false }"
+                  (click)="closeSidebar()"
+                  class="sidebar-link"
+                  [class.lg:justify-center]="isMiniRailActive()"
+                  [class.lg:px-0]="isMiniRailActive()"
+                  [title]="item.label"
+                  [attr.data-testid]="item.testId"
+                >
+                  <app-icon [name]="item.icon" size="md"></app-icon>
+                  <span class="truncate" [class.lg:hidden]="isMiniRailActive()">
+                    {{ item.label }}
+                  </span>
+                </a>
+              }
             }
           </div>
         }
@@ -276,11 +263,8 @@
 
     <!-- Main Layout -->
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-      <!-- Top Navbar TailwindAdmin v3.0:
-           sticky top-0 z-30 garantiza que el dropdown de sucursales (z-50) siempre supere las tarjetas de <main> (OBS-UI-03) -->
       <header class="sticky top-0 z-30 h-16 flex items-center justify-between px-4 sm:px-6 bg-topbar backdrop-blur-md border-b border-border shadow-2xs transition-colors duration-200 shrink-0">
         <div class="flex items-center space-x-2 sm:space-x-3">
-          <!-- Botón Hamburguesa Universal (Móvil, Tablet y Desktop - OBS-UI-02) -->
           <button
             type="button"
             data-testid="sidebar-toggle-btn"
@@ -293,12 +277,10 @@
             <app-icon name="hamburger-menu" size="lg"></app-icon>
           </button>
 
-          <!-- Selector Contextual de Sucursal (PB-019 / TASK-201 / Fix z-index OBS-UI-03) -->
           <div class="relative flex items-center space-x-2">
             <span class="text-sm font-medium text-bodytext dark:text-darklink shrink-0 hidden xs:inline">Sucursal:</span>
 
             @if (branchContextService.branches().length > 1) {
-              <!-- Dropdown interactivo para usuarios con acceso a múltiples sucursales -->
               <div class="relative">
                 <button
                   type="button"
@@ -316,14 +298,12 @@
                 </button>
 
                 @if (isBranchDropdownOpen()) {
-                  <!-- Backdrop invisible para descartar dropdown al hacer click fuera -->
                   <div
                     class="fixed inset-0 z-40"
                     (click)="closeBranchDropdown()"
                     aria-hidden="true"
                   ></div>
 
-                  <!-- Menú desplegable de sucursales (z-50 dentro de header z-30) -->
                   <div
                     data-testid="branch-dropdown-menu"
                     class="absolute left-0 mt-1.5 w-64 rounded-md shadow-xl bg-surface border border-border py-1.5 z-50 text-sm"
@@ -359,7 +339,6 @@
                 }
               </div>
             } @else if (branchContextService.activeBranch(); as branch) {
-              <!-- Sucursal única: visualización directa sin dropdown (Criterio PB-019) -->
               <div class="flex items-center space-x-1.5 px-3 py-1.5 rounded-md bg-surface border border-border shadow-2xs">
                 <span class="w-2 h-2 rounded-full bg-[#16a34a] dark:bg-emerald-400"></span>
                 <span data-testid="single-branch-name" class="font-semibold text-link dark:text-white text-sm">
@@ -373,7 +352,6 @@
         </div>
 
         <div class="flex items-center space-x-2 sm:space-x-2.5">
-          <!-- Botón para iniciar / repetir el Tour Guiado de Onboarding (TASK-339) -->
           <button
             type="button"
             data-testid="restart-tour-btn"
@@ -385,10 +363,8 @@
             <span class="hidden md:inline">Tour Guiado</span>
           </button>
 
-          <!-- Selector Dinámico de Tema y Superficies en Caliente (ADR-0014) -->
           <app-theme-customizer></app-theme-customizer>
 
-          <!-- Botón Rápido de Modo Oscuro/Claro -->
           <button
             type="button"
             data-testid="theme-toggle-btn"
@@ -402,24 +378,51 @@
         </div>
       </header>
 
-      <!-- View Content Router Outlet con contenedor y márgenes garantizados (OBS-UI-04) -->
-      <main class="flex-1 overflow-y-auto bg-canvas transition-colors duration-200 p-4 sm:p-6">
-        <div class="max-w-[1536px] mx-auto w-full">
+      <main class="flex-1 overflow-y-auto bg-canvas transition-colors duration-200 flex flex-col">
+        <div class="max-w-[1536px] mx-auto w-full flex-1 p-4 sm:p-6">
           <router-outlet></router-outlet>
         </div>
+
+        <footer
+          data-testid="app-global-footer"
+          class="mt-auto border-t border-border/60 dark:border-darkborder/70 bg-surface/70 dark:bg-darksurface/60 px-4 sm:px-6 py-2.5 text-[11px] text-bodytext dark:text-darklink shrink-0"
+        >
+          <div class="max-w-[1536px] mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              <span class="font-semibold text-link dark:text-white truncate">{{ restaurantDisplayName() }}</span>
+              @if (branchContextService.activeBranch(); as activeBranch) {
+                <span class="opacity-50">•</span>
+                <span>{{ activeBranch.name }}</span>
+                @if (activeBranch.phone) {
+                  <span class="opacity-50">•</span>
+                  <span>Tel: {{ activeBranch.phone }}</span>
+                }
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 shrink-0">
+              <span>
+                Plataforma: <strong data-testid="platform-brand-name" class="text-link dark:text-white">{{ title() }}</strong>
+              </span>
+              @if (platformBrandingService.supportEmail(); as sEmail) {
+                <span class="opacity-50">•</span>
+                <a [href]="'mailto:' + sEmail" class="hover:text-primary transition-colors">Soporte: {{ sEmail }}</a>
+              }
+              @if (platformBrandingService.supportPhone(); as sPhone) {
+                <span class="opacity-50">•</span>
+                <span>{{ sPhone }}</span>
+              }
+            </div>
+          </div>
+        </footer>
       </main>
     </div>
 
-    <!-- Overlay / Popover Interactivo de Tour Guiado de Onboarding (TASK-339) -->
-    <app-product-tour></app-product-tour>
-
-    <!-- Modal de Advertencia Preventiva de Inactividad (TASK-315 / ADR-0011) -->
+    <app-product-tour class="shrink-0"></app-product-tour>
     <app-inactivity-modal></app-inactivity-modal>
   </div>
 } @else {
-  <!-- Renderiza vistas de Invitado (p. ej. Login, Registro) -->
   <router-outlet></router-outlet>
 }
 
-<!-- Portal Global de Notificaciones Toast (z-[9999] sobre cualquier modal activo - OBS-UI-08) -->
 <app-toast-portal></app-toast-portal>

@@ -2,23 +2,14 @@
 title: "Sprint 6 Backlog — Infraestructura Cloud OCI, Storage S3, DevSecOps, Backoffice SaaS y Estabilización MVP v1"
 category: "sprints"
 sprint: 6
-status: "in-progress"
-tags:
-  - tasks
-  - sprint-backlog
-  - sprint-6
-  - devops
-  - devsecops
-  - backoffice
-  - react
-  - mvp-v1
-last_updated: "2026-11-17"
+status: "completed"
+last_updated: "2026-11-20"
 ---
 
 # ☁️ Sprint 6 Backlog — Histórico de Tareas Completadas
 
-> **Estado del Sprint:** `EN CURSO — ESTABILIZACIÓN COMPLETADA EN release/sprint-6`  
-> **Tareas Activas / Siguientes:** [`docs/tasks.md`](../../tasks.md)  
+> **Estado del Sprint:** `COMPLETADO Y CERRADO (v0.6.0-rc.1 certificado en Staging Nube OCI)`  
+> **Siguiente Ciclo Activo:** [`sprint_07_planning.md`](./sprint_07_planning.md) | [`docs/tasks.md`](../../tasks.md)  
 > **Documento Maestro de Planificación:** [`sprint_06_planning.md`](./sprint_06_planning.md)  
 > **Reporte de Ejecución y Certificación:** [`reporte_ejecucion_sprint6.md`](../../testing/historico/reporte_ejecucion_sprint6.md)  
 > ⬅️ **Navegación:** [Bóveda de Sprints (Histórico y Planificación)](./README.md) | [Product Backlog (Por Prioridades)](../product_backlog/README.md)  
@@ -32,6 +23,10 @@ last_updated: "2026-11-17"
 ## ✅ Tareas Completadas en Sprint 6
 
 ### Fase 1 — Fundación Cloud, Backoffice SaaS, Storage Agnóstico, DevSecOps y GitFlow
+
+- [x] **TASK-609 [CLOUD / IaC] [OCI]:** Provisión Guiada de Oracle Cloud Infrastructure (VCN, IAM, Compute, Object Storage, Presupuestos) y Certificación Smoke Staging Nube (`PB-025`).
+  - *Prioridad:* `P1 - Alta`
+  - *Criterio de Entrega:* Compartment `cmp-erp`, gobernanza CIS (`ops-erp` + `svc-erp-s3`), Budget `$1.00 USD`, VCN Zero-Trust (`VM 1` `129.80.29.124` + `VM 2` `10.0.1.20` privada), PostgreSQL 16 (`erp_prod` + `erp_staging`) con backup GPG a `erp-db-backups`, buckets `erp-media-*`, IaC OpenTofu + `cloud-init` en [`infra/oci/`](../../../infra/oci/README.md) y primer despliegue HTTPS Staging (`v0.6.0-rc.1`) certificado en `tecton.duckdns.org`.
 
 - [x] **TASK-601 [INFRA/SPIKE] [ARQUITECTURA]:** Investigación Cloud OCI, Topología de BD Separada, Reverse Proxy, Visor de Logs y Perfiles Twelve-Factor (`PB-025`).
   - *Prioridad:* `P0 - Crítica`

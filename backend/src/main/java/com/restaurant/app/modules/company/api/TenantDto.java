@@ -12,6 +12,7 @@ public record TenantDto(
     String slug,
     String logoUrl,
     boolean isActive,
+    String businessVertical,
     Instant createdAt,
     Instant updatedAt
 ) {
@@ -24,7 +25,20 @@ public record TenantDto(
         Instant createdAt,
         Instant updatedAt
     ) {
-        this(id, legalName, nitOrTaxId, slug, null, isActive, createdAt, updatedAt);
+        this(id, legalName, nitOrTaxId, slug, null, isActive, "RESTAURANT", createdAt, updatedAt);
+    }
+
+    public TenantDto(
+        UUID id,
+        String legalName,
+        String nitOrTaxId,
+        String slug,
+        String logoUrl,
+        boolean isActive,
+        Instant createdAt,
+        Instant updatedAt
+    ) {
+        this(id, legalName, nitOrTaxId, slug, logoUrl, isActive, "RESTAURANT", createdAt, updatedAt);
     }
 
     public static TenantDto fromEntity(Tenant tenant) {
@@ -35,6 +49,7 @@ public record TenantDto(
             tenant.getSlug(),
             tenant.getLogoUrl(),
             tenant.isActive(),
+            tenant.getBusinessVertical(),
             tenant.getCreatedAt(),
             tenant.getUpdatedAt()
         );

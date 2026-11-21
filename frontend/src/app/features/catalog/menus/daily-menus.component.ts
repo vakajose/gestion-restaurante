@@ -1,20 +1,19 @@
-import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
+import { Component, OnInit, inject, input, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import {
-  BranchServiceSessionDto,
+  CategoryDto,
   ComboDto,
-  ConfigureServiceSessionRequest,
   CourseType,
   CreateDailyMenuItemRequest,
   CreateDailyMenuRequest,
   DailyMenuDto,
   DishPriceDto,
-  PriceMode,
-  ServiceSessionMenuMode,
 } from '../../../core/models/catalog.models';
 import {
   BadgeComponent,
@@ -22,6 +21,8 @@ import {
   CardComponent,
   ModalComponent,
   PageWrapperComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
   UiBadgeColor,
 } from '../../../shared/components/ui';
 
@@ -31,18 +32,26 @@ import {
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     PageWrapperComponent,
     CardComponent,
     ButtonComponent,
     BadgeComponent,
     ModalComponent,
+    SearchableSelectComponent,
   ],
   templateUrl: './daily-menus.component.html',
 })
 export class DailyMenusComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   readonly branchContextService = inject(BranchContextService);
   readonly authService = inject(AuthService);
+
+  /** Cuando se embebe en la pestaña Menús de Catálogo, omite el wrapper/encabezado duplicado. */
+  readonly embedded = input<boolean>(false);
 
   readonly activeBranchId = computed(
     () => this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || null
@@ -50,11 +59,15 @@ export class DailyMenusComponent implements OnInit {
   readonly branches = this.branchContextService.branches;
   private lastLoadedBranchId: string | null | undefined = undefined;
 
+  // Flujo de retorno fluido hacia Apertura de Turno en POS
+  readonly returnToPosOpenShift = signal<boolean>(false);
+  readonly lastCreatedMenuId = signal<string | null>(null);
+
   // Estados de Datos
   readonly menus = signal<DailyMenuDto[]>([]);
   readonly dishes = signal<DishPriceDto[]>([]);
   readonly combos = signal<ComboDto[]>([]);
-  readonly currentSession = signal<BranchServiceSessionDto | null>(null);
+  readonly categories = signal<CategoryDto[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
   readonly successMessage = signal<string | null>(null);
@@ -65,39 +78,31 @@ export class DailyMenusComponent implements OnInit {
   readonly selectedDayFilter = signal<string>('ALL');
   readonly expandedMenuId = signal<string | null>(null);
 
-  // Modal Crear / Editar Plantilla de Menú
+  // Modal Crear / Editar Menú
   readonly showCreateModal = signal<boolean>(false);
   readonly editingMenuId = signal<string | null>(null);
+  readonly editingMenuIsFullCatalog = signal<boolean>(false);
   readonly formName = signal<string>('');
   readonly formDescription = signal<string>('');
   readonly formDayOfWeek = signal<string>('ALL');
   readonly formDaysOfWeek = signal<string[]>(['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES']);
-  readonly formPriceMode = signal<PriceMode>('INDIVIDUAL_ITEMS');
-  readonly formPackagePrice = signal<number | null>(25);
+  readonly formDefaultDaysOfWeek = signal<string[]>([]);
   readonly formItems = signal<CreateDailyMenuItemRequest[]>([]);
   readonly formComboIds = signal<string[]>([]);
 
-  // Campos para agregar nuevo ítem al formulario
+  // Campos para agregar nuevo plato/combo al formulario
+  readonly selectedCategoryFilter = signal<string>('ALL');
   readonly selectedDishId = signal<string>('');
-  readonly selectedCourseType = signal<CourseType>('MAIN');
+  readonly selectedComboToAddId = signal<string>('');
   readonly selectedSuggestedQuota = signal<number>(20);
   readonly selectedOverridePrice = signal<number | null>(null);
-  readonly selectedAllowIndividualSale = signal<boolean>(true);
   readonly selectedIsUnlimited = signal<boolean>(false);
 
-  // Modal Clonar / Eliminar Plantilla
+  // Modal Clonar / Eliminar Menú
   readonly menuPendingClone = signal<DailyMenuDto | null>(null);
   readonly cloneNewName = signal<string>('');
   readonly cloneTargetBranchId = signal<string>('');
   readonly menuPendingDelete = signal<DailyMenuDto | null>(null);
-
-  // Modal Configurar Jornada de Sucursal
-  readonly showSessionModal = signal<boolean>(false);
-  readonly sessionMenuMode = signal<ServiceSessionMenuMode>('FULL_CATALOG');
-  readonly sessionDailyMenuId = signal<string>('');
-  readonly sessionNotes = signal<string>('');
-  readonly sessionCustomQuotas = signal<Record<string, number>>({});
-  readonly sessionUnlimitedDishIds = signal<string[]>([]);
 
   readonly weekDays = [
     { value: 'LUNES', short: 'Lun' },
@@ -107,6 +112,16 @@ export class DailyMenusComponent implements OnInit {
     { value: 'VIERNES', short: 'Vie' },
     { value: 'SABADO', short: 'Sáb' },
     { value: 'DOMINGO', short: 'Dom' },
+  ];
+
+  readonly defaultDayChips = [
+    { value: 'MONDAY', short: 'L', label: 'Lun' },
+    { value: 'TUESDAY', short: 'M', label: 'Mar' },
+    { value: 'WEDNESDAY', short: 'X', label: 'Mié' },
+    { value: 'THURSDAY', short: 'J', label: 'Jue' },
+    { value: 'FRIDAY', short: 'V', label: 'Vie' },
+    { value: 'SATURDAY', short: 'S', label: 'Sáb' },
+    { value: 'SUNDAY', short: 'D', label: 'Dom' },
   ];
 
   readonly daysOfWeekList = [
@@ -120,19 +135,12 @@ export class DailyMenusComponent implements OnInit {
     { value: 'DOMINGO', label: 'Domingo' },
   ];
 
-  readonly courseTypesList: { value: CourseType; label: string }[] = [
-    { value: 'STARTER', label: 'Entrada / Sopa' },
-    { value: 'MAIN', label: 'Segundo / Plato Fuerte' },
-    { value: 'DESSERT', label: 'Postre' },
-    { value: 'BEVERAGE', label: 'Bebida' },
-    { value: 'GENERAL', label: 'General' },
-  ];
-
   readonly filteredMenus = computed(() => {
     const query = this.searchQuery().toLowerCase().trim();
     const day = this.selectedDayFilter();
     return this.menus().filter((m) => {
-      const matchesDay = day === 'ALL' || (m.dayOfWeek && m.dayOfWeek.includes(day)) || m.dayOfWeek === 'ALL' || !m.dayOfWeek;
+      const matchesDay =
+        day === 'ALL' || (m.dayOfWeek && m.dayOfWeek.includes(day)) || m.dayOfWeek === 'ALL' || !m.dayOfWeek;
       const matchesQuery =
         !query ||
         m.name.toLowerCase().includes(query) ||
@@ -141,9 +149,64 @@ export class DailyMenusComponent implements OnInit {
     });
   });
 
-  readonly selectedSessionMenuTemplate = computed(() => {
-    const id = this.sessionDailyMenuId();
-    return this.menus().find((m) => m.id === id) || null;
+  readonly filteredDishesForSelect = computed(() => {
+    const catId = this.selectedCategoryFilter();
+    return this.dishes().filter((d) => catId === 'ALL' || d.categoryId === catId);
+  });
+
+  readonly dishSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.filteredDishesForSelect().map((d) => ({
+      value: d.dishId,
+      label: d.name,
+      code: d.code,
+      sublabel: `${d.categoryName || 'Catálogo'} · Bs ${Number(d.effectivePrice ?? d.basePrice ?? 0).toFixed(2)}`,
+    }))
+  );
+
+  readonly comboSelectOptions = computed<SearchableSelectOption[]>(() => {
+    const alreadyAdded = new Set(this.formComboIds());
+    return this.combos()
+      .filter((c) => !alreadyAdded.has(c.id))
+      .map((c) => ({
+        value: c.id,
+        label: c.name,
+        code: c.code,
+        sublabel: `Bs ${Number(c.basePrice ?? 0).toFixed(2)} · Combo sin ajuste de precio`,
+      }));
+  });
+
+  readonly occupiedDefaultDaysMap = computed<Record<string, DailyMenuDto>>(() => {
+    const editingId = this.editingMenuId();
+    const occupied: Record<string, DailyMenuDto> = {};
+    for (const m of this.menus()) {
+      if (!m.isActive || m.id === editingId) continue;
+      const days =
+        m.defaultDaysOfWeek && m.defaultDaysOfWeek.length > 0
+          ? m.defaultDaysOfWeek
+          : m.defaultDayOfWeek
+            ? [m.defaultDayOfWeek]
+            : [];
+      for (const d of days) {
+        const key = d.toUpperCase();
+        if (!occupied[key]) {
+          occupied[key] = m;
+        }
+      }
+    }
+    return occupied;
+  });
+
+  readonly conflictingDefaultDayReassignments = computed(() => {
+    const selected = this.formDefaultDaysOfWeek();
+    const map = this.occupiedDefaultDaysMap();
+    const list: { dayLabel: string; menuName: string }[] = [];
+    for (const dayKey of selected) {
+      const owner = map[dayKey];
+      if (owner) {
+        list.push({ dayLabel: this.getDefaultDayLabel(dayKey), menuName: owner.name });
+      }
+    }
+    return list;
   });
 
   constructor() {
@@ -157,7 +220,24 @@ export class DailyMenusComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const params = this.route?.snapshot?.queryParamMap;
+    if (params?.get('returnTo') === '/pos') {
+      this.returnToPosOpenShift.set(true);
+    }
     this.loadData();
+    if (params?.get('create') === '1') {
+      this.openCreateModal();
+    }
+  }
+
+  returnToPosShiftOpening(): void {
+    const menuId = this.lastCreatedMenuId();
+    this.router?.navigate(['/pos'], {
+      queryParams: {
+        openShift: '1',
+        ...(menuId ? { menuId } : {}),
+      },
+    });
   }
 
   loadData(): void {
@@ -170,11 +250,18 @@ export class DailyMenusComponent implements OnInit {
         this.menus.set(data || []);
         this.isLoading.set(false);
       },
-      error: () => {
-        this.errorMessage.set('Error al cargar las plantillas de menú del día.');
+      error: (err) => {
+        this.notifyError('Error al cargar los menús.', err);
         this.isLoading.set(false);
       },
     });
+
+    if (typeof this.catalogService.getCategories === 'function') {
+      this.catalogService.getCategories().subscribe({
+        next: (cats) => this.categories.set(cats || []),
+        error: () => this.categories.set([]),
+      });
+    }
 
     this.catalogService.getDishes(branchId).subscribe({
       next: (dishList) => {
@@ -190,11 +277,6 @@ export class DailyMenusComponent implements OnInit {
       next: (comboList) => this.combos.set(comboList || []),
       error: () => this.combos.set([]),
     });
-
-    this.catalogService.getCurrentServiceSession(branchId).subscribe({
-      next: (session) => this.currentSession.set(session),
-      error: () => this.currentSession.set(null),
-    });
   }
 
   toggleExpand(menuId: string): void {
@@ -202,25 +284,25 @@ export class DailyMenusComponent implements OnInit {
   }
 
   // ---------------------------------------------------------------------------
-  // Crear / Editar Plantilla de Menú
+  // Crear / Editar Menú
   // ---------------------------------------------------------------------------
   openCreateModal(): void {
     this.editingMenuId.set(null);
+    this.editingMenuIsFullCatalog.set(false);
     this.formName.set('');
     this.formDescription.set('');
     this.formDaysOfWeek.set(['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES']);
     this.formDayOfWeek.set('LUNES,MARTES,MIERCOLES,JUEVES,VIERNES');
-    this.formPriceMode.set('INDIVIDUAL_ITEMS');
-    this.formPackagePrice.set(25);
+    this.formDefaultDaysOfWeek.set([]);
     this.formItems.set([]);
     this.formComboIds.set([]);
+    this.selectedCategoryFilter.set('ALL');
     if (this.dishes().length > 0) {
       this.selectedDishId.set(this.dishes()[0].dishId);
     }
-    this.selectedCourseType.set('MAIN');
+    this.selectedComboToAddId.set('');
     this.selectedSuggestedQuota.set(20);
     this.selectedOverridePrice.set(null);
-    this.selectedAllowIndividualSale.set(true);
     this.selectedIsUnlimited.set(false);
     this.errorMessage.set(null);
     this.showCreateModal.set(true);
@@ -228,6 +310,7 @@ export class DailyMenusComponent implements OnInit {
 
   openEditModal(menu: DailyMenuDto): void {
     this.editingMenuId.set(menu.id);
+    this.editingMenuIsFullCatalog.set(Boolean(menu.isFullCatalog));
     this.formName.set(menu.name);
     this.formDescription.set(menu.description || '');
     const days =
@@ -236,31 +319,61 @@ export class DailyMenusComponent implements OnInit {
         : [];
     this.formDaysOfWeek.set(days);
     this.formDayOfWeek.set(menu.dayOfWeek || 'ALL');
-    this.formPriceMode.set(menu.priceMode || 'INDIVIDUAL_ITEMS');
-    this.formPackagePrice.set(menu.packagePrice ?? 25);
+    const defDays =
+      menu.defaultDaysOfWeek && menu.defaultDaysOfWeek.length > 0
+        ? menu.defaultDaysOfWeek.map((d) => d.toUpperCase())
+        : menu.defaultDayOfWeek
+          ? [menu.defaultDayOfWeek.toUpperCase()]
+          : [];
+    this.formDefaultDaysOfWeek.set(defDays);
     this.formItems.set(
       (menu.items || []).map((it, idx) => ({
         dishId: it.dishId,
-        courseType: it.courseType,
+        courseType: it.courseType ?? null,
         suggestedQuota: it.suggestedQuota,
         overridePrice: it.overridePrice ?? null,
         isMandatoryInPackage: it.isMandatoryInPackage ?? false,
         sortOrder: it.sortOrder ?? idx + 1,
-        allowIndividualSale: it.allowIndividualSale ?? true,
+        allowIndividualSale: true,
         isUnlimited: it.isUnlimited ?? false,
       }))
     );
     this.formComboIds.set([...(menu.comboIds || [])]);
+    this.selectedCategoryFilter.set('ALL');
     if (this.dishes().length > 0) {
       this.selectedDishId.set(this.dishes()[0].dishId);
     }
-    this.selectedCourseType.set('MAIN');
+    this.selectedComboToAddId.set('');
     this.selectedSuggestedQuota.set(20);
     this.selectedOverridePrice.set(null);
-    this.selectedAllowIndividualSale.set(true);
     this.selectedIsUnlimited.set(false);
     this.errorMessage.set(null);
     this.showCreateModal.set(true);
+  }
+
+  onDishCategoryFilterChange(catId: string): void {
+    this.selectedCategoryFilter.set(catId);
+    const filtered = this.filteredDishesForSelect();
+    if (filtered.length > 0 && !filtered.some((d) => d.dishId === this.selectedDishId())) {
+      this.selectedDishId.set(filtered[0].dishId);
+    } else if (filtered.length === 0) {
+      this.selectedDishId.set('');
+    }
+  }
+
+  toggleDefaultDayChip(dayKey: string): void {
+    const key = dayKey.toUpperCase();
+    this.formDefaultDaysOfWeek.update((curr) =>
+      curr.includes(key) ? curr.filter((d) => d !== key) : [...curr, key]
+    );
+  }
+
+  isDefaultDaySelected(dayKey: string): boolean {
+    return this.formDefaultDaysOfWeek().includes(dayKey.toUpperCase());
+  }
+
+  getOccupiedOwnerName(dayKey: string): string | null {
+    return this.occupiedDefaultDaysMap()[dayKey.toUpperCase()]?.name ?? null;
   }
 
   toggleDayOfWeek(dayValue: string): void {
@@ -273,6 +386,18 @@ export class DailyMenusComponent implements OnInit {
 
   isDaySelected(dayValue: string): boolean {
     return this.formDaysOfWeek().includes(dayValue);
+  }
+
+  getDefaultDayLabel(day?: string | null): string {
+    if (!day) return '';
+    return this.defaultDayChips.find((o) => o.value === day.toUpperCase())?.label || day;
+  }
+
+  getMenuDefaultDays(menu: DailyMenuDto): string[] {
+    if (menu.defaultDaysOfWeek && menu.defaultDaysOfWeek.length > 0) {
+      return menu.defaultDaysOfWeek;
+    }
+    return menu.defaultDayOfWeek ? [menu.defaultDayOfWeek] : [];
   }
 
   formatDayBadges(dayOfWeek?: string | null): string[] {
@@ -302,6 +427,18 @@ export class DailyMenusComponent implements OnInit {
       .map((d) => shortMap[d.toUpperCase()] || d);
   }
 
+  addComboToForm(): void {
+    const comboId = this.selectedComboToAddId();
+    if (!comboId) return;
+    if (this.formComboIds().includes(comboId)) return;
+    this.formComboIds.update((list) => [...list, comboId]);
+    this.selectedComboToAddId.set('');
+  }
+
+  removeComboFromForm(comboId: string): void {
+    this.formComboIds.update((list) => list.filter((id) => id !== comboId));
+  }
+
   toggleComboSelection(comboId: string): void {
     this.formComboIds.update((current) =>
       current.includes(comboId) ? current.filter((id) => id !== comboId) : [...current, comboId]
@@ -314,49 +451,82 @@ export class DailyMenusComponent implements OnInit {
 
   closeCreateModal(): void {
     this.editingMenuId.set(null);
+    this.editingMenuIsFullCatalog.set(false);
+    this.errorMessage.set(null);
     this.showCreateModal.set(false);
   }
 
   addItemToForm(): void {
     const dishId = this.selectedDishId();
     if (!dishId) {
-      this.errorMessage.set('Debes seleccionar un plato para agregar al menú.');
+      this.notifyError('Debes seleccionar un plato para agregar al menú.');
       return;
     }
 
     const current = this.formItems();
     if (current.some((i) => i.dishId === dishId)) {
-      this.errorMessage.set('Este plato ya ha sido agregado a la plantilla.');
+      this.notifyError('Este plato ya ha sido agregado al menú.');
       return;
     }
 
+    const rawOverride = this.selectedOverridePrice();
+    let overridePrice: number | null = null;
+    if (rawOverride !== null && rawOverride !== undefined && String(rawOverride).trim() !== '') {
+      const numOverride = Number(rawOverride);
+      if (isNaN(numOverride) || numOverride < 0) {
+        this.notifyError('El precio específico del plato en el menú no puede ser negativo.');
+        return;
+      }
+      overridePrice = numOverride;
+    }
+
     const unlimited = this.selectedIsUnlimited();
-    const override = this.selectedOverridePrice();
     const newItem: CreateDailyMenuItemRequest = {
       dishId,
-      courseType: this.selectedCourseType(),
+      courseType: null,
       suggestedQuota: unlimited ? 0 : Math.max(1, Number(this.selectedSuggestedQuota()) || 1),
-      overridePrice: override != null && Number(override) > 0 ? Number(override) : null,
+      overridePrice,
       isMandatoryInPackage: false,
       sortOrder: current.length + 1,
-      allowIndividualSale: this.selectedAllowIndividualSale(),
+      allowIndividualSale: true,
       isUnlimited: unlimited,
     };
 
     this.formItems.update((list) => [...list, newItem]);
+    this.selectedOverridePrice.set(null);
     this.errorMessage.set(null);
   }
 
-  toggleFormItemIndividualSale(index: number): void {
+  updateFormItemQuota(index: number, value: number | string | null): void {
+    const parsed = value === null || value === '' ? 0 : Math.max(0, Number(value) || 0);
     this.formItems.update((list) =>
-      list.map((it, i) => (i === index ? { ...it, allowIndividualSale: !(it.allowIndividualSale ?? true) } : it))
+      list.map((it, i) => (i === index ? { ...it, suggestedQuota: parsed } : it))
+    );
+  }
+
+  updateFormItemOverridePrice(index: number, value: number | string | null): void {
+    let parsed: number | null = null;
+    if (value !== null && value !== undefined && String(value).trim() !== '') {
+      const n = Number(value);
+      if (!isNaN(n) && n >= 0) {
+        parsed = n;
+      }
+    }
+    this.formItems.update((list) =>
+      list.map((it, i) => (i === index ? { ...it, overridePrice: parsed } : it))
     );
   }
 
   toggleFormItemUnlimited(index: number): void {
     this.formItems.update((list) =>
       list.map((it, i) =>
-        i === index ? { ...it, isUnlimited: !it.isUnlimited, suggestedQuota: !it.isUnlimited ? 0 : Math.max(1, it.suggestedQuota || 20) } : it
+        i === index
+          ? {
+              ...it,
+              isUnlimited: !it.isUnlimited,
+              suggestedQuota: !it.isUnlimited ? 0 : Math.max(1, it.suggestedQuota || 20),
+            }
+          : it
       )
     );
   }
@@ -370,29 +540,48 @@ export class DailyMenusComponent implements OnInit {
     return d ? `${d.code} - ${d.name}` : dishId;
   }
 
+  getDishCategoryName(dishId: string): string {
+    const d = this.dishes().find((dish) => dish.dishId === dishId);
+    if (!d) return '';
+    return d.categoryName || this.categories().find((c) => c.id === d.categoryId)?.name || '';
+  }
+
+  getDishCatalogPrice(dishId: string): number | null {
+    const d = this.dishes().find((dish) => dish.dishId === dishId);
+    return d ? d.effectivePrice : null;
+  }
+
   getComboName(comboId: string): string {
-    return this.combos().find((c) => c.id === comboId)?.name || comboId;
+    const c = this.combos().find((item) => item.id === comboId);
+    return c ? `${c.code} - ${c.name}` : comboId;
+  }
+
+  getComboPrice(comboId: string): number | null {
+    return this.combos().find((item) => item.id === comboId)?.basePrice ?? null;
   }
 
   saveMenu(): void {
     const name = this.formName().trim();
     if (!name) {
-      this.errorMessage.set('El nombre de la plantilla de menú es obligatorio.');
+      this.notifyError('El nombre del menú es obligatorio.');
       return;
     }
 
     const items = this.formItems();
-    if (items.length === 0) {
-      this.errorMessage.set('Debes incluir al menos un plato en la plantilla del menú.');
+    const comboIds = this.formComboIds();
+    if (!this.editingMenuIsFullCatalog() && items.length === 0 && comboIds.length === 0) {
+      this.notifyError('Debes incluir al menos un plato o combo en el menú.');
       return;
     }
 
-    const priceMode = this.formPriceMode();
-    if (priceMode === 'FIXED_PACKAGE' && (this.formPackagePrice() == null || Number(this.formPackagePrice()) <= 0)) {
-      this.errorMessage.set('El precio paquete debe ser mayor a cero para la modalidad Paquete Fijo.');
-      return;
+    for (const item of items) {
+      if (item.overridePrice !== null && item.overridePrice !== undefined && Number(item.overridePrice) < 0) {
+        this.notifyError('El precio específico de un plato en el menú no puede ser negativo.');
+        return;
+      }
     }
 
+    const defaultDays = this.formDefaultDaysOfWeek();
     const branchId = this.activeBranchId();
 
     const request: CreateDailyMenuRequest = {
@@ -400,11 +589,14 @@ export class DailyMenusComponent implements OnInit {
       name,
       description: this.formDescription().trim() || null,
       dayOfWeek: this.formDayOfWeek() || 'ALL',
-      priceMode,
-      packagePrice: priceMode === 'FIXED_PACKAGE' ? Number(this.formPackagePrice()) : null,
+      defaultDayOfWeek: defaultDays[0] || null,
+      defaultDaysOfWeek: defaultDays,
+      replaceDefaultDayConflicts: true,
+      priceMode: 'INDIVIDUAL_ITEMS',
+      packagePrice: null,
       isTemplate: true,
       items,
-      comboIds: this.formComboIds(),
+      comboIds,
     };
 
     this.isSaving.set(true);
@@ -412,34 +604,57 @@ export class DailyMenusComponent implements OnInit {
 
     const editId = this.editingMenuId();
     const obs$ = editId ? this.catalogService.updateDailyMenu(editId, request) : this.catalogService.createDailyMenu(request);
-    const verb = editId ? 'actualizada' : 'creada';
+    const verb = editId ? 'actualizado' : 'creado';
 
     obs$.subscribe({
       next: (saved) => {
         this.isSaving.set(false);
+        this.lastCreatedMenuId.set(saved.id);
         this.closeCreateModal();
-        this.successMessage.set(`Plantilla de menú "${saved.name}" ${verb} exitosamente.`);
+        this.notifySuccess(`Menú "${saved.name}" ${verb} exitosamente.`);
         this.loadData();
-        setTimeout(() => this.successMessage.set(null), 5000);
       },
       error: (err) => {
         this.isSaving.set(false);
-        const msg = err.error?.detail || err.error?.message || 'Error al guardar la plantilla de menú.';
-        this.errorMessage.set(msg);
+        const msg = err?.problemDetail?.detail || err?.error?.detail || err?.error?.message || 'Error al guardar el menú.';
+        this.notifyError(msg, err);
       },
     });
   }
 
   // ---------------------------------------------------------------------------
-  // Clonar / Eliminar Plantilla
+  // Duplicar / Clonar / Eliminar Menú
   // ---------------------------------------------------------------------------
+  duplicateMenu(menu: DailyMenuDto): void {
+    if (this.isSaving()) return;
+    this.isSaving.set(true);
+    this.catalogService
+      .duplicateDailyMenu(menu.id, {
+        targetBranchId: menu.branchId ?? this.activeBranchId() ?? null,
+      })
+      .subscribe({
+        next: (duplicated) => {
+          this.isSaving.set(false);
+          this.notifySuccess(`Menú "${duplicated.name}" duplicado exitosamente.`);
+          this.loadData();
+        },
+        error: (err) => {
+          this.isSaving.set(false);
+          const msg = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo duplicar el menú.';
+          this.notifyError(msg, err);
+        },
+      });
+  }
+
   openCloneModal(menu: DailyMenuDto): void {
+    this.errorMessage.set(null);
     this.menuPendingClone.set(menu);
     this.cloneNewName.set(`${menu.name} (Copia)`);
     this.cloneTargetBranchId.set(this.activeBranchId() || '');
   }
 
   closeCloneModal(): void {
+    this.errorMessage.set(null);
     this.menuPendingClone.set(null);
   }
 
@@ -456,21 +671,28 @@ export class DailyMenusComponent implements OnInit {
         next: (cloned) => {
           this.isSaving.set(false);
           this.menuPendingClone.set(null);
-          this.successMessage.set(`Plantilla "${cloned.name}" clonada exitosamente.`);
+          this.notifySuccess(`Menú "${cloned.name}" clonado exitosamente.`);
           this.loadData();
         },
         error: (err) => {
           this.isSaving.set(false);
-          this.errorMessage.set(err.error?.detail || 'No se pudo clonar la plantilla.');
+          const msg = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo clonar el menú.';
+          this.notifyError(msg, err);
         },
       });
   }
 
   requestDeleteMenu(menu: DailyMenuDto): void {
+    if (menu.isFullCatalog) {
+      this.notifyError('No se puede eliminar el menú predeterminado "Carta Completa".');
+      return;
+    }
+    this.errorMessage.set(null);
     this.menuPendingDelete.set(menu);
   }
 
   cancelDeleteMenu(): void {
+    this.errorMessage.set(null);
     this.menuPendingDelete.set(null);
   }
 
@@ -482,141 +704,24 @@ export class DailyMenusComponent implements OnInit {
       next: () => {
         this.isSaving.set(false);
         this.menuPendingDelete.set(null);
-        this.successMessage.set(`Plantilla "${menu.name}" eliminada exitosamente.`);
+        this.notifySuccess(`Menú "${menu.name}" eliminado exitosamente.`);
         this.loadData();
       },
       error: (err) => {
         this.isSaving.set(false);
         this.menuPendingDelete.set(null);
-        this.errorMessage.set(err.error?.detail || 'No se pudo eliminar la plantilla.');
+        const msg = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar el menú.';
+        this.notifyError(msg, err);
       },
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Configurar Jornada Operativa de Sucursal (BranchServiceSession)
-  // ---------------------------------------------------------------------------
-  openSessionModal(): void {
-    const curr = this.currentSession();
-    const firstMenuId = this.menus()[0]?.id || '';
-    if (curr && curr.status !== 'CLOSED') {
-      const mode: ServiceSessionMenuMode = curr.menuMode === 'DAILY_MENU' ? 'DAILY_MENU' : 'FULL_CATALOG';
-      this.sessionMenuMode.set(mode);
-      this.sessionDailyMenuId.set(curr.dailyMenuId || firstMenuId);
-      this.sessionNotes.set(curr.notes || '');
-      const quotas: Record<string, number> = {};
-      const unlimited: string[] = [];
-      (curr.shiftMenu?.items || []).forEach((it) => {
-        quotas[it.dishId] = it.initialQuota;
-        if (it.isUnlimited) unlimited.push(it.dishId);
-      });
-      this.sessionCustomQuotas.set(quotas);
-      this.sessionUnlimitedDishIds.set(unlimited);
-    } else {
-      this.sessionMenuMode.set(firstMenuId ? 'DAILY_MENU' : 'FULL_CATALOG');
-      this.sessionDailyMenuId.set(firstMenuId);
-      this.sessionNotes.set('');
-      this.syncSessionDefaultsFromTemplate(firstMenuId);
-    }
-    this.showSessionModal.set(true);
+  getCourseLabel(course?: CourseType | string | null): string {
+    if (!course) return 'General';
+    return course;
   }
 
-  closeSessionModal(): void {
-    this.showSessionModal.set(false);
-  }
-
-  onSessionDailyMenuChange(menuId: string): void {
-    this.sessionDailyMenuId.set(menuId);
-    this.syncSessionDefaultsFromTemplate(menuId);
-  }
-
-  private syncSessionDefaultsFromTemplate(menuId: string): void {
-    const tpl = this.menus().find((m) => m.id === menuId);
-    const quotas: Record<string, number> = {};
-    const unlimited: string[] = [];
-    (tpl?.items || []).forEach((it) => {
-      quotas[it.dishId] = it.suggestedQuota;
-      if (it.isUnlimited) unlimited.push(it.dishId);
-    });
-    this.sessionCustomQuotas.set(quotas);
-    this.sessionUnlimitedDishIds.set(unlimited);
-  }
-
-  updateSessionDishQuota(dishId: string, quota: number): void {
-    this.sessionCustomQuotas.update((map) => ({ ...map, [dishId]: Math.max(0, Number(quota) || 0) }));
-  }
-
-  isSessionDishUnlimited(dishId: string): boolean {
-    return this.sessionUnlimitedDishIds().includes(dishId);
-  }
-
-  toggleSessionDishUnlimited(dishId: string): void {
-    this.sessionUnlimitedDishIds.update((list) =>
-      list.includes(dishId) ? list.filter((id) => id !== dishId) : [...list, dishId]
-    );
-  }
-
-  saveServiceSession(): void {
-    const branchId = this.activeBranchId();
-    if (!branchId) {
-      this.errorMessage.set('Debe haber una sucursal activa para configurar la jornada.');
-      return;
-    }
-    if (this.sessionMenuMode() === 'DAILY_MENU' && !this.sessionDailyMenuId()) {
-      this.errorMessage.set('Seleccione una plantilla de Menú del Día para la jornada.');
-      return;
-    }
-
-    const req: ConfigureServiceSessionRequest = {
-      branchId,
-      menuMode: this.sessionMenuMode(),
-      dailyMenuId: this.sessionMenuMode() === 'DAILY_MENU' ? this.sessionDailyMenuId() : null,
-      customQuotas: this.sessionMenuMode() === 'DAILY_MENU' ? this.sessionCustomQuotas() : {},
-      unlimitedDishIds: this.sessionMenuMode() === 'DAILY_MENU' ? this.sessionUnlimitedDishIds() : [],
-      notes: this.sessionNotes().trim() || null,
-    };
-
-    this.isSaving.set(true);
-    this.catalogService.configureServiceSession(req).subscribe({
-      next: (saved) => {
-        this.isSaving.set(false);
-        this.currentSession.set(saved);
-        this.showSessionModal.set(false);
-        this.successMessage.set(
-          saved.menuMode === 'FULL_CATALOG'
-            ? 'Jornada de hoy configurada con Carta Completa.'
-            : `Jornada de hoy configurada con el menú "${saved.dailyMenuName}".`
-        );
-      },
-      error: (err) => {
-        this.isSaving.set(false);
-        this.errorMessage.set(err.error?.detail || 'No se pudo configurar la jornada de la sucursal.');
-      },
-    });
-  }
-
-  closeCurrentServiceSession(): void {
-    const session = this.currentSession();
-    if (!session) return;
-    this.isSaving.set(true);
-    this.catalogService.closeServiceSession(session.id).subscribe({
-      next: () => {
-        this.isSaving.set(false);
-        this.currentSession.set(null);
-        this.successMessage.set('Jornada operativa cerrada exitosamente.');
-      },
-      error: (err) => {
-        this.isSaving.set(false);
-        this.errorMessage.set(err.error?.detail || 'No se pudo cerrar la jornada operativa.');
-      },
-    });
-  }
-
-  getCourseLabel(course: CourseType | string): string {
-    return this.courseTypesList.find((c) => c.value === course)?.label || course;
-  }
-
-  getCourseBadgeColor(course: CourseType | string): UiBadgeColor {
+  getCourseBadgeColor(course?: CourseType | string | null): UiBadgeColor {
     switch (course) {
       case 'STARTER':
         return 'primary';
@@ -628,6 +733,20 @@ export class DailyMenusComponent implements OnInit {
         return 'success';
       default:
         return 'neutral';
+    }
+  }
+
+  private notifySuccess(msg: string): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(msg);
+    this.notificationService.success(msg);
+  }
+
+  private notifyError(msg: string, err?: { problemDetail?: unknown }): void {
+    this.successMessage.set(null);
+    this.errorMessage.set(msg);
+    if (!err?.problemDetail) {
+      this.notificationService.error(msg);
     }
   }
 }

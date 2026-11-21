@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.finance.internal;
 
+import com.restaurant.app.modules.catalog.api.ConfigureServiceSessionRequest;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CashShiftSummaryDto;
 import com.restaurant.app.modules.finance.api.CloseShiftRequest;
@@ -7,6 +8,7 @@ import com.restaurant.app.modules.finance.api.CreateExpenseRequest;
 import com.restaurant.app.modules.finance.api.ExpenseApprovalRequest;
 import com.restaurant.app.modules.finance.api.ExpenseDto;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
+import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -176,5 +178,32 @@ class FinanceController {
     ) {
         ExpenseDto expense = expenseService.approveExpense(expenseId, request);
         return ResponseEntity.ok(expense);
+    }
+
+    // ------------------------------------------------------------------------
+    // Jornadas Operativas de Sucursal y Consolidación (TASK-812)
+    // ------------------------------------------------------------------------
+
+    @GetMapping("/service-sessions")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor', 'finance:reports', 'catalog:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<List<ServiceSessionOverviewDto>> listServiceSessions(
+        @RequestParam(required = false) UUID branchId,
+        @RequestParam(defaultValue = "20") int limit
+    ) {
+        return ResponseEntity.ok(cashShiftService.listServiceSessions(branchId, limit));
+    }
+
+    @PostMapping("/service-sessions/open")
+    @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor', 'finance:shifts', 'catalog:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<ServiceSessionOverviewDto> openServiceSession(
+        @Valid @RequestBody ConfigureServiceSessionRequest request
+    ) {
+        return ResponseEntity.ok(cashShiftService.openServiceSession(request));
+    }
+
+    @PostMapping("/service-sessions/{sessionId}/close")
+    @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor', 'finance:shifts') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<ServiceSessionOverviewDto> closeServiceSession(@PathVariable UUID sessionId) {
+        return ResponseEntity.ok(cashShiftService.closeServiceSession(sessionId));
     }
 }

@@ -33,7 +33,7 @@ class DailyMenuItem {
     private Dish dish;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "course_type", nullable = false, length = 20)
+    @Column(name = "course_type", length = 20)
     private CourseType courseType;
 
     @Column(name = "suggested_quota", nullable = false)

@@ -12,5 +12,27 @@ public record CancelOrderRequest(
     String refundMethod,
     boolean wasPrepared,
     String supervisorPin,
-    UUID authorizationRequestId
-) {}
+    UUID authorizationRequestId,
+    String cancellationPolicy,
+    String stockDisposition
+) {
+    public CancelOrderRequest(
+        String cancellationReason,
+        String cancellationNotes,
+        String refundMethod,
+        boolean wasPrepared,
+        String supervisorPin,
+        UUID authorizationRequestId
+    ) {
+        this(
+            cancellationReason,
+            cancellationNotes,
+            refundMethod,
+            wasPrepared,
+            supervisorPin,
+            authorizationRequestId,
+            null,
+            null
+        );
+    }
+}

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/AppLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthProvider';
+import { BrandingProvider } from './context/BrandingProvider';
 import { ThemeProvider } from './context/ThemeProvider';
 import { AdminsPage } from './pages/AdminsPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -12,6 +13,7 @@ import { PlatformSettingsPage } from './pages/PlatformSettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TenantDetailPage } from './pages/TenantDetailPage';
 import { TenantsPage } from './pages/TenantsPage';
+import { WikiPage } from './pages/WikiPage';
 
 export function AppRoutes() {
   return (
@@ -27,6 +29,7 @@ export function AppRoutes() {
           <Route path="/plans" element={<PlansPage />} />
           <Route path="/platform/settings" element={<PlatformSettingsPage />} />
           <Route path="/platform/observability" element={<ObservabilityPage />} />
+          <Route path="/platform/wiki" element={<WikiPage />} />
 
           <Route element={<ProtectedRoute requireSuperAdmin />}>
             <Route path="/platform/admins" element={<AdminsPage />} />
@@ -42,11 +45,13 @@ export function AppRoutes() {
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </BrowserRouter>
+      <BrandingProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </BrowserRouter>
+      </BrandingProvider>
     </ThemeProvider>
   );
 }

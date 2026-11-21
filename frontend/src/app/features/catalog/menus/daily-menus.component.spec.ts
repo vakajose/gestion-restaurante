@@ -5,11 +5,17 @@ import { DailyMenusComponent } from './daily-menus.component';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
-import { BranchServiceSessionDto, ComboDto, DailyMenuDto, DishPriceDto } from '../../../core/models/catalog.models';
+import { NotificationService } from '../../../core/services/notification.service';
+import { CategoryDto, ComboDto, DailyMenuDto, DishPriceDto } from '../../../core/models/catalog.models';
 
 describe('DailyMenusComponent', () => {
   let component: DailyMenusComponent;
   let fixture: ComponentFixture<DailyMenusComponent>;
+
+  const mockCategories: CategoryDto[] = [
+    { id: 'cat-0', name: 'General', codePrefix: 'GEN', icon: '🍽️', sortOrder: 0 },
+    { id: 'cat-1', name: 'Platos Fuertes', codePrefix: 'PLA', icon: '🍲', sortOrder: 1 },
+  ];
 
   const mockMenus: DailyMenuDto[] = [
     {
@@ -17,10 +23,12 @@ describe('DailyMenusComponent', () => {
       tenantId: 'tenant-1',
       branchId: 'branch-1',
       name: 'Menú Ejecutivo Lunes',
-      description: 'Entrada, segundo y postre',
+      description: 'Sopas y segundos',
       dayOfWeek: 'LUNES',
-      priceMode: 'FIXED_PACKAGE',
-      packagePrice: 25.0,
+      defaultDayOfWeek: 'MONDAY',
+      defaultDaysOfWeek: ['MONDAY'],
+      priceMode: 'INDIVIDUAL_ITEMS',
+      packagePrice: null,
       isActive: true,
       isTemplate: true,
       items: [
@@ -29,7 +37,7 @@ describe('DailyMenusComponent', () => {
           dishId: 'dish-1',
           dishName: 'Sopa de Verduras',
           dishCode: 'SOP-01',
-          courseType: 'STARTER',
+          courseType: null,
           suggestedQuota: 30,
           overridePrice: null,
           isMandatoryInPackage: false,
@@ -42,7 +50,7 @@ describe('DailyMenusComponent', () => {
           dishId: 'dish-2',
           dishName: 'Milanesa con Papas',
           dishCode: 'MIL-01',
-          courseType: 'MAIN',
+          courseType: null,
           suggestedQuota: 25,
           overridePrice: null,
           isMandatoryInPackage: false,
@@ -74,7 +82,8 @@ describe('DailyMenusComponent', () => {
       dishId: 'dish-1',
       code: 'SOP-01',
       name: 'Sopa de Verduras',
-      categoryId: 'cat-1',
+      categoryId: 'cat-0',
+      categoryName: 'General',
       basePrice: 15.0,
       effectivePrice: 15.0,
       hasOverride: false,
@@ -85,6 +94,7 @@ describe('DailyMenusComponent', () => {
       code: 'MIL-01',
       name: 'Milanesa con Papas',
       categoryId: 'cat-1',
+      categoryName: 'Platos Fuertes',
       basePrice: 25.0,
       effectivePrice: 25.0,
       hasOverride: false,
@@ -106,15 +116,14 @@ describe('DailyMenusComponent', () => {
 
   let catalogServiceSpy: {
     getDailyMenus: ReturnType<typeof vi.fn>;
+    getCategories: ReturnType<typeof vi.fn>;
     getDishes: ReturnType<typeof vi.fn>;
     getCombos: ReturnType<typeof vi.fn>;
-    getCurrentServiceSession: ReturnType<typeof vi.fn>;
-    configureServiceSession: ReturnType<typeof vi.fn>;
-    closeServiceSession: ReturnType<typeof vi.fn>;
     createDailyMenu: ReturnType<typeof vi.fn>;
     updateDailyMenu: ReturnType<typeof vi.fn>;
     deleteDailyMenu: ReturnType<typeof vi.fn>;
     cloneDailyMenu: ReturnType<typeof vi.fn>;
+    duplicateDailyMenu: ReturnType<typeof vi.fn>;
   };
 
   let authServiceSpy: {
@@ -125,15 +134,14 @@ describe('DailyMenusComponent', () => {
   beforeEach(async () => {
     catalogServiceSpy = {
       getDailyMenus: vi.fn().mockReturnValue(of(mockMenus)),
+      getCategories: vi.fn().mockReturnValue(of(mockCategories)),
       getDishes: vi.fn().mockReturnValue(of(mockDishes)),
       getCombos: vi.fn().mockReturnValue(of(mockCombos)),
-      getCurrentServiceSession: vi.fn().mockReturnValue(of(null)),
-      configureServiceSession: vi.fn(),
-      closeServiceSession: vi.fn(),
       createDailyMenu: vi.fn(),
       updateDailyMenu: vi.fn(),
       deleteDailyMenu: vi.fn(),
       cloneDailyMenu: vi.fn(),
+      duplicateDailyMenu: vi.fn(),
     };
 
     authServiceSpy = {
@@ -167,13 +175,15 @@ describe('DailyMenusComponent', () => {
     fixture.detectChanges();
   });
 
-  it('debe crearse e inicializar la lista de plantillas, combos y jornada actual', () => {
+  it('debe crearse e inicializar menús, categorías, combos y enlace hacia Finanzas Jornadas (TASK-811)', () => {
     expect(component).toBeTruthy();
     expect(component.menus().length).toBe(2);
     expect(catalogServiceSpy.getDailyMenus).toHaveBeenCalledWith('branch-1', false);
+    expect(catalogServiceSpy.getCategories).toHaveBeenCalled();
     expect(catalogServiceSpy.getDishes).toHaveBeenCalledWith('branch-1');
     expect(catalogServiceSpy.getCombos).toHaveBeenCalledWith('branch-1');
-    expect(catalogServiceSpy.getCurrentServiceSession).toHaveBeenCalledWith('branch-1');
+    expect(fixture.nativeElement.querySelector('[data-testid="goto-finance-sessions-link"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="btn-configure-session"]')).toBeFalsy();
   });
 
   it('debe filtrar plantillas por término de búsqueda y día', () => {
@@ -186,26 +196,31 @@ describe('DailyMenusComponent', () => {
     expect(component.filteredMenus()[0].id).toBe('menu-2');
   });
 
-  it('debe agregar ítems con stock ilimitado o venta suelta restringida y guardar plantilla', () => {
+  it('debe filtrar platos por categoría real y agregar platos o combos al menú sin modalidad paquete ni venta suelta', () => {
     component.openCreateModal();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="select-menu-pricemode"]')).toBeFalsy();
+    expect(fixture.nativeElement.querySelector('[data-testid="select-item-course"]')).toBeFalsy();
+
+    component.onDishCategoryFilterChange('cat-1');
+    expect(component.filteredDishesForSelect().map((d) => d.dishId)).toEqual(['dish-2']);
+    expect(component.selectedDishId()).toBe('dish-2');
+
     component.formName.set('Menú Miércoles');
     component.formDayOfWeek.set('MIERCOLES');
-    component.formPriceMode.set('FIXED_PACKAGE');
-    component.formPackagePrice.set(28.0);
-    component.selectedDishId.set('dish-2');
-    component.selectedCourseType.set('MAIN');
     component.selectedSuggestedQuota.set(20);
-    component.selectedAllowIndividualSale.set(false);
     component.selectedIsUnlimited.set(true);
     component.addItemToForm();
-    component.toggleComboSelection('combo-1');
+    component.selectedComboToAddId.set('combo-1');
+    component.addComboToForm();
 
     const createdMock: DailyMenuDto = {
       id: 'menu-new',
       name: 'Menú Miércoles',
       dayOfWeek: 'MIERCOLES',
-      priceMode: 'FIXED_PACKAGE',
-      packagePrice: 28.0,
+      priceMode: 'INDIVIDUAL_ITEMS',
+      packagePrice: null,
       isActive: true,
       isTemplate: true,
       items: [],
@@ -218,14 +233,13 @@ describe('DailyMenusComponent', () => {
     expect(catalogServiceSpy.createDailyMenu).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Menú Miércoles',
-        priceMode: 'FIXED_PACKAGE',
-        packagePrice: 28.0,
+        priceMode: 'INDIVIDUAL_ITEMS',
+        packagePrice: null,
         comboIds: ['combo-1'],
         items: expect.arrayContaining([
           expect.objectContaining({
             dishId: 'dish-2',
-            courseType: 'MAIN',
-            allowIndividualSale: false,
+            allowIndividualSale: true,
             isUnlimited: true,
           }),
         ]),
@@ -234,16 +248,62 @@ describe('DailyMenusComponent', () => {
     expect(component.showCreateModal()).toBe(false);
   });
 
+  it('debe asignar múltiples días predeterminados, detectar días ocupados y reasignarlos al guardar', () => {
+    component.openCreateModal();
+    fixture.detectChanges();
+
+    // Lunes ya está ocupado por menu-1
+    expect(component.getOccupiedOwnerName('MONDAY')).toBe('Menú Ejecutivo Lunes');
+
+    component.formName.set('Menú Ejecutivo Extendido');
+    component.toggleDefaultDayChip('MONDAY');
+    component.toggleDefaultDayChip('FRIDAY');
+    fixture.detectChanges();
+
+    expect(component.conflictingDefaultDayReassignments()).toEqual([
+      { dayLabel: 'Lun', menuName: 'Menú Ejecutivo Lunes' },
+    ]);
+    const warning = fixture.nativeElement.querySelector('[data-testid="default-day-conflict-warning"]');
+    expect(warning?.textContent).toContain('Menú Ejecutivo Lunes');
+
+    component.selectedDishId.set('dish-1');
+    component.addItemToForm();
+    catalogServiceSpy.createDailyMenu.mockReturnValue(
+      of({
+        ...mockMenus[0],
+        id: 'menu-multi',
+        name: 'Menú Ejecutivo Extendido',
+        defaultDayOfWeek: 'MONDAY',
+        defaultDaysOfWeek: ['MONDAY', 'FRIDAY'],
+      })
+    );
+    component.saveMenu();
+
+    expect(catalogServiceSpy.createDailyMenu).toHaveBeenCalledWith(
+      expect.objectContaining({
+        defaultDayOfWeek: 'MONDAY',
+        defaultDaysOfWeek: ['MONDAY', 'FRIDAY'],
+        replaceDefaultDayConflicts: true,
+      })
+    );
+  });
+
   it('debe editar, clonar y eliminar una plantilla de menú existente', () => {
     component.openEditModal(mockMenus[0]);
     expect(component.editingMenuId()).toBe('menu-1');
+    expect(component.formDefaultDaysOfWeek()).toEqual(['MONDAY']);
     component.formName.set('Menú Lunes Actualizado');
     catalogServiceSpy.updateDailyMenu.mockReturnValue(of({ ...mockMenus[0], name: 'Menú Lunes Actualizado' }));
     component.saveMenu();
-    expect(catalogServiceSpy.updateDailyMenu).toHaveBeenCalledWith('menu-1', expect.objectContaining({ name: 'Menú Lunes Actualizado' }));
+    expect(catalogServiceSpy.updateDailyMenu).toHaveBeenCalledWith(
+      'menu-1',
+      expect.objectContaining({ name: 'Menú Lunes Actualizado' })
+    );
 
     component.openCloneModal(mockMenus[0]);
-    catalogServiceSpy.cloneDailyMenu.mockReturnValue(of({ ...mockMenus[0], id: 'menu-clone', name: 'Menú Lunes (Copia)' }));
+    catalogServiceSpy.cloneDailyMenu.mockReturnValue(
+      of({ ...mockMenus[0], id: 'menu-clone', name: 'Menú Lunes (Copia)' })
+    );
     component.confirmCloneMenu();
     expect(catalogServiceSpy.cloneDailyMenu).toHaveBeenCalled();
 
@@ -251,40 +311,6 @@ describe('DailyMenusComponent', () => {
     catalogServiceSpy.deleteDailyMenu.mockReturnValue(of(void 0));
     component.confirmDeleteMenu();
     expect(catalogServiceSpy.deleteDailyMenu).toHaveBeenCalledWith('menu-2');
-  });
-
-  it('debe configurar y cerrar la jornada operativa de sucursal', () => {
-    const savedSession: BranchServiceSessionDto = {
-      id: 'sess-1',
-      tenantId: 'tenant-1',
-      branchId: 'branch-1',
-      serviceDate: '2026-11-17',
-      menuMode: 'DAILY_MENU',
-      dailyMenuId: 'menu-1',
-      dailyMenuName: 'Menú Ejecutivo Lunes',
-      status: 'CONFIGURED',
-      createdAt: '2026-11-17T10:00:00Z',
-    };
-    catalogServiceSpy.configureServiceSession.mockReturnValue(of(savedSession));
-
-    component.openSessionModal();
-    component.sessionMenuMode.set('DAILY_MENU');
-    component.sessionDailyMenuId.set('menu-1');
-    component.saveServiceSession();
-
-    expect(catalogServiceSpy.configureServiceSession).toHaveBeenCalledWith(
-      expect.objectContaining({
-        branchId: 'branch-1',
-        menuMode: 'DAILY_MENU',
-        dailyMenuId: 'menu-1',
-      })
-    );
-    expect(component.currentSession()?.id).toBe('sess-1');
-
-    catalogServiceSpy.closeServiceSession.mockReturnValue(of({ ...savedSession, status: 'CLOSED' }));
-    component.closeCurrentServiceSession();
-    expect(catalogServiceSpy.closeServiceSession).toHaveBeenCalledWith('sess-1');
-    expect(component.currentSession()).toBeNull();
   });
 
   it('debe manejar errores del servidor al crear plantilla', () => {
@@ -301,5 +327,77 @@ describe('DailyMenusComponent', () => {
 
     expect(component.isSaving()).toBe(false);
     expect(component.errorMessage()).toBe('Error de prueba en base de datos');
+  });
+
+  it('debe soportar precio específico por menú (overridePrice) y duplicación directa (TASK-710)', () => {
+    const notificationService = TestBed.inject(NotificationService);
+    const successSpy = vi.spyOn(notificationService, 'success');
+
+    component.openCreateModal();
+    component.formName.set('Menú Viernes Especial');
+    component.toggleDefaultDayChip('FRIDAY');
+    component.selectedDishId.set('dish-1');
+    component.selectedOverridePrice.set(19.5);
+    component.selectedIsUnlimited.set(false);
+    component.selectedSuggestedQuota.set(15);
+    component.addItemToForm();
+
+    component.updateFormItemOverridePrice(0, 21.0);
+    expect(component.formItems()[0].overridePrice).toBe(21.0);
+
+    catalogServiceSpy.createDailyMenu.mockReturnValue(
+      of({
+        ...mockMenus[0],
+        id: 'menu-fri',
+        name: 'Menú Viernes Especial',
+        defaultDayOfWeek: 'FRIDAY',
+        defaultDaysOfWeek: ['FRIDAY'],
+      })
+    );
+    component.saveMenu();
+
+    expect(catalogServiceSpy.createDailyMenu).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Menú Viernes Especial',
+        defaultDayOfWeek: 'FRIDAY',
+        defaultDaysOfWeek: ['FRIDAY'],
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            dishId: 'dish-1',
+            overridePrice: 21.0,
+            suggestedQuota: 15,
+            isUnlimited: false,
+          }),
+        ]),
+      })
+    );
+    expect(successSpy).toHaveBeenCalled();
+
+    catalogServiceSpy.duplicateDailyMenu.mockReturnValue(
+      of({ ...mockMenus[0], id: 'menu-dup', name: 'Menú Ejecutivo Lunes (Copia)' })
+    );
+    component.duplicateMenu(mockMenus[0]);
+    expect(catalogServiceSpy.duplicateDailyMenu).toHaveBeenCalledWith('menu-1', {
+      targetBranchId: 'branch-1',
+    });
+  });
+
+  it('debe omitir header duplicado en modo embedded y proteger menús del sistema isFullCatalog', () => {
+    expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Menús');
+
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1')).toBeFalsy();
+
+    const errorSpy = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    const systemMenu: DailyMenuDto = {
+      ...mockMenus[0],
+      id: 'sys-full',
+      name: 'Carta Completa',
+      isFullCatalog: true,
+    };
+    component.requestDeleteMenu(systemMenu);
+    expect(component.menuPendingDelete()).toBeNull();
+    expect(errorSpy).toHaveBeenCalled();
   });
 });

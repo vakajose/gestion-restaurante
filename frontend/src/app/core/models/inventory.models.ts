@@ -13,18 +13,21 @@ export interface StockBalanceDto {
 
 export interface KardexMovementDto {
   id: string;
-  ingredientId: string;
+  ingredientId?: string | null;
+  inventoryItemId?: string | null;
   ingredientName: string;
   unitOfMeasure: string;
   movementType:
     | 'SALE_OUT'
+    | 'SALE_CONSUMPTION'
     | 'PURCHASE_IN'
     | 'WASTE_ADJUSTMENT'
     | 'TRANSFER_IN'
     | 'TRANSFER_OUT'
     | 'INITIAL_INVENTORY'
     | 'INITIAL_STOCK'
-    | 'PHYSICAL_COUNT_ADJUSTMENT';
+    | 'PHYSICAL_COUNT_ADJUSTMENT'
+    | 'CANCELLATION_REVERSAL';
   quantity: number;
   unitCost: number;
   totalCost: number;
@@ -45,4 +48,109 @@ export interface InitialStockRequest {
   ingredientId: string;
   quantity: number;
   unitCost: number;
+}
+
+export type InventoryItemType = 'RAW' | 'PRE_ELABORATED' | 'FINISHED_GOOD';
+
+export interface InventoryItemDto {
+  id: string;
+  tenantId?: string;
+  branchId?: string | null;
+  code: string;
+  name: string;
+  unit: string;
+  itemType: InventoryItemType;
+  baseUnitCost: number;
+  currentStock: number;
+  minStock: number;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type InventoryItem = InventoryItemDto;
+
+export interface CreateInventoryItemRequest {
+  branchId?: string | null;
+  code?: string | null;
+  name: string;
+  unit: string;
+  itemType?: InventoryItemType;
+  baseUnitCost?: number | null;
+  currentStock?: number | null;
+  minStock?: number | null;
+  isActive?: boolean;
+}
+
+export interface UpdateInventoryItemRequest {
+  branchId?: string | null;
+  code?: string | null;
+  name: string;
+  unit: string;
+  itemType?: InventoryItemType;
+  baseUnitCost?: number | null;
+  currentStock?: number | null;
+  minStock?: number | null;
+  isActive?: boolean;
+}
+
+export type BatchLoadDocumentType = 'INVOICE' | 'RECEIPT' | 'INTERNAL_ENTRY' | string;
+
+export interface InventoryBatchLoadItemDto {
+  id: string;
+  inventoryItemId: string;
+  itemCode: string;
+  itemName: string;
+  quantity: number;
+  totalCost: number;
+  unitCost: number;
+  kardexMovementId?: string | null;
+}
+
+export interface InventoryBatchLoadDto {
+  id: string;
+  tenantId?: string;
+  branchId: string;
+  documentType: BatchLoadDocumentType;
+  documentNumber?: string | null;
+  supplierName?: string | null;
+  notes?: string | null;
+  totalAmount: number;
+  itemCount: number;
+  loadedBy?: string | null;
+  createdAt: string;
+  items: InventoryBatchLoadItemDto[];
+}
+
+export type InventoryBatchLoad = InventoryBatchLoadDto;
+
+export interface BatchLoadItemRequest {
+  inventoryItemId?: string | null;
+  itemCode?: string | null;
+  quantity: number;
+  totalCost?: number | null;
+  unitCost?: number | null;
+}
+
+export interface CreateInventoryBatchLoadRequest {
+  branchId?: string | null;
+  documentType: BatchLoadDocumentType;
+  documentNumber?: string | null;
+  supplierName?: string | null;
+  notes?: string | null;
+  items: BatchLoadItemRequest[];
+}
+
+export interface InventoryPageResponse<T> {
+  content: T[];
+  totalElements?: number;
+  totalPages?: number;
+  number?: number;
+  size?: number;
+  page?: {
+    totalElements: number;
+    totalPages: number;
+    number: number;
+    size: number;
+  };
 }

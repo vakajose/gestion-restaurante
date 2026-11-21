@@ -9,12 +9,14 @@ import {
   ExpenseApprovalRequest,
   ExpenseDto,
   OpenShiftRequest,
+  ServiceSessionOverviewDto,
   ShiftAuditDetailDto,
   ShiftAuthorizationDto,
   CreateShiftAuthorizationRequest,
   ValidatePinRequest,
   ValidatePinResponse,
 } from '../models/finance.models';
+import { ConfigureServiceSessionRequest } from '../models/catalog.models';
 import { OrderDto } from '../models/pos.models';
 import { AuthService } from './auth.service';
 import { LocalShiftRepository } from '../repositories/local-shift.repository';
@@ -36,11 +38,19 @@ export class FinanceService {
   readonly shifts = signal<CashShiftDto[]>([]);
   readonly expenses = signal<ExpenseDto[]>([]);
   readonly authorizations = signal<ShiftAuthorizationDto[]>([]);
+  readonly serviceSessions = signal<ServiceSessionOverviewDto[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
   // Estados Computados
   readonly hasOpenShift = computed(() => this.currentShift()?.status === 'OPEN');
+
+  readonly activeServiceSession = computed<ServiceSessionOverviewDto | null>(
+    () =>
+      this.serviceSessions().find(
+        (s) => s.session.status === 'ACTIVE' || s.session.status === 'CONFIGURED'
+      ) ?? null
+  );
 
   readonly pendingApprovalCount = computed(
     () => this.expenses().filter((e) => e.approvalStatus === 'PENDING_APPROVAL').length
@@ -463,6 +473,76 @@ export class FinanceService {
     return this.http.post<ShiftAuthorizationDto>(`${this.baseUrl}/authorizations/${id}/reject`, { notes }).pipe(
       tap((updated) => {
         this.authorizations.update((list) => list.map((a) => (a.id === updated.id ? updated : a)));
+      })
+    );
+  }
+
+  /**
+   * Lista las Jornadas Operativas de la sucursal junto a sus turnos asociados y totales consolidados (TASK-812).
+   */
+  loadServiceSessions(branchId?: string, limit = 20): Observable<ServiceSessionOverviewDto[]> {
+    const effectiveBranchId = branchId || this.authService.currentUser()?.branchId;
+    if (!effectiveBranchId) {
+      this.serviceSessions.set([]);
+      return of([]);
+    }
+    const params = new HttpParams()
+      .set('branchId', effectiveBranchId)
+      .set('limit', limit.toString());
+
+    return this.http.get<ServiceSessionOverviewDto[]>(`${this.baseUrl}/service-sessions`, { params }).pipe(
+      tap((sessions) => {
+        this.serviceSessions.set(sessions || []);
+        this.errorMessage.set(null);
+      }),
+      catchError(() => {
+        this.serviceSessions.set([]);
+        return of([]);
+      })
+    );
+  }
+
+  /**
+   * Abre o actualiza la Jornada Operativa de la sucursal con Carta Completa o N menús compatibles.
+   */
+  openServiceSession(request: ConfigureServiceSessionRequest): Observable<ServiceSessionOverviewDto> {
+    this.isLoading.set(true);
+    return this.http.post<ServiceSessionOverviewDto>(`${this.baseUrl}/service-sessions/open`, request).pipe(
+      tap((overview) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(null);
+        this.serviceSessions.update((list) => [
+          overview,
+          ...list.filter((s) => s.session.id !== overview.session.id),
+        ]);
+      }),
+      catchError((err) => {
+        this.isLoading.set(false);
+        const msg = err.error?.detail || err.error?.message || 'Error al abrir la jornada de servicio';
+        this.errorMessage.set(msg);
+        throw err;
+      })
+    );
+  }
+
+  /**
+   * Cierra una Jornada Operativa (valida cero turnos OPEN) y retorna el resumen consolidado de caja.
+   */
+  closeServiceSession(sessionId: string): Observable<ServiceSessionOverviewDto> {
+    this.isLoading.set(true);
+    return this.http.post<ServiceSessionOverviewDto>(`${this.baseUrl}/service-sessions/${sessionId}/close`, {}).pipe(
+      tap((closedOverview) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(null);
+        this.serviceSessions.update((list) =>
+          list.map((s) => (s.session.id === closedOverview.session.id ? closedOverview : s))
+        );
+      }),
+      catchError((err) => {
+        this.isLoading.set(false);
+        const msg = err.error?.detail || err.error?.message || 'No se pudo cerrar la jornada operativa';
+        this.errorMessage.set(msg);
+        throw err;
       })
     );
   }

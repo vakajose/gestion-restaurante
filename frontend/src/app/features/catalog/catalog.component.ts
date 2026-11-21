@@ -1,17 +1,28 @@
 import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { ConfigurationService } from '../../core/services/configuration.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
-import { EmojiPickerComponent, ImageCropperModalComponent } from '../../shared/components/ui';
+import {
+  BadgeComponent,
+  ButtonComponent,
+  EmojiPickerComponent,
+  ImageCropperModalComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../shared/components/ui';
+import { DailyMenusComponent } from './menus/daily-menus.component';
 import {
   BranchOverrideRequest,
   CategoryDto,
   CloneDishRequest,
   ComboDto,
+  ComboItemDto,
   ComboSelectionSource,
   CourseType,
   CreateCategoryRequest,
@@ -25,23 +36,43 @@ import {
   DishRecipeDto,
   DishRecipeItemRequest,
   IngredientDto,
+  InventoryStrategy,
   ModifierGroupDto,
   UnitOfMeasure,
 } from '../../core/models/catalog.models';
+import { PricingRulesPanelComponent } from './pricing-rules/pricing-rules-panel.component';
 
-export type CatalogTab = 'dishes' | 'combos' | 'modifiers' | 'ingredients' | 'categories';
+export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifiers' | 'ingredients' | 'rules';
 
 @Component({
   selector: 'app-catalog',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ImageCropperModalComponent, EmojiPickerComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    ImageCropperModalComponent,
+    EmojiPickerComponent,
+    DailyMenusComponent,
+    BadgeComponent,
+    ButtonComponent,
+    PricingRulesPanelComponent,
+    SearchableSelectComponent,
+  ],
   templateUrl: './catalog.component.html',
 })
 export class CatalogComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly configurationService = inject(ConfigurationService, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
   readonly resolveMediaUrl = resolveMediaUrl;
+
+  // Puente Insumo -> Inventario (TASK-712)
+  readonly autoSyncFromCatalogDefault = signal<boolean>(true);
+  readonly linkingIngredientId = signal<string | null>(null);
 
   // Contexto multi-sucursal (TASK-632)
   readonly branches = this.branchContextService.branches;
@@ -76,16 +107,41 @@ export class CatalogComponent implements OnInit {
   readonly isActionLoading = signal<boolean>(false);
   readonly successMessage = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
+  readonly formErrorMessage = signal<string | null>(null);
 
-  // Estados para modales
+  // Estados para modales y panel embebido de Combos
   readonly showCreateDishModal = signal<boolean>(false);
-  readonly showComboModal = signal<boolean>(false);
+  readonly isComboEditorOpen = signal<boolean>(false);
   readonly showModifierGroupModal = signal<boolean>(false);
   readonly showRecipeModal = signal<boolean>(false);
   readonly showOverrideModal = signal<boolean>(false);
   readonly showCloneModal = signal<boolean>(false);
   readonly showCreateIngredientModal = signal<boolean>(false);
   readonly showCreateCategoryModal = signal<boolean>(false);
+
+  // Asistente SKU y auto-precio para Combos (PB-078 / TASK-808)
+  readonly isComboCodeManuallyEdited = signal<boolean>(false);
+  readonly isSuggestingComboCode = signal<boolean>(false);
+  readonly comboPriceManuallySet = signal<boolean>(false);
+
+  // Opciones para selectores buscables (<app-searchable-select>, TASK-809)
+  readonly ingredientSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.ingredients().map((ing) => ({
+      value: ing.id,
+      label: ing.name,
+      code: null,
+      sublabel: `Unidad: ${ing.unitOfMeasure} · Min: ${ing.minStockAlert}`,
+    }))
+  );
+
+  readonly dishSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.dishes().map((d) => ({
+      value: d.dishId,
+      label: d.name,
+      code: d.code,
+      sublabel: `${d.categoryName || 'Catálogo'} · Bs ${Number(d.effectivePrice ?? d.basePrice ?? 0).toFixed(2)}`,
+    }))
+  );
 
   // Complementos asignados al plato en modal Crear/Editar Plato
   readonly selectedDishModifierGroupIds = signal<string[]>([]);
@@ -107,6 +163,38 @@ export class CatalogComponent implements OnInit {
   readonly selectedDish = signal<DishPriceDto | null>(null);
   readonly currentRecipe = signal<DishRecipeDto | null>(null);
   readonly editingRecipeItems = signal<{ ingredientId: string; quantity: number }[]>([]);
+  readonly initialDishInventoryStrategy = signal<InventoryStrategy>('RECIPE_BOM_STRICT');
+  readonly updatingStrategyDishId = signal<string | null>(null);
+
+  readonly inventoryStrategyOptions: {
+    value: InventoryStrategy;
+    label: string;
+    shortLabel: string;
+    badgeClass: string;
+    description: string;
+  }[] = [
+    {
+      value: 'RECIPE_BOM_STRICT',
+      label: 'Receta BOM Estricta',
+      shortLabel: 'BOM Receta',
+      badgeClass: 'bg-lightprimary text-primary',
+      description: 'Descuenta insumos de inventario según la receta técnica (BOM) del plato.',
+    },
+    {
+      value: 'DISH_AS_INVENTORY_UNIT',
+      label: 'Plato como Unidad de Inventario',
+      shortLabel: 'Unidad Stock',
+      badgeClass: 'bg-lightwarning text-warning',
+      description: 'Controla stock terminado directamente por porción o unidad del plato.',
+    },
+    {
+      value: 'COMMERCIAL_NO_INVENTORY',
+      label: 'Solo Comercial (Sin Inventario)',
+      shortLabel: 'Sin Inv.',
+      badgeClass: 'bg-lightgray text-bodytext',
+      description: 'Solo venta comercial; no valida ni descuenta existencias de inventario.',
+    },
+  ];
 
   // Formularios para creación de entidades
   newDishForm: CreateDishRequest = {
@@ -116,6 +204,7 @@ export class CatalogComponent implements OnInit {
     salePrice: 0,
     description: '',
     isActive: true,
+    inventoryStrategy: 'RECIPE_BOM_STRICT',
   };
 
   newIngredientForm: CreateIngredientRequest = {
@@ -155,6 +244,7 @@ export class CatalogComponent implements OnInit {
         this.lastLoadedBranchId = branchId;
         this.refreshDishes();
         this.refreshCombos();
+        this.loadInventoryAutoSyncParameter();
       }
     });
   }
@@ -182,6 +272,7 @@ export class CatalogComponent implements OnInit {
     description: string;
     basePrice: number;
     items: CreateComboItemRequest[];
+    modifierGroupIds: string[];
   } = {
     code: '',
     name: '',
@@ -190,6 +281,7 @@ export class CatalogComponent implements OnInit {
     description: '',
     basePrice: 0,
     items: [],
+    modifierGroupIds: [],
   };
 
   readonly editingModifierGroupId = signal<string | null>(null);
@@ -253,11 +345,29 @@ export class CatalogComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const initialTab = this.route?.snapshot?.data?.['initialTab'] as CatalogTab | undefined;
+    if (initialTab && this.isValidCatalogTab(initialTab)) {
+      this.activeTab.set(initialTab);
+    }
+    this.route?.queryParamMap?.subscribe((params) => {
+      const tab = params.get('tab') as CatalogTab | null;
+      if (tab && this.isValidCatalogTab(tab)) {
+        this.activeTab.set(tab);
+      }
+    });
     this.loadInitialData();
+  }
+
+  private isValidCatalogTab(tab: string): tab is CatalogTab {
+    return ['dishes', 'menus', 'categories', 'combos', 'modifiers', 'ingredients', 'rules'].includes(tab);
   }
 
   setTab(tab: CatalogTab): void {
     this.activeTab.set(tab);
+    if (tab !== 'combos') {
+      this.isComboEditorOpen.set(false);
+      this.editingComboId.set(null);
+    }
     this.clearAlerts();
   }
 
@@ -273,17 +383,47 @@ export class CatalogComponent implements OnInit {
           this.newDishForm.categoryId = cats[0].id;
         }
       },
-      error: () => this.showError('Error al cargar las categorías'),
+      error: (err) => this.showError('Error al cargar las categorías', err),
     });
 
     this.catalogService.getIngredients().subscribe({
       next: (ings) => this.ingredients.set(ings),
-      error: () => this.showError('Error al cargar los ingredientes'),
+      error: (err) => this.showError('Error al cargar los ingredientes', err),
     });
 
     this.refreshDishes();
     this.refreshCombos();
     this.refreshModifierGroups();
+    this.loadInventoryAutoSyncParameter();
+  }
+
+  loadInventoryAutoSyncParameter(): void {
+    const user = this.authService.currentUser();
+    const canReadSettings =
+      (typeof this.authService.hasPermission === 'function' &&
+        this.authService.hasPermission('settings:read')) ||
+      user?.role === 'ADMIN_TENANT' ||
+      user?.role === 'BRANCH_MANAGER' ||
+      user?.role === 'SUPERADMIN';
+
+    if (!canReadSettings || !this.configurationService) {
+      this.autoSyncFromCatalogDefault.set(true);
+      return;
+    }
+
+    const branchId = this.activeBranchId();
+    this.configurationService.loadParameters('BRANCH', 'INVENTORY', branchId).subscribe({
+      next: (params) => {
+        const param = (params || []).find((p) => p.key === 'inventory.auto_sync_from_catalog');
+        if (param) {
+          const rawVal = param.effectiveValue ?? param.defaultValue;
+          this.autoSyncFromCatalogDefault.set(String(rawVal).toLowerCase() !== 'false');
+        }
+      },
+      error: () => {
+        // Fallback silencioso manteniendo el valor por defecto vigente
+      },
+    });
   }
 
   refreshCombos(): void {
@@ -311,8 +451,8 @@ export class CatalogComponent implements OnInit {
         this.dishes.set(dishes);
         this.isLoading.set(false);
       },
-      error: () => {
-        this.showError('Error al consultar el catálogo de platos');
+      error: (err) => {
+        this.showError('Error al consultar el catálogo de platos', err);
         this.isLoading.set(false);
       },
     });
@@ -321,14 +461,14 @@ export class CatalogComponent implements OnInit {
   refreshIngredients(): void {
     this.catalogService.getIngredients().subscribe({
       next: (ings) => this.ingredients.set(ings),
-      error: () => this.showError('Error al actualizar ingredientes'),
+      error: (err) => this.showError('Error al actualizar ingredientes', err),
     });
   }
 
   refreshCategories(): void {
     this.catalogService.getCategories().subscribe({
       next: (cats) => this.categories.set(cats),
-      error: () => this.showError('Error al actualizar categorías'),
+      error: (err) => this.showError('Error al actualizar categorías', err),
     });
   }
 
@@ -342,6 +482,7 @@ export class CatalogComponent implements OnInit {
   readonly categoryPendingDelete = signal<CategoryDto | null>(null);
 
   openCreateDishModal(): void {
+    this.clearAlerts();
     this.removeNewDishImage();
     this.editingDishId.set(null);
     const initialCatId = this.categories()[0]?.id || '';
@@ -353,7 +494,9 @@ export class CatalogComponent implements OnInit {
       salePrice: 0,
       description: '',
       isActive: true,
+      inventoryStrategy: 'RECIPE_BOM_STRICT',
     };
+    this.initialDishInventoryStrategy.set('RECIPE_BOM_STRICT');
     this.isCodeManuallyEdited.set(false);
     this.selectedDishModifierGroupIds.set([]);
     this.showCreateDishModal.set(true);
@@ -363,9 +506,12 @@ export class CatalogComponent implements OnInit {
   }
 
   openEditDishModal(dish: DishPriceDto): void {
+    this.clearAlerts();
     this.removeNewDishImage();
     this.editingDishId.set(dish.dishId);
     const matchedCategory = this.categories().find((c) => c.name === dish.categoryName);
+    const currentStrategy: InventoryStrategy =
+      (dish.inventoryStrategy as InventoryStrategy) || 'RECIPE_BOM_STRICT';
     this.newDishForm = {
       code: dish.code || '',
       name: dish.name || '',
@@ -374,7 +520,9 @@ export class CatalogComponent implements OnInit {
       salePrice: dish.basePrice ?? 0,
       description: dish.description ?? '',
       isActive: dish.isAvailable ?? true,
+      inventoryStrategy: currentStrategy,
     };
+    this.initialDishInventoryStrategy.set(currentStrategy);
     this.isCodeManuallyEdited.set(true);
     this.selectedDishModifierGroupIds.set((dish.modifierGroups || []).map((g) => g.id));
     this.showCreateDishModal.set(true);
@@ -387,6 +535,42 @@ export class CatalogComponent implements OnInit {
       },
       error: () => {
         // Fallback silencioso con modifierGroups del DTO actual
+      },
+    });
+  }
+
+  getInventoryStrategyMeta(strategy?: InventoryStrategy | string | null) {
+    const resolved = strategy || 'RECIPE_BOM_STRICT';
+    return (
+      this.inventoryStrategyOptions.find((opt) => opt.value === resolved) ??
+      this.inventoryStrategyOptions[0]
+    );
+  }
+
+  onRowInventoryStrategyChange(dish: DishPriceDto, nextStrategy: InventoryStrategy): void {
+    const current = (dish.inventoryStrategy as InventoryStrategy) || 'RECIPE_BOM_STRICT';
+    if (!nextStrategy || nextStrategy === current) {
+      return;
+    }
+
+    this.updatingStrategyDishId.set(dish.dishId);
+    this.catalogService.updateDishInventoryStrategy(dish.dishId, nextStrategy).subscribe({
+      next: (updated) => {
+        const applied = (updated?.inventoryStrategy as InventoryStrategy) || nextStrategy;
+        this.dishes.update((list) =>
+          list.map((d) => (d.dishId === dish.dishId ? { ...d, inventoryStrategy: applied } : d))
+        );
+        this.updatingStrategyDishId.set(null);
+        const meta = this.getInventoryStrategyMeta(applied);
+        this.showSuccess(`Estrategia de "${dish.name}" actualizada a ${meta.label}.`);
+      },
+      error: (err) => {
+        this.updatingStrategyDishId.set(null);
+        const detail =
+          err?.problemDetail?.detail ||
+          err?.error?.detail ||
+          'No se pudo actualizar la estrategia de inventario del plato.';
+        this.showError(detail, err);
       },
     });
   }
@@ -437,6 +621,7 @@ export class CatalogComponent implements OnInit {
     this.removeNewDishImage();
     this.editingDishId.set(null);
     this.showCreateDishModal.set(false);
+    this.formErrorMessage.set(null);
   }
 
   onImageFileSelected(event: Event, dish?: DishPriceDto): void {
@@ -470,8 +655,8 @@ export class CatalogComponent implements OnInit {
         },
         error: (err) => {
           this.isActionLoading.set(false);
-          const detail = err?.error?.detail || 'Error al subir la imagen del plato.';
-          this.showError(detail);
+          const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al subir la imagen del plato.';
+          this.showError(detail, err);
         },
       });
     } else {
@@ -534,14 +719,36 @@ export class CatalogComponent implements OnInit {
         };
 
         const assignModifiersThenFinish = (withImage: boolean, imageError = false) => {
+          const finalizeWithStrategy = () => {
+            const desiredStrategy = this.newDishForm.inventoryStrategy;
+            const strategyChanged =
+              editId &&
+              desiredStrategy &&
+              desiredStrategy !== this.initialDishInventoryStrategy();
+
+            if (
+              strategyChanged &&
+              typeof this.catalogService.updateDishInventoryStrategy === 'function'
+            ) {
+              this.catalogService
+                .updateDishInventoryStrategy(saved.id, desiredStrategy as InventoryStrategy)
+                .subscribe({
+                  next: () => finalizeSave(withImage, imageError),
+                  error: () => finalizeSave(withImage, imageError),
+                });
+            } else {
+              finalizeSave(withImage, imageError);
+            }
+          };
+
           const groupIds = this.selectedDishModifierGroupIds();
           if (groupIds.length > 0 || editId) {
             this.catalogService.assignModifierGroupsToDish(saved.id, groupIds).subscribe({
-              next: () => finalizeSave(withImage, imageError),
-              error: () => finalizeSave(withImage, imageError),
+              next: () => finalizeWithStrategy(),
+              error: () => finalizeWithStrategy(),
             });
           } else {
-            finalizeSave(withImage, imageError);
+            finalizeWithStrategy();
           }
         };
 
@@ -557,8 +764,11 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        const detail = err?.error?.detail || (editId ? 'No se pudo actualizar el plato.' : 'No se pudo crear el plato.');
-        this.showError(detail);
+        const detail =
+          err?.problemDetail?.detail ||
+          err?.error?.detail ||
+          (editId ? 'No se pudo actualizar el plato.' : 'No se pudo crear el plato.');
+        this.showError(detail, err);
       },
     });
   }
@@ -567,6 +777,7 @@ export class CatalogComponent implements OnInit {
   // Receta BOM (Bill of Materials)
   // ---------------------------------------------------------------------------
   openRecipeModal(dish: DishPriceDto): void {
+    this.clearAlerts();
     this.selectedDish.set(dish);
     this.isActionLoading.set(true);
     this.currentRecipe.set(null);
@@ -600,6 +811,7 @@ export class CatalogComponent implements OnInit {
     this.showRecipeModal.set(false);
     this.selectedDish.set(null);
     this.currentRecipe.set(null);
+    this.formErrorMessage.set(null);
   }
 
   addRecipeItem(): void {
@@ -607,6 +819,7 @@ export class CatalogComponent implements OnInit {
       this.showError('Seleccione un ingrediente y cantidad válida');
       return;
     }
+    this.formErrorMessage.set(null);
 
     const current = [...this.editingRecipeItems()];
     const existingIndex = current.findIndex((i) => i.ingredientId === this.newRecipeIngredientId);
@@ -648,8 +861,8 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        const detail = err?.error?.detail || 'Error al actualizar la receta técnica.';
-        this.showError(detail);
+        const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al actualizar la receta técnica.';
+        this.showError(detail, err);
       },
     });
   }
@@ -658,6 +871,7 @@ export class CatalogComponent implements OnInit {
   // Sobreescritura por Sucursal (Branch Override)
   // ---------------------------------------------------------------------------
   openOverrideModal(dish: DishPriceDto): void {
+    this.clearAlerts();
     this.selectedDish.set(dish);
     this.overrideForm = {
       isAvailable: dish.isAvailable,
@@ -669,6 +883,7 @@ export class CatalogComponent implements OnInit {
   closeOverrideModal(): void {
     this.showOverrideModal.set(false);
     this.selectedDish.set(null);
+    this.formErrorMessage.set(null);
   }
 
   saveBranchOverride(): void {
@@ -697,8 +912,8 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        const detail = err?.error?.detail || 'Error al aplicar sobreescritura de sucursal.';
-        this.showError(detail);
+        const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al aplicar sobreescritura de sucursal.';
+        this.showError(detail, err);
       },
     });
   }
@@ -707,6 +922,7 @@ export class CatalogComponent implements OnInit {
   // Clonación de Plato (Hacia Otra Sucursal o Duplicado en la Misma)
   // ---------------------------------------------------------------------------
   openCloneModal(dish: DishPriceDto): void {
+    this.clearAlerts();
     this.selectedDish.set(dish);
     const currentBranchId = this.activeBranchId() || '';
     const otherBranch = this.branches().find((b) => b.id !== currentBranchId);
@@ -734,6 +950,7 @@ export class CatalogComponent implements OnInit {
   closeCloneModal(): void {
     this.showCloneModal.set(false);
     this.selectedDish.set(null);
+    this.formErrorMessage.set(null);
   }
 
   saveCloneDish(): void {
@@ -768,8 +985,8 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        const detail = err?.error?.detail || 'Error al clonar el plato.';
-        this.showError(detail);
+        const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al clonar el plato.';
+        this.showError(detail, err);
       },
     });
   }
@@ -777,17 +994,49 @@ export class CatalogComponent implements OnInit {
   // ---------------------------------------------------------------------------
   // Insumos y Categorías
   // ---------------------------------------------------------------------------
+  isIngredientLinked(ing: IngredientDto): boolean {
+    return Boolean(ing.linkedToInventory || ing.inventoryItemId);
+  }
+
+  linkIngredientToInventory(ing: IngredientDto): void {
+    if (this.isIngredientLinked(ing)) return;
+    this.clearAlerts();
+    this.linkingIngredientId.set(ing.id);
+
+    this.catalogService.linkIngredientToInventory(ing.id).subscribe({
+      next: (updated) => {
+        this.linkingIngredientId.set(null);
+        this.ingredients.update((list) =>
+          list.map((item) => (item.id === updated.id ? updated : item))
+        );
+        this.showSuccess(`Insumo "${updated.name}" vinculado a Inventario correctamente.`);
+      },
+      error: (err) => {
+        this.linkingIngredientId.set(null);
+        const detail =
+          err?.problemDetail?.detail ||
+          err?.error?.detail ||
+          'No se pudo vincular el insumo con Inventario.';
+        this.showError(detail, err);
+      },
+    });
+  }
+
   openCreateIngredientModal(): void {
+    this.clearAlerts();
     this.editingIngredientId.set(null);
     this.newIngredientForm = {
       name: '',
       unitOfMeasure: 'KG',
       minStockAlert: 1,
+      syncToInventory: this.autoSyncFromCatalogDefault(),
+      inventoryCode: '',
     };
     this.showCreateIngredientModal.set(true);
   }
 
   openEditIngredientModal(ing: IngredientDto): void {
+    this.clearAlerts();
     this.editingIngredientId.set(ing.id);
     this.newIngredientForm = {
       name: ing.name,
@@ -800,6 +1049,7 @@ export class CatalogComponent implements OnInit {
   closeCreateIngredientModal(): void {
     this.editingIngredientId.set(null);
     this.showCreateIngredientModal.set(false);
+    this.formErrorMessage.set(null);
   }
 
   saveIngredient(): void {
@@ -810,6 +1060,13 @@ export class CatalogComponent implements OnInit {
     if (this.newIngredientForm.minStockAlert < 0) {
       this.showError('El stock de alerta no puede ser negativo.');
       return;
+    }
+
+    if (this.newIngredientForm.syncToInventory === false) {
+      this.newIngredientForm.inventoryCode = null;
+    } else if (typeof this.newIngredientForm.inventoryCode === 'string') {
+      const trimmedCode = this.newIngredientForm.inventoryCode.trim();
+      this.newIngredientForm.inventoryCode = trimmedCode ? trimmedCode : null;
     }
 
     this.isActionLoading.set(true);
@@ -828,8 +1085,11 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        const detail = err?.error?.detail || (editId ? 'Error al actualizar insumo.' : 'Error al registrar insumo.');
-        this.showError(detail);
+        const detail =
+          err?.problemDetail?.detail ||
+          err?.error?.detail ||
+          (editId ? 'Error al actualizar insumo.' : 'Error al registrar insumo.');
+        this.showError(detail, err);
       },
     });
   }
@@ -857,12 +1117,13 @@ export class CatalogComponent implements OnInit {
       error: (err) => {
         this.isActionLoading.set(false);
         this.ingredientPendingDelete.set(null);
-        this.showError(err?.error?.detail || 'No se pudo eliminar el insumo.');
+        this.showError(err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar el insumo.', err);
       },
     });
   }
 
   openCreateCategoryModal(): void {
+    this.clearAlerts();
     this.editingCategoryId.set(null);
     const maxOrder = this.categories().length > 0
       ? Math.max(...this.categories().map((c) => c.sortOrder || 0))
@@ -879,6 +1140,7 @@ export class CatalogComponent implements OnInit {
   }
 
   openEditCategoryModal(cat: CategoryDto): void {
+    this.clearAlerts();
     this.editingCategoryId.set(cat.id);
     this.newCategoryForm = {
       name: cat.name,
@@ -895,6 +1157,7 @@ export class CatalogComponent implements OnInit {
     this.editingCategoryId.set(null);
     this.showCreateCategoryModal.set(false);
     this.prefixConflictError.set(null);
+    this.formErrorMessage.set(null);
   }
 
   onCategoryNameChange(name: string): void {
@@ -974,8 +1237,11 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        const detail = err?.error?.detail || (editId ? 'Error al actualizar la categoría.' : 'Error al crear la categoría.');
-        this.showError(detail);
+        const detail =
+          err?.problemDetail?.detail ||
+          err?.error?.detail ||
+          (editId ? 'Error al actualizar la categoría.' : 'Error al crear la categoría.');
+        this.showError(detail, err);
       },
     });
   }
@@ -1003,16 +1269,17 @@ export class CatalogComponent implements OnInit {
       error: (err) => {
         this.isActionLoading.set(false);
         this.categoryPendingDelete.set(null);
-        const detail = err?.error?.detail || 'No se pudo eliminar la categoría.';
-        this.showError(detail);
+        const detail = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar la categoría.';
+        this.showError(detail, err);
       },
     });
   }
 
   // ---------------------------------------------------------------------------
-  // Combos y Packs (Fijo, Opciones Específicas o Armables por Tiempo de Menú)
+  // Combos y Packs (Panel Dinámico Embebido, Categorías 0..* y Complementos)
   // ---------------------------------------------------------------------------
   openCreateComboModal(): void {
+    this.clearAlerts();
     this.editingComboId.set(null);
     const defaultCat = this.categories()[0]?.id || '';
     const defaultDish = this.dishes()[0]?.dishId || null;
@@ -1034,14 +1301,27 @@ export class CatalogComponent implements OnInit {
           sortOrder: 1,
           options: [],
           courseType: null,
+          categoryId: null,
+          minSelections: 1,
+          maxSelections: 1,
         },
       ],
+      modifierGroupIds: [],
     };
-    this.showComboModal.set(true);
+    this.isComboCodeManuallyEdited.set(false);
+    this.comboPriceManuallySet.set(false);
+    this.recalculateComboAutoPrice();
+    this.isComboEditorOpen.set(true);
+    if (defaultCat) {
+      this.suggestComboCodeForCategory(defaultCat);
+    }
   }
 
   openEditComboModal(combo: ComboDto): void {
+    this.clearAlerts();
     this.editingComboId.set(combo.id);
+    this.isComboCodeManuallyEdited.set(true);
+    this.comboPriceManuallySet.set(Number(combo.basePrice ?? 0) > 0);
     this.comboForm = {
       code: combo.code,
       name: combo.name,
@@ -1054,6 +1334,9 @@ export class CatalogComponent implements OnInit {
         selectionMode: it.selectionMode,
         selectionSource: it.selectionSource || (it.selectionMode === 'CHOICE' ? 'SPECIFIC_OPTIONS' : 'FIXED'),
         courseType: it.courseType || null,
+        categoryId: it.categoryId || null,
+        minSelections: it.minSelections ?? (it.isRequired ? 1 : 0),
+        maxSelections: it.maxSelections ?? 1,
         isRequired: it.isRequired,
         defaultDishId: it.defaultDishId || null,
         quantity: it.quantity || 1,
@@ -1064,13 +1347,105 @@ export class CatalogComponent implements OnInit {
           isDefault: opt.isDefault,
         })),
       })),
+      modifierGroupIds: (combo.modifierGroups || []).map((g) => g.id),
     };
-    this.showComboModal.set(true);
+    this.isComboEditorOpen.set(true);
+  }
+
+  computeComboComponentsPrice(): number {
+    const dishMap = new Map(
+      this.dishes().map((d) => [d.dishId, Number(d.effectivePrice ?? d.basePrice ?? 0)])
+    );
+    let total = 0;
+    for (const item of this.comboForm.items) {
+      if ((item.selectionSource || 'FIXED') === 'FIXED' && item.defaultDishId) {
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        total += (dishMap.get(item.defaultDishId) ?? 0) * qty;
+      }
+    }
+    return Number(total.toFixed(2));
+  }
+
+  recalculateComboAutoPrice(force = false): void {
+    if (!force && this.comboPriceManuallySet() && Number(this.comboForm.basePrice) > 0) {
+      return;
+    }
+    const autoSum = this.computeComboComponentsPrice();
+    if (force || autoSum > 0) {
+      this.comboForm.basePrice = autoSum;
+      if (force) {
+        this.comboPriceManuallySet.set(false);
+      }
+    }
+  }
+
+  onComboPriceManualInput(value: number | string | null): void {
+    const parsed = Math.max(0, Number(value) || 0);
+    this.comboForm.basePrice = parsed;
+    this.comboPriceManuallySet.set(parsed > 0);
+    if (parsed === 0) {
+      this.recalculateComboAutoPrice();
+    }
+  }
+
+  onComboFixedDishChange(item: CreateComboItemRequest, dishId: string): void {
+    item.defaultDishId = dishId || null;
+    this.recalculateComboAutoPrice();
+  }
+
+  onComboFixedQtyChange(item: CreateComboItemRequest, qty: number | string | null): void {
+    item.quantity = Math.max(1, Number(qty) || 1);
+    this.recalculateComboAutoPrice();
   }
 
   closeComboModal(): void {
     this.editingComboId.set(null);
-    this.showComboModal.set(false);
+    this.isComboEditorOpen.set(false);
+    this.formErrorMessage.set(null);
+  }
+
+  onComboCategoryChange(categoryId: string): void {
+    this.comboForm.categoryId = categoryId;
+    if (!this.editingComboId() && (!this.isComboCodeManuallyEdited() || !this.comboForm.code.trim())) {
+      this.suggestComboCodeForCategory(categoryId);
+    }
+  }
+
+  onComboCodeManualInput(): void {
+    this.isComboCodeManuallyEdited.set(true);
+  }
+
+  suggestComboCodeManually(): void {
+    if (this.comboForm.categoryId) {
+      this.suggestComboCodeForCategory(this.comboForm.categoryId, true);
+    }
+  }
+
+  suggestComboCodeForCategory(categoryId: string, force = false): void {
+    if (!categoryId || !this.catalogService.suggestNextComboCode) return;
+    this.isSuggestingComboCode.set(true);
+    this.catalogService.suggestNextComboCode(categoryId).subscribe({
+      next: (res) => {
+        this.isSuggestingComboCode.set(false);
+        if (force || !this.isComboCodeManuallyEdited() || !this.comboForm.code.trim()) {
+          this.comboForm.code = res.nextCode;
+        }
+      },
+      error: () => {
+        this.isSuggestingComboCode.set(false);
+      },
+    });
+  }
+
+  isComboModifierGroupSelected(groupId: string): boolean {
+    return this.comboForm.modifierGroupIds.includes(groupId);
+  }
+
+  toggleComboModifierGroup(groupId: string): void {
+    const current = this.comboForm.modifierGroupIds;
+    this.comboForm.modifierGroupIds = current.includes(groupId)
+      ? current.filter((id) => id !== groupId)
+      : [...current, groupId];
   }
 
   addComboItem(): void {
@@ -1087,31 +1462,58 @@ export class CatalogComponent implements OnInit {
         sortOrder: this.comboForm.items.length + 1,
         options: [],
         courseType: null,
+        categoryId: null,
+        minSelections: 1,
+        maxSelections: 1,
       },
     ];
+    this.recalculateComboAutoPrice();
   }
 
   removeComboItem(index: number): void {
     this.comboForm.items = this.comboForm.items.filter((_, idx) => idx !== index);
+    this.recalculateComboAutoPrice();
   }
 
   onComboItemSourceChange(item: CreateComboItemRequest, source: ComboSelectionSource | string): void {
     item.selectionSource = source;
     item.selectionMode = source === 'FIXED' ? 'FIXED' : 'CHOICE';
-    if (source === 'MENU_COURSE') {
+    if (source === 'CATEGORY') {
+      item.courseType = null;
+      item.defaultDishId = null;
+      item.options = [];
+      item.categoryId = item.categoryId || this.categories()[0]?.id || null;
+      item.minSelections = item.minSelections ?? 1;
+      item.maxSelections = Math.max(1, item.minSelections, item.maxSelections ?? 1);
+      item.isRequired = item.minSelections > 0;
+      item.quantity = 1;
+    } else if (source === 'MENU_COURSE') {
       item.courseType = item.courseType || 'MAIN';
+      item.categoryId = null;
       item.defaultDishId = null;
       item.options = [];
     } else if (source === 'SPECIFIC_OPTIONS') {
       item.courseType = null;
+      item.categoryId = null;
       if (!item.options || item.options.length === 0) {
         const firstDish = this.dishes()[0]?.dishId;
         item.options = firstDish ? [{ dishId: firstDish, priceAdjustment: 0, isDefault: true }] : [];
       }
     } else {
       item.courseType = null;
+      item.categoryId = null;
       item.options = [];
       item.defaultDishId = item.defaultDishId || this.dishes()[0]?.dishId || null;
+    }
+    this.recalculateComboAutoPrice();
+  }
+
+  onComboItemMinChange(item: CreateComboItemRequest, minVal: number | string | null): void {
+    const parsedMin = Math.max(0, Number(minVal) || 0);
+    item.minSelections = parsedMin;
+    item.isRequired = parsedMin > 0;
+    if ((item.maxSelections ?? 1) < Math.max(1, parsedMin)) {
+      item.maxSelections = Math.max(1, parsedMin);
     }
   }
 
@@ -1138,6 +1540,26 @@ export class CatalogComponent implements OnInit {
       return;
     }
 
+    for (let i = 0; i < this.comboForm.items.length; i++) {
+      const it = this.comboForm.items[i];
+      if (it.selectionSource === 'CATEGORY') {
+        if (!it.categoryId) {
+          this.showError(`El bloque "${it.name || 'Componente ' + (i + 1)}" requiere seleccionar una categoría.`);
+          return;
+        }
+        const minSel = Math.max(0, Number(it.minSelections ?? 0));
+        const maxSel = Math.max(0, Number(it.maxSelections ?? 1));
+        if (maxSel < 1) {
+          this.showError(`El máximo de selecciones para "${it.name || 'Componente ' + (i + 1)}" debe ser al menos 1.`);
+          return;
+        }
+        if (maxSel < minSel) {
+          this.showError(`En "${it.name || 'Componente ' + (i + 1)}", el máximo (${maxSel}) no puede ser menor al mínimo (${minSel}).`);
+          return;
+        }
+      }
+    }
+
     const req: CreateComboRequest = {
       branchId: this.comboForm.branchId ?? this.activeBranchId(),
       categoryId: this.comboForm.categoryId,
@@ -1145,13 +1567,22 @@ export class CatalogComponent implements OnInit {
       name: this.comboForm.name.trim(),
       description: this.comboForm.description.trim() || null,
       basePrice: Number(this.comboForm.basePrice),
-      items: this.comboForm.items.map((it, idx) => ({
-        ...it,
-        name: it.name.trim() || `Componente ${idx + 1}`,
-        sortOrder: idx + 1,
-        quantity: Math.max(1, Number(it.quantity) || 1),
-        selectionMode: it.selectionSource === 'FIXED' ? 'FIXED' : 'CHOICE',
-      })),
+      modifierGroupIds: [...this.comboForm.modifierGroupIds],
+      items: this.comboForm.items.map((it, idx) => {
+        const isCat = it.selectionSource === 'CATEGORY';
+        const minSel = isCat ? Math.max(0, Number(it.minSelections ?? 0)) : it.isRequired !== false ? 1 : 0;
+        const maxSel = isCat ? Math.max(1, minSel, Number(it.maxSelections ?? 1)) : 1;
+        return {
+          ...it,
+          name: it.name.trim() || `Componente ${idx + 1}`,
+          sortOrder: idx + 1,
+          quantity: isCat ? 1 : Math.max(1, Number(it.quantity) || 1),
+          selectionMode: it.selectionSource === 'FIXED' ? 'FIXED' : 'CHOICE',
+          minSelections: minSel,
+          maxSelections: maxSel,
+          isRequired: minSel > 0,
+        };
+      }),
     };
 
     this.isActionLoading.set(true);
@@ -1168,7 +1599,8 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        this.showError(err?.error?.detail || 'No se pudo guardar el combo.');
+        const detail = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo guardar el combo.';
+        this.showError(detail, err);
       },
     });
   }
@@ -1195,17 +1627,36 @@ export class CatalogComponent implements OnInit {
       error: (err) => {
         this.isActionLoading.set(false);
         this.comboPendingDelete.set(null);
-        this.showError(err?.error?.detail || 'No se pudo eliminar el combo.');
+        this.showError(err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar el combo.', err);
       },
     });
   }
 
-  getComboSourceLabel(source?: string | null, courseType?: CourseType | null): string {
-    if (source === 'MENU_COURSE') {
-      const label = this.courseTypes.find((c) => c.value === courseType)?.label || courseType || 'Tiempo';
-      return `Menú del Día: ${label}`;
+  getComboSourceLabel(
+    sourceOrItem?: ComboItemDto | string | null,
+    courseType?: CourseType | null
+  ): string {
+    if (sourceOrItem && typeof sourceOrItem === 'object') {
+      const it = sourceOrItem;
+      if (it.selectionSource === 'CATEGORY') {
+        const catName =
+          it.categoryName ||
+          this.categories().find((c) => c.id === it.categoryId)?.name ||
+          'Categoría';
+        const min = it.minSelections ?? (it.isRequired ? 1 : 0);
+        const max = it.maxSelections ?? 1;
+        return `Categoría: ${catName} (${min}..${max})`;
+      }
+      return this.getComboSourceLabel(it.selectionSource, it.courseType);
     }
-    if (source === 'SPECIFIC_OPTIONS') {
+    if (sourceOrItem === 'CATEGORY') {
+      return 'Categoría del Catálogo';
+    }
+    if (sourceOrItem === 'MENU_COURSE') {
+      const label = this.courseTypes.find((c) => c.value === courseType)?.label || courseType || 'Tiempo';
+      return `Menú (Legado): ${label}`;
+    }
+    if (sourceOrItem === 'SPECIFIC_OPTIONS') {
       return 'Opciones a elegir';
     }
     return 'Plato fijo';
@@ -1215,6 +1666,7 @@ export class CatalogComponent implements OnInit {
   // Grupos de Complementos y Extras (ModifierGroups)
   // ---------------------------------------------------------------------------
   openCreateModifierGroupModal(): void {
+    this.clearAlerts();
     this.editingModifierGroupId.set(null);
     this.modifierGroupForm = {
       name: '',
@@ -1227,6 +1679,7 @@ export class CatalogComponent implements OnInit {
   }
 
   openEditModifierGroupModal(group: ModifierGroupDto): void {
+    this.clearAlerts();
     this.editingModifierGroupId.set(group.id);
     this.modifierGroupForm = {
       name: group.name,
@@ -1247,6 +1700,7 @@ export class CatalogComponent implements OnInit {
   closeModifierGroupModal(): void {
     this.editingModifierGroupId.set(null);
     this.showModifierGroupModal.set(false);
+    this.formErrorMessage.set(null);
   }
 
   addModifierRow(): void {
@@ -1307,7 +1761,7 @@ export class CatalogComponent implements OnInit {
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        this.showError(err?.error?.detail || 'No se pudo guardar el grupo de complementos.');
+        this.showError(err?.problemDetail?.detail || err?.error?.detail || 'No se pudo guardar el grupo de complementos.', err);
       },
     });
   }
@@ -1334,7 +1788,7 @@ export class CatalogComponent implements OnInit {
       error: (err) => {
         this.isActionLoading.set(false);
         this.modifierGroupPendingDelete.set(null);
-        this.showError(err?.error?.detail || 'No se pudo eliminar el grupo.');
+        this.showError(err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar el grupo.', err);
       },
     });
   }
@@ -1352,16 +1806,23 @@ export class CatalogComponent implements OnInit {
 
   showSuccess(msg: string): void {
     this.errorMessage.set(null);
+    this.formErrorMessage.set(null);
     this.successMessage.set(msg);
+    this.notificationService.success(msg);
   }
 
-  showError(msg: string): void {
+  showError(msg: string, err?: { problemDetail?: unknown }): void {
     this.successMessage.set(null);
     this.errorMessage.set(msg);
+    this.formErrorMessage.set(msg);
+    if (!err?.problemDetail) {
+      this.notificationService.error(msg);
+    }
   }
 
   clearAlerts(): void {
     this.successMessage.set(null);
     this.errorMessage.set(null);
+    this.formErrorMessage.set(null);
   }
 }

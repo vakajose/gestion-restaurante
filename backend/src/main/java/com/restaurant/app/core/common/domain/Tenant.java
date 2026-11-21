@@ -36,6 +36,9 @@ public class Tenant {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    @Column(name = "business_vertical", nullable = false, length = 40)
+    private String businessVertical = "RESTAURANT";
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -125,6 +128,16 @@ public class Tenant {
 
     public void setActive(boolean active) {
         isActive = active;
+    }
+
+    public String getBusinessVertical() {
+        return businessVertical != null && !businessVertical.isBlank() ? businessVertical : "RESTAURANT";
+    }
+
+    public void setBusinessVertical(String businessVertical) {
+        this.businessVertical = (businessVertical != null && !businessVertical.isBlank())
+            ? businessVertical.trim().toUpperCase(java.util.Locale.ROOT)
+            : "RESTAURANT";
     }
 
     public Instant getCreatedAt() {

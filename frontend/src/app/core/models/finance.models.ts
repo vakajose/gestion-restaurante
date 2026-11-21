@@ -1,3 +1,5 @@
+import { BranchServiceSessionDto } from './catalog.models';
+
 export type ShiftStatus = 'OPEN' | 'CLOSED' | 'CONSOLIDATED';
 export type ExpenseType = 'DAILY_OPERATIONAL' | 'MONTHLY_FIXED_PRORATED';
 export type ApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
@@ -163,4 +165,20 @@ export interface ShiftAuditDetailDto {
   orders: OrderAuditSummaryDto[];
   expenses: ExpenseDto[];
   refunds: OrderAuditSummaryDto[];
+}
+
+export interface ServiceSessionOverviewDto {
+  session: BranchServiceSessionDto;
+  shifts: CashShiftDto[];
+  openShiftsCount: number;
+  closedShiftsCount: number;
+  totalInitialCash: number;
+  totalCashSales: number;
+  totalCardSales: number;
+  totalOtherSales: number;
+  totalCashExpenses: number;
+  totalCashRefunds: number;
+  totalExpectedCash: number;
+  totalActualCash: number;
+  totalDifference: number;
 }

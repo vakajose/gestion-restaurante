@@ -25,6 +25,8 @@ public interface CatalogPublicApi {
 
     Optional<IngredientDto> findIngredientById(UUID ingredientId);
 
+    Optional<IngredientDto> findIngredientByInventoryItemId(UUID tenantId, UUID inventoryItemId);
+
     List<ComboDto> getActiveCombosForBranch(UUID tenantId, UUID branchId);
 
     Optional<ComboDto> findComboById(UUID comboId);
@@ -42,4 +44,6 @@ public interface CatalogPublicApi {
     long countDishesByTenant(UUID tenantId, boolean activeOnly);
 
     long countIngredientsByTenant(UUID tenantId);
+
+    java.util.Map<UUID, BigDecimal> getCatalogBaseCosts(UUID tenantId, UUID branchId);
 }

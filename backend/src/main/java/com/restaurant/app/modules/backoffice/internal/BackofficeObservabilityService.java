@@ -162,11 +162,26 @@ class BackofficeObservabilityService {
     }
 
     public PlatformSettingDto updateSetting(String key, String value, PlatformPrincipal actor, String ipAddress) {
+        String normalizedKey = key != null ? key.trim() : "";
+        if (PlatformBrandingService.KEY_PLATFORM_BRAND_NAME.equals(normalizedKey)) {
+            if (value == null || value.isBlank()) {
+                throw new ValidationException("El nombre comercial de la plataforma no puede estar vacío");
+            }
+            if (value.trim().length() > PlatformBrandingService.MAX_BRAND_NAME_LENGTH) {
+                throw new ValidationException(
+                    "El nombre comercial de la plataforma no puede superar "
+                        + PlatformBrandingService.MAX_BRAND_NAME_LENGTH + " caracteres"
+                );
+            }
+        }
         PlatformSettingDto updated = platformSettingsService.updateSetting(
             key,
             value,
             actor != null ? actor.adminId() : null
         );
+        if (PlatformBrandingService.KEY_PLATFORM_BRAND_NAME.equals(updated.key())) {
+            platformSettingsService.invalidateCache();
+        }
         auditService.record(
             actor,
             "PLATFORM_SETTING_UPDATED",

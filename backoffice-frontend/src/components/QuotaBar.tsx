@@ -27,13 +27,13 @@ export function QuotaBar({ resource, usage }: QuotaBarProps) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-semibold text-slate-700">{RESOURCE_LABELS[resource]}</span>
-        <span className={usage.overQuota ? 'font-bold text-danger' : 'text-slate-600'}>
+        <span className="font-semibold text-slate-700 dark:text-slate-200">{RESOURCE_LABELS[resource]}</span>
+        <span className={usage.overQuota ? 'font-bold text-danger dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}>
           {usage.used} / {limit ?? 'Ilimitado'}
           {usage.overQuota ? ' (EXCEDIDO)' : ''}
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
         {limit !== null ? (
           <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${pct}%` }} />
         ) : (

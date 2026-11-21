@@ -12,10 +12,32 @@ interface DailyMenuRepository extends JpaRepository<DailyMenu, UUID> {
 
     Optional<DailyMenu> findByIdAndTenantId(UUID id, UUID tenantId);
 
-    @Query("SELECT m FROM DailyMenu m WHERE m.tenantId = :tenantId AND (:branchId IS NULL OR m.branchId IS NULL OR m.branchId = :branchId) AND (:templateOnly IS NULL OR :templateOnly = FALSE OR m.isTemplate = TRUE) AND m.isActive = TRUE ORDER BY m.name ASC")
+    @Query("SELECT m FROM DailyMenu m WHERE m.tenantId = :tenantId AND (:branchId IS NULL OR m.branchId IS NULL OR m.branchId = :branchId) AND (:templateOnly IS NULL OR :templateOnly = FALSE OR m.isTemplate = TRUE) AND m.isActive = TRUE ORDER BY m.isFullCatalog DESC, m.name ASC")
     List<DailyMenu> findMenus(
         @Param("tenantId") UUID tenantId,
         @Param("branchId") UUID branchId,
         @Param("templateOnly") Boolean templateOnly
+    );
+
+    @Query("SELECT m FROM DailyMenu m WHERE m.tenantId = :tenantId AND m.branchId = :branchId AND m.isFullCatalog = TRUE AND m.isActive = TRUE ORDER BY m.createdAt ASC")
+    List<DailyMenu> findFullCatalogMenusForBranch(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId);
+
+    @Query("SELECT m FROM DailyMenu m WHERE m.tenantId = :tenantId AND m.branchId IS NULL AND m.isFullCatalog = TRUE AND m.isActive = TRUE ORDER BY m.createdAt ASC")
+    List<DailyMenu> findFullCatalogMenusForTenant(@Param("tenantId") UUID tenantId);
+
+    @Query("SELECT m FROM DailyMenu m WHERE m.tenantId = :tenantId AND m.isFullCatalog = TRUE AND m.isActive = TRUE")
+    List<DailyMenu> findAllFullCatalogMenusByTenant(@Param("tenantId") UUID tenantId);
+
+    @Query("SELECT m FROM DailyMenu m WHERE m.tenantId = :tenantId AND m.branchId = :branchId AND UPPER(m.defaultDayOfWeek) = UPPER(:dayOfWeek) AND m.isActive = TRUE")
+    List<DailyMenu> findBranchDefaultMenusByDay(
+        @Param("tenantId") UUID tenantId,
+        @Param("branchId") UUID branchId,
+        @Param("dayOfWeek") String dayOfWeek
+    );
+
+    @Query("SELECT m FROM DailyMenu m WHERE m.tenantId = :tenantId AND m.branchId IS NULL AND UPPER(m.defaultDayOfWeek) = UPPER(:dayOfWeek) AND m.isActive = TRUE")
+    List<DailyMenu> findTenantDefaultMenusByDay(
+        @Param("tenantId") UUID tenantId,
+        @Param("dayOfWeek") String dayOfWeek
     );
 }

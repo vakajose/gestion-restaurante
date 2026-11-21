@@ -590,4 +590,319 @@ class DailyMenuAndServiceSessionIntegrationTests {
         Optional<DailyMenuDto> remaining = Optional.ofNullable(dailyMenuPublicApi.getMenuById(menuDto.id()));
         assertThat(remaining).isPresent();
     }
+
+    @Test
+    @DisplayName("TASK-811: Onboarding EMPTY garantiza categoría General y bloquea eliminar la última categoría restante")
+    void testEmptyOnboardingCreatesGeneralCategoryAndBlocksLastCategoryDelete() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String slug = "empty-biz-" + suffix;
+        String nit = "991" + suffix.substring(0, 6);
+
+        String onboardingPayload = """
+            {
+                "company": {
+                    "legalName": "Negocio Vacio %s",
+                    "slug": "%s",
+                    "nitOrTaxId": "%s",
+                    "logoUrl": ""
+                },
+                "branch": {
+                    "name": "Sucursal Matriz",
+                    "address": "Av. Central 100",
+                    "phone": "+591 2 2110000",
+                    "currency": "BOB"
+                },
+                "businessTemplate": "EMPTY",
+                "includeDemoCatalog": false,
+                "adminUser": {
+                    "fullName": "Admin Vacio",
+                    "username": "adminvacio%s",
+                    "email": "admin-%s@empty.bo",
+                    "password": "PasswordSegura123"
+                }
+            }
+            """.formatted(suffix, slug, nit, suffix.substring(0, 4), suffix);
+
+        MvcResult onboardRes = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(onboardingPayload))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String newToken = objectMapper.readTree(onboardRes.getResponse().getContentAsString()).path("accessToken").asText();
+
+        MvcResult catsRes = mockMvc.perform(get("/api/v1/catalog/categories")
+                .header("Authorization", "Bearer " + newToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        JsonNode cats = objectMapper.readTree(catsRes.getResponse().getContentAsString());
+        assertThat(cats.size()).isEqualTo(1);
+        assertThat(cats.get(0).path("name").asText()).isEqualTo("General");
+        String generalId = cats.get(0).path("id").asText();
+
+        // Bloquea eliminar cuando solo queda 1 categoría
+        mockMvc.perform(delete("/api/v1/catalog/categories/{id}", generalId)
+                .header("Authorization", "Bearer " + newToken))
+            .andExpect(status().is4xxClientError());
+
+        // Crear una segunda categoría habilita eliminar General, pero la nueva última también queda protegida
+        MvcResult cat2Res = mockMvc.perform(post("/api/v1/catalog/categories")
+                .header("Authorization", "Bearer " + newToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Bebidas", "icon": "cup", "sortOrder": 2, "codePrefix": "BEB"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String cat2Id = objectMapper.readTree(cat2Res.getResponse().getContentAsString()).path("id").asText();
+
+        mockMvc.perform(delete("/api/v1/catalog/categories/{id}", generalId)
+                .header("Authorization", "Bearer " + newToken))
+            .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/v1/catalog/categories/{id}", cat2Id)
+                .header("Authorization", "Bearer " + newToken))
+            .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    @DisplayName("TASK-811: Menús multi-día reemplazan conflictos si se solicita y Jornada multi-menú rechaza traslapes o agrega N menús compatibles")
+    void testMultiDayDefaultsReplaceConflictsAndMultiMenuSessionValidation() throws Exception {
+        List<DishPriceDto> dishes = catalogPublicApi.getActiveMenuForBranch(tenantId, baseBranchId);
+        assertThat(dishes.size()).isGreaterThanOrEqualTo(2);
+        UUID dish1Id = dishes.get(0).dishId();
+        UUID dish2Id = dishes.get(1).dishId();
+
+        // 1. Menú A para LUNES y MIÉRCOLES
+        String menuAPayload = """
+            {
+                "branchId": "%s",
+                "name": "Menú Ejecutivo A",
+                "description": "Primer grupo de platos",
+                "priceMode": "INDIVIDUAL_ITEMS",
+                "isTemplate": true,
+                "defaultDaysOfWeek": ["MONDAY", "WEDNESDAY"],
+                "replaceDefaultDayConflicts": false,
+                "items": [
+                    {"dishId": "%s", "courseType": "MAIN", "suggestedQuota": 5, "overridePrice": null, "isMandatoryInPackage": false, "sortOrder": 1, "allowIndividualSale": true, "isUnlimited": false}
+                ],
+                "comboIds": []
+            }
+            """.formatted(isolatedBranchId, dish1Id);
+
+        MvcResult menuARes = mockMvc.perform(post("/api/v1/catalog/menus")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(menuAPayload))
+            .andExpect(status().isCreated())
+            .andReturn();
+        JsonNode menuANode = objectMapper.readTree(menuARes.getResponse().getContentAsString());
+        UUID menuAId = UUID.fromString(menuANode.path("id").asText());
+        assertThat(menuANode.path("defaultDaysOfWeek")).hasSize(2);
+
+        // 2. Menú B reclama MIÉRCOLES y VIERNES con replaceDefaultDayConflicts=true -> remueve WEDNESDAY de Menú A
+        String menuBPayload = """
+            {
+                "branchId": "%s",
+                "name": "Menú Especial B",
+                "description": "Segundo grupo compatible",
+                "priceMode": "INDIVIDUAL_ITEMS",
+                "isTemplate": true,
+                "defaultDaysOfWeek": ["WEDNESDAY", "FRIDAY"],
+                "replaceDefaultDayConflicts": true,
+                "items": [
+                    {"dishId": "%s", "courseType": "MAIN", "suggestedQuota": 7, "overridePrice": null, "isMandatoryInPackage": false, "sortOrder": 1, "allowIndividualSale": true, "isUnlimited": false}
+                ],
+                "comboIds": []
+            }
+            """.formatted(isolatedBranchId, dish2Id);
+
+        MvcResult menuBRes = mockMvc.perform(post("/api/v1/catalog/menus")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(menuBPayload))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID menuBId = UUID.fromString(objectMapper.readTree(menuBRes.getResponse().getContentAsString()).path("id").asText());
+
+        MvcResult menuARefresh = mockMvc.perform(get("/api/v1/catalog/menus/{id}", menuAId)
+                .header("Authorization", "Bearer " + authToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        JsonNode menuADays = objectMapper.readTree(menuARefresh.getResponse().getContentAsString()).path("defaultDaysOfWeek");
+        assertThat(menuADays).hasSize(1);
+        assertThat(menuADays.get(0).asText()).isEqualTo("MONDAY");
+
+        // 3. Menú C traslapa dish1Id -> abrir jornada combinando Menú A + Menú C debe fallar con "Menú incompatible"
+        String menuConflictPayload = """
+            {
+                "branchId": "%s",
+                "name": "Menú Traslapado",
+                "priceMode": "INDIVIDUAL_ITEMS",
+                "isTemplate": true,
+                "defaultDaysOfWeek": [],
+                "replaceDefaultDayConflicts": false,
+                "items": [
+                    {"dishId": "%s", "courseType": "MAIN", "suggestedQuota": 3, "overridePrice": null, "isMandatoryInPackage": false, "sortOrder": 1, "allowIndividualSale": true, "isUnlimited": false}
+                ],
+                "comboIds": []
+            }
+            """.formatted(isolatedBranchId, dish1Id);
+        MvcResult menuConflictRes = mockMvc.perform(post("/api/v1/catalog/menus")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(menuConflictPayload))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID menuConflictId = UUID.fromString(objectMapper.readTree(menuConflictRes.getResponse().getContentAsString()).path("id").asText());
+
+        String invalidSessionPayload = """
+            {
+                "branchId": "%s",
+                "menuMode": "DAILY_MENU",
+                "dailyMenuId": "%s",
+                "menuIds": ["%s", "%s"],
+                "notes": "Intento inválido"
+            }
+            """.formatted(isolatedBranchId, menuAId, menuAId, menuConflictId);
+        MvcResult invalidSessionRes = mockMvc.perform(post("/api/v1/finance/service-sessions/open")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidSessionPayload))
+            .andExpect(status().is4xxClientError())
+            .andReturn();
+        assertThat(invalidSessionRes.getResponse().getContentAsString()).contains("Menú incompatible");
+
+        // 4. Combinar Menú A + Menú B (disjuntos) funciona y expone ambos platos en ShiftMenu
+        String validSessionPayload = """
+            {
+                "branchId": "%s",
+                "menuMode": "DAILY_MENU",
+                "dailyMenuId": "%s",
+                "menuIds": ["%s", "%s"],
+                "notes": "Jornada dual"
+            }
+            """.formatted(isolatedBranchId, menuAId, menuAId, menuBId);
+        MvcResult validSessionRes = mockMvc.perform(post("/api/v1/finance/service-sessions/open")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validSessionPayload))
+            .andExpect(status().isOk())
+            .andReturn();
+        JsonNode validSessionJson = objectMapper.readTree(validSessionRes.getResponse().getContentAsString());
+        assertThat(validSessionJson.path("session").path("menuMode").asText()).isEqualTo("DAILY_MENU");
+        assertThat(validSessionJson.path("session").path("menuIds")).hasSize(2);
+
+        TenantContextHolder.set(new TenantContext(tenantId, isolatedBranchId, adminUserId, "admin", "ADMIN_TENANT"));
+        CashShiftDto shift = financePublicApi.openShift(new OpenShiftRequest(isolatedBranchId, new BigDecimal("80.00")));
+        ShiftMenuDto shiftMenu = dailyMenuPublicApi.getShiftMenu(shift.id()).orElseThrow();
+        assertThat(shiftMenu.items()).extracting(ShiftMenuItemDto::dishId).containsExactlyInAnyOrder(dish1Id, dish2Id);
+    }
+
+    @Test
+    @DisplayName("TASK-811 & TASK-812: Checkout POS aplica overridePrice del Menú y cierre de Jornada consolida totales bloqueando turnos OPEN")
+    void testFinanceServiceSessionCloseGuardConsolidatedTotalsAndOrderOverridePrice() throws Exception {
+        List<DishPriceDto> dishes = catalogPublicApi.getActiveMenuForBranch(tenantId, baseBranchId);
+        DishPriceDto targetDish = dishes.get(0);
+        BigDecimal clientOriginalPrice = targetDish.basePrice();
+        BigDecimal specialMenuPrice = clientOriginalPrice.add(new BigDecimal("17.50")).setScale(2);
+
+        String menuPayload = """
+            {
+                "branchId": "%s",
+                "name": "Menú Precio Especial",
+                "priceMode": "INDIVIDUAL_ITEMS",
+                "isTemplate": true,
+                "defaultDaysOfWeek": [],
+                "replaceDefaultDayConflicts": false,
+                "items": [
+                    {"dishId": "%s", "courseType": "MAIN", "suggestedQuota": 10, "overridePrice": %s, "isMandatoryInPackage": false, "sortOrder": 1, "allowIndividualSale": true, "isUnlimited": true}
+                ],
+                "comboIds": []
+            }
+            """.formatted(isolatedBranchId, targetDish.dishId(), specialMenuPrice.toPlainString());
+        MvcResult menuRes = mockMvc.perform(post("/api/v1/catalog/menus")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(menuPayload))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID specialMenuId = UUID.fromString(objectMapper.readTree(menuRes.getResponse().getContentAsString()).path("id").asText());
+
+        String openSessionPayload = """
+            {
+                "branchId": "%s",
+                "menuMode": "DAILY_MENU",
+                "dailyMenuId": "%s",
+                "menuIds": ["%s"],
+                "notes": "Jornada con overridePrice"
+            }
+            """.formatted(isolatedBranchId, specialMenuId, specialMenuId);
+        MvcResult sessionRes = mockMvc.perform(post("/api/v1/finance/service-sessions/open")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(openSessionPayload))
+            .andExpect(status().isOk())
+            .andReturn();
+        String sessionId = objectMapper.readTree(sessionRes.getResponse().getContentAsString())
+            .path("session").path("id").asText();
+
+        TenantContextHolder.set(new TenantContext(tenantId, isolatedBranchId, adminUserId, "admin", "ADMIN_TENANT"));
+        CashShiftDto shift = financePublicApi.openShift(new OpenShiftRequest(isolatedBranchId, new BigDecimal("100.00")));
+
+        // Bloquear cierre de jornada mientras haya un turno OPEN
+        MvcResult blockedClose = mockMvc.perform(post("/api/v1/finance/service-sessions/{id}/close", sessionId)
+                .header("Authorization", "Bearer " + authToken))
+            .andExpect(status().is4xxClientError())
+            .andReturn();
+        assertThat(blockedClose.getResponse().getContentAsString()).contains("turnos de caja abiertos");
+
+        // Cobro enviando basePrice desde cliente -> OrderServiceImpl impone overridePrice del menú (2 unidades)
+        TenantContextHolder.set(new TenantContext(tenantId, isolatedBranchId, adminUserId, "admin", "ADMIN_TENANT"));
+        OrderDto order = posPublicApi.placeOrder(new CreateOrderRequest(
+            UUID.randomUUID(),
+            isolatedBranchId,
+            shift.id(),
+            "CASH",
+            "Test override price",
+            List.of(new CreateOrderItemRequest(targetDish.dishId(), 2, clientOriginalPrice, null))
+        ));
+        BigDecimal expectedSale = specialMenuPrice.multiply(new BigDecimal("2"));
+        assertThat(order.items().getFirst().unitPrice()).isEqualByComparingTo(specialMenuPrice);
+        assertThat(order.totalAmount()).isEqualByComparingTo(expectedSale);
+
+        // Esperar listener asíncrono de OrderPaidEvent en Finance antes de cerrar turno
+        BigDecimal recordedCashSales = BigDecimal.ZERO;
+        for (int i = 0; i < 30; i++) {
+            CashShiftDto current = financePublicApi.findActiveShift(tenantId, isolatedBranchId).orElseThrow();
+            recordedCashSales = current.totalCashSales() != null ? current.totalCashSales() : BigDecimal.ZERO;
+            if (recordedCashSales.compareTo(expectedSale) >= 0) {
+                break;
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException ignored) {}
+        }
+        assertThat(recordedCashSales).isEqualByComparingTo(expectedSale);
+
+        BigDecimal expectedCash = new BigDecimal("100.00").add(expectedSale);
+        mockMvc.perform(post("/api/v1/finance/shifts/{id}/close", shift.id())
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"actualCash": %s, "notes": "Cierre exacto"}
+                    """.formatted(expectedCash.toPlainString())))
+            .andExpect(status().isOk());
+
+        MvcResult closedSessionRes = mockMvc.perform(post("/api/v1/finance/service-sessions/{id}/close", sessionId)
+                .header("Authorization", "Bearer " + authToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        JsonNode overview = objectMapper.readTree(closedSessionRes.getResponse().getContentAsString());
+        assertThat(overview.path("session").path("status").asText()).isEqualTo("CLOSED");
+        assertThat(overview.path("openShiftsCount").asInt()).isZero();
+        assertThat(overview.path("closedShiftsCount").asInt()).isEqualTo(1);
+        assertThat(new BigDecimal(overview.path("totalInitialCash").asText())).isEqualByComparingTo("100.00");
+        assertThat(new BigDecimal(overview.path("totalCashSales").asText())).isEqualByComparingTo(expectedSale);
+        assertThat(new BigDecimal(overview.path("totalExpectedCash").asText())).isEqualByComparingTo(expectedCash);
+    }
 }

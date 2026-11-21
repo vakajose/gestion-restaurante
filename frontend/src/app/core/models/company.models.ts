@@ -5,9 +5,40 @@ export interface TenantDto {
   legalName: string;
   nitOrTaxId: string;
   slug: string;
+  logoUrl?: string | null;
   isActive: boolean;
+  businessVertical?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface VerticalCapabilitiesDto {
+  hasRecipes: boolean;
+  hasDailyMenus: boolean;
+  hasModifiers: boolean;
+  hasServiceModalities: boolean;
+  hasKitchenComanda: boolean;
+  hasDirectInventory: boolean;
+}
+
+export interface VerticalTemplateOptionDto {
+  code: string;
+  title: string;
+  subtitle: string;
+  sampleItems: string[];
+  emptyTemplate: boolean;
+}
+
+export interface VerticalProfileDto {
+  code: string;
+  displayName: string;
+  description: string;
+  enabled: boolean;
+  comingSoon: boolean;
+  capabilities: VerticalCapabilitiesDto;
+  labels: Record<string, string>;
+  defaultCancellationPolicy: string;
+  availableTemplates: VerticalTemplateOptionDto[];
 }
 
 export interface BranchDto {
@@ -50,17 +81,17 @@ export interface OnboardingCompanyDto {
 }
 
 export interface OnboardingBranchDto {
-  name: string;
+  name?: string | null;
   address?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   phone?: string | null;
-  timezone: string;
-  currency: string;
+  timezone?: string;
+  currency?: string;
 }
 
 export interface OnboardingAdminDto {
-  fullName: string;
+  fullName?: string | null;
   username: string;
   email?: string | null;
   password: string;
@@ -70,9 +101,10 @@ export type BusinessTemplate = 'FAST_FOOD' | 'TRADITIONAL' | 'CAFE' | 'BAR' | 'E
 
 export interface OnboardingRequest {
   company: OnboardingCompanyDto;
-  branch: OnboardingBranchDto;
+  branch?: OnboardingBranchDto | null;
+  businessVertical?: string;
   businessTemplate: BusinessTemplate;
-  includeDemoCatalog: boolean;
+  includeDemoCatalog?: boolean;
   adminUser: OnboardingAdminDto;
 }
 

@@ -155,14 +155,14 @@ export function TenantUsersTab({
                       <p className="text-xs text-slate-500">{u.fullName ?? 'Sin nombre'}</p>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                        <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <ShieldCheck className="h-3.5 w-3.5 text-primary dark:text-indigo-300" />
                         {u.role}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-600">
+                    <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
                       <p>{u.email ?? '—'}</p>
-                      {u.phoneNumber && <p className="text-slate-400">{u.phoneNumber}</p>}
+                      {u.phoneNumber && <p className="text-slate-500 dark:text-slate-400">{u.phoneNumber}</p>}
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -171,13 +171,13 @@ export function TenantUsersTab({
                           customLabel={u.isActive ? 'Activo' : 'Bloqueado'}
                         />
                         {u.mustChangePassword && (
-                          <span className="inline-flex rounded-full bg-warning-light px-2 py-0.5 text-[11px] font-semibold text-warning">
+                          <span className="inline-flex rounded-full border border-amber-200 bg-warning-light px-2 py-0.5 text-[11px] font-semibold text-warning dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                             Cambio de clave pendiente
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {formatInstantDateTime(u.createdAt)}
                     </td>
                     <td className="py-3 px-4 text-right">
@@ -199,19 +199,19 @@ export function TenantUsersTab({
                           >
                             {u.isActive ? (
                               <>
-                                <UserX className="h-3.5 w-3.5 text-danger" />
+                                <UserX className="h-3.5 w-3.5 text-danger dark:text-rose-400" />
                                 Desactivar
                               </>
                             ) : (
                               <>
-                                <UserCheck className="h-3.5 w-3.5 text-success" />
+                                <UserCheck className="h-3.5 w-3.5 text-success dark:text-emerald-400" />
                                 Activar
                               </>
                             )}
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">Solo lectura</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Solo lectura</span>
                       )}
                     </td>
                   </tr>
@@ -297,12 +297,12 @@ export function TenantUsersTab({
                 </div>
               </div>
 
-              <div className="rounded-lg bg-warning-light/60 border border-amber-200 px-3 py-2 text-xs text-warning">
+              <div className="rounded-lg bg-warning-light/60 border border-amber-200 px-3 py-2 text-xs text-warning dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-200">
                 Al confirmar, se revocarán las sesiones activas del usuario y se marcará{' '}
                 <span className="font-mono font-semibold">mustChangePassword = true</span> para su próximo ingreso.
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setResetTarget(null)}

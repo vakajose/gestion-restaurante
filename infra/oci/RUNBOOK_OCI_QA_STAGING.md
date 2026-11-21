@@ -15,7 +15,7 @@ Este documento tiene **dos partes**:
 - [ ] **A2.** Verificar **MFA** en tu usuario principal (*Break-Glass*), anotar **Tenancy OCID** y **Object Storage Namespace**.
 - [ ] **A3.** Crear Compartment `cmp-erp` (y anotar su OCID) + Budget de alerta `$1.00 USD` en `root`.
 - [ ] **A4.** Dentro del Domain `Default` (incluido gratis), crear 2 usuarios no-admin: operador diario `ops-erp` (`grp-erp-ops`, confinado a `cmp-erp`) y cuenta técnica `svc-erp-s3` (`grp-erp-s3`, con **Customer Secret Keys** para S3).
-- [ ] **A5.** Crear las 2 políticas IAM (`pol-erp-ops` y `pol-erp-s3`), **cerrar sesión del usuario Root** e iniciar sesión como **`ops-erp`**.
+- [ ] **A5.** Crear las 3 políticas IAM (`pol-erp-ops`, `pol-erp-s3` y `pol-erp-objectstorage-lifecycle`), **cerrar sesión del usuario Root** e iniciar sesión como **`ops-erp`**.
 
 ### Fase B — Provisión de Infraestructura OCI como `ops-erp` (Red, Buckets, VM 1 y VM 2)
 - [ ] **B1.** Subir el paquete IaC (`terraform/` + `cloud-init/`) a **OCI Resource Manager** dentro de **`cmp-erp`** (o ejecutar Ruta B2 manual si hay que reintentar Availability Domains por capacidad Always Free).
@@ -35,7 +35,7 @@ Este documento tiene **dos partes**:
 ### Fase E — Configuración Manual en `VM 1` (Apps + Caddy + Staging)
 - [ ] **E1.** Conectar por SSH a `VM 1` y verificar `docker-ce`, `fail2ban`, `firewalld` (`80`, `443/tcp`, `443/udp`, `22`) y permisos de `/opt/gestion-restaurante`.
 - [ ] **E2.** Clonar el repositorio en `/opt/gestion-restaurante` y verificar conectividad TCP a `10.0.1.20:5432`.
-- [ ] **E3.** Generar secretos aleatorios (`JWT_SECRET`, `PLATFORM_JWT_SECRET`, hashes `bcrypt` de Caddy escapados con `$$`) y crear `/opt/gestion-restaurante/.env` (con `IMAGE_TAG=staging` temporal hasta el primer release de producción).
+- [ ] **E3.** Generar secretos aleatorios (`JWT_SECRET`, `PLATFORM_JWT_SECRET`, hashes `bcrypt` de Caddy escapados con `$$`) y crear `/opt/gestion-restaurante/.env` (`IMAGE_TAG=latest`, desacoplado de Staging gracias a `docker-compose.infra.yml`).
 
 ### Fase F — Configuración en GitHub (Secrets, Variables, GHCR, Environments)
 - [ ] **F1.** Configurar Secrets (`OCI_VM1_SSH_KEY`, `OCI_VM1_HOST`, `OCI_VM1_USER`) y Variables (`OCI_STAGING_DEPLOY_ENABLED=true`, `OCI_PROD_DEPLOY_ENABLED=false`, `APP_DOMAIN`).
@@ -131,7 +131,14 @@ cat ~/.ssh/oci_erp_ed25519.pub
      Allow group 'Default'/'grp-erp-s3' to manage objects in compartment cmp-erp
      ```
    - Clic en **`Create`**.
-4. **Activar `ops-erp` y retirar la sesión Root:**
+4. Crea una tercera política en **`vakajose (root)`** (`Create Policy`) para Lifecycle automático (`> 30 días`) en `erp-db-backups` (`TASK-705`):
+   - **Name:** `pol-erp-objectstorage-lifecycle` | **Description:** `Autoriza a Object Storage a ejecutar reglas Lifecycle en cmp-erp`
+   - Activa **`Show manual editor`** y pega:
+     ```text
+     Allow service objectstorage-us-ashburn-1 to manage object-family in compartment cmp-erp
+     ```
+   - Clic en **`Create`**.
+5. **Activar `ops-erp` y retirar la sesión Root:**
    - Abre el correo de activación que recibió tu usuario `ops-erp`, define su contraseña y activa su **MFA**.
    - **Cierra sesión del usuario Root (`Profile -> Sign out`)** y vuelve a iniciar sesión en OCI Console como **`ops-erp`**. *(Desde este punto en adelante ya nunca operas como Root en el día a día).*
 
@@ -166,6 +173,8 @@ Tienes **dos rutas**: te recomendamos intentar primero la **Ruta B1 (OCI Resourc
    - `create_compartment`: **`false`** *(ya creado en Paso A3)*
    - `existing_compartment_ocid`: pega el OCID de **`cmp-erp`** (`ocid1.compartment.oc1..aaaa...`)
    - `create_iam_s3_policy`: **`false`** *(ya creada en Paso A5)*
+   - `create_iam_lifecycle_policy`: **`false`** *(ya creada en Paso A5; activar `true` solo si aplicas Terraform como Root)*
+   - `enable_bucket_lifecycle`: **`true`** *(activo por defecto para borrar backups `> 30 días` en `erp-db-backups`)*
    - `create_budget`: **`false`** *(ya creado en Paso A3)*
    - `ssh_public_key`: pega el contenido completo de `~/.ssh/oci_erp_ed25519.pub`
    - `create_compute`: **`true`**
@@ -372,12 +381,13 @@ sudo fail2ban-client status sshd
 timeout 3 bash -c '</dev/tcp/10.0.1.20/5432' && echo "OK VM2 5432 accesible"
 ```
 
-#### E2. Copiar `docker/` en `/opt/gestion-restaurante` (por `scp`)
+#### E2. Copiar `docker/` en `/opt/gestion-restaurante` (por `scp`) y preparar red `restaurant_edge`
 GitHub Actions (`cd-staging.yml` y `cd-production.yml`) hace `cd /opt/gestion-restaurante` y espera que `docker/` viva ahí directamente (no hace `git pull` en `VM 1`, despliega imágenes GHCR). Desde tu Fedora WSL2 local:
 ```bash
 scp -r docker oci-vm1:/opt/gestion-restaurante/
 ```
 *(Alternativamente, si el repo es público, puedes clonar con `git clone <URL> .`).*
+*(Nota: `cd-staging.yml` y `cd-production.yml` crean automáticamente la red externa `restaurant_edge` y levantan `docker-compose.infra.yml`; si actualizas desde una versión previa a `TASK-704`, limpia antes los contenedores legados con `docker rm -f restaurant-prod-caddy restaurant-prod-dozzle 2>/dev/null || true`).*
 
 #### E3. Generar Secretos y crear `/opt/gestion-restaurante/.env`
 Genera 2 secretos JWT independientes y 2 hashes `bcrypt` para Caddy (`DOZZLE` y `STAGING` Basic Auth):
@@ -398,7 +408,7 @@ nano .env
 ```
 **Campos críticos a completar en `/opt/gestion-restaurante/.env`:**
 - `GHCR_OWNER`: tu usuario u organización GitHub en **minúsculas** (ej. `vakajose`).
-- **`IMAGE_TAG=staging`** *(⚠️ **CRÍTICO para el primer Smoke Staging:** `cd-staging.yml` levanta `docker-compose.prod.yml` junto con `docker-compose.staging.yml`, pero `:latest` aún no existe en GHCR hasta que lances Producción. Usar `IMAGE_TAG=staging` temporalmente evita el error `manifest unknown` durante el Smoke Test. Cuando liberes Producción a `main`, lo cambias a `latest`).*
+- **`IMAGE_TAG=latest`** *(Gracias al desacoplamiento `PB-068` entre `docker-compose.infra.yml` y `docker-compose.prod.yml`, `cd-staging.yml` solo levanta Caddy/Dozzle + el stack `staging` sin tocar `prod`, evitando errores `manifest unknown` antes del primer release de producción).*
 - `ACME_EMAIL`: tu correo real (Let's Encrypt envía avisos de expiración aquí).
 - `APP_DOMAIN`, `ADMIN_DOMAIN`, `API_DOMAIN`, `LOGS_DOMAIN`: `app.<tu-subdominio>.duckdns.org`, `admin.<tu-subdominio>.duckdns.org`, `api.<tu-subdominio>.duckdns.org`, `logs.<tu-subdominio>.duckdns.org`.
 - `STAGING_APP_DOMAIN`, `STAGING_ADMIN_DOMAIN`, `STAGING_API_DOMAIN`: `staging-app.<tu-subdominio>.duckdns.org`, `staging-admin.<tu-subdominio>.duckdns.org`, `staging-api.<tu-subdominio>.duckdns.org`.
@@ -477,9 +487,9 @@ En `VM 1`, cuando termines tus pruebas de Staging y quieras liberar recursos:
 ```bash
 cd /opt/gestion-restaurante
 rm -f docker/caddy/conf.d/staging.caddy
-docker compose -f docker/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+docker compose -f docker/docker-compose.infra.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 docker compose -f docker/docker-compose.staging.yml --profile staging down
 ```
-*(Y si además quieres apagar temporalmente los contenedores base `prod` hasta el lanzamiento real, `docker compose -f docker/docker-compose.prod.yml down` — recuerda que en cuentas PAYG ya no existe Idle Reclamation).*
+*(La infraestructura compartida `docker/docker-compose.infra.yml` —Caddy + Dozzle— permanece operando sin levantar ningún contenedor `restaurant-prod-*` de aplicación; si deseas apagarla temporalmente hasta el lanzamiento real, usa `docker compose -f docker/docker-compose.infra.yml down` — recuerda que en cuentas PAYG ya no existe Idle Reclamation).*
 
 > **Siguiente fase (Paso a Producción Go-Live):** Continúa con [`RUNBOOK_OCI_PROD.md`](./RUNBOOK_OCI_PROD.md).

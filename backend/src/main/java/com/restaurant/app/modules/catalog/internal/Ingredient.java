@@ -32,6 +32,9 @@ class Ingredient {
     @Column(name = "min_stock_alert", nullable = false, precision = 12, scale = 4)
     private BigDecimal minStockAlert = BigDecimal.ZERO;
 
+    @Column(name = "inventory_item_id")
+    private UUID inventoryItemId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -84,6 +87,14 @@ class Ingredient {
 
     public void setMinStockAlert(BigDecimal minStockAlert) {
         this.minStockAlert = minStockAlert;
+    }
+
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
+    }
+
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
     }
 
     public Instant getCreatedAt() {

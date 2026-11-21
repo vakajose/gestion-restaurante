@@ -23,10 +23,13 @@ import {
   DishRecipeItemRequest,
   IngredientDto,
   InstantiateShiftMenuRequest,
+  InventoryStrategy,
+  LinkIngredientInventoryRequest,
   ModifierGroupDto,
   NextDishCodeResponse,
   ShiftMenuDto,
   ShiftMenuItemDto,
+  SuggestedMenuResponse,
 } from '../models/catalog.models';
 
 @Injectable({
@@ -93,6 +96,19 @@ export class CatalogService {
   }
 
   /**
+   * Vincula un insumo existente del catálogo a su ítem de inventario (1 clic)
+   */
+  linkIngredientToInventory(
+    ingredientId: string,
+    req?: LinkIngredientInventoryRequest
+  ): Observable<IngredientDto> {
+    return this.http.post<IngredientDto>(
+      `${this.baseUrl}/ingredients/${ingredientId}/link-inventory`,
+      req ?? {}
+    );
+  }
+
+  /**
    * Obtiene los platos con sus precios base o efectivos para la sucursal indicada
    */
   getDishes(branchId?: string, includeInactive = false): Observable<DishPriceDto[]> {
@@ -125,6 +141,18 @@ export class CatalogService {
    */
   updateDish(dishId: string, req: CreateDishRequest): Observable<DishDto> {
     return this.http.put<DishDto>(`${this.baseUrl}/dishes/${dishId}`, req);
+  }
+
+  /**
+   * Actualiza la estrategia de descuento de inventario (ADR-0015) para un plato específico.
+   */
+  updateDishInventoryStrategy(
+    dishId: string,
+    inventoryStrategy: InventoryStrategy
+  ): Observable<DishDto> {
+    return this.http.patch<DishDto>(`${this.baseUrl}/dishes/${dishId}/inventory-strategy`, {
+      inventoryStrategy,
+    });
   }
 
   /**
@@ -181,6 +209,14 @@ export class CatalogService {
       params = params.set('branchId', branchId);
     }
     return this.http.get<ComboDto[]>(`${this.baseUrl}/combos`, { params });
+  }
+
+  /**
+   * Sugiere el siguiente código/SKU secuencial para un combo en la categoría indicada
+   */
+  suggestNextComboCode(categoryId: string): Observable<NextDishCodeResponse> {
+    const params = new HttpParams().set('categoryId', categoryId);
+    return this.http.get<NextDishCodeResponse>(`${this.baseUrl}/combos/next-code`, { params });
   }
 
   /**
@@ -296,16 +332,40 @@ export class CatalogService {
   }
 
   /**
-   * Obtiene la jornada operativa activa o configurada para la sucursal
+   * Duplica un menú existente (copia limpia sin día por defecto)
    */
-  getCurrentServiceSession(branchId?: string | null): Observable<BranchServiceSessionDto | null> {
+  duplicateDailyMenu(id: string, req?: CloneDailyMenuRequest): Observable<DailyMenuDto> {
+    return this.http.post<DailyMenuDto>(`${this.baseUrl}/menus/${id}/duplicate`, req ?? {});
+  }
+
+  /**
+   * Obtiene el menú sugerido para la fecha operativa actual de la sucursal
+   */
+  getSuggestedMenu(branchId?: string | null): Observable<SuggestedMenuResponse | null> {
     let params = new HttpParams();
     if (branchId) {
       params = params.set('branchId', branchId);
     }
-    return this.http.get<BranchServiceSessionDto>(`${this.baseUrl}/service-sessions/current`, { params }).pipe(
+    return this.http.get<SuggestedMenuResponse>(`${this.baseUrl}/menus/suggested`, { params }).pipe(
       catchError(() => of(null))
     );
+  }
+
+  /**
+   * Obtiene la jornada operativa activa o configurada para la sucursal
+   */
+  getCurrentServiceSession(
+    branchId?: string | null,
+    propagateError = false
+  ): Observable<BranchServiceSessionDto | null> {
+    let params = new HttpParams();
+    if (branchId) {
+      params = params.set('branchId', branchId);
+    }
+    const req$ = this.http.get<BranchServiceSessionDto>(`${this.baseUrl}/service-sessions/current`, {
+      params,
+    });
+    return propagateError ? req$ : req$.pipe(catchError(() => of(null)));
   }
 
   /**
@@ -332,10 +392,9 @@ export class CatalogService {
   /**
    * Obtiene el menú activo asignado a un turno de caja con sus cupos reactivos
    */
-  getShiftMenu(shiftId: string): Observable<ShiftMenuDto | null> {
-    return this.http.get<ShiftMenuDto>(`${this.baseUrl}/shifts/${shiftId}/menu`).pipe(
-      catchError(() => of(null))
-    );
+  getShiftMenu(shiftId: string, propagateError = false): Observable<ShiftMenuDto | null> {
+    const req$ = this.http.get<ShiftMenuDto>(`${this.baseUrl}/shifts/${shiftId}/menu`);
+    return propagateError ? req$ : req$.pipe(catchError(() => of(null)));
   }
 
   /**

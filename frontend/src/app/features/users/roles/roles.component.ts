@@ -66,7 +66,7 @@ export class RolesComponent implements OnInit {
     POS: '💳 Punto de Venta (POS)',
     INVENTORY: '📦 Inventario y Kardex',
     FINANCE: '💰 Finanzas y Caja',
-    CATALOG: '🍽️ Catálogo y Recetas',
+    CATALOG: '🍽️ Catálogo',
     CONFIG: '⚙️ Configuración y Sucursales',
     COMPANY: '🏢 Empresa y Sucursales',
     USERS: '👥 Usuarios y Seguridad RBAC',

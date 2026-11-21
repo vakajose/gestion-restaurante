@@ -1,4 +1,4 @@
-import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core';
+import { Injectable, Injector, signal, computed, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -12,6 +12,8 @@ import {
 } from '../models/auth.models';
 import { OnboardingResultDto } from '../models/company.models';
 import { appDb } from '../db/app.database';
+import { ConfigurationService } from './configuration.service';
+import { IdleTimerService } from './idle-timer.service';
 
 export const AUTH_TOKEN_KEY = 'auth_token';
 export const AUTH_REFRESH_TOKEN_KEY = 'auth_refresh_token';
@@ -22,8 +24,9 @@ export const AUTH_USER_KEY = 'auth_user';
 })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly router = inject(Router);
+  private readonly router = inject(Router, { optional: true });
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly injector = inject(Injector);
 
   readonly token = signal<string | null>(null);
   readonly refreshTokenValue = signal<string | null>(null);
@@ -192,7 +195,7 @@ export class AuthService {
       });
     }
     this.clearSession();
-    this.router.navigate(['/auth/login']);
+    this.router?.navigate(['/auth/login']);
   }
 
   /**
@@ -240,6 +243,8 @@ export class AuthService {
           this.refreshTokenValue.set(savedRefresh);
         }
         this.currentUser.set(user);
+        const configService = this.injector.get(ConfigurationService, null);
+        configService?.restoreCachedSessionInactivityTimeout(user.tenantId);
       } catch {
         this.clearSession();
       }
@@ -261,12 +266,29 @@ export class AuthService {
       }
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(response.user));
     }
+
+    this.initializeAuthenticatedSession(response.user?.tenantId);
+  }
+
+  private initializeAuthenticatedSession(tenantId?: string | null): void {
+    const configService = this.injector.get(ConfigurationService, null);
+    const idleTimer = this.injector.get(IdleTimerService, null);
+
+    configService?.clearSessionCache();
+    if (idleTimer) {
+      idleTimer.startWatching();
+    } else if (configService) {
+      configService.loadSessionInactivityTimeout(tenantId).subscribe();
+    }
   }
 
   private clearSession(): void {
     this.token.set(null);
     this.refreshTokenValue.set(null);
     this.currentUser.set(null);
+
+    this.injector.get(IdleTimerService, null)?.stopWatching();
+    this.injector.get(ConfigurationService, null)?.clearSessionCache();
 
     if (this.isBrowser()) {
       localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -278,6 +300,8 @@ export class AuthService {
         };
         appDb.cachedCategories.clear().catch(noop);
         appDb.cachedProducts.clear().catch(noop);
+        appDb.cachedCombos.clear().catch(noop);
+        appDb.cachedShiftMenus.clear().catch(noop);
         appDb.activeShift.clear().catch(noop);
       } catch {
         // Ignorar fallas si IndexedDB no está disponible

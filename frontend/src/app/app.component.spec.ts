@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Title } from '@angular/platform-browser';
 import { AppComponent } from './app.component';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
@@ -66,10 +67,30 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it('should have the title Gestión Restaurante', () => {
+  it('should default title and brandInitial to Tecton and update dynamically from /api/v1/public/platform/branding', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
-    expect(app.title).toBe('Gestión Restaurante');
+    const authService = TestBed.inject(AuthService);
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const titleService = TestBed.inject(Title);
+
+    authService.currentUser.set(mockUser);
+    expect(app.title()).toBe('Tecton');
+    expect(app.brandInitial()).toBe('T');
+
+    fixture.detectChanges();
+
+    const brandingElBefore = fixture.nativeElement.querySelector('[data-testid="platform-brand-name"]') as HTMLElement;
+    expect(brandingElBefore.textContent?.trim()).toBe('Tecton');
+
+    const req = httpTesting.expectOne('/api/v1/public/platform/branding');
+    req.flush({ brandName: 'MiMarca POS' });
+    fixture.detectChanges();
+
+    expect(app.title()).toBe('MiMarca POS');
+    expect(app.brandInitial()).toBe('M');
+    expect(titleService.getTitle()).toBe('MiMarca POS');
+    expect(brandingElBefore.textContent?.trim()).toBe('MiMarca POS');
   });
 
   it('should render theme toggle button and toggle theme on click when authenticated', () => {
@@ -310,6 +331,66 @@ describe('AppComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isSidebarOpen()).toBe(false);
+    });
+  });
+
+  describe('Menú Lateral Declarativo de 2 Niveles (TASK-801 / PB-072)', () => {
+    it('debe desplegar y colapsar sub-ítems de Catálogo e Inventario al pulsar el toggle', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      authService.currentUser.set(mockUser);
+      fixture.detectChanges();
+
+      const app = fixture.componentInstance;
+      expect(app.isGroupExpanded('catalog')).toBe(false);
+
+      const catalogToggle = fixture.nativeElement.querySelector('[data-testid="nav-catalog-toggle"]') as HTMLButtonElement;
+      expect(catalogToggle).toBeTruthy();
+      catalogToggle.click();
+      fixture.detectChanges();
+
+      expect(app.isGroupExpanded('catalog')).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-menus"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-inventory-batch-load"]')).toBeTruthy();
+
+      catalogToggle.click();
+      fixture.detectChanges();
+      expect(app.isGroupExpanded('catalog')).toBe(false);
+    });
+
+    it('debe ocultar sub-ítems específicos de restaurante cuando la plantilla vertical deshabilita esas capacidades', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      authService.currentUser.set(mockUser);
+
+      const app = fixture.componentInstance;
+      app.verticalProfileService.profile.set({
+        code: 'RETAIL',
+        displayName: 'Tienda / Retail',
+        description: 'Retail',
+        enabled: true,
+        comingSoon: false,
+        capabilities: {
+          hasRecipes: false,
+          hasDailyMenus: false,
+          hasModifiers: false,
+          hasServiceModalities: false,
+          hasKitchenComanda: false,
+          hasDirectInventory: true,
+        },
+        labels: {
+          sellableSingular: 'Producto',
+          sellablePlural: 'Productos',
+        },
+        defaultCancellationPolicy: 'RESTOCK_OR_DAMAGE',
+        availableTemplates: [],
+      });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-dishes"]')?.textContent).toContain('Productos');
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-menus"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-modifiers"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-ingredients"]')).toBeFalsy();
     });
   });
 });

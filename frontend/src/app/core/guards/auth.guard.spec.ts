@@ -1,10 +1,17 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  convertToParamMap,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { authGuard, guestGuard, roleGuard, permissionGuard } from './auth.guard';
+import { authGuard, entryRedirectGuard, guestGuard, roleGuard, permissionGuard } from './auth.guard';
 import { AuthService } from '../services/auth.service';
 import { UserDto } from '../models/auth.models';
+import { BOUND_TENANT_STORAGE_KEY } from '../../features/auth/tenant-binding.service';
 
 describe('Auth Guards', () => {
   let authService: AuthService;
@@ -35,6 +42,7 @@ describe('Auth Guards', () => {
           provide: Router,
           useValue: {
             parseUrl: vi.fn((url: string) => url as unknown as UrlTree),
+            createUrlTree: vi.fn((commands: string[]) => commands.join('/') as unknown as UrlTree),
           },
         },
       ],
@@ -175,6 +183,62 @@ describe('Auth Guards', () => {
       } as unknown as ActivatedRouteSnapshot;
 
       const result = TestBed.runInInjectionContext(() => permissionGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/pos');
+      expect(result).toBe('/pos' as unknown as UrlTree);
+    });
+  });
+
+  describe('entryRedirectGuard (PB-083)', () => {
+    it('debe redirigir a /onboarding si no está autenticado y no hay slug ni localStorage', () => {
+      authService.currentUser.set(null);
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/onboarding');
+      expect(result).toBe('/onboarding' as unknown as UrlTree);
+    });
+
+    it('debe redirigir a /auth/login si existe empresa vinculada en localStorage', () => {
+      authService.currentUser.set(null);
+      localStorage.setItem(
+        BOUND_TENANT_STORAGE_KEY,
+        JSON.stringify({ slug: 'mi-restaurante', commercialName: 'Mi Restaurante' })
+      );
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/auth/login');
+      expect(result).toBe('/auth/login' as unknown as UrlTree);
+    });
+
+    it('debe redirigir a /auth/login conservando queryParams si viene ?empresa=<slug>', () => {
+      authService.currentUser.set(null);
+      const route = {
+        queryParamMap: convertToParamMap({ empresa: 'bella-italia' }),
+        queryParams: { empresa: 'bella-italia' },
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.createUrlTree).toHaveBeenCalledWith(['/auth/login'], {
+        queryParams: { empresa: 'bella-italia' },
+      });
+      expect(result).toBe('/auth/login' as unknown as UrlTree);
+    });
+
+    it('debe redirigir a /pos si el usuario ya está autenticado', () => {
+      authService.currentUser.set(mockUser);
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
       expect(router.parseUrl).toHaveBeenCalledWith('/pos');
       expect(result).toBe('/pos' as unknown as UrlTree);
     });

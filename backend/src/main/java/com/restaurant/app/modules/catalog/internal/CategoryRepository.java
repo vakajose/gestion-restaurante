@@ -19,4 +19,6 @@ interface CategoryRepository extends JpaRepository<Category, UUID> {
     boolean existsByTenantIdAndCodePrefixIgnoreCase(UUID tenantId, String codePrefix);
 
     boolean existsByTenantIdAndCodePrefixIgnoreCaseAndIdNot(UUID tenantId, String codePrefix, UUID id);
+
+    long countByTenantId(UUID tenantId);
 }

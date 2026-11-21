@@ -19,6 +19,14 @@ public record CreateIngredientRequest(
 
     @NotNull(message = "El stock mínimo de alerta es obligatorio")
     @DecimalMin(value = "0.0000", message = "El stock mínimo no puede ser negativo")
-    BigDecimal minStockAlert
+    BigDecimal minStockAlert,
+
+    Boolean syncToInventory,
+
+    @Size(max = 50, message = "El código de inventario no puede superar 50 caracteres")
+    String inventoryCode
 ) {
+    public CreateIngredientRequest(String name, String unitOfMeasure, BigDecimal minStockAlert) {
+        this(name, unitOfMeasure, minStockAlert, null, null);
+    }
 }
