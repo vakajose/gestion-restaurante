@@ -411,7 +411,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         session.setDailyMenuId(primaryMenu.getId());
         session.setConfiguredBy(userId);
         session.setNotes(request.notes());
-        session = branchServiceSessionRepository.save(session);
+        session = branchServiceSessionRepository.saveAndFlush(session);
 
         saveSessionMenus(session.getId(), targetMenus);
 
@@ -479,7 +479,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                     template = dailyMenuRepository.saveAndFlush(template);
                 }
 
-                session = branchServiceSessionRepository.save(new BranchServiceSession(
+                session = branchServiceSessionRepository.saveAndFlush(new BranchServiceSession(
                     tenantId,
                     branchId,
                     resolveBranchServiceDate(branchId),
@@ -508,7 +508,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                 DailyMenu suggestedMenu = dailyMenuRepository.findByIdAndTenantId(suggested.suggestedMenu().id(), tenantId)
                     .orElse(null);
                 if (suggestedMenu != null) {
-                    session = branchServiceSessionRepository.save(new BranchServiceSession(
+                    session = branchServiceSessionRepository.saveAndFlush(new BranchServiceSession(
                         tenantId,
                         branchId,
                         resolveBranchServiceDate(branchId),
@@ -525,7 +525,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             }
 
             DailyMenu fullMenu = ensureAndSyncFullCatalogMenuEntity(tenantId, branchId);
-            session = branchServiceSessionRepository.save(new BranchServiceSession(
+            session = branchServiceSessionRepository.saveAndFlush(new BranchServiceSession(
                 tenantId,
                 branchId,
                 resolveBranchServiceDate(branchId),
@@ -1358,6 +1358,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         if (jdbcClient == null || sessionId == null) {
             return;
         }
+        branchServiceSessionRepository.flush();
         jdbcClient.sql("DELETE FROM branch_service_session_menus WHERE session_id = :sid")
             .param("sid", sessionId)
             .update();
@@ -1480,6 +1481,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         if (jdbcClient == null || menu == null || menu.getId() == null) {
             return;
         }
+        dailyMenuRepository.flush();
         UUID tenantId = menu.getTenantId();
         UUID branchId = menu.getBranchId();
 

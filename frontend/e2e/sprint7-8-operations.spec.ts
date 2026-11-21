@@ -488,7 +488,16 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
       path: path.join(SCREENSHOT_DIR, '18_finance_sessions_modal.png'),
       animations: 'disabled',
     });
-    await page.keyboard.press('Escape');
+    const openSessionRespPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/v1/finance/service-sessions/open') &&
+        res.request().method() === 'POST'
+    );
+    await page.locator('[data-testid="confirm-open-service-session-btn"] button').click();
+    const openSessionResp = await openSessionRespPromise;
+    expect(openSessionResp.status()).toBe(200);
+    await expect(page.locator('[data-testid="open-service-session-modal"]')).toBeHidden();
+    await expect(page.locator('[data-testid="active-service-session-card"]')).toBeVisible();
 
     expect(guard.pageErrors).toEqual([]);
     expect(guard.serverErrors).toEqual([]);
