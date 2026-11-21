@@ -46,6 +46,119 @@
     </div>
   }
 
+  <!-- Estación de Impresión y Hardware Térmico ESC/POS (PB-008 / TASK-803) -->
+  @if (thermalPrinterService; as printer) {
+    <app-card
+      title="Estación de Impresión Térmica (ESC/POS)"
+      subtitle="Configura impresión local de este dispositivo: navegador, Red TCP/WiFi (9100), Bluetooth BLE o USB/Serial."
+    >
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end text-xs">
+        <div class="md:col-span-4">
+          <label for="printer-mode-select" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+            Canal de Impresión Local
+          </label>
+          <select
+            id="printer-mode-select"
+            data-testid="printer-mode-select"
+            [ngModel]="printer.config().mode"
+            (ngModelChange)="onPrinterModeChange($event)"
+            class="w-full py-2 px-3 rounded-md bg-canvas border border-border focus:outline-none"
+          >
+            <option value="BROWSER_IFRAME">Navegador / Driver del Sistema (Default)</option>
+            <option value="NETWORK_TCP">Red Local TCP / WiFi (RAW ESC/POS)</option>
+            <option value="WEB_BLUETOOTH">Bluetooth BLE Directo</option>
+            <option value="WEB_USB_SERIAL">USB / Serial Directo</option>
+          </select>
+        </div>
+
+        @if (printer.config().mode === 'NETWORK_TCP') {
+          <div class="md:col-span-3">
+            <label for="printer-tcp-host" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              IP Local Impresora (LAN)
+            </label>
+            <input
+              id="printer-tcp-host"
+              type="text"
+              data-testid="printer-tcp-host"
+              [ngModel]="printer.config().tcpHost"
+              (ngModelChange)="onPrinterTcpConfigChange($event, printer.config().tcpPort)"
+              placeholder="192.168.1.100"
+              class="w-full py-2 px-3 rounded-md bg-canvas border border-border font-mono"
+            />
+          </div>
+          <div class="md:col-span-2">
+            <label for="printer-tcp-port" class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              Puerto RAW
+            </label>
+            <input
+              id="printer-tcp-port"
+              type="number"
+              [ngModel]="printer.config().tcpPort"
+              (ngModelChange)="onPrinterTcpConfigChange(printer.config().tcpHost, $event)"
+              min="9100"
+              max="9109"
+              class="w-full py-2 px-3 rounded-md bg-canvas border border-border font-mono"
+            />
+          </div>
+        }
+
+        @if (printer.config().mode === 'WEB_BLUETOOTH') {
+          <div class="md:col-span-5 flex items-center gap-2">
+            <app-button
+              size="sm"
+              variant="outline-primary"
+              (clicked)="connectBluetoothPrinter()"
+              [disabled]="!printer.supportsWebBluetooth()"
+            >
+              Emparejar Bluetooth BLE
+            </app-button>
+            <span class="text-gray-500">
+              {{ printer.config().bluetoothDeviceName || (printer.supportsWebBluetooth() ? 'Sin vincular' : 'No soportado en este navegador') }}
+            </span>
+          </div>
+        }
+
+        @if (printer.config().mode === 'WEB_USB_SERIAL') {
+          <div class="md:col-span-5 flex items-center gap-2">
+            <app-button
+              size="sm"
+              variant="outline-primary"
+              (clicked)="connectSerialPrinter()"
+              [disabled]="!printer.supportsWebSerial()"
+            >
+              Conectar Puerto USB/Serial
+            </app-button>
+            <span class="text-gray-500">
+              {{ printer.supportsWebSerial() ? 'Listo para vincular' : 'No soportado en este navegador' }}
+            </span>
+          </div>
+        }
+
+        <div class="md:col-span-3 flex items-center justify-between md:justify-end gap-3">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              [ngModel]="printer.config().openCashDrawer"
+              (ngModelChange)="onToggleCashDrawer($event)"
+              class="rounded border-border text-primary"
+            />
+            <span>Abrir gaveta al imprimir</span>
+          </label>
+          @if (selectedTemplate(); as tpl) {
+            <app-button
+              size="sm"
+              variant="primary"
+              data-testid="test-thermal-print-btn"
+              (clicked)="testPrint(tpl)"
+            >
+              Imprimir Prueba
+            </app-button>
+          }
+        </div>
+      </div>
+    </app-card>
+  }
+
   <!-- Layout Principal: 2 Columnas -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     <!-- Columna Izquierda: Listado de Plantillas (5 cols) -->

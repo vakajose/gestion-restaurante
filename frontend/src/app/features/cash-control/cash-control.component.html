@@ -1008,28 +1008,61 @@
         </select>
       </app-form-field>
 
-      <!-- Switch Cocinado / Preparado -->
-      <div class="p-3 bg-canvas rounded-lg border border-border space-y-1">
-        <div class="flex items-center justify-between">
-          <label for="switchWasPrepared" class="font-semibold text-text select-none cursor-pointer">
-            ¿El plato ya fue elaborado en cocina?
-          </label>
-          <input
-            id="switchWasPrepared"
-            type="checkbox"
-            data-testid="switch-was-prepared"
-            [(ngModel)]="cancelWasPrepared"
-            class="h-4 w-4 rounded text-primary focus:ring-primary"
-          />
+      <!-- Política Multi-Rubro de Inventario ante Anulación (PB-076 / TASK-802) -->
+      @if (cancellationPolicy() === 'RESTOCK_OR_DAMAGE') {
+        <div class="p-3 bg-canvas rounded-lg border border-border space-y-2" data-testid="cancellation-restock-policy-box">
+          <p class="font-semibold text-xs text-text">Estado físico de los productos devueltos</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center gap-2 p-2 rounded border border-border cursor-pointer bg-surface">
+              <input
+                type="radio"
+                name="stockDisposition"
+                value="RESTOCK"
+                [checked]="cancelStockDisposition() === 'RESTOCK'"
+                (change)="cancelStockDisposition.set('RESTOCK')"
+              />
+              <span>Reingresar a stock (Buen estado)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded border border-border cursor-pointer bg-surface">
+              <input
+                type="radio"
+                name="stockDisposition"
+                value="WASTE"
+                [checked]="cancelStockDisposition() === 'WASTE'"
+                (change)="cancelStockDisposition.set('WASTE')"
+              />
+              <span>Registrar merma / producto dañado</span>
+            </label>
+          </div>
         </div>
-        <p class="text-[11px] text-text-muted">
-          @if (cancelWasPrepared()) {
-            ⚠️ <strong>SÍ elaborado:</strong> Los insumos ya salieron de almacén. Se enviará a vitrina de reaprovechamiento o se registrará merma en Kardex.
-          } @else {
-            ✅ <strong>NO elaborado:</strong> Los insumos regresarán automáticamente al stock disponible con movimiento de reversión.
-          }
-        </p>
-      </div>
+      } @else if (cancellationPolicy() === 'NO_PHYSICAL_IMPACT') {
+        <div class="p-3 bg-canvas rounded-lg border border-border text-xs text-text-muted" data-testid="cancellation-no-stock-box">
+          ℹ️ Anulación de servicio o plan sin afectación física de inventario.
+        </div>
+      } @else {
+        <!-- Switch Cocinado / Preparado (Restaurante) -->
+        <div class="p-3 bg-canvas rounded-lg border border-border space-y-1">
+          <div class="flex items-center justify-between">
+            <label for="switchWasPrepared" class="font-semibold text-text select-none cursor-pointer">
+              ¿El plato ya fue elaborado en cocina?
+            </label>
+            <input
+              id="switchWasPrepared"
+              type="checkbox"
+              data-testid="switch-was-prepared"
+              [(ngModel)]="cancelWasPrepared"
+              class="h-4 w-4 rounded text-primary focus:ring-primary"
+            />
+          </div>
+          <p class="text-[11px] text-text-muted">
+            @if (cancelWasPrepared()) {
+              ⚠️ <strong>SÍ elaborado:</strong> Los insumos ya salieron de almacén. Se enviará a vitrina de reaprovechamiento o se registrará merma en Kardex.
+            } @else {
+              ✅ <strong>NO elaborado:</strong> Los insumos regresarán automáticamente al stock disponible con movimiento de reversión.
+            }
+          </p>
+        </div>
+      }
 
       <!-- Notas adicionales -->
       <app-form-field label="Notas o Justificación de la Anulación">

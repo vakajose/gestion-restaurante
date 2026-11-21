@@ -206,105 +206,147 @@ class KardexService implements InventoryPublicApi {
         UUID orderId = event.orderId();
         boolean wasPrepared = event.wasPrepared();
         String wastePolicy = event.wastePolicyApplied() != null ? event.wastePolicyApplied() : "ALLOW_AUTO_BUFFER_REUSE";
+        String cancellationPolicy = event.cancellationPolicy() != null && !event.cancellationPolicy().isBlank()
+            ? event.cancellationPolicy().trim().toUpperCase(java.util.Locale.ROOT)
+            : "KITCHEN_PREP_CHECK";
+        String stockDisposition = event.stockDisposition() != null && !event.stockDisposition().isBlank()
+            ? event.stockDisposition().trim().toUpperCase(java.util.Locale.ROOT)
+            : (wasPrepared ? "WASTE" : "RESTOCK");
 
-        log.info("Procesando cancelación de comanda {} en Kardex (wasPrepared={}, wastePolicy={})...",
-            event.ticketNumber(), wasPrepared, wastePolicy);
+        log.info("Procesando cancelación de ticket {} en Kardex (policy={}, disposition={}, wasPrepared={}, wastePolicy={})...",
+            event.ticketNumber(), cancellationPolicy, stockDisposition, wasPrepared, wastePolicy);
 
         ConsumptionResolverPort resolver = getConsumptionResolver();
+
+        if ("NO_PHYSICAL_IMPACT".equals(cancellationPolicy)) {
+            log.debug("Cancelación sin impacto físico de inventario para ticket {}.", event.ticketNumber());
+            return;
+        }
+
+        if ("RESTOCK_OR_DAMAGE".equals(cancellationPolicy)) {
+            boolean restock = "RESTOCK".equals(stockDisposition);
+            processStockDispositionForItems(
+                tenantId,
+                branchId,
+                orderId,
+                event.items(),
+                resolver,
+                restock ? "RETURN_IN" : "WASTE_OUT",
+                restock
+            );
+            return;
+        }
+
+        // Política por defecto (Restaurante): KITCHEN_PREP_CHECK
         if (!wasPrepared) {
-            // Caso 1: NO preparado en cocina -> Reincorporar insumos con CANCELLATION_REVERSAL
+            processStockDispositionForItems(
+                tenantId,
+                branchId,
+                orderId,
+                event.items(),
+                resolver,
+                "CANCELLATION_REVERSAL",
+                true
+            );
+        } else if ("STRICT_WASTE".equalsIgnoreCase(wastePolicy)) {
+            processStockDispositionForItems(
+                tenantId,
+                branchId,
+                orderId,
+                event.items(),
+                resolver,
+                "WASTE_ADJUSTMENT",
+                false
+            );
+        } else {
+            // Buffer de vitrina: Guardar en prepared_dish_buffer para despacho sin nuevo descuento
             for (OrderItemSummary orderItem : event.items()) {
-                Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
-                    ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
-                    : Optional.empty();
-                CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
-                    .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
-
-                if (policy == CatalogConsumptionPolicy.NO_INVENTORY) {
-                    continue;
+                List<UUID> targetDishes = resolveTargetDishes(orderItem);
+                for (UUID targetDishId : targetDishes) {
+                    PreparedDishBuffer bufferItem = new PreparedDishBuffer(
+                        tenantId,
+                        branchId,
+                        orderId,
+                        targetDishId,
+                        orderItem.quantity(),
+                        Instant.now().plus(java.time.Duration.ofHours(8)),
+                        false
+                    );
+                    preparedDishBufferRepository.save(bufferItem);
                 }
+            }
+        }
+    }
 
-                BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
+    private void processStockDispositionForItems(
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        List<OrderItemSummary> items,
+        ConsumptionResolverPort resolver,
+        String movementType,
+        boolean addBackToStock
+    ) {
+        for (OrderItemSummary orderItem : items) {
+            Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
+                ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
+                : Optional.empty();
+            CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
+                .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
 
-                if (policy == CatalogConsumptionPolicy.BOM_RECIPE && resolver != null) {
-                    List<UUID> targetSellables = resolveTargetDishes(orderItem);
-                    for (UUID targetSellableId : targetSellables) {
-                        Optional<SellableConsumptionSpec> targetSpec = resolver.resolveSellableConsumption(tenantId, targetSellableId);
-                        if (targetSpec.isPresent()) {
-                            for (ConsumptionLine line : targetSpec.get().lines()) {
-                                BigDecimal neededQty = line.quantityPerUnit().multiply(orderQty);
-                                restituteStock(tenantId, branchId, orderId, line.ingredientId(), neededQty);
-                            }
+            if (policy == CatalogConsumptionPolicy.NO_INVENTORY) {
+                continue;
+            }
+
+            BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
+
+            if (policy == CatalogConsumptionPolicy.BOM_RECIPE && resolver != null) {
+                List<UUID> targetSellables = resolveTargetDishes(orderItem);
+                for (UUID targetSellableId : targetSellables) {
+                    Optional<SellableConsumptionSpec> targetSpec = resolver.resolveSellableConsumption(tenantId, targetSellableId);
+                    if (targetSpec.isPresent()) {
+                        for (ConsumptionLine line : targetSpec.get().lines()) {
+                            BigDecimal neededQty = line.quantityPerUnit().multiply(orderQty);
+                            applyCancellationMovement(tenantId, branchId, orderId, line.ingredientId(), null, neededQty, movementType, addBackToStock);
                         }
                     }
                 }
+            } else if (policy == CatalogConsumptionPolicy.DIRECT_UNIT && orderItem.dishId() != null) {
+                applyCancellationMovement(tenantId, branchId, orderId, null, orderItem.dishId(), orderQty, movementType, addBackToStock);
+            }
 
-                // Reversión de modificadores con insumo
-                if (orderItem.modifiers() != null && !orderItem.modifiers().isEmpty()) {
-                    for (ModifierItemSummary mod : orderItem.modifiers()) {
-                        if (mod.ingredientId() != null && mod.quantityConsumed() != null && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
-                            BigDecimal neededQty = mod.quantityConsumed().multiply(orderQty);
-                            restituteStock(tenantId, branchId, orderId, mod.ingredientId(), neededQty);
-                        }
+            if (orderItem.modifiers() != null && !orderItem.modifiers().isEmpty()) {
+                for (ModifierItemSummary mod : orderItem.modifiers()) {
+                    if (mod.ingredientId() != null && mod.quantityConsumed() != null && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal neededQty = mod.quantityConsumed().multiply(orderQty);
+                        applyCancellationMovement(tenantId, branchId, orderId, mod.ingredientId(), null, neededQty, movementType, addBackToStock);
                     }
                 }
             }
+        }
+    }
+
+    private void applyCancellationMovement(
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        UUID ingredientId,
+        UUID dishId,
+        BigDecimal qty,
+        String movementType,
+        boolean addBackToStock
+    ) {
+        if (addBackToStock) {
+            if (ingredientId != null) {
+                restituteStock(tenantId, branchId, orderId, ingredientId, qty, movementType);
+            } else if (dishId != null) {
+                restituteDishStock(tenantId, branchId, orderId, dishId, qty, movementType);
+            }
         } else {
-            // Caso 2: SÍ preparado en cocina
-            if ("STRICT_WASTE".equalsIgnoreCase(wastePolicy)) {
-                // Registrar WASTE_ADJUSTMENT para auditar la pérdida económica
-                for (OrderItemSummary orderItem : event.items()) {
-                    Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
-                        ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
-                        : Optional.empty();
-                    CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
-                        .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
-
-                    if (policy == CatalogConsumptionPolicy.NO_INVENTORY) {
-                        continue;
-                    }
-
-                    BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
-
-                    if (policy == CatalogConsumptionPolicy.BOM_RECIPE && resolver != null) {
-                        List<UUID> targetSellables = resolveTargetDishes(orderItem);
-                        for (UUID targetSellableId : targetSellables) {
-                            Optional<SellableConsumptionSpec> targetSpec = resolver.resolveSellableConsumption(tenantId, targetSellableId);
-                            if (targetSpec.isPresent()) {
-                                for (ConsumptionLine line : targetSpec.get().lines()) {
-                                    BigDecimal neededQty = line.quantityPerUnit().multiply(orderQty);
-                                    recordWasteMovement(tenantId, branchId, orderId, line.ingredientId(), neededQty);
-                                }
-                            }
-                        }
-                    }
-
-                    if (orderItem.modifiers() != null && !orderItem.modifiers().isEmpty()) {
-                        for (ModifierItemSummary mod : orderItem.modifiers()) {
-                            if (mod.ingredientId() != null && mod.quantityConsumed() != null && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
-                                BigDecimal neededQty = mod.quantityConsumed().multiply(orderQty);
-                                recordWasteMovement(tenantId, branchId, orderId, mod.ingredientId(), neededQty);
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Buffer de vitrina: Guardar en prepared_dish_buffer para despacho sin nuevo descuento
-                for (OrderItemSummary orderItem : event.items()) {
-                    List<UUID> targetDishes = resolveTargetDishes(orderItem);
-                    for (UUID targetDishId : targetDishes) {
-                        PreparedDishBuffer bufferItem = new PreparedDishBuffer(
-                            tenantId,
-                            branchId,
-                            orderId,
-                            targetDishId,
-                            orderItem.quantity(),
-                            Instant.now().plus(java.time.Duration.ofHours(8)),
-                            false
-                        );
-                        preparedDishBufferRepository.save(bufferItem);
-                    }
-                }
+            if (ingredientId != null) {
+                recordWasteMovement(tenantId, branchId, orderId, ingredientId, qty, movementType);
+            } else if (dishId != null) {
+                recordDishWasteMovement(tenantId, branchId, orderId, dishId, qty, movementType);
             }
         }
     }
@@ -319,7 +361,7 @@ class KardexService implements InventoryPublicApi {
         return List.of();
     }
 
-    private void restituteStock(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal qtyToRestitute) {
+    private void restituteStock(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal qtyToRestitute, String movementType) {
         BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, ingredientId)
             .orElse(null);
 
@@ -342,7 +384,7 @@ class KardexService implements InventoryPublicApi {
             branchId,
             ingredientId,
             null,
-            "CANCELLATION_REVERSAL",
+            movementType,
             qtyToRestitute,
             unitCost,
             totalCost,
@@ -356,7 +398,40 @@ class KardexService implements InventoryPublicApi {
         syncInventoryItemDelta(tenantId, stock.getInventoryItemId(), qtyToRestitute, null);
     }
 
-    private void recordWasteMovement(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal wasteQty) {
+    private void restituteDishStock(UUID tenantId, UUID branchId, UUID orderId, UUID dishId, BigDecimal qtyToRestitute, String movementType) {
+        BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId)
+            .orElse(null);
+        BigDecimal currentQty = stock != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+        BigDecimal unitCost = stock != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+        BigDecimal newQuantity = currentQty.add(qtyToRestitute);
+
+        if (stock != null) {
+            stock.setCurrentQuantity(newQuantity);
+            branchStockRepository.save(stock);
+        } else {
+            stock = new BranchStock(tenantId, branchId, null, dishId, newQuantity, unitCost);
+            branchStockRepository.save(stock);
+        }
+
+        BigDecimal totalCost = unitCost.multiply(qtyToRestitute).setScale(2, RoundingMode.HALF_UP);
+        KardexMovement movement = new KardexMovement(
+            tenantId,
+            branchId,
+            null,
+            dishId,
+            movementType,
+            qtyToRestitute,
+            unitCost,
+            totalCost,
+            newQuantity,
+            orderId,
+            Instant.now(),
+            null
+        );
+        kardexMovementRepository.save(movement);
+    }
+
+    private void recordWasteMovement(UUID tenantId, UUID branchId, UUID orderId, UUID ingredientId, BigDecimal wasteQty, String movementType) {
         BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, ingredientId)
             .orElse(null);
 
@@ -369,7 +444,7 @@ class KardexService implements InventoryPublicApi {
             branchId,
             ingredientId,
             null,
-            "WASTE_ADJUSTMENT",
+            movementType,
             wasteQty,
             unitCost,
             totalCost,
@@ -381,6 +456,31 @@ class KardexService implements InventoryPublicApi {
         if (stock != null) {
             movement.setInventoryItemId(stock.getInventoryItemId());
         }
+        kardexMovementRepository.save(movement);
+    }
+
+    private void recordDishWasteMovement(UUID tenantId, UUID branchId, UUID orderId, UUID dishId, BigDecimal wasteQty, String movementType) {
+        BranchStock stock = branchStockRepository.findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId)
+            .orElse(null);
+
+        BigDecimal currentQty = stock != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+        BigDecimal unitCost = stock != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+        BigDecimal totalCost = unitCost.multiply(wasteQty).setScale(2, RoundingMode.HALF_UP);
+
+        KardexMovement movement = new KardexMovement(
+            tenantId,
+            branchId,
+            null,
+            dishId,
+            movementType,
+            wasteQty,
+            unitCost,
+            totalCost,
+            currentQty,
+            orderId,
+            Instant.now(),
+            null
+        );
         kardexMovementRepository.save(movement);
     }
 

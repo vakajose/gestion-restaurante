@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import {
   PaperFormat,
   ReceiptDiscountPrintData,
@@ -7,6 +7,7 @@ import {
   SalesReceiptPrintData,
 } from './reporting.models';
 import { OrderDto } from '../models/pos.models';
+import { ThermalPrinterService } from './thermal-printer.service';
 
 export const FALLBACK_POS_RECEIPT_TEMPLATE: ReportTemplate = {
   id: 'a0000000-0000-0000-0000-000000000001',
@@ -26,6 +27,7 @@ export const FALLBACK_POS_RECEIPT_TEMPLATE: ReportTemplate = {
   providedIn: 'root',
 })
 export class ReportPrintService {
+  private readonly thermalPrinterService = inject(ThermalPrinterService, { optional: true });
 
   /**
    * Transforma una orden (OrderDto) al modelo agnóstico SalesReceiptPrintData,
@@ -284,10 +286,17 @@ export class ReportPrintService {
   }
 
   /**
-   * Dispara la impresión silenciosa y nativa a través de un iframe oculto.
-   * Sin captura de pantalla del DOM ni forzamiento de hoja carta en impresoras térmicas de 58/80mm.
+   * Despacha impresion por hardware termico ESC/POS si esta configurado y aplica,
+   * o realiza impresion silenciosa nativa a traves de un iframe oculto.
    */
-  printReceipt(template: ReportTemplate, data: SalesReceiptPrintData): Promise<void> {
+  async printReceipt(template: ReportTemplate, data: SalesReceiptPrintData, branchId?: string): Promise<void> {
+    if (this.thermalPrinterService) {
+      const handledByHardware = await this.thermalPrinterService.tryPrintHardware(template, data, branchId);
+      if (handledByHardware) {
+        return;
+      }
+    }
+
     return new Promise((resolve, reject) => {
       try {
         const fullHtml = this.buildFullHtmlDocument(template, data);

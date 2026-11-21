@@ -13,6 +13,9 @@ export type CancellationReason =
 
 export type RefundMethod = 'CASH' | 'DIGITAL';
 
+export type CancellationPolicyType = 'KITCHEN_PREP_CHECK' | 'RESTOCK_OR_DAMAGE' | 'NO_PHYSICAL_IMPACT';
+export type CancellationStockDispositionType = 'WASTE' | 'RESTOCK' | 'NONE';
+
 export interface CancelOrderRequest {
   cancellationReason: CancellationReason | string;
   cancellationNotes?: string;
@@ -20,6 +23,8 @@ export interface CancelOrderRequest {
   wasPrepared: boolean;
   supervisorPin?: string;
   authorizationRequestId?: string;
+  cancellationPolicy?: CancellationPolicyType;
+  stockDisposition?: CancellationStockDispositionType;
 }
 
 export type SyncStatus = 'PENDING' | 'SYNCED' | 'FAILED';

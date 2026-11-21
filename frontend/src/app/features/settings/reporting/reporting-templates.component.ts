@@ -5,6 +5,10 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ReportingService } from '../../../core/reporting/reporting.service';
 import { ReportPrintService } from '../../../core/reporting/report-print.service';
 import {
+  PrinterTransportMode,
+  ThermalPrinterService,
+} from '../../../core/reporting/thermal-printer.service';
+import {
   ReportTemplate,
   PaperFormat,
   StylePreset,
@@ -39,6 +43,7 @@ import {
 export class ReportingTemplatesComponent implements OnInit {
   readonly reportingService = inject(ReportingService);
   readonly reportPrintService = inject(ReportPrintService);
+  readonly thermalPrinterService = inject(ThermalPrinterService, { optional: true });
   readonly branchContextService = inject(BranchContextService);
   readonly authService = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -345,11 +350,46 @@ export class ReportingTemplatesComponent implements OnInit {
       notes: 'Impresión de prueba',
     };
 
-    this.reportPrintService.printReceipt(tpl, mockData).catch(() => {
+    this.reportPrintService.printReceipt(tpl, mockData, this.currentBranchId()).catch((err: unknown) => {
+      const detail = err instanceof Error ? err.message : 'No se pudo completar la impresión de prueba.';
       this.feedbackMessage.set({
         type: 'error',
-        text: 'No se pudo abrir el diálogo de impresión.',
+        text: detail,
       });
     });
+  }
+
+  onPrinterModeChange(mode: PrinterTransportMode): void {
+    this.thermalPrinterService?.updateConfig({ mode });
+  }
+
+  onPrinterTcpConfigChange(tcpHost: string, tcpPort: number): void {
+    this.thermalPrinterService?.updateConfig({ tcpHost, tcpPort: Number(tcpPort) || 9100 });
+  }
+
+  onToggleCashDrawer(openCashDrawer: boolean): void {
+    this.thermalPrinterService?.updateConfig({ openCashDrawer });
+  }
+
+  async connectBluetoothPrinter(): Promise<void> {
+    if (!this.thermalPrinterService) return;
+    try {
+      const name = await this.thermalPrinterService.pairBluetoothPrinter();
+      this.feedbackMessage.set({ type: 'success', text: `Impresora Bluetooth conectada: ${name}` });
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : 'No se pudo conectar impresora Bluetooth.';
+      this.feedbackMessage.set({ type: 'error', text: detail });
+    }
+  }
+
+  async connectSerialPrinter(): Promise<void> {
+    if (!this.thermalPrinterService) return;
+    try {
+      await this.thermalPrinterService.pairSerialPrinter();
+      this.feedbackMessage.set({ type: 'success', text: 'Puerto Serial/USB térmico conectado.' });
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : 'No se pudo conectar puerto Serial/USB.';
+      this.feedbackMessage.set({ type: 'error', text: detail });
+    }
   }
 }

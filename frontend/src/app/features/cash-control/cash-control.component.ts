@@ -11,6 +11,7 @@ import { FinanceService } from '../../core/services/finance.service';
 import { PosService } from '../../core/services/pos.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
 import { ReportTemplate } from '../../core/reporting/reporting.models';
@@ -53,6 +54,9 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly branchContextService = inject(BranchContextService);
   readonly notifService = inject(NotificationService);
   readonly reportPrintService = inject(ReportPrintService);
+  readonly verticalProfileService = inject(VerticalProfileService);
+  readonly cancellationPolicy = this.verticalProfileService.defaultCancellationPolicy;
+  readonly cancelStockDisposition = signal<'RESTOCK' | 'WASTE'>('RESTOCK');
   readonly reportingService = inject(ReportingService, { optional: true });
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -563,6 +567,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.cancelReason.set('CUSTOMER_RETRACTED');
     this.cancelRefundMethod.set(order.paymentMethod?.toUpperCase() === 'CASH' ? 'CASH' : 'DIGITAL');
     this.cancelWasPrepared.set(false);
+    this.cancelStockDisposition.set('RESTOCK');
     this.cancelNotes.set('');
     this.supervisorPin.set('');
     this.authIdToResolve.set(null);
@@ -600,15 +605,28 @@ export class CashControlComponent implements OnInit, OnDestroy {
     }
 
     this.isSubmittingCancel.set(true);
-    this.posService
-      .cancelOrder(order.id, {
-        cancellationReason: this.cancelReason(),
-        cancellationNotes: this.cancelNotes().trim() || undefined,
-        refundMethod: this.cancelRefundMethod(),
-        wasPrepared: this.cancelWasPrepared(),
-        supervisorPin: pin,
-        authorizationRequestId: this.authIdToResolve() || undefined,
-      })
+    const activePolicy = this.cancellationPolicy();
+    const basePayload = {
+      cancellationReason: this.cancelReason(),
+      cancellationNotes: this.cancelNotes().trim() || undefined,
+      refundMethod: this.cancelRefundMethod(),
+      wasPrepared: this.cancelWasPrepared(),
+      supervisorPin: pin,
+      authorizationRequestId: this.authIdToResolve() || undefined,
+    };
+    const requestPayload =
+      activePolicy === 'KITCHEN_PREP_CHECK'
+        ? basePayload
+        : {
+            ...basePayload,
+            cancellationPolicy: activePolicy as 'RESTOCK_OR_DAMAGE' | 'NO_PHYSICAL_IMPACT',
+            stockDisposition:
+              activePolicy === 'NO_PHYSICAL_IMPACT'
+                ? ('NONE' as const)
+                : this.cancelStockDisposition(),
+          };
+
+    this.posService.cancelOrder(order.id, requestPayload)
       .subscribe({
         next: (res) => {
           this.isSubmittingCancel.set(false);

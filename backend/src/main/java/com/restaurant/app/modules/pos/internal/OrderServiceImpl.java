@@ -892,16 +892,31 @@ class OrderServiceImpl implements PosPublicApi {
             throw new ValidationException("Debe proporcionar el PIN del supervisor o el ID de una solicitud de autorización aprobada");
         }
 
+        String effectivePolicy = resolveEffectiveCancellationPolicy(request);
+        String effectiveDisposition;
         String wastePolicy;
-        if (request.wasPrepared()) {
-            String configVal = configurationPublicApi.getString(
-                SystemParameter.POS_CANCELLATION_PREPARED_WASTE_POLICY,
-                order.getBranchId(),
-                tenantId
-            );
-            wastePolicy = configVal != null && !configVal.isBlank() ? configVal : "ALLOW_AUTO_BUFFER_REUSE";
+
+        if ("NO_PHYSICAL_IMPACT".equalsIgnoreCase(effectivePolicy)) {
+            effectiveDisposition = "NONE";
+            wastePolicy = "NO_PHYSICAL_IMPACT";
+        } else if ("RESTOCK_OR_DAMAGE".equalsIgnoreCase(effectivePolicy)) {
+            boolean isWaste = "WASTE".equalsIgnoreCase(request.stockDisposition()) || request.wasPrepared();
+            effectiveDisposition = isWaste ? "WASTE" : "RESTOCK";
+            wastePolicy = isWaste ? "WASTE_ADJUSTMENT" : "RESTOCK_RETURN_IN";
         } else {
-            wastePolicy = "CANCELLATION_REVERSAL";
+            effectivePolicy = "KITCHEN_PREP_CHECK";
+            if (request.wasPrepared()) {
+                effectiveDisposition = "WASTE";
+                String configVal = configurationPublicApi.getString(
+                    SystemParameter.POS_CANCELLATION_PREPARED_WASTE_POLICY,
+                    order.getBranchId(),
+                    tenantId
+                );
+                wastePolicy = configVal != null && !configVal.isBlank() ? configVal : "ALLOW_AUTO_BUFFER_REUSE";
+            } else {
+                effectiveDisposition = "RESTOCK";
+                wastePolicy = "CANCELLATION_REVERSAL";
+            }
         }
 
         String refundMethod = request.refundMethod() != null ? request.refundMethod().trim().toUpperCase() : "CASH";
@@ -959,10 +974,19 @@ class OrderServiceImpl implements PosPublicApi {
             summaries,
             saved.getCancelledAt(),
             saved.getCancelledBy(),
-            saved.getCancellationAuthorizedBy()
+            saved.getCancellationAuthorizedBy(),
+            effectivePolicy,
+            effectiveDisposition
         ));
 
         return toOrderDto(saved);
+    }
+
+    private String resolveEffectiveCancellationPolicy(CancelOrderRequest request) {
+        if (request.cancellationPolicy() != null && !request.cancellationPolicy().isBlank()) {
+            return request.cancellationPolicy().trim().toUpperCase(java.util.Locale.ROOT);
+        }
+        return "KITCHEN_PREP_CHECK";
     }
 
     private String resolveOrderItemTitle(OrderItem item) {

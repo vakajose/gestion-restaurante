@@ -5,10 +5,15 @@ import com.restaurant.app.modules.reporting.api.CreateReportTemplateRequest;
 import com.restaurant.app.modules.reporting.api.ReportTemplateAssignmentDto;
 import com.restaurant.app.modules.reporting.api.ReportTemplateDto;
 import com.restaurant.app.modules.reporting.api.SetTemplateAssignmentRequest;
+import com.restaurant.app.modules.reporting.api.TcpPrintRequest;
+import com.restaurant.app.modules.reporting.api.TcpPrintResultDto;
 import com.restaurant.app.modules.reporting.api.UpdateReportTemplateRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,9 +32,19 @@ import java.util.UUID;
 class ReportingController {
 
     private final ReportingService reportingService;
+    private final ObjectProvider<TcpPrinterClientService> tcpPrinterClientServiceProvider;
 
     ReportingController(ReportingService reportingService) {
+        this(reportingService, null);
+    }
+
+    @Autowired
+    ReportingController(
+        ReportingService reportingService,
+        ObjectProvider<TcpPrinterClientService> tcpPrinterClientServiceProvider
+    ) {
         this.reportingService = reportingService;
+        this.tcpPrinterClientServiceProvider = tcpPrinterClientServiceProvider;
     }
 
     @GetMapping("/templates")
@@ -98,5 +113,19 @@ class ReportingController {
         UUID effectiveBranchId = branchId != null ? branchId : TenantContextHolder.getBranchId();
         ReportTemplateDto resolved = reportingService.resolveTemplate(tenantId, effectiveBranchId, moduleCode, reportType);
         return ResponseEntity.ok(resolved);
+    }
+
+    @PostMapping("/print/tcp")
+    @PreAuthorize("hasAuthority('pos:access') or hasAuthority('settings:read') or hasRole('ADMIN_TENANT') or hasRole('SUPERADMIN')")
+    public ResponseEntity<TcpPrintResultDto> printThermalTcp(@Valid @RequestBody TcpPrintRequest request) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        UUID effectiveBranchId = request.branchId() != null ? request.branchId() : TenantContextHolder.getBranchId();
+        TcpPrinterClientService tcpClient = tcpPrinterClientServiceProvider != null
+            ? tcpPrinterClientServiceProvider.getIfAvailable()
+            : null;
+        if (tcpClient == null) {
+            throw new IllegalStateException("Servicio TcpPrinterClientService no disponible");
+        }
+        return ResponseEntity.ok(tcpClient.dispatch(tenantId, effectiveBranchId, request));
     }
 }

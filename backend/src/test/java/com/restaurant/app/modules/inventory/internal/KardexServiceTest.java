@@ -339,4 +339,66 @@ class KardexServiceTest {
         assertThat(buffers).isNotEmpty();
         assertThat(buffers.get(0).getQuantity()).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("TASK-802 / PB-076: Debe procesar políticas multi-rubro RESTOCK_OR_DAMAGE (RETURN_IN / WASTE_OUT) y NO_PHYSICAL_IMPACT")
+    void testProcessOrderCancellation_multiVerticalPolicies() {
+        List<DishPriceDto> menu = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId);
+        DishPriceDto burger = menu.stream()
+            .filter(d -> d.name().toLowerCase().contains("hamburguesa"))
+            .findFirst()
+            .orElseThrow();
+
+        StockBalanceDto carneStart = kardexService.getBranchStockSummary(tenantId, branchId).stream()
+            .filter(s -> s.ingredientName().toLowerCase().contains("carne"))
+            .findFirst()
+            .orElseThrow();
+
+        // 1. RESTOCK_OR_DAMAGE + RESTOCK -> registra RETURN_IN y reincorpora stock
+        UUID restockOrderId = UUID.randomUUID();
+        kardexService.processOrderDeduction(new OrderPaidEvent(
+            UUID.randomUUID(), tenantId, branchId, restockOrderId, UUID.randomUUID(), "T-RET-1",
+            List.of(new OrderItemSummary(burger.dishId(), burger.name(), 2, burger.effectivePrice(), burger.effectivePrice().multiply(BigDecimal.valueOf(2)))),
+            burger.effectivePrice().multiply(BigDecimal.valueOf(2)), "CASH", Instant.now()
+        ));
+        kardexService.processOrderCancellation(new OrderCancelledEvent(
+            UUID.randomUUID(), tenantId, branchId, restockOrderId, UUID.randomUUID(), "T-RET-1",
+            burger.effectivePrice().multiply(BigDecimal.valueOf(2)), "CASH", false, "RESTOCK_RETURN_IN",
+            List.of(new OrderItemSummary(burger.dishId(), burger.name(), 2, burger.effectivePrice(), burger.effectivePrice().multiply(BigDecimal.valueOf(2)))),
+            Instant.now(), UUID.randomUUID(), UUID.randomUUID(),
+            "RESTOCK_OR_DAMAGE", "RESTOCK"
+        ));
+
+        StockBalanceDto carneAfterRestock = kardexService.getBranchStockSummary(tenantId, branchId).stream()
+            .filter(s -> s.ingredientName().toLowerCase().contains("carne"))
+            .findFirst()
+            .orElseThrow();
+        assertThat(carneAfterRestock.currentQuantity()).isEqualByComparingTo(carneStart.currentQuantity());
+        assertThat(kardexService.getKardexMovements(tenantId, branchId, carneStart.ingredientId()))
+            .anyMatch(m -> "RETURN_IN".equals(m.movementType()) && restockOrderId.equals(m.referenceId()));
+
+        // 2. RESTOCK_OR_DAMAGE + WASTE -> registra WASTE_OUT sin devolver stock
+        UUID wasteOrderId = UUID.randomUUID();
+        kardexService.processOrderCancellation(new OrderCancelledEvent(
+            UUID.randomUUID(), tenantId, branchId, wasteOrderId, UUID.randomUUID(), "T-WST-1",
+            burger.effectivePrice(), "CASH", true, "WASTE_ADJUSTMENT",
+            List.of(new OrderItemSummary(burger.dishId(), burger.name(), 1, burger.effectivePrice(), burger.effectivePrice())),
+            Instant.now(), UUID.randomUUID(), UUID.randomUUID(),
+            "RESTOCK_OR_DAMAGE", "WASTE"
+        ));
+        assertThat(kardexService.getKardexMovements(tenantId, branchId, carneStart.ingredientId()))
+            .anyMatch(m -> "WASTE_OUT".equals(m.movementType()) && wasteOrderId.equals(m.referenceId()));
+
+        // 3. NO_PHYSICAL_IMPACT -> cero movimientos generados
+        UUID noImpactOrderId = UUID.randomUUID();
+        kardexService.processOrderCancellation(new OrderCancelledEvent(
+            UUID.randomUUID(), tenantId, branchId, noImpactOrderId, UUID.randomUUID(), "T-SRV-1",
+            burger.effectivePrice(), "DIGITAL", false, "NO_PHYSICAL_IMPACT",
+            List.of(new OrderItemSummary(burger.dishId(), burger.name(), 1, burger.effectivePrice(), burger.effectivePrice())),
+            Instant.now(), UUID.randomUUID(), UUID.randomUUID(),
+            "NO_PHYSICAL_IMPACT", "NONE"
+        ));
+        assertThat(kardexService.getKardexMovements(tenantId, branchId, carneStart.ingredientId()))
+            .noneMatch(m -> noImpactOrderId.equals(m.referenceId()));
+    }
 }

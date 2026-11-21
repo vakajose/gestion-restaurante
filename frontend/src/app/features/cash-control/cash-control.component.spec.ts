@@ -410,4 +410,26 @@ describe('CashControlComponent', () => {
     component.activeTab.set('authorizations');
     expect(component.activeTab()).toBe('authorizations');
   });
+
+  it('debe enviar cancellationPolicy y stockDisposition cuando el perfil vertical usa RESTOCK_OR_DAMAGE (TASK-802)', () => {
+    const cancelSpy = vi.spyOn(component.posService, 'cancelOrder').mockReturnValue(
+      of({ ...mockOrders[0], orderStatus: 'CANCELLED' })
+    );
+    component.verticalProfileService.profile.set({
+      ...component.verticalProfileService.profile(),
+      code: 'RETAIL',
+      defaultCancellationPolicy: 'RESTOCK_OR_DAMAGE',
+    });
+
+    component.openCancelOrderModal(mockOrders[0]);
+    component.cancelStockDisposition.set('WASTE');
+    component.supervisorPin.set('1234');
+    component.confirmCancelWithPin();
+
+    expect(cancelSpy).toHaveBeenCalledWith('ord-1', expect.objectContaining({
+      cancellationPolicy: 'RESTOCK_OR_DAMAGE',
+      stockDisposition: 'WASTE',
+      supervisorPin: '1234',
+    }));
+  });
 });
