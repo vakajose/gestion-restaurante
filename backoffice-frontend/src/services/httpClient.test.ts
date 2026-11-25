@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest } from './httpClient';
+import { ApiError, apiRequest, tryBootstrapSession } from './httpClient';
 import { tokenStorage } from './tokenStorage';
 
 const SAMPLE_ADMIN = {
@@ -14,22 +14,39 @@ const SAMPLE_ADMIN = {
 describe('httpClient', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    tokenStorage.clear();
+    localStorage.clear();
     window.__ENV__ = { API_BASE_URL: '' };
   });
 
-  it('ejecuta refresh single-flight ante múltiples respuestas 401 concurrentes y reintenta con el nuevo token', async () => {
+  it('mantiene Access Token exclusivamente en RAM sin escribir secretos en localStorage', () => {
+    localStorage.setItem('backoffice_access_token', 'legacy-access');
+    localStorage.setItem('backoffice_refresh_token', 'legacy-refresh');
+
+    tokenStorage.saveSession('ram-jwt', null, SAMPLE_ADMIN);
+
+    expect(tokenStorage.getAccessToken()).toBe('ram-jwt');
+    expect(tokenStorage.getRefreshToken()).toBeNull();
+    expect(localStorage.getItem('backoffice_access_token')).toBeNull();
+    expect(localStorage.getItem('backoffice_refresh_token')).toBeNull();
+  });
+
+  it('ejecuta refresh single-flight via cookie HttpOnly ante múltiples 401 concurrentes y reintenta con el nuevo token', async () => {
     window.__ENV__ = { API_BASE_URL: '' };
-    tokenStorage.saveSession('expired-jwt', 'valid-refresh', SAMPLE_ADMIN);
+    tokenStorage.saveSession('expired-jwt', null, SAMPLE_ADMIN);
 
     let refreshCalls = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith('/api/v1/backoffice/auth/refresh')) {
         refreshCalls += 1;
+        expect(init?.credentials).toBe('include');
+        expect(new Headers(init?.headers).get('X-Requested-With')).toBe('XMLHttpRequest');
+        expect(init?.body).toBe(JSON.stringify({}));
         return new Response(
           JSON.stringify({
             accessToken: 'fresh-jwt',
-            refreshToken: 'fresh-refresh',
+            refreshToken: 'rotated-in-cookie',
             expiresInSeconds: 900,
             admin: SAMPLE_ADMIN,
           }),
@@ -62,12 +79,38 @@ describe('httpClient', () => {
     expect(r2.ok).toBe(true);
     expect(refreshCalls).toBe(1);
     expect(tokenStorage.getAccessToken()).toBe('fresh-jwt');
-    expect(tokenStorage.getRefreshToken()).toBe('fresh-refresh');
+    expect(localStorage.getItem('backoffice_access_token')).toBeNull();
+    expect(localStorage.getItem('backoffice_refresh_token')).toBeNull();
+  });
+
+  it('recupera Access Token en RAM tras recarga F5 mediante tryBootstrapSession()', async () => {
+    window.__ENV__ = { API_BASE_URL: '' };
+    tokenStorage.updateAdmin(SAMPLE_ADMIN);
+    expect(tokenStorage.getAccessToken()).toBeNull();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            accessToken: 'bootstrapped-jwt',
+            refreshToken: 'cookie',
+            expiresInSeconds: 900,
+            admin: SAMPLE_ADMIN,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const ok = await tryBootstrapSession();
+    expect(ok).toBe(true);
+    expect(tokenStorage.getAccessToken()).toBe('bootstrapped-jwt');
   });
 
   it('parsea ProblemDetail RFC 7807 con errorCode en ApiError', async () => {
     window.__ENV__ = { API_BASE_URL: '' };
-    tokenStorage.saveSession('valid-jwt', 'refresh', SAMPLE_ADMIN);
+    tokenStorage.saveSession('valid-jwt', null, SAMPLE_ADMIN);
 
     vi.stubGlobal(
       'fetch',

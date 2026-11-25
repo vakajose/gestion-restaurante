@@ -23,6 +23,9 @@ restaurant:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  security:
+    cookies:
+      secure: ${APP_SECURITY_COOKIES_SECURE:true}
 
 server:
   error:

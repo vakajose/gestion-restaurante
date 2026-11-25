@@ -60,6 +60,10 @@ app:
       refresh-per-ip-per-minute: ${APP_RATE_LIMIT_REFRESH_PER_IP:120}
       onboarding-per-ip-per-hour: ${APP_RATE_LIMIT_ONBOARDING_PER_IP:10}
       check-slug-per-ip-per-minute: ${APP_RATE_LIMIT_CHECK_SLUG_PER_IP:60}
+    cookies:
+      secure: ${APP_SECURITY_COOKIES_SECURE:false}
+      same-site: ${APP_SECURITY_COOKIES_SAME_SITE:Lax}
+      domain: ${APP_SECURITY_COOKIES_DOMAIN:}
   platform:
     admin:
       username: ${PLATFORM_ADMIN_USERNAME:}

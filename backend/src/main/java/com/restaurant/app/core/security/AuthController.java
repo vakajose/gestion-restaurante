@@ -1,6 +1,7 @@
 package com.restaurant.app.core.security;
 
 import com.restaurant.app.core.common.ClientIpResolver;
+import com.restaurant.app.core.security.RefreshTokenCookieHelper.TokenResolution;
 import com.restaurant.app.core.security.api.RolePublicApi;
 import com.restaurant.app.core.security.api.RolePublicApi.ChangePasswordRequest;
 import com.restaurant.app.core.security.api.SessionPublicApi;
@@ -9,7 +10,10 @@ import com.restaurant.app.core.security.api.SessionPublicApi.LogoutRequest;
 import com.restaurant.app.core.security.api.SessionPublicApi.RefreshRequest;
 import com.restaurant.app.core.security.api.SessionPublicApi.RefreshResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -36,62 +40,116 @@ public class AuthController {
     private final AuthService authService;
     private final SessionPublicApi sessionPublicApi;
     private final RolePublicApi rolePublicApi;
+    private final RefreshTokenCookieHelper cookieHelper;
 
     public AuthController(
         AuthService authService,
         SessionPublicApi sessionPublicApi,
         RolePublicApi rolePublicApi
     ) {
+        this(authService, sessionPublicApi, rolePublicApi, null);
+    }
+
+    @Autowired
+    public AuthController(
+        AuthService authService,
+        SessionPublicApi sessionPublicApi,
+        RolePublicApi rolePublicApi,
+        ObjectProvider<RefreshTokenCookieHelper> cookieHelperProvider
+    ) {
         this.authService = authService;
         this.sessionPublicApi = sessionPublicApi;
         this.rolePublicApi = rolePublicApi;
+        this.cookieHelper = cookieHelperProvider != null ? cookieHelperProvider.getIfAvailable() : null;
     }
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
         @Valid @RequestBody LoginRequest request,
-        HttpServletRequest servletRequest
+        HttpServletRequest servletRequest,
+        HttpServletResponse servletResponse
     ) {
         String ipAddress = resolveClientIp(servletRequest);
         String userAgent = servletRequest.getHeader("User-Agent");
         LoginResponse response = authService.login(request, ipAddress, userAgent);
+        if (cookieHelper != null && response.refreshToken() != null) {
+            cookieHelper.addErpRefreshCookie(servletResponse, response.refreshToken());
+        }
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<RefreshResponse> refresh(
-        @Valid @RequestBody RefreshRequest request,
-        HttpServletRequest servletRequest
+        @RequestBody(required = false) RefreshRequest request,
+        HttpServletRequest servletRequest,
+        HttpServletResponse servletResponse
     ) {
+        String bodyToken = request != null ? request.refreshToken() : null;
+        TokenResolution resolved = cookieHelper != null
+            ? cookieHelper.resolveToken(servletRequest, RefreshTokenCookieHelper.ERP_COOKIE_NAME, bodyToken)
+            : new TokenResolution(bodyToken, false);
+
+        if (resolved.fromCookie() && cookieHelper != null) {
+            cookieHelper.validateCookieCsrf(servletRequest);
+        }
+
         String ipAddress = resolveClientIp(servletRequest);
         String userAgent = servletRequest.getHeader("User-Agent");
-        RefreshResponse response = sessionPublicApi.refreshSession(request, ipAddress, userAgent);
+        RefreshResponse response = sessionPublicApi.refreshSession(
+            new RefreshRequest(resolved.token()),
+            ipAddress,
+            userAgent
+        );
+        if (cookieHelper != null && response.refreshToken() != null) {
+            cookieHelper.addErpRefreshCookie(servletResponse, response.refreshToken());
+        }
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout(
-        @RequestBody(required = false) LogoutRequest request
+        @RequestBody(required = false) LogoutRequest request,
+        HttpServletRequest servletRequest,
+        HttpServletResponse servletResponse
     ) {
-        String refreshToken = request != null ? request.refreshToken() : null;
-        sessionPublicApi.revokeCurrentSession(refreshToken);
+        String bodyToken = request != null ? request.refreshToken() : null;
+        TokenResolution resolved = cookieHelper != null
+            ? cookieHelper.resolveToken(servletRequest, RefreshTokenCookieHelper.ERP_COOKIE_NAME, bodyToken)
+            : new TokenResolution(bodyToken, false);
+
+        if (resolved.fromCookie() && cookieHelper != null) {
+            cookieHelper.validateCookieCsrf(servletRequest);
+        }
+
+        sessionPublicApi.revokeCurrentSession(resolved.token());
+        if (cookieHelper != null) {
+            cookieHelper.clearErpRefreshCookie(servletResponse);
+        }
         return ResponseEntity.ok(Map.of("message", "Sesión cerrada exitosamente"));
     }
 
     @PostMapping("/revoke-all")
-    public ResponseEntity<Map<String, String>> revokeAllSessions() {
+    public ResponseEntity<Map<String, String>> revokeAllSessions(HttpServletResponse servletResponse) {
         UUID userId = TenantContextHolder.getUserId();
         sessionPublicApi.revokeAllUserSessions(userId);
+        if (cookieHelper != null) {
+            cookieHelper.clearErpRefreshCookie(servletResponse);
+        }
         return ResponseEntity.ok(Map.of("message", "Todas las sesiones activas han sido revocadas"));
     }
 
     @GetMapping("/sessions")
     public ResponseEntity<List<ActiveSessionDto>> listActiveSessions(
         @RequestParam(value = "currentRefreshToken", required = false) String currentRefreshToken,
-        @RequestHeader(value = "X-Refresh-Token", required = false) String headerRefreshToken
+        @RequestHeader(value = "X-Refresh-Token", required = false) String headerRefreshToken,
+        HttpServletRequest servletRequest
     ) {
         UUID userId = TenantContextHolder.getUserId();
         String tokenToMatch = currentRefreshToken != null ? currentRefreshToken : headerRefreshToken;
+        if (tokenToMatch == null && cookieHelper != null) {
+            tokenToMatch = cookieHelper.extractCookie(servletRequest, RefreshTokenCookieHelper.ERP_COOKIE_NAME)
+                .orElse(null);
+        }
         return ResponseEntity.ok(sessionPublicApi.listActiveSessions(userId, tokenToMatch));
     }
 

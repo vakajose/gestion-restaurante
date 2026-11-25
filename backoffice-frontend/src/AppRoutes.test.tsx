@@ -20,6 +20,8 @@ function renderWithRouter(initialEntry: string) {
 describe('AppRoutes (Auth Guard, mustChangePassword y RBAC)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    tokenStorage.clear();
+    localStorage.clear();
   });
 
   it('redirige forzadamente a /profile cuando mustChangePassword=true y desbloquea al cambiar clave', async () => {

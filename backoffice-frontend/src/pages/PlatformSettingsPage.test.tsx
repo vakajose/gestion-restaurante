@@ -63,9 +63,6 @@ describe('PlatformSettingsPage', () => {
         <BrandingContext.Provider
           value={{
             brandName: 'Tecton',
-            supportEmail: null,
-            supportPhone: null,
-            loading: false,
             refreshBranding: vi.fn(),
             setBrandName: vi.fn(),
           }}
