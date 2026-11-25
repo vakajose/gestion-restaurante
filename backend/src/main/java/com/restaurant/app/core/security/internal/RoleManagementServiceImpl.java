@@ -1,5 +1,8 @@
 package com.restaurant.app.core.security.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
@@ -98,6 +101,28 @@ class RoleManagementServiceImpl implements RolePublicApi {
         }
     }
 
+    private void publishAudit(UUID tenantId, String action, AuditSeverity severity, String targetType, String targetId, java.util.Map<String, ?> details) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            UUID actorId = TenantContextHolder.getUserId();
+            String actorUsername = TenantContextHolder.getContext().map(TenantContext::username).orElse(null);
+            publisher.publishEvent(TenantAuditEvent.normal(
+                tenantId,
+                TenantContextHolder.getBranchId(),
+                actorId,
+                actorUsername,
+                action,
+                AuditCategory.RBAC,
+                severity,
+                targetType,
+                targetId,
+                details,
+                null,
+                null
+            ));
+        }
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<RoleDto> listRoles(UUID tenantId) {
@@ -143,6 +168,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
             rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
         }
         publishRolePermissionsChanged(tenantId, code);
+        publishAudit(tenantId, "ROLE_CREATED", AuditSeverity.INFO, "ROLE", role.getId().toString(), java.util.Map.of("code", code, "permissionsCount", perms.size()));
 
         return new RoleDto(
             role.getId(),
@@ -182,6 +208,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
                 rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
             }
             publishRolePermissionsChanged(tenantId, role.getCode());
+            publishAudit(tenantId, "ROLE_PERMISSIONS_UPDATED", AuditSeverity.WARN, "ROLE", role.getId().toString(), java.util.Map.of("code", role.getCode(), "permissionsCount", perms.size()));
         }
 
         return toRoleDto(role);
@@ -205,6 +232,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
         rolePermissionRepository.deleteByRoleId(role.getId());
         roleRepository.delete(role);
         publishRolePermissionsChanged(tenantId, role.getCode());
+        publishAudit(tenantId, "ROLE_DELETED", AuditSeverity.WARN, "ROLE", role.getId().toString(), java.util.Map.of("code", role.getCode()));
     }
 
     @Override
@@ -270,6 +298,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
 
         // Revocar sesiones activas del usuario objetivo por seguridad
         sessionPublicApi.revokeAllUserSessions(targetUserId);
+        publishAudit(targetUser.getTenantId(), "USER_PASSWORD_RESET", AuditSeverity.WARN, "USER", targetUser.getId().toString(), java.util.Map.of("targetUsername", targetUser.getUsername()));
 
         return new ResetPasswordResponse(targetUser.getId(), true, Instant.now());
     }

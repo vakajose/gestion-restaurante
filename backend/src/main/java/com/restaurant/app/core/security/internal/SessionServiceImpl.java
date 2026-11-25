@@ -1,5 +1,9 @@
 package com.restaurant.app.core.security.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.ImmediateSecurityAuditEvent;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
@@ -24,6 +28,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +63,35 @@ public class SessionServiceImpl implements SessionPublicApi {
     private final JwtService jwtService;
     private final TenantEntitlementService tenantEntitlementService;
     private final ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
     private final long accessTokenExpirationSeconds;
+
+    public SessionServiceImpl(
+        RefreshTokenRepository refreshTokenRepository,
+        AppUserRepository appUserRepository,
+        TenantRepository tenantRepository,
+        BranchRepository branchRepository,
+        UserBranchRepository userBranchRepository,
+        RolePermissionService rolePermissionService,
+        JwtService jwtService,
+        TenantEntitlementService tenantEntitlementService,
+        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        long accessTokenExpirationSeconds
+    ) {
+        this(
+            refreshTokenRepository,
+            appUserRepository,
+            tenantRepository,
+            branchRepository,
+            userBranchRepository,
+            rolePermissionService,
+            jwtService,
+            tenantEntitlementService,
+            passwordChangePolicyProvider,
+            null,
+            accessTokenExpirationSeconds
+        );
+    }
 
     @Autowired
     public SessionServiceImpl(
@@ -71,6 +104,7 @@ public class SessionServiceImpl implements SessionPublicApi {
         JwtService jwtService,
         TenantEntitlementService tenantEntitlementService,
         ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
         @Value("${restaurant.security.jwt.expiration-seconds:900}") long accessTokenExpirationSeconds
     ) {
         this.refreshTokenRepository = refreshTokenRepository;
@@ -82,6 +116,7 @@ public class SessionServiceImpl implements SessionPublicApi {
         this.jwtService = jwtService;
         this.tenantEntitlementService = tenantEntitlementService;
         this.passwordChangePolicyProvider = passwordChangePolicyProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
         this.accessTokenExpirationSeconds = accessTokenExpirationSeconds;
     }
 
@@ -127,6 +162,23 @@ public class SessionServiceImpl implements SessionPublicApi {
             int revokedCount = refreshTokenRepository.revokeAllActiveByUserId(storedToken.getUserId(), now);
             log.warn("SUSPICIOUS_TOKEN_REUSE_DETECTED: Intento de reúso de refresh token revocado (id={}) para usuario {}. Sesiones activas revocadas: {}",
                 storedToken.getId(), storedToken.getUserId(), revokedCount);
+            ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+            if (publisher != null) {
+                publisher.publishEvent(new ImmediateSecurityAuditEvent(TenantAuditEvent.critical(
+                    storedToken.getTenantId(),
+                    null,
+                    storedToken.getUserId(),
+                    null,
+                    "SUSPICIOUS_TOKEN_REUSE_DETECTED",
+                    AuditCategory.SESSION,
+                    AuditSeverity.CRITICAL,
+                    "REFRESH_TOKEN",
+                    storedToken.getId() != null ? storedToken.getId().toString() : null,
+                    java.util.Map.of("revokedSessionsCount", revokedCount),
+                    ipAddress,
+                    userAgent
+                )));
+            }
             throw new BadCredentialsException("Token reuse detected. All active sessions have been revoked for security.");
         }
 

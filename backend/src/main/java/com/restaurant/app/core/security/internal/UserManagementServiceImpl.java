@@ -1,5 +1,8 @@
 package com.restaurant.app.core.security.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
@@ -134,6 +137,28 @@ class UserManagementServiceImpl implements UserPublicApi {
 
     private PasswordChangePolicyPort resolvePolicyPort() {
         return passwordChangePolicyProvider != null ? passwordChangePolicyProvider.getIfAvailable() : null;
+    }
+
+    private void publishAudit(UUID tenantId, UUID branchId, String action, AuditSeverity severity, UUID targetUserId, java.util.Map<String, ?> details) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            UUID actorId = TenantContextHolder.getUserId();
+            String actorUsername = TenantContextHolder.getContext().map(c -> c.username()).orElse(null);
+            publisher.publishEvent(TenantAuditEvent.normal(
+                tenantId,
+                branchId,
+                actorId,
+                actorUsername,
+                action,
+                AuditCategory.RBAC,
+                severity,
+                "USER",
+                targetUserId != null ? targetUserId.toString() : null,
+                details,
+                null,
+                null
+            ));
+        }
     }
 
     @Override
@@ -347,6 +372,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         if (!isActive) {
             sessionPublicApi.revokeAllUserSessions(userId);
         }
+        publishAudit(tenantId, updated.getBranchId(), "USER_STATUS_TOGGLED", AuditSeverity.WARN, updated.getId(), java.util.Map.of("isActive", isActive, "username", updated.getUsername()));
         return toUserSummaryDto(updated);
     }
 
@@ -385,6 +411,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         appUserRepository.save(user);
+        publishAudit(tenantId, user.getBranchId(), "USER_PASSWORD_CHANGED", AuditSeverity.INFO, user.getId(), java.util.Map.of("username", user.getUsername()));
     }
 
     @Override
@@ -401,6 +428,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         user.setMustChangePassword(true);
         AppUser updated = appUserRepository.save(user);
         sessionPublicApi.revokeAllUserSessions(userId);
+        publishAudit(tenantId, updated.getBranchId(), "USER_PASSWORD_ADMIN_RESET", AuditSeverity.WARN, updated.getId(), java.util.Map.of("username", updated.getUsername()));
         return toUserSummaryDto(updated);
     }
 
@@ -415,6 +443,7 @@ class UserManagementServiceImpl implements UserPublicApi {
 
         user.setPinHash(passwordEncoder.encode(pin));
         appUserRepository.save(user);
+        publishAudit(tenantId, user.getBranchId(), "USER_PIN_UPDATED", AuditSeverity.WARN, user.getId(), java.util.Map.of("username", user.getUsername()));
     }
 
     @Override
