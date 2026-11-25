@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -65,9 +66,10 @@ public class SecurityConfig {
                     "/api/v1/auth/onboarding/**",
                     "/api/v1/auth/check-slug",
                     "/api/v1/public/**",
-                    "/uploads/**",
                     "/error"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/uploads/dishes/**").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/uploads/dishes/**").permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint()))

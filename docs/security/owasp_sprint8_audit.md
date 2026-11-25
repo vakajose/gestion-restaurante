@@ -10,7 +10,7 @@ tags:
   - anti-ssrf
   - anti-xss
   - sprint-8
-last_updated: "2026-11-21"
+last_updated: "2026-11-24"
 status: "verified"
 ---
 
@@ -59,6 +59,10 @@ status: "verified"
 ### A05:2021 — Security Misconfiguration
 - Parámetro `reporting.tcp_printing_enabled` inicializado en `false` por defecto en el catálogo de configuración (`SystemParameterCatalogTest` con 24 parámetros validados).
 - Contenedores Docker configurados explícitamente como usuarios non-root verificados en `run-security-scan.sh --quick`.
+- **Hardening HTTP en 3 Capas (`TASK-814`):**
+  - **Edge Proxy (Caddy):** Snippet `(http_hardening)` en `docker/caddy/Caddyfile.cloud`, `docker/caddy/conf.d/staging.caddy.template` y `docker/caddy/Caddyfile.testing-local` que responde `404` ante peticiones a dotfiles (salvo `/.well-known/*`) y extensiones típicas de escáneres (`.php`, `.asp`, `.aspx`, `.jsp`, `.cgi`, etc.), y restringe `/uploads/*` únicamente a `/uploads/dishes/*` preservando `/env.js`.
+  - **Contenedores Web SPA (Nginx):** Bloques `404` anti-dotfiles (excluyendo `/.well-known/`) y anti-escáneres en `frontend/docker/nginx.conf` y `backoffice-frontend/docker/nginx.conf` previos a `location /`, manteniendo intactos `/healthz` y `/env.js`.
+  - **Backend Static & Security (`WebConfig` + `SecurityConfig`):** Eliminado el fallback a `./uploads/`, mapeado exclusivamente `/uploads/dishes/**` mediante `PathResourceResolver` con whitelist estricta (`^[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$` case-insensitive) que retorna `null` antes de tocar disco ante dotfiles, path traversal (`../`) o subdirectorios; y `SecurityConfig` restringe el acceso público de `/uploads/dishes/**` únicamente a `HttpMethod.GET` y `HttpMethod.HEAD` (rechazando `/uploads/.env` o métodos mutantes sin JWT con `401`). Validado en `HttpHardeningIntegrationTest` (`6` `@Test`).
 
 ### A06:2021 — Vulnerable and Outdated Components
 - La incorporación de `driver.js` (`^1.14.0`) y las dependencias productivas de Angular 22 y React 19 reportan `0` vulnerabilidades altas/críticas vía `npm audit --omit=dev --audit-level=high`.
@@ -71,6 +75,7 @@ status: "verified"
 
 ### A09:2021 — Security Logging and Monitoring Failures
 - Errores de validación, rechazos anti-SSRF y mutaciones administrativas registran trazas limpias sin exponer stacktraces al cliente (`GlobalExceptionHandler` RFC 7807) ni secretos en logs.
+- **Manejo Seguro de Recursos Inexistentes y Métodos No Soportados (`TASK-814`):** `GlobalExceptionHandler` incorpora `@ExceptionHandler` explícitos para `NoResourceFoundException` (`404` `RESOURCE_NOT_FOUND`) y `HttpRequestMethodNotSupportedException` (`405` `METHOD_NOT_ALLOWED`) —incluyendo delegación por causa raíz en `handleUnhandled` y `safeInstanceUri()`— registrando `log.warn` en una sola línea sin *Throwable*/stacktrace en logs ni exposición de rutas internas o trazas en el `ProblemDetail` RFC 7807. Validado en `GlobalExceptionHandlerTest` (`11` `@Test`).
 
 ### A10:2021 — Server-Side Request Forgery (SSRF)
 - **Puente Térmico LAN/TCP (`POST /api/v1/reporting/print/tcp`, `TASK-803`):**

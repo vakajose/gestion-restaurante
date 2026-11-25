@@ -8,12 +8,12 @@ tags:
   - sprint-backlog
   - sprint-8
   - execution
-last_updated: "2026-11-21"
+last_updated: "2026-11-24"
 ---
 
-# 🚀 Backlog — Sprint 8 (`TASK-801`–`TASK-813`)
+# 🚀 Backlog — Sprint 8 (`TASK-801`–`TASK-814`)
 
-> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (TASK-801..813 ✅ en feat/sprint-8)`  
+> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (TASK-801..814 ✅ en feat/sprint-8)`  
 > **Backlog Histórico Sprint 8:** [`sprint_08_backlog.md`](./project/sprints/sprint_08_backlog.md)  
 > **Documento Maestro de Planificación:** [`sprint_08_planning.md`](./project/sprints/sprint_08_planning.md)  
 > **Histórico Sprint 7:** [`sprint_07_backlog.md`](./project/sprints/sprint_07_backlog.md)  
@@ -63,7 +63,7 @@ last_updated: "2026-11-21"
 
 ---
 
-## 🌊 Fase Complementaria Sprint 8 (`TASK-808`–`TASK-813`)
+## 🌊 Fase Complementaria Sprint 8 (`TASK-808`–`TASK-814`)
 
 ### Ola 1C — UX Base, Animaciones CSS, Combos 2 Cols, Searchable Select, Branding Shell y Reglas en Catálogo
 - [x] **TASK-808 [UI/UX] [GLOBAL]:** Animaciones globales ligeras en `styles.css`, confirmación inline animada en Onboarding (sin modales flotantes en Paso 1 y Paso 3), y rediseño de Creador de Combos a 2 columnas responsive (`lg:grid-cols-12`) con `Precio Base` destacado y auto-suma desde componentes cuando es `0`.
@@ -76,3 +76,4 @@ last_updated: "2026-11-21"
 
 ### Ola 3C — Tour Guiado Push-Viewport (`100vh`) y Rediseño Secuencial de Hitos
 - [x] **TASK-810 [UX/DOCS] [ERP]:** Convertir Side Panel de Tour Guiado en columna flex push-viewport de `100vh` (desplazando Topbar, `<main>` y Footer responsivamente con transición suave) y rediseñar hitos no bloqueantes (`Paso 0` `/t/:slug`, `Hito 1` Catálogo + `General`, `Hito 2` Menús/Jornada, `Hito 3` POS + Control de Caja, `Hito 4` Inventario/Kardex, `Hito 5` Sucursales, Perfil y Wiki).
+- [x] **TASK-814 [SEC/INFRA/BACKEND] [HOTFIX]:** Hardening HTTP en 3 capas contra escáneres de dotfiles/rutas sensibles y fugas de stacktrace: Caddy `(http_hardening)` en `Caddyfile.cloud`, `staging.caddy.template` y `Caddyfile.testing-local` (bloqueando dotfiles salvo `/.well-known/*`, extensiones de escáner y restringiendo `/uploads/*` a `/uploads/dishes/*`, preservando `/env.js`); Nginx anti-dotfiles/escáneres (`404`) en `frontend/docker/nginx.conf` y `backoffice-frontend/docker/nginx.conf`; y Backend con `WebConfig` restringido a `/uploads/dishes/**` + whitelist de imágenes (`^[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$`), `SecurityConfig` limitado a `GET`/`HEAD` sobre `/uploads/dishes/**`, y `GlobalExceptionHandler` mapeando `NoResourceFoundException` (`404`) / `HttpRequestMethodNotSupportedException` (`405`) a RFC 7807 sin stacktraces.

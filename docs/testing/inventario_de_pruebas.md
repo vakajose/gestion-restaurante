@@ -8,7 +8,7 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-11-21"
+last_updated: "2026-11-24"
 status: "active"
 ---
 
@@ -22,7 +22,7 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
-1. **Backend 100% Verde:** `cd backend && ./mvnw test` (**`264` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit y `FlywayMigrationTest` con `V1`–`V31`).
+1. **Backend 100% Verde:** `cd backend && ./mvnw test` (**`276` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` con `8` pruebas `V1`–`V32`, `GlobalExceptionHandlerTest` con `11` y `HttpHardeningIntegrationTest` con `6`).
 2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`53` archivos `.spec.ts` / `492` casos de prueba**).
 3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`13` archivos `.test.*` / `28` tests**).
 4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`9` archivos `.spec.ts` / `41` tests + `5` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)). Suite Sprint 7 & 8 (`sprint8-multivertical.spec.ts` + `sprint7-8-operations.spec.ts`) certificada en vivo contra PostgreSQL 16 (`V1`–`V31`) + Chromium (`7/7` PASS).
@@ -322,7 +322,7 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 
 ---
 
-## 5. Pruebas Agregadas y Certificadas en Sprint 8 (`TASK-801`–`TASK-813`)
+## 5. Pruebas Agregadas y Certificadas en Sprint 8 (`TASK-801`–`TASK-814`)
 
 | ID Caso | Nivel | Descripción / Cobertura Verificada | Casos / Archivo Ejecutable |
 | :--- | :---: | :--- | :--- |
@@ -340,3 +340,4 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-S8-012** | N2 (Comp) | Retiro de `[•••]` en POS, migración de Reglas de Precios a Catálogo (`?tab=rules`), nombre de empresa en header sidebar y footer global con soporte plataforma (`TASK-813`) | `pricing-rules-panel.component.spec.ts` (`3` tests), `pos.component.spec.ts` (`71` tests), `app.component.spec.ts` (`16` tests) |
 | **TC-S8-013** | N3 (Integr) | Migración `V32` (categoría `General` garantizada incluso en `EMPTY`, bloqueo de última categoría), días predeterminados multi-día con `replaceDefaultDayConflicts`, N-menús compatibles (`"Menú incompatible"`), `overridePrice` en `OrderServiceImpl` y ciclo Jornadas (`/api/v1/finance/service-sessions/open` & `/close`) (`TASK-811`, `TASK-812`) | `FlywayMigrationTest.java`, `DailyMenuAndServiceSessionIntegrationTests.java` (`6` `@Test`), `finance.component.spec.ts` (`19` tests) |
 | **TC-S8-014** | N4 (E2E) | Test 6 live (`S8-TASK808..813`): Header empresa + `Gestión del Restaurante` + Footer global + ausencia `[•••]` en POS, Tour `100vh` flex-push sin solapar `<main>`, Catálogo (`?tab=rules`, Combos 2-col, Menús con 7 chips + buscador) y Finanzas `?tab=sessions` Modal Abrir Jornada — **certificado live PostgreSQL 16 (`V1`–`V32`) + Chromium (`8/8` PASS)** | `frontend/e2e/sprint7-8-operations.spec.ts` (Test `6`) |
+| **TC-S8-015** | N1 / N3 / Sec | Hardening HTTP 3 capas (`TASK-814`): manejo RFC 7807 `404` (`NoResourceFoundException`) y `405` (`HttpRequestMethodNotSupportedException`) sin stacktraces ni fuga de rutas internas, bloqueo anti-`.env` / path traversal, whitelist estricta en `/uploads/dishes/**` y restricción `GET`/`HEAD` únicamente — **certificado en verde (`276` backend tests, `0` bugs SpotBugs, `failures=0` DevSecOps)** | `GlobalExceptionHandlerTest.java` (`11` `@Test`), `HttpHardeningIntegrationTest.java` (`6` `@Test`) |

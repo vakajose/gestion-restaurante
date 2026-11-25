@@ -4,6 +4,7 @@
 # ==============================================================================
 
 {$STAGING_API_DOMAIN} {
+	import http_hardening
 	encode zstd gzip
 	header {
 		X-Robots-Tag "noindex, nofollow"
@@ -14,6 +15,7 @@
 }
 
 {$STAGING_APP_DOMAIN} {
+	import http_hardening
 	encode zstd gzip
 	header {
 		X-Robots-Tag "noindex, nofollow"
@@ -26,6 +28,7 @@
 }
 
 {$STAGING_ADMIN_DOMAIN} {
+	import http_hardening
 	encode zstd gzip
 	header {
 		X-Robots-Tag "noindex, nofollow"

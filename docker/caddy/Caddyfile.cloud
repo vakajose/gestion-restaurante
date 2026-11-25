@@ -2,7 +2,22 @@
 	email {$ACME_EMAIL}
 }
 
+(http_hardening) {
+	@blocked_sensitive {
+		not path /.well-known/*
+		path_regexp sensitive (?i)(^|/)\.|\.(env|bak|old|orig|swp|sql|ini|php|asp|aspx|jsp|cgi)$|(^|/)(wp-login\.php|wp-admin|wp-content|wp-includes|xmlrpc\.php|composer\.(json|lock)|web\.config|server-status)(/|$)
+	}
+	respond @blocked_sensitive 404
+
+	@invalid_upload {
+		path /uploads/*
+		not path_regexp valid_upload_image (?i)^/uploads/dishes/[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$
+	}
+	respond @invalid_upload 404
+}
+
 {$API_DOMAIN} {
+	import http_hardening
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -13,13 +28,17 @@
 }
 
 {$APP_DOMAIN} {
+	import http_hardening
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
-	handle /uploads/* {
+	handle /uploads/dishes/* {
 		reverse_proxy backend:8080
+	}
+	handle /uploads/* {
+		respond 404
 	}
 	handle {
 		reverse_proxy erp-frontend:8080
@@ -27,6 +46,7 @@
 }
 
 {$ADMIN_DOMAIN} {
+	import http_hardening
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"

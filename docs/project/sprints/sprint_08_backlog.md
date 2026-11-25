@@ -3,12 +3,12 @@ title: "Sprint 8 Backlog — Arquitectura Multi-Rubro Base, Onboarding/Login UX,
 category: "sprints"
 sprint: 8
 status: "completed"
-last_updated: "2026-11-21"
+last_updated: "2026-11-24"
 ---
 
 # 🚀 Sprint 8 Backlog — Histórico de Tareas Completadas
 
-> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (13/13 tareas finalizadas: TASK-801..813, Quality Gates 100% en verde)`  
+> **Estado del Sprint:** `COMPLETADO Y CERTIFICADO (14/14 tareas finalizadas: TASK-801..814, Quality Gates 100% en verde)`  
 > **Documento Maestro de Planificación:** [`sprint_08_planning.md`](./sprint_08_planning.md)  
 > ⬅️ **Navegación:** [Bóveda de Sprints (Histórico y Planificación)](./README.md) | [Product Backlog (Por Prioridades)](../product_backlog/README.md)  
 > **Sprints Históricos:** [Sprint 1](./sprint_01_backlog.md) | [Sprint 2](./sprint_02_backlog.md) | [Sprint 3](./sprint_03_backlog.md) | [Sprint 4](./sprint_04_backlog.md) | [Sprint 5](./sprint_05_backlog.md) | [Sprint 6](./sprint_06_backlog.md) | [Sprint 7](./sprint_07_backlog.md)
@@ -64,7 +64,7 @@ El Sprint 8 ejecutó **7 tareas (`TASK-801`–`TASK-807`)** organizadas en 4 ola
   - Escaneo DevSecOps (`run-security-scan.sh --quick`), SAST Java (`spotbugs:check -Psecurity`, 0 hallazgos), SCA (`npm audit --omit=dev --audit-level=high`, 0 vulnerabilidades) y acta [`owasp_sprint8_audit.md`](../../security/owasp_sprint8_audit.md).
   - Page Object y especificación E2E `sprint8-multivertical.spec.ts` / `sprint8.page.ts` (Playwright POM, cero `waitForTimeout`/`sleep`), Quality Gates completos y sincronización documental.
 
-### 🌊 Fase Complementaria Sprint 8 (`TASK-808`–`TASK-813`)
+### 🌊 Fase Complementaria Sprint 8 (`TASK-808`–`TASK-814`)
 
 - [x] **TASK-808 [UI/UX] [GLOBAL]:**
   - Animaciones globales ligeras en `styles.css` (`.tecton-expandable`, `.tecton-drawer-push`, `.tecton-tab-enter`), confirmación inline animada en `OnboardingComponent` (sin modales flotantes en Paso 1 y Paso 3) y editor de Combos de 2 columnas (`lg:grid-cols-12`) con `Precio Base` destacado y auto-suma de componentes cuando no se ha fijado precio manual `> 0`.
@@ -84,15 +84,20 @@ El Sprint 8 ejecutó **7 tareas (`TASK-801`–`TASK-807`)** organizadas en 4 ola
 - [x] **TASK-810 [UX/DOCS] [ERP]:**
   - Rediseño del Tour Guiado `<app-product-tour>` a columna flex push-viewport de `100vh` en escritorio (desplazando Topbar, `<main>` y Footer responsivamente) con flujo no bloqueante (`Paso 0` `/t/:slug` + Hitos 1–5 secuenciales enlazados con Wiki In-App).
 
+- [x] **TASK-814 [SEC/INFRA/BACKEND] [HOTFIX]:**
+  - **Capa Edge (Caddy):** Snippet `(http_hardening)` en `docker/caddy/Caddyfile.cloud`, `docker/caddy/conf.d/staging.caddy.template` y `docker/caddy/Caddyfile.testing-local` bloqueando dotfiles (excepto `/.well-known/*`) y extensiones de escáner con `404`, restringiendo `/uploads/*` a `/uploads/dishes/*` y preservando `/env.js`.
+  - **Capa Proxy SPA (Nginx):** Reglas `404` anti-dotfiles (salvo `/.well-known/`) y anti-escáneres antes de `location /` en `frontend/docker/nginx.conf` y `backoffice-frontend/docker/nginx.conf`, preservando `/healthz` y `/env.js`.
+  - **Capa Backend:** `WebConfig` sin fallback a `./uploads/`, mapeado exclusivamente a `/uploads/dishes/**` con whitelist de `PathResourceResolver` (`^[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$`); `SecurityConfig` permitiendo solo `HttpMethod.GET` y `HttpMethod.HEAD` en `/uploads/dishes/**`; y `GlobalExceptionHandler` manejando `NoResourceFoundException` (`404` `RESOURCE_NOT_FOUND`) y `HttpRequestMethodNotSupportedException` (`405` `METHOD_NOT_ALLOWED`) en RFC 7807 con `log.warn` de una línea sin stacktraces y `safeInstanceUri`.
+
 ---
 
 ## 🔒 Certificación de Quality Gates
 
 | Componente | Comando | Resultado | Estado |
 | :--- | :--- | :--- | :---: |
-| **Backend Unit & Integration** | `cd backend && ./mvnw clean test` | `268` tests run, 0 failures, 0 errors | ✅ **PASS** |
+| **Backend Unit & Integration** | `cd backend && ./mvnw clean test` | `276` tests run, 0 failures, 0 errors, 0 skipped (`HttpHardeningIntegrationTest` 6/6, `GlobalExceptionHandlerTest` 11/11) | ✅ **PASS** |
 | **Spring Modulith ArchUnit** | `RestaurantModularityTests` | `4` tests run, 0 cycles, 0 boundary violations | ✅ **PASS** |
-| **SAST Java (SpotBugs)** | `./mvnw -B test-compile spotbugs:check -Psecurity` | `0` bugs, `0` errors | ✅ **PASS** |
+| **SAST Java (SpotBugs)** | `cd backend && ./mvnw -B test-compile spotbugs:check -Psecurity` | `0` bugs, `0` errors | ✅ **PASS** |
 | **ERP Frontend Lint / Tests / Build** | `cd frontend && npm run lint && npm test -- --watch=false && npm run build` | `0` lint errors, `55` files / `497` tests passed, build OK | ✅ **PASS** |
 | **Backoffice React Lint / Tests / Build** | `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` | `0` lint errors, `13` files / `28` tests passed, build OK | ✅ **PASS** |
 | **DevSecOps Security** | `./scripts/security/run-security-scan.sh --quick` | `failures=0`, `0` secrets leaked, non-root Dockerfiles | ✅ **PASS** |

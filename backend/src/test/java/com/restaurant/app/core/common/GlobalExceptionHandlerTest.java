@@ -11,11 +11,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -161,5 +165,51 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getTitle()).isEqualTo("Error interno del servidor");
         assertThat(response.getBody().getProperties()).containsEntry("errorCode", "INTERNAL_SERVER_ERROR");
+    }
+
+    @Test
+    void shouldHandleNoResourceFoundExceptionAs404ProblemDetail() {
+        MockHttpServletRequest getRequest = new MockHttpServletRequest("GET", "/uploads/dishes/.env");
+        NoResourceFoundException ex = new NoResourceFoundException(
+            HttpMethod.GET,
+            "/var/www/app/uploads/dishes/.env",
+            "/uploads/dishes/.env"
+        );
+
+        ResponseEntity<ProblemDetail> response = exceptionHandler.handleNoResourceFound(ex, getRequest);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(404);
+        assertThat(response.getBody().getTitle()).isEqualTo("Recurso no encontrado");
+        assertThat(response.getBody().getDetail()).isEqualTo("El recurso solicitado no existe");
+        assertThat(response.getBody().getDetail()).doesNotContain("/var/www/app");
+        assertThat(response.getBody().getDetail()).doesNotContain("NoResourceFoundException");
+        assertThat(response.getBody().getType().toString()).isEqualTo("https://restaurant.com/errors/not-found");
+        assertThat(response.getBody().getInstance().toString()).isEqualTo("/uploads/dishes/.env");
+        assertThat(response.getBody().getProperties()).containsEntry("errorCode", "RESOURCE_NOT_FOUND");
+        assertThat(response.getBody().getProperties()).containsKey("timestamp");
+    }
+
+    @Test
+    void shouldHandleMethodNotSupportedExceptionAs405ProblemDetail() {
+        MockHttpServletRequest deleteRequest = new MockHttpServletRequest("DELETE", "/api/v1/public/menu");
+        HttpRequestMethodNotSupportedException ex =
+            new HttpRequestMethodNotSupportedException("DELETE", List.of("GET", "HEAD"));
+
+        ResponseEntity<ProblemDetail> response = exceptionHandler.handleMethodNotSupported(ex, deleteRequest);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(405);
+        assertThat(response.getBody().getTitle()).isEqualTo("Método no permitido");
+        assertThat(response.getBody().getDetail())
+            .isEqualTo("El método HTTP utilizado no está soportado para este recurso");
+        assertThat(response.getBody().getDetail()).doesNotContain("HttpRequestMethodNotSupportedException");
+        assertThat(response.getBody().getDetail()).doesNotContain("at com.");
+        assertThat(response.getBody().getType().toString()).isEqualTo("https://restaurant.com/errors/method-not-allowed");
+        assertThat(response.getBody().getInstance().toString()).isEqualTo("/api/v1/public/menu");
+        assertThat(response.getBody().getProperties()).containsEntry("errorCode", "METHOD_NOT_ALLOWED");
+        assertThat(response.getBody().getProperties()).containsKey("timestamp");
     }
 }

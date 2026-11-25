@@ -11,9 +11,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -127,6 +129,41 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ProblemDetail> handleNoResourceFound(NoResourceFoundException ex, HttpServletRequest request) {
+        log.warn("Recurso no encontrado en [{}]: {}", request.getRequestURI(), ex.getMessage());
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.NOT_FOUND,
+            "El recurso solicitado no existe"
+        );
+        problem.setTitle("Recurso no encontrado");
+        problem.setType(URI.create("https://restaurant.com/errors/not-found"));
+        problem.setInstance(safeInstanceUri(request.getRequestURI()));
+
+        attachMetadata(problem, "RESOURCE_NOT_FOUND");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> handleMethodNotSupported(
+        HttpRequestMethodNotSupportedException ex,
+        HttpServletRequest request
+    ) {
+        log.warn("Método HTTP no permitido en [{}]: {}", request.getRequestURI(), ex.getMessage());
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.METHOD_NOT_ALLOWED,
+            "El método HTTP utilizado no está soportado para este recurso"
+        );
+        problem.setTitle("Método no permitido");
+        problem.setType(URI.create("https://restaurant.com/errors/method-not-allowed"));
+        problem.setInstance(safeInstanceUri(request.getRequestURI()));
+
+        attachMetadata(problem, "METHOD_NOT_ALLOWED");
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(problem);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnhandled(Exception ex, HttpServletRequest request) {
         Throwable rootCause = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(ex);
@@ -145,6 +182,12 @@ public class GlobalExceptionHandler {
         if (rootCause instanceof IllegalStateException illegalState) {
             return handleIllegalState(illegalState, request);
         }
+        if (rootCause instanceof NoResourceFoundException notFoundEx) {
+            return handleNoResourceFound(notFoundEx, request);
+        }
+        if (rootCause instanceof HttpRequestMethodNotSupportedException methodEx) {
+            return handleMethodNotSupported(methodEx, request);
+        }
 
         log.error("Excepción no controlada en [{}]: ", request.getRequestURI(), ex);
 
@@ -154,10 +197,21 @@ public class GlobalExceptionHandler {
         );
         problem.setTitle("Error interno del servidor");
         problem.setType(URI.create("https://restaurant.com/errors/internal-error"));
-        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setInstance(safeInstanceUri(request.getRequestURI()));
 
         attachMetadata(problem, "INTERNAL_SERVER_ERROR");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);
+    }
+
+    private URI safeInstanceUri(String requestUri) {
+        if (requestUri == null || requestUri.isBlank()) {
+            return URI.create("/");
+        }
+        try {
+            return URI.create(requestUri);
+        } catch (IllegalArgumentException ex) {
+            return URI.create("/");
+        }
     }
 
     private void attachMetadata(ProblemDetail problem, String errorCode) {
