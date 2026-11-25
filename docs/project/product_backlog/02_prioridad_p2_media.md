@@ -9,7 +9,7 @@ tags:
   - architecture
   - hardware
   - ux
-last_updated: "2026-11-20"
+last_updated: "2026-11-25"
 status: "active"
 ---
 
@@ -42,6 +42,7 @@ status: "active"
 | **PB-066** | Analítica de Producto para Embudo de Onboarding y Detección de Fricción | Analítica & UX / Producto | En Backlog | Por Planificar |
 | **PB-067** | Gobernanza de Cookies, Banner Simétrico (Aceptar/Rechazar) y Carga Diferida de Analítica | Privacidad & Compliance (RGPD/AEPD) | En Backlog | Por Planificar |
 | **PB-084** | Jerarquía Tonal y Contraste Visual en Modo Oscuro/Claro (Combos, Formularios y Superficies) | UI/UX & Temas | Candidato Sprint 9 *(relacionado `PB-052`)* | Por Planificar |
+| **PB-090** | Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Pagos de Suscripción | Core, Finanzas & Resiliencia | En Backlog (Candidato Sprint 10) | Por Planificar |
 
 ---
 
@@ -156,3 +157,10 @@ status: "active"
 ### PB-084 [UI/UX] [THEME]: Jerarquía Tonal y Contraste Visual en Modo Oscuro/Claro (Creador de Combos y Superficies)
 - **Categoría:** UI/UX, Accesibilidad & Sistema de Temas | **Prioridad:** `P2 - Media` | **Estado:** `En Backlog (Candidato Sprint 9; relacionado con PB-052)`
 - **Alcance:** Sin agregar más paletas de color, definir niveles claros de elevación/superficie, bordes e inputs (fondo base vs tarjeta vs bloque anidado vs elemento activo) en Modo Oscuro y Claro, comenzando por el creador de Combos/Packs y formularios complejos donde los bloques actuales se ven planos o con exceso de blanco/azul uniforme.
+
+---
+
+<a id="pb-090"></a>
+### PB-090 [CORE/FINANCE/INV] [RESILIENCIA]: Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Pagos de Suscripción
+- **Categoría:** Core, Finanzas, Inventario & Backoffice | **Prioridad:** `P2 - Media` | **Estado:** `En Backlog (Candidato Sprint 10)`
+- **Alcance:** Extender el principio de idempotencia ya aplicado en `OrderServiceImpl` (`clientTransactionId`) hacia endpoints mutantes de alto impacto financiero o de inventario (apertura/cierre de caja, ajustes de stock/lotes y registro de pagos de suscripción), evaluando adopción puntual vs mecanismo `Idempotency-Key` reutilizable sin añadir fricción innecesaria.

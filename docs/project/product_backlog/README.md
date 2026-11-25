@@ -7,7 +7,7 @@ tags:
   - requirements
   - priorities
   - sdd
-last_updated: "2026-11-21"
+last_updated: "2026-11-25"
 status: "active"
 ---
 
@@ -17,7 +17,7 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados en los Sprints 1–6 fueron archivados en sus respectivos backlogs históricos dentro de [`docs/project/sprints/README.md`](../sprints/README.md). Aquí se mantienen **exclusivamente los requerimientos pendientes o parciales** para optimizar tokens y enfoque operativo.  
-> **Siguiente ID Libre:** **`PB-085`** (histórico correlativo `PB-001`–`PB-084` sin colisiones).
+> **Siguiente ID Libre:** **`PB-091`** (histórico correlativo `PB-001`–`PB-090` sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -69,6 +69,12 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 | **PB-066** | `[ANALYTICS/UX] [BI]` | Analítica de Producto para Embudo de Onboarding y Detección de Fricción | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-066) |
 | **PB-067** | `[PRIVACY/COMPLIANCE] [SEG]` | Gobernanza de Cookies, Banner Simétrico (Aceptar/Rechazar) y Carga Diferida | **P2** | En Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-067) |
 | **PB-084** | `[UI/UX] [THEME]` | Jerarquía Tonal y Contraste Visual en Modo Oscuro/Claro (Combos y Superficies) | **P2** | Candidato Sprint 9 *(rel. `PB-052`)* | [Ver en P2](./02_prioridad_p2_media.md#pb-084) |
+| **PB-085** | `[CORE/SEC/ARQ]` | Hardening `@Version` (`409`), IP Confiable, Headers HTTP y Auditoría AOP | **P1** | Sprint 9 (`TASK-901`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-085) |
+| **PB-086** | `[CORE/CATALOG/PERF]` | Caché Selectivo Multi-Tenant (`Caffeine`) y Optimización `existsBy`/`getReferenceById` | **P1** | Sprint 9 (`TASK-902`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-086) |
+| **PB-087** | `[AUTH/SEC/UX]` | Sesión Segura (`HttpOnly` + RAM) Compatible con POS Offline y Kiosko `GYM` | **P1** | Sprint 9 (`TASK-903`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-087) |
+| **PB-088** | `[SEC/BACKOFFICE]` | Rate Limiting Adaptativo en Auth/Onboarding Parametrizable en `platform_settings` | **P1** | Sprint 9 (`TASK-904`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-088) |
+| **PB-089** | `[CORE/AUDIT/DB]` | Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable | **P1** | Sprint 9 (`TASK-905`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-089) |
+| **PB-090** | `[CORE/FINANCE/INV]` | Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | Backlog / Candidato Sprint 10 | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
 | **PB-009** | `[SALON] [UI/UX]` | Mapa Visual Interactivo de Mesas | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-009) |
 | **PB-010** | `[POS] [UI/UX]` | Panel KDS Táctil con Métricas de Despacho | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-010) |
 | **PB-038** | `[SALON] [NEGOCIO]` | Gestión de Reservas y Capacidad de Salón | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-038) |

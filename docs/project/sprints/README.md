@@ -7,7 +7,7 @@ tags:
   - roadmap
   - agile
   - execution-plan
-last_updated: "2026-11-21"
+last_updated: "2026-11-25"
 status: "active"
 ---
 
@@ -29,6 +29,7 @@ Esta carpeta contiene el registro desacoplado de todos los ciclos de desarrollo 
 | **Sprint 6** | `COMPLETADO` | Cloud OCI (`TASK-609`), Storage S3/R2, DevSecOps, Backoffice SaaS React, GitFlow 4 Ambientes y Estabilización MVP v1 (`TASK-601`–`TASK-635`) | **Staging Nube `v0.6.0-rc.1` + Backoffice React LTS** ([Planning](./sprint_06_planning.md)) | [**`sprint_06_backlog.md`**](./sprint_06_backlog.md) |
 | **Sprint 7** | `COMPLETADO` | Bugs UAT, Infra OCI, Acceso sin Slug, Rediseño Catálogo/Combos/Menús, Inventario Desacoplado + Lotes, Precios Avanzados y Reportería Texto (`TASK-701`–`TASK-717`) | **Fundación Desacoplada y Estabilización v2** ([Planning](./sprint_07_planning.md)) | [**`sprint_07_backlog.md`**](./sprint_07_backlog.md) |
 | **Sprint 8** | `COMPLETADO` | Arquitectura Base Multi-Rubro (`VerticalProfile`), Onboarding/Login Split-Screen, Menú 2 Niveles, Hardware ESC/POS, Guía Spotlight (`driver.js`), Wiki In-App y Auditoría OWASP (`TASK-801`–`TASK-807`) | **Release v2 Certificado en `feat/sprint-8`** ([Planning](./sprint_08_planning.md)) | [**`sprint_08_backlog.md`**](./sprint_08_backlog.md) |
+| **Sprint 9** | `PLANIFICADO` | Hardening `@Version`/Headers/AOP, Caché Selectivo `Caffeine`, Sesión `HttpOnly` (POS/Kiosko-safe), Rate Limiting en Backoffice, `core.audit` Particionable y Nuevas Funcionalidades (`TASK-901`–`TASK-905`+) | **En Diseño Vivo** ([Planning](./sprint_09_planning.md)) | *Por abrir ejecución* |
 
 ---
 
