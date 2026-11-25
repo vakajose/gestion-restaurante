@@ -347,3 +347,76 @@ status: "active"
 - **Alcance Funcional y Técnico:**
   1. Materializar `core.audit` mediante eventos Spring Modulith (`@ApplicationModuleListener` + `@Async` no bloqueante) para eventos de seguridad y mutaciones críticas (`SUSPICIOUS_TOKEN_REUSE_DETECTED`, fallos reiterados de login, cambios de roles/permisos, reseteos de PIN/clave, anulaciones y ajustes sensibles), usando transacción independiente (`REQUIRES_NEW`) cuando el evento ocurra dentro de un flujo que lanza excepción.
   2. Diseñar la tabla `tenant_audit_logs` (Flyway) preparada para **particionamiento declarativo mensual (`PARTITION BY RANGE (created_at)`)** en PostgreSQL 16, índice compuesto `(tenant_id, created_at DESC)` y estrategia de mantenimiento/retención periódica.
+
+---
+
+<a id="pb-091"></a>
+### PB-091 [UX/UI] [DESIGN-SYSTEM]: Proceso UX/UI (Stitch + Prototipos) y Evolución del Sistema de Diseño v3.1
+- **Categoría:** Experiencia de Usuario, Sistema de Diseño & Calidad Visual
+- **Prioridad:** `P1 - Alta`
+- **Estado:** `En Co-Diseño — Sprint 9 (TASK-906; consolida PB-084)`
+- **Alcance Funcional y Técnico:**
+  1. Establecer flujo estándar **Design-First ligero** antes de codificar nuevas pantallas (especialmente vertical `GYM`): especificación UX + generación/iteración visual (Google Stitch o mockups/prototipos HTML interactivos) $\rightarrow$ validación con el usuario $\rightarrow$ implementación fiel sobre tokens del Design System (`docs/sdd/05_design_system.md`).
+  2. Evolucionar TailwindAdmin v3.0 $\rightarrow$ **v3.1**: mejorar escala tipográfica mínima legible, reducir sobrecarga en modales (adoptar *Slide-Over Drawers* / paneles progresivos cuando corresponda), estandarizar micro-animaciones fluidas respetando `prefers-reduced-motion`, y resolver contraste tonal Dark/Light (`PB-084`).
+
+---
+
+<a id="pb-092"></a>
+### PB-092 [POS/CATALOG] [ARQ]: Generalización Agnóstica del POS y Catálogo para Servicios y Productos (Retrocompatible)
+- **Categoría:** Arquitectura Multi-Rubro, POS & Catálogo
+- **Prioridad:** `P1 - Alta`
+- **Estado:** `En Co-Diseño — Sprint 9 (TASK-907)`
+- **Alcance Funcional y Técnico:**
+  1. Cablear `VerticalProfileService` y `VerticalCapabilitiesDto` en `pos.component` y `catalog.component` para aislar características exclusivas de Restaurante (`hasServiceModalities`, `hasKitchenComanda`, `hasDailyMenus`, `hasModifiers`, `hasRecipes`) garantizando **100% retrocompatibilidad** con tenants `RESTAURANT` y su suite E2E.
+  2. Incorporar clasificación agnóstica de ítem vendible (`item_type`: `PHYSICAL_PRODUCT` | `SERVICE` | `SUBSCRIPTION_PLAN`) sobre el catálogo existente (`dishes` + `InventoryStrategy.COMMERCIAL_NO_INVENTORY`) y permitir venta mixta en un mismo ticket (ej. membresía + bebida/snack).
+  3. Añadir asociación opcional de `customer_id` (UUID) en `orders`, `CreateOrderRequest`, `OrderDto`, `OrderPaidEvent` y `OrderCancelledEvent` (opcional para venta rápida; obligatoria al cobrar ítems `SUBSCRIPTION_PLAN`), manteniendo compatibilidad offline en Dexie.js (`ADR-0003`).
+
+---
+
+<a id="pb-093"></a>
+### PB-093 [CUSTOMERS] [BACKEND/UI]: Módulo Transversal `modules.customers` (Ficha de Socios/Clientes y Carnet QR Digital)
+- **Categoría:** CRM Operativo & Multi-Rubro
+- **Prioridad:** `P1 - Alta`
+- **Estado:** `En Co-Diseño — Sprint 9 (TASK-908)`
+- **Alcance Funcional y Técnico:**
+  1. Crear módulo Spring Modulith independiente `modules.customers` con aislamiento estricto `(tenant_id, branch_id)` y API pública (`CustomerPublicApi`).
+  2. Gestionar ficha de cliente/socio: documento de identidad (`CI`/DNI único por tenant e indexado para búsqueda instantánea), nombre completo, fotografía (reutilizando `<app-image-cropper-modal>` y `MediaStorageService`), teléfono/WhatsApp, email opcional, fecha de nacimiento, contacto de emergencia, observaciones médicas/notas y estado (`ACTIVE` | `INACTIVE`).
+  3. Generar **Carnet Digital con código QR** (identificador opaco/firmado no predecible y regenerable) visualizable, imprimible y compartible rápidamente al socio al darse de alta.
+
+---
+
+<a id="pb-094"></a>
+### PB-094 [SUBSCRIPTIONS/GYM] [BACKEND/UI]: Módulo `modules.subscriptions` (Planes de Gimnasio, Multi-Plan y Reglas de Vigencia)
+- **Categoría:** Vertical Gimnasio — Motor de Suscripciones y Servicios
+- **Prioridad:** `P1 - Alta`
+- **Estado:** `En Co-Diseño — Sprint 9 (TASK-909)`
+- **Alcance Funcional y Técnico:**
+  1. Crear módulo Spring Modulith `modules.subscriptions` desacoplado del POS mediante eventos (`@ApplicationModuleListener` sobre `OrderPaidEvent` y `OrderCancelledEvent`).
+  2. Configurar **Planes de Suscripción** enlazados a ítems `SUBSCRIPTION_PLAN` del catálogo: modalidad por duración (`DAILY`, `WEEKLY`, `MONTHLY`, `QUARTERLY`, `ANNUAL` o `CUSTOM_DAYS`) o por paquete de sesiones (`SESSION_PACK`); alcance de sucursal (`SINGLE_BRANCH` vs `ALL_BRANCHES` / sucursales permitidas); reglas de horario (días permitidos y franja horaria); límite de ingresos diarios y días de gracia configurables.
+  3. Soportar **múltiples suscripciones activas simultáneas por cliente** (ej. Musculación + Clases Funcionales), renovación anticipada (encolando inicio tras fin vigente), congelamiento temporal (*freeze* con prórroga automática de vencimiento) y manejo de zonas horarias (`ADR-0006`: `LocalDate` para vigencias calendario, `Instant` para timestamps transaccionales).
+
+---
+
+<a id="pb-095"></a>
+### PB-095 [ACCESS/GYM] [BACKEND/UI]: Módulo `modules.access_control` (Marcación Nivel 1 CI + QR Cámara, Sidebar Vivo y Modo Kiosko)
+- **Categoría:** Vertical Gimnasio — Control de Asistencia y Acceso
+- **Prioridad:** `P1 - Alta`
+- **Estado:** `En Co-Diseño — Sprint 9 (TASK-910)`
+- **Alcance Funcional y Técnico:**
+  1. Crear módulo Spring Modulith `modules.access_control` con motor de evaluación en tiempo real (`POST /api/v1/access/check-in`): valida identidad, suscripción activa, sucursal autorizada, franja horaria/día, límite diario y descuento atómico de sesión (si aplica), registrando `attendance_logs` (`GRANTED` | `DENIED` + motivo detallado).
+  2. **Marcación Nivel 1 (Sprint 9):** (a) ingreso rápido por **CI / documento** con buscador/numpad, y (b) lectura de **QR Carnet Digital** mediante cámara web del equipo/tablet (compatible con `Permissions-Policy` preservada en `TASK-901`). *(Nivel 2 — lectores USB/HID/biometría — y NFC quedan para Sprint 10+).*
+  3. **Modos Operativos Configurables en Frontend:**
+     - **Sidebar Vivo en Recepción (1 pantalla):** barra lateral derecha colapsable junto al POS que muestra en vivo los últimos ingresos (foto, estado vigente/por vencer/vencido, alerta sonora opcional) y acceso directo a renovar.
+     - **Modo Terminal / Kiosko Dedicado (2 pantallas o 2 navegadores):** ruta `/gym/kiosk` operable con usuario de permiso mínimo exclusivo (`access:checkin_kiosk`), pantalla de alto contraste y sesión persistente sin bloqueo por inactividad (integrado con `TASK-903`).
+
+---
+
+<a id="pb-096"></a>
+### PB-096 [GYM/ONBOARDING/NAV] [ERP/BO]: Activación de Plantilla `GYM`, Navegación Dinámica, Onboarding Fitness y Quick Wins MVP v1
+- **Categoría:** Vertical Gimnasio — Activación E2E y Experiencia Operativa
+- **Prioridad:** `P1 - Alta`
+- **Estado:** `En Co-Diseño — Sprint 9 (TASK-911)`
+- **Alcance Funcional y Técnico:**
+  1. Habilitar `BusinessVertical.GYM` (`enabled = true`, `comingSoon = false`) en `VerticalProfileCatalog`, Backoffice (`TenantsPage`) y Onboarding, extendiendo `VerticalCapabilitiesDto` (`hasCustomers`, `hasSubscriptions`, `hasAccessControl`) y añadiendo presets de Onboarding para Gimnasio (*Gimnasio Musculación*, *Box Funcional / Crossfit*, *Vacío*) con planes y snacks de ejemplo.
+  2. Adaptar `NavigationRegistryService` para renderizar el menú específico de `GYM` (Recepción/Asistencia, Socios, Planes y Membresías, POS Mostrador, Caja, Inventario Snacks, Finanzas) ocultando elementos gastronómicos.
+  3. Incorporar *Quick Wins* de alto valor operativo para MVP v1 (a confirmar en co-diseño): panel de **membresías por vencer (3–5 días)** con acceso rápido a renovación en POS / recordatorio WhatsApp (`wa.me`), venta exprés de **Pase Diario / Visita**, contador de **ingresos del día** e historial de asistencias en ficha del socio.

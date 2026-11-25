@@ -17,7 +17,7 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados en los Sprints 1–6 fueron archivados en sus respectivos backlogs históricos dentro de [`docs/project/sprints/README.md`](../sprints/README.md). Aquí se mantienen **exclusivamente los requerimientos pendientes o parciales** para optimizar tokens y enfoque operativo.  
-> **Siguiente ID Libre:** **`PB-091`** (histórico correlativo `PB-001`–`PB-090` sin colisiones).
+> **Siguiente ID Libre:** **`PB-097`** (histórico correlativo `PB-001`–`PB-096` sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -74,6 +74,12 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 | **PB-087** | `[AUTH/SEC/UX]` | Sesión Segura (`HttpOnly` + RAM) Compatible con POS Offline y Kiosko `GYM` | **P1** | Sprint 9 (`TASK-903`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-087) |
 | **PB-088** | `[SEC/BACKOFFICE]` | Rate Limiting Adaptativo en Auth/Onboarding Parametrizable en `platform_settings` | **P1** | Sprint 9 (`TASK-904`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-088) |
 | **PB-089** | `[CORE/AUDIT/DB]` | Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable | **P1** | Sprint 9 (`TASK-905`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-089) |
+| **PB-091** | `[UX/UI] [DESIGN]` | Proceso UX/UI (Stitch + Prototipos) y Evolución del Design System v3.1 *(consolida `PB-084`)* | **P1** | Sprint 9 (`TASK-906` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-091) |
+| **PB-092** | `[POS/CATALOG] [ARQ]` | Generalización Agnóstica del POS y Catálogo para Servicios y Productos (Retrocompatible) | **P1** | Sprint 9 (`TASK-907` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-092) |
+| **PB-093** | `[CUSTOMERS]` | Módulo Transversal `modules.customers` (Ficha de Socios/Clientes y Carnet QR Digital) | **P1** | Sprint 9 (`TASK-908` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-093) |
+| **PB-094** | `[SUBSCRIPTIONS/GYM]` | Módulo `modules.subscriptions` (Planes de Gimnasio, Multi-Plan y Reglas de Vigencia) | **P1** | Sprint 9 (`TASK-909` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-094) |
+| **PB-095** | `[ACCESS/GYM]` | Módulo `modules.access_control` (Marcación Nivel 1 CI + QR Cámara, Sidebar Vivo y Kiosko) | **P1** | Sprint 9 (`TASK-910` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-095) |
+| **PB-096** | `[GYM/ONBOARDING]` | Activación de Plantilla `GYM`, Menú Dinámico, Onboarding Fitness y Quick Wins MVP v1 | **P1** | Sprint 9 (`TASK-911` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-096) |
 | **PB-090** | `[CORE/FINANCE/INV]` | Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | Backlog / Candidato Sprint 10 | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
 | **PB-009** | `[SALON] [UI/UX]` | Mapa Visual Interactivo de Mesas | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-009) |
 | **PB-010** | `[POS] [UI/UX]` | Panel KDS Táctil con Métricas de Despacho | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-010) |
