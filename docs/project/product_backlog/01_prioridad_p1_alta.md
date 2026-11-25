@@ -45,11 +45,11 @@ status: "active"
 | **PB-033** | Modelo de Inventario Parametrizable (Almacén General vs Sucursal) | Inventario & Arquitectura | En Backlog | Por Planificar |
 | **PB-005** | Consolidación Financiera y Reportería Multi-Sucursal | Finanzas / BI | En Backlog | Por Planificar |
 | **PB-024** | Panel de Analítica, Métricas de Negocio y Rentabilidad Neta | BI / Analítica Financiera | En Backlog (Candidato Sprint 9) | Por Planificar |
-| **PB-085** | Hardening `@Version` (`409`), IP Confiable (`X-Forwarded-For`), Headers HTTP y Auditoría AOP | Core, Seguridad & Arquitectura | Sprint 9 Planificado | `TASK-901` |
-| **PB-086** | Caché Selectivo Multi-Tenant (`Spring Cache + Caffeine`) y Optimización `existsBy`/`getReferenceById` | Core, Catálogo & Performance | Sprint 9 Planificado | `TASK-902` |
-| **PB-087** | Sesión Segura (`HttpOnly` Cookie + RAM) Compatible con POS Offline y Futuro Kiosko `GYM` | Auth, Seguridad & UX | Sprint 9 Planificado | `TASK-903` |
-| **PB-088** | Rate Limiting Adaptativo en Auth/Onboarding Parametrizable en Backoffice (`platform_settings`) | Seguridad & Backoffice | Sprint 9 Planificado | `TASK-904` |
-| **PB-089** | Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable (`tenant_audit_logs`) | Auditoría, Core & BD | Sprint 9 Planificado | `TASK-905` |
+| **PB-085** | Hardening `@Version` (`409`), IP Confiable (`X-Forwarded-For`), Headers HTTP y Auditoría AOP | Core, Seguridad & Arquitectura | Completado Sprint 9A | `TASK-901` ✅ |
+| **PB-086** | Caché Selectivo Multi-Tenant (`Spring Cache + Caffeine`) y Optimización `existsBy`/`getReferenceById` | Core, Catálogo & Performance | Completado Sprint 9A | `TASK-902` ✅ |
+| **PB-087** | Sesión Segura (`HttpOnly` Cookie + RAM) Compatible con POS Offline y Futuro Kiosko `GYM` | Auth, Seguridad & UX | Completado Sprint 9A | `TASK-903` ✅ |
+| **PB-088** | Rate Limiting Adaptativo en Auth/Onboarding Parametrizable en Backoffice (`platform_settings`) | Seguridad & Backoffice | Completado Sprint 9A | `TASK-904` ✅ |
+| **PB-089** | Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable (`tenant_audit_logs`) | Auditoría, Core & BD | Completado Sprint 9A | `TASK-905` ✅ |
 
 ---
 
@@ -292,7 +292,7 @@ status: "active"
 ### PB-085 [CORE/SEC/ARQ] [HARDENING]: Mapeo `@Version` (`409 Conflict`), IP Confiable (`X-Forwarded-For`), Headers HTTP y Auditoría AOP
 - **Categoría:** Core, Seguridad & Salud Arquitectónica
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-901)`
+- **Estado:** `Completado en Sprint 9A (TASK-901)`
 - **Alcance Funcional y Técnico:**
   1. Capturar `OptimisticLockingFailureException` / `ObjectOptimisticLockingFailureException` en `GlobalExceptionHandler` devolviendo `409 Conflict` (`CONCURRENT_MODIFICATION`, RFC 7807) en lugar de `500`.
   2. Reemplazar el parsing manual de `X-Forwarded-For.split(",")[0]` en `AuthController` y `PlatformAuditService` delegando en `server.forward-headers-strategy: framework` (`request.getRemoteAddr()` desde proxies confiables).
@@ -305,7 +305,7 @@ status: "active"
 ### PB-086 [CORE/CATALOG/PERF] [RENDIMIENTO]: Caché Selectivo Multi-Tenant (`Spring Cache + Caffeine`) y Optimización `existsBy`/`getReferenceById`
 - **Categoría:** Core, Catálogo & Optimización de BD
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-902)`
+- **Estado:** `Completado en Sprint 9A (TASK-902 — ADR-0034)`
 - **Alcance Funcional y Técnico:**
   1. Incorporar `spring-boot-starter-cache` + **Caffeine** (W-TinyLFU, `maximumSize`, TTL corto y `recordStats()` para métricas Micrometer), reemplazando los 3 `ConcurrentHashMap` sin cota (`ParameterCacheService`, `PlatformSettingsServiceImpl`, `TenantEntitlementServiceImpl`).
   2. Cachear rutas calientes multi-tenant con clave obligatoria por `tenantId`/`branchId` y `sync = true` donde aplique: validación de sucursal en `JwtAuthenticationFilter`, `TenantConfigServiceImpl`/`BranchConfigServiceImpl` (evitando *self-invocation* en `this.getString()`), `RolePermissionService` y lecturas base de catálogo (`getActiveMenuForBranch`, `getActiveCombosForBranch`, `getModifierGroups`, `getCatalogBaseCosts`).
@@ -319,7 +319,7 @@ status: "active"
 ### PB-087 [AUTH/SEC/UX] [SEGURIDAD]: Sesión Segura (`HttpOnly` Cookie + Access Token en RAM) Compatible con POS Offline y Futuro Kiosko `GYM`
 - **Categoría:** Seguridad de Sesión & UX Operativa
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-903 — Sujeto a co-diseño ERP Offline/Kiosko)`
+- **Estado:** `Completado en Sprint 9A (TASK-903 — ADR-0035)`
 - **Alcance Funcional y Técnico:**
   1. Migrar Refresh Token fuera de `localStorage` hacia cookie `HttpOnly; Secure; SameSite=...` manteniendo Access Token de corta vida en memoria RAM (Signal/Estado), con protección anti-CSRF específica en `/refresh` y `/logout` (`Origin` / header explícito).
   2. **Salvaguarda POS Offline (`ADR-0003`):** ante recarga (`F5`) sin red (`status === 0`), preservar operación local en cola Dexie si había sesión offline autorizada y refrescar al reconectar.
@@ -331,7 +331,7 @@ status: "active"
 ### PB-088 [SEC/BACKOFFICE] [SEGURIDAD]: Rate Limiting Adaptativo en Auth/Onboarding Parametrizable desde Backoffice
 - **Categoría:** Seguridad API & Control Plane
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-904)`
+- **Estado:** `Completado en Sprint 9A (TASK-904 — ADR-0036, Caffeine + V33)`
 - **Alcance Funcional y Técnico:**
   1. Proteger endpoints públicos sensibles (`/api/v1/auth/login`, `/refresh`, `/onboarding`, `/check-slug`) con cubetas sobre Caffeine/Bucket4j devolviendo `429 Too Many Requests` + `Retry-After` (`ProblemDetail`).
   2. Utilizar clave compuesta `(IP + identificador de login/tenant)` para frenar fuerza bruta sobre Argon2id sin bloquear sucursales donde múltiples cajas comparten la misma IP pública (NAT), más un umbral amplio por IP.
@@ -341,9 +341,9 @@ status: "active"
 
 <a id="pb-089"></a>
 ### PB-089 [CORE/AUDIT/DB] [AUDITORÍA]: Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable
-- **Categoría:** Auditoría, Seguridad OWASP A09 & Base de Datos
+- **Categoría:** Auditoría, Core & BD -> OWASP A09
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-905)`
+- **Estado:** `Completado en Sprint 9A (TASK-905 — ADR-0036, V34)`
 - **Alcance Funcional y Técnico:**
   1. Materializar `core.audit` mediante eventos Spring Modulith (`@ApplicationModuleListener` + `@Async` no bloqueante) para eventos de seguridad y mutaciones críticas (`SUSPICIOUS_TOKEN_REUSE_DETECTED`, fallos reiterados de login, cambios de roles/permisos, reseteos de PIN/clave, anulaciones y ajustes sensibles), usando transacción independiente (`REQUIRES_NEW`) cuando el evento ocurra dentro de un flujo que lanza excepción.
   2. Diseñar la tabla `tenant_audit_logs` (Flyway) preparada para **particionamiento declarativo mensual (`PARTITION BY RANGE (created_at)`)** en PostgreSQL 16, índice compuesto `(tenant_id, created_at DESC)` y estrategia de mantenimiento/retención periódica.

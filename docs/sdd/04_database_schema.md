@@ -8,14 +8,14 @@ tags:
   - flyway
   - erd
   - multi-tenant
-last_updated: "2026-11-21"
+last_updated: "2026-11-25"
 status: "verified"
 ---
 
 # 04. Esquema de Base de Datos y Catálogo Maestro (PostgreSQL)
 
 > [!NOTE]
-> El DDL ejecutable canónico reside en `backend/src/main/resources/db/migration/V1__*.sql` a `V31__*.sql`. Para los diagramas visuales consulta:
+> El DDL ejecutable canónico reside en `backend/src/main/resources/db/migration/V1__*.sql` a `V34__*.sql`. Para los diagramas visuales consulta:
 > - **ERD Físico ERP & Sistema:** [database_erd.md](../project/architecture/02-domain-and-data/database_erd.md)
 > - **ERD y Diccionario Backoffice (`V17`–`V22`, `V25`):** [03_backoffice_database_schema.md](../backoffice/sdd/03_backoffice_database_schema.md) y [domain_and_erd_subscriptions.md](../backoffice/architecture/domain_and_erd_subscriptions.md)
 
@@ -119,7 +119,7 @@ status: "verified"
 
 ---
 
-## 3. Historial de Migraciones Flyway (`V1`–`V31`)
+## 3. Historial de Migraciones Flyway (`V1`–`V34`)
 
 | Rango | Migraciones y Alcance |
 | :--- | :--- |
@@ -130,4 +130,5 @@ status: "verified"
 | **`V17`–`V22`** | Plataforma Backoffice: `platform_admins` y tokens (`V17`), `platform_settings` (`V18`), suscripciones/pagos/telemetría/auditoría (`V19`), `app_users.last_login_at` (`V20`), categorías/ilimitados en planes (`V21`), email opcional y política de claves (`V22`) |
 | **`V23`–`V24`** | Jornadas `branch_service_sessions`, combos `MENU_COURSE`, `daily_menu_combos` y `order_item_selections` (`V23`); ampliación `daily_menus.day_of_week VARCHAR(120)` (`V24`) |
 | **`V25`–`V29`** | Branding dinámico de plataforma (`V25`), combos por categorías `combo_categories`, modificadores en combos `combo_modifier_groups` y `is_full_catalog` (`V26`), desacoplamiento inventario `inventory_items` y cargas masivas `inventory_batch_loads` (`V27`), precios condicionales `pricing_rules` y descuentos granulares en comanda (`V28`), motor de plantillas de impresión `report_templates` y asignaciones jerárquicas `report_template_assignments` (`V29`) |
-| **`V30`–`V31`** | Identidad multi-rubro `tenants.business_vertical` default `'RESTAURANT'` (`V30`), progreso persistente de Guía Inicial por usuario y empresa `user_onboarding_progress` (`V31`) |
+| **`V30`–`V32`** | Identidad multi-rubro `tenants.business_vertical` default `'RESTAURANT'` (`V30`), progreso persistente de Guía Inicial por usuario y empresa `user_onboarding_progress` (`V31`), categoría `General` invariante, días predeterminados multi-día y N-menús compatibles por jornada (`V32`) |
+| **`V33`–`V34`** | **`V33`** (`TASK-904`): 6 claves `security.rate_limit.*` en `platform_settings`. **`V34`** (`TASK-905`): tabla particionada mensualmente `tenant_audit_logs` (`PARTITION BY RANGE (created_at)`, PK `(id, created_at)`, índice `(tenant_id, created_at DESC)`, función `ensure_tenant_audit_log_partition(DATE)`, particiones mensuales iniciales + `DEFAULT`) |
