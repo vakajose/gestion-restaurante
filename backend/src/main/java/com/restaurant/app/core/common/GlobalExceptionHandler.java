@@ -2,12 +2,15 @@ package com.restaurant.app.core.common;
 
 import com.restaurant.app.core.common.exception.DomainException;
 import com.restaurant.app.core.security.TenantContextHolder;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
@@ -164,9 +167,32 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(problem);
     }
 
+    @ExceptionHandler({
+        ObjectOptimisticLockingFailureException.class,
+        OptimisticLockingFailureException.class,
+        OptimisticLockException.class
+    })
+    public ResponseEntity<ProblemDetail> handleOptimisticLocking(Exception ex, HttpServletRequest request) {
+        log.warn("Conflicto de concurrencia optimista en [{}]: {}", request.getRequestURI(), ex.getMessage());
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "El registro fue modificado concurrentemente por otro usuario o terminal. Recarga los datos e intenta nuevamente."
+        );
+        problem.setTitle("Conflicto de concurrencia");
+        problem.setType(URI.create("https://restaurant.com/errors/concurrent-modification"));
+        problem.setInstance(safeInstanceUri(request.getRequestURI()));
+
+        attachMetadata(problem, "CONCURRENT_MODIFICATION");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnhandled(Exception ex, HttpServletRequest request) {
         Throwable rootCause = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(ex);
+        if (rootCause instanceof OptimisticLockingFailureException || rootCause instanceof OptimisticLockException) {
+            return handleOptimisticLocking((Exception) rootCause, request);
+        }
         if (rootCause instanceof DomainException domainEx) {
             return handleDomainException(domainEx, request);
         }

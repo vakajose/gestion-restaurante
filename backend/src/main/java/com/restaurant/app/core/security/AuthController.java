@@ -1,5 +1,6 @@
 package com.restaurant.app.core.security;
 
+import com.restaurant.app.core.common.ClientIpResolver;
 import com.restaurant.app.core.security.api.RolePublicApi;
 import com.restaurant.app.core.security.api.RolePublicApi.ChangePasswordRequest;
 import com.restaurant.app.core.security.api.SessionPublicApi;
@@ -127,13 +128,6 @@ public class AuthController {
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        if (request == null) {
-            return "127.0.0.1";
-        }
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
-        }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
+        return ClientIpResolver.resolve(request);
     }
 }

@@ -1,19 +1,27 @@
 package com.restaurant.app.core.config.internal;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.restaurant.app.core.common.CacheConfig;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.config.PlatformSetting;
 import com.restaurant.app.core.config.PlatformSettingRepository;
 import com.restaurant.app.core.config.api.PlatformSettingDto;
 import com.restaurant.app.core.config.api.PlatformSettingsService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 class PlatformSettingsServiceImpl implements PlatformSettingsService {
@@ -24,10 +32,35 @@ class PlatformSettingsServiceImpl implements PlatformSettingsService {
     private static final long MAX_PLATFORM_PASSWORD_LEN = 64L;
 
     private final PlatformSettingRepository repository;
-    private final Map<String, PlatformSettingDto> cache = new ConcurrentHashMap<>();
+    private final Cache<String, PlatformSettingDto> cache;
 
     PlatformSettingsServiceImpl(PlatformSettingRepository repository) {
+        this(repository, null);
+    }
+
+    @Autowired
+    PlatformSettingsServiceImpl(
+        PlatformSettingRepository repository,
+        ObjectProvider<CacheManager> cacheManagerProvider
+    ) {
         this.repository = repository;
+        this.cache = resolveCache(cacheManagerProvider);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Cache<String, PlatformSettingDto> resolveCache(ObjectProvider<CacheManager> provider) {
+        CacheManager manager = provider != null ? provider.getIfAvailable() : null;
+        org.springframework.cache.Cache resolved = manager != null
+            ? manager.getCache(CacheConfig.CACHE_PLATFORM_SETTINGS)
+            : null;
+        if (resolved instanceof CaffeineCache caffeineCache) {
+            return (Cache<String, PlatformSettingDto>) (Cache<?, ?>) caffeineCache.getNativeCache();
+        }
+        return Caffeine.newBuilder()
+            .maximumSize(200)
+            .expireAfterWrite(Duration.ofMinutes(10))
+            .recordStats()
+            .build();
     }
 
     @Override
@@ -99,13 +132,30 @@ class PlatformSettingsServiceImpl implements PlatformSettingsService {
         PlatformSetting saved = repository.save(entity);
 
         PlatformSettingDto dto = toDto(saved);
-        cache.put(normalizedKey, dto);
+        cache.invalidate(normalizedKey);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    cache.put(normalizedKey, dto);
+                }
+
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        cache.invalidate(normalizedKey);
+                    }
+                }
+            });
+        } else {
+            cache.put(normalizedKey, dto);
+        }
         return dto;
     }
 
     @Override
     public void invalidateCache() {
-        cache.clear();
+        cache.invalidateAll();
     }
 
     private Optional<PlatformSettingDto> resolve(String key) {
@@ -113,7 +163,7 @@ class PlatformSettingsServiceImpl implements PlatformSettingsService {
             return Optional.empty();
         }
         String normalizedKey = key.trim();
-        PlatformSettingDto cached = cache.get(normalizedKey);
+        PlatformSettingDto cached = cache.getIfPresent(normalizedKey);
         if (cached != null) {
             return Optional.of(cached);
         }

@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.company.internal;
 
+import com.restaurant.app.core.common.BranchChangedEvent;
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
@@ -11,6 +12,9 @@ import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.company.api.CreateBranchRequest;
 import com.restaurant.app.modules.company.api.UpdateBranchRequest;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,10 +31,28 @@ class BranchServiceImpl implements BranchPublicApi {
 
     private final BranchRepository branchRepository;
     private final TenantEntitlementService tenantEntitlementService;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
 
     BranchServiceImpl(BranchRepository branchRepository, TenantEntitlementService tenantEntitlementService) {
+        this(branchRepository, tenantEntitlementService, null);
+    }
+
+    @Autowired
+    BranchServiceImpl(
+        BranchRepository branchRepository,
+        TenantEntitlementService tenantEntitlementService,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
         this.branchRepository = branchRepository;
         this.tenantEntitlementService = tenantEntitlementService;
+        this.eventPublisherProvider = eventPublisherProvider;
+    }
+
+    private void publishBranchChanged(UUID tenantId, UUID branchId) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new BranchChangedEvent(tenantId, branchId));
+        }
     }
 
     @Override
@@ -102,6 +124,7 @@ class BranchServiceImpl implements BranchPublicApi {
         branch.setCurrency(currency);
 
         Branch saved = branchRepository.save(branch);
+        publishBranchChanged(tenantId, saved.getId());
         return BranchDto.fromEntity(saved);
     }
 
@@ -142,6 +165,7 @@ class BranchServiceImpl implements BranchPublicApi {
         }
 
         Branch updated = branchRepository.save(branch);
+        publishBranchChanged(tenantId, updated.getId());
         return BranchDto.fromEntity(updated);
     }
 
@@ -158,6 +182,7 @@ class BranchServiceImpl implements BranchPublicApi {
 
         branch.setActive(isActive);
         Branch updated = branchRepository.save(branch);
+        publishBranchChanged(tenantId, updated.getId());
         return BranchDto.fromEntity(updated);
     }
 

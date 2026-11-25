@@ -11,6 +11,7 @@ import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.Role;
 import com.restaurant.app.core.security.RolePermission;
 import com.restaurant.app.core.security.RolePermissionRepository;
+import com.restaurant.app.core.security.RolePermissionsChangedEvent;
 import com.restaurant.app.core.security.RoleRepository;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.TenantContext;
@@ -19,6 +20,9 @@ import com.restaurant.app.core.security.UserBranch;
 import com.restaurant.app.core.security.UserBranchRepository;
 import com.restaurant.app.core.security.api.RolePublicApi;
 import com.restaurant.app.core.security.api.SessionPublicApi;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,6 +47,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
     private final UserBranchRepository userBranchRepository;
     private final SessionPublicApi sessionPublicApi;
     private final PasswordEncoder passwordEncoder;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
 
     RoleManagementServiceImpl(
         RoleRepository roleRepository,
@@ -53,6 +58,29 @@ class RoleManagementServiceImpl implements RolePublicApi {
         SessionPublicApi sessionPublicApi,
         PasswordEncoder passwordEncoder
     ) {
+        this(
+            roleRepository,
+            rolePermissionRepository,
+            appUserRepository,
+            branchRepository,
+            userBranchRepository,
+            sessionPublicApi,
+            passwordEncoder,
+            null
+        );
+    }
+
+    @Autowired
+    RoleManagementServiceImpl(
+        RoleRepository roleRepository,
+        RolePermissionRepository rolePermissionRepository,
+        AppUserRepository appUserRepository,
+        BranchRepository branchRepository,
+        UserBranchRepository userBranchRepository,
+        SessionPublicApi sessionPublicApi,
+        PasswordEncoder passwordEncoder,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
         this.roleRepository = roleRepository;
         this.rolePermissionRepository = rolePermissionRepository;
         this.appUserRepository = appUserRepository;
@@ -60,6 +88,14 @@ class RoleManagementServiceImpl implements RolePublicApi {
         this.userBranchRepository = userBranchRepository;
         this.sessionPublicApi = sessionPublicApi;
         this.passwordEncoder = passwordEncoder;
+        this.eventPublisherProvider = eventPublisherProvider;
+    }
+
+    private void publishRolePermissionsChanged(UUID tenantId, String roleCode) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new RolePermissionsChangedEvent(tenantId, roleCode));
+        }
     }
 
     @Override
@@ -106,6 +142,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
         for (String perm : perms) {
             rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
         }
+        publishRolePermissionsChanged(tenantId, code);
 
         return new RoleDto(
             role.getId(),
@@ -144,6 +181,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
             for (String perm : perms) {
                 rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
             }
+            publishRolePermissionsChanged(tenantId, role.getCode());
         }
 
         return toRoleDto(role);
@@ -166,6 +204,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
 
         rolePermissionRepository.deleteByRoleId(role.getId());
         roleRepository.delete(role);
+        publishRolePermissionsChanged(tenantId, role.getCode());
     }
 
     @Override
@@ -269,7 +308,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
         }
 
         for (UUID bid : branchIds) {
-            if (branchRepository.findByTenantIdAndId(tenantId, bid).isEmpty()) {
+            if (!branchRepository.existsByTenantIdAndId(tenantId, bid)) {
                 throw new EntityNotFoundException("Sucursal", bid);
             }
         }
