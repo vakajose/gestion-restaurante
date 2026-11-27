@@ -14,6 +14,8 @@
    - Endpoints/eventos/flujos $\rightarrow$ `04-behavior-and-flows/` y/o `docs/backoffice/architecture/sequence_and_state_subscriptions.md`.
    - Componentes C4 $\rightarrow$ `01-c4-system/c4_level3_frontend_angular.md`, `c4_level3_backend_modulith.md` y `c4_level2_containers.md`.
 4. **Especificaciones SDD (`docs/sdd/` y `docs/backoffice/sdd/`):** Sincronizar `01..05` del ERP/Sistema y `01..04` del Backoffice SaaS.
-5. **Manuales y Procesos (`docs/business-processes/` y `docs/manuals/`):** Mantener al día procesos de negocio, `manuals/plataforma/bootstrap_y_operacion_inicial.md`, `manuals/plataforma/operacion_backoffice_saas.md` y `manuals/restaurante/README.md`.
+5. **Manuales de Usuario Final (`docs/manuals/` y `docs/business-processes/`):**
+   - Mantener al día procesos de negocio y manuales en `docs/manuals/gimnasio/`, `docs/manuals/restaurante/` y `docs/manuals/plataforma/`.
+   - **Estándar Visual para Usuario Final (`/diagram-design`):** Todo diagrama nuevo en manuales de usuario final se crea con el skill **`/diagram-design`** (HTML/SVG editoriales + exportación PNG/SVG embebible + explicación paso a paso en lenguaje claro). Cuando se actualice un manual existente que aún contenga un diagrama Mermaid, **reemplazarlo progresivamente** por un diagrama `/diagram-design`. (Mermaid sigue usándose únicamente para arquitectura técnica SDD en `docs/project/architecture/` y `docs/backoffice/architecture/`).
 6. **Inventario de Pruebas (`docs/testing/inventario_de_pruebas.md`):** Catalogar nuevos casos N1–N4 y enlazar reportes en `docs/testing/historico/`.
 7. **Estándar Obsidian:** Garantizar Frontmatter YAML (`title`, `category`, `tags`, `last_updated`, `status`) y enlaces Markdown relativos estándar en todo `docs/` (prohibidos enlaces wiki con dobles corchetes y URIs absolutas de sistema de archivos).

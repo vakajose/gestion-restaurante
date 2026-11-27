@@ -19,7 +19,9 @@ Estándar metodológico para el desarrollo basado en especificaciones (**Specifi
 4. **Código Fuente y Tests:** Backend Java 25 / Spring Modulith (`backend/`), ERP Angular 22 Zoneless + Dexie.js (`frontend/`), Backoffice React 19 (`backoffice-frontend/`).
 
 > [!IMPORTANT]
-> Los diagramas Mermaid son **artefactos vivos de especificación** que evolucionan en estricta sincronía con el código.
+> Los diagramas Mermaid son **artefactos vivos de especificación técnica** que evolucionan en estricta sincronía con el código en `docs/project/architecture/` y `docs/backoffice/architecture/`.
+>
+> **Separación de Audiencias (`docs/manuals/`):** Para documentación dirigida al **usuario final** (`docs/manuals/gimnasio/`, `docs/manuals/restaurante/`, `docs/manuals/plataforma/`), está prohibido añadir nuevos diagramas Mermaid; utilizar **`/diagram-design`** (HTML/SVG/PNG editoriales + explicación paso a paso) y reemplazar progresivamente los diagramas Mermaid existentes cuando se actualice un manual.
 
 ---
 

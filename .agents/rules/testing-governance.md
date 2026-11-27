@@ -49,6 +49,40 @@ Toda nueva funcionalidad o modificación debe someterse a pruebas clasificadas e
 
 ---
 
+## 2.5 Metodología Operativa: V-Model + `/ub-mode` (Adopción Progresiva)
+
+A partir del **Sprint 9B**, toda nueva funcionalidad o modificación aplica de forma **progresiva (función por función, sin reescribir el legado no tocado)** la disciplina del skill **`/ub-mode`** alineada con el **V-Model** sobre nuestra Pirámide de 4 Niveles:
+
+```text
+  Izquierda de la V (Diseño SDD)                 Derecha de la V (Verificación Honesta)
+  ──────────────────────────────                 ──────────────────────────────────────
+  Requerimiento / Caso de Uso (PB/UC)    ◀───▶   Nivel 4: E2E Playwright POM (Flujos usuario)
+     ↘                                                                    ↗
+       Arquitectura Modular / .api / BD  ◀───▶   Nivel 3: Integración Modulith / MockMvc / Flyway
+          ↘                                                          ↗
+            Diseño UI / Stitch / Signals ◀───▶   Nivel 2: Comportamiento Componentes (DOM/Signals)
+               ↘                                                ↗
+                 Reglas Puras / Dominio  ◀───▶   Nivel 1: TDD Dominio Puro (< 10ms, sin mocks)
+                         ↘______________________________↗
+                               Código (ub-mode loop)
+```
+
+### Reglas Obligatorias de `/ub-mode` Integradas al Stack
+1. **First Make it Work (Diseño + TDD Honesto):**
+   - Definir primero la forma de los datos y tipos para volver imposibles los estados ilegales (*Foundational Thinking*, *Boundary Discipline*: validar en la entrada, lógica de negocio en funciones puras, operaciones idempotentes).
+   - **TDD estricto en cada unidad verificable:** escribir primero la prueba que falla $\rightarrow$ verificar que falla por el motivo esperado $\rightarrow$ implementar el cambio mínimo que la hace pasar.
+   - Si una prueba honesta es impráctica en ese nivel, **no escribir una prueba falsa**: moverla al nivel correcto de la V.
+2. **Then Make it Right (Comportamiento, Calidad y Refactor):**
+   - **Probar Comportamiento, NO Implementación:** invocar el código como lo hace su consumidor real y validar el resultado observable. **Cero pruebas falsas o tautológicas:** si una prueba seguiría pasando cuando la función devolviera vacío o no hiciera nada, debe eliminarse o reescribirse.
+   - **Causa Raíz:** reproducir el fallo antes de corregirlo; prohibido parches defensivos que solo oculten el bug.
+   - **Complejidad, Duplicación y Mutación:** mantener funciones pequeñas y enfocadas (baja complejidad ciclomática / CRAP < 10), eliminar duplicación relevante y asegurar aserciones fuertes que maten mutaciones (aplicado con criterio manual o herramientas del stack cuando los CLIs `crapper`/`dryer`/`mutator` no estén instalados en PATH).
+   - **Refactor Seguro:** fijar comportamiento con tests $\rightarrow$ refactorizar estructura $\rightarrow$ demostrar comportamiento idéntico.
+3. **Follow Practice (Trazabilidad y Git Seguro):**
+   - Avanzar en unidades pequeñas verificables con commits ordenados que indiquen *por qué*, *qué cambió* y *cómo se probó*, manteniendo un registro breve de decisiones.
+   - **Reconciliación obligatoria con `AGENTS.md`:** la regla final de `ub-mode` sobre *push* queda subordinada a `AGENTS.md` §3 — **PROHIBIDO ejecutar `git push` autónomo sin orden directa del usuario**.
+
+---
+
 ## 3. Normas Inviolables para E2E (Playwright POM)
 
 1. **Determinismo (Zero Flakiness):** Prohibido usar `page.waitForTimeout()`, `sleep()` o `setTimeout()`. Usar aserciones Web-First (`await expect(locator).toBeVisible()`, `toBeEnabled()`, `toHaveText()`).

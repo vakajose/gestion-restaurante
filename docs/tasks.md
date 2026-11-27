@@ -30,6 +30,7 @@ last_updated: "2026-11-27"
 1. **Orden Estricto por Olas:** `Ola 0B` (Specs/ADRs/Rama ✅) $\rightarrow$ `Ola 1B` (`TASK-906A`, `TASK-907`) $\rightarrow$ `Ola 2B` (`TASK-908`, `TASK-909`, `TASK-910` Backend) $\rightarrow$ `Ola 3B` (`TASK-908`–`TASK-910` Frontend Stitch) $\rightarrow$ `Ola 4B` (`TASK-911`, Quality Gates N1–N4 y Sync-Always).
 2. **Flyway Secuencial (`V33`–`V37`):** `V33`–`V34` ya aplicadas en Track 9A; **`V35` (`TASK-907`), `V36` (`TASK-908`), `V37` (`TASK-909`/`TASK-910`)** reservadas para Track 9B. Nunca modificar migraciones ya aplicadas.
 3. **Quality Gates Obligatorios:** `cd backend && ./mvnw test` (incluyendo `RestaurantModularityTests` y `FlywayMigrationTest`), `cd frontend && npm run lint && npm test -- --watch=false && npm run build`, `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build`, `./scripts/security/run-security-scan.sh --quick` y E2E Playwright POM. Prohibido `git push` autónomo.
+4. **Metodología de Implementación (`V-Model + /ub-mode`) y Manuales (`/diagram-design`):** Toda nueva funcionalidad o modificación del Sprint 9B se implementa progresivamente bajo **V-Model + `/ub-mode`** (TDD honesto, pruebas de comportamiento observable N1–N4, cero pruebas falsas/tautológicas). Los manuales de usuario final (`docs/manuals/gimnasio/` y actualizaciones de manuales existentes) se elaboran con **`/diagram-design`** + explicación clara paso a paso.
 
 ---
 
