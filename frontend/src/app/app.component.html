@@ -391,6 +391,25 @@
         </div>
 
         <div class="pointer-events-auto flex items-center space-x-1.5 sm:space-x-2 px-2 py-1.5 rounded-lg bg-surface/90 backdrop-blur-md border border-border shadow-xs">
+          @if (canViewLiveAttendance()) {
+            <button
+              type="button"
+              data-testid="live-attendance-toggle-btn"
+              (click)="toggleLiveAttendance()"
+              class="px-2.5 py-1.5 rounded-md border text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              [class.bg-primary]="rightSidebarService.isLiveAttendanceOpen()"
+              [class.text-white]="rightSidebarService.isLiveAttendanceOpen()"
+              [class.border-primary]="rightSidebarService.isLiveAttendanceOpen()"
+              [class.bg-surface-muted]="!rightSidebarService.isLiveAttendanceOpen()"
+              [class.text-link]="!rightSidebarService.isLiveAttendanceOpen()"
+              [class.border-border]="!rightSidebarService.isLiveAttendanceOpen()"
+              title="Abrir panel de Ingresos en Vivo"
+            >
+              <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+              <span class="hidden md:inline">En Vivo</span>
+            </button>
+          }
+
           <button
             type="button"
             data-testid="restart-tour-btn"
@@ -458,6 +477,7 @@
     </div>
 
     <app-product-tour class="shrink-0"></app-product-tour>
+    <app-live-attendance-sidebar class="shrink-0"></app-live-attendance-sidebar>
     <app-inactivity-modal></app-inactivity-modal>
   </div>
 } @else {

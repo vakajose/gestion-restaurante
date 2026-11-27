@@ -1,0 +1,780 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import QRCode from 'qrcode';
+import { CustomerService } from '../../../core/services/customer.service';
+import { SubscriptionService } from '../../../core/services/subscription.service';
+import { AccessControlService } from '../../../core/services/access-control.service';
+import { BranchContextService } from '../../../core/services/branch-context.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import { resolveMediaUrl } from '../../../core/config/runtime-env';
+import {
+  AccessCredentialDto,
+  CreateCustomerRequest,
+  CustomerDocumentType,
+  CustomerDto,
+  CustomerStatus,
+  CustomerSubscriptionDto,
+} from '../../../core/models/gym.models';
+import {
+  BadgeComponent,
+  ButtonComponent,
+  DrawerComponent,
+  IconComponent,
+  PageWrapperComponent,
+} from '../../../shared/components/ui';
+
+@Component({
+  selector: 'app-gym-members',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    PageWrapperComponent,
+    ButtonComponent,
+    BadgeComponent,
+    DrawerComponent,
+    IconComponent,
+  ],
+  template: `
+    <app-page-wrapper
+      title="Socios y Clientes"
+      subtitle="Directorio unificado, credencial QR de acceso, ficha de emergencia y vigencia de membresías."
+    >
+      <div pageActions class="flex items-center gap-2">
+        <app-button
+          variant="primary"
+          size="md"
+          data-testid="new-member-btn"
+          (btnClick)="openCreateDrawer()"
+        >
+          <app-icon name="user-plus" size="sm" class="mr-1.5"></app-icon>
+          Nuevo Socio
+        </app-button>
+      </div>
+
+      <!-- Barra de búsqueda y filtro -->
+      <section class="tecton-card p-4 mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="relative flex-1">
+          <app-icon
+            name="magnifer"
+            size="sm"
+            class="text-bodytext absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          ></app-icon>
+          <input
+            type="search"
+            data-testid="members-search-input"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="onSearchChange($event)"
+            placeholder="Buscar por nombre completo o CI/NIT..."
+            class="w-full pl-9 pr-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+
+        <select
+          data-testid="members-status-filter"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="onStatusFilterChange($event)"
+          class="px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+          aria-label="Filtrar por estado de socio"
+        >
+          <option value="">Todos los estados</option>
+          <option value="ACTIVE">Activos</option>
+          <option value="INACTIVE">Inactivos</option>
+        </select>
+
+        <app-button variant="neutral" size="sm" (btnClick)="loadCustomers()">
+          <app-icon name="refresh" size="sm" class="mr-1"></app-icon>
+          Actualizar
+        </app-button>
+      </section>
+
+      <!-- Tabla de Socios -->
+      <section class="tecton-card overflow-hidden">
+        @if (isLoading()) {
+          <div class="p-8 text-center text-sm text-bodytext">Cargando directorio de socios...</div>
+        } @else if (customers().length === 0) {
+          <div class="p-10 text-center space-y-3">
+            <app-icon name="users-group" size="xl" class="mx-auto text-bodytext opacity-50"></app-icon>
+            <h3 class="text-base font-bold text-link">Sin socios registrados con este criterio</h3>
+            <p class="text-xs text-bodytext max-w-md mx-auto">
+              Registra al primer socio para emitir automáticamente su código QR digital y activar promociones de bienvenida configuradas.
+            </p>
+            <app-button variant="primary" size="sm" (btnClick)="openCreateDrawer()">
+              Registrar primer socio
+            </app-button>
+          </div>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse" data-testid="members-table">
+              <thead>
+                <tr class="border-b border-border bg-surface-muted text-[11px] uppercase tracking-wider text-bodytext">
+                  <th class="px-4 py-3 font-semibold">Socio</th>
+                  <th class="px-4 py-3 font-semibold">Documento</th>
+                  <th class="px-4 py-3 font-semibold">Contacto</th>
+                  <th class="px-4 py-3 font-semibold">Emergencia</th>
+                  <th class="px-4 py-3 font-semibold">Estado</th>
+                  <th class="px-4 py-3 font-semibold text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border text-sm">
+                @for (member of customers(); track member.id) {
+                  <tr
+                    [attr.data-testid]="'member-row-' + member.id"
+                    (click)="openInspectOrEdit(member)"
+                    class="hover:bg-surface-muted/60 cursor-pointer transition-colors"
+                    [class.bg-lightprimary/40]="selectedMember()?.id === member.id && drawerOpen()"
+                  >
+                    <td class="px-4 py-3">
+                      <div class="flex items-center gap-3">
+                        @if (resolvePhoto(member.photoUrl); as photo) {
+                          <img
+                            [src]="photo"
+                            [alt]="member.fullName"
+                            class="w-9 h-9 rounded-full object-cover border border-border shrink-0"
+                          />
+                        } @else {
+                          <div class="w-9 h-9 rounded-full bg-lightprimary text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                            {{ initials(member.fullName) }}
+                          </div>
+                        }
+                        <div class="min-w-0">
+                          <p class="font-semibold text-link truncate">{{ member.fullName }}</p>
+                          @if (member.email) {
+                            <p class="text-[11px] text-bodytext truncate">{{ member.email }}</p>
+                          }
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-link font-medium">
+                      {{ member.documentType }} · {{ member.documentNumber || '—' }}
+                    </td>
+                    <td class="px-4 py-3 text-xs text-bodytext">{{ member.phone || '—' }}</td>
+                    <td class="px-4 py-3 text-xs text-bodytext">
+                      {{ member.fitnessProfile?.emergencyContactName || 'Sin registro' }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <app-badge [color]="member.status === 'ACTIVE' ? 'success' : 'neutral'">
+                        {{ member.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}
+                      </app-badge>
+                    </td>
+                    <td class="px-4 py-3 text-right" (click)="$event.stopPropagation()">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          [attr.data-testid]="'member-edit-btn-' + member.id"
+                          (click)="openEditDrawer(member)"
+                          class="px-2.5 py-1 rounded border border-border text-xs font-semibold text-link hover:border-primary hover:text-primary cursor-pointer"
+                        >
+                          Ficha / QR
+                        </button>
+                        <button
+                          type="button"
+                          (click)="toggleMemberStatus(member)"
+                          class="px-2.5 py-1 rounded border border-border text-xs font-semibold text-bodytext hover:text-link cursor-pointer"
+                        >
+                          {{ member.status === 'ACTIVE' ? 'Desactivar' : 'Reactivar' }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Drawer relativo de Ficha, Edición, Foto y QR -->
+      <app-drawer
+        [isOpen]="drawerOpen()"
+        [title]="drawerTitle()"
+        [subtitle]="drawerSubtitle()"
+        [isDirty]="isDirty()"
+        [hasFooter]="true"
+        width="lg"
+        (closed)="handleDrawerClosed()"
+      >
+        <form class="space-y-5" (ngSubmit)="saveMember()">
+          <!-- Foto + QR cuando el socio ya existe -->
+          @if (selectedMember(); as member) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg bg-surface-muted border border-border">
+              <div class="flex items-center gap-3">
+                @if (resolvePhoto(member.photoUrl); as photo) {
+                  <img
+                    [src]="photo"
+                    [alt]="member.fullName"
+                    class="w-16 h-16 rounded-full object-cover border-2 border-primary/30 shrink-0"
+                  />
+                } @else {
+                  <div class="w-16 h-16 rounded-full bg-lightprimary text-primary font-bold text-lg flex items-center justify-center shrink-0">
+                    {{ initials(member.fullName) }}
+                  </div>
+                }
+                <div class="min-w-0 flex-1 space-y-1.5">
+                  <p class="text-xs font-bold text-link">Fotografía del Socio</p>
+                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border bg-surface text-xs font-semibold text-link hover:border-primary cursor-pointer">
+                    <app-icon name="camera" size="xs"></app-icon>
+                    <span>{{ isUploadingPhoto() ? 'Subiendo...' : 'Subir foto' }}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      class="hidden"
+                      data-testid="member-photo-input"
+                      (change)="onPhotoSelected($event)"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-3 border-t md:border-t-0 md:border-l border-border pt-3 md:pt-0 md:pl-4">
+                <div class="min-w-0 space-y-1">
+                  <p class="text-xs font-bold text-link">Pase Digital QR</p>
+                  <p class="text-[11px] font-mono text-bodytext truncate" data-testid="member-qr-value">
+                    {{ activeQrCredential()?.credentialValue || 'Generando QR...' }}
+                  </p>
+                  <div class="flex items-center gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      data-testid="member-qr-download-btn"
+                      [disabled]="!qrDataUrl()"
+                      (click)="downloadQrPng()"
+                      class="px-2 py-1 rounded bg-primary text-white text-[11px] font-semibold hover:bg-primaryemphasis disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <app-icon name="download" size="xs"></app-icon>
+                      PNG
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="member-qr-regenerate-btn"
+                      (click)="regenerateQr()"
+                      class="px-2 py-1 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer"
+                    >
+                      Rotar QR
+                    </button>
+                  </div>
+                </div>
+                @if (qrDataUrl(); as qrImg) {
+                  <img
+                    [src]="qrImg"
+                    alt="Código QR del socio"
+                    data-testid="member-qr-image"
+                    class="w-20 h-20 rounded border border-border bg-white p-1 shrink-0"
+                  />
+                }
+              </div>
+            </div>
+
+            <!-- Suscripciones del socio -->
+            <div class="space-y-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-bodytext">
+                Membresías y Vigencia ({{ memberSubscriptions().length }})
+              </h3>
+              @if (memberSubscriptions().length === 0) {
+                <p class="text-xs text-bodytext italic p-3 rounded border border-dashed border-border">
+                  Sin membresías registradas aún. Vende un plan en POS o asígnalo en Recepción.
+                </p>
+              } @else {
+                <div class="space-y-1.5">
+                  @for (sub of memberSubscriptions(); track sub.id) {
+                    <div class="p-2.5 rounded border border-border bg-surface flex items-center justify-between gap-2 text-xs">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-link truncate">{{ sub.planName || 'Plan' }}</p>
+                        <p class="text-[11px] text-bodytext">
+                          {{ sub.startDate }} → {{ sub.endDate }}
+                          @if (sub.planMode === 'SESSION_PACK' && sub.remainingSessions !== null && sub.remainingSessions !== undefined) {
+                            · {{ sub.remainingSessions }}/{{ sub.initialSessions }} sesiones
+                          }
+                        </p>
+                      </div>
+                      <app-badge [color]="sub.status === 'ACTIVE' ? 'success' : sub.status === 'FROZEN' ? 'warning' : 'neutral'">
+                        {{ sub.status }}
+                      </app-badge>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <!-- Datos básicos -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="sm:col-span-2">
+              <label for="member-full-name" class="text-xs font-semibold text-link block mb-1">
+                Nombre Completo <span class="text-error">*</span>
+              </label>
+              <input
+                id="member-full-name"
+                type="text"
+                data-testid="member-fullname-input"
+                [ngModel]="fullName()"
+                (ngModelChange)="fullName.set($event); markDirty()"
+                name="fullName"
+                required
+                placeholder="Ej: Mateo Morales"
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="member-doc-type" class="text-xs font-semibold text-link block mb-1">Tipo Documento</label>
+              <select
+                id="member-doc-type"
+                [ngModel]="documentType()"
+                (ngModelChange)="documentType.set($event); markDirty()"
+                name="documentType"
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              >
+                <option value="CI">CI</option>
+                <option value="NIT">NIT</option>
+                <option value="PASSPORT">Pasaporte</option>
+                <option value="OTHER">Otro</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="member-doc-number" class="text-xs font-semibold text-link block mb-1">
+                Número CI / NIT (Check-in rápido)
+              </label>
+              <input
+                id="member-doc-number"
+                type="text"
+                data-testid="member-document-input"
+                [ngModel]="documentNumber()"
+                (ngModelChange)="documentNumber.set($event); markDirty()"
+                name="documentNumber"
+                placeholder="Ej: 8392012"
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="member-phone" class="text-xs font-semibold text-link block mb-1">Teléfono / WhatsApp</label>
+              <input
+                id="member-phone"
+                type="tel"
+                [ngModel]="phone()"
+                (ngModelChange)="phone.set($event); markDirty()"
+                name="phone"
+                placeholder="+591 70000000"
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="member-email" class="text-xs font-semibold text-link block mb-1">Correo Electrónico</label>
+              <input
+                id="member-email"
+                type="email"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event); markDirty()"
+                name="email"
+                placeholder="socio@ejemplo.com"
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="member-birth-date" class="text-xs font-semibold text-link block mb-1">Fecha Nacimiento</label>
+              <input
+                id="member-birth-date"
+                type="date"
+                [ngModel]="birthDate()"
+                (ngModelChange)="birthDate.set($event); markDirty()"
+                name="birthDate"
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="member-medical-clearance" class="text-xs font-semibold text-link block mb-1">
+                Certificado Médico Vigente Hasta
+              </label>
+              <input
+                id="member-medical-clearance"
+                type="date"
+                [ngModel]="medicalClearanceUntil()"
+                (ngModelChange)="medicalClearanceUntil.set($event); markDirty()"
+                name="medicalClearanceUntil"
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Ficha de Emergencia y Observaciones Médicas -->
+          <div class="p-4 rounded-lg border border-border bg-surface-muted/50 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-bodytext">
+              Ficha Fitness y Contacto de Emergencia
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="member-emergency-name" class="text-xs font-semibold text-link block mb-1">
+                  Contacto de Emergencia
+                </label>
+                <input
+                  id="member-emergency-name"
+                  type="text"
+                  [ngModel]="emergencyContactName()"
+                  (ngModelChange)="emergencyContactName.set($event); markDirty()"
+                  name="emergencyContactName"
+                  placeholder="Nombre de familiar / contacto"
+                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="member-emergency-phone" class="text-xs font-semibold text-link block mb-1">
+                  Teléfono de Emergencia
+                </label>
+                <input
+                  id="member-emergency-phone"
+                  type="tel"
+                  [ngModel]="emergencyContactPhone()"
+                  (ngModelChange)="emergencyContactPhone.set($event); markDirty()"
+                  name="emergencyContactPhone"
+                  placeholder="+591 71111111"
+                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label for="member-medical-notes" class="text-xs font-semibold text-link block mb-1">
+                Observaciones Médicas / Lesiones
+              </label>
+              <textarea
+                id="member-medical-notes"
+                rows="2"
+                [ngModel]="medicalNotes()"
+                (ngModelChange)="medicalNotes.set($event); markDirty()"
+                name="medicalNotes"
+                placeholder="Alergias, restricciones cardiovasculares o lesiones relevantes..."
+                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Tarjeta Próximamente deshabilitada (PB-097 Medidas Corporales) -->
+          <div
+            data-testid="member-biometrics-coming-soon"
+            aria-disabled="true"
+            class="p-4 rounded-lg border border-dashed border-border bg-surface-muted/70 opacity-65 select-none pointer-events-none"
+          >
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-bodytext uppercase tracking-wider">
+                Medidas Corporales y Objetivos (Antropometría)
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-surface border border-border text-[10px] font-bold text-bodytext">
+                Próximamente · PB-097
+              </span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs text-bodytext">
+              <div class="p-2 rounded bg-surface border border-border">Peso (kg): —</div>
+              <div class="p-2 rounded bg-surface border border-border">Altura (cm): —</div>
+              <div class="p-2 rounded bg-surface border border-border">Objetivo: —</div>
+            </div>
+          </div>
+        </form>
+
+        <div drawerFooter class="flex items-center justify-end gap-2">
+          <app-button variant="neutral" size="sm" (btnClick)="drawerOpen.set(false)">
+            Cerrar
+          </app-button>
+          <app-button
+            variant="primary"
+            size="sm"
+            data-testid="save-member-btn"
+            [disabled]="isSaving() || !fullName().trim()"
+            (btnClick)="saveMember()"
+          >
+            {{ isSaving() ? 'Guardando...' : selectedMember() ? 'Actualizar Socio' : 'Crear Socio' }}
+          </app-button>
+        </div>
+      </app-drawer>
+    </app-page-wrapper>
+  `,
+})
+export class MembersComponent implements OnInit {
+  private readonly customerService = inject(CustomerService);
+  private readonly subscriptionService = inject(SubscriptionService);
+  private readonly accessService = inject(AccessControlService);
+  private readonly branchContextService = inject(BranchContextService);
+  private readonly notificationService = inject(NotificationService, { optional: true });
+
+  readonly customers = signal<CustomerDto[]>([]);
+  readonly isLoading = signal<boolean>(false);
+  readonly isSaving = signal<boolean>(false);
+  readonly isUploadingPhoto = signal<boolean>(false);
+  readonly searchQuery = signal<string>('');
+  readonly statusFilter = signal<CustomerStatus | ''>('');
+
+  readonly drawerOpen = signal<boolean>(false);
+  readonly isDirty = signal<boolean>(false);
+  readonly selectedMember = signal<CustomerDto | null>(null);
+  readonly memberSubscriptions = signal<CustomerSubscriptionDto[]>([]);
+  readonly activeQrCredential = signal<AccessCredentialDto | null>(null);
+  readonly qrDataUrl = signal<string | null>(null);
+
+  // Campos del formulario
+  readonly fullName = signal<string>('');
+  readonly documentType = signal<CustomerDocumentType>('CI');
+  readonly documentNumber = signal<string>('');
+  readonly phone = signal<string>('');
+  readonly email = signal<string>('');
+  readonly birthDate = signal<string>('');
+  readonly emergencyContactName = signal<string>('');
+  readonly emergencyContactPhone = signal<string>('');
+  readonly medicalNotes = signal<string>('');
+  readonly medicalClearanceUntil = signal<string>('');
+
+  readonly drawerTitle = computed<string>(() =>
+    this.selectedMember() ? this.selectedMember()!.fullName : 'Registrar Nuevo Socio'
+  );
+  readonly drawerSubtitle = computed<string>(() =>
+    this.selectedMember()
+      ? 'Edición de perfil, fotografía, pase QR y membresías activas.'
+      : 'Al guardar se emite automáticamente su QR digital y planes de bienvenida.'
+  );
+
+  ngOnInit(): void {
+    this.loadCustomers();
+  }
+
+  loadCustomers(): void {
+    this.isLoading.set(true);
+    this.customerService
+      .listCustomers({
+        q: this.searchQuery(),
+        status: this.statusFilter(),
+        page: 0,
+        size: 50,
+      })
+      .subscribe({
+        next: (page) => {
+          this.customers.set(page.content ?? []);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.isLoading.set(false);
+        },
+      });
+  }
+
+  onSearchChange(q: string): void {
+    this.searchQuery.set(q);
+    this.loadCustomers();
+  }
+
+  onStatusFilterChange(status: CustomerStatus | ''): void {
+    this.statusFilter.set(status);
+    this.loadCustomers();
+  }
+
+  openCreateDrawer(): void {
+    this.selectedMember.set(null);
+    this.memberSubscriptions.set([]);
+    this.activeQrCredential.set(null);
+    this.qrDataUrl.set(null);
+    this.resetForm();
+    this.isDirty.set(false);
+    this.drawerOpen.set(true);
+  }
+
+  openInspectOrEdit(member: CustomerDto): void {
+    if (this.drawerOpen() && this.isDirty()) {
+      return;
+    }
+    this.openEditDrawer(member);
+  }
+
+  openEditDrawer(member: CustomerDto): void {
+    this.selectedMember.set(member);
+    this.populateForm(member);
+    this.isDirty.set(false);
+    this.drawerOpen.set(true);
+    this.loadMemberDetails(member.id);
+  }
+
+  handleDrawerClosed(): void {
+    this.drawerOpen.set(false);
+    this.isDirty.set(false);
+  }
+
+  markDirty(): void {
+    this.isDirty.set(true);
+  }
+
+  saveMember(): void {
+    const trimmedName = this.fullName().trim();
+    if (!trimmedName || this.isSaving()) {
+      return;
+    }
+    this.isSaving.set(true);
+    const branchId = this.branchContextService.activeBranchId() || null;
+
+    const payload: CreateCustomerRequest = {
+      homeBranchId: this.selectedMember()?.homeBranchId ?? branchId,
+      documentType: this.documentType(),
+      documentNumber: this.documentNumber().trim() || null,
+      fullName: trimmedName,
+      phone: this.phone().trim() || null,
+      email: this.email().trim() || null,
+      birthDate: this.birthDate() || null,
+      fitnessProfile: {
+        emergencyContactName: this.emergencyContactName().trim() || null,
+        emergencyContactPhone: this.emergencyContactPhone().trim() || null,
+        medicalNotes: this.medicalNotes().trim() || null,
+        medicalClearanceUntil: this.medicalClearanceUntil() || null,
+      },
+    };
+
+    const current = this.selectedMember();
+    const request$ = current
+      ? this.customerService.updateCustomer(current.id, payload)
+      : this.customerService.createCustomer(payload);
+
+    request$.subscribe({
+      next: (saved) => {
+        this.isSaving.set(false);
+        this.isDirty.set(false);
+        this.selectedMember.set(saved);
+        this.populateForm(saved);
+        this.loadMemberDetails(saved.id);
+        this.loadCustomers();
+        this.notify('success', current ? 'Socio actualizado correctamente.' : 'Socio creado y pase QR emitido.');
+      },
+      error: () => {
+        this.isSaving.set(false);
+      },
+    });
+  }
+
+  toggleMemberStatus(member: CustomerDto): void {
+    const nextStatus: CustomerStatus = member.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    this.customerService.updateStatus(member.id, nextStatus).subscribe({
+      next: (updated) => {
+        if (this.selectedMember()?.id === updated.id) {
+          this.selectedMember.set(updated);
+        }
+        this.loadCustomers();
+        this.notify('success', `Socio marcado como ${updated.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}.`);
+      },
+    });
+  }
+
+  onPhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    const current = this.selectedMember();
+    if (!file || !current) {
+      return;
+    }
+    this.isUploadingPhoto.set(true);
+    this.customerService.uploadPhoto(current.id, file).subscribe({
+      next: (updated) => {
+        this.isUploadingPhoto.set(false);
+        this.selectedMember.set(updated);
+        this.loadCustomers();
+        this.notify('success', 'Fotografía actualizada.');
+      },
+      error: () => {
+        this.isUploadingPhoto.set(false);
+      },
+    });
+    input.value = '';
+  }
+
+  regenerateQr(): void {
+    const current = this.selectedMember();
+    if (!current) {
+      return;
+    }
+    this.accessService.regenerateQr(current.id).subscribe({
+      next: (cred) => {
+        this.activeQrCredential.set(cred);
+        void this.renderQrImage(cred.credentialValue);
+        this.notify('success', 'Credencial QR rotada; el código anterior fue revocado.');
+      },
+    });
+  }
+
+  downloadQrPng(): void {
+    const url = this.qrDataUrl();
+    const member = this.selectedMember();
+    if (!url || !member || typeof document === 'undefined') {
+      return;
+    }
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    const safeSlug = member.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    anchor.download = `qr-${safeSlug || 'socio'}.png`;
+    anchor.click();
+  }
+
+  resolvePhoto(url?: string | null): string | null {
+    return resolveMediaUrl(url);
+  }
+
+  initials(name?: string | null): string {
+    const safe = (name || 'S').trim();
+    const parts = safe.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return safe.slice(0, 2).toUpperCase();
+  }
+
+  private loadMemberDetails(customerId: string): void {
+    this.accessService.getCustomerCredentials(customerId).subscribe({
+      next: (creds) => {
+        const activeQr =
+          creds.find((c) => c.credentialType === 'QR_DIGITAL' && c.isActive) ?? creds[0] ?? null;
+        this.activeQrCredential.set(activeQr);
+        if (activeQr?.credentialValue) {
+          void this.renderQrImage(activeQr.credentialValue);
+        }
+      },
+    });
+
+    this.subscriptionService.listSubscriptions({ customerId }).subscribe({
+      next: (subs) => this.memberSubscriptions.set(subs ?? []),
+    });
+  }
+
+  private async renderQrImage(value: string): Promise<void> {
+    try {
+      const dataUrl = await QRCode.toDataURL(value, { width: 220, margin: 1 });
+      this.qrDataUrl.set(dataUrl);
+    } catch {
+      this.qrDataUrl.set(null);
+    }
+  }
+
+  private resetForm(): void {
+    this.fullName.set('');
+    this.documentType.set('CI');
+    this.documentNumber.set('');
+    this.phone.set('');
+    this.email.set('');
+    this.birthDate.set('');
+    this.emergencyContactName.set('');
+    this.emergencyContactPhone.set('');
+    this.medicalNotes.set('');
+    this.medicalClearanceUntil.set('');
+  }
+
+  private populateForm(member: CustomerDto): void {
+    this.fullName.set(member.fullName ?? '');
+    this.documentType.set(member.documentType ?? 'CI');
+    this.documentNumber.set(member.documentNumber ?? '');
+    this.phone.set(member.phone ?? '');
+    this.email.set(member.email ?? '');
+    this.birthDate.set(member.birthDate ?? '');
+    this.emergencyContactName.set(member.fitnessProfile?.emergencyContactName ?? '');
+    this.emergencyContactPhone.set(member.fitnessProfile?.emergencyContactPhone ?? '');
+    this.medicalNotes.set(member.fitnessProfile?.medicalNotes ?? '');
+    this.medicalClearanceUntil.set(member.fitnessProfile?.medicalClearanceUntil ?? '');
+  }
+
+  private notify(type: 'success' | 'error' | 'warning' | 'info', message: string): void {
+    this.notificationService?.show(type, message);
+  }
+}

@@ -37,6 +37,7 @@ import { InactivityWarningModalComponent } from './core/components/inactivity-mo
 import {
   BadgeComponent,
   IconComponent,
+  LiveAttendanceSidebarComponent,
   ThemeCustomizerComponent,
   ToastPortalComponent,
 } from './shared/components/ui';
@@ -50,6 +51,7 @@ import { BranchDto, TenantDto } from './core/models/company.models';
     RouterLink,
     RouterLinkActive,
     ProductTourComponent,
+    LiveAttendanceSidebarComponent,
     InactivityWarningModalComponent,
     IconComponent,
     BadgeComponent,
@@ -297,6 +299,23 @@ export class AppComponent implements OnInit {
 
   toggleTheme(): void {
     this.themeService.toggleTheme();
+  }
+
+  readonly canViewLiveAttendance = computed<boolean>(() => {
+    const caps = this.verticalProfileService.capabilities();
+    const user = this.authService.currentUser();
+    if (!caps?.hasAccessControl || !user) {
+      return false;
+    }
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') {
+      return true;
+    }
+    return this.authService.hasPrivilege(['access:live_feed', 'access:checkin']);
+  });
+
+  toggleLiveAttendance(): void {
+    this.rightSidebarService.toggle('live-attendance');
+    this.closeSidebar();
   }
 
   restartTour(): void {

@@ -1,0 +1,651 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { SubscriptionService } from '../../../core/services/subscription.service';
+import { AccessControlService } from '../../../core/services/access-control.service';
+import { CustomerService } from '../../../core/services/customer.service';
+import { BranchContextService } from '../../../core/services/branch-context.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import {
+  AttendanceLogDto,
+  CheckInCredentialType,
+  CheckInResultDto,
+  CustomerDirectoryItemDto,
+  CustomerSubscriptionDto,
+  SubscriptionPlanDto,
+  SubscriptionStatus,
+  SubscriptionSummaryKpisDto,
+} from '../../../core/models/gym.models';
+import {
+  BadgeComponent,
+  ButtonComponent,
+  DrawerComponent,
+  IconComponent,
+  PageWrapperComponent,
+} from '../../../shared/components/ui';
+
+@Component({
+  selector: 'app-gym-reception',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    PageWrapperComponent,
+    ButtonComponent,
+    BadgeComponent,
+    DrawerComponent,
+    IconComponent,
+  ],
+  template: `
+    <app-page-wrapper
+      title="Recepción y Control de Suscripciones"
+      subtitle="Check-in rápido en mostrador, seguimiento de vigencias, freeze/unfreeze, asignación manual y conciliación offline."
+    >
+      <div pageActions class="flex items-center gap-2">
+        @if (accessService.pendingSyncCount() > 0) {
+          <app-button
+            variant="accent"
+            size="sm"
+            data-testid="sync-offline-attendance-btn"
+            (btnClick)="syncOfflineQueue()"
+          >
+            Sincronizar {{ accessService.pendingSyncCount() }} offline
+          </app-button>
+        }
+        <app-button
+          variant="primary"
+          size="md"
+          data-testid="open-manual-sub-btn"
+          (btnClick)="manualDrawerOpen.set(true)"
+        >
+          <app-icon name="plus" size="sm" class="mr-1"></app-icon>
+          Asignar Plan Manual
+        </app-button>
+      </div>
+
+      <!-- KPIs superiores -->
+      <section class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5" data-testid="reception-kpis">
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] text-bodytext uppercase font-semibold block">Activas</span>
+          <strong class="text-2xl font-bold text-success">{{ kpis().activeCount }}</strong>
+        </div>
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] text-bodytext uppercase font-semibold block">Programadas</span>
+          <strong class="text-2xl font-bold text-info">{{ kpis().scheduledCount }}</strong>
+        </div>
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] text-bodytext uppercase font-semibold block">Congeladas</span>
+          <strong class="text-2xl font-bold text-warning">{{ kpis().frozenCount }}</strong>
+        </div>
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] text-bodytext uppercase font-semibold block">Por Vencer</span>
+          <strong class="text-2xl font-bold text-primary">{{ kpis().expiringSoonCount }}</strong>
+        </div>
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] text-bodytext uppercase font-semibold block">Vencidas</span>
+          <strong class="text-2xl font-bold text-error">{{ kpis().expiredCount }}</strong>
+        </div>
+      </section>
+
+      <!-- Check-in rápido de recepción -->
+      <section class="tecton-card p-4 mb-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="sm:w-44">
+            <select
+              [ngModel]="checkInType()"
+              (ngModelChange)="checkInType.set($event)"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+              aria-label="Tipo de credencial"
+            >
+              <option value="CI">CI / Documento</option>
+              <option value="QR_CAMERA">Código QR</option>
+              <option value="MANUAL">Manual (ID / CI)</option>
+            </select>
+          </div>
+          <div class="flex-1">
+            <input
+              type="text"
+              data-testid="reception-checkin-input"
+              [ngModel]="checkInValue()"
+              (ngModelChange)="checkInValue.set($event)"
+              (keyup.enter)="performCheckIn()"
+              placeholder="Ingresa CI o escanea código QR (GYM-QR-...)"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+            />
+          </div>
+          <app-button
+            variant="primary"
+            size="md"
+            data-testid="reception-checkin-btn"
+            [disabled]="isCheckingIn() || !checkInValue().trim()"
+            (btnClick)="performCheckIn()"
+          >
+            {{ isCheckingIn() ? 'Validando...' : 'Registrar Ingreso' }}
+          </app-button>
+        </div>
+
+        @if (lastCheckInResult(); as res) {
+          <div
+            data-testid="reception-checkin-result"
+            class="p-3 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+            [class.bg-lightsuccess]="res.decision === 'GRANTED'"
+            [class.border-success/40]="res.decision === 'GRANTED'"
+            [class.bg-lightwarning]="res.decision === 'GRANTED_GRACE' || res.decision === 'OFFLINE_OPTIMISTIC'"
+            [class.border-warning/40]="res.decision === 'GRANTED_GRACE' || res.decision === 'OFFLINE_OPTIMISTIC'"
+            [class.bg-lighterror]="res.decision === 'DENIED'"
+            [class.border-error/40]="res.decision === 'DENIED'"
+          >
+            <div>
+              <p class="font-bold text-link text-sm">
+                {{ res.decision }} · {{ res.customerName || 'Socio' }}
+              </p>
+              <p class="text-bodytext">{{ res.message }}</p>
+            </div>
+            @if (res.planName) {
+              <div class="text-right shrink-0">
+                <span class="font-semibold text-link block">{{ res.planName }}</span>
+                <span class="text-bodytext">
+                  {{ res.remainingSessions !== null && res.remainingSessions !== undefined ? (res.remainingSessions + ' ses. restantes') : (res.daysRemaining + ' días restantes') }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- Tabla de Suscripciones + Bitácora diaria -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <section class="xl:col-span-2 tecton-card overflow-hidden">
+          <div class="p-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-link">Suscripciones de Socios</h3>
+            <div class="flex items-center gap-2">
+              <select
+                data-testid="subscriptions-status-filter"
+                [ngModel]="statusFilter()"
+                (ngModelChange)="statusFilter.set($event); loadSubscriptions()"
+                class="px-2.5 py-1.5 text-xs rounded border border-border bg-surface text-link"
+              >
+                <option value="">Todos los estados</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="SCHEDULED">SCHEDULED</option>
+                <option value="FROZEN">FROZEN</option>
+                <option value="EXPIRED">EXPIRED</option>
+                <option value="CANCELLED">CANCELLED</option>
+              </select>
+              <label class="inline-flex items-center gap-1.5 text-xs text-link cursor-pointer">
+                <input
+                  type="checkbox"
+                  [ngModel]="expiringSoonOnly()"
+                  (ngModelChange)="expiringSoonOnly.set(!!$event); loadSubscriptions()"
+                />
+                <span>Por vencer</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs" data-testid="reception-subscriptions-table">
+              <thead>
+                <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                  <th class="px-3 py-2.5">Socio</th>
+                  <th class="px-3 py-2.5">Plan</th>
+                  <th class="px-3 py-2.5">Vigencia</th>
+                  <th class="px-3 py-2.5">Estado</th>
+                  <th class="px-3 py-2.5 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                @for (sub of subscriptions(); track sub.id) {
+                  <tr class="hover:bg-surface-muted/60">
+                    <td class="px-3 py-2.5">
+                      <p class="font-semibold text-link">{{ sub.customerName }}</p>
+                      <p class="text-[11px] text-bodytext">{{ sub.customerDocumentNumber || 'Sin CI' }}</p>
+                    </td>
+                    <td class="px-3 py-2.5">
+                      <p class="font-semibold text-link">{{ sub.planName }}</p>
+                      <p class="text-[11px] text-bodytext">
+                        Usos: {{ sub.usedCount }}
+                        @if (sub.remainingSessions !== null && sub.remainingSessions !== undefined) {
+                          · Restan {{ sub.remainingSessions }}
+                        }
+                      </p>
+                    </td>
+                    <td class="px-3 py-2.5 text-bodytext">
+                      {{ sub.startDate }} → {{ sub.endDate }}
+                    </td>
+                    <td class="px-3 py-2.5">
+                      <app-badge [color]="statusBadge(sub.status)">{{ sub.status }}</app-badge>
+                    </td>
+                    <td class="px-3 py-2.5 text-right">
+                      <div class="inline-flex flex-wrap justify-end gap-1">
+                        @if (sub.usedCount === 0 && (sub.status === 'ACTIVE' || sub.status === 'SCHEDULED')) {
+                          <button
+                            type="button"
+                            (click)="promptReschedule(sub)"
+                            class="px-2 py-1 rounded border border-border hover:border-primary text-[11px] font-semibold cursor-pointer"
+                          >
+                            Inicio
+                          </button>
+                        }
+                        @if (sub.status === 'ACTIVE') {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'freeze-sub-btn-' + sub.id"
+                            (click)="openFreezeDrawer(sub)"
+                            class="px-2 py-1 rounded border border-border hover:border-warning text-[11px] font-semibold cursor-pointer"
+                          >
+                            Freeze
+                          </button>
+                        }
+                        @if (sub.status === 'FROZEN') {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'unfreeze-sub-btn-' + sub.id"
+                            (click)="unfreeze(sub)"
+                            class="px-2 py-1 rounded bg-lightwarning text-warning text-[11px] font-semibold cursor-pointer"
+                          >
+                            Reanudar
+                          </button>
+                        }
+                        @if (sub.status !== 'CANCELLED' && sub.status !== 'EXPIRED') {
+                          <button
+                            type="button"
+                            (click)="cancelSubscription(sub)"
+                            class="px-2 py-1 rounded border border-border text-error hover:bg-lighterror text-[11px] font-semibold cursor-pointer"
+                          >
+                            Anular
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="px-4 py-8 text-center text-bodytext">
+                      Sin suscripciones registradas para los filtros actuales.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Bitácora del día -->
+        <section class="tecton-card overflow-hidden">
+          <div class="p-4 border-b border-border flex items-center justify-between">
+            <h3 class="text-sm font-bold text-link">Bitácora de Ingresos</h3>
+            <button
+              type="button"
+              (click)="loadLogs()"
+              class="text-xs font-semibold text-primary hover:underline cursor-pointer"
+            >
+              Refrescar
+            </button>
+          </div>
+          <div class="divide-y divide-border max-h-[480px] overflow-y-auto" data-testid="reception-attendance-logs">
+            @for (log of logs(); track log.id) {
+              <div class="p-3 flex items-start justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <p class="font-semibold text-link truncate">{{ log.customerName || 'Desconocido' }}</p>
+                  <p class="text-[11px] text-bodytext truncate">
+                    {{ log.planName || log.denialReason || log.credentialType }}
+                  </p>
+                </div>
+                <app-badge [color]="log.decision === 'DENIED' ? 'error' : log.decision === 'GRANTED' ? 'success' : 'warning'">
+                  {{ log.decision }}
+                </app-badge>
+              </div>
+            } @empty {
+              <div class="p-6 text-center text-xs text-bodytext">Sin ingresos registrados aún.</div>
+            }
+          </div>
+        </section>
+      </div>
+
+      <!-- Drawer: Asignación Manual de Plan -->
+      <app-drawer
+        [isOpen]="manualDrawerOpen()"
+        title="Asignar Suscripción Manual"
+        subtitle="Para acuerdos corporativos, cortesías o regularizaciones administrativas."
+        [hasFooter]="true"
+        width="md"
+        (closed)="manualDrawerOpen.set(false)"
+      >
+        <div class="space-y-4">
+          <div>
+            <label for="manual-customer" class="text-xs font-semibold text-link block mb-1">Socio</label>
+            <select
+              id="manual-customer"
+              data-testid="manual-sub-customer-select"
+              [ngModel]="manualCustomerId()"
+              (ngModelChange)="manualCustomerId.set($event)"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+            >
+              <option value="">Seleccionar socio...</option>
+              @for (c of directory(); track c.id) {
+                <option [value]="c.id">{{ c.fullName }} ({{ c.documentNumber || 'Sin CI' }})</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label for="manual-plan" class="text-xs font-semibold text-link block mb-1">Plan</label>
+            <select
+              id="manual-plan"
+              data-testid="manual-sub-plan-select"
+              [ngModel]="manualPlanId()"
+              (ngModelChange)="manualPlanId.set($event)"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+            >
+              <option value="">Seleccionar plan activo...</option>
+              @for (p of plans(); track p.id) {
+                <option [value]="p.id">{{ p.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label for="manual-start-date" class="text-xs font-semibold text-link block mb-1">
+              Fecha de inicio (opcional, vacío usa estrategia automática)
+            </label>
+            <input
+              id="manual-start-date"
+              type="date"
+              [ngModel]="manualStartDate()"
+              (ngModelChange)="manualStartDate.set($event)"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+            />
+          </div>
+        </div>
+
+        <div drawerFooter class="flex justify-end gap-2">
+          <app-button variant="neutral" size="sm" (btnClick)="manualDrawerOpen.set(false)">
+            Cancelar
+          </app-button>
+          <app-button
+            variant="primary"
+            size="sm"
+            data-testid="confirm-manual-sub-btn"
+            [disabled]="!manualCustomerId() || !manualPlanId()"
+            (btnClick)="createManualSubscription()"
+          >
+            Asignar Suscripción
+          </app-button>
+        </div>
+      </app-drawer>
+
+      <!-- Drawer: Freeze -->
+      <app-drawer
+        [isOpen]="freezeDrawerOpen()"
+        title="Congelar Suscripción (Freeze)"
+        [subtitle]="freezeTarget()?.customerName || ''"
+        [hasFooter]="true"
+        width="md"
+        (closed)="freezeDrawerOpen.set(false)"
+      >
+        <div class="space-y-4">
+          <div>
+            <label for="freeze-start" class="text-xs font-semibold text-link block mb-1">Desde</label>
+            <input
+              id="freeze-start"
+              type="date"
+              [ngModel]="freezeStart()"
+              (ngModelChange)="freezeStart.set($event)"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+            />
+          </div>
+          <div>
+            <label for="freeze-end" class="text-xs font-semibold text-link block mb-1">Hasta</label>
+            <input
+              id="freeze-end"
+              type="date"
+              [ngModel]="freezeEnd()"
+              (ngModelChange)="freezeEnd.set($event)"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+            />
+          </div>
+          <div>
+            <label for="freeze-reason" class="text-xs font-semibold text-link block mb-1">Motivo</label>
+            <input
+              id="freeze-reason"
+              type="text"
+              [ngModel]="freezeReason()"
+              (ngModelChange)="freezeReason.set($event)"
+              placeholder="Ej: Viaje laboral / Reposo médico"
+              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+            />
+          </div>
+        </div>
+        <div drawerFooter class="flex justify-end gap-2">
+          <app-button variant="neutral" size="sm" (btnClick)="freezeDrawerOpen.set(false)">
+            Cancelar
+          </app-button>
+          <app-button variant="accent" size="sm" (btnClick)="confirmFreeze()">
+            Aplicar Freeze
+          </app-button>
+        </div>
+      </app-drawer>
+    </app-page-wrapper>
+  `,
+})
+export class ReceptionComponent implements OnInit {
+  private readonly subscriptionService = inject(SubscriptionService);
+  readonly accessService = inject(AccessControlService);
+  private readonly customerService = inject(CustomerService);
+  private readonly branchContextService = inject(BranchContextService);
+  private readonly notificationService = inject(NotificationService, { optional: true });
+
+  readonly kpis = signal<SubscriptionSummaryKpisDto>({
+    activeCount: 0,
+    scheduledCount: 0,
+    frozenCount: 0,
+    expiringSoonCount: 0,
+    expiredCount: 0,
+  });
+  readonly subscriptions = signal<CustomerSubscriptionDto[]>([]);
+  readonly logs = signal<AttendanceLogDto[]>([]);
+  readonly plans = signal<SubscriptionPlanDto[]>([]);
+  readonly directory = signal<CustomerDirectoryItemDto[]>([]);
+
+  readonly statusFilter = signal<SubscriptionStatus | ''>('');
+  readonly expiringSoonOnly = signal<boolean>(false);
+
+  readonly checkInType = signal<CheckInCredentialType>('CI');
+  readonly checkInValue = signal<string>('');
+  readonly isCheckingIn = signal<boolean>(false);
+  readonly lastCheckInResult = signal<CheckInResultDto | null>(null);
+
+  readonly manualDrawerOpen = signal<boolean>(false);
+  readonly manualCustomerId = signal<string>('');
+  readonly manualPlanId = signal<string>('');
+  readonly manualStartDate = signal<string>('');
+
+  readonly freezeDrawerOpen = signal<boolean>(false);
+  readonly freezeTarget = signal<CustomerSubscriptionDto | null>(null);
+  readonly freezeStart = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly freezeEnd = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly freezeReason = signal<string>('');
+
+  ngOnInit(): void {
+    this.loadAll();
+    void this.accessService.refreshPendingCount();
+  }
+
+  loadAll(): void {
+    this.loadKpis();
+    this.loadSubscriptions();
+    this.loadLogs();
+    this.subscriptionService.listPlans(true).subscribe({
+      next: (list) => this.plans.set(list ?? []),
+    });
+    this.customerService.loadDirectory().subscribe({
+      next: (list) => this.directory.set(list ?? []),
+    });
+  }
+
+  loadKpis(): void {
+    this.subscriptionService.getKpis().subscribe({
+      next: (res) => this.kpis.set(res),
+    });
+  }
+
+  loadSubscriptions(): void {
+    this.subscriptionService
+      .listSubscriptions({
+        status: this.statusFilter(),
+        expiringSoon: this.expiringSoonOnly(),
+      })
+      .subscribe({
+        next: (list) => this.subscriptions.set(list ?? []),
+      });
+  }
+
+  loadLogs(): void {
+    const branchId = this.branchContextService.activeBranchId() || undefined;
+    this.accessService.listLogs({ branchId, page: 0, size: 25 }).subscribe({
+      next: (res) => this.logs.set(res.content ?? []),
+    });
+  }
+
+  async performCheckIn(): Promise<void> {
+    const value = this.checkInValue().trim();
+    if (!value || this.isCheckingIn()) {
+      return;
+    }
+    this.isCheckingIn.set(true);
+    try {
+      const result = await this.accessService.checkInWithOfflineFallback(this.checkInType(), value);
+      this.lastCheckInResult.set(result);
+      this.checkInValue.set('');
+      this.loadKpis();
+      this.loadSubscriptions();
+      this.loadLogs();
+    } finally {
+      this.isCheckingIn.set(false);
+    }
+  }
+
+  async syncOfflineQueue(): Promise<void> {
+    const res = await this.accessService.syncPendingAttendance();
+    this.notificationService?.show(
+      'success',
+      `Se conciliaron ${res.totalProcessed} marcación(es) offline.`
+    );
+    this.loadLogs();
+  }
+
+  createManualSubscription(): void {
+    if (!this.manualCustomerId() || !this.manualPlanId()) {
+      return;
+    }
+    this.subscriptionService
+      .createManualSubscription({
+        customerId: this.manualCustomerId(),
+        planId: this.manualPlanId(),
+        branchId: this.branchContextService.activeBranchId() || null,
+        startDate: this.manualStartDate() || null,
+      })
+      .subscribe({
+        next: () => {
+          this.manualDrawerOpen.set(false);
+          this.manualCustomerId.set('');
+          this.manualPlanId.set('');
+          this.manualStartDate.set('');
+          this.loadKpis();
+          this.loadSubscriptions();
+          this.notificationService?.show('success', 'Suscripción manual activada.');
+        },
+      });
+  }
+
+  promptReschedule(sub: CustomerSubscriptionDto): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const nextDate = window.prompt('Nueva fecha de inicio (YYYY-MM-DD):', sub.startDate);
+    if (!nextDate || nextDate.trim() === sub.startDate) {
+      return;
+    }
+    this.subscriptionService.rescheduleStartDate(sub.id, nextDate.trim()).subscribe({
+      next: () => {
+        this.loadSubscriptions();
+        this.loadKpis();
+        this.notificationService?.show('success', 'Fecha de inicio actualizada.');
+      },
+    });
+  }
+
+  openFreezeDrawer(sub: CustomerSubscriptionDto): void {
+    this.freezeTarget.set(sub);
+    const today = new Date().toISOString().slice(0, 10);
+    this.freezeStart.set(today);
+    this.freezeEnd.set(today);
+    this.freezeReason.set('');
+    this.freezeDrawerOpen.set(true);
+  }
+
+  confirmFreeze(): void {
+    const target = this.freezeTarget();
+    if (!target) {
+      return;
+    }
+    this.subscriptionService
+      .freezeSubscription(target.id, {
+        freezeStartDate: this.freezeStart(),
+        freezeEndDate: this.freezeEnd(),
+        reason: this.freezeReason().trim() || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.freezeDrawerOpen.set(false);
+          this.loadSubscriptions();
+          this.loadKpis();
+          this.notificationService?.show('success', 'Suscripción congelada y vigencia extendida.');
+        },
+      });
+  }
+
+  unfreeze(sub: CustomerSubscriptionDto): void {
+    this.subscriptionService.unfreezeSubscription(sub.id).subscribe({
+      next: () => {
+        this.loadSubscriptions();
+        this.loadKpis();
+        this.notificationService?.show('success', 'Suscripción reanudada.');
+      },
+    });
+  }
+
+  cancelSubscription(sub: CustomerSubscriptionDto): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const reason = window.prompt('Motivo de anulación:', 'Corrección administrativa');
+    if (!reason || !reason.trim()) {
+      return;
+    }
+    this.subscriptionService.cancelSubscription(sub.id, reason.trim()).subscribe({
+      next: () => {
+        this.loadSubscriptions();
+        this.loadKpis();
+        this.notificationService?.show('success', 'Suscripción anulada.');
+      },
+    });
+  }
+
+  statusBadge(status: SubscriptionStatus): 'success' | 'info' | 'warning' | 'error' | 'neutral' {
+    switch (status) {
+      case 'ACTIVE':
+        return 'success';
+      case 'SCHEDULED':
+        return 'info';
+      case 'FROZEN':
+        return 'warning';
+      case 'EXPIRED':
+      case 'CANCELLED':
+        return 'error';
+      default:
+        return 'neutral';
+    }
+  }
+}

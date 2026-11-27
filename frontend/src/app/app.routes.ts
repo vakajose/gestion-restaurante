@@ -132,6 +132,34 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'gym/members',
+    loadComponent: () =>
+      import('./features/gym/members/members.component').then((m) => m.MembersComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['customers:read'] },
+  },
+  {
+    path: 'gym/plans',
+    loadComponent: () =>
+      import('./features/gym/plans/plans.component').then((m) => m.PlansComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['subscription_plans:read'] },
+  },
+  {
+    path: 'gym/reception',
+    loadComponent: () =>
+      import('./features/gym/reception/reception.component').then((m) => m.ReceptionComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { anyPermissions: ['subscriptions:read', 'access:checkin'] },
+  },
+  {
+    path: 'gym/kiosk',
+    loadComponent: () =>
+      import('./features/gym/kiosk/kiosk.component').then((m) => m.KioskComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { fullscreenShell: true, permissions: ['access:checkin_kiosk'] },
+  },
+  {
     path: 'help/wiki',
     loadComponent: () =>
       import('./features/wiki/wiki.component').then((m) => m.WikiComponent),

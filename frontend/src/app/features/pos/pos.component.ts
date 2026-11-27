@@ -11,6 +11,8 @@ import { FinanceService } from '../../core/services/finance.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { CustomerService } from '../../core/services/customer.service';
+import { CustomerDirectoryItemDto } from '../../core/models/gym.models';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
 import {
@@ -63,6 +65,7 @@ export class PosComponent implements OnInit {
   readonly reportPrintService = inject(ReportPrintService);
   readonly reportingService = inject(ReportingService, { optional: true });
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
+  readonly customerService = inject(CustomerService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
@@ -117,6 +120,20 @@ export class PosComponent implements OnInit {
   readonly selectedOrderType = signal<OrderType>('DINE_IN');
   readonly customerId = signal<string | null>(null);
   readonly customerName = signal<string>('');
+  readonly customerSearchQuery = signal<string>('');
+  readonly directoryCustomers = signal<CustomerDirectoryItemDto[]>([]);
+  readonly filteredDirectoryCustomers = computed<CustomerDirectoryItemDto[]>(() => {
+    const q = this.customerSearchQuery().trim().toLowerCase();
+    const list = this.directoryCustomers();
+    if (!q) return list.slice(0, 6);
+    return list
+      .filter(
+        (c) =>
+          c.fullName.toLowerCase().includes(q) ||
+          (c.documentNumber ?? '').toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  });
   readonly customerPhone = signal<string>('');
   readonly deliveryAddress = signal<string>('');
   readonly deliveryFee = signal<number>(0);
@@ -1815,7 +1832,48 @@ export class PosComponent implements OnInit {
     this.selectedPaymentMethod.set('CASH');
     this.receivedAmount.set(this.cartTotalWithDeliveryFee());
     this.orderNotes.set('');
+    this.loadDirectoryForCheckout();
     this.showCheckoutModal.set(true);
+  }
+
+  private loadDirectoryForCheckout(): void {
+    const user = this.authService.currentUser();
+    const canReadCustomers =
+      !!user &&
+      (user.role === 'ADMIN_TENANT' ||
+        user.role === 'SUPERADMIN' ||
+        this.authService.hasPrivilege('customers:read'));
+    if (!this.customerService || !canReadCustomers) {
+      return;
+    }
+    this.customerService.loadDirectory().subscribe({
+      next: (items) => this.directoryCustomers.set(items ?? []),
+      error: () => {
+        void this.customerService?.searchOfflineDirectory('').then((cached) => {
+          this.directoryCustomers.set(cached);
+        });
+      },
+    });
+  }
+
+  selectPosCustomer(customer: CustomerDirectoryItemDto): void {
+    this.customerId.set(customer.id);
+    this.customerName.set(customer.fullName);
+    if (customer.phone && !this.customerPhone().trim()) {
+      this.customerPhone.set(customer.phone);
+    }
+    this.customerSearchQuery.set('');
+  }
+
+  clearSelectedPosCustomer(): void {
+    this.customerId.set(null);
+  }
+
+  onCustomerNameInput(value: string): void {
+    this.customerName.set(value);
+    if (this.customerId() && !value.trim()) {
+      this.customerId.set(null);
+    }
   }
 
   closeCheckoutModal(): void {

@@ -1381,6 +1381,69 @@
 
           <!-- Datos de Cliente -->
           <div class="space-y-2.5 p-3 rounded-[7px] bg-surface-muted border border-border">
+            @if (directoryCustomers().length > 0) {
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="pos-customer-lookup" class="text-xs font-semibold text-link">
+                    Vincular Socio / Cliente registrado
+                  </label>
+                  @if (customerId()) {
+                    <button
+                      type="button"
+                      data-testid="pos-clear-customer-btn"
+                      (click)="clearSelectedPosCustomer()"
+                      class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      Desvincular
+                    </button>
+                  }
+                </div>
+                @if (customerId()) {
+                  <div
+                    data-testid="pos-selected-customer-pill"
+                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-lightprimary border border-primary/30 text-xs text-primary font-semibold"
+                  >
+                    <span class="truncate">{{ customerName() }} (Vinculado)</span>
+                    <button
+                      type="button"
+                      (click)="clearSelectedPosCustomer()"
+                      class="text-xs hover:text-error cursor-pointer shrink-0"
+                      aria-label="Quitar cliente vinculado"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                } @else {
+                  <input
+                    id="pos-customer-lookup"
+                    type="text"
+                    [ngModel]="customerSearchQuery()"
+                    (ngModelChange)="customerSearchQuery.set($event)"
+                    placeholder="Buscar por nombre o CI/NIT..."
+                    class="form-control text-xs py-1.5 px-2.5 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                    data-testid="pos-customer-search-input"
+                  />
+                  @if (customerSearchQuery().trim().length > 0 && filteredDirectoryCustomers().length > 0) {
+                    <div class="max-h-32 overflow-y-auto rounded border border-border bg-surface divide-y divide-border shadow-xs">
+                      @for (c of filteredDirectoryCustomers(); track c.id) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'pos-customer-option-' + c.id"
+                          (click)="selectPosCustomer(c)"
+                          class="w-full text-left px-2.5 py-1.5 hover:bg-lightprimary/60 text-xs flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <span class="font-semibold text-link truncate">{{ c.fullName }}</span>
+                          @if (c.documentNumber) {
+                            <span class="text-[11px] text-bodytext shrink-0">{{ c.documentNumber }}</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            }
+
             <div>
               <label for="pos-customer-name" class="text-xs font-semibold text-link block mb-1">
                 Nombre del Cliente <span class="font-normal text-bodytext text-[11px]">{{ isDineIn() ? '(Opcional)' : '(Sugerido)' }}</span>
@@ -1389,7 +1452,7 @@
                 id="pos-customer-name"
                 type="text"
                 [ngModel]="customerName()"
-                (ngModelChange)="customerName.set($event)"
+                (ngModelChange)="onCustomerNameInput($event)"
                 placeholder="Ej: Carlos Mendizábal"
                 class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
                 data-testid="input-customer-name"

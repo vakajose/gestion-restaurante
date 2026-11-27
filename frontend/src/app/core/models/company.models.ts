@@ -19,6 +19,9 @@ export interface VerticalCapabilitiesDto {
   hasServiceModalities: boolean;
   hasKitchenComanda: boolean;
   hasDirectInventory: boolean;
+  hasCustomers?: boolean;
+  hasSubscriptions?: boolean;
+  hasAccessControl?: boolean;
 }
 
 export interface VerticalTemplateOptionDto {

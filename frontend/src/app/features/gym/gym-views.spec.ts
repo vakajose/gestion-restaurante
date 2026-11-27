@@ -1,0 +1,239 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { MembersComponent } from './members/members.component';
+import { PlansComponent } from './plans/plans.component';
+import { ReceptionComponent } from './reception/reception.component';
+import { KioskComponent } from './kiosk/kiosk.component';
+import { CustomerService } from '../../core/services/customer.service';
+import { SubscriptionService } from '../../core/services/subscription.service';
+import { AccessControlService } from '../../core/services/access-control.service';
+import { CatalogService } from '../../core/services/catalog.service';
+import { BranchContextService } from '../../core/services/branch-context.service';
+import { AuthService } from '../../core/services/auth.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
+import { ConfigurationService } from '../../core/services/configuration.service';
+
+describe('Gym Feature Views Suite (N2)', () => {
+  const customerMock = {
+    listCustomers: vi.fn().mockReturnValue(
+      of({
+        content: [
+          {
+            id: 'cust-1',
+            tenantId: 't1',
+            homeBranchId: 'b1',
+            documentType: 'CI',
+            documentNumber: '8392012',
+            fullName: 'Mateo Morales',
+            phone: '+59170000001',
+            status: 'ACTIVE',
+            fitnessProfile: { emergencyContactName: 'Elena Morales' },
+          },
+        ],
+        totalElements: 1,
+        totalPages: 1,
+        size: 50,
+        number: 0,
+      })
+    ),
+    loadDirectory: vi.fn().mockReturnValue(of([])),
+    createCustomer: vi.fn(),
+    updateCustomer: vi.fn(),
+    updateStatus: vi.fn(),
+  };
+
+  const subscriptionMock = {
+    listPlans: vi.fn().mockReturnValue(
+      of([
+        {
+          id: 'plan-1',
+          tenantId: 't1',
+          name: 'Plan Mensual Full',
+          planMode: 'DURATION',
+          durationDays: 30,
+          branchScope: 'ALL_BRANCHES',
+          allowedBranchIds: [],
+          allowFreeze: true,
+          maxFreezeDays: 15,
+          selectionPriority: 100,
+          isActive: true,
+          triggers: [],
+        },
+      ])
+    ),
+    createPlan: vi.fn(),
+    replaceTriggers: vi.fn(),
+    listSubscriptions: vi.fn().mockReturnValue(of([])),
+    getKpis: vi.fn().mockReturnValue(
+      of({
+        activeCount: 4,
+        scheduledCount: 1,
+        frozenCount: 1,
+        expiringSoonCount: 2,
+        expiredCount: 0,
+      })
+    ),
+  };
+
+  const accessMock = {
+    pendingSyncCount: () => 0,
+    getCustomerCredentials: vi.fn().mockReturnValue(
+      of([
+        {
+          id: 'cred-1',
+          customerId: 'cust-1',
+          credentialType: 'QR_DIGITAL',
+          credentialValue: 'GYM-QR-TEST-001',
+          isActive: true,
+        },
+      ])
+    ),
+    listLogs: vi.fn().mockReturnValue(of({ content: [], totalElements: 0, totalPages: 0, size: 25, number: 0 })),
+    refreshPendingCount: vi.fn().mockResolvedValue(0),
+    checkInWithOfflineFallback: vi.fn().mockResolvedValue({
+      logId: 'log-1',
+      decision: 'GRANTED',
+      message: 'Bienvenido Mateo Morales',
+      customerId: 'cust-1',
+      customerName: 'Mateo Morales',
+      planName: 'Plan Mensual Full',
+      daysRemaining: 25,
+      expiringSoon: false,
+      checkedInAt: '2026-11-27T14:00:00Z',
+    }),
+  };
+
+  const authMock = {
+    enableKioskKeepAlive: vi.fn(),
+    disableKioskKeepAlive: vi.fn(),
+    logout: vi.fn(),
+    currentUser: () => ({ id: 'u1', tenantId: 't1', branchId: 'b1' }),
+  };
+
+  const branchContextMock = {
+    activeBranchId: () => 'b1',
+    activeBranch: () => ({ id: 'b1', name: 'Sucursal Norte', timezone: 'America/La_Paz' }),
+    clear: vi.fn(),
+  };
+
+  const verticalProfileMock = {
+    clear: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [MembersComponent, PlansComponent, ReceptionComponent, KioskComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CustomerService, useValue: customerMock },
+        { provide: SubscriptionService, useValue: subscriptionMock },
+        { provide: AccessControlService, useValue: accessMock },
+        {
+          provide: CatalogService,
+          useValue: {
+            getDishes: vi.fn().mockReturnValue(
+              of([
+                {
+                  dishId: 'dish-1',
+                  name: 'Mensualidad 30 Días',
+                  itemType: 'SERVICE',
+                },
+              ])
+            ),
+            getCombos: vi.fn().mockReturnValue(of([])),
+          },
+        },
+        { provide: BranchContextService, useValue: branchContextMock },
+        { provide: AuthService, useValue: authMock },
+        { provide: VerticalProfileService, useValue: verticalProfileMock },
+        {
+          provide: ConfigurationService,
+          useValue: {
+            loadParameters: vi.fn().mockReturnValue(
+              of([{ key: 'gym.kiosk_auto_reset_seconds', effectiveValue: '4', defaultValue: '5' }])
+            ),
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  it('MembersComponent abre drawer de socio, muestra QR y tarjeta deshabilitada PB-097', () => {
+    const fixture = TestBed.createComponent(MembersComponent);
+    fixture.detectChanges();
+
+    const row = fixture.nativeElement.querySelector('[data-testid="member-edit-btn-cust-1"]');
+    expect(row).toBeTruthy();
+    row.click();
+    fixture.detectChanges();
+
+    const qrVal = fixture.nativeElement.querySelector('[data-testid="member-qr-value"]');
+    const comingSoon = fixture.nativeElement.querySelector('[data-testid="member-biometrics-coming-soon"]');
+    expect(qrVal.textContent).toContain('GYM-QR-TEST-001');
+    expect(comingSoon.getAttribute('aria-disabled')).toBe('true');
+    expect(comingSoon.textContent).toContain('Próximamente');
+  });
+
+  it('PlansComponent carga planes existentes e incluye ítems SERVICE en triggers', () => {
+    const fixture = TestBed.createComponent(PlansComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Plan Mensual Full');
+    const newBtnHost = fixture.nativeElement.querySelector('[data-testid="new-plan-btn"]');
+    const newBtn = newBtnHost?.querySelector('button') ?? newBtnHost;
+    expect(newBtn).toBeTruthy();
+    newBtn.click();
+    fixture.detectChanges();
+
+    const addTriggerBtn = fixture.nativeElement.querySelector('[data-testid="add-plan-trigger-btn"]');
+    addTriggerBtn.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Mensualidad 30 Días [Servicio]');
+  });
+
+  it('ReceptionComponent muestra KPIs y ejecuta check-in rápido', async () => {
+    const fixture = TestBed.createComponent(ReceptionComponent);
+    fixture.detectChanges();
+
+    const kpis = fixture.nativeElement.querySelector('[data-testid="reception-kpis"]');
+    expect(kpis.textContent).toContain('4');
+
+    fixture.componentInstance.checkInValue.set('8392012');
+    await fixture.componentInstance.performCheckIn();
+    fixture.detectChanges();
+
+    const resBox = fixture.nativeElement.querySelector('[data-testid="reception-checkin-result"]');
+    expect(resBox.textContent).toContain('GRANTED');
+    expect(resBox.textContent).toContain('Mateo Morales');
+  });
+
+  it('KioskComponent digita CI, valida acceso y expone botón discreto de cerrar sesión', async () => {
+    const fixture = TestBed.createComponent(KioskComponent);
+    fixture.detectChanges();
+
+    const logoutBtn = fixture.nativeElement.querySelector('[data-testid="kiosk-logout-btn"]');
+    expect(logoutBtn).toBeTruthy();
+
+    fixture.componentInstance.pressKeypad('8');
+    fixture.componentInstance.pressKeypad('3');
+    fixture.componentInstance.pressKeypad('9');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="kiosk-ci-display"]').textContent).toContain('839');
+
+    await fixture.componentInstance.submitCi();
+    fixture.detectChanges();
+
+    expect(accessMock.checkInWithOfflineFallback).toHaveBeenCalledWith('CI', '839');
+    expect(fixture.nativeElement.querySelector('[data-testid="kiosk-result-decision"]').textContent).toContain(
+      'Acceso Permitido'
+    );
+
+    logoutBtn.click();
+    expect(authMock.disableKioskKeepAlive).toHaveBeenCalled();
+    expect(authMock.logout).toHaveBeenCalledWith(true);
+  });
+});
