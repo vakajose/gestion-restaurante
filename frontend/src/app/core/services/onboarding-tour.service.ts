@@ -1,10 +1,11 @@
-import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { GuidedSpotlightService } from './guided-spotlight.service';
 import { VerticalProfileService } from './vertical-profile.service';
+import { RightSidebarService } from './right-sidebar.service';
 
 export const ONBOARDING_TOUR_COMPLETED_KEY = 'onboarding_tour_completed';
 export const ONBOARDING_TOUR_STEPS_KEY = 'onboarding_tour_completed_steps';
@@ -41,6 +42,7 @@ export class OnboardingTourService {
   private readonly authService = inject(AuthService, { optional: true });
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
   private readonly spotlightService = inject(GuidedSpotlightService);
+  private readonly rightSidebarService = inject(RightSidebarService, { optional: true });
 
   private readonly milestonesSignal = computed<TourMilestone[]>(() => {
     const labels = this.verticalProfileService?.profile().labels ?? {};
@@ -162,10 +164,18 @@ export class OnboardingTourService {
 
   constructor() {
     this.restoreState();
+    effect(() => {
+      const active = this.rightSidebarService?.activeSidebar();
+      if (active && active !== 'tour' && this.isTourActive()) {
+        this.spotlightService.stop();
+        this.isTourActive.set(false);
+      }
+    });
   }
 
   startTour(): void {
     this.currentStepIndex.set(0);
+    this.rightSidebarService?.open('tour');
     this.isTourActive.set(true);
     this.loadRemoteProgress();
   }
@@ -188,6 +198,7 @@ export class OnboardingTourService {
 
   skipTour(): void {
     this.spotlightService.stop();
+    this.rightSidebarService?.close('tour');
     this.isTourActive.set(false);
     this.markCompleted(true);
     this.persistRemoteProgress();
@@ -195,6 +206,7 @@ export class OnboardingTourService {
 
   completeTour(): void {
     this.spotlightService.stop();
+    this.rightSidebarService?.close('tour');
     this.isTourActive.set(false);
     const allIds = ['access-link', ...this.milestonesSignal().map((m) => m.id)];
     this.setCompletedSteps(allIds, false);
@@ -206,6 +218,7 @@ export class OnboardingTourService {
     this.spotlightService.stop();
     this.markCompleted(false);
     this.currentStepIndex.set(0);
+    this.rightSidebarService?.open('tour');
     this.isTourActive.set(true);
     this.persistRemoteProgress(false);
     this.loadRemoteProgress();

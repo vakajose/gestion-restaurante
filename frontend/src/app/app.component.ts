@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import {
+  ActivatedRouteSnapshot,
   NavigationEnd,
   Router,
   RouterLink,
@@ -25,6 +26,7 @@ import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
 import { PlatformBrandingService } from './core/services/platform-branding.service';
 import { VerticalProfileService } from './core/services/vertical-profile.service';
+import { RightSidebarService } from './core/services/right-sidebar.service';
 import { TenantBindingService } from './features/auth/tenant-binding.service';
 import {
   NavItem,
@@ -68,6 +70,7 @@ export class AppComponent implements OnInit {
   readonly platformBrandingService = inject(PlatformBrandingService);
   readonly verticalProfileService = inject(VerticalProfileService);
   readonly navigationRegistry = inject(NavigationRegistryService);
+  readonly rightSidebarService = inject(RightSidebarService);
   private readonly companyService = inject(CompanyService, { optional: true });
   private readonly tenantBindingService = inject(TenantBindingService, { optional: true });
 
@@ -96,6 +99,7 @@ export class AppComponent implements OnInit {
   readonly isBranchDropdownOpen = signal<boolean>(false);
   readonly isSidebarOpen = signal<boolean>(false);
   readonly currentUrl = signal<string>('');
+  readonly isFullscreenShell = signal<boolean>(false);
   readonly expandedGroupIds = signal<Set<string>>(new Set(['team-security', 'system-config']));
   readonly activeFlyoutGroupId = signal<string | null>(null);
   private lastLoadedVerticalTenantId: string | null = null;
@@ -133,6 +137,7 @@ export class AppComponent implements OnInit {
 
   constructor() {
     this.currentUrl.set(this.router.url || '');
+    this.isFullscreenShell.set(this.resolveFullscreenShell());
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -140,6 +145,7 @@ export class AppComponent implements OnInit {
       )
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects || event.url);
+        this.isFullscreenShell.set(this.resolveFullscreenShell());
         this.autoExpandForUrl(this.currentUrl());
         this.activeFlyoutGroupId.set(null);
         this.closeSidebar();
@@ -213,6 +219,18 @@ export class AppComponent implements OnInit {
 
   closeMiniRailFlyout(): void {
     this.activeFlyoutGroupId.set(null);
+  }
+
+  private resolveFullscreenShell(): boolean {
+    let route: ActivatedRouteSnapshot | null | undefined =
+      this.router.routerState?.snapshot?.root;
+    while (route) {
+      if (route.data?.['fullscreenShell'] === true) {
+        return true;
+      }
+      route = route.firstChild;
+    }
+    return false;
   }
 
   private autoExpandForUrl(url: string): void {

@@ -295,6 +295,11 @@
                         <div class="min-w-0">
                           <div class="font-semibold text-link dark:text-white flex items-center gap-1.5">
                             <span class="truncate max-w-[145px] xl:max-w-[210px]">{{ dish.name }}</span>
+                            @if (dish.itemType === 'SERVICE') {
+                              <span data-testid="dish-service-badge" class="badge bg-lightinfo text-info text-[10px] py-0.5 px-1.5 shrink-0">
+                                Servicio
+                              </span>
+                            }
                             @if (dish.hasOverride) {
                               <span class="badge bg-lightwarning text-warning text-[10px] py-0.5 px-1.5 shrink-0" title="Precio diferenciado en sucursal">
                                 Ajustado
@@ -385,15 +390,17 @@
                         </button>
 
                         <!-- Ver Receta -->
-                        <button
-                          type="button"
-                          data-testid="view-recipe-btn"
-                          (click)="openRecipeModal(dish)"
-                          class="btn-light-primary !text-[11px] !py-1 !px-2 rounded inline-flex items-center gap-1"
-                          title="Ver y editar receta del plato"
-                        >
-                          <span>🧪</span><span>Receta</span>
-                        </button>
+                        @if (dish.itemType !== 'SERVICE' && (!verticalProfileService || verticalProfileService.profile().capabilities.hasRecipes)) {
+                          <button
+                            type="button"
+                            data-testid="view-recipe-btn"
+                            (click)="openRecipeModal(dish)"
+                            class="btn-light-primary !text-[11px] !py-1 !px-2 rounded inline-flex items-center gap-1"
+                            title="Ver y editar receta del plato"
+                          >
+                            <span>🧪</span><span>Receta</span>
+                          </button>
+                        }
 
                         <!-- Ajustar Sucursal (solo para platos globales legados) -->
                         @if (!dish.branchId) {
@@ -1236,23 +1243,48 @@
         </label>
 
         <div>
-          <label for="newDishInventoryStrategy" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Estrategia de Inventario (ADR-0015)
+          <label for="newDishItemType" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+            Tipo de Ítem en Catálogo
           </label>
           <select
-            id="newDishInventoryStrategy"
-            data-testid="dish-inventory-strategy-select"
-            [(ngModel)]="newDishForm.inventoryStrategy"
+            id="newDishItemType"
+            data-testid="dish-item-type-select"
+            [ngModel]="selectedDishItemType()"
+            (ngModelChange)="onDishItemTypeChange($event)"
             class="form-control"
           >
-            @for (opt of inventoryStrategyOptions; track opt.value) {
-              <option [value]="opt.value">{{ opt.label }}</option>
-            }
+            <option value="PHYSICAL_PRODUCT">Producto Físico (Plato / Bebida / Mercadería)</option>
+            <option value="SERVICE">Servicio / Membresía / Pase (Sin inventario físico)</option>
           </select>
-          <p class="text-[11px] text-bodytext/75 dark:text-darklink/75 mt-1">
-            {{ getInventoryStrategyMeta(newDishForm.inventoryStrategy).description }}
-          </p>
         </div>
+
+        @if (selectedDishItemType() === 'SERVICE') {
+          <div
+            data-testid="service-no-inventory-notice"
+            class="p-2.5 rounded-md bg-lightinfo border border-info/30 text-xs text-info font-medium"
+          >
+            Ítem de tipo <strong>Servicio</strong>: utiliza estrategia comercial sin descuento de stock automáticamente.
+          </div>
+        } @else {
+          <div>
+            <label for="newDishInventoryStrategy" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+              Estrategia de Inventario (ADR-0015)
+            </label>
+            <select
+              id="newDishInventoryStrategy"
+              data-testid="dish-inventory-strategy-select"
+              [(ngModel)]="newDishForm.inventoryStrategy"
+              class="form-control"
+            >
+              @for (opt of inventoryStrategyOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+            <p class="text-[11px] text-bodytext/75 dark:text-darklink/75 mt-1">
+              {{ getInventoryStrategyMeta(newDishForm.inventoryStrategy).description }}
+            </p>
+          </div>
+        }
 
         <div>
           <label for="newDishDescription" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Descripción</label>

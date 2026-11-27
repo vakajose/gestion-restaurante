@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   BadgeComponent,
@@ -19,6 +20,7 @@ import {
 import { DailyMenusComponent } from './menus/daily-menus.component';
 import {
   BranchOverrideRequest,
+  CatalogItemType,
   CategoryDto,
   CloneDishRequest,
   ComboDto,
@@ -68,6 +70,7 @@ export class CatalogComponent implements OnInit {
   private readonly route = inject(ActivatedRoute, { optional: true });
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
+  readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
 
   // Puente Insumo -> Inventario (TASK-712)
@@ -205,6 +208,7 @@ export class CatalogComponent implements OnInit {
     description: '',
     isActive: true,
     inventoryStrategy: 'RECIPE_BOM_STRICT',
+    itemType: 'PHYSICAL_PRODUCT',
   };
 
   newIngredientForm: CreateIngredientRequest = {
@@ -476,6 +480,7 @@ export class CatalogComponent implements OnInit {
   // Modal Crear / Editar Plato & Recorte de Imágenes (ADR-0021 / PB-036)
   // ---------------------------------------------------------------------------
   readonly editingDishId = signal<string | null>(null);
+  readonly selectedDishItemType = signal<CatalogItemType>('PHYSICAL_PRODUCT');
   readonly editingIngredientId = signal<string | null>(null);
   readonly ingredientPendingDelete = signal<IngredientDto | null>(null);
   readonly editingCategoryId = signal<string | null>(null);
@@ -495,7 +500,9 @@ export class CatalogComponent implements OnInit {
       description: '',
       isActive: true,
       inventoryStrategy: 'RECIPE_BOM_STRICT',
+      itemType: 'PHYSICAL_PRODUCT',
     };
+    this.selectedDishItemType.set('PHYSICAL_PRODUCT');
     this.initialDishInventoryStrategy.set('RECIPE_BOM_STRICT');
     this.isCodeManuallyEdited.set(false);
     this.selectedDishModifierGroupIds.set([]);
@@ -521,7 +528,9 @@ export class CatalogComponent implements OnInit {
       description: dish.description ?? '',
       isActive: dish.isAvailable ?? true,
       inventoryStrategy: currentStrategy,
+      itemType: (dish.itemType as CatalogItemType) || 'PHYSICAL_PRODUCT',
     };
+    this.selectedDishItemType.set((dish.itemType as CatalogItemType) || 'PHYSICAL_PRODUCT');
     this.initialDishInventoryStrategy.set(currentStrategy);
     this.isCodeManuallyEdited.set(true);
     this.selectedDishModifierGroupIds.set((dish.modifierGroups || []).map((g) => g.id));
@@ -537,6 +546,14 @@ export class CatalogComponent implements OnInit {
         // Fallback silencioso con modifierGroups del DTO actual
       },
     });
+  }
+
+  onDishItemTypeChange(itemType: CatalogItemType): void {
+    this.selectedDishItemType.set(itemType);
+    this.newDishForm.itemType = itemType;
+    if (itemType === 'SERVICE') {
+      this.newDishForm.inventoryStrategy = 'COMMERCIAL_NO_INVENTORY';
+    }
   }
 
   getInventoryStrategyMeta(strategy?: InventoryStrategy | string | null) {

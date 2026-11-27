@@ -2153,4 +2153,96 @@ describe('PosComponent', () => {
       expect(component.showOrderDiscountModal()).toBe(false);
     });
   });
+
+  describe('POS Agnóstico y Panel Derecho de 3 Vistas (TASK-907 / Stitch)', () => {
+    it('no debe renderizar h1 propio en el POS y debe alternar las 3 vistas en el panel derecho', async () => {
+      expect(fixture.nativeElement.querySelector('h1')).toBeFalsy();
+
+      mockPosService.totalAmount.set(220);
+      mockPosService.cartItems.set([
+        {
+          dishId: 'srv-1',
+          code: 'SRV-001',
+          name: 'Mensualidad Full',
+          unitPrice: 220,
+          quantity: 1,
+          subtotal: 220,
+          itemType: 'SERVICE',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.rightPanelView()).toBe('cart');
+      const checkoutBtn = fixture.nativeElement.querySelector('[data-testid="open-checkout-btn"]') as HTMLButtonElement;
+      checkoutBtn.click();
+      fixture.detectChanges();
+
+      expect(component.rightPanelView()).toBe('payment');
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-payment-panel"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="confirm-checkout-btn"]')).toBeTruthy();
+
+      mockPosService.checkout.mockResolvedValue({
+        id: 'ord-srv-1',
+        branchId: 'branch-100',
+        ticketNumber: 'T-9001',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 220,
+        createdAt: new Date().toISOString(),
+        items: [],
+      } as OrderDto);
+
+      await component.confirmCheckout();
+      fixture.detectChanges();
+
+      expect(component.rightPanelView()).toBe('confirmation');
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-confirmation-view"]')).toBeTruthy();
+    });
+
+    it('debe respetar pos.order_mode_visibility (PHYSICAL_ITEMS_ONLY / HIDDEN) y pos.enabled_order_modes', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([
+          { key: 'pos.order_mode_visibility', defaultValue: 'ALWAYS', effectiveValue: 'PHYSICAL_ITEMS_ONLY' },
+          { key: 'pos.enabled_order_modes', defaultValue: 'DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY', effectiveValue: 'TAKEOUT,DELIVERY' },
+        ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      );
+
+      component.loadPosParameters('branch-100');
+      mockPosService.cartItems.set([
+        {
+          dishId: 'srv-1',
+          code: 'SRV-001',
+          name: 'Pase Diario',
+          unitPrice: 25,
+          quantity: 1,
+          subtotal: 25,
+          itemType: 'SERVICE',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.showOrderModeBar()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-topbar-modality-selector"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-service-only-badge"]')).toBeTruthy();
+
+      mockPosService.cartItems.set([
+        {
+          dishId: 'p-1',
+          code: 'HAMB-01',
+          name: 'Hamburguesa Doble',
+          unitPrice: 35,
+          quantity: 1,
+          subtotal: 35,
+          itemType: 'PHYSICAL_PRODUCT',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.showOrderModeBar()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-dine-in"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-takeout"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-delivery"]')).toBeTruthy();
+    });
+  });
 });

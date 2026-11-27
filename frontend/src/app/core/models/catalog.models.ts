@@ -1,5 +1,7 @@
 export type UnitOfMeasure = 'KG' | 'GRAM' | 'LITER' | 'ML' | 'UNIT';
 
+export type CatalogItemType = 'PHYSICAL_PRODUCT' | 'SERVICE';
+
 export interface CategoryDto {
   id: string;
   tenantId?: string;
@@ -63,6 +65,7 @@ export interface DishDto {
   inventoryStrategy?: InventoryStrategy | string;
   allowNegativeStockOverride?: boolean | null;
   imageUrl?: string | null;
+  itemType?: CatalogItemType;
 }
 
 export interface CreateDishRequest {
@@ -77,6 +80,7 @@ export interface CreateDishRequest {
   inventoryStrategy?: InventoryStrategy | string;
   allowNegativeStockOverride?: boolean | null;
   imageUrl?: string | null;
+  itemType?: CatalogItemType;
 }
 
 export interface DishPriceDto {
@@ -95,6 +99,7 @@ export interface DishPriceDto {
   allowNegativeStockOverride?: boolean | null;
   imageUrl?: string | null;
   branchId?: string | null;
+  itemType?: CatalogItemType;
 }
 
 export interface ModifierDto {

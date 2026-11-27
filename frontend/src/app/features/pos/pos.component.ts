@@ -21,6 +21,7 @@ import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   CachedProduct,
   CartItem,
+  OrderModeVisibility,
   PaymentMethod,
   OrderDto,
   OrderItemSelectionRequest,
@@ -114,6 +115,7 @@ export class PosComponent implements OnInit {
   readonly receivedAmount = signal<number>(0);
   readonly orderNotes = signal<string>('');
   readonly selectedOrderType = signal<OrderType>('DINE_IN');
+  readonly customerId = signal<string | null>(null);
   readonly customerName = signal<string>('');
   readonly customerPhone = signal<string>('');
   readonly deliveryAddress = signal<string>('');
@@ -121,13 +123,41 @@ export class PosComponent implements OnInit {
   readonly deliveryNotes = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
 
-  // Parámetros operativos POS (TASK-711 / Configuración por Sucursal)
+  // Parámetros operativos POS (TASK-711 / Configuración por Sucursal / ADR-0038)
   readonly allowScheduledPickup = signal<boolean>(true);
   readonly deliveryFeeEnabled = signal<boolean>(false);
   readonly deliveryFeeDefault = signal<number>(0);
+  readonly orderModeVisibility = signal<OrderModeVisibility>('ALWAYS');
+  readonly enabledOrderModes = signal<OrderType[]>([
+    'DINE_IN',
+    'TAKEOUT',
+    'SCHEDULED_PICKUP',
+    'DELIVERY',
+  ]);
+  readonly rightPanelView = computed<'cart' | 'payment' | 'confirmation'>(() => {
+    if (this.showTicketModal()) return 'confirmation';
+    if (this.showCheckoutModal()) return 'payment';
+    return 'cart';
+  });
+  readonly hasPhysicalItemsInCart = computed<boolean>(() =>
+    this.posService.cartItems().some((item) => item.isCombo || item.itemType !== 'SERVICE')
+  );
+  readonly showOrderModeBar = computed<boolean>(() => {
+    const vis = this.orderModeVisibility();
+    if (vis === 'HIDDEN') return false;
+    if (vis === 'PHYSICAL_ITEMS_ONLY') return this.hasPhysicalItemsInCart();
+    return true;
+  });
   private hasManuallySelectedOrderType = false;
   private hasManuallyEditedDeliveryFee = false;
   private lastParamBranchId: string | null | undefined = undefined;
+
+  isOrderModeEnabled(mode: OrderType): boolean {
+    if (mode === 'SCHEDULED_PICKUP' && !this.allowScheduledPickup()) {
+      return false;
+    }
+    return this.enabledOrderModes().includes(mode);
+  }
 
   // Computeds para modalidades de servicio (ADR-0020 / TASK-505)
   readonly isDelivery = computed(() => this.selectedOrderType() === 'DELIVERY');
@@ -607,6 +637,34 @@ export class PosComponent implements OnInit {
             ? (allowOverrideParam.effectiveValue ?? allowOverrideParam.defaultValue ?? 'true').toLowerCase() === 'true'
             : true;
           this.allowManualPriceOverrideParam.set(allowOverride);
+
+          const visibilityParam = findParam('pos.order_mode_visibility');
+          const rawVis = (
+            visibilityParam?.effectiveValue ??
+            visibilityParam?.defaultValue ??
+            'ALWAYS'
+          ).toUpperCase();
+          const resolvedVis: OrderModeVisibility =
+            rawVis === 'HIDDEN' || rawVis === 'PHYSICAL_ITEMS_ONLY' ? rawVis : 'ALWAYS';
+          this.orderModeVisibility.set(resolvedVis);
+
+          const enabledModesParam = findParam('pos.enabled_order_modes');
+          const rawModes =
+            enabledModesParam?.effectiveValue ??
+            enabledModesParam?.defaultValue ??
+            'DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY';
+          const validAllModes: OrderType[] = ['DINE_IN', 'TAKEOUT', 'SCHEDULED_PICKUP', 'DELIVERY'];
+          const parsedModes = rawModes
+            .split(',')
+            .map((m) => m.trim().toUpperCase() as OrderType)
+            .filter((m) => validAllModes.includes(m));
+          const finalModes = parsedModes.length > 0 ? parsedModes : validAllModes;
+          this.enabledOrderModes.set(finalModes);
+          if (!finalModes.includes(this.selectedOrderType())) {
+            this.selectedOrderType.set(finalModes[0]);
+            this.deliveryFee.set(0);
+          }
+
           if ((this.canManualPriceOverride() || this.canManagePricingRules()) && typeof this.posService.loadCatalogBaseCosts === 'function') {
             void this.posService.loadCatalogBaseCosts(effectiveBranchId || undefined).catch(() => undefined);
           }
@@ -1793,18 +1851,33 @@ export class PosComponent implements OnInit {
       const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined;
       const cashShiftId = this.financeService.currentShift()?.id || null;
 
-      const order = await this.posService.checkout(
-        this.selectedPaymentMethod(),
-        this.orderNotes(),
-        branchId,
-        cashShiftId,
-        this.selectedOrderType(),
-        this.customerName(),
-        this.customerPhone(),
-        this.deliveryAddress(),
-        this.deliveryFee(),
-        this.deliveryNotes()
-      );
+      const activeCustomerId = this.customerId();
+      const order = activeCustomerId
+        ? await this.posService.checkout(
+            this.selectedPaymentMethod(),
+            this.orderNotes(),
+            branchId,
+            cashShiftId,
+            this.selectedOrderType(),
+            this.customerName(),
+            this.customerPhone(),
+            this.deliveryAddress(),
+            this.deliveryFee(),
+            this.deliveryNotes(),
+            activeCustomerId
+          )
+        : await this.posService.checkout(
+            this.selectedPaymentMethod(),
+            this.orderNotes(),
+            branchId,
+            cashShiftId,
+            this.selectedOrderType(),
+            this.customerName(),
+            this.customerPhone(),
+            this.deliveryAddress(),
+            this.deliveryFee(),
+            this.deliveryNotes()
+          );
 
       const finalTotal = order.totalAmount ?? expectedTotalBeforeCheckout;
       this.ticketReceivedAmount.set(paidBeforeCheckout);
@@ -1843,6 +1916,7 @@ export class PosComponent implements OnInit {
   closeTicketModal(): void {
     this.showTicketModal.set(false);
     this.lastOrder.set(null);
+    this.customerId.set(null);
   }
 
   onEscapeKey(): void {

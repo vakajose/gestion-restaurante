@@ -4,6 +4,8 @@ export type PaymentMethod = 'CASH' | 'CARD' | 'QR' | 'TRANSFER';
 
 export type OrderType = 'DINE_IN' | 'TAKEOUT' | 'DELIVERY' | 'SCHEDULED_PICKUP';
 
+export type OrderModeVisibility = 'ALWAYS' | 'PHYSICAL_ITEMS_ONLY' | 'HIDDEN';
+
 export type CancellationReason =
   | 'CUSTOMER_RETRACTED'
   | 'TYPING_ERROR'
@@ -119,6 +121,7 @@ export interface CreateOrderRequest {
   appliedRuleIds?: string;
   priceOverridden?: boolean;
   priceOverrideBy?: string;
+  customerId?: string | null;
 }
 
 export interface OrderItemDto {
@@ -178,6 +181,7 @@ export interface OrderDto {
   appliedRuleIds?: string;
   priceOverrideBy?: string;
   priceOverridden?: boolean;
+  customerId?: string | null;
 }
 
 export interface SyncOrdersRequest {
@@ -211,6 +215,7 @@ export interface CartItem {
   priceOverridden?: boolean;
   appliedRuleId?: string | null;
   baseWarehouseCost?: number | null;
+  itemType?: 'PHYSICAL_PRODUCT' | 'SERVICE';
 }
 
 export interface PendingOrderEntity {
@@ -249,6 +254,7 @@ export interface CachedProduct {
   allowIndividualSale?: boolean;
   courseType?: string | null;
   imageUrl?: string | null;
+  itemType?: 'PHYSICAL_PRODUCT' | 'SERVICE';
 }
 
 export interface ActiveShiftEntity {

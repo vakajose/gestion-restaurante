@@ -489,5 +489,53 @@
         "description": "Envío de comandos ESC/POS a impresora Ethernet/WiFi en LAN."
       }
     ]
+  },
+  {
+    "key": "pos.order_mode_visibility",
+    "name": "Visibilidad del Selector de Modalidad de Pedido en POS",
+    "description": "Controla cuándo se muestra el selector En Sala / Llevar / Recoger / Delivery en el POS.",
+    "category": "POS",
+    "type": "ENUM",
+    "defaultValue": "ALWAYS",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite adaptar el POS a restaurantes (siempre visible), negocios mixtos (solo con ítems físicos/preparados) o mostradores directos/gimnasios (oculto).",
+      "example": "En un gimnasio o tienda usa HIDDEN (o PHYSICAL_ITEMS_ONLY si también vendes productos físicos); en restaurante usa ALWAYS."
+    },
+    "options": [
+      {
+        "value": "ALWAYS",
+        "label": "Siempre visible",
+        "description": "Muestra las modalidades configuradas en todo ticket del POS."
+      },
+      {
+        "value": "PHYSICAL_ITEMS_ONLY",
+        "label": "Solo cuando incluye ítems físicos",
+        "description": "Aparece únicamente cuando el carrito incluye productos físicos (oculta si todos los ítems son SERVICE)."
+      },
+      {
+        "value": "HIDDEN",
+        "label": "Oculto (Venta directa en mostrador)",
+        "description": "Oculta el selector en POS y registra ventas directas en mostrador."
+      }
+    ]
+  },
+  {
+    "key": "pos.enabled_order_modes",
+    "name": "Modalidades de Pedido Habilitadas en POS",
+    "description": "Lista CSV de modalidades permitidas cuando el selector está activo (DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY).",
+    "category": "POS",
+    "type": "STRING",
+    "defaultValue": "DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define qué botones aparecen en el selector de modalidad del POS, útil tanto para restaurante como para retail con delivery.",
+      "example": "Para un retail con retiros y envíos configura: SCHEDULED_PICKUP,DELIVERY"
+    },
+    "options": []
   }
 ]

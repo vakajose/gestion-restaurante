@@ -393,4 +393,39 @@ describe('AppComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-ingredients"]')).toBeFalsy();
     });
   });
+
+  describe('Design System v3.1 Shell (ADR-0037)', () => {
+    it('debe renderizar topbar transparente con elementos flotantes y etiquetas en Mini-Rail 76px', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      const themeService = TestBed.inject(ThemeService);
+      authService.currentUser.set(mockUser);
+      themeService.setSidebarCollapseMode('mini-rail');
+      themeService.setDesktopSidebarCollapsed(true);
+      fixture.detectChanges();
+
+      const header = fixture.nativeElement.querySelector('[data-testid="app-topbar"]') as HTMLElement;
+      expect(header).toBeTruthy();
+      expect(header.className).toContain('bg-transparent');
+
+      const sidebar = fixture.nativeElement.querySelector('[data-testid="main-sidebar"]') as HTMLElement;
+      expect(sidebar.className).toContain('lg:w-[76px]');
+
+      const miniLabels = fixture.nativeElement.querySelectorAll('[data-testid="mini-rail-label"]');
+      expect(miniLabels.length).toBeGreaterThan(0);
+    });
+
+    it('debe ocultar el shell ERP cuando isFullscreenShell es true manteniendo outlet y toast portal', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      authService.currentUser.set(mockUser);
+      fixture.componentInstance.isFullscreenShell.set(true);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="main-sidebar"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="app-topbar"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-toast-portal')).toBeTruthy();
+    });
+  });
 });

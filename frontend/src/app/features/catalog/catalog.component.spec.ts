@@ -936,5 +936,39 @@ describe('CatalogComponent', () => {
       component.onComboPriceManualInput(0);
       expect(component.comboForm.basePrice).toBe(60);
     });
+
+    it('debe forzar COMMERCIAL_NO_INVENTORY al seleccionar itemType=SERVICE y ocultar el botón de receta en servicios (TASK-907)', () => {
+      component.dishes.set([
+        {
+          dishId: 'srv-1',
+          code: 'SRV-001',
+          name: 'Mensualidad Full',
+          categoryId: 'cat-1',
+          categoryName: 'Platos Fuertes',
+          basePrice: 220,
+          effectivePrice: 220,
+          hasOverride: false,
+          isAvailable: true,
+          inventoryStrategy: 'COMMERCIAL_NO_INVENTORY',
+          itemType: 'SERVICE',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="dish-service-badge"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="view-recipe-btn"]')).toBeFalsy();
+
+      component.openCreateDishModal();
+      fixture.detectChanges();
+      expect(component.newDishForm.itemType).toBe('PHYSICAL_PRODUCT');
+
+      component.onDishItemTypeChange('SERVICE');
+      fixture.detectChanges();
+
+      expect(component.newDishForm.itemType).toBe('SERVICE');
+      expect(component.newDishForm.inventoryStrategy).toBe('COMMERCIAL_NO_INVENTORY');
+      expect(fixture.nativeElement.querySelector('[data-testid="service-no-inventory-notice"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="dish-inventory-strategy-select"]')).toBeFalsy();
+    });
   });
 });

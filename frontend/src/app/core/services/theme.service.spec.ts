@@ -1,12 +1,18 @@
 import { TestBed } from '@angular/core/testing';
-import { ThemeService, THEME_STORAGE_KEY, UI_PREFERENCES_STORAGE_KEY } from './theme.service';
+import {
+  CURATED_THEMES,
+  THEME_STORAGE_KEY,
+  ThemeService,
+  UI_PREFERENCES_STORAGE_KEY,
+} from './theme.service';
 
-describe('ThemeService', () => {
+describe('ThemeService (Design System v3.1)', () => {
   let service: ThemeService;
 
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.classList.remove('dark');
+    document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-surface');
     document.documentElement.removeAttribute('data-brand');
     TestBed.configureTestingModule({
@@ -18,54 +24,51 @@ describe('ThemeService', () => {
   afterEach(() => {
     localStorage.clear();
     document.documentElement.classList.remove('dark');
+    document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-surface');
     document.documentElement.removeAttribute('data-brand');
   });
 
-  it('should be created with default TailwindAdmin v3.0 preferences', () => {
+  it('should default to tecton-light curated theme with 4 palettes available', () => {
     expect(service).toBeTruthy();
-    expect(service.surfacePreset()).toBe('slate-clean');
-    expect(service.brandPalette()).toBe('blue');
+    expect(CURATED_THEMES.length).toBe(4);
+    expect(service.activeThemeId()).toBe('tecton-light');
+    expect(service.activeFamily()).toBe('tecton');
+    expect(service.isDarkMode()).toBe(false);
     expect(service.sidebarCollapseMode()).toBe('mini-rail');
-    expect(document.documentElement.getAttribute('data-surface')).toBe('slate-clean');
-    expect(document.documentElement.getAttribute('data-brand')).toBe('blue');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('tecton-light');
   });
 
-  it('should initialize and toggle theme from light to dark', () => {
-    service.setTheme(false);
+  it('should toggle dark/light within the active curated family', () => {
+    service.setThemeById('forest-light');
+    expect(service.activeFamily()).toBe('forest');
     expect(service.isDarkMode()).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('forest-light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
 
     service.toggleTheme();
+    expect(service.activeThemeId()).toBe('forest-dark');
     expect(service.isDarkMode()).toBe(true);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('forest-dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
-  });
-
-  it('should toggle theme from dark to light', () => {
-    service.setTheme(true);
-    expect(service.isDarkMode()).toBe(true);
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
 
     service.toggleTheme();
-    expect(service.isDarkMode()).toBe(false);
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(service.activeThemeId()).toBe('forest-light');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 
-  it('should hot-swap surface preset and brand palette on <html> and persist in localStorage', () => {
-    service.setSurfacePreset('warm-tinted');
-    expect(service.surfacePreset()).toBe('warm-tinted');
-    expect(document.documentElement.getAttribute('data-surface')).toBe('warm-tinted');
+  it('should switch curated family preserving dark/light mode and persist preferences', () => {
+    service.setTheme(true);
+    expect(service.activeThemeId()).toBe('tecton-dark');
 
-    service.setBrandPalette('purple');
-    expect(service.brandPalette()).toBe('purple');
-    expect(document.documentElement.getAttribute('data-brand')).toBe('purple');
+    service.setThemeFamily('forest');
+    expect(service.activeThemeId()).toBe('forest-dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('forest-dark');
 
     const stored = JSON.parse(localStorage.getItem(UI_PREFERENCES_STORAGE_KEY) || '{}');
-    expect(stored.surfacePreset).toBe('warm-tinted');
-    expect(stored.brandPalette).toBe('purple');
+    expect(stored.activeThemeId).toBe('forest-dark');
+    expect(stored.themeMode).toBe('dark');
   });
 
   it('should toggle desktop sidebar collapse state and mode', () => {
@@ -77,18 +80,16 @@ describe('ThemeService', () => {
     expect(service.sidebarCollapseMode()).toBe('full-hide');
   });
 
-  it('should reset all preferences to defaults', () => {
-    service.setTheme(true);
-    service.setSurfacePreset('dark-nav');
-    service.setBrandPalette('orange');
+  it('should reset all preferences to tecton-light defaults', () => {
+    service.setThemeById('forest-dark');
     service.setSidebarCollapseMode('full-hide');
     service.setDesktopSidebarCollapsed(true);
 
     service.resetToDefaults();
+    expect(service.activeThemeId()).toBe('tecton-light');
     expect(service.isDarkMode()).toBe(false);
-    expect(service.surfacePreset()).toBe('slate-clean');
-    expect(service.brandPalette()).toBe('blue');
     expect(service.sidebarCollapseMode()).toBe('mini-rail');
     expect(service.isDesktopSidebarCollapsed()).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('tecton-light');
   });
 });

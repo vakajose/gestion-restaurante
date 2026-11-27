@@ -10,10 +10,10 @@ module.exports = {
         sans: ['"DM Sans"', 'sans-serif', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Arial'],
       },
       borderRadius: {
-        DEFAULT: '7px',
-        sm: '4px',
-        md: '7px',
-        lg: '10px',
+        DEFAULT: '8px',
+        sm: '6px',
+        md: '10px',
+        lg: '12px',
         xl: '14px',
       },
       boxShadow: {
@@ -22,17 +22,28 @@ module.exports = {
         md: 'var(--theme-shadow-md, rgba(145, 158, 171, 0.2) 0px 0px 2px 0px, rgba(145, 158, 171, 0.12) 0px 12px 24px -4px)',
         'dark-md': 'rgba(0, 0, 0, 0.35) 0px 0px 2px 0px, rgba(0, 0, 0, 0.3) 0px 12px 24px -4px',
       },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
       colors: {
-        // Tokens Semánticos Dinámicos en Caliente con soporte de alpha (/10../90)
-        canvas: 'rgb(var(--bg-canvas-rgb, 241 245 249) / <alpha-value>)',
+        // 60% Superficies Neutras Dinámicas (3 niveles de elevación v3.1)
+        canvas: 'rgb(var(--bg-canvas-rgb, 238 242 247) / <alpha-value>)',
         surface: 'rgb(var(--bg-surface-rgb, 255 255 255) / <alpha-value>)',
+        'surface-muted': 'rgb(var(--bg-surface-muted-rgb, 243 246 250) / <alpha-value>)',
+        'surface-inset': 'rgb(var(--bg-surface-muted-rgb, 243 246 250) / <alpha-value>)',
         topbar: 'var(--bg-topbar, rgba(255, 255, 255, 0.92))',
 
-        // TailwindAdmin Primary & Accents (conectados a variables en caliente)
+        // 30% Marca Estructural Dinámica
         primary: {
           DEFAULT: 'rgb(var(--color-primary-rgb, 93 135 255) / <alpha-value>)',
-          hover: 'rgb(var(--color-primary-emphasis-rgb, 69 112 234) / <alpha-value>)',
-          emphasis: 'rgb(var(--color-primary-emphasis-rgb, 69 112 234) / <alpha-value>)',
+          hover: 'rgb(var(--color-primary-emphasis-rgb, 74 119 245) / <alpha-value>)',
+          emphasis: 'rgb(var(--color-primary-emphasis-rgb, 74 119 245) / <alpha-value>)',
+          'soft-text': 'rgb(var(--color-primary-soft-text-rgb, 50 90 216) / <alpha-value>)',
         },
         lightprimary: 'rgb(var(--color-lightprimary-rgb, 236 242 255) / <alpha-value>)',
         secondary: {
@@ -41,6 +52,18 @@ module.exports = {
           emphasis: 'rgb(var(--color-secondary-emphasis-rgb, 43 168 251) / <alpha-value>)',
         },
         lightsecondary: 'rgb(var(--color-lightsecondary-rgb, 232 247 255) / <alpha-value>)',
+
+        // 10% Acento Contrastado Dinámico (CTAs críticos y live pulse)
+        accent: {
+          DEFAULT: 'rgb(var(--color-accent-rgb, 234 88 12) / <alpha-value>)',
+          hover: 'rgb(var(--color-accent-emphasis-rgb, 208 75 0) / <alpha-value>)',
+          emphasis: 'rgb(var(--color-accent-emphasis-rgb, 208 75 0) / <alpha-value>)',
+          foreground: 'rgb(var(--color-accent-foreground-rgb, 255 255 255) / <alpha-value>)',
+          light: 'rgb(var(--color-lightaccent-rgb, 255 243 235) / <alpha-value>)',
+          'soft-text': 'rgb(var(--color-accent-soft-text-rgb, 194 65 12) / <alpha-value>)',
+        },
+
+        // Semánticos de Estado
         success: {
           DEFAULT: '#13deb9',
           hover: '#0eb597',
@@ -71,21 +94,23 @@ module.exports = {
         },
         lightinfo: '#e0f2fe',
 
-        // Superficies y modo oscuro TailwindAdmin v3.0
-        dark: '#141c2b',
-        darkcard: '#1e293b',
-        border: 'rgb(var(--border-default-rgb, 220 227 236) / <alpha-value>)',
+        // Superficies, bordes y texto relativos al tema activo
+        dark: 'rgb(var(--bg-canvas-rgb, 20 28 43) / <alpha-value>)',
+        darkcard: 'rgb(var(--bg-surface-rgb, 30 41 59) / <alpha-value>)',
+        darksurface: 'rgb(var(--bg-surface-rgb, 30 41 59) / <alpha-value>)',
+        border: 'rgb(var(--border-default-rgb, 213 222 233) / <alpha-value>)',
+        'border-inset': 'rgb(var(--border-inset-rgb, 226 232 240) / <alpha-value>)',
         bordergray: 'rgb(var(--border-input-rgb, 203 213 225) / <alpha-value>)',
-        darkborder: '#334155',
+        darkborder: 'rgb(var(--border-default-rgb, 51 65 85) / <alpha-value>)',
         link: 'rgb(var(--text-heading-rgb, 30 41 59) / <alpha-value>)',
         bodytext: 'rgb(var(--text-body-rgb, 71 85 105) / <alpha-value>)',
-        darklink: '#94a3b8',
-        lightgray: 'rgb(var(--bg-canvas-rgb, 241 245 249) / <alpha-value>)',
+        darklink: 'rgb(var(--text-body-rgb, 148 163 184) / <alpha-value>)',
+        lightgray: 'rgb(var(--bg-surface-muted-rgb, 243 246 250) / <alpha-value>)',
         darkgray: '#475569',
 
         // Compatibilidad semántica para shells
         background: {
-          light: '#f1f5f9',
+          light: '#eef2f7',
           dark: '#141c2b',
         },
         card: {
@@ -97,9 +122,9 @@ module.exports = {
           DEFAULT: 'rgb(var(--bg-sidebar-rgb, 255 255 255) / <alpha-value>)',
           text: 'var(--sidebar-text, #475569)',
           heading: 'var(--sidebar-heading, #1e293b)',
-          border: 'var(--sidebar-border, #dce3ec)',
+          border: 'var(--sidebar-border, #d5dee9)',
           active: 'rgb(var(--color-primary-rgb, 93 135 255) / <alpha-value>)',
-          dark: '#1e293b',
+          dark: '#192334',
         },
       },
     },

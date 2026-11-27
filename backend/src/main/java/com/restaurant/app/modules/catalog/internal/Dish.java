@@ -60,6 +60,10 @@ class Dish {
     @Column(name = "inventory_strategy", nullable = false, length = 30)
     private com.restaurant.app.modules.catalog.api.InventoryStrategy inventoryStrategy = com.restaurant.app.modules.catalog.api.InventoryStrategy.RECIPE_BOM_STRICT;
 
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "item_type", nullable = false, length = 20)
+    private com.restaurant.app.modules.catalog.api.CatalogItemType itemType = com.restaurant.app.modules.catalog.api.CatalogItemType.PHYSICAL_PRODUCT;
+
     @Column(name = "allow_negative_stock_override")
     private Boolean allowNegativeStockOverride;
 
@@ -216,5 +220,13 @@ class Dish {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public com.restaurant.app.modules.catalog.api.CatalogItemType getItemType() {
+        return itemType != null ? itemType : com.restaurant.app.modules.catalog.api.CatalogItemType.PHYSICAL_PRODUCT;
+    }
+
+    public void setItemType(com.restaurant.app.modules.catalog.api.CatalogItemType itemType) {
+        this.itemType = itemType != null ? itemType : com.restaurant.app.modules.catalog.api.CatalogItemType.PHYSICAL_PRODUCT;
     }
 }

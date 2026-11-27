@@ -4,6 +4,7 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
+  DrawerComponent,
   FormFieldComponent,
   IconComponent,
   ModalComponent,
@@ -13,7 +14,7 @@ import {
 } from './index';
 import { NotificationService } from '../../../core/services/notification.service';
 
-describe('UI Kit Standalone Suite (TailwindAdmin v3.0 - ADR-0014)', () => {
+describe('UI Kit Standalone Suite (Design System v3.1)', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [
@@ -23,6 +24,7 @@ describe('UI Kit Standalone Suite (TailwindAdmin v3.0 - ADR-0014)', () => {
         BadgeComponent,
         CardComponent,
         ModalComponent,
+        DrawerComponent,
         FormFieldComponent,
         ToastPortalComponent,
         ThemeCustomizerComponent,
@@ -31,23 +33,38 @@ describe('UI Kit Standalone Suite (TailwindAdmin v3.0 - ADR-0014)', () => {
     }).compileComponents();
   });
 
-  it('IconComponent should render official Solar SVG vector offline', () => {
+  it('IconComponent should render Solar & Gym/Kiosk SVG vectors offline', () => {
     const fixture: ComponentFixture<IconComponent> = TestBed.createComponent(IconComponent);
     fixture.componentRef.setInput('name', 'pos-terminal');
     fixture.componentRef.setInput('size', 'lg');
     fixture.detectChanges();
 
-    const svg = fixture.nativeElement.querySelector('svg');
+    let svg = fixture.nativeElement.querySelector('svg');
     expect(svg).toBeTruthy();
     expect(svg.classList.contains('w-6')).toBe(true);
+
+    fixture.componentRef.setInput('name', 'dumbbell');
+    fixture.detectChanges();
+    svg = fixture.nativeElement.querySelector('svg');
+    expect(svg).toBeTruthy();
+
+    fixture.componentRef.setInput('name', 'qr-code');
+    fixture.detectChanges();
+    svg = fixture.nativeElement.querySelector('svg');
+    expect(svg).toBeTruthy();
   });
 
-  it('ButtonComponent should distinguish primary vs neutral cancel variants and block click when loading', () => {
+  it('ButtonComponent should support accent and neutral variants and block click when loading', () => {
     const fixture = TestBed.createComponent(ButtonComponent);
-    fixture.componentRef.setInput('variant', 'neutral');
+    fixture.componentRef.setInput('variant', 'accent');
     fixture.detectChanges();
 
     const btn: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+    expect(btn.className).toContain('bg-accent');
+    expect(btn.className).toContain('text-accent-foreground');
+
+    fixture.componentRef.setInput('variant', 'neutral');
+    fixture.detectChanges();
     expect(btn.className).toContain('bg-surface');
 
     let clicked = false;
@@ -58,6 +75,52 @@ describe('UI Kit Standalone Suite (TailwindAdmin v3.0 - ADR-0014)', () => {
     btn.click();
     expect(clicked).toBe(false);
     expect(btn.disabled).toBe(true);
+  });
+
+  it('DrawerComponent should emit closed immediately when clean, and show discard guard when isDirty=true', () => {
+    const fixture = TestBed.createComponent(DrawerComponent);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('title', 'Editar Socio');
+    fixture.componentRef.setInput('isDirty', false);
+    fixture.detectChanges();
+
+    let closedCount = 0;
+    let discardCount = 0;
+    fixture.componentInstance.closed.subscribe(() => closedCount++);
+    fixture.componentInstance.discardConfirmed.subscribe(() => discardCount++);
+
+    const closeBtn = fixture.nativeElement.querySelector('[data-testid="ui-drawer-close-btn"]') as HTMLButtonElement;
+    closeBtn.click();
+    fixture.detectChanges();
+
+    expect(closedCount).toBe(1);
+    expect(fixture.nativeElement.querySelector('[data-testid="ui-drawer-discard-guard"]')).toBeFalsy();
+
+    // Modo sucio: debe pedir confirmación antes de cerrar
+    fixture.componentRef.setInput('isDirty', true);
+    fixture.detectChanges();
+    closeBtn.click();
+    fixture.detectChanges();
+
+    expect(closedCount).toBe(1);
+    const guard = fixture.nativeElement.querySelector('[data-testid="ui-drawer-discard-guard"]');
+    expect(guard).toBeTruthy();
+
+    const keepBtn = fixture.nativeElement.querySelector('[data-testid="ui-drawer-keep-editing-btn"]') as HTMLButtonElement;
+    keepBtn.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="ui-drawer-discard-guard"]')).toBeFalsy();
+    expect(closedCount).toBe(1);
+
+    // Reintentar cierre y confirmar descarte
+    closeBtn.click();
+    fixture.detectChanges();
+    const confirmBtn = fixture.nativeElement.querySelector('[data-testid="ui-drawer-confirm-discard-btn"]') as HTMLButtonElement;
+    confirmBtn.click();
+    fixture.detectChanges();
+
+    expect(discardCount).toBe(1);
+    expect(closedCount).toBe(2);
   });
 
   it('BadgeComponent should render high-contrast soft classes and status dot', () => {

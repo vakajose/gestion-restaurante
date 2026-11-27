@@ -12,3 +12,4 @@ export * from './image-cropper-modal/image-cropper-modal.component';
 export * from './emoji-picker/emoji-picker.component';
 export * from './context-help/context-help.component';
 export * from './searchable-select/searchable-select.component';
+export * from './drawer/drawer.component';

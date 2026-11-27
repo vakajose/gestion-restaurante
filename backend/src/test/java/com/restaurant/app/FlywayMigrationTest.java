@@ -503,4 +503,36 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V35__agnostic_pos_item_type_and_order_customer.sql should add item_type on dishes and customer_id on orders")
+    void v35ScriptShouldAddAgnosticPosColumns() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v35 = Arrays.stream(flyway.info().all())
+                .filter(m -> "35".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v35).isNotNull();
+        assertThat(v35.getScript()).isEqualTo("V35__agnostic_pos_item_type_and_order_customer.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V35__agnostic_pos_item_type_and_order_customer.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE dishes");
+        assertThat(sql).containsIgnoringCase("item_type");
+        assertThat(sql).containsIgnoringCase("PHYSICAL_PRODUCT");
+        assertThat(sql).containsIgnoringCase("SERVICE");
+        assertThat(sql).containsIgnoringCase("ALTER TABLE orders");
+        assertThat(sql).containsIgnoringCase("customer_id");
+    }
 }

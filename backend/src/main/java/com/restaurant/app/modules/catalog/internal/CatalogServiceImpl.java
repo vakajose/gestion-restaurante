@@ -13,6 +13,7 @@ import com.restaurant.app.core.inventory.api.InventoryItemRef;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.storage.api.MediaStorageService;
 import com.restaurant.app.modules.catalog.api.BranchOverrideRequest;
+import com.restaurant.app.modules.catalog.api.CatalogItemType;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.CategoryDto;
 import com.restaurant.app.modules.catalog.api.CloneDishRequest;
@@ -538,6 +539,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
             request.salePrice(),
             request.resolvedIsActive()
         );
+        dish.setItemType(request.resolvedItemType());
         dish.setInventoryStrategy(request.resolvedInventoryStrategy());
         dish.setAllowNegativeStockOverride(request.allowNegativeStockOverride());
         if (request.imageUrl() != null && !request.imageUrl().isBlank()) {
@@ -575,7 +577,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             request.recipeItems(),
             request.inventoryStrategy(),
             request.allowNegativeStockOverride(),
-            request.imageUrl()
+            request.imageUrl(),
+            request.itemType()
         );
         return createDish(scopedRequest);
     }
@@ -608,7 +611,12 @@ class CatalogServiceImpl implements CatalogPublicApi {
         if (request.imageUrl() != null) {
             dish.setImageUrl(request.imageUrl().isBlank() ? null : request.imageUrl().trim());
         }
-        if (request.inventoryStrategy() != null) {
+        if (request.itemType() != null) {
+            dish.setItemType(request.itemType());
+        }
+        if (dish.getItemType() == CatalogItemType.SERVICE) {
+            dish.setInventoryStrategy(InventoryStrategy.COMMERCIAL_NO_INVENTORY);
+        } else if (request.inventoryStrategy() != null) {
             dish.setInventoryStrategy(request.inventoryStrategy());
         }
         if (request.allowNegativeStockOverride() != null) {
@@ -767,7 +775,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             List.of(),
             dish.getImageUrl(),
             dish.getBranchId(),
-            dish.getInventoryStrategy()
+            dish.getInventoryStrategy(),
+            dish.getItemType()
         );
     }
 
@@ -916,7 +925,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                             CatalogMapper.toModifierGroupDtos(dish.getModifierGroups()),
                             dish.getImageUrl(),
                             dish.getBranchId(),
-                            dish.getInventoryStrategy()
+                            dish.getInventoryStrategy(),
+                            dish.getItemType()
                         );
                     })
                     .toList();
@@ -976,7 +986,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                     CatalogMapper.toModifierGroupDtos(dish.getModifierGroups()),
                     dish.getImageUrl(),
                     dish.getBranchId(),
-                    dish.getInventoryStrategy()
+                    dish.getInventoryStrategy(),
+                    dish.getItemType()
                 );
             })
             .toList();
@@ -1123,7 +1134,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             dish.getVersion(),
             dish.getInventoryStrategy(),
             dish.getAllowNegativeStockOverride(),
-            dish.getImageUrl()
+            dish.getImageUrl(),
+            dish.getItemType()
         );
     }
 

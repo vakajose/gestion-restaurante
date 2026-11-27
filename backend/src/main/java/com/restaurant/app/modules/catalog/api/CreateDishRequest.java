@@ -38,8 +38,39 @@ public record CreateDishRequest(
 
     Boolean allowNegativeStockOverride,
 
-    String imageUrl
+    String imageUrl,
+
+    CatalogItemType itemType
 ) {
+    public CreateDishRequest(
+        UUID categoryId,
+        UUID branchId,
+        String code,
+        String name,
+        String description,
+        BigDecimal salePrice,
+        Boolean isActive,
+        List<DishRecipeItemRequest> recipeItems,
+        InventoryStrategy inventoryStrategy,
+        Boolean allowNegativeStockOverride,
+        String imageUrl
+    ) {
+        this(
+            categoryId,
+            branchId,
+            code,
+            name,
+            description,
+            salePrice,
+            isActive,
+            recipeItems,
+            inventoryStrategy,
+            allowNegativeStockOverride,
+            imageUrl,
+            CatalogItemType.PHYSICAL_PRODUCT
+        );
+    }
+
     public CreateDishRequest(
         UUID categoryId,
         UUID branchId,
@@ -97,6 +128,13 @@ public record CreateDishRequest(
     }
 
     public InventoryStrategy resolvedInventoryStrategy() {
+        if (resolvedItemType() == CatalogItemType.SERVICE) {
+            return InventoryStrategy.COMMERCIAL_NO_INVENTORY;
+        }
         return inventoryStrategy != null ? inventoryStrategy : InventoryStrategy.RECIPE_BOM_STRICT;
+    }
+
+    public CatalogItemType resolvedItemType() {
+        return itemType != null ? itemType : CatalogItemType.PHYSICAL_PRODUCT;
     }
 }

@@ -20,6 +20,7 @@ export interface NavChildItem {
 export interface NavItem {
   id: string;
   label: string;
+  shortLabel?: string;
   icon: SolarIconName;
   route?: string;
   queryParams?: Record<string, string>;
@@ -63,6 +64,7 @@ export class NavigationRegistryService {
           {
             id: 'pos',
             label: 'Punto de Venta (POS)',
+            shortLabel: 'POS',
             icon: 'pos-terminal',
             route: '/pos',
             testId: 'nav-pos',
@@ -71,6 +73,7 @@ export class NavigationRegistryService {
           {
             id: 'cash-control',
             label: 'Control de Caja',
+            shortLabel: 'Caja',
             icon: 'wallet-money',
             route: '/cash-control',
             testId: 'nav-cash-control',
@@ -85,6 +88,7 @@ export class NavigationRegistryService {
           {
             id: 'catalog',
             label: 'Catálogo',
+            shortLabel: 'Catálogo',
             icon: 'chef-hat',
             route: '/catalog',
             testId: 'nav-catalog',
@@ -149,6 +153,7 @@ export class NavigationRegistryService {
           {
             id: 'inventory',
             label: 'Inventario y Kardex',
+            shortLabel: 'Inventario',
             icon: 'box-minimalistic',
             route: '/inventory',
             testId: 'nav-inventory',
@@ -188,6 +193,7 @@ export class NavigationRegistryService {
           {
             id: 'finance',
             label: 'Finanzas y Arqueos',
+            shortLabel: 'Finanzas',
             icon: 'chart-square',
             route: '/finance',
             testId: 'nav-finance',
@@ -207,6 +213,7 @@ export class NavigationRegistryService {
           {
             id: 'company',
             label: 'Empresa y Sucursales',
+            shortLabel: 'Empresa',
             icon: 'buildings-2',
             route: '/company',
             testId: 'nav-company',
@@ -215,6 +222,7 @@ export class NavigationRegistryService {
           {
             id: 'team-security',
             label: 'Equipo y Seguridad',
+            shortLabel: 'Equipo',
             icon: 'users-group',
             testId: 'nav-team-group',
             defaultExpanded: true,
@@ -242,6 +250,7 @@ export class NavigationRegistryService {
           {
             id: 'system-config',
             label: 'Configuración',
+            shortLabel: 'Config.',
             icon: 'settings',
             testId: 'nav-config-group',
             defaultExpanded: true,
@@ -271,6 +280,7 @@ export class NavigationRegistryService {
           {
             id: 'help-wiki',
             label: 'Centro de Ayuda / Wiki',
+            shortLabel: 'Wiki',
             icon: 'book-open',
             route: '/help/wiki',
             testId: 'nav-help-wiki',

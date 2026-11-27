@@ -3,21 +3,26 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   MOTOR DE TEMAS EN CALIENTE - TAILWINDADMIN V3.0 (ADR-0014)
-   Variables CSS nativas + Canales RGB para soporte total de opacidad (/10../90)
+   MOTOR DE TEMAS CURADOS 60-30-10 — DESIGN SYSTEM V3.1 (ADR-0037)
+   4 Temas Dinámicos (Tecton Claro/Oscuro & Forest Claro/Oscuro)
+   3 Niveles Perceptibles en Contenedores (Canvas -> Surface -> Surface Muted)
    ========================================================================== */
 :root,
-html[data-surface="slate-clean"] {
-  /* Superficies - Opción 1: Pizarra Nítido (Default) */
-  --bg-canvas: #f1f5f9;
-  --bg-canvas-rgb: 241 245 249;
+html[data-theme="tecton-light"] {
+  /* 60% Superficies Neutras (3 niveles) */
+  --bg-canvas: #eef2f7;
+  --bg-canvas-rgb: 238 242 247;
   --bg-surface: #ffffff;
   --bg-surface-rgb: 255 255 255;
+  --bg-surface-muted: #f3f6fa;
+  --bg-surface-muted-rgb: 243 246 250;
   --bg-sidebar: #ffffff;
   --bg-sidebar-rgb: 255 255 255;
   --bg-topbar: rgba(255, 255, 255, 0.92);
-  --border-default: #dce3ec;
-  --border-default-rgb: 220 227 236;
+  --border-default: #d5dee9;
+  --border-default-rgb: 213 222 233;
+  --border-inset: #e2e8f0;
+  --border-inset-rgb: 226 232 240;
   --border-input: #cbd5e1;
   --border-input-rgb: 203 213 225;
   --text-heading: #1e293b;
@@ -26,16 +31,18 @@ html[data-surface="slate-clean"] {
   --text-body-rgb: 71 85 105;
   --sidebar-text: #475569;
   --sidebar-heading: #1e293b;
-  --sidebar-border: #dce3ec;
-  --sidebar-hover-bg: var(--color-lightprimary);
+  --sidebar-border: #d5dee9;
+  --sidebar-hover-bg: #ecf2ff;
 
-  /* Paleta de Marca - Blue Theme (Default) */
+  /* 30% Marca Estructural (Azul Celeste Tecton) */
   --color-primary: #5d87ff;
   --color-primary-rgb: 93 135 255;
-  --color-primary-emphasis: #4570ea;
-  --color-primary-emphasis-rgb: 69 112 234;
+  --color-primary-emphasis: #4a77f5;
+  --color-primary-emphasis-rgb: 74 119 245;
   --color-lightprimary: #ecf2ff;
   --color-lightprimary-rgb: 236 242 255;
+  --color-primary-soft-text: #325ad8;
+  --color-primary-soft-text-rgb: 50 90 216;
   --color-secondary: #49beff;
   --color-secondary-rgb: 73 190 255;
   --color-secondary-emphasis: #2ba8fb;
@@ -43,167 +50,190 @@ html[data-surface="slate-clean"] {
   --color-lightsecondary: #e8f7ff;
   --color-lightsecondary-rgb: 232 247 255;
 
+  /* 10% Acento Contrastado (Naranja CTA) */
+  --color-accent: #ea580c;
+  --color-accent-rgb: 234 88 12;
+  --color-accent-emphasis: #d04b00;
+  --color-accent-emphasis-rgb: 208 75 0;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: #fff3eb;
+  --color-lightaccent-rgb: 255 243 235;
+  --color-accent-soft-text: #c2410c;
+  --color-accent-soft-text-rgb: 194 65 12;
+
   /* Sombras Multicapa */
-  --theme-shadow-md: rgba(145, 158, 171, 0.22) 0px 0px 2px 0px, rgba(145, 158, 171, 0.14) 0px 12px 24px -4px;
+  --theme-shadow-md: rgba(15, 23, 42, 0.08) 0px 1px 3px 0px, rgba(15, 23, 42, 0.06) 0px 10px 24px -6px;
   --theme-shadow-sm: 0 1px 3px 0 rgba(16, 24, 40, 0.08), 0 1px 2px -1px rgba(16, 24, 40, 0.06);
 }
 
-/* Opción 2: Cálido con Sidebar Tinteado (Modo Claro) */
-html[data-surface="warm-tinted"]:not(.dark) {
-  --bg-canvas: #f3f5f8;
-  --bg-canvas-rgb: 243 245 248;
-  --bg-surface: #ffffff;
-  --bg-surface-rgb: 255 255 255;
-  --bg-sidebar: #f8fafc;
-  --bg-sidebar-rgb: 248 250 252;
-  --bg-topbar: rgba(255, 255, 255, 0.94);
-  --border-default: #e2e8f0;
-  --border-default-rgb: 226 232 240;
-  --border-input: #cbd5e1;
-  --border-input-rgb: 203 213 225;
-  --sidebar-border: #e2e8f0;
-}
-
-/* Opción 3: Sidebar Oscuro ERP Híbrido (Modo Claro con navegación oscura) */
-html[data-surface="dark-nav"]:not(.dark) {
-  --bg-canvas: #f1f5f9;
-  --bg-canvas-rgb: 241 245 249;
-  --bg-surface: #ffffff;
-  --bg-surface-rgb: 255 255 255;
-  --bg-sidebar: #1e293b;
-  --bg-sidebar-rgb: 30 41 59;
-  --bg-topbar: rgba(255, 255, 255, 0.94);
-  --border-default: #dce3ec;
-  --border-default-rgb: 220 227 236;
-  --border-input: #cbd5e1;
-  --border-input-rgb: 203 213 225;
-  --sidebar-text: #cbd5e1;
-  --sidebar-heading: #ffffff;
-  --sidebar-border: #334155;
-  --sidebar-hover-bg: rgba(93, 135, 255, 0.18);
-}
-
-/* Modo Oscuro de Alto Contraste (.dark) */
-html.dark {
+/* 2. Tecton Oscuro (Dark Azul Suave + 3 niveles + Acento Naranja) */
+html[data-theme="tecton-dark"],
+html.dark:not([data-theme="forest-dark"]):not([data-theme="forest-light"]):not([data-theme="tecton-light"]) {
   --bg-canvas: #141c2b;
   --bg-canvas-rgb: 20 28 43;
   --bg-surface: #1e293b;
   --bg-surface-rgb: 30 41 59;
-  --bg-sidebar: #1e293b;
-  --bg-sidebar-rgb: 30 41 59;
-  --bg-topbar: rgba(30, 41, 59, 0.92);
+  --bg-surface-muted: #263449;
+  --bg-surface-muted-rgb: 38 52 73;
+  --bg-sidebar: #192334;
+  --bg-sidebar-rgb: 25 35 52;
+  --bg-topbar: rgba(25, 35, 52, 0.92);
   --border-default: #334155;
   --border-default-rgb: 51 65 85;
+  --border-inset: #3b4c66;
+  --border-inset-rgb: 59 76 102;
   --border-input: #475569;
   --border-input-rgb: 71 85 105;
-  --text-heading: #f8fafc;
-  --text-heading-rgb: 248 250 252;
+  --text-heading: #f1f5f9;
+  --text-heading-rgb: 241 245 249;
   --text-body: #94a3b8;
   --text-body-rgb: 148 163 184;
-  --sidebar-text: #94a3b8;
+  --sidebar-text: #cbd5e1;
   --sidebar-heading: #f8fafc;
   --sidebar-border: #334155;
-  --sidebar-hover-bg: rgba(93, 135, 255, 0.16);
-  --theme-shadow-md: rgba(0, 0, 0, 0.35) 0px 0px 2px 0px, rgba(0, 0, 0, 0.3) 0px 12px 24px -4px;
-}
+  --sidebar-hover-bg: rgba(93, 135, 255, 0.18);
 
-/* ==========================================================================
-   PALETAS DE COLOR DE MARCA EN CALIENTE (data-brand)
-   ========================================================================== */
-html[data-brand="blue"] {
   --color-primary: #5d87ff;
   --color-primary-rgb: 93 135 255;
-  --color-primary-emphasis: #4570ea;
-  --color-primary-emphasis-rgb: 69 112 234;
-  --color-lightprimary: #ecf2ff;
-  --color-lightprimary-rgb: 236 242 255;
-  --color-secondary: #49beff;
-  --color-secondary-rgb: 73 190 255;
-  --color-secondary-emphasis: #2ba8fb;
-  --color-secondary-emphasis-rgb: 43 168 251;
-  --color-lightsecondary: #e8f7ff;
-  --color-lightsecondary-rgb: 232 247 255;
-}
-
-html[data-brand="aqua"] {
-  --color-primary: #0074ba;
-  --color-primary-rgb: 0 116 186;
-  --color-primary-emphasis: #005e96;
-  --color-primary-emphasis-rgb: 0 94 150;
-  --color-lightprimary: #eff9ff;
-  --color-lightprimary-rgb: 239 249 255;
-  --color-secondary: #47d7bc;
-  --color-secondary-rgb: 71 215 188;
-  --color-secondary-emphasis: #2dbda2;
-  --color-secondary-emphasis-rgb: 45 189 162;
-  --color-lightsecondary: #e6fffa;
-  --color-lightsecondary-rgb: 230 255 250;
-}
-
-html[data-brand="purple"] {
-  --color-primary: #763ebd;
-  --color-primary-rgb: 118 62 189;
-  --color-primary-emphasis: #61309e;
-  --color-primary-emphasis-rgb: 97 48 158;
-  --color-lightprimary: #f4effb;
-  --color-lightprimary-rgb: 244 239 251;
-  --color-secondary: #49beff;
-  --color-secondary-rgb: 73 190 255;
-  --color-secondary-emphasis: #2ba8fb;
-  --color-secondary-emphasis-rgb: 43 168 251;
-  --color-lightsecondary: #e8f7ff;
-  --color-lightsecondary-rgb: 232 247 255;
-}
-
-html[data-brand="emerald"] {
-  --color-primary: #0f766e;
-  --color-primary-rgb: 15 118 110;
-  --color-primary-emphasis: #0d5f59;
-  --color-primary-emphasis-rgb: 13 95 89;
-  --color-lightprimary: #f0fdfa;
-  --color-lightprimary-rgb: 240 253 250;
-  --color-secondary: #10b981;
-  --color-secondary-rgb: 16 185 129;
-  --color-secondary-emphasis: #059669;
-  --color-secondary-emphasis-rgb: 5 150 105;
-  --color-lightsecondary: #ecfdf5;
-  --color-lightsecondary-rgb: 236 253 245;
-}
-
-html[data-brand="orange"] {
-  --color-primary: #ea580c;
-  --color-primary-rgb: 234 88 12;
-  --color-primary-emphasis: #c2410c;
-  --color-primary-emphasis-rgb: 194 65 12;
-  --color-lightprimary: #fff7ed;
-  --color-lightprimary-rgb: 255 247 237;
-  --color-secondary: #0284c7;
-  --color-secondary-rgb: 2 132 199;
-  --color-secondary-emphasis: #0369a1;
-  --color-secondary-emphasis-rgb: 3 105 161;
-  --color-lightsecondary: #f0f9ff;
-  --color-lightsecondary-rgb: 240 249 255;
-}
-
-html.dark[data-brand="blue"] {
-  --color-lightprimary: rgba(93, 135, 255, 0.16);
+  --color-primary-emphasis: #4a77f5;
+  --color-primary-emphasis-rgb: 74 119 245;
+  --color-lightprimary: rgba(93, 135, 255, 0.18);
   --color-lightprimary-rgb: 36 52 86;
+  --color-primary-soft-text: #a8c3ff;
+  --color-primary-soft-text-rgb: 168 195 255;
+  --color-secondary: #49beff;
+  --color-secondary-rgb: 73 190 255;
+  --color-secondary-emphasis: #2ba8fb;
+  --color-secondary-emphasis-rgb: 43 168 251;
+  --color-lightsecondary: rgba(73, 190, 255, 0.16);
+  --color-lightsecondary-rgb: 28 58 84;
+
+  --color-accent: #f97316;
+  --color-accent-rgb: 249 115 22;
+  --color-accent-emphasis: #ea580c;
+  --color-accent-emphasis-rgb: 234 88 12;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: rgba(249, 115, 22, 0.18);
+  --color-lightaccent-rgb: 66 40 28;
+  --color-accent-soft-text: #fdba74;
+  --color-accent-soft-text-rgb: 253 186 116;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.35) 0px 0px 2px 0px, rgba(0, 0, 0, 0.3) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.25), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
 }
-html.dark[data-brand="aqua"] {
-  --color-lightprimary: rgba(0, 116, 186, 0.22);
-  --color-lightprimary-rgb: 22 50 75;
+
+/* 3. Forest Claro (Butter Cream #F4EAD5 + Forest Green #1E3B2F + Rojo Terracota #B9382C) */
+html[data-theme="forest-light"] {
+  --bg-canvas: #f4ead5;
+  --bg-canvas-rgb: 244 234 213;
+  --bg-surface: #fcf8ee;
+  --bg-surface-rgb: 252 248 238;
+  --bg-surface-muted: #efe2c8;
+  --bg-surface-muted-rgb: 239 226 200;
+  --bg-sidebar: #1e3b2f;
+  --bg-sidebar-rgb: 30 59 47;
+  --bg-topbar: rgba(252, 248, 238, 0.92);
+  --border-default: #dccca9;
+  --border-default-rgb: 220 204 169;
+  --border-inset: #d4c29a;
+  --border-inset-rgb: 212 194 154;
+  --border-input: #cab78e;
+  --border-input-rgb: 202 183 142;
+  --text-heading: #1b2e25;
+  --text-heading-rgb: 27 46 37;
+  --text-body: #485b51;
+  --text-body-rgb: 72 91 81;
+  --sidebar-text: #eae0ca;
+  --sidebar-heading: #fff8ea;
+  --sidebar-border: #2c5242;
+  --sidebar-hover-bg: rgba(244, 234, 213, 0.16);
+
+  --color-primary: #1e3b2f;
+  --color-primary-rgb: 30 59 47;
+  --color-primary-emphasis: #152b22;
+  --color-primary-emphasis-rgb: 21 43 34;
+  --color-lightprimary: #dce7e1;
+  --color-lightprimary-rgb: 220 231 225;
+  --color-primary-soft-text: #1e3b2f;
+  --color-primary-soft-text-rgb: 30 59 47;
+  --color-secondary: #3e7a60;
+  --color-secondary-rgb: 62 122 96;
+  --color-secondary-emphasis: #2d5d48;
+  --color-secondary-emphasis-rgb: 45 93 72;
+  --color-lightsecondary: #e5efe9;
+  --color-lightsecondary-rgb: 229 239 233;
+
+  --color-accent: #b9382c;
+  --color-accent-rgb: 185 56 44;
+  --color-accent-emphasis: #9e2c22;
+  --color-accent-emphasis-rgb: 158 44 34;
+  --color-accent-foreground: #fffdf7;
+  --color-accent-foreground-rgb: 255 253 247;
+  --color-lightaccent: #fae5e2;
+  --color-lightaccent-rgb: 250 229 226;
+  --color-accent-soft-text: #9e2c22;
+  --color-accent-soft-text-rgb: 158 44 34;
+
+  --theme-shadow-md: rgba(30, 59, 47, 0.10) 0px 1px 3px 0px, rgba(30, 59, 47, 0.08) 0px 10px 24px -6px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(30, 59, 47, 0.08), 0 1px 2px -1px rgba(30, 59, 47, 0.05);
 }
-html.dark[data-brand="purple"] {
-  --color-lightprimary: rgba(118, 62, 189, 0.24);
-  --color-lightprimary-rgb: 48 39 78;
-}
-html.dark[data-brand="emerald"] {
-  --color-lightprimary: rgba(15, 118, 110, 0.24);
-  --color-lightprimary-rgb: 24 55 62;
-}
-html.dark[data-brand="orange"] {
-  --color-lightprimary: rgba(234, 88, 12, 0.22);
-  --color-lightprimary-rgb: 66 44 38;
+
+/* 4. Forest Oscuro (Bosque Suave + Títulos Butter Cream + Terracota Luminoso) */
+html[data-theme="forest-dark"] {
+  --bg-canvas: #13201a;
+  --bg-canvas-rgb: 19 32 26;
+  --bg-surface: #1c2e26;
+  --bg-surface-rgb: 28 46 38;
+  --bg-surface-muted: #243b31;
+  --bg-surface-muted-rgb: 36 59 49;
+  --bg-sidebar: #172720;
+  --bg-sidebar-rgb: 23 39 32;
+  --bg-topbar: rgba(23, 39, 32, 0.92);
+  --border-default: #2f4a3e;
+  --border-default-rgb: 47 74 62;
+  --border-inset: #385749;
+  --border-inset-rgb: 56 87 73;
+  --border-input: #436656;
+  --border-input-rgb: 67 102 86;
+  --text-heading: #f4ead5;
+  --text-heading-rgb: 244 234 213;
+  --text-body: #b2c3b9;
+  --text-body-rgb: 178 195 185;
+  --sidebar-text: #d7d0bf;
+  --sidebar-heading: #f4ead5;
+  --sidebar-border: #2f4a3e;
+  --sidebar-hover-bg: rgba(79, 157, 122, 0.22);
+
+  --color-primary: #4f9d7a;
+  --color-primary-rgb: 79 157 122;
+  --color-primary-emphasis: #3d8364;
+  --color-primary-emphasis-rgb: 61 131 100;
+  --color-lightprimary: rgba(79, 157, 122, 0.20);
+  --color-lightprimary-rgb: 33 66 52;
+  --color-primary-soft-text: #8dd0b2;
+  --color-primary-soft-text-rgb: 141 208 178;
+  --color-secondary: #6eb896;
+  --color-secondary-rgb: 110 184 150;
+  --color-secondary-emphasis: #4f9d7a;
+  --color-secondary-emphasis-rgb: 79 157 122;
+  --color-lightsecondary: rgba(110, 184, 150, 0.16);
+  --color-lightsecondary-rgb: 30 58 47;
+
+  --color-accent: #df5a49;
+  --color-accent-rgb: 223 90 73;
+  --color-accent-emphasis: #c74737;
+  --color-accent-emphasis-rgb: 199 71 55;
+  --color-accent-foreground: #fffdf7;
+  --color-accent-foreground-rgb: 255 253 247;
+  --color-lightaccent: rgba(223, 90, 73, 0.20);
+  --color-lightaccent-rgb: 64 36 33;
+  --color-accent-soft-text: #f7b0a6;
+  --color-accent-soft-text-rgb: 247 176 166;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.36) 0px 0px 2px 0px, rgba(0, 0, 0, 0.30) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.24), 0 1px 2px -1px rgba(0, 0, 0, 0.18);
 }
 
 html, body {
@@ -212,14 +242,21 @@ html, body {
   background-color: var(--bg-canvas);
   color: var(--text-body);
   font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
 }
 
 @layer components {
-  /* Contenedores de Tarjetas TailwindAdmin v3.0 */
+  /* Contenedores de Tarjetas Design System v3.1 */
   .card {
     background-color: var(--bg-surface);
     border-color: var(--border-default);
     box-shadow: var(--theme-shadow-md);
+    @apply rounded-md relative w-full break-words border transition-colors duration-200;
+  }
+
+  .card-muted {
+    background-color: var(--bg-surface-muted);
+    border-color: var(--border-inset);
     @apply rounded-md relative w-full break-words border transition-colors duration-200;
   }
 
@@ -237,9 +274,19 @@ html, body {
     @apply text-sm;
   }
 
-  /* Botones Estándar TailwindAdmin v3.0 */
+  /* Botones Estándar Design System v3.1 */
   .btn {
     @apply rounded-md bg-primary hover:bg-primary-hover active:bg-primary-emphasis text-white text-sm py-2.5 px-4 text-center font-medium transition-all cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs;
+  }
+
+  .btn-accent {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+    @apply rounded-md text-sm py-2.5 px-4 text-center font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm;
+  }
+
+  .btn-accent:hover:not(:disabled) {
+    background-color: var(--color-accent-emphasis);
   }
 
   .btn-neutral,
@@ -263,10 +310,12 @@ html, body {
   }
 
   .btn-light-primary {
-    @apply rounded-md bg-lightprimary text-primary hover:bg-primary hover:text-white dark:hover:bg-primary dark:hover:text-white text-sm py-2.5 px-4 text-center font-medium transition-colors inline-flex items-center justify-center gap-2;
+    background-color: var(--color-lightprimary);
+    color: var(--color-primary-soft-text);
+    @apply rounded-md hover:bg-primary hover:text-white text-sm py-2.5 px-4 text-center font-medium transition-colors inline-flex items-center justify-center gap-2;
   }
 
-  /* Controles de Formulario e Inputs con soporte de validación inline (OBS-UI-07) */
+  /* Controles de Formulario e Inputs */
   .form-control {
     border-color: var(--border-input);
     color: var(--text-heading);
@@ -283,7 +332,7 @@ html, body {
     @apply ring-2 ring-error/15 focus:ring-error/25;
   }
 
-  /* Navegación y Menú Lateral (Sidebar) con soporte para presets claros y oscuros */
+  /* Navegación y Menú Lateral (Sidebar) */
   .sidebar-surface {
     background-color: var(--bg-sidebar);
     border-color: var(--sidebar-border);
@@ -299,10 +348,19 @@ html, body {
     color: var(--color-primary);
   }
 
+  html[data-theme="forest-light"] .sidebar-link:hover:not(.activemenu) {
+    color: #fff8ea;
+  }
+
   .activemenu {
     background-color: var(--color-primary) !important;
     color: #ffffff !important;
     @apply font-semibold shadow-sm;
+  }
+
+  html[data-theme="forest-light"] .activemenu {
+    background-color: rgba(244, 234, 213, 0.22) !important;
+    color: #fff8ea !important;
   }
 
   .caption {
@@ -310,14 +368,14 @@ html, body {
     @apply text-[11px] opacity-75 font-bold uppercase tracking-wider px-3.5 pt-3 pb-1 truncate;
   }
 
-  /* Badges de Alto Contraste WCAG AA (OBS-UI-06) */
+  /* Badges de Alto Contraste WCAG AA */
   .badge-md {
-    @apply rounded-sm text-xs px-2.5 py-1 font-semibold text-primary-emphasis bg-lightprimary inline-flex items-center gap-1;
+    @apply rounded-sm text-xs px-2.5 py-1 font-semibold text-primary-soft-text bg-lightprimary inline-flex items-center gap-1;
   }
 }
 
 /* ==========================================================================
-   ANIMACIONES DISCRETAS Y TRANSICIONES UX (Sprint 8 - PB-083 / PB-072)
+   ANIMACIONES DISCRETAS Y TRANSICIONES UX (v3.1)
    ========================================================================== */
 @keyframes tectonFadeSlideIn {
   from {
@@ -363,6 +421,17 @@ html, body {
   }
 }
 
+@keyframes tectonDrawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @keyframes tectonBackdropIn {
   from {
     opacity: 0;
@@ -381,6 +450,11 @@ html, body {
   }
 }
 
+@keyframes tectonLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.88); }
+}
+
 .animate-auth-enter {
   animation: tectonFadeSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -397,6 +471,10 @@ html, body {
   animation: tectonModalOut 180ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
+.animate-drawer-in {
+  animation: tectonDrawerSlideIn 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
 .animate-backdrop-in {
   animation: tectonBackdropIn 200ms ease-out both;
 }
@@ -405,7 +483,10 @@ html, body {
   animation: tectonBackdropOut 180ms ease-in both;
 }
 
-/* Utilidades ligeras de animación GPU para acordeones inline, drawers, tabs y cards (TASK-808) */
+.live-dot-pulse {
+  animation: tectonLivePulse 2s ease-in-out infinite;
+}
+
 .tecton-expandable {
   display: grid;
   grid-template-rows: 0fr;
@@ -444,10 +525,13 @@ html, body {
   .animate-step-enter,
   .animate-modal-in,
   .animate-modal-out,
+  .animate-drawer-in,
   .animate-backdrop-in,
   .animate-backdrop-out,
-  .tecton-tab-enter {
+  .tecton-tab-enter,
+  .live-dot-pulse {
     animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
   }
 
   .tecton-expandable,
@@ -462,7 +546,7 @@ html, body {
 }
 
 /* ==========================================================================
-   SPOTLIGHT GUIADO (driver.js) INTEGRADO CON TEMA TAILWINDADMIN (TASK-804)
+   SPOTLIGHT GUIADO (driver.js) INTEGRADO CON DESIGN SYSTEM V3.1
    ========================================================================== */
 .driver-popover.tecton-driver-popover {
   background-color: var(--bg-surface);
