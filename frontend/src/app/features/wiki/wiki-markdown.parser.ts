@@ -8,7 +8,11 @@ export type WikiBlock =
   | { kind: 'paragraph'; segments: WikiInlineSegment[] }
   | { kind: 'list'; ordered: boolean; items: WikiInlineSegment[][] }
   | { kind: 'callout'; tone: 'info' | 'warning'; segments: WikiInlineSegment[] }
-  | { kind: 'code'; language: string; code: string };
+  | { kind: 'code'; language: string; code: string }
+  | { kind: 'figure'; src: string; alt: string };
+
+const SAFE_WIKI_DIAGRAM_SRC_REGEX = /^\/assets\/wiki-diagrams\/[a-z0-9_-]+\.svg$/;
+const STANDALONE_IMAGE_REGEX = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 
 /**
  * Parsea texto Markdown controlado en un AST tipado para renderizado seguro
@@ -43,6 +47,21 @@ export function parseWikiMarkdown(markdown: string): WikiBlock[] {
       }
       blocks.push({ kind: 'code', language, code: codeLines.join('\n') });
       continue;
+    }
+
+    // Imagen / diagrama local validado estrictamente (![alt](/assets/wiki-diagrams/slug.svg))
+    const imageMatch = STANDALONE_IMAGE_REGEX.exec(trimmed);
+    if (imageMatch) {
+      const candidateSrc = imageMatch[2].trim();
+      if (SAFE_WIKI_DIAGRAM_SRC_REGEX.test(candidateSrc)) {
+        blocks.push({
+          kind: 'figure',
+          alt: imageMatch[1].trim() || 'Diagrama operativo Tecton',
+          src: candidateSrc,
+        });
+        i++;
+        continue;
+      }
     }
 
     // Encabezados (#, ##, ###)
@@ -112,6 +131,7 @@ export function parseWikiMarkdown(markdown: string): WikiBlock[] {
       !lines[i].trim().startsWith('#') &&
       !lines[i].trim().startsWith('>') &&
       !lines[i].trim().startsWith('```') &&
+      !STANDALONE_IMAGE_REGEX.test(lines[i].trim()) &&
       !/^[-*]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim())
     ) {

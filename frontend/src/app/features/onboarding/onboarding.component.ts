@@ -101,9 +101,9 @@ const FALLBACK_VERTICALS: VerticalProfileDto[] = [
   {
     code: 'GYM',
     displayName: 'Gimnasio / Fitness',
-    description: 'Planes, membresías, clases, control de vigencia y barra de suplementos.',
-    enabled: false,
-    comingSoon: true,
+    description: 'Planes, membresías, control de acceso QR/CI, recepción en vivo y barra de suplementos.',
+    enabled: true,
+    comingSoon: false,
     capabilities: {
       hasRecipes: false,
       hasDailyMenus: false,
@@ -111,10 +111,36 @@ const FALLBACK_VERTICALS: VerticalProfileDto[] = [
       hasServiceModalities: false,
       hasKitchenComanda: false,
       hasDirectInventory: true,
+      hasCustomers: true,
+      hasSubscriptions: true,
+      hasAccessControl: true,
     },
-    labels: {},
+    labels: {
+      sellableSingular: 'Plan / Producto',
+      sellablePlural: 'Planes y Productos',
+      catalogTitle: 'Planes y Tienda',
+      orderSlipLabel: 'Comprobante',
+      recipeLabel: 'Composición',
+      ingredientPlural: 'Suplementos',
+      menuPlural: 'Planes Vigentes',
+    },
     defaultCancellationPolicy: 'NO_PHYSICAL_IMPACT',
-    availableTemplates: [],
+    availableTemplates: [
+      {
+        code: 'GYM_STANDARD',
+        title: 'Gimnasio / Club Fitness',
+        subtitle: 'Planes de membresía (mensual/sesiones), directorio de socios QR/CI, recepción y barra de suplementos.',
+        sampleItems: ['Mensualidad Full (Servicio)', 'Pase Diario (Servicio)', 'Agua Mineral 500ml', 'Plan Mensual Full'],
+        emptyTemplate: false,
+      },
+      {
+        code: 'EMPTY',
+        title: 'Empezar en Blanco (Vacía)',
+        subtitle: 'Sin planes ni catálogo inicial: construye tu estructura de socios y membresías desde cero.',
+        sampleItems: [],
+        emptyTemplate: true,
+      },
+    ],
   },
 ];
 
@@ -388,6 +414,10 @@ export class OnboardingComponent implements OnInit {
       return;
     }
     this.selectedVerticalCode.set(vertical.code);
+    const defaultTpl = vertical.availableTemplates?.[0]?.code;
+    if (defaultTpl) {
+      this.selectedTemplate.set(defaultTpl as BusinessTemplate);
+    }
   }
 
   selectTemplate(templateCode: string): void {

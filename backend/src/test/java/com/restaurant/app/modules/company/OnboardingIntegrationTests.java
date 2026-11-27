@@ -457,8 +457,8 @@ class OnboardingIntegrationTests {
             .andExpect(jsonPath("$[1].enabled").value(false))
             .andExpect(jsonPath("$[1].comingSoon").value(true))
             .andExpect(jsonPath("$[2].code").value("GYM"))
-            .andExpect(jsonPath("$[2].enabled").value(false))
-            .andExpect(jsonPath("$[2].comingSoon").value(true));
+            .andExpect(jsonPath("$[2].enabled").value(true))
+            .andExpect(jsonPath("$[2].comingSoon").value(false));
 
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String slug = "bistro-ligero-" + suffix;
@@ -509,26 +509,73 @@ class OnboardingIntegrationTests {
             .andExpect(jsonPath("$.capabilities.hasDailyMenus").value(true))
             .andExpect(jsonPath("$.labels.orderSlipLabel").value("Comanda"));
 
-        // Rechazar onboarding de vertical COMING_SOON (GYM)
-        String gymPayload = """
+        // Rechazar onboarding de vertical COMING_SOON (RETAIL)
+        String retailPayload = """
             {
                 "company": {
-                    "legalName": "Gym Futuro %s",
-                    "slug": "gym-futuro-%s"
+                    "legalName": "Retail Futuro %s",
+                    "slug": "retail-futuro-%s"
                 },
-                "businessVertical": "GYM",
+                "businessVertical": "RETAIL",
                 "businessTemplate": "EMPTY",
                 "adminUser": {
-                    "username": "admin_gym",
+                    "username": "admin_retail_%s",
                     "password": "Password123!"
                 }
             }
-            """.formatted(suffix, suffix);
+            """.formatted(suffix, suffix, suffix);
 
         mockMvc.perform(post("/api/v1/auth/onboarding")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(gymPayload))
+                .content(retailPayload))
             .andExpect(status().isBadRequest());
+
+        // Onboarding completo de vertical GYM habilitada con plantilla GYM_STANDARD
+        String gymPayload = """
+            {
+                "company": {
+                    "legalName": "Vital Gym %s",
+                    "slug": "vital-gym-%s"
+                },
+                "businessVertical": "GYM",
+                "businessTemplate": "GYM_STANDARD",
+                "includeDemoCatalog": true,
+                "adminUser": {
+                    "username": "dueno_gym_%s",
+                    "password": "Password123!"
+                }
+            }
+            """.formatted(suffix, suffix, suffix);
+
+        MvcResult gymRes = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(gymPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andReturn();
+
+        JsonNode gymNode = objectMapper.readTree(gymRes.getResponse().getContentAsString());
+        UUID gymTenantId = UUID.fromString(gymNode.get("tenantId").asText());
+        UUID gymBranchId = UUID.fromString(gymNode.get("branchId").asText());
+        String gymToken = "Bearer " + gymNode.get("accessToken").asText();
+
+        assertThat(catalogPublicApi.getActiveMenuForBranch(gymTenantId, gymBranchId)).hasSize(3);
+
+        mockMvc.perform(get("/api/v1/company/vertical-profile")
+                .header("Authorization", gymToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value("GYM"))
+            .andExpect(jsonPath("$.enabled").value(true))
+            .andExpect(jsonPath("$.capabilities.hasCustomers").value(true))
+            .andExpect(jsonPath("$.capabilities.hasSubscriptions").value(true))
+            .andExpect(jsonPath("$.capabilities.hasAccessControl").value(true));
+
+        mockMvc.perform(get("/api/v1/parameters")
+                .header("Authorization", gymToken)
+                .param("scope", "TENANT")
+                .param("category", "POS"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.key=='pos.order_mode_visibility')].effectiveValue").value(org.hamcrest.Matchers.contains("HIDDEN")));
     }
 
     @Test

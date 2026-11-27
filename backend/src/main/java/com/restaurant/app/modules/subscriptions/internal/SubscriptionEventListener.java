@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.subscriptions.internal;
 
+import com.restaurant.app.modules.company.api.TenantOnboardedEvent;
 import com.restaurant.app.modules.customers.api.CustomerCreatedEvent;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
@@ -11,13 +12,23 @@ class SubscriptionEventListener {
 
     private final CustomerSubscriptionServiceImpl subscriptionService;
     private final AccessControlServiceImpl accessControlService;
+    private final SubscriptionPlanServiceImpl planService;
 
     SubscriptionEventListener(
         CustomerSubscriptionServiceImpl subscriptionService,
-        AccessControlServiceImpl accessControlService
+        AccessControlServiceImpl accessControlService,
+        SubscriptionPlanServiceImpl planService
     ) {
         this.subscriptionService = subscriptionService;
         this.accessControlService = accessControlService;
+        this.planService = planService;
+    }
+
+    @ApplicationModuleListener
+    void onTenantOnboarded(TenantOnboardedEvent event) {
+        if (event != null && "GYM_STANDARD".equalsIgnoreCase(event.businessTemplate())) {
+            planService.seedStarterPlansForGymOnboarding(event.tenantId(), event.branchId());
+        }
     }
 
     @ApplicationModuleListener

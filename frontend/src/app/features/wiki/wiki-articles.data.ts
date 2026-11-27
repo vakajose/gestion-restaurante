@@ -7,11 +7,12 @@ export interface WikiArticle {
     | 'Caja y Arqueos'
     | 'Catálogo y Menú'
     | 'Inventario y Kardex'
+    | 'Gimnasio y Membresías'
     | 'Impresión Térmica'
     | 'Configuración y Seguridad';
   summary: string;
   tags: string[];
-  verticals: ('ALL' | 'RESTAURANT')[];
+  verticals: ('ALL' | 'RESTAURANT' | 'GYM')[];
   permissions?: string[];
   anyPermissions?: string[];
   markdown: string;
@@ -202,6 +203,66 @@ Personaliza el comportamiento operativo sin requerir cambios de código desde **
 - Activa **Exigir PIN de Supervisor** para anular tickets pagados o superar límites de gasto menor.
 - Configura el **Tiempo de Inactividad de Sesión** adecuado para bloquear mostradores desatendidos.
 - Usa roles con privilegio mínimo: asigna \`pos:access\` a cajeros y reserva \`settings:read\` o \`users:read\` a administración.
+    `.trim(),
+  },
+  {
+    id: 'gym-planes-pos',
+    title: 'Gimnasio: Planes, Triggers N:M y activación desde el POS',
+    category: 'Gimnasio y Membresías',
+    summary: 'Enlaza servicios SERVICE del catálogo con planes de duración o sesiones para activar membresías al cobrar.',
+    tags: ['gimnasio', 'planes', 'triggers', 'pos', 'service'],
+    verticals: ['GYM'],
+    anyPermissions: ['subscription_plans:read', 'pos:access'],
+    markdown: `
+# Planes y activación automática en POS
+
+![Flujo de Planes y Activación desde POS](/assets/wiki-diagrams/flujo_planes_pos.svg)
+
+## Paso a paso
+1. Crea tu ítem vendible en **Catálogo** como tipo **Servicio** (\`SERVICE\`), lo que bloquea automáticamente descuentos de inventario físico.
+2. En **Planes y Triggers** (\`/gym/plans\`), configura la modalidad (\`DURATION\` o \`SESSION_PACK\`), sucursales habilitadas y límites de congelamiento.
+3. Añade un disparador \`CATALOG_ITEM\` enlazado al servicio del POS (y opcionalmente \`CUSTOMER_ONBOARDING\` para días de prueba).
+4. En **POS** (\`/pos\`), vincula al socio registrado antes de confirmar el pago: \`OrderPaidEvent\` activará o encadenará la vigencia al instante.
+
+> IMPORTANTE: Si anulas la orden POS cuando la membresía aún tiene \`0\` asistencias consumidas, el sistema cancelará la suscripción vinculada de forma auditable.
+    `.trim(),
+  },
+  {
+    id: 'gym-socios-qr',
+    title: 'Gimnasio: Alta de Socios, Pase QR y Freeze',
+    category: 'Gimnasio y Membresías',
+    summary: 'Registro de ficha fitness, descarga de QR en PNG y reglas de congelamiento o cambio de fecha inicial.',
+    tags: ['socios', 'qr', 'freeze', 'vigencia', 'gimnasio'],
+    verticals: ['GYM'],
+    anyPermissions: ['customers:read', 'subscriptions:read'],
+    markdown: `
+# Registro de socios, QR digital y ciclo de vida
+
+![Ciclo de Vida de la Suscripción y Freeze](/assets/wiki-diagrams/ciclo_vida_suscripcion.svg)
+
+## Operación recomendada
+1. En **Socios y QR** (\`/gym/members\`), registra nombre completo, CI para check-in rápido y contacto de emergencia médica.
+2. Al guardar se genera automáticamente su código QR digital descargable en **PNG** o rotable si el socio lo extravía.
+3. Un plan en estado \`SCHEDULED\` o \`ACTIVE\` sin usos (\`usedCount == 0\`) permite ajustar su fecha de inicio; aplicar **Freeze** extiende \`endDate\` automáticamente.
+    `.trim(),
+  },
+  {
+    id: 'gym-recepcion-kiosco',
+    title: 'Gimnasio: Recepción en Vivo, Kiosco QR/CI y Offline',
+    category: 'Gimnasio y Membresías',
+    summary: 'Validación multi-plan, panel SSE Ingresos en Vivo y terminal Kiosco con contingencia Dexie y botón de cierre.',
+    tags: ['recepcion', 'kiosco', 'sse', 'checkin', 'offline'],
+    verticals: ['GYM'],
+    anyPermissions: ['access:checkin', 'access:checkin_kiosk', 'access:live_feed'],
+    markdown: `
+# Control de acceso en Recepción y Kiosco autónomo
+
+![Validación Multi-Plan, Kiosco QR/CI y Stream en Vivo](/assets/wiki-diagrams/control_acceso_recepcion_kiosco.svg)
+
+## Recepción y terminal Kiosco
+1. Abre **En Vivo** en la barra superior para monitorear ingresos en tiempo real vía SSE sin recargar pantalla.
+2. Desde **Kiosco de Acceso** (\`/gym/kiosk\`), los socios escanean su QR o digitan su CI con reinicio automático tras cada resultado.
+3. Si falla internet, las marcaciones se encolan en **Dexie** como \`OFFLINE_OPTIMISTIC\` y se concilian al reconectar; al finalizar jornada usa el botón discreto **Salir de sesión**.
     `.trim(),
   },
 ];

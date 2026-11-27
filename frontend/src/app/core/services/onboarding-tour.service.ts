@@ -45,7 +45,89 @@ export class OnboardingTourService {
   private readonly rightSidebarService = inject(RightSidebarService, { optional: true });
 
   private readonly milestonesSignal = computed<TourMilestone[]>(() => {
+    const verticalCode = this.verticalProfileService?.verticalCode();
     const labels = this.verticalProfileService?.profile().labels ?? {};
+
+    if (verticalCode === 'GYM') {
+      return [
+        {
+          id: 'gym-services-plans',
+          index: 0,
+          stepNumber: 1,
+          title: 'Hito 1: Servicios POS y Planes (/gym/plans)',
+          subtitle: 'Enlaza ítems SERVICE del catálogo con Planes de Membresía',
+          description:
+            'Configura tus planes por duración o sesiones en Planes (/gym/plans) y enlázalos con tus productos SERVICE en Catálogo (/catalog). Cada venta asociada a un socio activará su vigencia al instante.',
+          icon: '🏋️',
+          route: '/gym/plans',
+          actionLabel: 'Ir a Planes',
+          highlightTip: 'Consejo: Activa el disparador Alta de Nuevo Socio si deseas ofrecer 1 día de prueba.',
+          tourTargetSelector: '[data-testid="nav-gym-plans"]',
+          fallbackSelector: '[data-testid="new-plan-btn"]',
+        },
+        {
+          id: 'gym-members-qr',
+          index: 1,
+          stepNumber: 2,
+          title: 'Hito 2: Registro de Socios y Pase QR (/gym/members)',
+          subtitle: 'Directorio unificado con foto, CI y credencial digital',
+          description:
+            'Registra a tus socios en Socios (/gym/members) con su CI y contacto de emergencia. El sistema emite automáticamente un pase QR digital descargable en PNG.',
+          icon: '🪪',
+          route: '/gym/members',
+          actionLabel: 'Ir a Socios',
+          highlightTip: 'Consejo: Enlaza el socio al cobrar en POS para que su membresía quede vinculada.',
+          tourTargetSelector: '[data-testid="nav-gym-members"]',
+          fallbackSelector: '[data-testid="new-member-btn"]',
+        },
+        {
+          id: 'gym-pos-shift',
+          index: 2,
+          stepNumber: 3,
+          title: 'Hito 3: Turno de Caja y Cobro en POS (/pos)',
+          subtitle: 'Vende membresías y suplementos desde el mostrador',
+          description:
+            'Abre tu turno de caja y selecciona un socio al cobrar en POS. Sus planes de duración o sesiones se activarán automáticamente al confirmar el pago.',
+          icon: '💳',
+          route: '/pos',
+          actionLabel: 'Ir al POS',
+          highlightTip: 'Consejo: Usa "Vincular Socio" en el panel derecho antes de cerrar el cobro.',
+          tourTargetSelector: '[data-tour="pos-shift-action"]',
+          fallbackSelector: '[data-tour="pos-cart-pay"]',
+        },
+        {
+          id: 'gym-reception-kiosk',
+          index: 3,
+          stepNumber: 4,
+          title: 'Hito 4: Recepción en Vivo y Kiosco (/gym/reception)',
+          subtitle: 'Check-in CI/QR, freeze y panel en tiempo real',
+          description:
+            'Valida asistencias desde Recepción o en el terminal autónomo Kiosco (/gym/kiosk), supervisando ingresos al instante en la barra lateral En Vivo.',
+          icon: '📲',
+          route: '/gym/reception',
+          actionLabel: 'Ir a Recepción',
+          highlightTip: 'Consejo: Si cae la red, Recepción y Kiosco encolan el check-in en Dexie offline.',
+          tourTargetSelector: '[data-testid="nav-gym-reception"]',
+          fallbackSelector: '[data-testid="reception-checkin-btn"]',
+        },
+        {
+          id: 'branches-profile-wiki',
+          index: 4,
+          stepNumber: 5,
+          title: 'Hito 5: Sucursales y Wiki de Gimnasio (/help/wiki)',
+          subtitle: 'Manuales paso a paso y diagramas operativos',
+          description:
+            'Revisa los manuales operativos ilustrados de Planes, Socios QR, Recepción y Kiosco directamente en el Centro de Ayuda (/help/wiki).',
+          icon: '📘',
+          route: '/help/wiki',
+          actionLabel: 'Abrir Wiki',
+          highlightTip: 'Consejo: Puedes volver a abrir esta guía desde el botón superior.',
+          tourTargetSelector: '[data-testid="tour-open-wiki-btn"]',
+          fallbackSelector: '[data-testid="nav-help-wiki"]',
+        },
+      ];
+    }
+
     const orderSlipLabel = labels['orderSlipLabel'] || 'Comanda';
     const sellablePlural = labels['sellablePlural'] || 'Platos';
     const ingredientPlural = labels['ingredientPlural'] || 'Insumos';

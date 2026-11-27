@@ -354,7 +354,7 @@ status: "active"
 ### PB-091 [UX/UI] [DESIGN-SYSTEM]: Proceso UX/UI (Stitch + Prototipos) y Evolución del Sistema de Diseño v3.1
 - **Categoría:** Experiencia de Usuario, Sistema de Diseño & Calidad Visual
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-906; consolida PB-084)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-906; consolida PB-084)`
 - **Alcance Funcional y Técnico:**
   1. Establecer flujo estándar **Design-First ligero** antes de codificar nuevas pantallas (especialmente vertical `GYM`): especificación UX + generación/iteración visual (Google Stitch o mockups/prototipos HTML interactivos) $\rightarrow$ validación con el usuario $\rightarrow$ implementación fiel sobre tokens del Design System (`docs/sdd/05_design_system.md`).
   2. Evolucionar TailwindAdmin v3.0 $\rightarrow$ **v3.1**: mejorar escala tipográfica mínima legible, reducir sobrecarga en modales (adoptar *Slide-Over Drawers* / paneles progresivos cuando corresponda), estandarizar micro-animaciones fluidas respetando `prefers-reduced-motion`, y resolver contraste tonal Dark/Light (`PB-084`).
@@ -365,7 +365,7 @@ status: "active"
 ### PB-092 [POS/CATALOG] [ARQ]: Generalización Agnóstica del POS y Catálogo para Servicios y Productos (Retrocompatible)
 - **Categoría:** Arquitectura Multi-Rubro, POS & Catálogo
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9B (TASK-907)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-907, V35)`
 - **Alcance Funcional y Técnico:**
   1. Cablear `VerticalProfileService` y `VerticalCapabilitiesDto` en `pos.component` y `catalog.component` para aislar características exclusivas de Restaurante (`hasServiceModalities`, `hasKitchenComanda`, `hasDailyMenus`, `hasModifiers`, `hasRecipes`) garantizando **100% retrocompatibilidad** con tenants `RESTAURANT` y sentando la base POS Retail + Servicios.
   2. Incorporar clasificación binaria agnóstica de ítem vendible (`item_type`: `PHYSICAL_PRODUCT` | `SERVICE`) en `dishes` (sin acoplar conceptos de suscripción en Catálogo ni en `order_items`) permitiendo venta mixta en un mismo ticket (ej. servicio + bebida/snack).
@@ -377,7 +377,7 @@ status: "active"
 ### PB-093 [CUSTOMERS] [BACKEND/UI]: Módulo Transversal `modules.customers` (CRM Multi-Rubro + Especialización `customer_fitness_profiles`)
 - **Categoría:** CRM Operativo & Multi-Rubro
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9B (TASK-908)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-908, V36)`
 - **Alcance Funcional y Técnico:**
   1. Crear módulo Spring Modulith independiente `modules.customers` con aislamiento estricto `(tenant_id, home_branch_id)`, API pública (`CustomerPublicApi`) y evento de dominio `CustomerCreatedEvent` (para habilitar disparadores como pases de prueba gratuitos).
   2. Mantener la tabla transversal `customers` 100% agnóstica al rubro: `document_type` (`CI`\|`NIT`\|`PASSPORT`), `document_number` (único por tenant cuando presente), `full_name`, `phone`, `email`, `birth_date`, `photo_url` (reutilizando `<app-image-cropper-modal>`, `MediaStorageService` y ruta `/uploads/customers/**`), `notes` y `status` (`ACTIVE`\|`INACTIVE`).
@@ -389,7 +389,7 @@ status: "active"
 ### PB-094 [SUBSCRIPTIONS/GYM] [BACKEND/UI]: Módulo `modules.subscriptions` — Motor de Planes, Disparadores `N:M`, Multi-Plan y Congelamiento
 - **Categoría:** Vertical Gimnasio — Motor de Suscripciones y Servicios
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9B (TASK-909)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-909, V37)`
 - **Alcance Funcional y Técnico:**
   1. Crear módulo Spring Modulith cohesionado `modules.subscriptions` que escucha eventos de `modules.pos` (`OrderPaidEvent`, `OrderCancelledEvent`) y de `modules.customers` (`CustomerCreatedEvent`) mediante `@ApplicationModuleListener`, usando referencias lógicas UUID sin FKs físicas entre módulos.
   2. Configurar **Planes de Suscripción** (`subscription_plans`) y **Disparadores `N:M`** (`subscription_plan_triggers`: por `CATALOG_ITEM` de POS o por `CUSTOMER_ONBOARDING`/alta directa para pruebas gratuitas), reutilizando el componente existente del creador de ítems de Catálogo desde la UI del plan para crear opcionalmente su servicio vendible.
@@ -401,7 +401,7 @@ status: "active"
 ### PB-095 [SUBSCRIPTIONS/ACCESS] [BACKEND/UI]: Submódulo de Control de Acceso en `modules.subscriptions` (Credenciales `1:N`, Motor de Decisión, SSE Push-Viewport y Kiosko)
 - **Categoría:** Vertical Gimnasio — Control de Asistencia y Acceso
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9B (TASK-910)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-910, V37)`
 - **Alcance Funcional y Técnico:**
   1. Integrar con alta cohesión dentro de `modules.subscriptions` las tablas `access_credentials` (`1:N` por cliente: `QR_DIGITAL` hoy; listo para múltiples huellas/RFID en Nivel 2) y `attendance_logs`, ejecutando la evaluación y descuento atómico (`@Version`) en una misma transacción ACID.
   2. Implementar el motor de check-in combinando **Chain of Responsibility** + **Specification** (estado/gracia, sede, horario, límite diario, saldo de sesiones, anti-rebote condicional por estrategia `LIMITED_ONLY`\|`ALL_PLANS`\|`DISABLED`) + **Strategy** parametrizable para multi-plan (`PRESERVE_LIMITED_FIRST` vs `CONSUME_LIMITED_FIRST`), más emisión de `AccessCheckInRecordedEvent` hacia un **broadcaster SSE (`fetch` streaming + `Authorization`)**.
@@ -413,7 +413,7 @@ status: "active"
 ### PB-096 [GYM/ONBOARDING/NAV] [ERP/BO]: Activación de Plantilla `GYM`, Navegación Dinámica, Onboarding Fitness y Quick Wins MVP v1
 - **Categoría:** Vertical Gimnasio — Activación E2E y Experiencia Operativa
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-911)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-911)`
 - **Alcance Funcional y Técnico:**
   1. Habilitar `BusinessVertical.GYM` (`enabled = true`, `comingSoon = false`) en `VerticalProfileCatalog`, Backoffice (`TenantsPage`) y Onboarding, extendiendo `VerticalCapabilitiesDto` (`hasCustomers`, `hasSubscriptions`, `hasAccessControl`) y añadiendo presets de Onboarding para Gimnasio (*Gimnasio Musculación*, *Box Funcional / Crossfit*, *Vacío*) con planes y snacks de ejemplo.
   2. Adaptar `NavigationRegistryService` para renderizar el menú específico de `GYM` (Recepción/Asistencia, Socios, Planes y Membresías, POS Mostrador, Caja, Inventario Snacks, Finanzas) ocultando elementos gastronómicos.

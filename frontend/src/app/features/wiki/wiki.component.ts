@@ -28,7 +28,8 @@ export class WikiComponent {
     return WIKI_ARTICLES.filter((article) => {
       const verticalMatch =
         article.verticals.includes('ALL') ||
-        (activeVertical === 'RESTAURANT' && article.verticals.includes('RESTAURANT'));
+        (activeVertical === 'RESTAURANT' && article.verticals.includes('RESTAURANT')) ||
+        (activeVertical === 'GYM' && article.verticals.includes('GYM'));
       if (!verticalMatch) {
         return false;
       }

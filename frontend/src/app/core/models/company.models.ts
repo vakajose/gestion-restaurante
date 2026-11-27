@@ -100,7 +100,7 @@ export interface OnboardingAdminDto {
   password: string;
 }
 
-export type BusinessTemplate = 'FAST_FOOD' | 'TRADITIONAL' | 'CAFE' | 'BAR' | 'EMPTY';
+export type BusinessTemplate = 'FAST_FOOD' | 'TRADITIONAL' | 'CAFE' | 'BAR' | 'GYM_STANDARD' | 'EMPTY';
 
 export interface OnboardingRequest {
   company: OnboardingCompanyDto;

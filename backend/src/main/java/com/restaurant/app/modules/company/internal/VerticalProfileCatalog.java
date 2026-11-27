@@ -18,7 +18,7 @@ class VerticalProfileCatalog {
         BusinessVertical.RESTAURANT.getDescription(),
         true,
         false,
-        new VerticalCapabilitiesDto(true, true, true, true, true, true),
+        new VerticalCapabilitiesDto(true, true, true, true, true, true, true, false, false),
         Map.of(
             "sellableSingular", "Plato",
             "sellablePlural", "Platos",
@@ -68,7 +68,7 @@ class VerticalProfileCatalog {
         BusinessVertical.RETAIL.getDescription(),
         false,
         true,
-        new VerticalCapabilitiesDto(false, false, false, false, false, true),
+        new VerticalCapabilitiesDto(false, false, false, false, false, true, true, false, false),
         Map.of(
             "sellableSingular", "Producto",
             "sellablePlural", "Productos",
@@ -87,9 +87,9 @@ class VerticalProfileCatalog {
         BusinessVertical.GYM.name(),
         BusinessVertical.GYM.getDisplayName(),
         BusinessVertical.GYM.getDescription(),
-        false,
         true,
-        new VerticalCapabilitiesDto(false, false, false, false, false, true),
+        false,
+        new VerticalCapabilitiesDto(false, false, false, false, false, true, true, true, true),
         Map.of(
             "sellableSingular", "Plan / Producto",
             "sellablePlural", "Planes y Productos",
@@ -101,7 +101,22 @@ class VerticalProfileCatalog {
             "branchManagementSection", "Gestión del Gimnasio"
         ),
         "NO_PHYSICAL_IMPACT",
-        List.of()
+        List.of(
+            new VerticalTemplateOptionDto(
+                "GYM_STANDARD",
+                "Gimnasio / Club Fitness",
+                "Planes de membresía (mensual/sesiones), directorio de socios QR/CI, recepción y barra de suplementos.",
+                List.of("Mensualidad Full (Servicio)", "Pase Diario (Servicio)", "Agua Mineral 500ml", "Plan Mensual Full"),
+                false
+            ),
+            new VerticalTemplateOptionDto(
+                "EMPTY",
+                "Empezar en Blanco (Vacía)",
+                "Sin planes ni catálogo inicial: construye tu estructura de socios y membresías desde cero.",
+                List.of(),
+                true
+            )
+        )
     );
 
     List<VerticalProfileDto> listAll() {

@@ -193,7 +193,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             ? request.businessTemplate().trim().toUpperCase()
             : "EMPTY";
 
-        applyOperationalPresets(tenant.getId(), adminUser.id(), template, currency, timezone);
+        applyOperationalPresets(tenant.getId(), adminUser.id(), vertical, template, currency, timezone);
 
         // 6. Semillar Catálogo Demo si fue solicitado y no es plantilla vacía (siempre garantiza categoría General)
         String effectiveCatalogTemplate = (request.shouldIncludeDemoCatalog() && !"EMPTY".equals(template))
@@ -258,6 +258,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
     private void applyOperationalPresets(
         UUID tenantId,
         UUID adminUserId,
+        BusinessVertical vertical,
         String template,
         String currency,
         String timezone
@@ -281,7 +282,57 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             ONBOARDING_AUDIT_REASON
         );
 
+        if (vertical == BusinessVertical.GYM) {
+            configurationPublicApi.setOverride(
+                SystemParameter.POS_ORDER_MODE_VISIBILITY,
+                ParameterScope.TENANT,
+                tenantId,
+                null,
+                "HIDDEN",
+                adminUserId,
+                ONBOARDING_AUDIT_REASON
+            );
+            configurationPublicApi.setOverride(
+                SystemParameter.POS_DEFAULT_ORDER_MODE,
+                ParameterScope.TENANT,
+                tenantId,
+                null,
+                "TAKEOUT",
+                adminUserId,
+                ONBOARDING_AUDIT_REASON
+            );
+        }
+
         switch (template) {
+            case "GYM_STANDARD" -> {
+                configurationPublicApi.setOverride(
+                    SystemParameter.INVENTORY_DEDUCTION_MODE,
+                    ParameterScope.TENANT,
+                    tenantId,
+                    null,
+                    "AUTOMATIC_PERMISSIVE",
+                    adminUserId,
+                    ONBOARDING_AUDIT_REASON
+                );
+                configurationPublicApi.setOverride(
+                    SystemParameter.POS_DISPLAY_DISH_IMAGES,
+                    ParameterScope.TENANT,
+                    tenantId,
+                    null,
+                    "true",
+                    adminUserId,
+                    ONBOARDING_AUDIT_REASON
+                );
+                configurationPublicApi.setOverride(
+                    SystemParameter.SECURITY_SESSION_INACTIVITY_TIMEOUT_MINUTES,
+                    ParameterScope.TENANT,
+                    tenantId,
+                    null,
+                    "120",
+                    adminUserId,
+                    ONBOARDING_AUDIT_REASON
+                );
+            }
             case "FAST_FOOD" -> {
                 configurationPublicApi.setOverride(
                     SystemParameter.INVENTORY_DEDUCTION_MODE,

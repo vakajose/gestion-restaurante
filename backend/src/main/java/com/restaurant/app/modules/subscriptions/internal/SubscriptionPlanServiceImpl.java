@@ -144,6 +144,36 @@ class SubscriptionPlanServiceImpl {
     }
 
     @Transactional
+    public void seedStarterPlansForGymOnboarding(UUID tenantId, UUID branchId) {
+        if (tenantId == null || !planRepository.findByTenantIdOrderBySelectionPriorityAscNameAsc(tenantId).isEmpty()) {
+            return;
+        }
+        SubscriptionPlan monthly = new SubscriptionPlan(tenantId, "Plan Mensual Full", PlanMode.DURATION);
+        monthly.setDescription("Acceso mensual ilimitado con congelamiento permitido.");
+        monthly.setDurationDays(30);
+        monthly.setBranchScope(BranchScope.ALL_BRANCHES);
+        monthly.setDefaultBranchId(branchId);
+        monthly.setAllowFreeze(true);
+        monthly.setMaxFreezeDays(15);
+        monthly.setSelectionPriority(100);
+        planRepository.save(monthly);
+
+        SubscriptionPlan tenPack = new SubscriptionPlan(tenantId, "Paquete 10 Sesiones", PlanMode.SESSION_PACK);
+        tenPack.setDescription("Tiquetera flexible válida por 60 días.");
+        tenPack.setDurationDays(60);
+        tenPack.setTotalSessions(10);
+        tenPack.setBranchScope(BranchScope.SINGLE_BRANCH);
+        tenPack.setDefaultBranchId(branchId);
+        tenPack.setAllowFreeze(false);
+        tenPack.setMaxFreezeDays(0);
+        tenPack.setSelectionPriority(50);
+        SubscriptionPlan savedPack = planRepository.save(tenPack);
+        if (branchId != null) {
+            planBranchRepository.save(new SubscriptionPlanBranch(tenantId, savedPack.getId(), branchId));
+        }
+    }
+
+    @Transactional
     public SubscriptionPlanDto replaceTriggers(UUID planId, ReplacePlanTriggersRequest req) {
         UUID tenantId = TenantContextHolder.getTenantId();
         SubscriptionPlan plan = planRepository.findByIdAndTenantId(planId, tenantId)

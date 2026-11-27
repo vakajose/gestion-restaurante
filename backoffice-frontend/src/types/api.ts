@@ -271,7 +271,7 @@ export interface OnboardingRequest {
     currency?: string;
   };
   businessVertical?: string;
-  businessTemplate: 'TRADITIONAL' | 'FAST_FOOD' | 'CAFE' | 'BAR' | 'EMPTY';
+  businessTemplate: 'TRADITIONAL' | 'FAST_FOOD' | 'CAFE' | 'BAR' | 'GYM_STANDARD' | 'EMPTY';
   includeDemoCatalog: boolean;
   adminUser: {
     fullName: string;

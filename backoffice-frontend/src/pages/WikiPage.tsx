@@ -16,11 +16,12 @@ const PLATFORM_WIKI_ARTICLES: PlatformWikiArticle[] = [
     id: 'tenant-verticals',
     category: 'Verticales & Onboarding',
     title: 'Aprovisionamiento de Empresas y Perfiles Verticales',
-    summary: 'Reglas para habilitar inquilinos según su rubro (RESTAURANT activo; RETAIL/GYM próximamente).',
+    summary: 'Reglas para habilitar inquilinos según su rubro (RESTAURANT y GYM activos; RETAIL próximamente).',
     highlights: [
       'RESTAURANT habilita automáticamente Menús del Día, Modificadores/Combos, Recetas BOM y Comandas.',
-      'RETAIL y GYM permanecen bloqueados con badge Próximamente (status HTTP 400 si se intentan registrar por API).',
-      'Desde Inquilinos → Crear Inquilino puedes seleccionar la plantilla de negocio inicial (Fast Food, Tradicional, Café/Bar o Vacío).',
+      'GYM habilita módulos de Socios QR/CI, Planes con Triggers N:M, Recepción en vivo y Kiosco autónomo.',
+      'RETAIL permanece bloqueado con badge Próximamente (status HTTP 400 si se intenta registrar por API).',
+      'Desde Inquilinos → Crear Inquilino puedes seleccionar plantilla inicial (Fast Food, Tradicional, Café/Bar, Gym Estándar o Vacío).',
     ],
     details: [
       'El perfil vertical se expone al ERP mediante GET /api/v1/company/vertical-profile y adapta el sidebar declarativo sin alterar el núcleo de inventario.',

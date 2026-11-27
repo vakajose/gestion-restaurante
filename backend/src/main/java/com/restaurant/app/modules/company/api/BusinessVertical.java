@@ -23,9 +23,9 @@ public enum BusinessVertical {
     ),
     GYM(
         "Gimnasio / Fitness",
-        "Planes, membresías, clases, control de vigencia y barra de suplementos.",
-        false,
-        true
+        "Planes, membresías, control de acceso QR/CI, recepción en vivo y barra de suplementos.",
+        true,
+        false
     );
 
     private final String displayName;

@@ -19,6 +19,9 @@ export const DEFAULT_RESTAURANT_VERTICAL_PROFILE: VerticalProfileDto = {
     hasServiceModalities: true,
     hasKitchenComanda: true,
     hasDirectInventory: true,
+    hasCustomers: true,
+    hasSubscriptions: false,
+    hasAccessControl: false,
   },
   labels: {
     sellableSingular: 'Plato',

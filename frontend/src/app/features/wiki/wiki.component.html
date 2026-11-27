@@ -203,6 +203,23 @@
               @case ('code') {
                 <pre class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto"><code>{{ block.code }}</code></pre>
               }
+
+              @case ('figure') {
+                <figure
+                  data-testid="wiki-diagram-figure"
+                  class="my-4 rounded-xl border border-border dark:border-darkborder bg-canvas/70 dark:bg-dark p-3 space-y-2 overflow-hidden"
+                >
+                  <img
+                    [src]="block.src"
+                    [alt]="block.alt"
+                    loading="lazy"
+                    class="w-full h-auto rounded-lg border border-border/60 bg-[#f6f7f9]"
+                  />
+                  <figcaption class="text-xs text-bodytext dark:text-darklink text-center font-medium">
+                    {{ block.alt }}
+                  </figcaption>
+                </figure>
+              }
             }
           }
         </div>

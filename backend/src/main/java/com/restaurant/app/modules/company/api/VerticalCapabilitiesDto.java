@@ -6,6 +6,9 @@ public record VerticalCapabilitiesDto(
     boolean hasModifiers,
     boolean hasServiceModalities,
     boolean hasKitchenComanda,
-    boolean hasDirectInventory
+    boolean hasDirectInventory,
+    boolean hasCustomers,
+    boolean hasSubscriptions,
+    boolean hasAccessControl
 ) {
 }

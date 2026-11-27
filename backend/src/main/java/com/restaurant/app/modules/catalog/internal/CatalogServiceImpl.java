@@ -1533,6 +1533,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
             case "FAST_FOOD" -> seedFastFoodDemo(tenantId, branchId);
             case "TRADITIONAL" -> seedTraditionalDemo(tenantId, branchId);
             case "CAFE", "BAR", "CAFE_BAR" -> seedCafeBarDemo(tenantId, branchId);
+            case "GYM_STANDARD" -> seedGymStandardDemo(tenantId);
             default -> {
                 // Unknown template or custom -> no demo dishes
             }
@@ -1737,6 +1738,56 @@ class CatalogServiceImpl implements CatalogPublicApi {
             "Selección sugerida de cafés, sándwiches y bebidas artesanales.",
             List.of(espresso, sandwich, drink)
         );
+    }
+
+    private void seedGymStandardDemo(UUID tenantId) {
+        Category catMemberships = categoryRepository.save(new Category(tenantId, "Membresías", "fitness", 1, "MEM"));
+        Category catBar = categoryRepository.save(new Category(tenantId, "Barra y Suplementos", "store", 2, "SUP"));
+
+        Dish monthly = new Dish(
+            tenantId,
+            null,
+            null,
+            catMemberships.getId(),
+            "MEM-001",
+            "Mensualidad Full",
+            "Acceso ilimitado por 30 días en todas las áreas",
+            new BigDecimal("250.00"),
+            true
+        );
+        monthly.setItemType(com.restaurant.app.modules.catalog.api.CatalogItemType.SERVICE);
+        monthly.setInventoryStrategy(com.restaurant.app.modules.catalog.api.InventoryStrategy.COMMERCIAL_NO_INVENTORY);
+        dishRepository.save(monthly);
+
+        Dish dayPass = new Dish(
+            tenantId,
+            null,
+            null,
+            catMemberships.getId(),
+            "MEM-002",
+            "Pase Diario / Clase Suelta",
+            "Ingreso válido por 1 sesión",
+            new BigDecimal("35.00"),
+            true
+        );
+        dayPass.setItemType(com.restaurant.app.modules.catalog.api.CatalogItemType.SERVICE);
+        dayPass.setInventoryStrategy(com.restaurant.app.modules.catalog.api.InventoryStrategy.COMMERCIAL_NO_INVENTORY);
+        dishRepository.save(dayPass);
+
+        Dish water = new Dish(
+            tenantId,
+            null,
+            null,
+            catBar.getId(),
+            "SUP-001",
+            "Agua Mineral 500ml",
+            "Hidratación fría en recepción",
+            new BigDecimal("6.00"),
+            true
+        );
+        water.setItemType(com.restaurant.app.modules.catalog.api.CatalogItemType.PHYSICAL_PRODUCT);
+        water.setInventoryStrategy(com.restaurant.app.modules.catalog.api.InventoryStrategy.COMMERCIAL_NO_INVENTORY);
+        dishRepository.save(water);
     }
 
     private void seedSampleDailyMenu(

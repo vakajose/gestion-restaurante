@@ -332,14 +332,20 @@ export function TenantsPage() {
                     id="onb-vertical"
                     className="input-field"
                     value={businessVertical}
-                    onChange={(e) => setBusinessVertical(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setBusinessVertical(next);
+                      if (next === 'GYM') {
+                        setBusinessTemplate('GYM_STANDARD');
+                      } else if (businessTemplate === 'GYM_STANDARD') {
+                        setBusinessTemplate('TRADITIONAL');
+                      }
+                    }}
                   >
                     <option value="RESTAURANT">Restaurante (Activo)</option>
+                    <option value="GYM">Gimnasio / Fitness (Activo)</option>
                     <option value="RETAIL" disabled>
                       Tienda / Retail (Próximamente)
-                    </option>
-                    <option value="GYM" disabled>
-                      Gimnasio / Fitness (Próximamente)
                     </option>
                   </select>
                 </div>
@@ -359,6 +365,7 @@ export function TenantsPage() {
                     <option value="FAST_FOOD">FAST_FOOD</option>
                     <option value="CAFE">CAFE</option>
                     <option value="BAR">BAR</option>
+                    <option value="GYM_STANDARD">GYM_STANDARD</option>
                     <option value="EMPTY">EMPTY</option>
                   </select>
                 </div>
