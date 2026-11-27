@@ -164,3 +164,19 @@ status: "active"
 ### PB-090 [CORE/FINANCE/INV] [RESILIENCIA]: Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Pagos de Suscripción
 - **Categoría:** Core, Finanzas, Inventario & Backoffice | **Prioridad:** `P2 - Media` | **Estado:** `En Backlog (Candidato Sprint 10)`
 - **Alcance:** Extender el principio de idempotencia ya aplicado en `OrderServiceImpl` (`clientTransactionId`) hacia endpoints mutantes de alto impacto financiero o de inventario (apertura/cierre de caja, ajustes de stock/lotes y registro de pagos de suscripción), evaluando adopción puntual vs mecanismo `Idempotency-Key` reutilizable sin añadir fricción innecesaria.
+
+---
+
+<a id="pb-097"></a>
+### PB-097 [GYM/CRM] [NEGOCIO]: Módulo de Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas)
+- **Prioridad:** `P2 - Media`
+- **Estado:** `En Backlog (Candidato Sprint 10+)`
+- **Alcance:** Evolucionar la especialización `customer_fitness_profiles` del vertical Gimnasio hacia un módulo dedicado de seguimiento físico y de salud del socio: historial cronológico de peso, medidas corporales, IMC/porcentaje graso, metas, seguimiento de avances y notas de entrenadores, sin ensuciar la tabla transversal `customers`.
+
+---
+
+<a id="pb-098"></a>
+### PB-098 [FRONTEND/OFFLINE] [ARQ]: Evolución a PWA Completa (Service Worker, App-Shell y Sincronización Offline de Alto Volumen)
+- **Prioridad:** `P2 - Media`
+- **Estado:** `En Backlog (Candidato Sprint 10+)`
+- **Alcance:** Incorporar el stack completo de **Progressive Web App (PWA)** (Angular Service Worker, `manifest.webmanifest`, instalabilidad en escritorio/tablet/móvil, caché de App-Shell y estrategia estructurada de sincronización bidireccional/resolución de conflictos sobre Dexie.js para volúmenes mayores de catálogo, clientes y eventos offline de POS/asistencia).

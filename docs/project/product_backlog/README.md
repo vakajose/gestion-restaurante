@@ -17,7 +17,7 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados en los Sprints 1–6 fueron archivados en sus respectivos backlogs históricos dentro de [`docs/project/sprints/README.md`](../sprints/README.md). Aquí se mantienen **exclusivamente los requerimientos pendientes o parciales** para optimizar tokens y enfoque operativo.  
-> **Siguiente ID Libre:** **`PB-097`** (histórico correlativo `PB-001`–`PB-096` sin colisiones).
+> **Siguiente ID Libre:** **`PB-099`** (histórico correlativo `PB-001`–`PB-098` sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -81,6 +81,8 @@ Este documento constituye el **Índice Central del Backlog Pendiente** del Siste
 | **PB-095** | `[ACCESS/GYM]` | Módulo `modules.access_control` (Marcación Nivel 1 CI + QR Cámara, Sidebar Vivo y Kiosko) | **P1** | Sprint 9 (`TASK-910` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-095) |
 | **PB-096** | `[GYM/ONBOARDING]` | Activación de Plantilla `GYM`, Menú Dinámico, Onboarding Fitness y Quick Wins MVP v1 | **P1** | Sprint 9 (`TASK-911` — Co-Diseño) | [Ver en P1](./01_prioridad_p1_alta.md#pb-096) |
 | **PB-090** | `[CORE/FINANCE/INV]` | Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | Backlog / Candidato Sprint 10 | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
+| **PB-097** | `[GYM/CRM] [NEGOCIO]` | Módulo de Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | Backlog / Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
+| **PB-098** | `[FRONTEND/OFFLINE]` | Evolución a PWA Completa (Service Worker, App-Shell y Sync Offline Alto Volumen) | **P2** | Backlog / Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-098) |
 | **PB-009** | `[SALON] [UI/UX]` | Mapa Visual Interactivo de Mesas | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-009) |
 | **PB-010** | `[POS] [UI/UX]` | Panel KDS Táctil con Métricas de Despacho | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-010) |
 | **PB-038** | `[SALON] [NEGOCIO]` | Gestión de Reservas y Capacidad de Salón | **P3** | En Backlog | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-038) |
