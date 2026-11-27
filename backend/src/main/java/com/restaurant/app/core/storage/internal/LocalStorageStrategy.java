@@ -60,20 +60,46 @@ class LocalStorageStrategy implements StorageStrategy {
     }
 
     @Override
+    public String storeCustomerPhoto(UUID tenantId, UUID customerId, byte[] content, String extension, String contentType) {
+        String fileName = "customer_" + customerId + "_" + UUID.randomUUID().toString().substring(0, 8) + extension;
+        try {
+            Path targetDir = resolveCustomersDir();
+            Files.createDirectories(targetDir);
+
+            Path targetFile = targetDir.resolve(fileName).normalize();
+            if (!targetFile.startsWith(targetDir)) {
+                throw new IllegalArgumentException("Ruta de almacenamiento local inválida");
+            }
+            Files.write(targetFile, content);
+
+            return "/uploads/customers/" + fileName;
+        } catch (IOException ex) {
+            throw new IllegalStateException("Error al almacenar la foto del socio en disco: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
     public void delete(String storedUrl) {
         if (storedUrl == null || storedUrl.isBlank() || storedUrl.startsWith("http://") || storedUrl.startsWith("https://")) {
             return;
         }
-        String prefix = resolveLocalPrefix();
-        if (!storedUrl.startsWith(prefix)) {
-            return;
+        Path targetDir;
+        String fileName;
+        if (storedUrl.startsWith("/uploads/customers/")) {
+            targetDir = resolveCustomersDir();
+            fileName = storedUrl.substring("/uploads/customers/".length());
+        } else {
+            String prefix = resolveLocalPrefix();
+            if (!storedUrl.startsWith(prefix)) {
+                return;
+            }
+            targetDir = Paths.get(localPath).toAbsolutePath().normalize();
+            fileName = storedUrl.substring(prefix.length());
         }
-        String fileName = storedUrl.substring(prefix.length());
         if (fileName.isBlank() || fileName.contains("/") || fileName.contains("\\")) {
             return;
         }
         try {
-            Path targetDir = Paths.get(localPath).toAbsolutePath().normalize();
             Path targetFile = targetDir.resolve(fileName).normalize();
             if (targetFile.startsWith(targetDir)) {
                 Files.deleteIfExists(targetFile);
@@ -81,6 +107,12 @@ class LocalStorageStrategy implements StorageStrategy {
         } catch (IOException ex) {
             log.warn("No se pudo eliminar imagen local obsoleta '{}': {}", storedUrl, ex.getMessage());
         }
+    }
+
+    private Path resolveCustomersDir() {
+        Path dishesDir = Paths.get(localPath).toAbsolutePath().normalize();
+        Path parent = dishesDir.getParent();
+        return (parent != null ? parent.resolve("customers") : dishesDir.resolve("customers")).normalize();
     }
 
     @Override

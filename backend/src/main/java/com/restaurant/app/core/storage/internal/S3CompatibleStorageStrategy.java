@@ -107,6 +107,24 @@ class S3CompatibleStorageStrategy implements StorageStrategy {
     }
 
     @Override
+    public String storeCustomerPhoto(UUID tenantId, UUID customerId, byte[] content, String extension, String contentType) {
+        validateS3Configuration();
+        String tenantPrefix = tenantId != null ? "tenants/" + tenantId : "shared";
+        String key = tenantPrefix + "/customers/customer_" + customerId + "_" + UUID.randomUUID().toString().substring(0, 8) + extension;
+
+        PutObjectRequest request = PutObjectRequest.builder()
+            .bucket(bucket)
+            .key(key)
+            .contentType(contentType)
+            .contentLength((long) content.length)
+            .cacheControl("public, max-age=31536000, immutable")
+            .build();
+
+        getOrCreateClient().putObject(request, RequestBody.fromBytes(content));
+        return resolvePublicBaseUrl() + "/" + key;
+    }
+
+    @Override
     public void delete(String storedUrl) {
         if (storedUrl == null || storedUrl.isBlank()) {
             return;

@@ -54,6 +54,20 @@ public final class SystemPermissions {
     public static final String FINANCE_REPORTS = "finance:reports";
     public static final String REPORTS_VIEW = "reports:view";
 
+    // 7. Clientes, Suscripciones y Control de Acceso (Gym / Multi-Vertical)
+    public static final String CUSTOMERS_READ = "customers:read";
+    public static final String CUSTOMERS_WRITE = "customers:write";
+    public static final String SUBSCRIPTION_PLANS_READ = "subscription_plans:read";
+    public static final String SUBSCRIPTION_PLANS_WRITE = "subscription_plans:write";
+    public static final String SUBSCRIPTIONS_READ = "subscriptions:read";
+    public static final String SUBSCRIPTIONS_MANAGE = "subscriptions:manage";
+    public static final String SUBSCRIPTIONS_FREEZE = "subscriptions:freeze";
+    public static final String SUBSCRIPTIONS_CANCEL_USED = "subscriptions:cancel_used";
+    public static final String ACCESS_CHECKIN = "access:checkin";
+    public static final String ACCESS_CHECKIN_KIOSK = "access:checkin_kiosk";
+    public static final String ACCESS_LIVE_FEED = "access:live_feed";
+    public static final String ACCESS_LOGS_READ = "access:logs_read";
+
     public static final Set<String> ALL_PERMISSIONS = Collections.unmodifiableSet(new LinkedHashSet<>(Set.of(
         COMPANY_READ, COMPANY_WRITE,
         BRANCHES_READ, BRANCHES_WRITE,
@@ -62,7 +76,11 @@ public final class SystemPermissions {
         CATALOG_READ, CATALOG_WRITE,
         POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
         INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST,
-        FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, FINANCE_REPORTS, REPORTS_VIEW
+        FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, FINANCE_REPORTS, REPORTS_VIEW,
+        CUSTOMERS_READ, CUSTOMERS_WRITE,
+        SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
+        SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED,
+        ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ
     )));
 
     private static final List<PermissionCatalogItemDto> CATALOG_ITEMS = List.of(
@@ -101,7 +119,21 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(USERS_WRITE, "Administrar Personal y Contraseñas", "Permite crear usuarios, asignar sucursales y resetear claves", "ADMIN"),
         new PermissionCatalogItemDto(ROLES_MANAGE, "Administrar Roles y Permisos", "Permite crear y configurar roles personalizados RBAC", "ADMIN"),
         new PermissionCatalogItemDto(SETTINGS_READ, "Consultar Parámetros Operativos", "Permite ver la configuración de empresa y sucursal", "CONFIG"),
-        new PermissionCatalogItemDto(SETTINGS_WRITE, "Modificar Parámetros Operativos", "Permite cambiar reglas operativas de POS, inventario y seguridad", "CONFIG")
+        new PermissionCatalogItemDto(SETTINGS_WRITE, "Modificar Parámetros Operativos", "Permite cambiar reglas operativas de POS, inventario y seguridad", "CONFIG"),
+
+        // CUSTOMERS / GYM / SUBSCRIPTIONS / ACCESS
+        new PermissionCatalogItemDto(CUSTOMERS_READ, "Ver Socios y Clientes", "Permite consultar el directorio maestro de clientes y socios", "CUSTOMERS"),
+        new PermissionCatalogItemDto(CUSTOMERS_WRITE, "Administrar Socios y Clientes", "Permite registrar, editar, activar/inactivar socios y subir fotografías", "CUSTOMERS"),
+        new PermissionCatalogItemDto(SUBSCRIPTION_PLANS_READ, "Ver Planes de Suscripción", "Permite consultar planes configurados y sus activadores de catálogo", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(SUBSCRIPTION_PLANS_WRITE, "Administrar Planes de Suscripción", "Permite crear o editar planes de membresía, reglas y triggers POS", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(SUBSCRIPTIONS_READ, "Ver Suscripciones de Socios", "Permite consultar vigencias, días y sesiones restantes de socios", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(SUBSCRIPTIONS_MANAGE, "Gestionar Suscripciones", "Permite alta manual, modificación de inicio sin consumo y renovación", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(SUBSCRIPTIONS_FREEZE, "Congelar y Descongelar Planes", "Permite pausar suscripciones activas extendiendo su vigencia", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(SUBSCRIPTIONS_CANCEL_USED, "Anular Suscripciones Consumidas", "Autoriza cancelar suscripciones que ya tienen ingresos registrados", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(ACCESS_CHECKIN, "Registrar Asistencia en Recepción", "Permite validar accesos por QR/CI desde la recepción", "ACCESS"),
+        new PermissionCatalogItemDto(ACCESS_CHECKIN_KIOSK, "Operar Kiosco de Auto-Check-In", "Autoriza el modo pantalla dedicada /gym/kiosk exento de timeout", "ACCESS"),
+        new PermissionCatalogItemDto(ACCESS_LIVE_FEED, "Ver Feed de Ingresos en Vivo", "Permite abrir la barra lateral SSE de ingresos en tiempo real", "ACCESS"),
+        new PermissionCatalogItemDto(ACCESS_LOGS_READ, "Consultar Bitácora de Asistencias", "Permite consultar el historial y motivos de acceso concedido o denegado", "ACCESS")
     );
 
     public static List<PermissionCatalogItemDto> getPermissionsCatalog() {
@@ -121,13 +153,20 @@ public final class SystemPermissions {
                 CATALOG_READ,
                 POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
                 INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST,
-                FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, REPORTS_VIEW
+                FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, REPORTS_VIEW,
+                CUSTOMERS_READ, CUSTOMERS_WRITE,
+                SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
+                SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE,
+                ACCESS_CHECKIN, ACCESS_LIVE_FEED, ACCESS_LOGS_READ
             );
             case "CASHIER" -> Set.of(
                 BRANCHES_READ,
                 CATALOG_READ,
                 POS_ACCESS, POS_ORDER_CREATE,
-                FINANCE_SHIFTS, FINANCE_EXPENSES_CREATE
+                FINANCE_SHIFTS, FINANCE_EXPENSES_CREATE,
+                CUSTOMERS_READ, CUSTOMERS_WRITE,
+                SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE,
+                ACCESS_CHECKIN, ACCESS_LIVE_FEED
             );
             case "KITCHEN" -> Set.of(
                 BRANCHES_READ,

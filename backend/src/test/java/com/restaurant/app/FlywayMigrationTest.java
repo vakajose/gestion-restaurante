@@ -535,4 +535,74 @@ class FlywayMigrationTest {
         assertThat(sql).containsIgnoringCase("ALTER TABLE orders");
         assertThat(sql).containsIgnoringCase("customer_id");
     }
+
+    @Test
+    @DisplayName("V36__customers_and_fitness_profiles.sql should define customers and 1:1 fitness profile without anthropometric columns")
+    void v36ScriptShouldDefineCustomersAndFitnessProfiles() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v36 = Arrays.stream(flyway.info().all())
+                .filter(m -> "36".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v36).isNotNull();
+        assertThat(v36.getScript()).isEqualTo("V36__customers_and_fitness_profiles.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V36__customers_and_fitness_profiles.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS customers");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS customer_fitness_profiles");
+        assertThat(sql).containsIgnoringCase("uq_customers_tenant_document");
+        assertThat(sql).doesNotContainIgnoringCase("weight_kg");
+        assertThat(sql).doesNotContainIgnoringCase("height_cm");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V37__subscriptions_access_credentials_and_attendance.sql should define decoupled subscriptions, triggers, credentials and attendance logs")
+    void v37ScriptShouldDefineSubscriptionsAndAccessTables() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v37 = Arrays.stream(flyway.info().all())
+                .filter(m -> "37".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v37).isNotNull();
+        assertThat(v37.getScript()).isEqualTo("V37__subscriptions_access_credentials_and_attendance.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V37__subscriptions_access_credentials_and_attendance.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS membership_plans");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS membership_plan_triggers");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS customer_subscriptions");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS subscription_freezes");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS access_credentials");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS attendance_logs");
+        assertThat(sql).containsIgnoringCase("client_event_id UUID NULL UNIQUE");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

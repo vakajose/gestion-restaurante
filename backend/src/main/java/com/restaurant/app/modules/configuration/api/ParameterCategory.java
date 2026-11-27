@@ -5,5 +5,6 @@ public enum ParameterCategory {
     INVENTORY,
     FINANCE,
     SECURITY,
-    GENERAL
+    GENERAL,
+    GYM
 }

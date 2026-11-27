@@ -35,6 +35,8 @@ class HttpHardeningIntegrationTest {
     private MockMvc mockMvc;
     private Path envFile;
     private Path validImageFile;
+    private Path validCustomerImageFile;
+    private Path customerEnvFile;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -51,6 +53,13 @@ class HttpHardeningIntegrationTest {
 
         this.validImageFile = dishesDir.resolve("dish_test_12345678.webp");
         Files.write(this.validImageFile, new byte[] { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P' });
+
+        Path customersDir = (dishesDir.getParent() != null ? dishesDir.getParent().resolve("customers") : dishesDir.resolve("customers")).normalize();
+        Files.createDirectories(customersDir);
+        this.customerEnvFile = customersDir.resolve(".env");
+        Files.writeString(this.customerEnvFile, "SECRET=test\n");
+        this.validCustomerImageFile = customersDir.resolve("customer_test_12345678.webp");
+        Files.write(this.validCustomerImageFile, new byte[] { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P' });
     }
 
     @AfterEach
@@ -60,6 +69,12 @@ class HttpHardeningIntegrationTest {
         }
         if (validImageFile != null) {
             Files.deleteIfExists(validImageFile);
+        }
+        if (customerEnvFile != null) {
+            Files.deleteIfExists(customerEnvFile);
+        }
+        if (validCustomerImageFile != null) {
+            Files.deleteIfExists(validCustomerImageFile);
         }
     }
 
@@ -104,5 +119,13 @@ class HttpHardeningIntegrationTest {
     void shouldRejectUnauthenticatedPostToDishImageWith401() throws Exception {
         mockMvc.perform(post("/uploads/dishes/dish_test_12345678.webp"))
             .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldServeValidCustomerPhotoWithoutAuthAndBlockDotEnv() throws Exception {
+        mockMvc.perform(get("/uploads/customers/customer_test_12345678.webp"))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/uploads/customers/.env"))
+            .andExpect(status().isNotFound());
     }
 }

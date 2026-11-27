@@ -1,0 +1,76 @@
+package com.restaurant.app.modules.subscriptions.internal;
+
+import com.restaurant.app.modules.subscriptions.api.CreateSubscriptionPlanRequest;
+import com.restaurant.app.modules.subscriptions.api.ReplacePlanTriggersRequest;
+import com.restaurant.app.modules.subscriptions.api.SubscriptionPlanDto;
+import com.restaurant.app.modules.subscriptions.api.UpdateSubscriptionPlanRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController("memberSubscriptionPlanController")
+@RequestMapping("/api/v1/subscription-plans")
+class SubscriptionPlanController {
+
+    private final SubscriptionPlanServiceImpl planService;
+
+    SubscriptionPlanController(SubscriptionPlanServiceImpl planService) {
+        this.planService = planService;
+    }
+
+    record UpdatePlanStatusRequest(@NotNull Boolean isActive) {
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('subscription_plans:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<List<SubscriptionPlanDto>> listPlans(@RequestParam(required = false) Boolean activeOnly) {
+        return ResponseEntity.ok(planService.listPlans(activeOnly));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAuthority('subscription_plans:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<SubscriptionPlanDto> createPlan(@Valid @RequestBody CreateSubscriptionPlanRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(planService.createPlan(req));
+    }
+
+    @PutMapping("/{planId}")
+    @PreAuthorize("hasAuthority('subscription_plans:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<SubscriptionPlanDto> updatePlan(
+        @PathVariable UUID planId,
+        @Valid @RequestBody UpdateSubscriptionPlanRequest req
+    ) {
+        return ResponseEntity.ok(planService.updatePlan(planId, req));
+    }
+
+    @PatchMapping("/{planId}/status")
+    @PreAuthorize("hasAuthority('subscription_plans:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<SubscriptionPlanDto> updateStatus(
+        @PathVariable UUID planId,
+        @Valid @RequestBody UpdatePlanStatusRequest req
+    ) {
+        return ResponseEntity.ok(planService.updateStatus(planId, Boolean.TRUE.equals(req.isActive())));
+    }
+
+    @PutMapping("/{planId}/triggers")
+    @PreAuthorize("hasAuthority('subscription_plans:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<SubscriptionPlanDto> replaceTriggers(
+        @PathVariable UUID planId,
+        @Valid @RequestBody ReplacePlanTriggersRequest req
+    ) {
+        return ResponseEntity.ok(planService.replaceTriggers(planId, req));
+    }
+}

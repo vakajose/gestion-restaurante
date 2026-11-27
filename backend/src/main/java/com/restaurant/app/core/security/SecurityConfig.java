@@ -82,8 +82,8 @@ public class SecurityConfig {
                     "/api/v1/public/**",
                     "/error"
                 ).permitAll()
-                .requestMatchers(HttpMethod.GET, "/uploads/dishes/**").permitAll()
-                .requestMatchers(HttpMethod.HEAD, "/uploads/dishes/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/uploads/dishes/**", "/uploads/customers/**").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/uploads/dishes/**", "/uploads/customers/**").permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint()))

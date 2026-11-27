@@ -28,7 +28,9 @@ class RestaurantModularityTests {
                 "com.restaurant.app.modules.pos..",
                 "com.restaurant.app.modules.catalog..",
                 "com.restaurant.app.modules.inventory..",
-                "com.restaurant.app.modules.finance.."
+                "com.restaurant.app.modules.finance..",
+                "com.restaurant.app.modules.customers..",
+                "com.restaurant.app.modules.subscriptions.."
             )
             .should().dependOnClassesThat().resideInAnyPackage(
                 "com.restaurant.app.core.common.repository.."

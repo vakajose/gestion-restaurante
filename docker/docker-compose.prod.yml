@@ -44,6 +44,7 @@ services:
     volumes:
       - prod_backend_logs:/app/logs
       - prod_backend_uploads:/app/uploads/dishes
+      - prod_backend_customer_uploads:/app/uploads/customers
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"UP\"'"]
       interval: 20s
@@ -87,6 +88,7 @@ services:
 volumes:
   prod_backend_logs:
   prod_backend_uploads:
+  prod_backend_customer_uploads:
 
 networks:
   restaurant_edge:

@@ -537,5 +537,165 @@
       "example": "Para un retail con retiros y envíos configura: SCHEDULED_PICKUP,DELIVERY"
     },
     "options": []
+  },
+  {
+    "key": "gym.subscription_default_start_strategy",
+    "name": "Estrategia de Inicio de Suscripción",
+    "description": "Define si un plan vendido vía POS inicia inmediatamente o al concluir el plan activo del socio.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "QUEUE_AFTER_CURRENT",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita que el socio pierda días restantes si renueva antes de vencer su suscripción vigente.",
+      "example": "QUEUE_AFTER_CURRENT programa automáticamente la renovación al día siguiente del vencimiento actual."
+    },
+    "options": [
+      { "value": "QUEUE_AFTER_CURRENT", "label": "Encolar tras plan vigente", "description": "Si existe plan activo, programa el inicio al finalizar el actual." },
+      { "value": "IMMEDIATE", "label": "Activación inmediata", "description": "Inicia hoy mismo sin esperar vencimientos previos." }
+    ]
+  },
+  {
+    "key": "gym.subscription_cancel_used_policy",
+    "name": "Política de Anulación de Planes Consumidos",
+    "description": "Controla si una suscripción con asistencias registradas puede ser anulada.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "REQUIRE_ADMIN_AUTH",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Protege la integridad operativa y auditoría cuando un cliente ya utilizó sesiones del plan.",
+      "example": "REQUIRE_ADMIN_AUTH exige permiso subscriptions:cancel_used y motivo auditado."
+    },
+    "options": [
+      { "value": "REQUIRE_ADMIN_AUTH", "label": "Requiere permiso/autorización", "description": "Permite anular si el usuario tiene subscriptions:cancel_used." },
+      { "value": "BLOCK_USED_CANCELLATION", "label": "Bloquear si tiene consumo", "description": "Impide anular cualquier plan con used_count > 0." }
+    ]
+  },
+  {
+    "key": "gym.access_grace_days",
+    "name": "Días de Gracia en Control de Acceso",
+    "description": "Cantidad de días posteriores a la fecha de vencimiento durante los cuales se concede acceso con alerta ámbar (GRANTED_GRACE).",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "0",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Facilita la cobranza amigable en recepción sin bloquear inmediatamente al socio.",
+      "example": "Configura 3 para conceder hasta 3 días de tolerancia tras el vencimiento."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.subscription_expiring_warning_days",
+    "name": "Días de Aviso de Vencimiento Próximo",
+    "description": "Umbral de días restantes para resaltar la suscripción en estado ámbar 'Por vencer'.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "5",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Activa alertas visuales tempranas para fomentar renovaciones en mostrador y kiosco.",
+      "example": "Con 5 días, la tarjeta de check-in muestra advertencia ámbar desde 5 días antes de expirar."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_antipassback_minutes",
+    "name": "Ventana Anti-Rebote (Minutos)",
+    "description": "Tiempo mínimo entre dos ingresos válidos consecutivos cuando el anti-rebote aplica al plan.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "5",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita doble consumo accidental de sesiones por doble escaneo de QR o reingreso inmediato.",
+      "example": "5 minutos impide descontar 2 tiquetes si el socio escanea su QR dos veces seguidas."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_antipassback_mode",
+    "name": "Modo de Anti-Rebote en Asistencia",
+    "description": "Determina a qué tipos de planes se aplica la restricción anti-rebote.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "LIMITED_ONLY",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita descontar sesiones extra en packs limitados sin incomodar necesariamente en planes ilimitados.",
+      "example": "LIMITED_ONLY protege packs de sesiones o cupos diarios; ALL_PLANS aplica a toda membresía."
+    },
+    "options": [
+      { "value": "LIMITED_ONLY", "label": "Solo planes limitados", "description": "Aplica anti-rebote a packs de sesiones o límite diario." },
+      { "value": "ALL_PLANS", "label": "Todos los planes", "description": "Bloquea reingresos dentro de la ventana para cualquier plan." },
+      { "value": "DISABLED", "label": "Desactivado", "description": "No restringe reingresos consecutivos." }
+    ]
+  },
+  {
+    "key": "gym.access_multiplan_selection_strategy",
+    "name": "Prioridad de Consumo Multi-Plan",
+    "description": "Orden en que el motor elige entre múltiples suscripciones activas simultáneas de un socio.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "PRESERVE_LIMITED_FIRST",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define si se priorizan planes ilimitados para conservar packs pagados por sesión o viceversa.",
+      "example": "PRESERVE_LIMITED_FIRST usa primero ilimitados vigentes y luego el pack más próximo a vencer (FEFO)."
+    },
+    "options": [
+      { "value": "PRESERVE_LIMITED_FIRST", "label": "Preservar limitados primero", "description": "Prioriza duración libre antes de consumir sesiones de packs (FEFO en packs)." },
+      { "value": "CONSUME_LIMITED_FIRST", "label": "Consumir limitados primero", "description": "Prioriza consumir sesiones limitadas próximas a vencer." }
+    ]
+  },
+  {
+    "key": "gym.access_offline_mode",
+    "name": "Modo Offline de Control de Acceso",
+    "description": "Comportamiento del Kiosco cuando la terminal pierde conectividad con el servidor.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "READ_ONLY_CACHE",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Equilibra continuidad operativa sin internet frente al riesgo de accesos no validados online.",
+      "example": "OPTIMISTIC_ALLOW valida contra caché IndexedDB y encola el ingreso offline para sincronización posterior."
+    },
+    "options": [
+      { "value": "READ_ONLY_CACHE", "label": "Solo lectura caché", "description": "Consulta caché local pero advierte si no puede validar en servidor." },
+      { "value": "OPTIMISTIC_ALLOW", "label": "Permitir y encolar offline", "description": "Registra asistencia optimista OFFLINE_OPTIMISTIC en IndexedDB." }
+    ]
+  },
+  {
+    "key": "gym.kiosk_auto_reset_seconds",
+    "name": "Segundos de Auto-Reinicio en Kiosco",
+    "description": "Duración en segundos durante la cual /gym/kiosk muestra la tarjeta de acceso antes de volver al lector.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "5",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Ajusta la fluidez de la fila de entrada en torniquetes o tablets de recepción.",
+      "example": "5 segundos permite leer días/sesiones restantes antes de quedar listo para el siguiente socio."
+    },
+    "options": []
   }
 ]

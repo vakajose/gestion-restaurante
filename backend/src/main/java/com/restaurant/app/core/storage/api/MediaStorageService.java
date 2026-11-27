@@ -13,6 +13,8 @@ public interface MediaStorageService {
 
     String storeDishImage(UUID tenantId, UUID dishId, MultipartFile file);
 
+    String storeCustomerPhoto(UUID tenantId, UUID customerId, MultipartFile file);
+
     void deleteByUrl(String imageUrl);
 
     StorageProviderType getActiveProvider();

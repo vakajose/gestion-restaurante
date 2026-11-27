@@ -39,14 +39,30 @@ public class WebConfig implements WebMvcConfigurer {
                 .addResourceLocations(location)
                 .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
                 .resourceChain(true)
-                .addResolver(new PathResourceResolver() {
-                    @Override
-                    protected Resource getResource(String resourcePath, Resource location) throws IOException {
-                        if (resourcePath == null || !SAFE_IMAGE_FILENAME.matcher(resourcePath).matches()) {
-                            return null;
-                        }
-                        return super.getResource(resourcePath, location);
-                    }
-                });
+                .addResolver(safeImageResolver());
+
+        Path parentDir = dishesDir.getParent();
+        Path customersDir = (parentDir != null ? parentDir.resolve("customers") : dishesDir.resolve("customers")).normalize();
+        String customersLocation = customersDir.toUri().toString();
+        if (!customersLocation.endsWith("/")) {
+            customersLocation += "/";
+        }
+        registry.addResourceHandler("/uploads/customers/**")
+                .addResourceLocations(customersLocation)
+                .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
+                .resourceChain(true)
+                .addResolver(safeImageResolver());
+    }
+
+    private PathResourceResolver safeImageResolver() {
+        return new PathResourceResolver() {
+            @Override
+            protected Resource getResource(String resourcePath, Resource location) throws IOException {
+                if (resourcePath == null || !SAFE_IMAGE_FILENAME.matcher(resourcePath).matches()) {
+                    return null;
+                }
+                return super.getResource(resourcePath, location);
+            }
+        };
     }
 }
