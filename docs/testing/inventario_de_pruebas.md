@@ -8,7 +8,7 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-11-24"
+last_updated: "2026-11-27"
 status: "active"
 ---
 
@@ -16,17 +16,17 @@ status: "active"
 
 > ⬅️ **Navegación:** [Bóveda de Pruebas](./README.md) | [Detalle de Flujos y UAT](./casos_uat_y_regresion.md) | [Guía E2E Playwright](./e2e-testing-guide.md) | [Auditoría OWASP Sprint 8](../security/owasp_sprint8_audit.md) | [Observaciones y Hallazgos](../observaciones_y_hallazgos.md)
 
-Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`feat/sprint-8`, migraciones **`V1`–`V31`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
+Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`feat/sprint-9a-hardening`, migraciones **`V1`–`V34`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
 
 ---
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
-1. **Backend 100% Verde:** `cd backend && ./mvnw test` (**`276` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` con `8` pruebas `V1`–`V32`, `GlobalExceptionHandlerTest` con `11` y `HttpHardeningIntegrationTest` con `6`).
-2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`53` archivos `.spec.ts` / `492` casos de prueba**).
-3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`13` archivos `.test.*` / `28` tests**).
-4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`9` archivos `.spec.ts` / `41` tests + `5` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)). Suite Sprint 7 & 8 (`sprint8-multivertical.spec.ts` + `sprint7-8-operations.spec.ts`) certificada en vivo contra PostgreSQL 16 (`V1`–`V31`) + Chromium (`7/7` PASS).
-5. **DevSecOps & SCA:** `./scripts/security/run-security-scan.sh --quick` + `npm audit --omit=dev --audit-level=high` (`0` secretos, non-root Dockerfiles, `0` vulnerabilidades altas/críticas).
+1. **Backend 100% Verde:** `cd backend && ./mvnw -B clean test spotbugs:check -Psecurity` (**`292` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` con `10` pruebas `V1`–`V34`, `GlobalExceptionHandlerTest` con `13`, `HttpHardeningIntegrationTest` con `6` y SpotBugs/FindSecBugs con `0` bugs y `0` errores).
+2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`56` archivos `.spec.ts` / `505` casos de prueba**).
+3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`14` archivos `.test.*` / `31` tests**).
+4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`9` archivos `.spec.ts` / `41` tests + `5` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)). Suite Sprint 7 & 8 (`sprint8-multivertical.spec.ts` + `sprint7-8-operations.spec.ts`) certificada en vivo contra PostgreSQL 16 (`V1`–`V32`) + Chromium (`8/8` PASS).
+5. **DevSecOps & SCA:** `./scripts/security/run-security-scan.sh --quick` (`failures=0`, `0` secretos, non-root Dockerfiles).
 6. **Sincronización:** Toda prueba nueva o UAT validada queda catalogada en la matriz inferior.
 
 ---
@@ -341,3 +341,16 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-S8-013** | N3 (Integr) | Migración `V32` (categoría `General` garantizada incluso en `EMPTY`, bloqueo de última categoría), días predeterminados multi-día con `replaceDefaultDayConflicts`, N-menús compatibles (`"Menú incompatible"`), `overridePrice` en `OrderServiceImpl` y ciclo Jornadas (`/api/v1/finance/service-sessions/open` & `/close`) (`TASK-811`, `TASK-812`) | `FlywayMigrationTest.java`, `DailyMenuAndServiceSessionIntegrationTests.java` (`6` `@Test`), `finance.component.spec.ts` (`19` tests) |
 | **TC-S8-014** | N4 (E2E) | Test 6 live (`S8-TASK808..813`): Header empresa + `Gestión del Restaurante` + Footer global + ausencia `[•••]` en POS, Tour `100vh` flex-push sin solapar `<main>`, Catálogo (`?tab=rules`, Combos 2-col, Menús con 7 chips + buscador) y Finanzas `?tab=sessions` Modal Abrir Jornada — **certificado live PostgreSQL 16 (`V1`–`V32`) + Chromium (`8/8` PASS)** | `frontend/e2e/sprint7-8-operations.spec.ts` (Test `6`) |
 | **TC-S8-015** | N1 / N3 / Sec | Hardening HTTP 3 capas (`TASK-814`): manejo RFC 7807 `404` (`NoResourceFoundException`) y `405` (`HttpRequestMethodNotSupportedException`) sin stacktraces ni fuga de rutas internas, bloqueo anti-`.env` / path traversal, whitelist estricta en `/uploads/dishes/**` y restricción `GET`/`HEAD` únicamente — **certificado en verde (`276` backend tests, `0` bugs SpotBugs, `failures=0` DevSecOps)** | `GlobalExceptionHandlerTest.java` (`11` `@Test`), `HttpHardeningIntegrationTest.java` (`6` `@Test`) |
+
+---
+
+## 6. Pruebas Agregadas y Certificadas en Sprint 9 — Track 9A (`TASK-901`–`TASK-905`)
+
+| ID Caso | Nivel | Descripción / Cobertura Verificada | Casos / Archivo Ejecutable |
+| :--- | :---: | :--- | :--- |
+| **TC-S9A-001** | N1 / Sec | Hardening `@Version` (`OptimisticLockingFailureException` / `ObjectOptimisticLockingFailureException` / `OptimisticLockException` -> HTTP `409 Conflict` / `CONCURRENT_MODIFICATION`), resolución de IP confiable `ClientIpResolver` (`server.forward-headers-strategy: framework`) y headers Nginx/Caddy preservando cámara/USB (`TASK-901`) | `GlobalExceptionHandlerTest.java` (`13` `@Test`), `ClientIpResolverTest.java` (`2` `@Test`) |
+| **TC-S9A-002** | N1 / N3 | Caché selectivo **Caffeine** (`CacheConfig` / `CacheEvictionSupport`), hit/evict `AFTER_COMMIT` con aislamiento multi-tenant estricto sin `allEntries = true`, `BranchOwnershipCacheService`, `RolePermissionService`, catálogo base e inmutabilidad de stock/cupos/caja (`TASK-902`, [ADR-0034](../adr/0034_selective_caffeine_cache_and_invalidation.md)) | `SelectiveCaffeineCacheIntegrationTest.java` (`3` `@Test`), `ParameterCacheServiceTest.java`, `TenantConfigServiceTest.java`, `PlatformSettingsServiceImplTest.java`, `CatalogIntegrationTest.java` |
+| **TC-S9A-003** | N2 / N3 / Sec | Sesión híbrida `HttpOnly` cookie + Access Token en RAM (`RefreshTokenCookieHelper`), rotación en cookies y header `X-Requested-With`; Backoffice RAM puro + bootstrap silent refresh (`tokenStorage.ts`, `httpClient.ts`); ERP Angular con `0` JWT en `localStorage`, recarga `F5` POS offline (`status === 0`, Dexie) y exención Kiosko `GYM` (`KIOSK_EXEMPT_PERMISSION = 'access:checkin_kiosk'`, `setKioskExemption`, keep-alive) (`TASK-903`, [ADR-0035](../adr/0035_httponly_cookie_ram_session_offline_kiosk_safeguards.md)) | `HttpOnlyCookieSessionIntegrationTests.java` (`1` `@Test`), `SessionLifecycleIntegrationTests.java`, `backoffice-frontend/src/services/httpClient.test.ts` (`4` tests), `AppRoutes.test.tsx` (`3` tests), `frontend/src/app/core/services/auth.service.spec.ts` (`8` tests), `auth.interceptor.spec.ts` (`5` tests), `idle-timer.service.spec.ts` (`8` tests) |
+| **TC-S9A-004** | N1 / N2 / N3 / Sec | Rate limiting adaptativo nativo Caffeine (`RateLimiterPort`, `CaffeineRateLimiterAdapter`, `AuthRateLimitFilter`), clave compuesta `(IP + login/tenant)` + umbral por IP, HTTP `429` + `Retry-After`, semilla `V33` (`6` claves `security.rate_limit.*` en `platform_settings`) y consola Backoffice en caliente (`TASK-904`, [ADR-0036](../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md)) | `CaffeineRateLimiterAdapterTest.java` (`2` `@Test`), `AuthRateLimitFilterIntegrationTest.java` (`2` `@Test`), `FlywayMigrationTest.java` (`10` `@Test`), `backoffice-frontend/src/pages/PlatformSettingsPage.test.tsx` (`1` test) |
+| **TC-S9A-005** | N3 (Arq / Integr) | Módulo `core.audit` asíncrono (`TenantAuditEvent` `@ApplicationModuleListener` + `ImmediateSecurityAuditEvent` `@EventListener @Async` en `REQUIRES_NEW` vía `TenantAuditWriter`), migración `V34` (`tenant_audit_logs` `PARTITION BY RANGE (created_at)` + `ensure_tenant_audit_log_partition`), verificación ArchUnit (`ApplicationModules.verify()`) y análisis estático SpotBugs/FindSecBugs `0` bugs (`TASK-905`, [ADR-0036](../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md)) | `TenantAuditIntegrationTest.java` (`2` `@Test`), `FlywayMigrationTest.java` (`10` `@Test`), `RestaurantModularityTests.java` (`4` `@Test`) |
+| **TC-S9A-006** | N1 / N2 | Bugfix Modal Comprobante POS (`BUG-901`): helpers puros `formatPaperFormatShortLabel` y `formatCompactReceiptTemplateLabel` (`58mm` / `80mm` / `Carta` con desambiguación corta), prevención de desborde horizontal en `<select data-testid="pos-select-receipt-template">`, visibilidad garantizada de `Nueva Venta` (`close-ticket-btn`) y cierre explícito por `close-ticket-x-btn` (`×`), backdrop `aria-hidden` y tecla `Escape` | `frontend/src/app/core/reporting/reporting.models.spec.ts` (`3` tests), `frontend/src/app/features/pos/pos.component.spec.ts` (`73` tests) |

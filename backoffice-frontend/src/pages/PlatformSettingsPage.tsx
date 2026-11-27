@@ -151,6 +151,8 @@ export function PlatformSettingsPage() {
             const isMaxSize = setting.key === 'storage.max_file_size_bytes';
             const isMinPass = setting.key === 'security.platform_password_min_length';
             const isBrandName = setting.key === 'platform.brand_name';
+            const isRateLimitKey = setting.key.startsWith('security.rate_limit.');
+            const isNumber = setting.valueType === 'NUMBER';
             const isBoolean = setting.valueType === 'BOOLEAN';
 
             return (
@@ -196,8 +198,8 @@ export function PlatformSettingsPage() {
                     ) : (
                       <input
                         aria-label={setting.key}
-                        type={isMinPass ? 'number' : 'text'}
-                        min={isMinPass ? 6 : undefined}
+                        type={isMinPass || isRateLimitKey || isNumber ? 'number' : 'text'}
+                        min={isMinPass ? 6 : isRateLimitKey ? 1 : undefined}
                         max={isMinPass ? 64 : undefined}
                         maxLength={isBrandName ? 80 : undefined}
                         placeholder={isBrandName ? 'Tecton' : undefined}
@@ -207,6 +209,12 @@ export function PlatformSettingsPage() {
                           setDraftValues((prev) => ({ ...prev, [setting.key]: e.target.value }))
                         }
                       />
+                    )}
+
+                    {isRateLimitKey && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Se aplica en caliente sin reiniciar el backend (caché Caffeine). La cubeta de login usa clave compuesta (IP + tenant/cuenta) para proteger fuerza bruta sin bloquear sucursales tras NAT.
+                      </p>
                     )}
 
                     {isBrandName && (

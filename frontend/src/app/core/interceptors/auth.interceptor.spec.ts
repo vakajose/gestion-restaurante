@@ -3,11 +3,11 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { authInterceptor, resetAuthInterceptorState } from './auth.interceptor';
-import { AuthService } from '../services/auth.service';
+import { AuthService, AUTH_OFFLINE_SESSION_KEY, AUTH_USER_KEY } from '../services/auth.service';
 import { BranchContextService } from '../services/branch-context.service';
 import { BranchDto } from '../models/company.models';
 
-describe('authInterceptor (Silent Refresh & Headers)', () => {
+describe('authInterceptor (Cookie HttpOnly Silent Refresh & POS Offline Safeguard)', () => {
   let httpClient: HttpClient;
   let httpTesting: HttpTestingController;
   let authService: AuthService;
@@ -36,12 +36,13 @@ describe('authInterceptor (Silent Refresh & Headers)', () => {
   });
 
   afterEach(() => {
+    authService.ngOnDestroy();
     httpTesting.verify();
     localStorage.clear();
     resetAuthInterceptorState();
   });
 
-  it('no debe agregar Authorization ni X-Branch-Id si la URL es un endpoint público de auth u onboarding', () => {
+  it('no debe agregar Authorization ni X-Branch-Id en auth público, pero sí withCredentials y X-Requested-With', () => {
     authService.token.set('some-jwt-token');
     const branch: BranchDto = {
       id: 'b-123',
@@ -57,6 +58,8 @@ describe('authInterceptor (Silent Refresh & Headers)', () => {
     const loginReq = httpTesting.expectOne('/api/v1/auth/login');
     expect(loginReq.request.headers.has('Authorization')).toBe(false);
     expect(loginReq.request.headers.has('X-Branch-Id')).toBe(false);
+    expect(loginReq.request.withCredentials).toBe(true);
+    expect(loginReq.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
     loginReq.flush({});
 
     httpClient.get('/api/v1/auth/check-slug?slug=test').subscribe();
@@ -65,7 +68,7 @@ describe('authInterceptor (Silent Refresh & Headers)', () => {
     slugReq.flush({ available: true });
   });
 
-  it('debe agregar Authorization: Bearer <token> y X-Branch-Id cuando ambos están presentes', () => {
+  it('debe agregar Authorization: Bearer <token> desde RAM, withCredentials y X-Branch-Id cuando están presentes', () => {
     authService.token.set('valid-test-token');
     const branch: BranchDto = {
       id: 'branch-uuid-456',
@@ -82,40 +85,36 @@ describe('authInterceptor (Silent Refresh & Headers)', () => {
     const req = httpTesting.expectOne('/api/v1/pos/products');
     expect(req.request.headers.get('Authorization')).toBe('Bearer valid-test-token');
     expect(req.request.headers.get('X-Branch-Id')).toBe('branch-uuid-456');
+    expect(req.request.withCredentials).toBe(true);
     req.flush([]);
   });
 
-  it('debe realizar Silent Refresh ante 401 y encolar peticiones concurrentes sin duplicar POST /api/v1/auth/refresh', () => {
+  it('debe realizar Silent Refresh por cookie HttpOnly ante 401 y encolar peticiones concurrentes sin duplicar POST /refresh', () => {
     authService.token.set('expired-access-token');
-    authService.refreshTokenValue.set('valid-refresh-token-1');
 
     let res1: unknown;
     let res2: unknown;
 
-    // Disparar 2 peticiones concurrentes que fallarán con 401
     httpClient.get('/api/v1/pos/products').subscribe((r) => (res1 = r));
     httpClient.get('/api/v1/inventory/stock').subscribe((r) => (res2 = r));
 
     const initialReq1 = httpTesting.expectOne('/api/v1/pos/products');
     const initialReq2 = httpTesting.expectOne('/api/v1/inventory/stock');
 
-    // La primera responde 401 -> inicia el refresh
     initialReq1.flush({ message: 'Token expired' }, { status: 401, statusText: 'Unauthorized' });
-    // La segunda también responde 401 mientras el refresh está en curso -> se encola
     initialReq2.flush({ message: 'Token expired' }, { status: 401, statusText: 'Unauthorized' });
 
-    // Debe haberse emitido exactamente UNA petición a /api/v1/auth/refresh
     const refreshReqs = httpTesting.match('/api/v1/auth/refresh');
     expect(refreshReqs.length).toBe(1);
-    expect(refreshReqs[0].request.body).toEqual({ refreshToken: 'valid-refresh-token-1' });
+    expect(refreshReqs[0].request.withCredentials).toBe(true);
+    expect(refreshReqs[0].request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
+    expect(refreshReqs[0].request.body).toEqual({});
 
-    // Resolver el refresh con nuevo token rotado
     refreshReqs[0].flush({
       token: 'fresh-access-token-2',
-      refreshToken: 'fresh-refresh-token-2',
+      refreshToken: 'rotated-in-cookie',
     });
 
-    // Ambas peticiones originales deben reintentarse automáticamente con el nuevo token
     const retriedReq1 = httpTesting.expectOne('/api/v1/pos/products');
     const retriedReq2 = httpTesting.expectOne('/api/v1/inventory/stock');
 
@@ -128,12 +127,10 @@ describe('authInterceptor (Silent Refresh & Headers)', () => {
     expect(res1).toEqual([{ id: 'prod-1' }]);
     expect(res2).toEqual([{ id: 'stock-1' }]);
     expect(authService.getToken()).toBe('fresh-access-token-2');
-    expect(authService.getRefreshToken()).toBe('fresh-refresh-token-2');
   });
 
-  it('debe ejecutar logout y redirigir a /auth/login si el refreshToken falla con 401', () => {
+  it('debe ejecutar logout y redirigir a /auth/login si el refresh falla con 401 real', () => {
     authService.token.set('expired-access-token');
-    authService.refreshTokenValue.set('revoked-refresh-token');
 
     let caughtError: unknown;
     httpClient.get('/api/v1/pos/products').subscribe({
@@ -149,5 +146,35 @@ describe('authInterceptor (Silent Refresh & Headers)', () => {
     expect(caughtError).toBeTruthy();
     expect(authService.getToken()).toBeNull();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/auth/login']);
+  });
+
+  it('debe preservar sesión POS offline (sin logout) si refresh falla por falta de red (status 0) tras F5', () => {
+    const offlineUser = {
+      id: 'u-pos',
+      username: 'cajero1',
+      email: null,
+      role: 'CASHIER',
+      tenantId: 't-1',
+      branchId: 'b-1',
+    };
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(offlineUser));
+    localStorage.setItem(AUTH_OFFLINE_SESSION_KEY, 'true');
+    authService.currentUser.set(offlineUser);
+
+    let caughtError: unknown;
+    httpClient.get('/api/v1/pos/orders').subscribe({
+      error: (err) => (caughtError = err),
+    });
+
+    const initialReq = httpTesting.expectOne('/api/v1/pos/orders');
+    initialReq.flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    const refreshReq = httpTesting.expectOne('/api/v1/auth/refresh');
+    refreshReq.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+
+    expect(caughtError).toBeTruthy();
+    expect(authService.isAuthenticated()).toBe(true);
+    expect(authService.hasOfflineSessionMarker()).toBe(true);
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 });

@@ -1,11 +1,16 @@
 package com.restaurant.app.modules.backoffice.internal;
 
+import com.restaurant.app.core.security.RefreshTokenCookieHelper;
+import com.restaurant.app.core.security.RefreshTokenCookieHelper.TokenResolution;
 import com.restaurant.app.modules.backoffice.internal.PlatformAuthService.ChangePasswordRequest;
 import com.restaurant.app.modules.backoffice.internal.PlatformAuthService.LoginRequest;
 import com.restaurant.app.modules.backoffice.internal.PlatformAuthService.LogoutRequest;
 import com.restaurant.app.modules.backoffice.internal.PlatformAuthService.PlatformAuthResponse;
 import com.restaurant.app.modules.backoffice.internal.PlatformAuthService.RefreshRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,40 +27,83 @@ import java.util.Map;
 class PlatformAuthController {
 
     private final PlatformAuthService platformAuthService;
+    private final RefreshTokenCookieHelper cookieHelper;
 
     PlatformAuthController(PlatformAuthService platformAuthService) {
+        this(platformAuthService, null);
+    }
+
+    @Autowired
+    PlatformAuthController(
+        PlatformAuthService platformAuthService,
+        ObjectProvider<RefreshTokenCookieHelper> cookieHelperProvider
+    ) {
         this.platformAuthService = platformAuthService;
+        this.cookieHelper = cookieHelperProvider != null ? cookieHelperProvider.getIfAvailable() : null;
     }
 
     @PostMapping("/login")
     ResponseEntity<PlatformAuthResponse> login(
         @RequestBody LoginRequest request,
-        HttpServletRequest servletRequest
+        HttpServletRequest servletRequest,
+        HttpServletResponse servletResponse
     ) {
         PlatformAuthResponse response = platformAuthService.login(
             request,
             PlatformAuditService.resolveClientIp(servletRequest),
             servletRequest.getHeader("User-Agent")
         );
+        if (cookieHelper != null && response.refreshToken() != null) {
+            cookieHelper.addBackofficeRefreshCookie(servletResponse, response.refreshToken());
+        }
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/refresh")
     ResponseEntity<PlatformAuthResponse> refresh(
-        @RequestBody RefreshRequest request,
-        HttpServletRequest servletRequest
+        @RequestBody(required = false) RefreshRequest request,
+        HttpServletRequest servletRequest,
+        HttpServletResponse servletResponse
     ) {
+        String bodyToken = request != null ? request.refreshToken() : null;
+        TokenResolution resolved = cookieHelper != null
+            ? cookieHelper.resolveToken(servletRequest, RefreshTokenCookieHelper.BACKOFFICE_COOKIE_NAME, bodyToken)
+            : new TokenResolution(bodyToken, false);
+
+        if (resolved.fromCookie() && cookieHelper != null) {
+            cookieHelper.validateCookieCsrf(servletRequest);
+        }
+
         PlatformAuthResponse response = platformAuthService.refresh(
-            request,
+            new RefreshRequest(resolved.token()),
             PlatformAuditService.resolveClientIp(servletRequest),
             servletRequest.getHeader("User-Agent")
         );
+        if (cookieHelper != null && response.refreshToken() != null) {
+            cookieHelper.addBackofficeRefreshCookie(servletResponse, response.refreshToken());
+        }
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/logout")
-    ResponseEntity<Map<String, String>> logout(@RequestBody(required = false) LogoutRequest request) {
-        platformAuthService.logout(request != null ? request.refreshToken() : null);
+    ResponseEntity<Map<String, String>> logout(
+        @RequestBody(required = false) LogoutRequest request,
+        HttpServletRequest servletRequest,
+        HttpServletResponse servletResponse
+    ) {
+        String bodyToken = request != null ? request.refreshToken() : null;
+        TokenResolution resolved = cookieHelper != null
+            ? cookieHelper.resolveToken(servletRequest, RefreshTokenCookieHelper.BACKOFFICE_COOKIE_NAME, bodyToken)
+            : new TokenResolution(bodyToken, false);
+
+        if (resolved.fromCookie() && cookieHelper != null) {
+            cookieHelper.validateCookieCsrf(servletRequest);
+        }
+
+        platformAuthService.logout(resolved.token());
+        if (cookieHelper != null) {
+            cookieHelper.clearBackofficeRefreshCookie(servletResponse);
+        }
         return ResponseEntity.ok(Map.of("message", "Sesión de plataforma cerrada exitosamente"));
     }
 

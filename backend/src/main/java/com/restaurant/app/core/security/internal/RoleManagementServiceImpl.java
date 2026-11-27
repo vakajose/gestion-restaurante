@@ -1,5 +1,8 @@
 package com.restaurant.app.core.security.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
@@ -11,6 +14,7 @@ import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.Role;
 import com.restaurant.app.core.security.RolePermission;
 import com.restaurant.app.core.security.RolePermissionRepository;
+import com.restaurant.app.core.security.RolePermissionsChangedEvent;
 import com.restaurant.app.core.security.RoleRepository;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.TenantContext;
@@ -19,6 +23,9 @@ import com.restaurant.app.core.security.UserBranch;
 import com.restaurant.app.core.security.UserBranchRepository;
 import com.restaurant.app.core.security.api.RolePublicApi;
 import com.restaurant.app.core.security.api.SessionPublicApi;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,6 +50,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
     private final UserBranchRepository userBranchRepository;
     private final SessionPublicApi sessionPublicApi;
     private final PasswordEncoder passwordEncoder;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
 
     RoleManagementServiceImpl(
         RoleRepository roleRepository,
@@ -53,6 +61,29 @@ class RoleManagementServiceImpl implements RolePublicApi {
         SessionPublicApi sessionPublicApi,
         PasswordEncoder passwordEncoder
     ) {
+        this(
+            roleRepository,
+            rolePermissionRepository,
+            appUserRepository,
+            branchRepository,
+            userBranchRepository,
+            sessionPublicApi,
+            passwordEncoder,
+            null
+        );
+    }
+
+    @Autowired
+    RoleManagementServiceImpl(
+        RoleRepository roleRepository,
+        RolePermissionRepository rolePermissionRepository,
+        AppUserRepository appUserRepository,
+        BranchRepository branchRepository,
+        UserBranchRepository userBranchRepository,
+        SessionPublicApi sessionPublicApi,
+        PasswordEncoder passwordEncoder,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
         this.roleRepository = roleRepository;
         this.rolePermissionRepository = rolePermissionRepository;
         this.appUserRepository = appUserRepository;
@@ -60,6 +91,36 @@ class RoleManagementServiceImpl implements RolePublicApi {
         this.userBranchRepository = userBranchRepository;
         this.sessionPublicApi = sessionPublicApi;
         this.passwordEncoder = passwordEncoder;
+        this.eventPublisherProvider = eventPublisherProvider;
+    }
+
+    private void publishRolePermissionsChanged(UUID tenantId, String roleCode) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new RolePermissionsChangedEvent(tenantId, roleCode));
+        }
+    }
+
+    private void publishAudit(UUID tenantId, String action, AuditSeverity severity, String targetType, String targetId, java.util.Map<String, ?> details) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            UUID actorId = TenantContextHolder.getUserId();
+            String actorUsername = TenantContextHolder.getContext().map(TenantContext::username).orElse(null);
+            publisher.publishEvent(TenantAuditEvent.normal(
+                tenantId,
+                TenantContextHolder.getBranchId(),
+                actorId,
+                actorUsername,
+                action,
+                AuditCategory.RBAC,
+                severity,
+                targetType,
+                targetId,
+                details,
+                null,
+                null
+            ));
+        }
     }
 
     @Override
@@ -106,6 +167,8 @@ class RoleManagementServiceImpl implements RolePublicApi {
         for (String perm : perms) {
             rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
         }
+        publishRolePermissionsChanged(tenantId, code);
+        publishAudit(tenantId, "ROLE_CREATED", AuditSeverity.INFO, "ROLE", role.getId().toString(), java.util.Map.of("code", code, "permissionsCount", perms.size()));
 
         return new RoleDto(
             role.getId(),
@@ -144,6 +207,8 @@ class RoleManagementServiceImpl implements RolePublicApi {
             for (String perm : perms) {
                 rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
             }
+            publishRolePermissionsChanged(tenantId, role.getCode());
+            publishAudit(tenantId, "ROLE_PERMISSIONS_UPDATED", AuditSeverity.WARN, "ROLE", role.getId().toString(), java.util.Map.of("code", role.getCode(), "permissionsCount", perms.size()));
         }
 
         return toRoleDto(role);
@@ -166,6 +231,8 @@ class RoleManagementServiceImpl implements RolePublicApi {
 
         rolePermissionRepository.deleteByRoleId(role.getId());
         roleRepository.delete(role);
+        publishRolePermissionsChanged(tenantId, role.getCode());
+        publishAudit(tenantId, "ROLE_DELETED", AuditSeverity.WARN, "ROLE", role.getId().toString(), java.util.Map.of("code", role.getCode()));
     }
 
     @Override
@@ -231,6 +298,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
 
         // Revocar sesiones activas del usuario objetivo por seguridad
         sessionPublicApi.revokeAllUserSessions(targetUserId);
+        publishAudit(targetUser.getTenantId(), "USER_PASSWORD_RESET", AuditSeverity.WARN, "USER", targetUser.getId().toString(), java.util.Map.of("targetUsername", targetUser.getUsername()));
 
         return new ResetPasswordResponse(targetUser.getId(), true, Instant.now());
     }
@@ -269,7 +337,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
         }
 
         for (UUID bid : branchIds) {
-            if (branchRepository.findByTenantIdAndId(tenantId, bid).isEmpty()) {
+            if (!branchRepository.existsByTenantIdAndId(tenantId, bid)) {
                 throw new EntityNotFoundException("Sucursal", bid);
             }
         }

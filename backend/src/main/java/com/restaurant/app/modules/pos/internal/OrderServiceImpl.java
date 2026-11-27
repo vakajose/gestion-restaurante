@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.pos.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ShiftRequiredException;
@@ -984,6 +987,30 @@ class OrderServiceImpl implements PosPublicApi {
             saved.getCancellationAuthorizedBy(),
             effectivePolicy,
             effectiveDisposition
+        ));
+
+        Map<String, Object> auditDetails = new HashMap<>();
+        auditDetails.put("ticketNumber", saved.getTicketNumber());
+        auditDetails.put("totalAmount", saved.getTotalAmount());
+        auditDetails.put("refundMethod", saved.getRefundMethod());
+        auditDetails.put("effectivePolicy", effectivePolicy);
+        auditDetails.put("effectiveDisposition", effectiveDisposition);
+        if (saved.getCancellationAuthorizedBy() != null) {
+            auditDetails.put("authorizedBy", saved.getCancellationAuthorizedBy().toString());
+        }
+        eventPublisher.publishEvent(TenantAuditEvent.normal(
+            saved.getTenantId(),
+            saved.getBranchId(),
+            saved.getCancelledBy(),
+            null,
+            "ORDER_CANCELLED",
+            AuditCategory.POS,
+            AuditSeverity.WARN,
+            "ORDER",
+            saved.getId().toString(),
+            auditDetails,
+            null,
+            null
         ));
 
         return toOrderDto(saved);

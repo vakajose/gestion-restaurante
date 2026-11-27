@@ -7,6 +7,7 @@ import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.lang.reflect.Method;
 
@@ -17,6 +18,7 @@ import java.lang.reflect.Method;
  */
 @Configuration
 @EnableAsync
+@EnableScheduling
 public class AsyncLoggingConfiguration implements AsyncConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(AsyncLoggingConfiguration.class);

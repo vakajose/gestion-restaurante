@@ -1,7 +1,9 @@
 package com.restaurant.app.core.security;
 
+import com.restaurant.app.core.security.ratelimit.AuthRateLimitFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -33,15 +35,27 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final AuthRateLimitFilter authRateLimitFilter;
     private final ObjectMapper objectMapper;
     private final List<String> allowedOrigins;
 
     public SecurityConfig(
         JwtAuthenticationFilter jwtAuthenticationFilter,
         ObjectMapper objectMapper,
+        List<String> allowedOrigins
+    ) {
+        this(jwtAuthenticationFilter, null, objectMapper, allowedOrigins);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SecurityConfig(
+        JwtAuthenticationFilter jwtAuthenticationFilter,
+        AuthRateLimitFilter authRateLimitFilter,
+        ObjectMapper objectMapper,
         @Value("${app.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*}") List<String> allowedOrigins
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.authRateLimitFilter = authRateLimitFilter;
         this.objectMapper = objectMapper;
         this.allowedOrigins = allowedOrigins.stream()
             .map(String::trim)
@@ -74,8 +88,18 @@ public class SecurityConfig {
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint()))
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        if (authRateLimitFilter != null) {
+            http.addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class);
+        }
 
         return http.build();
+    }
+
+    @Bean
+    public FilterRegistrationBean<AuthRateLimitFilter> authRateLimitFilterRegistration(AuthRateLimitFilter filter) {
+        FilterRegistrationBean<AuthRateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean

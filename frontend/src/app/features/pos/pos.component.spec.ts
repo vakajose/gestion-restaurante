@@ -1110,6 +1110,109 @@ describe('PosComponent', () => {
       expect(cashierElem).toBeTruthy();
       expect(cashierElem.textContent).toContain('Juan Cajero');
     });
+
+    it('debe mostrar etiquetas cortas en mm en el selector de comprobante y exponer botones de salida explícitos (BUG-901)', () => {
+      component.lastOrder.set({
+        id: 'ord-bug-901',
+        branchId: 'branch-100',
+        cashShiftId: 'shift-open-uuid-1',
+        cashierId: 'usr-1',
+        ticketNumber: 'T-1001',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 210.0,
+        createdAt: '2026-11-27T11:41:01Z',
+        items: [
+          {
+            dishId: 'p-1',
+            dishName: 'Casuales 80',
+            quantity: 1,
+            unitPrice: 80.0,
+            subtotal: 80.0,
+          },
+        ],
+      });
+      component.availableReceiptTemplates.set([
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-58', name: 'Ticket POS 58mm Ultra Compacto', paperFormat: 'ROLL_58MM', stylePreset: 'MINIMALIST' },
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-80-min', name: 'Ticket POS 80mm Compacto (Ahorrador)', paperFormat: 'ROLL_80MM', stylePreset: 'MINIMALIST' },
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-80-det', name: 'Ticket POS 80mm Detallado (Completo)', paperFormat: 'ROLL_80MM', stylePreset: 'DETAILED' },
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-letter', name: 'Comprobante Carta', paperFormat: 'LETTER', stylePreset: 'DETAILED' },
+      ]);
+      component.selectedReceiptTemplateId.set('tpl-58');
+      component.showTicketModal.set(true);
+      fixture.detectChanges();
+
+      const selectEl: HTMLSelectElement | null = fixture.nativeElement.querySelector('[data-testid="pos-select-receipt-template"]');
+      expect(selectEl).toBeTruthy();
+      const options = Array.from(selectEl!.querySelectorAll('option'));
+      expect(options.map((opt) => opt.textContent?.trim())).toEqual(['58mm', '80mm Comp.', '80mm Det.', 'Carta']);
+      expect(options.map((opt) => opt.title)).toEqual([
+        'Ticket POS 58mm Ultra Compacto',
+        'Ticket POS 80mm Compacto (Ahorrador)',
+        'Ticket POS 80mm Detallado (Completo)',
+        'Comprobante Carta',
+      ]);
+
+      const closeXBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="close-ticket-x-btn"]');
+      const closeFooterBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="close-ticket-btn"]');
+      expect(closeXBtn).toBeTruthy();
+      expect(closeFooterBtn).toBeTruthy();
+
+      closeXBtn!.click();
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(false);
+      expect(component.lastOrder()).toBeNull();
+    });
+
+    it('debe cerrar el modal de comprobante al hacer click en el backdrop o presionar Escape, pero no al clickear la tarjeta (BUG-901)', () => {
+      component.lastOrder.set({
+        id: 'ord-bug-901-esc',
+        branchId: 'branch-100',
+        cashShiftId: 'shift-open-uuid-1',
+        cashierId: 'usr-1',
+        ticketNumber: 'T-1002',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 50.0,
+        createdAt: '2026-11-27T11:45:00Z',
+        items: [{ dishId: 'p-1', dishName: 'Sopa', quantity: 1, unitPrice: 50.0, subtotal: 50.0 }],
+      });
+      component.showTicketModal.set(true);
+      fixture.detectChanges();
+
+      const cardEl: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="ticket-modal-card"]');
+      expect(cardEl).toBeTruthy();
+      cardEl!.click();
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(true);
+
+      const backdropEl: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="ticket-modal-backdrop"]');
+      expect(backdropEl).toBeTruthy();
+      backdropEl!.click();
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(false);
+      expect(component.lastOrder()).toBeNull();
+
+      component.lastOrder.set({
+        id: 'ord-bug-901-esc-2',
+        branchId: 'branch-100',
+        cashShiftId: 'shift-open-uuid-1',
+        cashierId: 'usr-1',
+        ticketNumber: 'T-1003',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 50.0,
+        createdAt: '2026-11-27T11:46:00Z',
+        items: [{ dishId: 'p-1', dishName: 'Sopa', quantity: 1, unitPrice: 50.0, subtotal: 50.0 }],
+      });
+      component.showTicketModal.set(true);
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(false);
+      expect(component.lastOrder()).toBeNull();
+    });
   });
 
   describe('Menú del Día y Control de Cupos Reactivo (TASK-409 / ADR-0015 / PB-043 / PB-044)', () => {

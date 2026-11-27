@@ -101,7 +101,7 @@ class SessionLifecycleIntegrationTests {
     void shouldIssueHashedRefreshTokenAndRotateAtomically() throws Exception {
         MvcResult loginRes = mockMvc.perform(post("/api/v1/auth/login")
                 .header("User-Agent", "POS-Tablet-Android/14")
-                .header("X-Forwarded-For", "192.168.10.25")
+                .with(req -> { req.setRemoteAddr("192.168.10.25"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LoginRequest(username, "SesionPass123!"))))
             .andExpect(status().isOk())
@@ -125,7 +125,7 @@ class SessionLifecycleIntegrationTests {
         // Rotar el refresh token
         MvcResult refreshRes = mockMvc.perform(post("/api/v1/auth/refresh")
                 .header("User-Agent", "POS-Tablet-Android/14")
-                .header("X-Forwarded-For", "192.168.10.25")
+                .with(req -> { req.setRemoteAddr("192.168.10.25"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RefreshRequest(token1))))
             .andExpect(status().isOk())

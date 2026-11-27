@@ -13,7 +13,10 @@ import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
-import { ReportTemplate } from '../../core/reporting/reporting.models';
+import {
+  ReportTemplate,
+  formatCompactReceiptTemplateLabel,
+} from '../../core/reporting/reporting.models';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   CachedProduct,
@@ -44,6 +47,9 @@ import { BottomSheetComponent } from '../../shared/components/bottom-sheet/botto
   standalone: true,
   imports: [CommonModule, FormsModule, BottomSheetComponent],
   templateUrl: './pos.component.html',
+  host: {
+    '(document:keydown.escape)': 'onEscapeKey()',
+  },
 })
 export class PosComponent implements OnInit {
   readonly posService = inject(PosService);
@@ -68,6 +74,13 @@ export class PosComponent implements OnInit {
   readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
   readonly selectedReceiptTemplateId = signal<string>('');
   readonly isPrintingReceipt = signal<boolean>(false);
+  readonly selectedReceiptTemplateTitle = computed<string>(() => {
+    const selectedId = this.selectedReceiptTemplateId();
+    return (
+      this.availableReceiptTemplates().find((t) => t.id === selectedId)?.name ||
+      'Seleccionar formato de papel'
+    );
+  });
 
   // Filtros y Búsqueda
   readonly searchQuery = signal<string>('');
@@ -1830,6 +1843,16 @@ export class PosComponent implements OnInit {
   closeTicketModal(): void {
     this.showTicketModal.set(false);
     this.lastOrder.set(null);
+  }
+
+  onEscapeKey(): void {
+    if (this.showTicketModal()) {
+      this.closeTicketModal();
+    }
+  }
+
+  getCompactReceiptTemplateLabel(template: ReportTemplate): string {
+    return formatCompactReceiptTemplateLabel(template, this.availableReceiptTemplates());
   }
 
   loadReceiptTemplates(): void {

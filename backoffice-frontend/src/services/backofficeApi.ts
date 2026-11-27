@@ -58,10 +58,10 @@ export const authApi = {
     });
   },
 
-  logout(refreshToken: string | null): Promise<{ message: string }> {
+  logout(): Promise<{ message: string }> {
     return apiRequest<{ message: string }>('/api/v1/backoffice/auth/logout', {
       method: 'POST',
-      body: refreshToken ? { refreshToken } : {},
+      body: {},
       skipRefreshRetry: true,
     });
   },

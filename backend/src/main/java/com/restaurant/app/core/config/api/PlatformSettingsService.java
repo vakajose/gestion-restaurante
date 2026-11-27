@@ -13,6 +13,12 @@ public interface PlatformSettingsService {
     String KEY_STORAGE_PUBLIC_URL_PREFIX = "storage.public_url_prefix";
     String KEY_PLATFORM_PASSWORD_MIN_LENGTH = "security.platform_password_min_length";
     String KEY_PLATFORM_PASSWORD_REQUIRE_COMPLEXITY = "security.platform_password_require_complexity";
+    String KEY_RATE_LIMIT_ENABLED = "security.rate_limit.enabled";
+    String KEY_RATE_LIMIT_LOGIN_PER_ACCOUNT = "security.rate_limit.login_per_account_per_minute";
+    String KEY_RATE_LIMIT_LOGIN_PER_IP = "security.rate_limit.login_per_ip_per_minute";
+    String KEY_RATE_LIMIT_REFRESH_PER_IP = "security.rate_limit.refresh_per_ip_per_minute";
+    String KEY_RATE_LIMIT_ONBOARDING_PER_IP = "security.rate_limit.onboarding_per_ip_per_hour";
+    String KEY_RATE_LIMIT_CHECK_SLUG_PER_IP = "security.rate_limit.check_slug_per_ip_per_minute";
 
     List<PlatformSettingDto> findAll();
 

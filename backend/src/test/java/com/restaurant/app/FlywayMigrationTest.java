@@ -430,4 +430,77 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V33__rate_limiting_platform_settings.sql should be discovered and seed all security.rate_limit.* keys")
+    void v33ScriptShouldSeedRateLimitSettings() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v33 = Arrays.stream(flyway.info().all())
+                .filter(m -> "33".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v33).isNotNull();
+        assertThat(v33.getScript()).isEqualTo("V33__rate_limiting_platform_settings.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V33__rate_limiting_platform_settings.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("security.rate_limit.enabled");
+        assertThat(sql).contains("security.rate_limit.login_per_account_per_minute");
+        assertThat(sql).contains("security.rate_limit.login_per_ip_per_minute");
+        assertThat(sql).contains("security.rate_limit.refresh_per_ip_per_minute");
+        assertThat(sql).contains("security.rate_limit.onboarding_per_ip_per_hour");
+        assertThat(sql).contains("security.rate_limit.check_slug_per_ip_per_minute");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V34__tenant_audit_logs_partitioned.sql should define declarative monthly range partitioning")
+    void v34ScriptShouldDefinePartitionedTenantAuditLogs() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v34 = Arrays.stream(flyway.info().all())
+                .filter(m -> "34".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v34).isNotNull();
+        assertThat(v34.getScript()).isEqualTo("V34__tenant_audit_logs_partitioned.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V34__tenant_audit_logs_partitioned.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS tenant_audit_logs");
+        assertThat(sql).containsIgnoringCase("PARTITION BY RANGE (created_at)");
+        assertThat(sql).containsIgnoringCase("PRIMARY KEY (id, created_at)");
+        assertThat(sql).containsIgnoringCase("idx_tenant_audit_logs_tenant_created");
+        assertThat(sql).containsIgnoringCase("idx_tenant_audit_logs_tenant_action");
+        assertThat(sql).containsIgnoringCase("ensure_tenant_audit_log_partition");
+        assertThat(sql).containsIgnoringCase("tenant_audit_logs_default");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

@@ -5,6 +5,7 @@ import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.inventory.api.CatalogItemRef;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
+import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.BatchLoadItemRequest;
@@ -13,6 +14,8 @@ import com.restaurant.app.modules.inventory.api.InventoryBatchLoadDto;
 import com.restaurant.app.modules.inventory.api.InventoryBatchLoadItemDto;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,6 +46,7 @@ class InventoryBatchLoadService {
     private final KardexMovementRepository kardexMovementRepository;
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
 
     InventoryBatchLoadService(
         InventoryItemRepository inventoryItemRepository,
@@ -53,6 +57,29 @@ class InventoryBatchLoadService {
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider
     ) {
+        this(
+            inventoryItemRepository,
+            batchLoadRepository,
+            batchLoadItemRepository,
+            branchStockRepository,
+            kardexMovementRepository,
+            consumptionResolverProvider,
+            branchPublicApiProvider,
+            null
+        );
+    }
+
+    @Autowired
+    InventoryBatchLoadService(
+        InventoryItemRepository inventoryItemRepository,
+        InventoryBatchLoadRepository batchLoadRepository,
+        InventoryBatchLoadItemRepository batchLoadItemRepository,
+        BranchStockRepository branchStockRepository,
+        KardexMovementRepository kardexMovementRepository,
+        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.batchLoadRepository = batchLoadRepository;
         this.batchLoadItemRepository = batchLoadItemRepository;
@@ -60,6 +87,7 @@ class InventoryBatchLoadService {
         this.kardexMovementRepository = kardexMovementRepository;
         this.consumptionResolverProvider = consumptionResolverProvider;
         this.branchPublicApiProvider = branchPublicApiProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
     }
 
     public InventoryBatchLoadDto createBatchLoad(
@@ -167,6 +195,11 @@ class InventoryBatchLoadService {
 
         savedHeader.setTotalAmount(totalAmount.setScale(2, RoundingMode.HALF_UP));
         savedHeader = batchLoadRepository.save(savedHeader);
+
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new InventoryCostChangedEvent(tenantId, branchId));
+        }
 
         return toDto(savedHeader, savedItems);
     }

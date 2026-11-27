@@ -18,6 +18,8 @@ describe('IdleTimerService', () => {
     isAuthenticated: ReturnType<typeof vi.fn>;
     logout: ReturnType<typeof vi.fn>;
     currentUser: ReturnType<typeof vi.fn>;
+    enableKioskKeepAlive: ReturnType<typeof vi.fn>;
+    disableKioskKeepAlive: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -38,6 +40,8 @@ describe('IdleTimerService', () => {
         tenantId: 'tenant-1',
         role: 'ADMIN_TENANT',
       }),
+      enableKioskKeepAlive: vi.fn(),
+      disableKioskKeepAlive: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -120,5 +124,42 @@ describe('IdleTimerService', () => {
     // 5 min - 2 min warning = 3 min (180s) para disparar advertencia
     vi.advanceTimersByTime(180 * 1000);
     expect(service.isWarningModalOpen()).toBe(true);
+  });
+
+  it('debe suprimir el cierre por inactividad y activar keep-alive cuando se habilita exención Kiosko GYM', () => {
+    service.setTimeoutMinutes(3);
+    service.setKioskExemption(true, 'GYM_KIOSK');
+    service.startWatching();
+
+    expect(service.isKioskExempt()).toBe(true);
+    expect(authServiceSpy.enableKioskKeepAlive).toHaveBeenCalled();
+
+    vi.advanceTimersByTime(200 * 1000);
+    expect(service.isWarningModalOpen()).toBe(false);
+    expect(authServiceSpy.logout).not.toHaveBeenCalled();
+
+    service.setKioskExemption(false);
+    expect(service.isKioskExempt()).toBe(false);
+    expect(authServiceSpy.disableKioskKeepAlive).toHaveBeenCalled();
+  });
+
+  it('debe auto-eximir perfiles dedicados de Kiosko con permiso access:checkin_kiosk', () => {
+    authServiceSpy.currentUser.mockReturnValue({
+      id: 'kiosk-1',
+      username: 'kiosk-gym',
+      tenantId: 'tenant-1',
+      role: 'KIOSK',
+      permissions: ['access:checkin_kiosk'],
+    });
+
+    service.setTimeoutMinutes(3);
+    service.startWatching();
+
+    expect(service.isKioskExempt()).toBe(true);
+    expect(authServiceSpy.enableKioskKeepAlive).toHaveBeenCalled();
+
+    vi.advanceTimersByTime(200 * 1000);
+    expect(service.isWarningModalOpen()).toBe(false);
+    expect(authServiceSpy.logout).not.toHaveBeenCalled();
   });
 });

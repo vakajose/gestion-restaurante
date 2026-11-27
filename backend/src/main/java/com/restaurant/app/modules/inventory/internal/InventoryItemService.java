@@ -5,6 +5,7 @@ import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
 import com.restaurant.app.core.inventory.api.InventoryBridgePort;
+import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
 import com.restaurant.app.core.inventory.api.InventoryItemRef;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
@@ -14,6 +15,8 @@ import com.restaurant.app.modules.inventory.api.InventoryItemType;
 import com.restaurant.app.modules.inventory.api.UpdateInventoryItemRequest;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -40,15 +43,27 @@ class InventoryItemService implements InventoryBridgePort {
     private final InventoryItemRepository inventoryItemRepository;
     private final BranchStockRepository branchStockRepository;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
 
     InventoryItemService(
         InventoryItemRepository inventoryItemRepository,
         BranchStockRepository branchStockRepository,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider
     ) {
+        this(inventoryItemRepository, branchStockRepository, branchPublicApiProvider, null);
+    }
+
+    @Autowired
+    InventoryItemService(
+        InventoryItemRepository inventoryItemRepository,
+        BranchStockRepository branchStockRepository,
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.branchStockRepository = branchStockRepository;
         this.branchPublicApiProvider = branchPublicApiProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
     }
 
     @Transactional(readOnly = true)
@@ -126,7 +141,12 @@ class InventoryItemService implements InventoryBridgePort {
             request.isActive() != null ? request.isActive() : true
         );
 
-        return toDto(inventoryItemRepository.save(item));
+        InventoryItem saved = inventoryItemRepository.save(item);
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new InventoryCostChangedEvent(tenantId, saved.getBranchId()));
+        }
+        return toDto(saved);
     }
 
     public InventoryItemDto updateItem(UUID tenantId, UUID id, UpdateInventoryItemRequest request) {
@@ -169,7 +189,14 @@ class InventoryItemService implements InventoryBridgePort {
             item.setActive(request.isActive());
         }
 
-        return toDto(inventoryItemRepository.save(item));
+        InventoryItem saved = inventoryItemRepository.save(item);
+        if (request.baseUnitCost() != null) {
+            ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+            if (publisher != null) {
+                publisher.publishEvent(new InventoryCostChangedEvent(tenantId, saved.getBranchId()));
+            }
+        }
+        return toDto(saved);
     }
 
     @Override

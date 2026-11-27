@@ -42,13 +42,20 @@ function isPublicAuthUrl(url: string): boolean {
 
 /**
  * Interceptor funcional que adjunta:
- * - Authorization: Bearer <token>
+ * - Authorization: Bearer <token> (desde RAM)
  * - X-Branch-Id: <activeBranchId> (si existe contexto de sucursal activa)
- * y gestiona Silent Refresh con cola RxJS ante respuestas 401 (ADR-0011).
+ * - withCredentials: true para transporte de cookie HttpOnly
+ * y gestiona Silent Refresh con cola RxJS ante respuestas 401 preservando operación POS offline (TASK-903).
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (isPublicAuthUrl(req.url)) {
-    return next(req);
+    const publicReq = req.clone({
+      withCredentials: true,
+      setHeaders: {
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
+    return next(publicReq);
   }
 
   const authService = inject(AuthService);
@@ -65,7 +72,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     setHeaders['X-Branch-Id'] = activeBranchId;
   }
 
-  const authReq = Object.keys(setHeaders).length > 0 ? req.clone({ setHeaders }) : req;
+  const authReq = req.clone({
+    withCredentials: true,
+    ...(Object.keys(setHeaders).length > 0 ? { setHeaders } : {}),
+  });
 
   return next(authReq).pipe(
     catchError((error: unknown) => {
@@ -86,12 +96,6 @@ function handle401Error(
   next: HttpHandlerFn,
   authService: AuthService
 ): Observable<HttpEvent<unknown>> {
-  const currentRefreshToken = authService.getRefreshToken();
-  if (!currentRefreshToken) {
-    authService.logout(false);
-    return throwError(() => new Error('No refresh token available'));
-  }
-
   if (!isRefreshing) {
     isRefreshing = true;
     refreshTokenSubject.next(null);
@@ -103,6 +107,7 @@ function handle401Error(
         refreshTokenSubject.next(newToken);
         return next(
           req.clone({
+            withCredentials: true,
             setHeaders: {
               Authorization: `Bearer ${newToken}`,
             },
@@ -111,6 +116,11 @@ function handle401Error(
       }),
       catchError((err: unknown) => {
         isRefreshing = false;
+        // Salvaguarda POS Offline (ADR-0003): ante caída de red (status === 0) tras F5,
+        // no cerrar sesión ni limpiar estado para permitir persistencia local en Dexie.
+        if (err instanceof HttpErrorResponse && err.status === 0 && authService.hasOfflineSessionMarker()) {
+          return throwError(() => err);
+        }
         authService.logout(false);
         return throwError(() => err);
       })
@@ -124,6 +134,7 @@ function handle401Error(
     switchMap((newToken) =>
       next(
         req.clone({
+          withCredentials: true,
           setHeaders: {
             Authorization: `Bearer ${newToken}`,
           },
