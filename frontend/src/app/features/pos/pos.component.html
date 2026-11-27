@@ -1791,9 +1791,40 @@
   <!-- MODAL DE TICKET / COMPROBANTE DE VENTA (IMPRIMIBLE)                       -->
   <!-- ========================================================================= -->
   @if (showTicketModal() && lastOrder(); as order) {
-    <div data-testid="ticket-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="card w-full max-w-sm bg-white dark:bg-dark rounded-[7px] shadow-2xl border border-border dark:border-darkborder flex flex-col max-h-[92vh] overflow-hidden">
-        
+    <div
+      data-testid="ticket-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Comprobante de venta"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      <div
+        data-testid="ticket-modal-backdrop"
+        aria-hidden="true"
+        (click)="closeTicketModal()"
+        class="fixed inset-0 bg-black/60 backdrop-blur-xs"
+      ></div>
+      <div
+        data-testid="ticket-modal-card"
+        class="relative z-10 card w-full max-w-sm bg-white dark:bg-dark rounded-[7px] shadow-2xl border border-border dark:border-darkborder flex flex-col max-h-[92vh] overflow-hidden"
+      >
+        <!-- Barra superior no imprimible para cierre rápido -->
+        <div class="px-4 py-2.5 border-b border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between gap-2 shrink-0">
+          <span class="text-xs font-bold uppercase tracking-wide text-bodytext dark:text-darklink">
+            Comprobante {{ order.ticketNumber }}
+          </span>
+          <button
+            type="button"
+            (click)="closeTicketModal()"
+            data-testid="close-ticket-x-btn"
+            aria-label="Cerrar comprobante"
+            title="Cerrar (Esc)"
+            class="w-7 h-7 rounded-[6px] flex items-center justify-center text-base font-bold text-bodytext hover:text-link hover:bg-border/40 dark:text-darklink dark:hover:text-white cursor-pointer transition-colors"
+          >
+            &times;
+          </button>
+        </div>
+
         <!-- Contenido Imprimible del Ticket -->
         <div id="printable-ticket" class="p-5 overflow-y-auto flex flex-col font-mono text-xs text-link dark:text-white">
           
@@ -1966,14 +1997,14 @@
         </div>
 
         <!-- Botones de Acción del Modal de Ticket -->
-        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               (click)="printTicket()"
               [disabled]="isPrintingReceipt()"
               data-testid="print-ticket-btn"
-              class="btn btn-light-primary text-xs py-2 px-3 rounded-[7px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              class="btn btn-light-primary text-xs py-2 px-2.5 rounded-[7px] font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
             >
               <span>🖨️</span>
               <span>{{ isPrintingReceipt() ? 'Imprimiendo...' : 'Imprimir' }}</span>
@@ -1983,12 +2014,13 @@
               <select
                 [ngModel]="selectedReceiptTemplateId()"
                 (ngModelChange)="selectedReceiptTemplateId.set($event)"
-                class="form-select text-xs py-1.5 px-2 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
+                class="form-select text-xs py-1.5 px-2 w-auto max-w-[116px] shrink-0 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
                 data-testid="pos-select-receipt-template"
-                title="Seleccionar Plantilla de Impresión"
+                aria-label="Formato de papel"
+                [title]="selectedReceiptTemplateTitle()"
               >
                 @for (tpl of availableReceiptTemplates(); track tpl.id) {
-                  <option [value]="tpl.id">{{ tpl.name }} ({{ tpl.paperFormat }})</option>
+                  <option [value]="tpl.id" [title]="tpl.name">{{ getCompactReceiptTemplateLabel(tpl) }}</option>
                 }
               </select>
             }
@@ -1998,7 +2030,7 @@
             type="button"
             (click)="closeTicketModal()"
             data-testid="close-ticket-btn"
-            class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-4 rounded-[7px] font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
+            class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-3.5 rounded-[7px] font-bold shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <span>✅</span>
             <span>Nueva Venta</span>

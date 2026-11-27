@@ -14,7 +14,7 @@ tags:
   - audit
   - gym
   - ux-ui
-last_updated: "2026-11-25"
+last_updated: "2026-11-27"
 ---
 
 # 🚀 Sprint 9 Planning — Hardening Fundacional (9A) + POS Agnóstico, UX/UI 60-30-10 y Gimnasio MVP v1 (9B)
@@ -40,6 +40,7 @@ last_updated: "2026-11-25"
 | **Paquete 3A** | **TASK-903** | [`PB-087`](../product_backlog/01_prioridad_p1_alta.md#pb-087) | `P1 - Alta` | **Sesión Segura (`HttpOnly` Cookie + Access Token en RAM):** `RefreshTokenCookieHelper` en Backend; RAM + `HttpOnly` completo en Backoffice (`tokenStorage.ts`, `httpClient.ts`); ERP Angular con Access Token en Signal RAM, `0` JWT en `localStorage`, marcador `AUTH_OFFLINE_SESSION_KEY` para recarga `F5` POS offline (`status === 0` + Dexie) y `IdleTimerService` (`KIOSK_EXEMPT_PERMISSION = 'access:checkin_kiosk'`) + silent refresh keep-alive para Kiosko `GYM`. Ver [ADR-0035](../../adr/0035_httponly_cookie_ram_session_offline_kiosk_safeguards.md). | ✅ Completado |
 | **Paquete 3B** | **TASK-904** | [`PB-088`](../product_backlog/01_prioridad_p1_alta.md#pb-088) | `P1 - Alta` | **Rate Limiting Adaptativo Parametrizable en Backoffice:** `AuthRateLimitFilter` + `RateLimiterPort` + `CaffeineRateLimiterAdapter` protegiendo `/login`, `/refresh`, `/onboarding`, `/check-slug` con clave compuesta `(IP + identificador/tenant)` + umbral por IP, `429` (`ProblemDetail` + `Retry-After`), `6` parámetros `security.rate_limit.*` (`V33`) editables en caliente desde `PlatformSettingsPage` + fallback `application.yml`. Ver [ADR-0036](../../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md). | ✅ Completado |
 | **Paquete 3C** | **TASK-905** | [`PB-089`](../product_backlog/01_prioridad_p1_alta.md#pb-089) | `P1 - Alta` | **Módulo `core.audit` Orientado a Eventos y Tabla Particionable:** `TenantAuditEvent` (`@ApplicationModuleListener` + `@Async`) e `ImmediateSecurityAuditEvent` (`@EventListener @Async` + `REQUIRES_NEW` vía `TenantAuditWriter`), migración `V34` (`tenant_audit_logs` `PARTITION BY RANGE (created_at)`) y mantenimiento programado `TenantAuditPartitionMaintenanceService` (`@EnableScheduling`). Ver [ADR-0036](../../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md). | ✅ Completado |
+| **Bugfix POS** | **BUG-901** | Reporte UAT POS | `P1 - Alta` | **Modal de Comprobante POS (`pos.component` / `reporting.models`):** compactado selector de papel mostrando únicamente formato corto en `mm` / `Carta` (desambiguado por estilo solo en colisión y nombre completo en `title`), evitando desborde horizontal del pie y agregando salida explícita con botón superior `×` (`close-ticket-x-btn`), clic en backdrop (`aria-hidden`), tecla `Esc` y botón `Nueva Venta` (`close-ticket-btn`) siempre visible (`shrink-0`). | ✅ Completado |
 
 ---
 

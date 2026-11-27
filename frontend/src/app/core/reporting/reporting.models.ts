@@ -89,3 +89,44 @@ export interface SalesReceiptPrintData {
   paymentMethod: string;
   notes?: string;
 }
+
+const PAPER_FORMAT_SHORT_LABELS: Record<PaperFormat, string> = {
+  ROLL_58MM: '58mm',
+  ROLL_80MM: '80mm',
+  LETTER: 'Carta',
+};
+
+const STYLE_PRESET_SHORT_LABELS: Record<StylePreset, string> = {
+  MINIMALIST: 'Comp.',
+  DETAILED: 'Det.',
+};
+
+export function formatPaperFormatShortLabel(format: PaperFormat): string {
+  return PAPER_FORMAT_SHORT_LABELS[format];
+}
+
+/**
+ * Formatea la etiqueta compacta de una plantilla para selectores estrechos (p. ej. modal POS):
+ * muestra solo mm/Carta si es única y añade estilo corto o índice solo cuando hay colisión.
+ */
+export function formatCompactReceiptTemplateLabel(
+  template: ReportTemplate,
+  allTemplates: readonly ReportTemplate[]
+): string {
+  const baseLabel = formatPaperFormatShortLabel(template.paperFormat);
+  const sameFormat = allTemplates.filter((item) => item.paperFormat === template.paperFormat);
+  if (sameFormat.length <= 1) {
+    return baseLabel;
+  }
+
+  const sameFormatAndStyle = sameFormat.filter(
+    (item) => item.stylePreset === template.stylePreset
+  );
+  const styleLabel = `${baseLabel} ${STYLE_PRESET_SHORT_LABELS[template.stylePreset]}`;
+  if (sameFormatAndStyle.length <= 1) {
+    return styleLabel;
+  }
+
+  const index = sameFormatAndStyle.findIndex((item) => item.id === template.id);
+  return index >= 0 ? `${styleLabel} #${index + 1}` : styleLabel;
+}
