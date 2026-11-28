@@ -162,7 +162,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-        with:
           fetch-depth: 0
 
       - name: Run quick DevSecOps checks
