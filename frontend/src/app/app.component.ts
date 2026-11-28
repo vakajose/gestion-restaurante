@@ -106,6 +106,12 @@ export class AppComponent implements OnInit {
   readonly isSidebarOpen = signal<boolean>(false);
   readonly currentUrl = signal<string>('');
   readonly isFullscreenShell = signal<boolean>(false);
+  readonly shouldRenderErpShell = computed<boolean>(() => {
+    if (!this.authService.isAuthenticated() || this.isFullscreenShell()) {
+      return false;
+    }
+    return !this.isPublicShellUrl(this.currentUrl());
+  });
   readonly expandedGroupIds = signal<Set<string>>(new Set(['team-security', 'system-config']));
   readonly activeFlyoutGroupId = signal<string | null>(null);
   private readonly appliedDefaultExpandedIds = new Set<string>(['team-security', 'system-config']);
@@ -297,7 +303,18 @@ export class AppComponent implements OnInit {
       }
       route = route.firstChild;
     }
-    return false;
+    return this.isPublicShellUrl(this.router.url || '');
+  }
+
+  private isPublicShellUrl(url: string): boolean {
+    const clean = (url || '').split('?')[0].split('#')[0];
+    return (
+      clean === '/auth' ||
+      clean.startsWith('/auth/') ||
+      clean === '/login' ||
+      clean === '/onboarding' ||
+      clean.startsWith('/t/')
+    );
   }
 
   private autoExpandForUrl(url: string): void {

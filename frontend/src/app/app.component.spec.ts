@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Title } from '@angular/platform-browser';
 import { AppComponent } from './app.component';
+import { routes } from './app.routes';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
@@ -428,6 +429,30 @@ describe('AppComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="app-topbar"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('app-toast-portal')).toBeTruthy();
+    });
+
+    it('BUG-905: NO debe montar el shell ERP sobre /auth/login ni /onboarding cuando el usuario se autentica antes de completar la navegación', () => {
+      const publicShellPaths = ['', 'auth/login', 'login', 't/:slug', 'onboarding'];
+      for (const path of publicShellPaths) {
+        const route = routes.find((r) => r.path === path);
+        expect(route?.data?.['fullscreenShell'], `La ruta '${path}' debe declarar fullscreenShell: true`).toBe(true);
+      }
+
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      authService.currentUser.set(mockUser);
+
+      fixture.componentInstance.currentUrl.set('/onboarding');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="main-sidebar"]')).toBeFalsy();
+
+      fixture.componentInstance.currentUrl.set('/auth/login');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="main-sidebar"]')).toBeFalsy();
+
+      fixture.componentInstance.currentUrl.set('/pos');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="main-sidebar"]')).toBeTruthy();
     });
 
     it('debe mostrar topbar-shift-pill independiente y enlace Kiosco con target="_blank" (TASK-918)', () => {

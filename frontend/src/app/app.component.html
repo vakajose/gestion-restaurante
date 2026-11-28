@@ -1,4 +1,4 @@
-@if (authService.isAuthenticated() && !isFullscreenShell()) {
+@if (shouldRenderErpShell()) {
   <div class="flex h-[100dvh] overflow-hidden bg-canvas text-bodytext dark:text-darklink transition-colors duration-200">
     <!-- Backdrop interactivo oscuro para pantallas móviles/tablet (< 1024px) -->
     @if (isSidebarOpen()) {

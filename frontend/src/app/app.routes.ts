@@ -8,29 +8,34 @@ export const routes: Routes = [
     canActivate: [entryRedirectGuard],
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
+    data: { fullscreenShell: true },
   },
   {
     path: 'auth/login',
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
     canActivate: [guestGuard],
+    data: { fullscreenShell: true },
   },
   {
     path: 'login',
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
     canActivate: [guestGuard],
+    data: { fullscreenShell: true },
   },
   {
     path: 't/:slug',
     loadComponent: () =>
       import('./features/auth/tenant-link/tenant-link.component').then((m) => m.TenantLinkComponent),
+    data: { fullscreenShell: true },
   },
   {
     path: 'onboarding',
     loadComponent: () =>
       import('./features/onboarding/onboarding.component').then((m) => m.OnboardingComponent),
     canActivate: [guestGuard],
+    data: { fullscreenShell: true },
   },
   {
     path: 'auth',
