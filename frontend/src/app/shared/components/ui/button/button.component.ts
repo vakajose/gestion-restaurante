@@ -3,6 +3,7 @@ import { IconComponent, SolarIconName } from '../icon/icon.component';
 
 export type UiButtonVariant =
   | 'primary'
+  | 'accent'
   | 'neutral'
   | 'secondary'
   | 'soft-primary'
@@ -78,6 +79,8 @@ export class ButtonComponent {
     const variantMap: Record<UiButtonVariant, string> = {
       primary:
         'bg-primary hover:bg-primary-hover active:bg-primary-emphasis text-white border border-transparent shadow-xs',
+      accent:
+        'bg-accent hover:bg-accent-hover active:bg-accent-emphasis text-accent-foreground border border-transparent shadow-sm font-semibold',
       neutral:
         'bg-surface hover:bg-canvas text-bodytext hover:text-link dark:text-darklink dark:hover:text-white border border-bordergray dark:border-darkborder shadow-2xs',
       secondary:

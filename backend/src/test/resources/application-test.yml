@@ -24,3 +24,8 @@ spring:
           time_zone: UTC
   flyway:
     enabled: false
+
+app:
+  security:
+    rate-limit:
+      enabled: false

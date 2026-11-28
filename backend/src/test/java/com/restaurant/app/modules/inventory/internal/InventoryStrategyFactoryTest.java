@@ -111,8 +111,8 @@ class InventoryStrategyFactoryTest {
         // 1. Plato RECIPE_BOM_STRICT: Hamburguesa con receta de 0.2000 KG de carne
         dishBomId = UUID.randomUUID();
         jdbcTemplate.update(
-            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, created_at, version, inventory_strategy, allow_negative_stock_override) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            dishBomId, tenantId, branchId, categoryId, "BOM-01", "Hamburguesa BOM", "Con receta", new BigDecimal("35.00"), true, Instant.now(), 0L, "RECIPE_BOM_STRICT", false
+            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, created_at, version, inventory_strategy, allow_negative_stock_override, item_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            dishBomId, tenantId, branchId, categoryId, "BOM-01", "Hamburguesa BOM", "Con receta", new BigDecimal("35.00"), true, Instant.now(), 0L, "RECIPE_BOM_STRICT", false, "PHYSICAL_PRODUCT"
         );
         jdbcTemplate.update(
             "INSERT INTO dish_recipes (id, dish_id, ingredient_id, quantity) VALUES (?, ?, ?, ?)",
@@ -122,8 +122,8 @@ class InventoryStrategyFactoryTest {
         // 2. Plato DISH_AS_INVENTORY_UNIT: Empanada (unidad física directa en almacén)
         dishUnitId = UUID.randomUUID();
         jdbcTemplate.update(
-            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, created_at, version, inventory_strategy, allow_negative_stock_override) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            dishUnitId, tenantId, branchId, categoryId, "UNIT-01", "Empanada de Queso", "Unidad física", new BigDecimal("8.00"), true, Instant.now(), 0L, "DISH_AS_INVENTORY_UNIT", false
+            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, created_at, version, inventory_strategy, allow_negative_stock_override, item_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            dishUnitId, tenantId, branchId, categoryId, "UNIT-01", "Empanada de Queso", "Unidad física", new BigDecimal("8.00"), true, Instant.now(), 0L, "DISH_AS_INVENTORY_UNIT", false, "PHYSICAL_PRODUCT"
         );
 
         // Stock del plato unitario en branch_stock (20 unidades)
@@ -139,8 +139,8 @@ class InventoryStrategyFactoryTest {
         // 3. Plato COMMERCIAL_NO_INVENTORY: Bebida comercial sin control de stock
         dishCommercialId = UUID.randomUUID();
         jdbcTemplate.update(
-            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, created_at, version, inventory_strategy, allow_negative_stock_override) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            dishCommercialId, tenantId, branchId, categoryId, "COM-01", "Bebida Comercial Libre", "Sin stock", new BigDecimal("12.00"), true, Instant.now(), 0L, "COMMERCIAL_NO_INVENTORY", true
+            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, created_at, version, inventory_strategy, allow_negative_stock_override, item_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            dishCommercialId, tenantId, branchId, categoryId, "COM-01", "Bebida Comercial Libre", "Sin stock", new BigDecimal("12.00"), true, Instant.now(), 0L, "COMMERCIAL_NO_INVENTORY", true, "PHYSICAL_PRODUCT"
         );
     }
 

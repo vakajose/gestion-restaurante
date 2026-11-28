@@ -11,11 +11,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -211,5 +213,34 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().getInstance().toString()).isEqualTo("/api/v1/public/menu");
         assertThat(response.getBody().getProperties()).containsEntry("errorCode", "METHOD_NOT_ALLOWED");
         assertThat(response.getBody().getProperties()).containsKey("timestamp");
+    }
+
+    @Test
+    void shouldHandleOptimisticLockingFailureAs409ConflictProblemDetail() {
+        ObjectOptimisticLockingFailureException ex =
+            new ObjectOptimisticLockingFailureException("Order", UUID.randomUUID());
+
+        ResponseEntity<ProblemDetail> response = exceptionHandler.handleOptimisticLocking(ex, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(409);
+        assertThat(response.getBody().getTitle()).isEqualTo("Conflicto de concurrencia");
+        assertThat(response.getBody().getType().toString()).isEqualTo("https://restaurant.com/errors/concurrent-modification");
+        assertThat(response.getBody().getProperties()).containsEntry("errorCode", "CONCURRENT_MODIFICATION");
+    }
+
+    @Test
+    void shouldUnwrapWrappedOptimisticLockingExceptionInHandleUnhandled() {
+        RuntimeException wrapped = new RuntimeException(
+            "Commit failed",
+            new OptimisticLockingFailureException("Row was updated or deleted by another transaction")
+        );
+
+        ResponseEntity<ProblemDetail> response = exceptionHandler.handleUnhandled(wrapped, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getProperties()).containsEntry("errorCode", "CONCURRENT_MODIFICATION");
     }
 }

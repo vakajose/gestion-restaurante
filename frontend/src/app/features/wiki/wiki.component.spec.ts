@@ -67,4 +67,29 @@ describe('WikiComponent', () => {
     expect(reader.textContent).toContain('impresoras térmicas ESC/POS');
     expect(reader.querySelector('script')).toBeNull();
   });
+
+  it('debe redactar los manuales para usuario final sin jerga técnica de implementación (TASK-917)', () => {
+    authService.currentUser.set(adminUser);
+    fixture.detectChanges();
+
+    const forbiddenTerms = [
+      'IndexedDB',
+      'Dexie',
+      'OrderPaidEvent',
+      'overridePrice',
+      'RFC1918',
+      'mustChangePassword',
+      '/api/v1/',
+      'OFFLINE_OPTIMISTIC',
+      'SESSION_PACK',
+      'CUSTOMER_ONBOARDING',
+    ];
+
+    for (const article of component.authorizedArticles()) {
+      const fullText = `${article.title} ${article.summary} ${article.markdown}`;
+      for (const term of forbiddenTerms) {
+        expect(fullText).not.toContain(term);
+      }
+    }
+  });
 });

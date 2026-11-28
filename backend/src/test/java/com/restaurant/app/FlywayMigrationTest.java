@@ -430,4 +430,245 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V33__rate_limiting_platform_settings.sql should be discovered and seed all security.rate_limit.* keys")
+    void v33ScriptShouldSeedRateLimitSettings() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v33 = Arrays.stream(flyway.info().all())
+                .filter(m -> "33".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v33).isNotNull();
+        assertThat(v33.getScript()).isEqualTo("V33__rate_limiting_platform_settings.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V33__rate_limiting_platform_settings.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("security.rate_limit.enabled");
+        assertThat(sql).contains("security.rate_limit.login_per_account_per_minute");
+        assertThat(sql).contains("security.rate_limit.login_per_ip_per_minute");
+        assertThat(sql).contains("security.rate_limit.refresh_per_ip_per_minute");
+        assertThat(sql).contains("security.rate_limit.onboarding_per_ip_per_hour");
+        assertThat(sql).contains("security.rate_limit.check_slug_per_ip_per_minute");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V34__tenant_audit_logs_partitioned.sql should define declarative monthly range partitioning")
+    void v34ScriptShouldDefinePartitionedTenantAuditLogs() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v34 = Arrays.stream(flyway.info().all())
+                .filter(m -> "34".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v34).isNotNull();
+        assertThat(v34.getScript()).isEqualTo("V34__tenant_audit_logs_partitioned.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V34__tenant_audit_logs_partitioned.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS tenant_audit_logs");
+        assertThat(sql).containsIgnoringCase("PARTITION BY RANGE (created_at)");
+        assertThat(sql).containsIgnoringCase("PRIMARY KEY (id, created_at)");
+        assertThat(sql).containsIgnoringCase("idx_tenant_audit_logs_tenant_created");
+        assertThat(sql).containsIgnoringCase("idx_tenant_audit_logs_tenant_action");
+        assertThat(sql).containsIgnoringCase("ensure_tenant_audit_log_partition");
+        assertThat(sql).containsIgnoringCase("tenant_audit_logs_default");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V35__agnostic_pos_item_type_and_order_customer.sql should add item_type on dishes and customer_id on orders")
+    void v35ScriptShouldAddAgnosticPosColumns() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v35 = Arrays.stream(flyway.info().all())
+                .filter(m -> "35".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v35).isNotNull();
+        assertThat(v35.getScript()).isEqualTo("V35__agnostic_pos_item_type_and_order_customer.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V35__agnostic_pos_item_type_and_order_customer.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE dishes");
+        assertThat(sql).containsIgnoringCase("item_type");
+        assertThat(sql).containsIgnoringCase("PHYSICAL_PRODUCT");
+        assertThat(sql).containsIgnoringCase("SERVICE");
+        assertThat(sql).containsIgnoringCase("ALTER TABLE orders");
+        assertThat(sql).containsIgnoringCase("customer_id");
+    }
+
+    @Test
+    @DisplayName("V36__customers_and_fitness_profiles.sql should define customers and 1:1 fitness profile without anthropometric columns")
+    void v36ScriptShouldDefineCustomersAndFitnessProfiles() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v36 = Arrays.stream(flyway.info().all())
+                .filter(m -> "36".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v36).isNotNull();
+        assertThat(v36.getScript()).isEqualTo("V36__customers_and_fitness_profiles.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V36__customers_and_fitness_profiles.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS customers");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS customer_fitness_profiles");
+        assertThat(sql).containsIgnoringCase("uq_customers_tenant_document");
+        assertThat(sql).doesNotContainIgnoringCase("weight_kg");
+        assertThat(sql).doesNotContainIgnoringCase("height_cm");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V37__subscriptions_access_credentials_and_attendance.sql should define decoupled subscriptions, triggers, credentials and attendance logs")
+    void v37ScriptShouldDefineSubscriptionsAndAccessTables() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v37 = Arrays.stream(flyway.info().all())
+                .filter(m -> "37".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v37).isNotNull();
+        assertThat(v37.getScript()).isEqualTo("V37__subscriptions_access_credentials_and_attendance.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V37__subscriptions_access_credentials_and_attendance.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS membership_plans");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS membership_plan_triggers");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS customer_subscriptions");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS subscription_freezes");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS access_credentials");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS attendance_logs");
+        assertThat(sql).containsIgnoringCase("client_event_id UUID NULL UNIQUE");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V40__sales_lists_acl_and_batch_rules.sql should add selection_mode and daily_menu_rules")
+    void v40ScriptShouldDefineSalesListSelectionModeAndRules() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v40 = Arrays.stream(flyway.info().all())
+                .filter(m -> "40".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v40).isNotNull();
+        assertThat(v40.getScript()).isEqualTo("V40__sales_lists_acl_and_batch_rules.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V40__sales_lists_acl_and_batch_rules.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE daily_menus");
+        assertThat(sql).containsIgnoringCase("selection_mode");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS daily_menu_rules");
+        assertThat(sql).containsIgnoringCase("rule_type");
+        assertThat(sql).containsIgnoringCase("target_value");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V41__agnostic_seeders_and_full_catalog_naming.sql should clean system seeders and standardize Catálogo Completo")
+    void v41ScriptShouldCleanSeedersAndFullCatalogNaming() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v41 = Arrays.stream(flyway.info().all())
+                .filter(m -> "41".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v41).isNotNull();
+        assertThat(v41.getScript()).isEqualTo("V41__agnostic_seeders_and_full_catalog_naming.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V41__agnostic_seeders_and_full_catalog_naming.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("Catálogo Completo");
+        assertThat(sql).containsIgnoringCase("DELETE FROM roles");
+        assertThat(sql).containsIgnoringCase("UPDATE permissions");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

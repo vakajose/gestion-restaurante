@@ -303,7 +303,7 @@
               class="form-control w-full text-sm"
               data-testid="select-role"
             >
-              @for (r of availableRoles; track r.code) {
+              @for (r of availableRoles(); track r.code) {
                 <option [value]="r.code">{{ r.label }}</option>
               }
             </select>

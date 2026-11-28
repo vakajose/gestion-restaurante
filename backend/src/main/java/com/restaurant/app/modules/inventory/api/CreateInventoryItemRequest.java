@@ -31,6 +31,26 @@ public record CreateInventoryItemRequest(
     @DecimalMin(value = "0.0000", inclusive = true, message = "El stock mínimo no puede ser negativo")
     BigDecimal minStock,
 
-    Boolean isActive
+    Boolean isActive,
+
+    String catalogTarget,
+
+    UUID catalogCategoryId,
+
+    @DecimalMin(value = "0.00", inclusive = true, message = "El precio de venta no puede ser negativo")
+    BigDecimal catalogSalePrice
 ) {
+    public CreateInventoryItemRequest(
+        UUID branchId,
+        String code,
+        String name,
+        String unit,
+        InventoryItemType itemType,
+        BigDecimal baseUnitCost,
+        BigDecimal currentStock,
+        BigDecimal minStock,
+        Boolean isActive
+    ) {
+        this(branchId, code, name, unit, itemType, baseUnitCost, currentStock, minStock, isActive, null, null, null);
+    }
 }

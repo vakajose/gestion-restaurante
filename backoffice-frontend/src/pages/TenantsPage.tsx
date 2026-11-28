@@ -6,7 +6,7 @@ import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
-import { tenantsApi } from '../services/backofficeApi';
+import { tenantsApi, verticalsApi } from '../services/backofficeApi';
 import { ApiError } from '../services/httpClient';
 import type { BackofficeTenantListItemDto, OnboardingRequest, SubscriptionStatus } from '../types/api';
 import { formatInstantDateTime, formatCurrency } from '../utils/formatters';
@@ -43,6 +43,13 @@ export function TenantsPage() {
   const [branchAddress, setBranchAddress] = useState('');
   const [timezone, setTimezone] = useState('America/La_Paz');
   const [businessVertical, setBusinessVertical] = useState('RESTAURANT');
+  const [availableVerticals, setAvailableVerticals] = useState<
+    Array<{ code: string; displayName: string; enabled: boolean }>
+  >([
+    { code: 'RESTAURANT', displayName: 'Restaurante', enabled: true },
+    { code: 'GYM', displayName: 'Gimnasio / Fitness', enabled: true },
+    { code: 'RETAIL', displayName: 'Tienda / Retail', enabled: false },
+  ]);
   const [businessTemplate, setBusinessTemplate] =
     useState<OnboardingRequest['businessTemplate']>('TRADITIONAL');
   const [includeDemoCatalog, setIncludeDemoCatalog] = useState(true);
@@ -72,6 +79,23 @@ export function TenantsPage() {
   useEffect(() => {
     void loadTenants();
   }, [loadTenants]);
+
+  useEffect(() => {
+    verticalsApi
+      .listAll()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          setAvailableVerticals(
+            list.map((v) => ({
+              code: v.code,
+              displayName: v.displayName,
+              enabled: v.enabled,
+            })),
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   const handleLegalNameChange = (val: string) => {
     setLegalName(val);
@@ -332,15 +356,21 @@ export function TenantsPage() {
                     id="onb-vertical"
                     className="input-field"
                     value={businessVertical}
-                    onChange={(e) => setBusinessVertical(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setBusinessVertical(next);
+                      if (next === 'GYM') {
+                        setBusinessTemplate('GYM_STANDARD');
+                      } else if (businessTemplate === 'GYM_STANDARD') {
+                        setBusinessTemplate('TRADITIONAL');
+                      }
+                    }}
                   >
-                    <option value="RESTAURANT">Restaurante (Activo)</option>
-                    <option value="RETAIL" disabled>
-                      Tienda / Retail (Próximamente)
-                    </option>
-                    <option value="GYM" disabled>
-                      Gimnasio / Fitness (Próximamente)
-                    </option>
+                    {availableVerticals.map((v) => (
+                      <option key={v.code} value={v.code} disabled={!v.enabled}>
+                        {v.displayName} {v.enabled ? '(Activo)' : '(Próximamente)'}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -359,6 +389,7 @@ export function TenantsPage() {
                     <option value="FAST_FOOD">FAST_FOOD</option>
                     <option value="CAFE">CAFE</option>
                     <option value="BAR">BAR</option>
+                    <option value="GYM_STANDARD">GYM_STANDARD</option>
                     <option value="EMPTY">EMPTY</option>
                   </select>
                 </div>

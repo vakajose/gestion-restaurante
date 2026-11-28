@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import {
+  ActivatedRouteSnapshot,
   NavigationEnd,
   Router,
   RouterLink,
@@ -17,14 +18,17 @@ import {
 } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
-import { ThemeService } from './core/services/theme.service';
+import { ThemeService, isValidThemeId } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
 import { CompanyService } from './core/services/company.service';
+import { ConfigurationService } from './core/services/configuration.service';
+import { FinanceService } from './core/services/finance.service';
 import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
 import { PlatformBrandingService } from './core/services/platform-branding.service';
 import { VerticalProfileService } from './core/services/vertical-profile.service';
+import { RightSidebarService } from './core/services/right-sidebar.service';
 import { TenantBindingService } from './features/auth/tenant-binding.service';
 import {
   NavItem,
@@ -35,6 +39,7 @@ import { InactivityWarningModalComponent } from './core/components/inactivity-mo
 import {
   BadgeComponent,
   IconComponent,
+  LiveAttendanceSidebarComponent,
   ThemeCustomizerComponent,
   ToastPortalComponent,
 } from './shared/components/ui';
@@ -48,6 +53,7 @@ import { BranchDto, TenantDto } from './core/models/company.models';
     RouterLink,
     RouterLinkActive,
     ProductTourComponent,
+    LiveAttendanceSidebarComponent,
     InactivityWarningModalComponent,
     IconComponent,
     BadgeComponent,
@@ -68,8 +74,11 @@ export class AppComponent implements OnInit {
   readonly platformBrandingService = inject(PlatformBrandingService);
   readonly verticalProfileService = inject(VerticalProfileService);
   readonly navigationRegistry = inject(NavigationRegistryService);
+  readonly rightSidebarService = inject(RightSidebarService);
   private readonly companyService = inject(CompanyService, { optional: true });
+  private readonly configurationService = inject(ConfigurationService, { optional: true });
   private readonly tenantBindingService = inject(TenantBindingService, { optional: true });
+  private readonly financeService = inject(FinanceService, { optional: true });
 
   readonly title = this.platformBrandingService.brandName;
   readonly brandInitial = computed<string>(() => {
@@ -96,10 +105,32 @@ export class AppComponent implements OnInit {
   readonly isBranchDropdownOpen = signal<boolean>(false);
   readonly isSidebarOpen = signal<boolean>(false);
   readonly currentUrl = signal<string>('');
+  readonly isFullscreenShell = signal<boolean>(false);
   readonly expandedGroupIds = signal<Set<string>>(new Set(['team-security', 'system-config']));
   readonly activeFlyoutGroupId = signal<string | null>(null);
+  private readonly appliedDefaultExpandedIds = new Set<string>(['team-security', 'system-config']);
   private lastLoadedVerticalTenantId: string | null = null;
   private lastLoadedCompanyTenantId: string | null = null;
+  private lastLoadedShiftBranchKey: string | null = null;
+
+  readonly hasOpenShift = computed<boolean>(() => !!this.financeService?.hasOpenShift?.());
+  readonly canSeeShiftIndicator = computed<boolean>(() => {
+    const user = this.authService.currentUser();
+    if (!user || !this.financeService) {
+      return false;
+    }
+    if (
+      user.role === 'ADMIN_TENANT' ||
+      user.role === 'BRANCH_MANAGER' ||
+      user.role === 'SUPERADMIN'
+    ) {
+      return true;
+    }
+    return (
+      typeof this.authService.hasPrivilege === 'function' &&
+      this.authService.hasPrivilege(['pos:access', 'finance:shifts'])
+    );
+  });
 
   /**
    * Indica si en pantallas Desktop (>= 1024px) el sidebar está en modo Mini-Rail (76px solo íconos).
@@ -133,6 +164,7 @@ export class AppComponent implements OnInit {
 
   constructor() {
     this.currentUrl.set(this.router.url || '');
+    this.isFullscreenShell.set(this.resolveFullscreenShell());
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -140,6 +172,7 @@ export class AppComponent implements OnInit {
       )
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects || event.url);
+        this.isFullscreenShell.set(this.resolveFullscreenShell());
         this.autoExpandForUrl(this.currentUrl());
         this.activeFlyoutGroupId.set(null);
         this.closeSidebar();
@@ -159,9 +192,49 @@ export class AppComponent implements OnInit {
           next: (tenant) => this.companyInfo.set(tenant),
           error: () => undefined,
         });
+        this.configurationService?.loadTenantDefaultTheme?.()?.subscribe?.({
+          next: (themeId) => {
+            if (isValidThemeId(themeId)) {
+              this.themeService.applyCompanyDefaults({ activeThemeId: themeId }, false);
+            }
+          },
+          error: () => undefined,
+        });
       } else if (!user) {
         this.lastLoadedCompanyTenantId = null;
         this.companyInfo.set(null);
+      }
+
+      const activeBranchId =
+        this.branchContextService.activeBranchId() || user?.branchId || null;
+      const shiftKey = user && activeBranchId ? `${user.tenantId}:${activeBranchId}` : null;
+      if (shiftKey && shiftKey !== this.lastLoadedShiftBranchKey && this.canSeeShiftIndicator()) {
+        this.lastLoadedShiftBranchKey = shiftKey;
+        this.financeService?.loadCurrentShift?.(activeBranchId!)?.subscribe?.({ error: () => undefined });
+      } else if (!user) {
+        this.lastLoadedShiftBranchKey = null;
+      }
+    });
+
+    effect(() => {
+      const sections = this.navigationRegistry.sections();
+      const newlyExpanded: string[] = [];
+      for (const section of sections) {
+        for (const item of section.items) {
+          if (item.defaultExpanded && !this.appliedDefaultExpandedIds.has(item.id)) {
+            this.appliedDefaultExpandedIds.add(item.id);
+            newlyExpanded.push(item.id);
+          }
+        }
+      }
+      if (newlyExpanded.length > 0) {
+        this.expandedGroupIds.update((prev) => {
+          const next = new Set(prev);
+          for (const id of newlyExpanded) {
+            next.add(id);
+          }
+          return next;
+        });
       }
     });
   }
@@ -213,6 +286,18 @@ export class AppComponent implements OnInit {
 
   closeMiniRailFlyout(): void {
     this.activeFlyoutGroupId.set(null);
+  }
+
+  private resolveFullscreenShell(): boolean {
+    let route: ActivatedRouteSnapshot | null | undefined =
+      this.router.routerState?.snapshot?.root;
+    while (route) {
+      if (route.data?.['fullscreenShell'] === true) {
+        return true;
+      }
+      route = route.firstChild;
+    }
+    return false;
   }
 
   private autoExpandForUrl(url: string): void {
@@ -279,6 +364,28 @@ export class AppComponent implements OnInit {
 
   toggleTheme(): void {
     this.themeService.toggleTheme();
+  }
+
+  readonly canViewLiveAttendance = computed<boolean>(() => {
+    const user = this.authService.currentUser();
+    if (!user) {
+      return false;
+    }
+    const hasAccessModule =
+      this.verticalProfileService.hasProgram('ACCESS_RECEPTION') ||
+      this.verticalProfileService.hasProgram('ACCESS_KIOSK');
+    if (!hasAccessModule) {
+      return false;
+    }
+    if (user.role === 'ADMIN_TENANT' || user.role === 'SUPERADMIN') {
+      return true;
+    }
+    return this.authService.hasPrivilege(['access:live_feed', 'access:checkin']);
+  });
+
+  toggleLiveAttendance(): void {
+    this.rightSidebarService.toggle('live-attendance');
+    this.closeSidebar();
   }
 
   restartTour(): void {

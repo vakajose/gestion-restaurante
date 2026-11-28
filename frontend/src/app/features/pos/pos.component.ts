@@ -11,13 +11,19 @@ import { FinanceService } from '../../core/services/finance.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { CustomerService } from '../../core/services/customer.service';
+import { CustomerDirectoryItemDto } from '../../core/models/gym.models';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
-import { ReportTemplate } from '../../core/reporting/reporting.models';
+import {
+  ReportTemplate,
+  formatCompactReceiptTemplateLabel,
+} from '../../core/reporting/reporting.models';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   CachedProduct,
   CartItem,
+  OrderModeVisibility,
   PaymentMethod,
   OrderDto,
   OrderItemSelectionRequest,
@@ -44,6 +50,9 @@ import { BottomSheetComponent } from '../../shared/components/bottom-sheet/botto
   standalone: true,
   imports: [CommonModule, FormsModule, BottomSheetComponent],
   templateUrl: './pos.component.html',
+  host: {
+    '(document:keydown.escape)': 'onEscapeKey()',
+  },
 })
 export class PosComponent implements OnInit {
   readonly posService = inject(PosService);
@@ -56,6 +65,7 @@ export class PosComponent implements OnInit {
   readonly reportPrintService = inject(ReportPrintService);
   readonly reportingService = inject(ReportingService, { optional: true });
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
+  readonly customerService = inject(CustomerService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
@@ -68,6 +78,13 @@ export class PosComponent implements OnInit {
   readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
   readonly selectedReceiptTemplateId = signal<string>('');
   readonly isPrintingReceipt = signal<boolean>(false);
+  readonly selectedReceiptTemplateTitle = computed<string>(() => {
+    const selectedId = this.selectedReceiptTemplateId();
+    return (
+      this.availableReceiptTemplates().find((t) => t.id === selectedId)?.name ||
+      'Seleccionar formato de papel'
+    );
+  });
 
   // Filtros y Búsqueda
   readonly searchQuery = signal<string>('');
@@ -101,20 +118,63 @@ export class PosComponent implements OnInit {
   readonly receivedAmount = signal<number>(0);
   readonly orderNotes = signal<string>('');
   readonly selectedOrderType = signal<OrderType>('DINE_IN');
+  readonly customerId = signal<string | null>(null);
   readonly customerName = signal<string>('');
+  readonly customerSearchQuery = signal<string>('');
+  readonly directoryCustomers = signal<CustomerDirectoryItemDto[]>([]);
+  readonly filteredDirectoryCustomers = computed<CustomerDirectoryItemDto[]>(() => {
+    const q = this.customerSearchQuery().trim().toLowerCase();
+    const list = this.directoryCustomers();
+    if (!q) return list.slice(0, 6);
+    return list
+      .filter(
+        (c) =>
+          c.fullName.toLowerCase().includes(q) ||
+          (c.documentNumber ?? '').toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  });
   readonly customerPhone = signal<string>('');
   readonly deliveryAddress = signal<string>('');
   readonly deliveryFee = signal<number>(0);
   readonly deliveryNotes = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
 
-  // Parámetros operativos POS (TASK-711 / Configuración por Sucursal)
+  // Parámetros operativos POS (TASK-711 / Configuración por Sucursal / ADR-0038)
   readonly allowScheduledPickup = signal<boolean>(true);
   readonly deliveryFeeEnabled = signal<boolean>(false);
   readonly deliveryFeeDefault = signal<number>(0);
+  readonly orderModeVisibility = signal<OrderModeVisibility>('ALWAYS');
+  readonly enabledOrderModes = signal<OrderType[]>([
+    'DINE_IN',
+    'TAKEOUT',
+    'SCHEDULED_PICKUP',
+    'DELIVERY',
+  ]);
+  readonly rightPanelView = computed<'cart' | 'payment' | 'confirmation'>(() => {
+    if (this.showTicketModal()) return 'confirmation';
+    if (this.showCheckoutModal()) return 'payment';
+    return 'cart';
+  });
+  readonly hasPhysicalItemsInCart = computed<boolean>(() =>
+    this.posService.cartItems().some((item) => item.isCombo || item.itemType !== 'SERVICE')
+  );
+  readonly showOrderModeBar = computed<boolean>(() => {
+    const vis = this.orderModeVisibility();
+    if (vis === 'HIDDEN') return false;
+    if (vis === 'PHYSICAL_ITEMS_ONLY') return this.hasPhysicalItemsInCart();
+    return true;
+  });
   private hasManuallySelectedOrderType = false;
   private hasManuallyEditedDeliveryFee = false;
   private lastParamBranchId: string | null | undefined = undefined;
+
+  isOrderModeEnabled(mode: OrderType): boolean {
+    if (mode === 'SCHEDULED_PICKUP' && !this.allowScheduledPickup()) {
+      return false;
+    }
+    return this.enabledOrderModes().includes(mode);
+  }
 
   // Computeds para modalidades de servicio (ADR-0020 / TASK-505)
   readonly isDelivery = computed(() => this.selectedOrderType() === 'DELIVERY');
@@ -594,6 +654,34 @@ export class PosComponent implements OnInit {
             ? (allowOverrideParam.effectiveValue ?? allowOverrideParam.defaultValue ?? 'true').toLowerCase() === 'true'
             : true;
           this.allowManualPriceOverrideParam.set(allowOverride);
+
+          const visibilityParam = findParam('pos.order_mode_visibility');
+          const rawVis = (
+            visibilityParam?.effectiveValue ??
+            visibilityParam?.defaultValue ??
+            'ALWAYS'
+          ).toUpperCase();
+          const resolvedVis: OrderModeVisibility =
+            rawVis === 'HIDDEN' || rawVis === 'PHYSICAL_ITEMS_ONLY' ? rawVis : 'ALWAYS';
+          this.orderModeVisibility.set(resolvedVis);
+
+          const enabledModesParam = findParam('pos.enabled_order_modes');
+          const rawModes =
+            enabledModesParam?.effectiveValue ??
+            enabledModesParam?.defaultValue ??
+            'DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY';
+          const validAllModes: OrderType[] = ['DINE_IN', 'TAKEOUT', 'SCHEDULED_PICKUP', 'DELIVERY'];
+          const parsedModes = rawModes
+            .split(',')
+            .map((m) => m.trim().toUpperCase() as OrderType)
+            .filter((m) => validAllModes.includes(m));
+          const finalModes = parsedModes.length > 0 ? parsedModes : validAllModes;
+          this.enabledOrderModes.set(finalModes);
+          if (!finalModes.includes(this.selectedOrderType())) {
+            this.selectedOrderType.set(finalModes[0]);
+            this.deliveryFee.set(0);
+          }
+
           if ((this.canManualPriceOverride() || this.canManagePricingRules()) && typeof this.posService.loadCatalogBaseCosts === 'function') {
             void this.posService.loadCatalogBaseCosts(effectiveBranchId || undefined).catch(() => undefined);
           }
@@ -759,7 +847,7 @@ export class PosComponent implements OnInit {
       return;
     }
     if (dishes.length === 0) {
-      this.quickMenuError.set('Agrega al menos un plato del catálogo.');
+      this.quickMenuError.set('Agrega al menos un ítem del catálogo.');
       return;
     }
 
@@ -997,7 +1085,7 @@ export class PosComponent implements OnInit {
       case 'STARTER':
         return 'Entrada / Sopa';
       case 'MAIN':
-        return 'Segundo / Plato Fuerte';
+        return 'Principal';
       case 'DESSERT':
         return 'Postre';
       case 'BEVERAGE':
@@ -1606,11 +1694,11 @@ export class PosComponent implements OnInit {
       return;
     }
     if (prod.isSoldOut || (prod.quota !== undefined && prod.quota !== null && prod.quota <= 0)) {
-      this.showNotification('error', `El plato "${prod.name}" está AGOTADO en este turno`);
+      this.showNotification('error', `El ítem "${prod.name}" está AGOTADO en este turno`);
       return;
     }
     if (!prod.isAvailable) {
-      this.showNotification('warning', `El plato "${prod.name}" no está disponible`);
+      this.showNotification('warning', `El ítem "${prod.name}" no está disponible`);
       return;
     }
     if (prod.modifierGroups && prod.modifierGroups.length > 0) {
@@ -1744,7 +1832,48 @@ export class PosComponent implements OnInit {
     this.selectedPaymentMethod.set('CASH');
     this.receivedAmount.set(this.cartTotalWithDeliveryFee());
     this.orderNotes.set('');
+    this.loadDirectoryForCheckout();
     this.showCheckoutModal.set(true);
+  }
+
+  private loadDirectoryForCheckout(): void {
+    const user = this.authService.currentUser();
+    const canReadCustomers =
+      !!user &&
+      (user.role === 'ADMIN_TENANT' ||
+        user.role === 'SUPERADMIN' ||
+        this.authService.hasPrivilege('customers:read'));
+    if (!this.customerService || !canReadCustomers) {
+      return;
+    }
+    this.customerService.loadDirectory().subscribe({
+      next: (items) => this.directoryCustomers.set(items ?? []),
+      error: () => {
+        void this.customerService?.searchOfflineDirectory('').then((cached) => {
+          this.directoryCustomers.set(cached);
+        });
+      },
+    });
+  }
+
+  selectPosCustomer(customer: CustomerDirectoryItemDto): void {
+    this.customerId.set(customer.id);
+    this.customerName.set(customer.fullName);
+    if (customer.phone && !this.customerPhone().trim()) {
+      this.customerPhone.set(customer.phone);
+    }
+    this.customerSearchQuery.set('');
+  }
+
+  clearSelectedPosCustomer(): void {
+    this.customerId.set(null);
+  }
+
+  onCustomerNameInput(value: string): void {
+    this.customerName.set(value);
+    if (this.customerId() && !value.trim()) {
+      this.customerId.set(null);
+    }
   }
 
   closeCheckoutModal(): void {
@@ -1780,18 +1909,33 @@ export class PosComponent implements OnInit {
       const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined;
       const cashShiftId = this.financeService.currentShift()?.id || null;
 
-      const order = await this.posService.checkout(
-        this.selectedPaymentMethod(),
-        this.orderNotes(),
-        branchId,
-        cashShiftId,
-        this.selectedOrderType(),
-        this.customerName(),
-        this.customerPhone(),
-        this.deliveryAddress(),
-        this.deliveryFee(),
-        this.deliveryNotes()
-      );
+      const activeCustomerId = this.customerId();
+      const order = activeCustomerId
+        ? await this.posService.checkout(
+            this.selectedPaymentMethod(),
+            this.orderNotes(),
+            branchId,
+            cashShiftId,
+            this.selectedOrderType(),
+            this.customerName(),
+            this.customerPhone(),
+            this.deliveryAddress(),
+            this.deliveryFee(),
+            this.deliveryNotes(),
+            activeCustomerId
+          )
+        : await this.posService.checkout(
+            this.selectedPaymentMethod(),
+            this.orderNotes(),
+            branchId,
+            cashShiftId,
+            this.selectedOrderType(),
+            this.customerName(),
+            this.customerPhone(),
+            this.deliveryAddress(),
+            this.deliveryFee(),
+            this.deliveryNotes()
+          );
 
       const finalTotal = order.totalAmount ?? expectedTotalBeforeCheckout;
       this.ticketReceivedAmount.set(paidBeforeCheckout);
@@ -1830,6 +1974,17 @@ export class PosComponent implements OnInit {
   closeTicketModal(): void {
     this.showTicketModal.set(false);
     this.lastOrder.set(null);
+    this.customerId.set(null);
+  }
+
+  onEscapeKey(): void {
+    if (this.showTicketModal()) {
+      this.closeTicketModal();
+    }
+  }
+
+  getCompactReceiptTemplateLabel(template: ReportTemplate): string {
+    return formatCompactReceiptTemplateLabel(template, this.availableReceiptTemplates());
   }
 
   loadReceiptTemplates(): void {

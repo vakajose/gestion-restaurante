@@ -131,21 +131,21 @@ public class DataInitializer implements CommandLineRunner {
             "INVENTORY_DEDUCTION_MODE",
             "AUTOMATIC_PERMISSIVE",
             "STRING",
-            "Modo de deducción de recetas en Kardex"
+            "Modo de deducción de inventario en Kardex"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
-            "Permite crear cajeros y cocineros sin correo electrónico"
+            "Permite crear operadores sin correo electrónico"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "ALLOW_DYNAMIC_REGISTRATION",
             "true",
             "BOOLEAN",
-            "Permite registro público de nuevos restaurantes"
+            "Permite registro público de nuevas empresas"
         );
 
         // Branch-level Settings
@@ -155,7 +155,7 @@ public class DataInitializer implements CommandLineRunner {
             "AUTO_PRINT_TICKETS",
             "true",
             "BOOLEAN",
-            "Impresión automática de tickets de comanda"
+            "Impresión automática de tickets de venta"
         );
         branchConfigService.setSetting(
             tenant.getId(),
@@ -226,14 +226,14 @@ public class DataInitializer implements CommandLineRunner {
             "INVENTORY_DEDUCTION_MODE",
             "AUTOMATIC_PERMISSIVE",
             "STRING",
-            "Modo de deducción de recetas en Kardex"
+            "Modo de deducción de inventario en Kardex"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
-            "Permite crear cajeros y cocineros sin correo electrónico"
+            "Permite crear operadores sin correo electrónico"
         );
 
         branchConfigService.setSetting(
@@ -242,7 +242,7 @@ public class DataInitializer implements CommandLineRunner {
             "AUTO_PRINT_TICKETS",
             "true",
             "BOOLEAN",
-            "Impresión automática de tickets de comanda"
+            "Impresión automática de tickets de venta"
         );
         branchConfigService.setSetting(
             tenant.getId(),
@@ -313,14 +313,14 @@ public class DataInitializer implements CommandLineRunner {
             "INVENTORY_DEDUCTION_MODE",
             "AUTOMATIC_PERMISSIVE",
             "STRING",
-            "Modo de deducción de recetas en Kardex"
+            "Modo de deducción de inventario en Kardex"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
-            "Permite crear cajeros y cocineros sin correo electrónico"
+            "Permite crear operadores sin correo electrónico"
         );
 
         branchConfigService.setSetting(
@@ -329,7 +329,7 @@ public class DataInitializer implements CommandLineRunner {
             "AUTO_PRINT_TICKETS",
             "true",
             "BOOLEAN",
-            "Impresión automática de tickets de comanda"
+            "Impresión automática de tickets de venta"
         );
         branchConfigService.setSetting(
             tenant.getId(),

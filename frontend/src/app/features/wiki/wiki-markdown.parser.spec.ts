@@ -42,4 +42,27 @@ describe('parseWikiMarkdown (XSS-safe AST)', () => {
       });
     }
   });
+
+  it('debe parsear diagramas locales SVG bajo /assets/wiki-diagrams/ como figure y rechazar rutas externas o traversal', () => {
+    const safeMd = '![Flujo de Planes](/assets/wiki-diagrams/flujo_planes_pos.svg)';
+    const safeBlocks = parseWikiMarkdown(safeMd);
+    expect(safeBlocks).toEqual([
+      {
+        kind: 'figure',
+        alt: 'Flujo de Planes',
+        src: '/assets/wiki-diagrams/flujo_planes_pos.svg',
+      },
+    ]);
+
+    const unsafeInputs = [
+      '![Evil](https://attacker.tld/evil.svg)',
+      '![XSS](javascript:alert(1))',
+      '![Traversal](/assets/wiki-diagrams/../secrets.svg)',
+      '![Png](/assets/wiki-diagrams/foto.png)',
+    ];
+    for (const bad of unsafeInputs) {
+      const blocks = parseWikiMarkdown(bad);
+      expect(blocks.every((b) => b.kind !== 'figure')).toBe(true);
+    }
+  });
 });

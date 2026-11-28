@@ -982,7 +982,7 @@ describe('PosComponent', () => {
       fixture.detectChanges();
 
       const warning = fixture.nativeElement.querySelector('[data-testid="empty-catalog-warning"]');
-      expect(warning?.textContent).toContain('Vas a abrir tu turno sin ningún plato registrado. ¿Estás seguro?');
+      expect(warning?.textContent).toContain('Vas a abrir tu turno sin ningún ítem registrado. ¿Estás seguro?');
 
       // Primer clic: exige confirmación explícita y NO abre turno todavía
       component.confirmOpenShift();
@@ -1065,14 +1065,14 @@ describe('PosComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="pricing-rules-modal"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="toggle-daily-menu-mode-btn"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="filter-course-all"]')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('[data-testid="desktop-sync-btn"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="sync-pending-btn"]')).toBeTruthy();
     });
 
     it('debe mostrar directamente el botón de abrir turno sin desplegable contextual cuando la caja está cerrada', () => {
       mockFinanceService.hasOpenShift.set(false);
       fixture.detectChanges();
 
-      const openShiftBtn = fixture.nativeElement.querySelector('[data-testid="desktop-open-shift-btn"]');
+      const openShiftBtn = fixture.nativeElement.querySelector('[data-testid="open-shift-cta-btn"]');
       expect(openShiftBtn).toBeTruthy();
       expect(openShiftBtn.textContent).toContain('Abrir Turno');
     });
@@ -1109,6 +1109,109 @@ describe('PosComponent', () => {
       const cashierElem = fixture.nativeElement.querySelector('[data-testid="ticket-cashier-name"]');
       expect(cashierElem).toBeTruthy();
       expect(cashierElem.textContent).toContain('Juan Cajero');
+    });
+
+    it('debe mostrar etiquetas cortas en mm en el selector de comprobante y exponer botones de salida explícitos (BUG-901)', () => {
+      component.lastOrder.set({
+        id: 'ord-bug-901',
+        branchId: 'branch-100',
+        cashShiftId: 'shift-open-uuid-1',
+        cashierId: 'usr-1',
+        ticketNumber: 'T-1001',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 210.0,
+        createdAt: '2026-11-27T11:41:01Z',
+        items: [
+          {
+            dishId: 'p-1',
+            dishName: 'Casuales 80',
+            quantity: 1,
+            unitPrice: 80.0,
+            subtotal: 80.0,
+          },
+        ],
+      });
+      component.availableReceiptTemplates.set([
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-58', name: 'Ticket POS 58mm Ultra Compacto', paperFormat: 'ROLL_58MM', stylePreset: 'MINIMALIST' },
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-80-min', name: 'Ticket POS 80mm Compacto (Ahorrador)', paperFormat: 'ROLL_80MM', stylePreset: 'MINIMALIST' },
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-80-det', name: 'Ticket POS 80mm Detallado (Completo)', paperFormat: 'ROLL_80MM', stylePreset: 'DETAILED' },
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-letter', name: 'Comprobante Carta', paperFormat: 'LETTER', stylePreset: 'DETAILED' },
+      ]);
+      component.selectedReceiptTemplateId.set('tpl-58');
+      component.showTicketModal.set(true);
+      fixture.detectChanges();
+
+      const selectEl: HTMLSelectElement | null = fixture.nativeElement.querySelector('[data-testid="pos-select-receipt-template"]');
+      expect(selectEl).toBeTruthy();
+      const options = Array.from(selectEl!.querySelectorAll('option'));
+      expect(options.map((opt) => opt.textContent?.trim())).toEqual(['58mm', '80mm Comp.', '80mm Det.', 'Carta']);
+      expect(options.map((opt) => opt.title)).toEqual([
+        'Ticket POS 58mm Ultra Compacto',
+        'Ticket POS 80mm Compacto (Ahorrador)',
+        'Ticket POS 80mm Detallado (Completo)',
+        'Comprobante Carta',
+      ]);
+
+      const closeXBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="close-ticket-x-btn"]');
+      const closeFooterBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="close-ticket-btn"]');
+      expect(closeXBtn).toBeTruthy();
+      expect(closeFooterBtn).toBeTruthy();
+
+      closeXBtn!.click();
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(false);
+      expect(component.lastOrder()).toBeNull();
+    });
+
+    it('debe cerrar el modal de comprobante al hacer click en el backdrop o presionar Escape, pero no al clickear la tarjeta (BUG-901)', () => {
+      component.lastOrder.set({
+        id: 'ord-bug-901-esc',
+        branchId: 'branch-100',
+        cashShiftId: 'shift-open-uuid-1',
+        cashierId: 'usr-1',
+        ticketNumber: 'T-1002',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 50.0,
+        createdAt: '2026-11-27T11:45:00Z',
+        items: [{ dishId: 'p-1', dishName: 'Sopa', quantity: 1, unitPrice: 50.0, subtotal: 50.0 }],
+      });
+      component.showTicketModal.set(true);
+      fixture.detectChanges();
+
+      const cardEl: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="ticket-modal-card"]');
+      expect(cardEl).toBeTruthy();
+      cardEl!.click();
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(true);
+
+      const backdropEl: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="ticket-modal-backdrop"]');
+      expect(backdropEl).toBeTruthy();
+      backdropEl!.click();
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(false);
+      expect(component.lastOrder()).toBeNull();
+
+      component.lastOrder.set({
+        id: 'ord-bug-901-esc-2',
+        branchId: 'branch-100',
+        cashShiftId: 'shift-open-uuid-1',
+        cashierId: 'usr-1',
+        ticketNumber: 'T-1003',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 50.0,
+        createdAt: '2026-11-27T11:46:00Z',
+        items: [{ dishId: 'p-1', dishName: 'Sopa', quantity: 1, unitPrice: 50.0, subtotal: 50.0 }],
+      });
+      component.showTicketModal.set(true);
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(component.showTicketModal()).toBe(false);
+      expect(component.lastOrder()).toBeNull();
     });
   });
 
@@ -1742,7 +1845,7 @@ describe('PosComponent', () => {
       mockFinanceService.hasOpenShift.set(false);
       const fullCatalogSystemMenu = {
         id: 'menu-system-full',
-        name: 'Carta Completa',
+        name: 'Catálogo Completo',
         priceMode: 'INDIVIDUAL_ITEMS' as const,
         isActive: true,
         isTemplate: true,
@@ -2048,6 +2151,137 @@ describe('PosComponent', () => {
 
       expect(mockPosService.setOrderDiscount).toHaveBeenCalledWith('FIXED', 15);
       expect(component.showOrderDiscountModal()).toBe(false);
+    });
+  });
+
+  describe('POS Agnóstico y Panel Derecho de 3 Vistas (TASK-907 / Stitch)', () => {
+    it('no debe renderizar h1 propio en el POS y debe alternar las 3 vistas en el panel derecho', async () => {
+      expect(fixture.nativeElement.querySelector('h1')).toBeFalsy();
+
+      mockPosService.totalAmount.set(220);
+      mockPosService.cartItems.set([
+        {
+          dishId: 'srv-1',
+          code: 'SRV-001',
+          name: 'Mensualidad Full',
+          unitPrice: 220,
+          quantity: 1,
+          subtotal: 220,
+          itemType: 'SERVICE',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.rightPanelView()).toBe('cart');
+      const checkoutBtn = fixture.nativeElement.querySelector('[data-testid="open-checkout-btn"]') as HTMLButtonElement;
+      checkoutBtn.click();
+      fixture.detectChanges();
+
+      expect(component.rightPanelView()).toBe('payment');
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-payment-panel"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="confirm-checkout-btn"]')).toBeTruthy();
+
+      mockPosService.checkout.mockResolvedValue({
+        id: 'ord-srv-1',
+        branchId: 'branch-100',
+        ticketNumber: 'T-9001',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 220,
+        createdAt: new Date().toISOString(),
+        items: [],
+      } as OrderDto);
+
+      await component.confirmCheckout();
+      fixture.detectChanges();
+
+      expect(component.rightPanelView()).toBe('confirmation');
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-confirmation-view"]')).toBeTruthy();
+    });
+
+    it('debe respetar pos.order_mode_visibility (PHYSICAL_ITEMS_ONLY / HIDDEN) y pos.enabled_order_modes', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([
+          { key: 'pos.order_mode_visibility', defaultValue: 'ALWAYS', effectiveValue: 'PHYSICAL_ITEMS_ONLY' },
+          { key: 'pos.enabled_order_modes', defaultValue: 'DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY', effectiveValue: 'TAKEOUT,DELIVERY' },
+        ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      );
+
+      component.loadPosParameters('branch-100');
+      mockPosService.cartItems.set([
+        {
+          dishId: 'srv-1',
+          code: 'SRV-001',
+          name: 'Pase Diario',
+          unitPrice: 25,
+          quantity: 1,
+          subtotal: 25,
+          itemType: 'SERVICE',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.showOrderModeBar()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-topbar-modality-selector"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-service-only-badge"]')).toBeFalsy();
+
+      mockPosService.cartItems.set([
+        {
+          dishId: 'p-1',
+          code: 'HAMB-01',
+          name: 'Hamburguesa Doble',
+          unitPrice: 35,
+          quantity: 1,
+          subtotal: 35,
+          itemType: 'PHYSICAL_PRODUCT',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.showOrderModeBar()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-dine-in"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-takeout"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-delivery"]')).toBeTruthy();
+    });
+  });
+
+  describe('Stitch Checkout Mini Summary & Terminología Agnóstica (TASK-918 / TASK-914B)', () => {
+    it('debe renderizar resumen compacto de ítems en la vista Confirmar Pago y eliminar terminología Comanda', () => {
+      mockPosService.cartItems.set([
+        {
+          dishId: 'p-1',
+          code: 'MEM-01',
+          name: 'Plan Mensual Full',
+          unitPrice: 180,
+          quantity: 1,
+          subtotal: 180,
+          itemType: 'SERVICE',
+        },
+        {
+          dishId: 'p-2',
+          code: 'BEB-01',
+          name: 'Agua Mineral 500ml',
+          unitPrice: 10,
+          quantity: 2,
+          subtotal: 20,
+          itemType: 'PHYSICAL_PRODUCT',
+        },
+      ]);
+      component.showCheckoutModal.set(true);
+      fixture.detectChanges();
+
+      const summary = fixture.nativeElement.querySelector('[data-testid="checkout-mini-items-summary"]') as HTMLElement;
+      expect(summary).toBeTruthy();
+      expect(summary.textContent).toContain('1×');
+      expect(summary.textContent).toContain('Plan Mensual Full');
+      expect(summary.textContent).toContain('Bs. 180.00');
+      expect(summary.textContent).toContain('2×');
+      expect(summary.textContent).toContain('Agua Mineral 500ml');
+      expect(summary.textContent).toContain('Bs. 20.00');
+
+      const rootText = (fixture.nativeElement as HTMLElement).textContent?.toLowerCase() ?? '';
+      expect(rootText).not.toContain('comanda');
     });
   });
 });

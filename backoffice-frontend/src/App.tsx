@@ -13,6 +13,7 @@ import { PlatformSettingsPage } from './pages/PlatformSettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TenantDetailPage } from './pages/TenantDetailPage';
 import { TenantsPage } from './pages/TenantsPage';
+import { VerticalsPage } from './pages/VerticalsPage';
 import { WikiPage } from './pages/WikiPage';
 
 export function AppRoutes() {
@@ -27,6 +28,7 @@ export function AppRoutes() {
           <Route path="/tenants" element={<TenantsPage />} />
           <Route path="/tenants/:id" element={<TenantDetailPage />} />
           <Route path="/plans" element={<PlansPage />} />
+          <Route path="/platform/verticals" element={<VerticalsPage />} />
           <Route path="/platform/settings" element={<PlatformSettingsPage />} />
           <Route path="/platform/observability" element={<ObservabilityPage />} />
           <Route path="/platform/wiki" element={<WikiPage />} />

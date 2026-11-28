@@ -141,11 +141,11 @@
             Bs. {{ ((s.totalCashSales || 0) + (s.totalCardSales || 0) + (s.totalOtherSales || 0)) | number:'1.2-2' }}
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {{ financeService.shiftOrders().length }} comandas procesadas
+            {{ financeService.shiftOrders().length }} ventas procesadas
           </p>
         } @else {
           <div class="text-2xl font-bold text-gray-400">Bs. 0.00</div>
-          <p class="text-xs text-gray-400 mt-1">0 comandas</p>
+          <p class="text-xs text-gray-400 mt-1">0 ventas</p>
         }
       </div>
     </app-card>
@@ -185,7 +185,7 @@
       class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer"
     >
       <app-icon name="receipt-list" size="sm"></app-icon>
-      <span>Comandas y Ventas del Turno</span>
+      <span>Ventas y Pedidos del Turno</span>
       <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-medium bg-canvas text-gray-700 dark:text-gray-300">
         {{ filteredOrders().length }}
       </span>
@@ -229,7 +229,7 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- TAB 1: COMANDAS Y VENTAS DEL TURNO ACTIVO -->
+  <!-- TAB 1: VENTAS Y PEDIDOS DEL TURNO ACTIVO -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'orders') {
     <div class="space-y-4">
@@ -401,7 +401,7 @@
                       type="button"
                       (click)="viewOrderDetail(order)"
                       class="text-primary hover:underline font-semibold cursor-pointer text-xs"
-                      title="Ver los platos de esta comanda"
+                      title="Ver los ítems de esta venta"
                     >
                       {{ order.items.length }} ítem(s)
                     </button>
@@ -425,7 +425,7 @@
                   <td colspan="8" class="py-12 text-center text-gray-400 dark:text-gray-500">
                     <div class="flex flex-col items-center justify-center space-y-2">
                       <app-icon name="receipt-list" size="lg"></app-icon>
-                      <p class="text-sm font-medium">No se registraron comandas en este turno.</p>
+                      <p class="text-sm font-medium">No se registraron ventas en este turno.</p>
                       <p class="text-xs">Las órdenes completadas en POS aparecerán automáticamente aquí.</p>
                     </div>
                   </td>
@@ -600,7 +600,7 @@
   <!-- ========================================================================= -->
   @if (activeTab() === 'authorizations') {
     <div class="space-y-4" data-testid="tab-authorizations-content">
-      <app-card title="Autorizaciones del Turno Activo" subtitle="Supervisión de solicitudes de anulación de comandas y retiros de gaveta">
+      <app-card title="Autorizaciones del Turno Activo" subtitle="Supervisión de solicitudes de anulación de ventas y retiros de gaveta">
         <app-authorization-queue
           [authorizations]="financeService.authorizations()"
           [viewMode]="'CASHIER'"
@@ -771,11 +771,11 @@
 </app-modal>
 
 <!-- ========================================================================= -->
-<!-- MODAL: DETALLE DE COMANDA / TICKET -->
+<!-- MODAL: DETALLE DE VENTA / TICKET -->
 <!-- ========================================================================= -->
 <app-modal
   [isOpen]="isDetailModalOpen()"
-  [title]="'Comanda #' + (selectedOrder()?.ticketNumber || '')"
+  [title]="'Venta #' + (selectedOrder()?.ticketNumber || '')"
   [subtitle]="'Fecha: ' + (selectedOrder()?.createdAt | date:'dd/MM/yyyy HH:mm:ss') + ' | Cajero: ' + (selectedOrder()?.cashierName || selectedOrder()?.cashierId || 'Cajero')"
   size="lg"
   [hasCustomFooter]="true"
@@ -834,7 +834,7 @@
         <table class="w-full text-left text-xs">
           <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase">
             <tr>
-              <th class="py-2 px-3">Plato</th>
+              <th class="py-2 px-3">Producto / Servicio</th>
               <th class="py-2 px-3 text-center">Cant.</th>
               <th class="py-2 px-3 text-right">Precio Unit.</th>
               <th class="py-2 px-3 text-right">Subtotal</th>
@@ -886,7 +886,7 @@
           </div>
         } @else {
           <div class="flex justify-between text-gray-600 dark:text-gray-300">
-            <span>Subtotal Comanda:</span>
+            <span>Subtotal Venta:</span>
             <span>Bs. {{ ord.totalAmount | number:'1.2-2' }}</span>
           </div>
         }
@@ -906,28 +906,28 @@
 
   @if (selectedOrder(); as ord) {
     <!-- Custom Footer con Botón de Reimpresión y Cancelación -->
-    <div modalFooter class="flex items-center justify-between w-full gap-3">
-      <div class="flex items-center gap-2">
+    <div modalFooter class="flex flex-wrap items-center justify-between w-full gap-3">
+      <div class="flex items-center gap-2 min-w-0">
         @if (availableReceiptTemplates().length > 1) {
-          <div class="flex items-center gap-1.5 text-xs">
-            <label for="cash-receipt-template" class="text-bodytext dark:text-darklink font-medium">Plantilla:</label>
+          <div class="flex items-center gap-1.5 text-xs min-w-0">
+            <label for="cash-receipt-template" class="text-bodytext dark:text-darklink font-medium shrink-0">Plantilla:</label>
             <select
               id="cash-receipt-template"
               [ngModel]="selectedReceiptTemplateId()"
               (ngModelChange)="selectedReceiptTemplateId.set($event)"
-              class="form-select text-xs py-1.5 px-2 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
+              class="form-select text-xs py-1.5 px-2 w-auto max-w-[130px] shrink-0 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
               data-testid="cash-select-receipt-template"
-              title="Seleccionar Plantilla de Impresión"
+              [title]="selectedReceiptTemplateTitle()"
             >
               @for (tpl of availableReceiptTemplates(); track tpl.id) {
-                <option [value]="tpl.id">{{ tpl.name }} ({{ tpl.paperFormat }})</option>
+                <option [value]="tpl.id" [title]="tpl.name">{{ getCompactReceiptTemplateLabel(tpl) }}</option>
               }
             </select>
           </div>
         }
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2 ml-auto shrink-0">
         @if (ord.orderStatus === 'PAID') {
           <app-button
             data-testid="btn-cancel-order"
@@ -961,11 +961,11 @@
 </app-modal>
 
 <!-- ========================================================================= -->
-<!-- MODAL: CANCELACIÓN DE COMANDA CON REINTEGRO Y PIN DE SUPERVISOR (ADR-0019) -->
+<!-- MODAL: CANCELACIÓN DE VENTA CON REINTEGRO Y PIN DE SUPERVISOR (ADR-0019) -->
 <!-- ========================================================================= -->
 <app-modal
   [isOpen]="showCancelOrderModal()"
-  title="Cancelación de Comanda y Reintegro"
+  title="Cancelación de Venta y Reintegro"
   subtitle="Anulación de orden con registro en caja e inventario"
   [hasCustomFooter]="true"
   (closeModal)="closeCancelOrderModal()"
@@ -990,9 +990,9 @@
         >
           <option value="CUSTOMER_RETRACTED">Desistimiento del Cliente / Demora</option>
           <option value="TYPING_ERROR">Error de Digitación / Mesa Equivocada</option>
-          <option value="KITCHEN_ISSUE">Falla en Cocina / Insumo Agotado</option>
+          <option value="KITCHEN_ISSUE">Falla de Preparación / Stock Agotado</option>
           <option value="QUALITY_COMPLAINT">Reclamo de Calidad</option>
-          <option value="DUPLICATE_ORDER">Comanda Duplicada</option>
+          <option value="DUPLICATE_ORDER">Venta Duplicada</option>
         </select>
       </app-form-field>
 
@@ -1044,7 +1044,7 @@
         <div class="p-3 bg-canvas rounded-lg border border-border space-y-1">
           <div class="flex items-center justify-between">
             <label for="switchWasPrepared" class="font-semibold text-text select-none cursor-pointer">
-              ¿El plato ya fue elaborado en cocina?
+              ¿El ítem ya fue preparado / despachado?
             </label>
             <input
               id="switchWasPrepared"

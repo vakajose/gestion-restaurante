@@ -7,6 +7,7 @@ import {
   PricingRuleDto,
 } from '../models/pos.models';
 import { ComboDto, ShiftMenuDto, ShiftMenuItemDto } from '../models/catalog.models';
+import { CachedCustomerEntity, PendingAttendanceEntity } from '../models/gym.models';
 
 export interface ScopedCachedCategory extends CachedCategory {
   tenantId?: string;
@@ -52,6 +53,8 @@ export class RestaurantPosDb extends Dexie {
   cachedPricingRules!: Table<CachedPricingRule, string>;
   pendingOrders!: Table<PendingOrderEntity, number>;
   activeShift!: Table<ActiveShiftEntity, string>;
+  cachedCustomers!: Table<CachedCustomerEntity, string>;
+  pendingAttendanceLogs!: Table<PendingAttendanceEntity, number>;
 
   constructor(options?: DexieOptions) {
     super('RestaurantPosDb', options);
@@ -79,6 +82,10 @@ export class RestaurantPosDb extends Dexie {
     });
     this.version(4).stores({
       cachedPricingRules: 'id, tenantId, branchId, ruleType, isActive',
+    });
+    this.version(5).stores({
+      cachedCustomers: 'id, tenantId, homeBranchId, documentNumber, fullName, status',
+      pendingAttendanceLogs: '++localId, clientEventId, tenantId, branchId, syncStatus, checkedInAt',
     });
   }
 }

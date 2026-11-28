@@ -20,6 +20,8 @@ public interface UserPublicApi {
 
     void seedDefaultRolesForTenant(UUID tenantId);
 
+    void seedDefaultRolesForTenant(UUID tenantId, String businessVertical);
+
     UserSummaryDto createUser(UUID tenantId, CreateUserRequest request);
 
     UserSummaryDto updateUser(UUID tenantId, UUID userId, UpdateUserRequest request);

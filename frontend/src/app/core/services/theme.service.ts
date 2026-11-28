@@ -4,25 +4,164 @@ import { isPlatformBrowser } from '@angular/common';
 export const THEME_STORAGE_KEY = 'app_theme';
 export const UI_PREFERENCES_STORAGE_KEY = 'app_ui_preferences';
 
-export type SurfacePreset = 'slate-clean' | 'warm-tinted' | 'dark-nav';
-export type BrandPalette = 'blue' | 'aqua' | 'purple' | 'emerald' | 'orange';
+export type ThemeId =
+  | 'tecton-light'
+  | 'tecton-dark'
+  | 'forest-light'
+  | 'forest-dark'
+  | 'ocean-light'
+  | 'ocean-dark'
+  | 'wine-light'
+  | 'wine-dark';
+export type ThemeFamily = 'tecton' | 'forest' | 'ocean' | 'wine';
+export type ThemeMode = 'light' | 'dark';
 export type SidebarCollapseMode = 'mini-rail' | 'full-hide';
 
+export const THEME_FAMILY_LABELS: Record<ThemeFamily, string> = {
+  tecton: 'Tecton',
+  forest: 'Forest',
+  ocean: 'Océano',
+  wine: 'Burdeos',
+};
+
+export interface CuratedThemeDefinition {
+  id: ThemeId;
+  family: ThemeFamily;
+  mode: ThemeMode;
+  label: string;
+  description: string;
+  swatches: {
+    canvas: string;
+    surface: string;
+    primary: string;
+    accent: string;
+  };
+}
+
+export const CURATED_THEMES: readonly CuratedThemeDefinition[] = [
+  {
+    id: 'tecton-light',
+    family: 'tecton',
+    mode: 'light',
+    label: 'Tecton Claro',
+    description: 'Slate claro, tarjetas nítidas, Azul marca y acento Naranja',
+    swatches: {
+      canvas: '#EEF2F7',
+      surface: '#FFFFFF',
+      primary: '#5D87FF',
+      accent: '#EA580C',
+    },
+  },
+  {
+    id: 'tecton-dark',
+    family: 'tecton',
+    mode: 'dark',
+    label: 'Tecton Oscuro',
+    description: 'Azul noche suave, superficies elevadas y acento Naranja',
+    swatches: {
+      canvas: '#141C2B',
+      surface: '#1E293B',
+      primary: '#5D87FF',
+      accent: '#F97316',
+    },
+  },
+  {
+    id: 'forest-light',
+    family: 'forest',
+    mode: 'light',
+    label: 'Forest Claro',
+    description: 'Butter Cream, sidebar Forest Green y acento Rojo Terracota',
+    swatches: {
+      canvas: '#F4EAD5',
+      surface: '#FCF8EE',
+      primary: '#1E3B2F',
+      accent: '#B9382C',
+    },
+  },
+  {
+    id: 'forest-dark',
+    family: 'forest',
+    mode: 'dark',
+    label: 'Forest Oscuro',
+    description: 'Bosque profundo suave, títulos crema y acento Terracota',
+    swatches: {
+      canvas: '#13201A',
+      surface: '#1C2E26',
+      primary: '#4F9D7A',
+      accent: '#DF5A49',
+    },
+  },
+  {
+    id: 'ocean-light',
+    family: 'ocean',
+    mode: 'light',
+    label: 'Océano Claro',
+    description: 'Slate costero fresco, cian profundo y acento Naranja',
+    swatches: {
+      canvas: '#EDF4F7',
+      surface: '#FFFFFF',
+      primary: '#0E7490',
+      accent: '#EA580C',
+    },
+  },
+  {
+    id: 'ocean-dark',
+    family: 'ocean',
+    mode: 'dark',
+    label: 'Océano Oscuro',
+    description: 'Slate abisal nocturno, cian luminoso y acento Naranja',
+    swatches: {
+      canvas: '#0F1B24',
+      surface: '#172834',
+      primary: '#22D3EE',
+      accent: '#EA580C',
+    },
+  },
+  {
+    id: 'wine-light',
+    family: 'wine',
+    mode: 'light',
+    label: 'Burdeos Claro',
+    description: 'Piedra rosa cálida, burdeos ejecutivo y acento Ámbar',
+    swatches: {
+      canvas: '#F6F0F2',
+      surface: '#FFFFFF',
+      primary: '#881337',
+      accent: '#D97706',
+    },
+  },
+  {
+    id: 'wine-dark',
+    family: 'wine',
+    mode: 'dark',
+    label: 'Burdeos Oscuro',
+    description: 'Ciruela nocturno, rosa carmesí y acento Ámbar dorado',
+    swatches: {
+      canvas: '#1C1216',
+      surface: '#291B20',
+      primary: '#FB7185',
+      accent: '#D97706',
+    },
+  },
+];
+
 export interface UiThemePreferences {
-  themeMode: 'light' | 'dark';
-  surfacePreset: SurfacePreset;
-  brandPalette: BrandPalette;
+  activeThemeId: ThemeId;
+  themeMode: ThemeMode;
   sidebarCollapseMode: SidebarCollapseMode;
   isDesktopSidebarCollapsed: boolean;
 }
 
 const DEFAULT_PREFERENCES: UiThemePreferences = {
+  activeThemeId: 'tecton-light',
   themeMode: 'light',
-  surfacePreset: 'slate-clean',
-  brandPalette: 'blue',
   sidebarCollapseMode: 'mini-rail',
   isDesktopSidebarCollapsed: false,
 };
+
+export function isValidThemeId(val: unknown): val is ThemeId {
+  return typeof val === 'string' && CURATED_THEMES.some((t) => t.id === val);
+}
 
 @Injectable({
   providedIn: 'root',
@@ -30,10 +169,14 @@ const DEFAULT_PREFERENCES: UiThemePreferences = {
 export class ThemeService {
   private readonly platformId = inject(PLATFORM_ID);
 
-  readonly isDarkMode = signal<boolean>(false);
-  readonly themeMode = computed<'light' | 'dark'>(() => (this.isDarkMode() ? 'dark' : 'light'));
-  readonly surfacePreset = signal<SurfacePreset>(DEFAULT_PREFERENCES.surfacePreset);
-  readonly brandPalette = signal<BrandPalette>(DEFAULT_PREFERENCES.brandPalette);
+  readonly themes = CURATED_THEMES;
+  readonly activeThemeId = signal<ThemeId>(DEFAULT_PREFERENCES.activeThemeId);
+  readonly activeTheme = computed<CuratedThemeDefinition>(
+    () => CURATED_THEMES.find((t) => t.id === this.activeThemeId()) ?? CURATED_THEMES[0]
+  );
+  readonly activeFamily = computed<ThemeFamily>(() => this.activeTheme().family);
+  readonly isDarkMode = computed<boolean>(() => this.activeTheme().mode === 'dark');
+  readonly themeMode = computed<ThemeMode>(() => this.activeTheme().mode);
   readonly sidebarCollapseMode = signal<SidebarCollapseMode>(DEFAULT_PREFERENCES.sidebarCollapseMode);
   readonly isDesktopSidebarCollapsed = signal<boolean>(DEFAULT_PREFERENCES.isDesktopSidebarCollapsed);
 
@@ -44,18 +187,15 @@ export class ThemeService {
     }
 
     effect(() => {
-      const dark = this.isDarkMode();
-      const surface = this.surfacePreset();
-      const brand = this.brandPalette();
+      const theme = this.activeTheme();
       const collapseMode = this.sidebarCollapseMode();
       const collapsed = this.isDesktopSidebarCollapsed();
 
       if (this.isBrowser()) {
-        this.applyDomAttributes(dark, surface, brand);
+        this.applyDomAttributes(theme);
         this.persistPreferences({
-          themeMode: dark ? 'dark' : 'light',
-          surfacePreset: surface,
-          brandPalette: brand,
+          activeThemeId: theme.id,
+          themeMode: theme.mode,
           sidebarCollapseMode: collapseMode,
           isDesktopSidebarCollapsed: collapsed,
         });
@@ -63,32 +203,34 @@ export class ThemeService {
     });
   }
 
+  setThemeById(themeId: ThemeId): void {
+    if (!isValidThemeId(themeId)) {
+      return;
+    }
+    this.activeThemeId.set(themeId);
+    if (this.isBrowser()) {
+      this.applyDomAttributes();
+      this.persistPreferences();
+    }
+  }
+
+  setThemeFamily(family: ThemeFamily): void {
+    const mode = this.themeMode();
+    const target = CURATED_THEMES.find((t) => t.family === family && t.mode === mode);
+    if (target) {
+      this.setThemeById(target.id);
+    }
+  }
+
   toggleTheme(): void {
     this.setTheme(!this.isDarkMode());
   }
 
   setTheme(dark: boolean): void {
-    this.isDarkMode.set(dark);
-    if (this.isBrowser()) {
-      this.applyDomAttributes();
-      this.persistPreferences();
-    }
-  }
-
-  setSurfacePreset(preset: SurfacePreset): void {
-    this.surfacePreset.set(preset);
-    if (this.isBrowser()) {
-      this.applyDomAttributes();
-      this.persistPreferences();
-    }
-  }
-
-  setBrandPalette(palette: BrandPalette): void {
-    this.brandPalette.set(palette);
-    if (this.isBrowser()) {
-      this.applyDomAttributes();
-      this.persistPreferences();
-    }
+    const family = this.activeFamily();
+    const targetMode: ThemeMode = dark ? 'dark' : 'light';
+    const target = CURATED_THEMES.find((t) => t.family === family && t.mode === targetMode);
+    this.setThemeById(target ? target.id : dark ? 'tecton-dark' : 'tecton-light');
   }
 
   setSidebarCollapseMode(mode: SidebarCollapseMode): void {
@@ -110,22 +252,17 @@ export class ThemeService {
   }
 
   /**
-   * Aplica valores predeterminados corporativos (p. ej. desde configuración del Tenant)
-   * únicamente si el operador no tiene una preferencia personalizada activa en localStorage,
-   * o si se fuerza mediante force = true.
+   * Aplica valores predeterminados corporativos únicamente si el operador no tiene
+   * una preferencia personalizada activa en localStorage, o si force = true.
    */
   applyCompanyDefaults(defaults: Partial<UiThemePreferences>, force = false): void {
     if (!force && this.isBrowser() && localStorage.getItem(UI_PREFERENCES_STORAGE_KEY)) {
       return;
     }
-    if (defaults.themeMode !== undefined) {
-      this.isDarkMode.set(defaults.themeMode === 'dark');
-    }
-    if (defaults.surfacePreset !== undefined) {
-      this.surfacePreset.set(defaults.surfacePreset);
-    }
-    if (defaults.brandPalette !== undefined) {
-      this.brandPalette.set(defaults.brandPalette);
+    if (defaults.activeThemeId && isValidThemeId(defaults.activeThemeId)) {
+      this.activeThemeId.set(defaults.activeThemeId);
+    } else if (defaults.themeMode !== undefined) {
+      this.setTheme(defaults.themeMode === 'dark');
     }
     if (defaults.sidebarCollapseMode !== undefined) {
       this.sidebarCollapseMode.set(defaults.sidebarCollapseMode);
@@ -137,9 +274,7 @@ export class ThemeService {
   }
 
   resetToDefaults(): void {
-    this.isDarkMode.set(false);
-    this.surfacePreset.set(DEFAULT_PREFERENCES.surfacePreset);
-    this.brandPalette.set(DEFAULT_PREFERENCES.brandPalette);
+    this.activeThemeId.set(DEFAULT_PREFERENCES.activeThemeId);
     this.sidebarCollapseMode.set(DEFAULT_PREFERENCES.sidebarCollapseMode);
     this.isDesktopSidebarCollapsed.set(false);
     if (this.isBrowser()) {
@@ -154,18 +289,17 @@ export class ThemeService {
 
     if (rawPrefs) {
       try {
-        const parsed = JSON.parse(rawPrefs) as Partial<UiThemePreferences>;
-        if (parsed.themeMode === 'dark' || parsed.themeMode === 'light') {
-          this.isDarkMode.set(parsed.themeMode === 'dark');
-        } else if (savedTheme !== null) {
-          this.isDarkMode.set(savedTheme === 'dark');
+        const parsed = JSON.parse(rawPrefs) as Partial<UiThemePreferences> & {
+          brandPalette?: string;
+        };
+        if (isValidThemeId(parsed.activeThemeId)) {
+          this.activeThemeId.set(parsed.activeThemeId);
+        } else if (parsed.themeMode === 'dark' || savedTheme === 'dark') {
+          this.activeThemeId.set('tecton-dark');
+        } else {
+          this.activeThemeId.set('tecton-light');
         }
-        if (parsed.surfacePreset && ['slate-clean', 'warm-tinted', 'dark-nav'].includes(parsed.surfacePreset)) {
-          this.surfacePreset.set(parsed.surfacePreset);
-        }
-        if (parsed.brandPalette && ['blue', 'aqua', 'purple', 'emerald', 'orange'].includes(parsed.brandPalette)) {
-          this.brandPalette.set(parsed.brandPalette);
-        }
+
         if (parsed.sidebarCollapseMode && ['mini-rail', 'full-hide'].includes(parsed.sidebarCollapseMode)) {
           this.sidebarCollapseMode.set(parsed.sidebarCollapseMode);
         }
@@ -174,37 +308,33 @@ export class ThemeService {
         }
         return;
       } catch {
-        // Fallback a clave simple si el JSON está corrupto
+        // Fallback si el JSON está corrupto
       }
     }
 
     const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
     const initialDark = savedTheme !== null ? savedTheme === 'dark' : prefersDark;
-    this.isDarkMode.set(initialDark);
+    this.activeThemeId.set(initialDark ? 'tecton-dark' : 'tecton-light');
   }
 
-  private applyDomAttributes(
-    dark = this.isDarkMode(),
-    surface = this.surfacePreset(),
-    brand = this.brandPalette()
-  ): void {
+  private applyDomAttributes(theme = this.activeTheme()): void {
     if (!this.isBrowser()) return;
     const root = document.documentElement;
-    if (dark) {
+    root.setAttribute('data-theme', theme.id);
+    if (theme.mode === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
-    root.setAttribute('data-surface', surface);
-    root.setAttribute('data-brand', brand);
+    root.removeAttribute('data-surface');
+    root.removeAttribute('data-brand');
   }
 
   private persistPreferences(prefs?: UiThemePreferences): void {
     if (!this.isBrowser()) return;
     const current: UiThemePreferences = prefs ?? {
-      themeMode: this.isDarkMode() ? 'dark' : 'light',
-      surfacePreset: this.surfacePreset(),
-      brandPalette: this.brandPalette(),
+      activeThemeId: this.activeThemeId(),
+      themeMode: this.themeMode(),
       sidebarCollapseMode: this.sidebarCollapseMode(),
       isDesktopSidebarCollapsed: this.isDesktopSidebarCollapsed(),
     };

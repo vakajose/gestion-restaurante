@@ -7,15 +7,23 @@ import com.restaurant.app.modules.backoffice.internal.BackofficeTenantService.Ba
 import com.restaurant.app.modules.backoffice.internal.BackofficeTenantService.BackofficeTenantListItemDto;
 import com.restaurant.app.modules.backoffice.internal.BackofficeTenantService.DashboardOverviewDto;
 import com.restaurant.app.modules.backoffice.internal.BackofficeTenantService.TenantTelemetryReportDto;
+import com.restaurant.app.modules.company.api.CompanyPublicApi;
+import com.restaurant.app.modules.company.api.TenantProgramsAndMenuDto;
+import com.restaurant.app.modules.company.api.UpdateTenantMenuRequest;
+import com.restaurant.app.modules.company.api.UpdateTenantProgramsRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,9 +39,22 @@ import java.util.UUID;
 class BackofficeTenantController {
 
     private final BackofficeTenantService tenantService;
+    private final CompanyPublicApi companyPublicApi;
+    private final PlatformAuditService auditService;
 
     BackofficeTenantController(BackofficeTenantService tenantService) {
+        this(tenantService, null, null);
+    }
+
+    @Autowired
+    BackofficeTenantController(
+        BackofficeTenantService tenantService,
+        ObjectProvider<CompanyPublicApi> companyPublicApiProvider,
+        ObjectProvider<PlatformAuditService> auditServiceProvider
+    ) {
         this.tenantService = tenantService;
+        this.companyPublicApi = companyPublicApiProvider != null ? companyPublicApiProvider.getIfAvailable() : null;
+        this.auditService = auditServiceProvider != null ? auditServiceProvider.getIfAvailable() : null;
     }
 
     @GetMapping("/dashboard/overview")
@@ -123,5 +144,77 @@ class BackofficeTenantController {
             actor,
             PlatformAuditService.resolveClientIp(servletRequest)
         ));
+    }
+
+    @GetMapping("/tenants/{tenantId}/programs-and-menu")
+    ResponseEntity<TenantProgramsAndMenuDto> getTenantProgramsAndMenu(@PathVariable UUID tenantId) {
+        return ResponseEntity.ok(companyPublicApi.getTenantProgramsAndMenu(tenantId));
+    }
+
+    @PutMapping("/tenants/{tenantId}/programs")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    ResponseEntity<TenantProgramsAndMenuDto> updateTenantPrograms(
+        @PathVariable UUID tenantId,
+        @RequestBody UpdateTenantProgramsRequest request,
+        @AuthenticationPrincipal PlatformPrincipal actor,
+        HttpServletRequest servletRequest
+    ) {
+        UUID actorId = actor != null ? actor.adminId() : null;
+        TenantProgramsAndMenuDto updated = companyPublicApi.updateTenantPrograms(tenantId, request, actorId);
+        if (auditService != null) {
+            auditService.record(
+                actor,
+                "TENANT_PROGRAMS_UPDATED",
+                "TENANT",
+                tenantId.toString(),
+                java.util.Map.of("overridesCount", updated.overrides().size(), "effectiveCount", updated.effectiveProgramCodes().size()),
+                PlatformAuditService.resolveClientIp(servletRequest)
+            );
+        }
+        return ResponseEntity.ok(updated);
+    }
+
+    @PutMapping("/tenants/{tenantId}/menu")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    ResponseEntity<TenantProgramsAndMenuDto> updateTenantMenu(
+        @PathVariable UUID tenantId,
+        @RequestBody UpdateTenantMenuRequest request,
+        @AuthenticationPrincipal PlatformPrincipal actor,
+        HttpServletRequest servletRequest
+    ) {
+        UUID actorId = actor != null ? actor.adminId() : null;
+        TenantProgramsAndMenuDto updated = companyPublicApi.updateTenantMenuOverride(tenantId, request, actorId);
+        if (auditService != null) {
+            auditService.record(
+                actor,
+                "TENANT_MENU_OVERRIDDEN",
+                "TENANT",
+                tenantId.toString(),
+                java.util.Map.of("sectionsCount", updated.menuSections().size()),
+                PlatformAuditService.resolveClientIp(servletRequest)
+            );
+        }
+        return ResponseEntity.ok(updated);
+    }
+
+    @DeleteMapping("/tenants/{tenantId}/menu")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    ResponseEntity<TenantProgramsAndMenuDto> resetTenantMenu(
+        @PathVariable UUID tenantId,
+        @AuthenticationPrincipal PlatformPrincipal actor,
+        HttpServletRequest servletRequest
+    ) {
+        TenantProgramsAndMenuDto updated = companyPublicApi.resetTenantMenuOverride(tenantId);
+        if (auditService != null) {
+            auditService.record(
+                actor,
+                "TENANT_MENU_RESET_TO_VERTICAL",
+                "TENANT",
+                tenantId.toString(),
+                java.util.Map.of("businessVertical", updated.businessVertical()),
+                PlatformAuditService.resolveClientIp(servletRequest)
+            );
+        }
+        return ResponseEntity.ok(updated);
     }
 }

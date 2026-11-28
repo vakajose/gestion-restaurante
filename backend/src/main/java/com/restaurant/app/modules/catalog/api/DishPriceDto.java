@@ -18,8 +18,17 @@ public record DishPriceDto(
     List<ModifierGroupDto> modifierGroups,
     String imageUrl,
     UUID branchId,
-    InventoryStrategy inventoryStrategy
+    InventoryStrategy inventoryStrategy,
+    CatalogItemType itemType
 ) {
+    public DishPriceDto(UUID dishId, String code, String name, String description,
+                        UUID categoryId, String categoryName, BigDecimal basePrice,
+                        BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable,
+                        List<ModifierGroupDto> modifierGroups, String imageUrl, UUID branchId,
+                        InventoryStrategy inventoryStrategy) {
+        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, modifierGroups, imageUrl, branchId, inventoryStrategy, CatalogItemType.PHYSICAL_PRODUCT);
+    }
+
     public DishPriceDto(UUID dishId, String code, String name, String description,
                         UUID categoryId, String categoryName, BigDecimal basePrice,
                         BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable,
@@ -50,5 +59,6 @@ public record DishPriceDto(
     public DishPriceDto {
         modifierGroups = modifierGroups != null ? List.copyOf(modifierGroups) : List.of();
         inventoryStrategy = inventoryStrategy != null ? inventoryStrategy : InventoryStrategy.RECIPE_BOM_STRICT;
+        itemType = itemType != null ? itemType : CatalogItemType.PHYSICAL_PRODUCT;
     }
 }

@@ -15,6 +15,8 @@ interface IngredientRepository extends JpaRepository<Ingredient, UUID> {
 
     Optional<Ingredient> findByTenantIdAndInventoryItemId(UUID tenantId, UUID inventoryItemId);
 
+    Optional<Ingredient> findByTenantIdAndNameIgnoreCase(UUID tenantId, String name);
+
     boolean existsByTenantIdAndNameIgnoreCase(UUID tenantId, String name);
 
     List<Ingredient> findByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);

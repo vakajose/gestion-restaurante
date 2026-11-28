@@ -1,10 +1,15 @@
 package com.restaurant.app.core.security.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
+import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.BranchRepository;
+import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
 import com.restaurant.app.core.security.AppUser;
@@ -12,6 +17,7 @@ import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.Role;
 import com.restaurant.app.core.security.RolePermission;
 import com.restaurant.app.core.security.RolePermissionRepository;
+import com.restaurant.app.core.security.RolePermissionsChangedEvent;
 import com.restaurant.app.core.security.RoleRepository;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.TenantContextHolder;
@@ -27,6 +33,7 @@ import com.restaurant.app.core.security.api.UserPublicApi;
 import com.restaurant.app.core.security.api.UserSummaryDto;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -54,6 +61,8 @@ class UserManagementServiceImpl implements UserPublicApi {
     private final TenantEntitlementService tenantEntitlementService;
     private final SessionPublicApi sessionPublicApi;
     private final ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final ObjectProvider<TenantRepository> tenantRepositoryProvider;
 
     UserManagementServiceImpl(
         AppUserRepository appUserRepository,
@@ -74,6 +83,61 @@ class UserManagementServiceImpl implements UserPublicApi {
             passwordEncoder,
             tenantEntitlementService,
             sessionPublicApi,
+            null,
+            null,
+            null
+        );
+    }
+
+    UserManagementServiceImpl(
+        AppUserRepository appUserRepository,
+        BranchRepository branchRepository,
+        RoleRepository roleRepository,
+        RolePermissionRepository rolePermissionRepository,
+        UserBranchRepository userBranchRepository,
+        PasswordEncoder passwordEncoder,
+        TenantEntitlementService tenantEntitlementService,
+        SessionPublicApi sessionPublicApi,
+        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider
+    ) {
+        this(
+            appUserRepository,
+            branchRepository,
+            roleRepository,
+            rolePermissionRepository,
+            userBranchRepository,
+            passwordEncoder,
+            tenantEntitlementService,
+            sessionPublicApi,
+            passwordChangePolicyProvider,
+            null,
+            null
+        );
+    }
+
+    UserManagementServiceImpl(
+        AppUserRepository appUserRepository,
+        BranchRepository branchRepository,
+        RoleRepository roleRepository,
+        RolePermissionRepository rolePermissionRepository,
+        UserBranchRepository userBranchRepository,
+        PasswordEncoder passwordEncoder,
+        TenantEntitlementService tenantEntitlementService,
+        SessionPublicApi sessionPublicApi,
+        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
+        this(
+            appUserRepository,
+            branchRepository,
+            roleRepository,
+            rolePermissionRepository,
+            userBranchRepository,
+            passwordEncoder,
+            tenantEntitlementService,
+            sessionPublicApi,
+            passwordChangePolicyProvider,
+            eventPublisherProvider,
             null
         );
     }
@@ -88,7 +152,9 @@ class UserManagementServiceImpl implements UserPublicApi {
         PasswordEncoder passwordEncoder,
         TenantEntitlementService tenantEntitlementService,
         SessionPublicApi sessionPublicApi,
-        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider
+        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<TenantRepository> tenantRepositoryProvider
     ) {
         this.appUserRepository = appUserRepository;
         this.branchRepository = branchRepository;
@@ -99,10 +165,34 @@ class UserManagementServiceImpl implements UserPublicApi {
         this.tenantEntitlementService = tenantEntitlementService;
         this.sessionPublicApi = sessionPublicApi;
         this.passwordChangePolicyProvider = passwordChangePolicyProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
+        this.tenantRepositoryProvider = tenantRepositoryProvider;
     }
 
     private PasswordChangePolicyPort resolvePolicyPort() {
         return passwordChangePolicyProvider != null ? passwordChangePolicyProvider.getIfAvailable() : null;
+    }
+
+    private void publishAudit(UUID tenantId, UUID branchId, String action, AuditSeverity severity, UUID targetUserId, java.util.Map<String, ?> details) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            UUID actorId = TenantContextHolder.getUserId();
+            String actorUsername = TenantContextHolder.getContext().map(c -> c.username()).orElse(null);
+            publisher.publishEvent(TenantAuditEvent.normal(
+                tenantId,
+                branchId,
+                actorId,
+                actorUsername,
+                action,
+                AuditCategory.RBAC,
+                severity,
+                "USER",
+                targetUserId != null ? targetUserId.toString() : null,
+                details,
+                null,
+                null
+            ));
+        }
     }
 
     @Override
@@ -154,10 +244,26 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Override
     @Transactional
     public void seedDefaultRolesForTenant(UUID tenantId) {
+        TenantRepository tenantRepo = tenantRepositoryProvider != null ? tenantRepositoryProvider.getIfAvailable() : null;
+        String vertical = tenantRepo != null
+            ? tenantRepo.findById(tenantId).map(Tenant::getBusinessVertical).orElse("RESTAURANT")
+            : "RESTAURANT";
+        seedDefaultRolesForTenant(tenantId, vertical);
+    }
+
+    @Override
+    @Transactional
+    public void seedDefaultRolesForTenant(UUID tenantId, String businessVertical) {
         createSystemRoleIfNotExists(tenantId, "ADMIN_TENANT", "Administrador de Empresa", "Acceso total a la administración de la empresa");
         createSystemRoleIfNotExists(tenantId, "BRANCH_MANAGER", "Gerente de Sucursal", "Gestión operativa, inventarios y caja de sucursal");
         createSystemRoleIfNotExists(tenantId, "CASHIER", "Cajero", "Operación de ventas y punto de venta");
-        createSystemRoleIfNotExists(tenantId, "KITCHEN", "Cocina", "Visualización de comandas y recetas");
+        if (businessVertical == null || "RESTAURANT".equalsIgnoreCase(businessVertical.trim())) {
+            createSystemRoleIfNotExists(tenantId, "KITCHEN", "Cocina", "Visualización de pedidos y preparación en cocina");
+        }
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new RolePermissionsChangedEvent(tenantId, null));
+        }
     }
 
     private void createSystemRoleIfNotExists(UUID tenantId, String code, String name, String description) {
@@ -193,7 +299,7 @@ class UserManagementServiceImpl implements UserPublicApi {
             throw new ResourceConflictException("El correo electrónico '" + email + "' ya está registrado en esta empresa");
         }
 
-        if (request.branchId() != null && branchRepository.findByTenantIdAndId(tenantId, request.branchId()).isEmpty()) {
+        if (request.branchId() != null && !branchRepository.existsByTenantIdAndId(tenantId, request.branchId())) {
             throw new EntityNotFoundException("Sucursal no encontrada: " + request.branchId());
         }
 
@@ -249,7 +355,7 @@ class UserManagementServiceImpl implements UserPublicApi {
             throw new ResourceConflictException("El correo electrónico '" + email + "' ya está registrado en esta empresa");
         }
 
-        if (request.branchId() != null && branchRepository.findByTenantIdAndId(tenantId, request.branchId()).isEmpty()) {
+        if (request.branchId() != null && !branchRepository.existsByTenantIdAndId(tenantId, request.branchId())) {
             throw new EntityNotFoundException("Sucursal no encontrada: " + request.branchId());
         }
 
@@ -312,6 +418,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         if (!isActive) {
             sessionPublicApi.revokeAllUserSessions(userId);
         }
+        publishAudit(tenantId, updated.getBranchId(), "USER_STATUS_TOGGLED", AuditSeverity.WARN, updated.getId(), java.util.Map.of("isActive", isActive, "username", updated.getUsername()));
         return toUserSummaryDto(updated);
     }
 
@@ -350,6 +457,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         appUserRepository.save(user);
+        publishAudit(tenantId, user.getBranchId(), "USER_PASSWORD_CHANGED", AuditSeverity.INFO, user.getId(), java.util.Map.of("username", user.getUsername()));
     }
 
     @Override
@@ -366,6 +474,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         user.setMustChangePassword(true);
         AppUser updated = appUserRepository.save(user);
         sessionPublicApi.revokeAllUserSessions(userId);
+        publishAudit(tenantId, updated.getBranchId(), "USER_PASSWORD_ADMIN_RESET", AuditSeverity.WARN, updated.getId(), java.util.Map.of("username", updated.getUsername()));
         return toUserSummaryDto(updated);
     }
 
@@ -380,6 +489,7 @@ class UserManagementServiceImpl implements UserPublicApi {
 
         user.setPinHash(passwordEncoder.encode(pin));
         appUserRepository.save(user);
+        publishAudit(tenantId, user.getBranchId(), "USER_PIN_UPDATED", AuditSeverity.WARN, user.getId(), java.util.Map.of("username", user.getUsername()));
     }
 
     @Override
@@ -471,7 +581,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         userBranchRepository.deleteByUserId(userId);
         userBranchRepository.flush();
         for (UUID bid : toAssign) {
-            if (branchRepository.findByTenantIdAndId(tenantId, bid).isPresent()) {
+            if (branchRepository.existsByTenantIdAndId(tenantId, bid)) {
                 userBranchRepository.save(new UserBranch(tenantId, userId, bid));
             }
         }

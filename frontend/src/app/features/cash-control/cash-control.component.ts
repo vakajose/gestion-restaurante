@@ -14,7 +14,7 @@ import { PlatformBrandingService } from '../../core/services/platform-branding.s
 import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
-import { ReportTemplate } from '../../core/reporting/reporting.models';
+import { ReportTemplate, formatCompactReceiptTemplateLabel } from '../../core/reporting/reporting.models';
 import { CashShiftDto, ExpenseDto, ExpenseType, formatExpenseTypeLabel } from '../../core/models/finance.models';
 import { OrderDto, CancellationReason, RefundMethod } from '../../core/models/pos.models';
 
@@ -65,6 +65,16 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
   readonly selectedReceiptTemplateId = signal<string>('');
   readonly isPrintingReceipt = signal<boolean>(false);
+
+  readonly selectedReceiptTemplateTitle = computed(() => {
+    const id = this.selectedReceiptTemplateId();
+    const match = this.availableReceiptTemplates().find((t) => t.id === id);
+    return match ? `${match.name} (${match.paperFormat})` : 'Seleccionar Plantilla de Impresión';
+  });
+
+  getCompactReceiptTemplateLabel(tpl: ReportTemplate): string {
+    return formatCompactReceiptTemplateLabel(tpl, this.availableReceiptTemplates());
+  }
 
   readonly currentBranchId = computed(() =>
     this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined
@@ -630,7 +640,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (res) => {
           this.isSubmittingCancel.set(false);
-          this.notifService.success(`Comanda #${res.ticketNumber} cancelada exitosamente.`);
+          this.notifService.success(`Venta #${res.ticketNumber} cancelada exitosamente.`);
           this.closeCancelOrderModal();
           this.closeDetailModal();
           this.refreshAll();
@@ -656,7 +666,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
         requestType: 'ORDER_CANCELLATION',
         referenceId: order.id,
         amount: order.totalAmount,
-        justification: `Cancelación comanda #${order.ticketNumber} (${this.cancelReason()}). ${this.cancelNotes() || ''}`.trim(),
+        justification: `Cancelación venta #${order.ticketNumber} (${this.cancelReason()}). ${this.cancelNotes() || ''}`.trim(),
       })
       .subscribe({
         next: () => {

@@ -45,11 +45,11 @@ status: "active"
 | **PB-033** | Modelo de Inventario Parametrizable (Almacén General vs Sucursal) | Inventario & Arquitectura | En Backlog | Por Planificar |
 | **PB-005** | Consolidación Financiera y Reportería Multi-Sucursal | Finanzas / BI | En Backlog | Por Planificar |
 | **PB-024** | Panel de Analítica, Métricas de Negocio y Rentabilidad Neta | BI / Analítica Financiera | En Backlog (Candidato Sprint 9) | Por Planificar |
-| **PB-085** | Hardening `@Version` (`409`), IP Confiable (`X-Forwarded-For`), Headers HTTP y Auditoría AOP | Core, Seguridad & Arquitectura | Sprint 9 Planificado | `TASK-901` |
-| **PB-086** | Caché Selectivo Multi-Tenant (`Spring Cache + Caffeine`) y Optimización `existsBy`/`getReferenceById` | Core, Catálogo & Performance | Sprint 9 Planificado | `TASK-902` |
-| **PB-087** | Sesión Segura (`HttpOnly` Cookie + RAM) Compatible con POS Offline y Futuro Kiosko `GYM` | Auth, Seguridad & UX | Sprint 9 Planificado | `TASK-903` |
-| **PB-088** | Rate Limiting Adaptativo en Auth/Onboarding Parametrizable en Backoffice (`platform_settings`) | Seguridad & Backoffice | Sprint 9 Planificado | `TASK-904` |
-| **PB-089** | Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable (`tenant_audit_logs`) | Auditoría, Core & BD | Sprint 9 Planificado | `TASK-905` |
+| **PB-085** | Hardening `@Version` (`409`), IP Confiable (`X-Forwarded-For`), Headers HTTP y Auditoría AOP | Core, Seguridad & Arquitectura | Completado Sprint 9A | `TASK-901` ✅ |
+| **PB-086** | Caché Selectivo Multi-Tenant (`Spring Cache + Caffeine`) y Optimización `existsBy`/`getReferenceById` | Core, Catálogo & Performance | Completado Sprint 9A | `TASK-902` ✅ |
+| **PB-087** | Sesión Segura (`HttpOnly` Cookie + RAM) Compatible con POS Offline y Futuro Kiosko `GYM` | Auth, Seguridad & UX | Completado Sprint 9A | `TASK-903` ✅ |
+| **PB-088** | Rate Limiting Adaptativo en Auth/Onboarding Parametrizable en Backoffice (`platform_settings`) | Seguridad & Backoffice | Completado Sprint 9A | `TASK-904` ✅ |
+| **PB-089** | Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable (`tenant_audit_logs`) | Auditoría, Core & BD | Completado Sprint 9A | `TASK-905` ✅ |
 
 ---
 
@@ -292,7 +292,7 @@ status: "active"
 ### PB-085 [CORE/SEC/ARQ] [HARDENING]: Mapeo `@Version` (`409 Conflict`), IP Confiable (`X-Forwarded-For`), Headers HTTP y Auditoría AOP
 - **Categoría:** Core, Seguridad & Salud Arquitectónica
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-901)`
+- **Estado:** `Completado en Sprint 9A (TASK-901)`
 - **Alcance Funcional y Técnico:**
   1. Capturar `OptimisticLockingFailureException` / `ObjectOptimisticLockingFailureException` en `GlobalExceptionHandler` devolviendo `409 Conflict` (`CONCURRENT_MODIFICATION`, RFC 7807) en lugar de `500`.
   2. Reemplazar el parsing manual de `X-Forwarded-For.split(",")[0]` en `AuthController` y `PlatformAuditService` delegando en `server.forward-headers-strategy: framework` (`request.getRemoteAddr()` desde proxies confiables).
@@ -305,7 +305,7 @@ status: "active"
 ### PB-086 [CORE/CATALOG/PERF] [RENDIMIENTO]: Caché Selectivo Multi-Tenant (`Spring Cache + Caffeine`) y Optimización `existsBy`/`getReferenceById`
 - **Categoría:** Core, Catálogo & Optimización de BD
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-902)`
+- **Estado:** `Completado en Sprint 9A (TASK-902 — ADR-0034)`
 - **Alcance Funcional y Técnico:**
   1. Incorporar `spring-boot-starter-cache` + **Caffeine** (W-TinyLFU, `maximumSize`, TTL corto y `recordStats()` para métricas Micrometer), reemplazando los 3 `ConcurrentHashMap` sin cota (`ParameterCacheService`, `PlatformSettingsServiceImpl`, `TenantEntitlementServiceImpl`).
   2. Cachear rutas calientes multi-tenant con clave obligatoria por `tenantId`/`branchId` y `sync = true` donde aplique: validación de sucursal en `JwtAuthenticationFilter`, `TenantConfigServiceImpl`/`BranchConfigServiceImpl` (evitando *self-invocation* en `this.getString()`), `RolePermissionService` y lecturas base de catálogo (`getActiveMenuForBranch`, `getActiveCombosForBranch`, `getModifierGroups`, `getCatalogBaseCosts`).
@@ -319,7 +319,7 @@ status: "active"
 ### PB-087 [AUTH/SEC/UX] [SEGURIDAD]: Sesión Segura (`HttpOnly` Cookie + Access Token en RAM) Compatible con POS Offline y Futuro Kiosko `GYM`
 - **Categoría:** Seguridad de Sesión & UX Operativa
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-903 — Sujeto a co-diseño ERP Offline/Kiosko)`
+- **Estado:** `Completado en Sprint 9A (TASK-903 — ADR-0035)`
 - **Alcance Funcional y Técnico:**
   1. Migrar Refresh Token fuera de `localStorage` hacia cookie `HttpOnly; Secure; SameSite=...` manteniendo Access Token de corta vida en memoria RAM (Signal/Estado), con protección anti-CSRF específica en `/refresh` y `/logout` (`Origin` / header explícito).
   2. **Salvaguarda POS Offline (`ADR-0003`):** ante recarga (`F5`) sin red (`status === 0`), preservar operación local en cola Dexie si había sesión offline autorizada y refrescar al reconectar.
@@ -331,7 +331,7 @@ status: "active"
 ### PB-088 [SEC/BACKOFFICE] [SEGURIDAD]: Rate Limiting Adaptativo en Auth/Onboarding Parametrizable desde Backoffice
 - **Categoría:** Seguridad API & Control Plane
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-904)`
+- **Estado:** `Completado en Sprint 9A (TASK-904 — ADR-0036, Caffeine + V33)`
 - **Alcance Funcional y Técnico:**
   1. Proteger endpoints públicos sensibles (`/api/v1/auth/login`, `/refresh`, `/onboarding`, `/check-slug`) con cubetas sobre Caffeine/Bucket4j devolviendo `429 Too Many Requests` + `Retry-After` (`ProblemDetail`).
   2. Utilizar clave compuesta `(IP + identificador de login/tenant)` para frenar fuerza bruta sobre Argon2id sin bloquear sucursales donde múltiples cajas comparten la misma IP pública (NAT), más un umbral amplio por IP.
@@ -341,9 +341,9 @@ status: "active"
 
 <a id="pb-089"></a>
 ### PB-089 [CORE/AUDIT/DB] [AUDITORÍA]: Módulo `core.audit` Orientado a Eventos No Bloqueante y Tabla Particionable
-- **Categoría:** Auditoría, Seguridad OWASP A09 & Base de Datos
+- **Categoría:** Auditoría, Core & BD -> OWASP A09
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Planificado en Sprint 9 (TASK-905)`
+- **Estado:** `Completado en Sprint 9A (TASK-905 — ADR-0036, V34)`
 - **Alcance Funcional y Técnico:**
   1. Materializar `core.audit` mediante eventos Spring Modulith (`@ApplicationModuleListener` + `@Async` no bloqueante) para eventos de seguridad y mutaciones críticas (`SUSPICIOUS_TOKEN_REUSE_DETECTED`, fallos reiterados de login, cambios de roles/permisos, reseteos de PIN/clave, anulaciones y ajustes sensibles), usando transacción independiente (`REQUIRES_NEW`) cuando el evento ocurra dentro de un flujo que lanza excepción.
   2. Diseñar la tabla `tenant_audit_logs` (Flyway) preparada para **particionamiento declarativo mensual (`PARTITION BY RANGE (created_at)`)** en PostgreSQL 16, índice compuesto `(tenant_id, created_at DESC)` y estrategia de mantenimiento/retención periódica.
@@ -354,7 +354,7 @@ status: "active"
 ### PB-091 [UX/UI] [DESIGN-SYSTEM]: Proceso UX/UI (Stitch + Prototipos) y Evolución del Sistema de Diseño v3.1
 - **Categoría:** Experiencia de Usuario, Sistema de Diseño & Calidad Visual
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-906; consolida PB-084)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-906; consolida PB-084)`
 - **Alcance Funcional y Técnico:**
   1. Establecer flujo estándar **Design-First ligero** antes de codificar nuevas pantallas (especialmente vertical `GYM`): especificación UX + generación/iteración visual (Google Stitch o mockups/prototipos HTML interactivos) $\rightarrow$ validación con el usuario $\rightarrow$ implementación fiel sobre tokens del Design System (`docs/sdd/05_design_system.md`).
   2. Evolucionar TailwindAdmin v3.0 $\rightarrow$ **v3.1**: mejorar escala tipográfica mínima legible, reducir sobrecarga en modales (adoptar *Slide-Over Drawers* / paneles progresivos cuando corresponda), estandarizar micro-animaciones fluidas respetando `prefers-reduced-motion`, y resolver contraste tonal Dark/Light (`PB-084`).
@@ -365,49 +365,47 @@ status: "active"
 ### PB-092 [POS/CATALOG] [ARQ]: Generalización Agnóstica del POS y Catálogo para Servicios y Productos (Retrocompatible)
 - **Categoría:** Arquitectura Multi-Rubro, POS & Catálogo
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-907)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-907, V35)`
 - **Alcance Funcional y Técnico:**
-  1. Cablear `VerticalProfileService` y `VerticalCapabilitiesDto` en `pos.component` y `catalog.component` para aislar características exclusivas de Restaurante (`hasServiceModalities`, `hasKitchenComanda`, `hasDailyMenus`, `hasModifiers`, `hasRecipes`) garantizando **100% retrocompatibilidad** con tenants `RESTAURANT` y su suite E2E.
-  2. Incorporar clasificación agnóstica de ítem vendible (`item_type`: `PHYSICAL_PRODUCT` | `SERVICE` | `SUBSCRIPTION_PLAN`) sobre el catálogo existente (`dishes` + `InventoryStrategy.COMMERCIAL_NO_INVENTORY`) y permitir venta mixta en un mismo ticket (ej. membresía + bebida/snack).
-  3. Añadir asociación opcional de `customer_id` (UUID) en `orders`, `CreateOrderRequest`, `OrderDto`, `OrderPaidEvent` y `OrderCancelledEvent` (opcional para venta rápida; obligatoria al cobrar ítems `SUBSCRIPTION_PLAN`), manteniendo compatibilidad offline en Dexie.js (`ADR-0003`).
+  1. Cablear `VerticalProfileService` y `VerticalCapabilitiesDto` en `pos.component` y `catalog.component` para aislar características exclusivas de Restaurante (`hasServiceModalities`, `hasKitchenComanda`, `hasDailyMenus`, `hasModifiers`, `hasRecipes`) garantizando **100% retrocompatibilidad** con tenants `RESTAURANT` y sentando la base POS Retail + Servicios.
+  2. Incorporar clasificación binaria agnóstica de ítem vendible (`item_type`: `PHYSICAL_PRODUCT` | `SERVICE`) en `dishes` (sin acoplar conceptos de suscripción en Catálogo ni en `order_items`) permitiendo venta mixta en un mismo ticket (ej. servicio + bebida/snack).
+  3. Añadir referencia lógica opcional `customer_id` (`UUID NULL`, sin FK cruzada) en `orders`, `CreateOrderRequest`, `OrderDto`, `OrderPaidEvent` y `OrderCancelledEvent` (útil para Gimnasio, Retail y futura facturación por CI/NIT en Restaurante, conservando `customer_name` referencial), preservando compatibilidad offline en Dexie.js (`ADR-0003`).
 
 ---
 
 <a id="pb-093"></a>
-### PB-093 [CUSTOMERS] [BACKEND/UI]: Módulo Transversal `modules.customers` (Ficha de Socios/Clientes y Carnet QR Digital)
+### PB-093 [CUSTOMERS] [BACKEND/UI]: Módulo Transversal `modules.customers` (CRM Multi-Rubro + Especialización `customer_fitness_profiles`)
 - **Categoría:** CRM Operativo & Multi-Rubro
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-908)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-908, V36)`
 - **Alcance Funcional y Técnico:**
-  1. Crear módulo Spring Modulith independiente `modules.customers` con aislamiento estricto `(tenant_id, branch_id)` y API pública (`CustomerPublicApi`).
-  2. Gestionar ficha de cliente/socio: documento de identidad (`CI`/DNI único por tenant e indexado para búsqueda instantánea), nombre completo, fotografía (reutilizando `<app-image-cropper-modal>` y `MediaStorageService`), teléfono/WhatsApp, email opcional, fecha de nacimiento, contacto de emergencia, observaciones médicas/notas y estado (`ACTIVE` | `INACTIVE`).
-  3. Generar **Carnet Digital con código QR** (identificador opaco/firmado no predecible y regenerable) visualizable, imprimible y compartible rápidamente al socio al darse de alta.
+  1. Crear módulo Spring Modulith independiente `modules.customers` con aislamiento estricto `(tenant_id, home_branch_id)`, API pública (`CustomerPublicApi`) y evento de dominio `CustomerCreatedEvent` (para habilitar disparadores como pases de prueba gratuitos).
+  2. Mantener la tabla transversal `customers` 100% agnóstica al rubro: `document_type` (`CI`\|`NIT`\|`PASSPORT`), `document_number` (único por tenant cuando presente), `full_name`, `phone`, `email`, `birth_date`, `photo_url` (reutilizando `<app-image-cropper-modal>`, `MediaStorageService` y ruta `/uploads/customers/**`), `notes` y `status` (`ACTIVE`\|`INACTIVE`).
+  3. Especializar datos exclusivos del vertical Gimnasio en tabla 1:1 opcional `customer_fitness_profiles` (`emergency_contact_name`, `emergency_contact_phone`, `medical_notes`, `medical_clearance_until`), manteniendo cero columnas `NULL` de gimnasio en Restaurante/Retail y preparando terreno para `PB-097`.
 
 ---
 
 <a id="pb-094"></a>
-### PB-094 [SUBSCRIPTIONS/GYM] [BACKEND/UI]: Módulo `modules.subscriptions` (Planes de Gimnasio, Multi-Plan y Reglas de Vigencia)
+### PB-094 [SUBSCRIPTIONS/GYM] [BACKEND/UI]: Módulo `modules.subscriptions` — Motor de Planes, Disparadores `N:M`, Multi-Plan y Congelamiento
 - **Categoría:** Vertical Gimnasio — Motor de Suscripciones y Servicios
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-909)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-909, V37)`
 - **Alcance Funcional y Técnico:**
-  1. Crear módulo Spring Modulith `modules.subscriptions` desacoplado del POS mediante eventos (`@ApplicationModuleListener` sobre `OrderPaidEvent` y `OrderCancelledEvent`).
-  2. Configurar **Planes de Suscripción** enlazados a ítems `SUBSCRIPTION_PLAN` del catálogo: modalidad por duración (`DAILY`, `WEEKLY`, `MONTHLY`, `QUARTERLY`, `ANNUAL` o `CUSTOM_DAYS`) o por paquete de sesiones (`SESSION_PACK`); alcance de sucursal (`SINGLE_BRANCH` vs `ALL_BRANCHES` / sucursales permitidas); reglas de horario (días permitidos y franja horaria); límite de ingresos diarios y días de gracia configurables.
-  3. Soportar **múltiples suscripciones activas simultáneas por cliente** (ej. Musculación + Clases Funcionales), renovación anticipada (encolando inicio tras fin vigente), congelamiento temporal (*freeze* con prórroga automática de vencimiento) y manejo de zonas horarias (`ADR-0006`: `LocalDate` para vigencias calendario, `Instant` para timestamps transaccionales).
+  1. Crear módulo Spring Modulith cohesionado `modules.subscriptions` que escucha eventos de `modules.pos` (`OrderPaidEvent`, `OrderCancelledEvent`) y de `modules.customers` (`CustomerCreatedEvent`) mediante `@ApplicationModuleListener`, usando referencias lógicas UUID sin FKs físicas entre módulos.
+  2. Configurar **Planes de Suscripción** (`subscription_plans`) y **Disparadores `N:M`** (`subscription_plan_triggers`: por `CATALOG_ITEM` de POS o por `CUSTOMER_ONBOARDING`/alta directa para pruebas gratuitas), reutilizando el componente existente del creador de ítems de Catálogo desde la UI del plan para crear opcionalmente su servicio vendible.
+  3. Soportar modalidad `DURATION` o `SESSION_PACK`, **múltiples suscripciones activas simultáneas por cliente** (`customer_subscriptions` con `@Version`), alcance multi-sucursal, restricciones de día/horario y límite diario, congelamiento (`subscription_freezes` sobre `customer_subscriptions`, prorrogando únicamente `end_date`), ciclo de vida con **Patrón State**, ajuste de fecha de inicio diferida en el propio módulo de suscripciones y anulación auditable sin borrado físico (`CANCELLED`, automática si `used_count == 0` y parametrizable vía `SystemParameter` si `used_count > 0`).
 
 ---
 
 <a id="pb-095"></a>
-### PB-095 [ACCESS/GYM] [BACKEND/UI]: Módulo `modules.access_control` (Marcación Nivel 1 CI + QR Cámara, Sidebar Vivo y Modo Kiosko)
+### PB-095 [SUBSCRIPTIONS/ACCESS] [BACKEND/UI]: Submódulo de Control de Acceso en `modules.subscriptions` (Credenciales `1:N`, Motor de Decisión, SSE Push-Viewport y Kiosko)
 - **Categoría:** Vertical Gimnasio — Control de Asistencia y Acceso
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-910)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-910, V37)`
 - **Alcance Funcional y Técnico:**
-  1. Crear módulo Spring Modulith `modules.access_control` con motor de evaluación en tiempo real (`POST /api/v1/access/check-in`): valida identidad, suscripción activa, sucursal autorizada, franja horaria/día, límite diario y descuento atómico de sesión (si aplica), registrando `attendance_logs` (`GRANTED` | `DENIED` + motivo detallado).
-  2. **Marcación Nivel 1 (Sprint 9):** (a) ingreso rápido por **CI / documento** con buscador/numpad, y (b) lectura de **QR Carnet Digital** mediante cámara web del equipo/tablet (compatible con `Permissions-Policy` preservada en `TASK-901`). *(Nivel 2 — lectores USB/HID/biometría — y NFC quedan para Sprint 10+).*
-  3. **Modos Operativos Configurables en Frontend:**
-     - **Sidebar Vivo en Recepción (1 pantalla):** barra lateral derecha colapsable junto al POS que muestra en vivo los últimos ingresos (foto, estado vigente/por vencer/vencido, alerta sonora opcional) y acceso directo a renovar.
-     - **Modo Terminal / Kiosko Dedicado (2 pantallas o 2 navegadores):** ruta `/gym/kiosk` operable con usuario de permiso mínimo exclusivo (`access:checkin_kiosk`), pantalla de alto contraste y sesión persistente sin bloqueo por inactividad (integrado con `TASK-903`).
+  1. Integrar con alta cohesión dentro de `modules.subscriptions` las tablas `access_credentials` (`1:N` por cliente: `QR_DIGITAL` hoy; listo para múltiples huellas/RFID en Nivel 2) y `attendance_logs`, ejecutando la evaluación y descuento atómico (`@Version`) en una misma transacción ACID.
+  2. Implementar el motor de check-in combinando **Chain of Responsibility** + **Specification** (estado/gracia, sede, horario, límite diario, saldo de sesiones, anti-rebote condicional por estrategia `LIMITED_ONLY`\|`ALL_PLANS`\|`DISABLED`) + **Strategy** parametrizable para multi-plan (`PRESERVE_LIMITED_FIRST` vs `CONSUME_LIMITED_FIRST`), más emisión de `AccessCheckInRecordedEvent` hacia un **broadcaster SSE (`fetch` streaming + `Authorization`)**.
+  3. **Marcación Nivel 1 y Modos UI:** ingreso por **CI** + **QR Carnet Digital por cámara web**; modo offline configurable (`READ_ONLY_CACHE` vs `OPTIMISTIC_ALLOW` encolando `OFFLINE_OPTIMISTIC` en Dexie); **(a)** Vista completa de Recepción, **(b)** **Sidebar Vivo transversal push-viewport (`100vh`, patrón `TASK-810`)** con tarjeta hero del último ingreso + lista de tarjetas compactas clicables al Drawer de suscripción (`access:live_feed`), y **(c)** **Terminal Kiosko `/gym/kiosk`** con permiso mínimo exclusivo `access:checkin_kiosk` (compatible con `TASK-903`).
 
 ---
 
@@ -415,7 +413,7 @@ status: "active"
 ### PB-096 [GYM/ONBOARDING/NAV] [ERP/BO]: Activación de Plantilla `GYM`, Navegación Dinámica, Onboarding Fitness y Quick Wins MVP v1
 - **Categoría:** Vertical Gimnasio — Activación E2E y Experiencia Operativa
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Co-Diseño — Sprint 9 (TASK-911)`
+- **Estado:** `Completado ✅ — Sprint 9B (TASK-911)`
 - **Alcance Funcional y Técnico:**
   1. Habilitar `BusinessVertical.GYM` (`enabled = true`, `comingSoon = false`) en `VerticalProfileCatalog`, Backoffice (`TenantsPage`) y Onboarding, extendiendo `VerticalCapabilitiesDto` (`hasCustomers`, `hasSubscriptions`, `hasAccessControl`) y añadiendo presets de Onboarding para Gimnasio (*Gimnasio Musculación*, *Box Funcional / Crossfit*, *Vacío*) con planes y snacks de ejemplo.
   2. Adaptar `NavigationRegistryService` para renderizar el menú específico de `GYM` (Recepción/Asistencia, Socios, Planes y Membresías, POS Mostrador, Caja, Inventario Snacks, Finanzas) ocultando elementos gastronómicos.

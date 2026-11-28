@@ -49,6 +49,20 @@ class MediaStorageServiceImpl implements MediaStorageService {
     }
 
     @Override
+    public String storeCustomerPhoto(UUID tenantId, UUID customerId, MultipartFile file) {
+        long maxFileSizeBytes = getMaxFileSizeBytes();
+        ValidatedMedia media = MediaValidationSupport.validateDishImage(file, maxFileSizeBytes);
+
+        StorageProviderType activeProvider = getActiveProvider();
+        StorageStrategy strategy = strategies.get(activeProvider);
+        if (strategy == null) {
+            throw new IllegalStateException("No existe una estrategia registrada para el proveedor: " + activeProvider);
+        }
+
+        return strategy.storeCustomerPhoto(tenantId, customerId, media.bytes(), media.extension(), media.contentType());
+    }
+
+    @Override
     public void deleteByUrl(String imageUrl) {
         if (imageUrl == null || imageUrl.isBlank()) {
             return;

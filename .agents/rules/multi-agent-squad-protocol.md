@@ -46,21 +46,22 @@ flowchart TD
 
 ### B. Agente Especialista Backend (`backend-engineer`)
 - **Entorno:** Worktree aislado de Antigravity (`feat/<modulo>-<tarea>-backend`). Ver [agent.md](../agents/backend-engineer/agent.md).
-- **Alcance:** `backend/` (Java 25 LTS, Spring Boot 4.1.x, Spring Modulith 2.1.x, Flyway, RFC 7807 `ProblemDetail`). Trabaja exclusivamente en su módulo asignado (`modules.<modulo>.*` o `core.<modulo>.*`), consumiendo otros módulos únicamente por `.api` o eventos.
+- **Alcance:** `backend/` (Java 25 LTS, Spring Boot 4.1.x, Spring Modulith 2.1.x, Flyway, RFC 7807 `ProblemDetail`). Trabaja exclusivamente en su módulo asignado (`modules.<modulo>.*` o `core.<modulo>.*`), consumiendo otros módulos únicamente por `.api` o eventos. Aplica **V-Model + `/ub-mode`** de forma progresiva (TDD honesto, pruebas de comportamiento observable N1/N3 y cero pruebas falsas).
 - **Criterio de entrega:** `cd backend && ./mvnw -B clean test spotbugs:check -Psecurity` (incluye `RestaurantModularityTests`).
 
 ### C. Agente Especialista Frontend (`frontend-engineer`)
 - **Entorno:** Worktree aislado de Antigravity (`feat/<modulo>-<tarea>-frontend`). Ver [agent.md](../agents/frontend-engineer/agent.md).
 - **Alcance:**
-  - **ERP (`frontend/`):** Angular 22 (`provideZonelessChangeDetection()`, Signals, `ReactiveFormsModule` / `FormsModule`), TailwindAdmin v3.0 (Solar/Tabler Icons), DAL Dexie.js (`LocalOrderRepository`, `LocalCatalogRepository`, `LocalShiftRepository` sobre `RestaurantPosDb` / `appDb`).
+  - **ERP (`frontend/`):** Angular 22 (`provideZonelessChangeDetection()`, Signals, `ReactiveFormsModule` / `FormsModule`), Design System v3.1 (4 temas `60-30-10`, `<app-drawer>`, `<app-icon>` SVG offline), DAL Dexie.js (`LocalOrderRepository`, `LocalCatalogRepository`, `LocalShiftRepository` sobre `RestaurantPosDb` / `appDb`).
   - **Backoffice (`backoffice-frontend/`):** React 19 LTS, TypeScript, Vite, Tailwind CSS 3.4, Lucide React, primitivos en `src/components/`.
+  - Aplica **V-Model + `/ub-mode`** de forma progresiva (pruebas de comportamiento DOM/Signals en N1–N2 y cero pruebas falsas/tautológicas).
 - **Criterio de entrega:**
   - `cd frontend && npm run lint && npm test -- --watch=false && npm run build`
   - `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build`
 
 ### D. Agente Certificador QA & E2E (`qa-guardian`)
 - **Entorno:** Rama `release/sprint-X` o `develop`. Ver [agent.md](../agents/qa-guardian/agent.md) y [testing-governance.md](testing-governance.md).
-- **Alcance:** Suite **Playwright Page Object Model (POM)** bajo `frontend/e2e/` (`ADR-0017`), auditoría de regresiones UAT y validación DevSecOps (`./scripts/security/run-security-scan.sh --quick`). *(Nota: los scripts legados basados en CDP `:9222` en `scripts/e2e/` están oficialmente retirados).*
+- **Alcance:** Suite **Playwright Page Object Model (POM)** bajo `frontend/e2e/` (`ADR-0017`), auditoría de regresiones UAT, verificación **V-Model + `/ub-mode`** (auditando contra pruebas falsas/tautológicas y validando correspondencia por nivel de la V) y DevSecOps (`./scripts/security/run-security-scan.sh --quick`). *(Nota: los scripts legados basados en CDP `:9222` en `scripts/e2e/` están oficialmente retirados).*
 - **Criterio de entrega:** `./scripts/run-e2e.sh` verde (sin `waitForTimeout`/`sleep`, sin guardar capturas en el repo), reportes en `docs/testing/historico/reporte_ejecucion_sprintX.md` e inventario en [inventario_de_pruebas.md](../../docs/testing/inventario_de_pruebas.md).
 
 ### E. Agente Documentador y Sincronizador (`doc-architect`)
@@ -72,7 +73,7 @@ flowchart TD
      - Endpoints/eventos $\rightarrow$ `04-behavior-and-flows/` (y `docs/backoffice/architecture/sequence_and_state_subscriptions.md`).
      - Componentes UI $\rightarrow$ `01-c4-system/c4_level3_frontend_angular.md` (y `c4_level3_backend_modulith.md`).
   3. **Especificaciones SDD:** Sincronizar `docs/sdd/01..05` y `docs/backoffice/sdd/01..04`.
-  4. **Pruebas y Manuales:** Actualizar `docs/testing/inventario_de_pruebas.md`, `docs/business-processes/`, `docs/manuals/restaurante/` y `docs/manuals/plataforma/`.
+  4. **Pruebas y Manuales:** Actualizar `docs/testing/inventario_de_pruebas.md`, `docs/business-processes/` y manuales de usuario final (`docs/manuals/gimnasio/`, `docs/manuals/restaurante/`, `docs/manuals/plataforma/`), usando **`/diagram-design`** (HTML/SVG/PNG editorial + explicación clara paso a paso) para todo diagrama nuevo de usuario final y reemplazando progresivamente los Mermaid de manuales existentes al actualizarlos (Mermaid permanece únicamente para arquitectura técnica SDD).
 
 ---
 
@@ -105,4 +106,5 @@ sequenceDiagram
 ```
 
 - **Promoción por Ambientes:** `feat/*` $\rightarrow$ PR `develop` (CI) $\rightarrow$ `release/sprint-X` (`testing-local`) $\rightarrow$ tag `vX.Y.Z-rc.N` (`staging`) $\rightarrow$ PR `main` + tag `vX.Y.Z` (`prod`).
+- **Cierre Atómico Obligatorio (incluye Tareas Rápidas y Fast-Track):** Toda tarea, ajuste o hotfix verificado debe registrarse en `docs/tasks.md` (`[x]`), sincronizar `docs/testing/inventario_de_pruebas.md` (si aplica) y cerrarse con un **commit local atómico** antes de finalizar la respuesta.
 - **Regla Absoluta:** Nunca ejecutar `git push` sin orden explícita del usuario.

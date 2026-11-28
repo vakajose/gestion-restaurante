@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.backoffice.internal;
 
+import com.restaurant.app.core.security.ratelimit.AuthRateLimitFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -15,15 +16,18 @@ import org.springframework.web.cors.CorsConfigurationSource;
 class BackofficeSecurityConfig {
 
     private final PlatformJwtService platformJwtService;
+    private final AuthRateLimitFilter authRateLimitFilter;
     private final CorsConfigurationSource corsConfigurationSource;
     private final AuthenticationEntryPoint authenticationEntryPoint;
 
     BackofficeSecurityConfig(
         PlatformJwtService platformJwtService,
+        AuthRateLimitFilter authRateLimitFilter,
         CorsConfigurationSource corsConfigurationSource,
         AuthenticationEntryPoint authenticationEntryPoint
     ) {
         this.platformJwtService = platformJwtService;
+        this.authRateLimitFilter = authRateLimitFilter;
         this.corsConfigurationSource = corsConfigurationSource;
         this.authenticationEntryPoint = authenticationEntryPoint;
     }
@@ -49,6 +53,7 @@ class BackofficeSecurityConfig {
                 .anyRequest().hasAnyRole("SUPERADMIN", "PLATFORM_OPERATOR")
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
+            .addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(platformFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

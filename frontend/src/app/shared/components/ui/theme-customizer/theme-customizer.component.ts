@@ -1,29 +1,15 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
 import {
-  BrandPalette,
   SidebarCollapseMode,
-  SurfacePreset,
+  THEME_FAMILY_LABELS,
   ThemeService,
 } from '../../../../core/services/theme.service';
 import { IconComponent } from '../icon/icon.component';
 
-interface SurfaceOption {
-  id: SurfacePreset;
-  label: string;
-  description: string;
-}
-
-interface BrandOption {
-  id: BrandPalette;
-  label: string;
-  swatchHex: string;
-}
-
 /**
- * Selector de Tema y Apariencia en Caliente (Zero-Reload / ADR-0014).
- * Permite alternar en tiempo real entre Modo Claro/Oscuro, Contraste de Superficie
- * (Opción 1 Pizarra Nítido, Opción 2 Cálido Tinteado, Opción 3 Sidebar Oscuro),
- * Color Primario de Marca y Comportamiento del Menú Lateral en Desktop.
+ * Selector de Temas Curados 60-30-10 en Caliente (Design System v3.1 / ADR-0037).
+ * Permite alternar entre Tecton (Claro/Oscuro) y Forest (Claro/Oscuro) y
+ * configurar el modo de colapso del sidebar en escritorio.
  */
 @Component({
   selector: 'app-theme-customizer',
@@ -35,9 +21,9 @@ interface BrandOption {
         type="button"
         data-testid="theme-customizer-btn"
         (click)="toggleOpen()"
-        class="p-2 rounded-md hover:bg-canvas text-bodytext dark:text-darklink hover:text-primary transition-colors cursor-pointer flex items-center justify-center"
-        title="Personalizar apariencia y contraste del tema"
-        aria-label="Personalizar apariencia y contraste del tema"
+        class="w-9 h-9 rounded-full bg-surface border border-border shadow-sm text-bodytext hover:text-primary hover:border-primary transition-colors cursor-pointer flex items-center justify-center"
+        title="Personalizar tema 60-30-10 y navegación"
+        aria-label="Personalizar tema 60-30-10 y navegación"
         [attr.aria-expanded]="isOpen()"
       >
         <app-icon name="palette" size="md"></app-icon>
@@ -52,27 +38,27 @@ interface BrandOption {
 
         <div
           data-testid="theme-customizer-panel"
-          class="absolute right-0 mt-2 w-80 rounded-lg shadow-xl bg-surface border border-border p-4 z-50 text-xs space-y-4"
+          class="absolute right-0 mt-2 w-80 rounded-lg shadow-xl bg-surface border border-border p-4 z-50 text-xs space-y-4 animate-modal-in"
         >
           <div class="flex items-center justify-between border-b border-border pb-2.5">
             <div>
-              <h3 class="text-sm font-bold text-link dark:text-white">Apariencia y Tema</h3>
-              <p class="text-[11px] text-bodytext dark:text-darklink">Ajuste instantáneo en caliente</p>
+              <h3 class="text-sm font-bold text-link">Apariencia y Tema</h3>
+              <p class="text-[12px] text-bodytext">Paletas curadas 60-30-10 en caliente</p>
             </div>
             <button
               type="button"
               data-testid="theme-reset-btn"
               (click)="themeService.resetToDefaults()"
-              class="text-[11px] text-primary hover:underline font-medium cursor-pointer"
+              class="text-[12px] text-primary hover:underline font-semibold cursor-pointer"
             >
               Restaurar
             </button>
           </div>
 
-          <!-- 1. Modo de Luminosidad -->
+          <!-- 1. Brillo dentro de la familia activa -->
           <div class="space-y-1.5">
-            <span class="font-semibold uppercase tracking-wider text-bodytext dark:text-darklink text-[10px]">
-              1. Modo de Brillo
+            <span class="font-semibold uppercase tracking-wider text-bodytext text-[11px]">
+              1. Modo de Brillo ({{ familyLabels[themeService.activeFamily()] }})
             </span>
             <div class="grid grid-cols-2 gap-2">
               <button
@@ -81,8 +67,8 @@ interface BrandOption {
                 (click)="themeService.setTheme(false)"
                 [class.border-primary]="!themeService.isDarkMode()"
                 [class.bg-lightprimary]="!themeService.isDarkMode()"
-                [class.text-primary-emphasis]="!themeService.isDarkMode()"
-                class="flex items-center justify-center gap-2 py-2 px-3 rounded-md border border-border hover:border-primary transition-all font-semibold cursor-pointer"
+                [class.text-primary-soft-text]="!themeService.isDarkMode()"
+                class="flex items-center justify-center gap-2 py-2 px-3 rounded border border-border hover:border-primary transition-all font-semibold cursor-pointer text-[13px]"
               >
                 <app-icon name="sun" size="sm"></app-icon>
                 <span>Claro</span>
@@ -93,8 +79,8 @@ interface BrandOption {
                 (click)="themeService.setTheme(true)"
                 [class.border-primary]="themeService.isDarkMode()"
                 [class.bg-lightprimary]="themeService.isDarkMode()"
-                [class.text-primary]="themeService.isDarkMode()"
-                class="flex items-center justify-center gap-2 py-2 px-3 rounded-md border border-border hover:border-primary transition-all font-semibold cursor-pointer"
+                [class.text-primary-soft-text]="themeService.isDarkMode()"
+                class="flex items-center justify-center gap-2 py-2 px-3 rounded border border-border hover:border-primary transition-all font-semibold cursor-pointer text-[13px]"
               >
                 <app-icon name="moon" size="sm"></app-icon>
                 <span>Oscuro</span>
@@ -102,62 +88,40 @@ interface BrandOption {
             </div>
           </div>
 
-          <!-- 2. Contraste de Superficie (Modo Claro) -->
+          <!-- 2. Catálogo Extensible de Temas Curados (60-30-10) -->
           <div class="space-y-1.5">
-            <span class="font-semibold uppercase tracking-wider text-bodytext dark:text-darklink text-[10px]">
-              2. Jerarquía de Superficies
+            <span class="font-semibold uppercase tracking-wider text-bodytext text-[11px]">
+              2. Paleta 60-30-10
             </span>
-            <div class="space-y-1.5">
-              @for (opt of surfaceOptions; track opt.id) {
+            <div class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+              @for (theme of themeService.themes; track theme.id) {
                 <button
                   type="button"
-                  [attr.data-testid]="'surface-preset-' + opt.id"
-                  (click)="themeService.setSurfacePreset(opt.id)"
-                  [class.border-primary]="themeService.surfacePreset() === opt.id"
-                  [class.bg-lightprimary]="themeService.surfacePreset() === opt.id"
-                  class="w-full text-left p-2.5 rounded-md border border-border hover:border-primary transition-all flex items-center justify-between gap-2 cursor-pointer"
+                  [attr.data-testid]="'theme-option-' + theme.id"
+                  (click)="themeService.setThemeById(theme.id)"
+                  [class.border-primary]="themeService.activeThemeId() === theme.id"
+                  [class.bg-lightprimary]="themeService.activeThemeId() === theme.id"
+                  class="w-full text-left p-2.5 rounded border border-border hover:border-primary transition-all flex items-center justify-between gap-2.5 cursor-pointer"
                 >
-                  <div>
-                    <p class="font-semibold text-link dark:text-white">{{ opt.label }}</p>
-                    <p class="text-[11px] text-bodytext dark:text-darklink">{{ opt.description }}</p>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-[13px] text-link truncate">{{ theme.label }}</p>
+                    <p class="text-[12px] text-bodytext truncate">{{ theme.description }}</p>
                   </div>
-                  @if (themeService.surfacePreset() === opt.id) {
-                    <span class="text-primary font-bold">✓</span>
-                  }
+                  <div class="flex items-center gap-1 shrink-0" aria-hidden="true">
+                    <span class="w-3.5 h-3.5 rounded-sm border border-border" [style.background-color]="theme.swatches.canvas"></span>
+                    <span class="w-3.5 h-3.5 rounded-sm border border-border" [style.background-color]="theme.swatches.surface"></span>
+                    <span class="w-3.5 h-3.5 rounded-sm border border-border" [style.background-color]="theme.swatches.primary"></span>
+                    <span class="w-3.5 h-3.5 rounded-sm border border-border" [style.background-color]="theme.swatches.accent"></span>
+                  </div>
                 </button>
               }
             </div>
           </div>
 
-          <!-- 3. Color de Marca -->
-          <div class="space-y-1.5">
-            <span class="font-semibold uppercase tracking-wider text-bodytext dark:text-darklink text-[10px]">
-              3. Color de Marca
-            </span>
-            <div class="flex items-center justify-between gap-2 pt-1">
-              @for (brand of brandOptions; track brand.id) {
-                <button
-                  type="button"
-                  [attr.data-testid]="'brand-palette-' + brand.id"
-                  (click)="themeService.setBrandPalette(brand.id)"
-                  [title]="brand.label"
-                  [class.ring-2]="themeService.brandPalette() === brand.id"
-                  [class.ring-offset-2]="themeService.brandPalette() === brand.id"
-                  class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold shadow-xs transition-transform hover:scale-105 cursor-pointer"
-                  [style.background-color]="brand.swatchHex"
-                >
-                  @if (themeService.brandPalette() === brand.id) {
-                    <span>✓</span>
-                  }
-                </button>
-              }
-            </div>
-          </div>
-
-          <!-- 4. Modo de Colapso del Menú en Desktop -->
-          <div class="space-y-1.5 pt-1 border-t border-border">
-            <span class="font-semibold uppercase tracking-wider text-bodytext dark:text-darklink text-[10px]">
-              4. Colapso de Menú en Escritorio
+          <!-- 3. Modo de Colapso del Menú en Desktop -->
+          <div class="space-y-1.5 pt-2 border-t border-border">
+            <span class="font-semibold uppercase tracking-wider text-bodytext text-[11px]">
+              3. Menú Lateral en Escritorio
             </span>
             <div class="grid grid-cols-2 gap-2">
               <button
@@ -166,9 +130,10 @@ interface BrandOption {
                 (click)="setCollapseMode('mini-rail')"
                 [class.border-primary]="themeService.sidebarCollapseMode() === 'mini-rail'"
                 [class.bg-lightprimary]="themeService.sidebarCollapseMode() === 'mini-rail'"
-                class="py-2 px-2.5 rounded-md border border-border hover:border-primary transition-all font-medium text-center cursor-pointer"
+                [class.text-primary-soft-text]="themeService.sidebarCollapseMode() === 'mini-rail'"
+                class="py-2 px-2.5 rounded border border-border hover:border-primary transition-all font-medium text-center cursor-pointer text-[12px]"
               >
-                Mini-Sidebar (76px)
+                Mini-Rail (76px)
               </button>
               <button
                 type="button"
@@ -176,9 +141,10 @@ interface BrandOption {
                 (click)="setCollapseMode('full-hide')"
                 [class.border-primary]="themeService.sidebarCollapseMode() === 'full-hide'"
                 [class.bg-lightprimary]="themeService.sidebarCollapseMode() === 'full-hide'"
-                class="py-2 px-2.5 rounded-md border border-border hover:border-primary transition-all font-medium text-center cursor-pointer"
+                [class.text-primary-soft-text]="themeService.sidebarCollapseMode() === 'full-hide'"
+                class="py-2 px-2.5 rounded border border-border hover:border-primary transition-all font-medium text-center cursor-pointer text-[12px]"
               >
-                Ocultar Total (0px)
+                Ocultar (0px)
               </button>
             </div>
           </div>
@@ -189,33 +155,8 @@ interface BrandOption {
 })
 export class ThemeCustomizerComponent {
   readonly themeService = inject(ThemeService);
+  readonly familyLabels = THEME_FAMILY_LABELS;
   readonly isOpen = signal<boolean>(false);
-
-  readonly surfaceOptions: SurfaceOption[] = [
-    {
-      id: 'slate-clean',
-      label: 'Pizarra Nítido (Recomendado)',
-      description: 'Fondo neutro con tarjetas y navegación blancas de alta nitidez',
-    },
-    {
-      id: 'warm-tinted',
-      label: 'Sidebar Tinteado Suave',
-      description: 'Contraste sutil con menú lateral suavemente tonalizado',
-    },
-    {
-      id: 'dark-nav',
-      label: 'Sidebar Oscuro ERP',
-      description: 'Menú lateral oscuro con área de trabajo clara',
-    },
-  ];
-
-  readonly brandOptions: BrandOption[] = [
-    { id: 'blue', label: 'Azul Clásico', swatchHex: '#5d87ff' },
-    { id: 'aqua', label: 'Océano / Aqua', swatchHex: '#0074ba' },
-    { id: 'purple', label: 'Púrpura Real', swatchHex: '#763ebd' },
-    { id: 'emerald', label: 'Esmeralda Fresco', swatchHex: '#0f766e' },
-    { id: 'orange', label: 'Naranja Gastronómico', swatchHex: '#ea580c' },
-  ];
 
   toggleOpen(): void {
     this.isOpen.update((v) => !v);

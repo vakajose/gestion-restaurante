@@ -1,5 +1,8 @@
 package com.restaurant.app.core.entitlements.internal;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.restaurant.app.core.common.CacheConfig;
 import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.core.entitlements.api.EntitlementBlockedException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
@@ -11,30 +14,60 @@ import com.restaurant.app.core.entitlements.api.TenantEntitlementSnapshot;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementView;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementView.ResourceQuotaUsage;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.context.event.EventListener;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 class TenantEntitlementServiceImpl implements TenantEntitlementService {
 
     private final ObjectProvider<TenantEntitlementPort> entitlementPortProvider;
     private final TenantRepository tenantRepository;
-    private final ConcurrentHashMap<UUID, TenantEntitlementSnapshot> snapshotCache = new ConcurrentHashMap<>();
+    private final Cache<UUID, TenantEntitlementSnapshot> snapshotCache;
 
     TenantEntitlementServiceImpl(
         ObjectProvider<TenantEntitlementPort> entitlementPortProvider,
         TenantRepository tenantRepository
     ) {
+        this(entitlementPortProvider, tenantRepository, null);
+    }
+
+    @Autowired
+    TenantEntitlementServiceImpl(
+        ObjectProvider<TenantEntitlementPort> entitlementPortProvider,
+        TenantRepository tenantRepository,
+        ObjectProvider<CacheManager> cacheManagerProvider
+    ) {
         this.entitlementPortProvider = entitlementPortProvider;
         this.tenantRepository = tenantRepository;
+        this.snapshotCache = resolveCache(cacheManagerProvider);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Cache<UUID, TenantEntitlementSnapshot> resolveCache(ObjectProvider<CacheManager> provider) {
+        CacheManager manager = provider != null ? provider.getIfAvailable() : null;
+        org.springframework.cache.Cache resolved = manager != null
+            ? manager.getCache(CacheConfig.CACHE_TENANT_ENTITLEMENTS)
+            : null;
+        if (resolved instanceof CaffeineCache caffeineCache) {
+            return (Cache<UUID, TenantEntitlementSnapshot>) (Cache<?, ?>) caffeineCache.getNativeCache();
+        }
+        return Caffeine.newBuilder()
+            .maximumSize(2_000)
+            .expireAfterWrite(Duration.ofMinutes(2))
+            .recordStats()
+            .build();
     }
 
     @Override
@@ -146,19 +179,19 @@ class TenantEntitlementServiceImpl implements TenantEntitlementService {
     @Override
     public void evict(UUID tenantId) {
         if (tenantId != null) {
-            snapshotCache.remove(tenantId);
+            snapshotCache.invalidate(tenantId);
         }
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void onEntitlementChanged(TenantEntitlementChangedEvent event) {
         if (event != null && event.tenantId() != null) {
-            snapshotCache.remove(event.tenantId());
+            snapshotCache.invalidate(event.tenantId());
         }
     }
 
     private TenantEntitlementSnapshot getSnapshot(UUID tenantId) {
-        return snapshotCache.computeIfAbsent(tenantId, id -> {
+        return snapshotCache.get(tenantId, id -> {
             TenantEntitlementPort port = entitlementPortProvider.getIfAvailable();
             if (port != null) {
                 var loaded = port.loadSnapshot(id);

@@ -503,7 +503,7 @@ export class FinanceService {
   }
 
   /**
-   * Abre o actualiza la Jornada Operativa de la sucursal con Carta Completa o N menús compatibles.
+   * Abre o actualiza la Jornada Operativa de la sucursal con Catálogo Completo o N listas/menús compatibles.
    */
   openServiceSession(request: ConfigureServiceSessionRequest): Observable<ServiceSessionOverviewDto> {
     this.isLoading.set(true);

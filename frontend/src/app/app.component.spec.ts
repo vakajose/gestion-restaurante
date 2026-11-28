@@ -7,6 +7,8 @@ import { AppComponent } from './app.component';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
+import { FinanceService } from './core/services/finance.service';
+import { VerticalProfileService } from './core/services/vertical-profile.service';
 import { UserDto } from './core/models/auth.models';
 import { BranchDto } from './core/models/company.models';
 
@@ -391,6 +393,139 @@ describe('AppComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-menus"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-modifiers"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-ingredients"]')).toBeFalsy();
+    });
+  });
+
+  describe('Design System v3.1 Shell (ADR-0037)', () => {
+    it('debe renderizar topbar transparente con elementos flotantes y etiquetas en Mini-Rail 76px', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      const themeService = TestBed.inject(ThemeService);
+      authService.currentUser.set(mockUser);
+      themeService.setSidebarCollapseMode('mini-rail');
+      themeService.setDesktopSidebarCollapsed(true);
+      fixture.detectChanges();
+
+      const header = fixture.nativeElement.querySelector('[data-testid="app-topbar"]') as HTMLElement;
+      expect(header).toBeTruthy();
+      expect(header.className).toContain('bg-transparent');
+
+      const sidebar = fixture.nativeElement.querySelector('[data-testid="main-sidebar"]') as HTMLElement;
+      expect(sidebar.className).toContain('lg:w-[76px]');
+
+      const miniLabels = fixture.nativeElement.querySelectorAll('[data-testid="mini-rail-label"]');
+      expect(miniLabels.length).toBeGreaterThan(0);
+    });
+
+    it('debe ocultar el shell ERP cuando isFullscreenShell es true manteniendo outlet y toast portal', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      authService.currentUser.set(mockUser);
+      fixture.componentInstance.isFullscreenShell.set(true);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="main-sidebar"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="app-topbar"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-toast-portal')).toBeTruthy();
+    });
+
+    it('debe mostrar topbar-shift-pill independiente y enlace Kiosco con target="_blank" (TASK-918)', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      const financeService = TestBed.inject(FinanceService);
+      const verticalProfileService = TestBed.inject(VerticalProfileService);
+
+      authService.currentUser.set({
+        ...mockUser,
+        permissions: ['pos:access', 'access:checkin_kiosk'],
+      });
+      verticalProfileService.profile.set({
+        code: 'GYM',
+        displayName: 'Gimnasio / Fitness',
+        description: 'Gym',
+        enabled: true,
+        comingSoon: false,
+        capabilities: {
+          hasRecipes: false,
+          hasDailyMenus: false,
+          hasModifiers: false,
+          hasServiceModalities: false,
+          hasKitchenComanda: false,
+          hasDirectInventory: true,
+          hasCustomers: true,
+          hasSubscriptions: true,
+          hasAccessControl: true,
+        },
+        labels: {},
+        defaultCancellationPolicy: 'NO_PHYSICAL_IMPACT',
+        availableTemplates: [],
+        menuSections: [
+          {
+            id: 'sec-gym',
+            caption: 'Gimnasio',
+            items: [
+              {
+                id: 'kiosk-item',
+                label: 'Kiosco Check-in QR',
+                icon: 'qr-code',
+                route: '/subscriptions/kiosk',
+                testId: 'nav-gym-kiosk',
+                visible: true,
+                children: [],
+              },
+            ],
+          },
+        ],
+      });
+      financeService.currentShift.set(null);
+      fixture.detectChanges();
+
+      const shiftPill = fixture.nativeElement.querySelector('[data-testid="topbar-shift-pill"]') as HTMLElement;
+      expect(shiftPill).toBeTruthy();
+      expect(shiftPill.textContent).toContain('Caja Cerrada');
+
+      financeService.currentShift.set({
+        id: 'shift-1',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        openedBy: 'user-1',
+        openedAt: '2026-11-28T08:00:00Z',
+        initialCash: 100,
+        totalCashSales: 0,
+        totalCardSales: 0,
+        totalOtherSales: 0,
+        totalCashExpenses: 0,
+        expectedCash: 100,
+        status: 'OPEN',
+      });
+      fixture.detectChanges();
+      const openShiftPill = fixture.nativeElement.querySelector('[data-testid="topbar-shift-pill"]') as HTMLElement;
+      expect(openShiftPill).toBeTruthy();
+      expect(openShiftPill.textContent).toContain('Turno Abierto');
+
+      const kioskLink = fixture.nativeElement.querySelector('[data-testid="nav-gym-kiosk"]') as HTMLAnchorElement;
+      expect(kioskLink).toBeTruthy();
+      expect(kioskLink.getAttribute('target')).toBe('_blank');
+      expect(kioskLink.getAttribute('rel')).toContain('noopener');
+      expect(kioskLink.querySelector('app-icon')).toBeTruthy();
+    });
+
+    it('debe mantener el footer global fijo fuera del contenedor scrolleable main', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      authService.currentUser.set(mockUser);
+      fixture.detectChanges();
+
+      const main = fixture.nativeElement.querySelector('main') as HTMLElement;
+      const footer = fixture.nativeElement.querySelector('[data-testid="app-global-footer"]') as HTMLElement;
+
+      expect(main).toBeTruthy();
+      expect(footer).toBeTruthy();
+      expect(main.contains(footer)).toBe(false);
+      expect(main.className).toContain('min-h-0');
+      expect(main.className).toContain('overflow-y-auto');
+      expect(footer.className).toContain('shrink-0');
     });
   });
 });

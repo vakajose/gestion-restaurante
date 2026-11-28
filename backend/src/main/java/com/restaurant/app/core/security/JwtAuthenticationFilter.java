@@ -1,6 +1,6 @@
 package com.restaurant.app.core.security;
 
-import com.restaurant.app.core.common.repository.BranchRepository;
+import com.restaurant.app.core.common.BranchOwnershipCacheService;
 import com.restaurant.app.core.entitlements.api.EntitlementBlockedException;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
 import jakarta.servlet.FilterChain;
@@ -33,18 +33,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String BRANCH_ID_HEADER = "X-Branch-Id";
 
     private final JwtService jwtService;
-    private final BranchRepository branchRepository;
+    private final BranchOwnershipCacheService branchOwnershipCacheService;
     private final TenantEntitlementService tenantEntitlementService;
     private final ObjectMapper objectMapper;
 
     public JwtAuthenticationFilter(
         JwtService jwtService,
-        BranchRepository branchRepository,
+        BranchOwnershipCacheService branchOwnershipCacheService,
         TenantEntitlementService tenantEntitlementService,
         ObjectMapper objectMapper
     ) {
         this.jwtService = jwtService;
-        this.branchRepository = branchRepository;
+        this.branchOwnershipCacheService = branchOwnershipCacheService;
         this.tenantEntitlementService = tenantEntitlementService;
         this.objectMapper = objectMapper;
     }
@@ -82,10 +82,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             return;
                         }
 
-                        // Validar que la sucursal exista y pertenezca al tenant del token
-                        boolean branchExistsInTenant = branchRepository
-                            .findByTenantIdAndId(tenantContext.tenantId(), requestedBranchId)
-                            .isPresent();
+                        // Validar que la sucursal exista y pertenezca al tenant del token (cacheado en Caffeine)
+                        boolean branchExistsInTenant = branchOwnershipCacheService
+                            .existsInTenant(tenantContext.tenantId(), requestedBranchId);
 
                         if (!branchExistsInTenant) {
                             sendProblemDetail(response, request, HttpStatus.FORBIDDEN, "La sucursal no existe o no pertenece a la empresa actual");

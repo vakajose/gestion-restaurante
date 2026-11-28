@@ -151,7 +151,7 @@ export class FinanceComponent implements OnInit {
       for (const item of menu.items || []) {
         const prev = dishOwners.get(item.dishId);
         if (prev) {
-          conflicts.push(`Plato "${item.dishName}" (${prev} y ${menu.name})`);
+          conflicts.push(`Ítem "${item.dishName}" (${prev} y ${menu.name})`);
         } else {
           dishOwners.set(item.dishId, menu.name);
         }
@@ -811,7 +811,7 @@ export class FinanceComponent implements OnInit {
         next: (overview) => {
           this.isSubmitting.set(false);
           this.showOpenSessionModal.set(false);
-          const names = overview.session.menuNames?.join(' + ') || overview.session.dailyMenuName || 'Carta Completa';
+          const names = overview.session.menuNames?.join(' + ') || overview.session.dailyMenuName || 'Catálogo Completo';
           this.feedbackMessage.set({
             type: 'success',
             text: `Jornada configurada exitosamente (${names}).`,

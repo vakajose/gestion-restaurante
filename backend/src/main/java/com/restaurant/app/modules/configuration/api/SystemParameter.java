@@ -19,6 +19,7 @@ public enum SystemParameter {
     SECURITY_SESSION_INACTIVITY_TIMEOUT_MINUTES("security.session_inactivity_timeout_minutes"),
     COMPANY_CURRENCY("company.currency"),
     COMPANY_TIMEZONE("company.timezone"),
+    COMPANY_DEFAULT_THEME("company.default_theme"),
     POS_CANCELLATION_PREPARED_WASTE_POLICY("pos.cancellation_prepared_waste_policy"),
     POS_DELIVERY_FEE_ENABLED("pos.delivery_fee_enabled"),
     POS_DELIVERY_FEE_DEFAULT("pos.delivery_fee_default"),
@@ -26,8 +27,19 @@ public enum SystemParameter {
     FINANCE_AUTO_OPEN_FULL_CATALOG_SESSION("finance.auto_open_full_catalog_session"),
     INVENTORY_AUTO_SYNC_FROM_CATALOG("inventory.auto_sync_from_catalog"),
     POS_ALLOW_MANUAL_PRICE_OVERRIDE("pos.allow_manual_price_override"),
+    POS_ORDER_MODE_VISIBILITY("pos.order_mode_visibility"),
+    POS_ENABLED_ORDER_MODES("pos.enabled_order_modes"),
     REPORTING_TCP_PRINTING_ENABLED("reporting.tcp_printing_enabled"),
-    REPORTING_DEFAULT_PRINTER_MODE("reporting.default_printer_mode");
+    REPORTING_DEFAULT_PRINTER_MODE("reporting.default_printer_mode"),
+    GYM_SUBSCRIPTION_DEFAULT_START_STRATEGY("gym.subscription_default_start_strategy"),
+    GYM_SUBSCRIPTION_CANCEL_USED_POLICY("gym.subscription_cancel_used_policy"),
+    GYM_ACCESS_GRACE_DAYS("gym.access_grace_days"),
+    GYM_SUBSCRIPTION_EXPIRING_WARNING_DAYS("gym.subscription_expiring_warning_days"),
+    GYM_ACCESS_ANTIPASSBACK_MINUTES("gym.access_antipassback_minutes"),
+    GYM_ACCESS_ANTIPASSBACK_MODE("gym.access_antipassback_mode"),
+    GYM_ACCESS_MULTIPLAN_SELECTION_STRATEGY("gym.access_multiplan_selection_strategy"),
+    GYM_ACCESS_OFFLINE_MODE("gym.access_offline_mode"),
+    GYM_KIOSK_AUTO_RESET_SECONDS("gym.kiosk_auto_reset_seconds");
 
     private final String key;
 

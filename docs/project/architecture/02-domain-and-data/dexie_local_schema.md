@@ -90,11 +90,13 @@ this.version(2).stores({
 
 ## Capa de Acceso a Datos Local (DAL)
 
-El acceso a IndexedDB está desacoplado de servicios y componentes mediante inyección de `APP_DATABASE` (`core/repositories/app-database.token.ts`) y 3 repositorios dedicados en `frontend/src/app/core/repositories/`:
+El acceso a IndexedDB está desacoplado de servicios y componentes mediante inyección de `APP_DATABASE` (`core/repositories/app-database.token.ts`, esquema **`version(5)`** de `RestaurantPosDb`) y 5 repositorios dedicados en `frontend/src/app/core/repositories/`:
 
-1. **`LocalCatalogRepository`** (`local-catalog.repository.ts`): Lectura y refresco atómico de `cachedCategories` y `cachedProducts` (incluyendo cupos de menú diario, modificadores y URLs multimedia).
+1. **`LocalCatalogRepository`** (`local-catalog.repository.ts`): Lectura y refresco atómico de `cachedCategories`, `cachedProducts`, `cachedCombos`, `cachedShiftMenus` y `cachedPricingRules` (`v3`/`v4`).
 2. **`LocalOrderRepository`** (`local-order.repository.ts`): Encolado de `PendingOrderEntity` con `clientTransactionId`, filtrado por `tenantId`/`branchId` y `syncStatus` (`PENDING` | `SYNCED` | `FAILED`), transición de estados y limpieza tras sincronización.
 3. **`LocalShiftRepository`** (`local-shift.repository.ts`): Persistencia y consulta de `activeShift` (`OPEN` | `CLOSED` | `CONSOLIDATED`) para validar disponibilidad operativa cuando no hay conexión.
+4. **`LocalCustomerRepository`** (`local-customer.repository.ts`, `v5`): Caché offline `cachedCustomers` del directorio de socios/clientes aislado por `tenantId` (`searchCached`, `findByDocumentNumber` por CI para contingencia en Kiosco).
+5. **`LocalAttendanceRepository`** (`local-attendance.repository.ts`, `v5`): Cola idempotente `pendingAttendanceLogs` por `clientEventId` con soporte `OFFLINE_OPTIMISTIC` y transición a `SYNCED` tras reconciliación vía `POST /api/v1/access/check-in/sync-offline`.
 
 ## Contratos TypeScript Verificados (`pos.models.ts`)
 

@@ -4,10 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { CatalogService } from '../../core/services/catalog.service';
 import { InventoryService } from '../../core/services/inventory.service';
+import { NavigationRegistryService } from '../../core/services/navigation-registry.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
+import { CategoryDto } from '../../core/models/catalog.models';
 import {
   BatchLoadDocumentType,
+  CatalogTargetMode,
   CreateInventoryBatchLoadRequest,
   CreateInventoryItemRequest,
   InventoryBatchLoadDto,
@@ -26,6 +31,7 @@ import {
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
+  SolarIconName,
   UiBadgeColor,
 } from '../../shared/components/ui';
 
@@ -42,6 +48,9 @@ export interface BatchLoadLineDraft {
   totalCost: number;
   unitCost: number;
   lastEditedCostField: 'total' | 'unit';
+  catalogTarget: CatalogTargetMode;
+  catalogCategoryId: string;
+  catalogSalePrice: number;
 }
 
 @Component({
@@ -66,8 +75,56 @@ export class InventoryComponent implements OnInit {
   readonly inventoryService = inject(InventoryService);
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
+  private readonly catalogService = inject(CatalogService, { optional: true });
+  private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
+  private readonly navigationRegistry = inject(NavigationRegistryService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly notificationService = inject(NotificationService, { optional: true });
+
+  readonly catalogCategories = signal<CategoryDto[]>([]);
+  readonly hasCatalogAccess = computed<boolean>(() => {
+    const svc = this.verticalProfileService;
+    const profileLoaded = !!svc?.profile?.()?.effectiveProgramCodes;
+    const hasProgram = svc && typeof svc.hasProgram === 'function'
+      ? svc.hasProgram('CATALOG_ITEMS')
+      : true;
+    if (profileLoaded && !hasProgram) {
+      return false;
+    }
+    const user = this.authService.currentUser();
+    if (!user) return true;
+    if (['ADMIN_TENANT', 'BRANCH_MANAGER', 'SUPERADMIN'].includes(user.role || '')) {
+      return hasProgram;
+    }
+    return hasProgram && (
+      typeof this.authService.hasPrivilege === 'function'
+        ? this.authService.hasPrivilege(['catalog:write', 'catalog:read'])
+        : true
+    );
+  });
+
+  private readonly defaultInventoryTabs: { tabKey: InventoryTab; label: string }[] = [
+    { tabKey: 'stock', label: 'Stock y Almacén' },
+    { tabKey: 'batch-load', label: 'Carga Múltiple (Lote / Factura)' },
+    { tabKey: 'batch-history', label: 'Bitácora de Cargas' },
+    { tabKey: 'kardex', label: 'Movimientos Kardex' },
+  ];
+
+  readonly visibleTabs = computed<{ tabKey: InventoryTab; label: string }[]>(() => {
+    const reg = this.navigationRegistry;
+    if (reg && typeof reg.getModuleTabs === 'function') {
+      const dynamicTabs = reg
+        .getModuleTabs('/inventory')
+        .filter((t): t is { tabKey: InventoryTab; label: string; testId: string; programCode?: string } =>
+          this.isValidInventoryTab(t.tabKey)
+        )
+        .map((t) => ({ tabKey: t.tabKey, label: t.label }));
+      if (dynamicTabs.length > 0) {
+        return dynamicTabs;
+      }
+    }
+    return this.defaultInventoryTabs;
+  });
 
   readonly activeTab = signal<InventoryTab>('stock');
   readonly searchQuery = signal<string>('');
@@ -109,6 +166,9 @@ export class InventoryComponent implements OnInit {
     currentStock: number;
     minStock: number;
     isActive: boolean;
+    catalogTarget: CatalogTargetMode;
+    catalogCategoryId: string;
+    catalogSalePrice: number;
   } = this.createEmptyItemForm();
 
   // Tab 2: Carga Múltiple (Lote / Factura) (TASK-713)
@@ -309,6 +369,38 @@ export class InventoryComponent implements OnInit {
         this.refresh();
       }
     });
+    effect(() => {
+      const tabs = this.visibleTabs();
+      if (tabs.length > 0 && !tabs.some((t) => t.tabKey === this.activeTab())) {
+        this.activeTab.set(tabs[0].tabKey);
+      }
+    });
+  }
+
+  getTabIcon(tabKey: InventoryTab): SolarIconName {
+    switch (tabKey) {
+      case 'stock':
+        return 'box-minimalistic';
+      case 'batch-load':
+        return 'receipt-list';
+      case 'batch-history':
+        return 'chart-square';
+      case 'kardex':
+        return 'refresh';
+    }
+  }
+
+  getTabBadgeCount(tabKey: InventoryTab): number | null {
+    switch (tabKey) {
+      case 'stock':
+        return this.kpiTotalCount();
+      case 'batch-history':
+        return this.inventoryService.batchLoadsTotal() || this.inventoryService.batchLoads().length;
+      case 'kardex':
+        return this.inventoryService.kardexMovements().length;
+      default:
+        return null;
+    }
   }
 
   ngOnInit(): void {
@@ -318,7 +410,25 @@ export class InventoryComponent implements OnInit {
         this.activeTab.set(tab);
       }
     });
+    this.loadCatalogCategoriesIfAllowed();
     this.refresh();
+  }
+
+  private loadCatalogCategoriesIfAllowed(): void {
+    if (!this.hasCatalogAccess() || !this.catalogService || typeof this.catalogService.getCategories !== 'function') {
+      this.catalogCategories.set([]);
+      return;
+    }
+    this.catalogService.getCategories().subscribe({
+      next: (cats) => {
+        const list = cats || [];
+        this.catalogCategories.set(list);
+        if (list.length > 0 && !this.itemForm.catalogCategoryId) {
+          this.itemForm.catalogCategoryId = list[0].id;
+        }
+      },
+      error: () => this.catalogCategories.set([]),
+    });
   }
 
   private isValidInventoryTab(tab: string): tab is InventoryTab {
@@ -430,6 +540,9 @@ export class InventoryComponent implements OnInit {
       currentStock: Number(item.currentStock ?? 0),
       minStock: Number(item.minStock ?? 0),
       isActive: item.isActive ?? true,
+      catalogTarget: 'INVENTORY_ONLY',
+      catalogCategoryId: this.catalogCategories()[0]?.id || '',
+      catalogSalePrice: 0,
     };
     this.showItemModal.set(true);
   }
@@ -457,12 +570,17 @@ export class InventoryComponent implements OnInit {
       this.itemFormError.set('El costo base unitario y el stock mínimo no pueden ser negativos.');
       return;
     }
+    if (!this.editingItemId() && this.hasCatalogAccess() && this.itemForm.catalogTarget === 'DIRECT_SELLABLE' && Number(this.itemForm.catalogSalePrice) < 0) {
+      this.itemFormError.set('El precio de venta en catálogo no puede ser negativo.');
+      return;
+    }
 
     this.itemFormError.set(null);
     this.isSavingItem.set(true);
 
     const editId = this.editingItemId();
     const branchId = this.activeBranchId();
+    const shouldIncludeTarget = !editId && this.hasCatalogAccess() && this.itemForm.catalogTarget !== 'INVENTORY_ONLY';
 
     const obs$ = editId
       ? this.inventoryService.updateItem(editId, {
@@ -486,6 +604,16 @@ export class InventoryComponent implements OnInit {
           currentStock: Number(this.itemForm.currentStock) || 0,
           minStock: Number(this.itemForm.minStock) || 0,
           isActive: this.itemForm.isActive,
+          ...(shouldIncludeTarget
+            ? {
+                catalogTarget: this.itemForm.catalogTarget,
+                catalogCategoryId: this.itemForm.catalogCategoryId || null,
+                catalogSalePrice:
+                  this.itemForm.catalogTarget === 'DIRECT_SELLABLE'
+                    ? Number(this.itemForm.catalogSalePrice) || 0
+                    : null,
+              }
+            : {}),
         } satisfies CreateInventoryItemRequest);
 
     obs$.subscribe({
@@ -675,6 +803,34 @@ export class InventoryComponent implements OnInit {
     );
   }
 
+  onBatchLineCatalogTargetChange(rowId: string, target: CatalogTargetMode): void {
+    const defaultCat = this.catalogCategories()[0]?.id || '';
+    this.batchLines.update((lines) =>
+      lines.map((line) =>
+        line.rowId === rowId
+          ? {
+              ...line,
+              catalogTarget: target || 'INVENTORY_ONLY',
+              catalogCategoryId: line.catalogCategoryId || defaultCat,
+            }
+          : line
+      )
+    );
+  }
+
+  onBatchLineCatalogCategoryChange(rowId: string, categoryId: string): void {
+    this.batchLines.update((lines) =>
+      lines.map((line) => (line.rowId === rowId ? { ...line, catalogCategoryId: categoryId } : line))
+    );
+  }
+
+  onBatchLineCatalogSalePriceChange(rowId: string, rawPrice: number | string): void {
+    const cleanPrice = Math.max(0, Number(rawPrice) || 0);
+    this.batchLines.update((lines) =>
+      lines.map((line) => (line.rowId === rowId ? { ...line, catalogSalePrice: cleanPrice } : line))
+    );
+  }
+
   submitBatchLoad(): void {
     this.batchFormError.set(null);
     this.inventoryService.clearAlerts();
@@ -733,6 +889,14 @@ export class InventoryComponent implements OnInit {
         ...(line.lastEditedCostField === 'total'
           ? { totalCost: Number(line.totalCost) }
           : { unitCost: Number(line.unitCost) }),
+        ...(this.hasCatalogAccess() && line.catalogTarget !== 'INVENTORY_ONLY'
+          ? {
+              catalogTarget: line.catalogTarget,
+              catalogCategoryId: line.catalogCategoryId || null,
+              catalogSalePrice:
+                line.catalogTarget === 'DIRECT_SELLABLE' ? Number(line.catalogSalePrice) || 0 : null,
+            }
+          : {}),
       })),
     };
 
@@ -1043,6 +1207,9 @@ export class InventoryComponent implements OnInit {
       currentStock: 0,
       minStock: 0,
       isActive: true,
+      catalogTarget: 'INVENTORY_ONLY' as CatalogTargetMode,
+      catalogCategoryId: this.catalogCategories()[0]?.id || '',
+      catalogSalePrice: 0,
     };
   }
 
@@ -1059,6 +1226,9 @@ export class InventoryComponent implements OnInit {
       totalCost: 0,
       unitCost: 0,
       lastEditedCostField: 'total',
+      catalogTarget: 'INVENTORY_ONLY',
+      catalogCategoryId: this.catalogCategories()[0]?.id || '',
+      catalogSalePrice: 0,
     };
   }
 }

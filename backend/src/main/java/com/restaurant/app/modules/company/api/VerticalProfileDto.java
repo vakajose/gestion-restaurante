@@ -12,10 +12,67 @@ public record VerticalProfileDto(
     VerticalCapabilitiesDto capabilities,
     Map<String, String> labels,
     String defaultCancellationPolicy,
-    List<VerticalTemplateOptionDto> availableTemplates
+    List<VerticalTemplateOptionDto> availableTemplates,
+    List<VerticalMenuSectionDto> menuSections,
+    List<String> effectiveProgramCodes
 ) {
+    public VerticalProfileDto(
+        String code,
+        String displayName,
+        String description,
+        boolean enabled,
+        boolean comingSoon,
+        VerticalCapabilitiesDto capabilities,
+        Map<String, String> labels,
+        String defaultCancellationPolicy,
+        List<VerticalTemplateOptionDto> availableTemplates
+    ) {
+        this(
+            code,
+            displayName,
+            description,
+            enabled,
+            comingSoon,
+            capabilities,
+            labels,
+            defaultCancellationPolicy,
+            availableTemplates,
+            List.of(),
+            List.of()
+        );
+    }
+
+    public VerticalProfileDto(
+        String code,
+        String displayName,
+        String description,
+        boolean enabled,
+        boolean comingSoon,
+        VerticalCapabilitiesDto capabilities,
+        Map<String, String> labels,
+        String defaultCancellationPolicy,
+        List<VerticalTemplateOptionDto> availableTemplates,
+        List<VerticalMenuSectionDto> menuSections
+    ) {
+        this(
+            code,
+            displayName,
+            description,
+            enabled,
+            comingSoon,
+            capabilities,
+            labels,
+            defaultCancellationPolicy,
+            availableTemplates,
+            menuSections,
+            List.of()
+        );
+    }
+
     public VerticalProfileDto {
         labels = labels != null ? Map.copyOf(labels) : Map.of();
         availableTemplates = availableTemplates != null ? List.copyOf(availableTemplates) : List.of();
+        menuSections = menuSections != null ? List.copyOf(menuSections) : List.of();
+        effectiveProgramCodes = effectiveProgramCodes != null ? List.copyOf(effectiveProgramCodes) : List.of();
     }
 }

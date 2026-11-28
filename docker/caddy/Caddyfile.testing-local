@@ -11,7 +11,7 @@
 
 	@invalid_upload {
 		path /uploads/*
-		not path_regexp valid_upload_image (?i)^/uploads/dishes/[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$
+		not path_regexp valid_upload_image (?i)^/uploads/(dishes|customers)/[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$
 	}
 	respond @invalid_upload 404
 }
@@ -23,7 +23,13 @@ http://api.localhost {
 
 http://app.localhost {
 	import http_hardening
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
 	handle /uploads/dishes/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/customers/* {
 		reverse_proxy backend:8080
 	}
 	handle /uploads/* {
@@ -36,7 +42,12 @@ http://app.localhost {
 
 http://admin.localhost {
 	import http_hardening
-	reverse_proxy backoffice-frontend:8080
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle {
+		reverse_proxy backoffice-frontend:8080
+	}
 }
 
 http://logs.localhost {
@@ -50,6 +61,9 @@ http://localhost {
 		reverse_proxy backend:8080
 	}
 	handle /uploads/dishes/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/customers/* {
 		reverse_proxy backend:8080
 	}
 	handle /uploads/* {

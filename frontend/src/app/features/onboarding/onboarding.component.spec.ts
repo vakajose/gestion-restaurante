@@ -328,4 +328,41 @@ describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
     expect(component.provisioningStage()).toBe('idle');
     expect(component.errorMessage()).toBe('El identificador bella-napoli ya se encuentra registrado.');
   });
+
+  it('debe permitir elegir paleta y modo en vivo en Paso 3, mostrar Tema Visual y marca de agua en Paso 4 y enviar defaultTheme', () => {
+    component.step1Form.setValue({
+      legalName: 'Estudio Azul',
+      slug: 'estudio-azul',
+      username: 'admin',
+      password: 'password123',
+    });
+    component.currentStep.set(3);
+    fixture.detectChanges();
+
+    const oceanBtn = fixture.nativeElement.querySelector('[data-testid="onboarding-palette-ocean"]') as HTMLButtonElement;
+    const darkBtn = fixture.nativeElement.querySelector('[data-testid="onboarding-mode-dark"]') as HTMLButtonElement;
+    expect(oceanBtn).toBeTruthy();
+    expect(darkBtn).toBeTruthy();
+
+    oceanBtn.click();
+    darkBtn.click();
+    fixture.detectChanges();
+
+    expect(component.themeService.activeThemeId()).toBe('ocean-dark');
+
+    component.openSummaryInline();
+    fixture.detectChanges();
+
+    const summaryTheme = fixture.nativeElement.querySelector('[data-testid="summary-theme"]') as HTMLElement;
+    const watermark = fixture.nativeElement.querySelector('[data-testid="confirm-bg-illustration"]') as HTMLElement;
+    expect(summaryTheme.textContent?.trim()).toBe('Océano Oscuro');
+    expect(watermark).toBeTruthy();
+
+    component.confirmAndSubmitOnboarding();
+    expect(onboardingServiceSpy.registerOnboarding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        defaultTheme: 'ocean-dark',
+      })
+    );
+  });
 });

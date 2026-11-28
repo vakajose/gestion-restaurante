@@ -31,7 +31,7 @@ export class Sprint8Page {
 
     await expect(this.page.locator('[data-testid="vertical-card-RESTAURANT"]')).toBeVisible();
     await expect(this.page.locator('[data-testid="vertical-card-RETAIL"]')).toBeDisabled();
-    await expect(this.page.locator('[data-testid="vertical-card-GYM"]')).toBeDisabled();
+    await expect(this.page.locator('[data-testid="vertical-card-GYM"]')).toBeEnabled();
     await this.page.locator('[data-testid="step2-next-btn"]').click();
 
     await expect(this.page.locator('[data-testid="template-card-FAST_FOOD"]')).toBeVisible();

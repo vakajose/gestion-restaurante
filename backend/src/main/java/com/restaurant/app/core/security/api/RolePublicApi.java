@@ -95,6 +95,10 @@ public interface RolePublicApi {
 
     List<PermissionCatalogItemDto> getPermissionsCatalog();
 
+    default List<PermissionCatalogItemDto> getPermissionsCatalog(UUID tenantId) {
+        return getPermissionsCatalog();
+    }
+
     ResetPasswordResponse resetUserPassword(UUID callerId, UUID targetUserId, ResetPasswordRequest request);
 
     void changeOwnPassword(UUID userId, ChangePasswordRequest request);

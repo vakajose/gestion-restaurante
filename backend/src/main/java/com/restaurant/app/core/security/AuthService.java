@@ -1,5 +1,9 @@
 package com.restaurant.app.core.security;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.ImmediateSecurityAuditEvent;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
@@ -11,6 +15,7 @@ import com.restaurant.app.core.security.api.SessionPublicApi;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,7 +42,37 @@ public class AuthService {
     private final JwtService jwtService;
     private final TenantEntitlementService tenantEntitlementService;
     private final ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
     private final long accessTokenExpirationSeconds;
+
+    public AuthService(
+        AppUserRepository appUserRepository,
+        TenantRepository tenantRepository,
+        BranchRepository branchRepository,
+        UserBranchRepository userBranchRepository,
+        RolePermissionService rolePermissionService,
+        SessionPublicApi sessionPublicApi,
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService,
+        TenantEntitlementService tenantEntitlementService,
+        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        long accessTokenExpirationSeconds
+    ) {
+        this(
+            appUserRepository,
+            tenantRepository,
+            branchRepository,
+            userBranchRepository,
+            rolePermissionService,
+            sessionPublicApi,
+            passwordEncoder,
+            jwtService,
+            tenantEntitlementService,
+            passwordChangePolicyProvider,
+            null,
+            accessTokenExpirationSeconds
+        );
+    }
 
     @Autowired
     public AuthService(
@@ -51,6 +86,7 @@ public class AuthService {
         JwtService jwtService,
         TenantEntitlementService tenantEntitlementService,
         ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
         @Value("${restaurant.security.jwt.expiration-seconds:900}") long accessTokenExpirationSeconds
     ) {
         this.appUserRepository = appUserRepository;
@@ -63,7 +99,22 @@ public class AuthService {
         this.jwtService = jwtService;
         this.tenantEntitlementService = tenantEntitlementService;
         this.passwordChangePolicyProvider = passwordChangePolicyProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
         this.accessTokenExpirationSeconds = accessTokenExpirationSeconds;
+    }
+
+    private void publishImmediateAudit(TenantAuditEvent event) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new ImmediateSecurityAuditEvent(event));
+        }
+    }
+
+    private void publishNormalAudit(TenantAuditEvent event) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(event);
+        }
     }
 
     private boolean isEffectiveMustChangePassword(AppUser user) {
@@ -98,18 +149,76 @@ public class AuthService {
         }
 
         AppUser user = appUserRepository.findByTenantIdAndUsernameOrEmail(tenant.getId(), login)
-            .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
+            .orElseThrow(() -> {
+                publishImmediateAudit(TenantAuditEvent.critical(
+                    tenant.getId(),
+                    null,
+                    null,
+                    login,
+                    "LOGIN_FAILED",
+                    AuditCategory.SECURITY,
+                    AuditSeverity.WARN,
+                    "USER",
+                    login,
+                    java.util.Map.of("reason", "USER_NOT_FOUND"),
+                    ipAddress,
+                    userAgent
+                ));
+                return new BadCredentialsException("Credenciales inválidas");
+            });
 
         if (!user.isActive()) {
+            publishImmediateAudit(TenantAuditEvent.critical(
+                tenant.getId(),
+                user.getBranchId(),
+                user.getId(),
+                user.getUsername(),
+                "LOGIN_FAILED",
+                AuditCategory.SECURITY,
+                AuditSeverity.WARN,
+                "USER",
+                user.getId().toString(),
+                java.util.Map.of("reason", "USER_INACTIVE"),
+                ipAddress,
+                userAgent
+            ));
             throw new BadCredentialsException("El usuario se encuentra inactivo");
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            publishImmediateAudit(TenantAuditEvent.critical(
+                tenant.getId(),
+                user.getBranchId(),
+                user.getId(),
+                user.getUsername(),
+                "LOGIN_FAILED",
+                AuditCategory.SECURITY,
+                AuditSeverity.WARN,
+                "USER",
+                user.getId().toString(),
+                java.util.Map.of("reason", "INVALID_PASSWORD"),
+                ipAddress,
+                userAgent
+            ));
             throw new BadCredentialsException("Credenciales inválidas");
         }
 
         // Validación de vigencia temporal del rol (ADR-0010)
         if (user.getRoleValidUntil() != null && user.getRoleValidUntil().isBefore(Instant.now())) {
+            publishImmediateAudit(TenantAuditEvent.critical(
+                tenant.getId(),
+                user.getBranchId(),
+                user.getId(),
+                user.getUsername(),
+                "LOGIN_FAILED",
+                AuditCategory.SECURITY,
+                AuditSeverity.WARN,
+                "USER",
+                user.getId().toString(),
+                java.util.Map.of("reason", "ROLE_EXPIRED"),
+                ipAddress,
+                userAgent
+            ));
             throw new BadCredentialsException("Tu rol temporal ha expirado. Contacta a tu administrador.");
         }
 
@@ -161,6 +270,21 @@ public class AuthService {
         String refreshToken = sessionPublicApi.issueRefreshToken(tenant.getId(), user.getId(), ipAddress, userAgent);
         user.setLastLoginAt(Instant.now());
         appUserRepository.save(user);
+
+        publishNormalAudit(TenantAuditEvent.normal(
+            tenant.getId(),
+            effectiveBranchId,
+            user.getId(),
+            user.getUsername(),
+            "LOGIN_SUCCESS",
+            AuditCategory.SESSION,
+            AuditSeverity.INFO,
+            "USER",
+            user.getId().toString(),
+            java.util.Map.of("role", user.getRole()),
+            ipAddress,
+            userAgent
+        ));
 
         UserDto userDto = new UserDto(
             user.getId(),

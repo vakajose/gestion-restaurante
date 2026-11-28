@@ -19,6 +19,9 @@ export const DEFAULT_RESTAURANT_VERTICAL_PROFILE: VerticalProfileDto = {
     hasServiceModalities: true,
     hasKitchenComanda: true,
     hasDirectInventory: true,
+    hasCustomers: true,
+    hasSubscriptions: false,
+    hasAccessControl: false,
   },
   labels: {
     sellableSingular: 'Plato',
@@ -44,8 +47,38 @@ export class VerticalProfileService {
   readonly profile = signal<VerticalProfileDto>(this.restoreFromStorage());
   readonly verticalCode = computed(() => this.profile().code);
   readonly capabilities = computed(() => this.profile().capabilities);
+  readonly effectiveProgramCodes = computed(() => this.profile().effectiveProgramCodes ?? []);
   readonly labels = computed(() => this.profile().labels);
   readonly defaultCancellationPolicy = computed(() => this.profile().defaultCancellationPolicy);
+
+  hasProgram(programCode: string): boolean {
+    const programs = this.profile().effectiveProgramCodes;
+    if (programs && programs.length > 0) {
+      return programs.includes(programCode);
+    }
+    const caps = this.capabilities();
+    switch (programCode) {
+      case 'CATALOG_RECIPES':
+        return !!caps?.hasRecipes;
+      case 'CATALOG_MENUS':
+        return !!caps?.hasDailyMenus;
+      case 'CATALOG_MODIFIERS':
+        return !!caps?.hasModifiers;
+      case 'POS_KDS':
+        return !!caps?.hasKitchenComanda;
+      case 'INVENTORY_STOCK':
+        return !!caps?.hasDirectInventory;
+      case 'CRM_CUSTOMERS':
+        return caps?.hasCustomers ?? true;
+      case 'SUBSCRIPTIONS_PLANS':
+      case 'ACCESS_RECEPTION':
+        return !!caps?.hasSubscriptions;
+      case 'ACCESS_KIOSK':
+        return !!caps?.hasAccessControl;
+      default:
+        return true;
+    }
+  }
 
   loadProfile(): Observable<VerticalProfileDto> {
     const headers = new HttpHeaders({ 'X-Skip-Error-Toast': 'true' });

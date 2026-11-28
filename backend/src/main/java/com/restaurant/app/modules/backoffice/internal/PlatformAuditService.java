@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.backoffice.internal;
 
+import com.restaurant.app.core.common.ClientIpResolver;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -145,14 +146,7 @@ class PlatformAuditService {
     }
 
     static String resolveClientIp(HttpServletRequest request) {
-        if (request == null) {
-            return "127.0.0.1";
-        }
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
-        }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
+        return ClientIpResolver.resolve(request);
     }
 
     private void saveEntry(

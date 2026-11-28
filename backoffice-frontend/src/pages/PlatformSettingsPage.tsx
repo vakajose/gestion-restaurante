@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Cloud, HardDrive, PlugZap, Save } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Cloud, HardDrive, PlugZap, Save, Search, X } from 'lucide-react';
 import { AlertBanner } from '../components/AlertBanner';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/authContext';
@@ -18,8 +18,34 @@ export function PlatformSettingsPage() {
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [testingConn, setTestingConn] = useState(false);
   const [testResult, setTestResult] = useState<StorageConnectionTestResult | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'STORAGE' | 'SECURITY' | 'PLATFORM'>('ALL');
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const filteredSettings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return settings.filter((setting) => {
+      if (categoryFilter === 'STORAGE' && !setting.key.startsWith('storage.')) {
+        return false;
+      }
+      if (categoryFilter === 'SECURITY' && !setting.key.startsWith('security.')) {
+        return false;
+      }
+      if (
+        categoryFilter === 'PLATFORM' &&
+        (setting.key.startsWith('storage.') || setting.key.startsWith('security.'))
+      ) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const keyMatch = setting.key.toLowerCase().includes(q);
+      const descMatch = (setting.description ?? '').toLowerCase().includes(q);
+      return keyMatch || descMatch;
+    });
+  }, [settings, searchQuery, categoryFilter]);
 
   const loadSettings = useCallback(async () => {
     if (!isSuperAdmin) {
@@ -145,12 +171,79 @@ export function PlatformSettingsPage() {
         <div className="text-sm text-slate-500">Cargando parámetros de `platform_settings`...</div>
       ) : (
         <div className="space-y-4">
-          {settings.map((setting) => {
+          <div className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                aria-label="Buscar parámetro de plataforma"
+                placeholder="Buscar parámetro por clave o descripción (ej. storage, rate_limit, brand)..."
+                className="input-field pl-9 pr-8"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Limpiar búsqueda"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'ALL', label: 'Todos' },
+                  { id: 'STORAGE', label: 'Storage' },
+                  { id: 'SECURITY', label: 'Seguridad' },
+                  { id: 'PLATFORM', label: 'Plataforma' },
+                ] as const
+              ).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    categoryFilter === cat.id
+                      ? 'bg-[#3b66e0] text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredSettings.length === 0 ? (
+            <div className="card p-6 text-center space-y-2">
+              <p className="text-sm text-slate-500">
+                No se encontraron parámetros para "{searchQuery || categoryFilter}".
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCategoryFilter('ALL');
+                }}
+                className="btn-secondary text-xs"
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          ) : (
+            filteredSettings.map((setting) => {
             const val = draftValues[setting.key] ?? '';
             const isProvider = setting.key === 'storage.active_provider';
             const isMaxSize = setting.key === 'storage.max_file_size_bytes';
             const isMinPass = setting.key === 'security.platform_password_min_length';
             const isBrandName = setting.key === 'platform.brand_name';
+            const isRateLimitKey = setting.key.startsWith('security.rate_limit.');
+            const isNumber = setting.valueType === 'NUMBER';
             const isBoolean = setting.valueType === 'BOOLEAN';
 
             return (
@@ -196,8 +289,8 @@ export function PlatformSettingsPage() {
                     ) : (
                       <input
                         aria-label={setting.key}
-                        type={isMinPass ? 'number' : 'text'}
-                        min={isMinPass ? 6 : undefined}
+                        type={isMinPass || isRateLimitKey || isNumber ? 'number' : 'text'}
+                        min={isMinPass ? 6 : isRateLimitKey ? 1 : undefined}
                         max={isMinPass ? 64 : undefined}
                         maxLength={isBrandName ? 80 : undefined}
                         placeholder={isBrandName ? 'Tecton' : undefined}
@@ -207,6 +300,12 @@ export function PlatformSettingsPage() {
                           setDraftValues((prev) => ({ ...prev, [setting.key]: e.target.value }))
                         }
                       />
+                    )}
+
+                    {isRateLimitKey && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Se aplica en caliente sin reiniciar el backend (caché Caffeine). La cubeta de login usa clave compuesta (IP + tenant/cuenta) para proteger fuerza bruta sin bloquear sucursales tras NAT.
+                      </p>
                     )}
 
                     {isBrandName && (
@@ -272,7 +371,8 @@ export function PlatformSettingsPage() {
                 </div>
               </div>
             );
-          })}
+          })
+          )}
         </div>
       )}
     </div>

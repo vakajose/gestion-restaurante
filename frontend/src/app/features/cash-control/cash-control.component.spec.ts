@@ -357,7 +357,7 @@ describe('CashControlComponent', () => {
       requestType: 'ORDER_CANCELLATION',
       referenceId: 'ord-1',
       amount: 150,
-      justification: 'Cancelación comanda #1001 (CUSTOMER_RETRACTED).',
+      justification: 'Cancelación venta #1001 (CUSTOMER_RETRACTED).',
     });
     expect(component.showCancelOrderModal()).toBe(false);
   });
@@ -388,7 +388,7 @@ describe('CashControlComponent', () => {
       requestType: 'ORDER_CANCELLATION',
       referenceId: 'ord-3',
       amount: 80,
-      justification: 'Cancelación comanda #1003 (CUSTOMER_RETRACTED).',
+      justification: 'Cancelación venta #1003 (CUSTOMER_RETRACTED).',
     });
 
     // También validar cuando el método de devolución es NO_REFUND
@@ -402,7 +402,7 @@ describe('CashControlComponent', () => {
       requestType: 'ORDER_CANCELLATION',
       referenceId: 'ord-3',
       amount: 80,
-      justification: 'Cancelación comanda #1003 (CUSTOMER_RETRACTED).',
+      justification: 'Cancelación venta #1003 (CUSTOMER_RETRACTED).',
     });
   });
 
@@ -431,5 +431,45 @@ describe('CashControlComponent', () => {
       stockDisposition: 'WASTE',
       supervisorPin: '1234',
     }));
+  });
+
+  it('debe mostrar etiquetas compactas de formato en cash-select-receipt-template (TASK-918)', () => {
+    component.availableReceiptTemplates.set([
+      {
+        id: 'tpl-1',
+        code: 'POS_80MM_MIN',
+        name: 'Ticket Estándar Térmico',
+        paperFormat: 'ROLL_80MM',
+        stylePreset: 'MINIMALIST',
+        moduleCode: 'POS',
+        reportType: 'SALES_RECEIPT',
+        htmlTemplate: '<div/>',
+        cssStyles: '',
+        isSystemPreset: true,
+        isActive: true,
+      },
+      {
+        id: 'tpl-2',
+        code: 'POS_58MM_MIN',
+        name: 'Ticket Mini Compacto',
+        paperFormat: 'ROLL_58MM',
+        stylePreset: 'MINIMALIST',
+        moduleCode: 'POS',
+        reportType: 'SALES_RECEIPT',
+        htmlTemplate: '<div/>',
+        cssStyles: '',
+        isSystemPreset: true,
+        isActive: true,
+      },
+    ]);
+    component.selectedReceiptTemplateId.set('tpl-1');
+    component.viewOrderDetail(mockOrders[0]);
+    fixture.detectChanges();
+
+    const selectEl = document.body.querySelector('[data-testid="cash-select-receipt-template"]') as HTMLSelectElement;
+    expect(selectEl).toBeTruthy();
+    expect(selectEl.className).toContain('max-w-[130px]');
+    const optionTexts = Array.from(selectEl.options).map((o) => o.textContent?.trim());
+    expect(optionTexts).toEqual(['80mm', '58mm']);
   });
 });

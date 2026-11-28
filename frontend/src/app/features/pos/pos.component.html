@@ -1,126 +1,4 @@
-<div class="flex flex-col h-[calc(100vh-100px)] min-h-[640px] gap-4 font-sans text-link dark:text-white">
-
-  <!-- ========================================================================= -->
-  <!-- BARRA DE ESTADO SUPERIOR (CONECTIVIDAD, COLA OFFLINE Y SINCRONIZACIÓN)    -->
-  <!-- ========================================================================= -->
-  <header class="card p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-md bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px]">
-    <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
-      <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-[7px] bg-lightprimary flex items-center justify-center text-primary text-base sm:text-xl font-bold shrink-0">
-        🛒
-      </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-bold leading-tight whitespace-nowrap hidden sm:block">Punto de Venta (POS)</h1>
-        <p class="text-xs text-bodytext dark:text-darklink hidden sm:block">
-          Atención en mostrador y despacho de pedidos
-        </p>
-      </div>
-    </div>
-
-    <!-- Selector Rápido de Modalidad de Servicio (ADR-0020 / TASK-505) -->
-    <div class="flex items-center p-1 bg-lightgray dark:bg-darkborder/50 rounded-[7px] border border-border dark:border-darkborder text-xs font-bold gap-1" data-testid="pos-topbar-modality-selector">
-      <button
-        type="button"
-        (click)="setOrderType('DINE_IN')"
-        [class.bg-primary]="selectedOrderType() === 'DINE_IN'"
-        [class.text-white]="selectedOrderType() === 'DINE_IN'"
-        [class.shadow-xs]="selectedOrderType() === 'DINE_IN'"
-        [class.text-link]="selectedOrderType() !== 'DINE_IN'"
-        [class.dark:text-darklink]="selectedOrderType() !== 'DINE_IN'"
-        class="px-2.5 py-1.5 rounded-[5px] transition-all flex items-center gap-1 cursor-pointer hover:text-primary"
-        data-testid="topbar-modality-dine-in"
-      >
-        <span>🪑</span>
-        <span class="hidden sm:inline">Sala</span>
-      </button>
-      <button
-        type="button"
-        (click)="setOrderType('TAKEOUT')"
-        [class.bg-primary]="selectedOrderType() === 'TAKEOUT'"
-        [class.text-white]="selectedOrderType() === 'TAKEOUT'"
-        [class.shadow-xs]="selectedOrderType() === 'TAKEOUT'"
-        [class.text-link]="selectedOrderType() !== 'TAKEOUT'"
-        [class.dark:text-darklink]="selectedOrderType() !== 'TAKEOUT'"
-        class="px-2.5 py-1.5 rounded-[5px] transition-all flex items-center gap-1 cursor-pointer hover:text-primary"
-        data-testid="topbar-modality-takeout"
-      >
-        <span>🥡</span>
-        <span class="hidden sm:inline">Llevar</span>
-      </button>
-      @if (allowScheduledPickup()) {
-        <button
-          type="button"
-          (click)="setOrderType('SCHEDULED_PICKUP')"
-          [class.bg-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-          [class.text-white]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-          [class.shadow-xs]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-          [class.text-link]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-          [class.dark:text-darklink]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-          class="px-2.5 py-1.5 rounded-[5px] transition-all flex items-center gap-1 cursor-pointer hover:text-primary"
-          data-testid="topbar-modality-pickup"
-        >
-          <span>🛍️</span>
-          <span class="hidden sm:inline">Recoger</span>
-        </button>
-      }
-      <button
-        type="button"
-        (click)="setOrderType('DELIVERY')"
-        [class.bg-primary]="selectedOrderType() === 'DELIVERY'"
-        [class.text-white]="selectedOrderType() === 'DELIVERY'"
-        [class.shadow-xs]="selectedOrderType() === 'DELIVERY'"
-        [class.text-link]="selectedOrderType() !== 'DELIVERY'"
-        [class.dark:text-darklink]="selectedOrderType() !== 'DELIVERY'"
-        class="px-2.5 py-1.5 rounded-[5px] transition-all flex items-center gap-1 cursor-pointer hover:text-primary"
-        data-testid="topbar-modality-delivery"
-      >
-        <span>🛵</span>
-        <span class="hidden sm:inline">Delivery</span>
-      </button>
-    </div>
-
-    <!-- Acciones Rápidas de Turno y Sincronización (TASK-411 / PB-028 / TASK-804 / TASK-813) -->
-    <div class="relative flex items-center gap-2 shrink-0" data-tour="pos-shift-action">
-      <!-- Botón visible para Abrir Turno cuando la caja está cerrada -->
-      @if (!financeService.hasOpenShift() && canOpenShift()) {
-        <button
-          type="button"
-          data-testid="desktop-open-shift-btn"
-          (click)="openOpenShiftModal()"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-primary hover:bg-primaryemphasis text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
-        >
-          <span>🔓</span>
-          <span>Abrir Turno</span>
-        </button>
-      }
-
-      <!-- Botón visible de sincronización cuando hay pendientes -->
-      @if (posService.pendingCount() > 0 && posService.isOnline()) {
-        <button
-          type="button"
-          data-testid="desktop-sync-btn"
-          (click)="syncNow()"
-          [disabled]="posService.isSyncing()"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-lightprimary hover:bg-primary hover:text-white text-primary text-xs font-semibold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
-        >
-          <span [class.animate-spin]="posService.isSyncing()">🔄</span>
-          <span>Sincronizar ({{ posService.pendingCount() }})</span>
-        </button>
-      }
-
-      <!-- Indicador compacto de estado de turno -->
-      @if (financeService.hasOpenShift()) {
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span class="hidden xs:inline">Turno Abierto</span>
-        </span>
-      } @else {
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-          <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-          <span class="hidden xs:inline">Caja Cerrada</span>
-        </span>
-      }
-    </div>
-  </header>
+<div class="flex flex-col lg:h-[calc(100dvh-116px)] lg:min-h-0 flex-1 min-h-0 gap-3 font-sans text-link dark:text-white">
 
   <!-- ========================================================================= -->
   <!-- BARRA DE ADVERTENCIA: MODO OFFLINE / COLA PENDIENTE (ADR-0013 / PB-041)   -->
@@ -278,7 +156,7 @@
               type="text"
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
-              placeholder="Buscar plato por nombre o código..."
+              placeholder="Buscar por nombre o código..."
               class="form-control pl-9 py-2 min-h-[44px] text-sm w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent text-link dark:text-white placeholder-bodytext/60 focus:border-primary focus:outline-none"
             />
             <span class="absolute left-3 top-3 text-bodytext dark:text-darklink text-sm pointer-events-none">
@@ -349,7 +227,7 @@
               </span>
             </div>
             <span class="text-[11px] font-medium text-bodytext dark:text-slate-300">
-              {{ sMenu.items.length }} plato(s) habilitados en este menú
+              {{ sMenu.items.length }} ítem(s) habilitados en esta lista
             </span>
           </div>
         }
@@ -396,7 +274,7 @@
               ¡Bienvenido al Servicio!
             </h3>
             <p class="text-sm text-bodytext dark:text-darklink mb-6">
-              Para comenzar a tomar pedidos y registrar comandas, inicia un nuevo turno de caja.
+              Para comenzar a tomar pedidos y registrar ventas, inicia un nuevo turno de caja.
             </p>
             @if (canOpenShift()) {
               <button
@@ -929,36 +807,47 @@
     </section>
 
     <!-- --------------------------------------------------------------------- -->
-    <!-- PANEL DERECHO: COMANDA / CARRITO DE VENTA (ESCRITORIO >= LG)          -->
+    <!-- PANEL DERECHO IN-PLACE 3 VISTAS (CARRITO -> PAGO -> CONFIRMACIÓN)     -->
+    <!-- Stitch ./tmp/suscripciones/code.html                                  -->
     <!-- --------------------------------------------------------------------- -->
-    <aside data-testid="pos-cart" class="card hidden lg:flex w-full lg:w-[380px] xl:w-[410px] flex-col shrink-0 bg-white dark:bg-dark border border-border dark:border-darkborder rounded-[7px] shadow-md overflow-hidden">
-      
-      <!-- Encabezado del Carrito -->
-      <div class="p-3 sm:p-4 border-b border-border dark:border-darkborder flex items-center justify-between bg-lightgray/50 dark:bg-dark">
+    <aside
+      data-testid="pos-cart"
+      [class.hidden]="!showCheckoutModal() && rightPanelView() !== 'confirmation'"
+      [class.fixed]="showCheckoutModal()"
+      [class.inset-0]="showCheckoutModal()"
+      [class.z-50]="showCheckoutModal()"
+      [class.flex]="showCheckoutModal() || rightPanelView() === 'confirmation'"
+      class="card lg:static lg:z-auto lg:flex w-full lg:w-[390px] xl:w-[420px] flex-col shrink-0 bg-surface border border-border rounded-[7px] shadow-md overflow-hidden"
+    >
+      @if (rightPanelView() === 'cart') {
+      <!-- VISTA 1: CARRITO / DETALLE DE VENTA -->
+      <div class="p-3 sm:p-4 border-b border-border flex items-center justify-between bg-surface-muted">
         <div class="flex items-center gap-2">
-          <span class="text-base font-bold">📋 Comanda Actual</span>
+          <span class="text-base font-bold">📋 Detalle de Venta</span>
           <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-primary text-white">
             {{ posService.totalItemsCount() }}
           </span>
-          <span class="text-[11px] font-bold px-2 py-0.5 rounded-[4px] border"
-            [class.bg-lightprimary]="isDineIn()"
-            [class.text-primary]="isDineIn()"
-            [class.border-primary/30]="isDineIn()"
-            [class.bg-amber-100]="isTakeout()"
-            [class.text-amber-800]="isTakeout()"
-            [class.border-amber-300]="isTakeout()"
-            [class.bg-purple-100]="isScheduledPickup()"
-            [class.text-purple-800]="isScheduledPickup()"
-            [class.border-purple-300]="isScheduledPickup()"
-            [class.bg-emerald-100]="isDelivery()"
-            [class.text-emerald-800]="isDelivery()"
-            [class.border-emerald-300]="isDelivery()"
-          >
-            @if (isDineIn()) { 🍽️ Sala }
-            @if (isTakeout()) { 🥡 Llevar }
-            @if (isScheduledPickup()) { 🛍️ Recoger }
-            @if (isDelivery()) { 🛵 Delivery }
-          </span>
+          @if (showOrderModeBar()) {
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-[4px] border"
+              [class.bg-lightprimary]="isDineIn()"
+              [class.text-primary]="isDineIn()"
+              [class.border-primary/30]="isDineIn()"
+              [class.bg-amber-100]="isTakeout()"
+              [class.text-amber-800]="isTakeout()"
+              [class.border-amber-300]="isTakeout()"
+              [class.bg-purple-100]="isScheduledPickup()"
+              [class.text-purple-800]="isScheduledPickup()"
+              [class.border-purple-300]="isScheduledPickup()"
+              [class.bg-emerald-100]="isDelivery()"
+              [class.text-emerald-800]="isDelivery()"
+              [class.border-emerald-300]="isDelivery()"
+            >
+              @if (isDineIn()) { 🍽️ Sala }
+              @if (isTakeout()) { 🥡 Llevar }
+              @if (isScheduledPickup()) { 🛍️ Recoger }
+              @if (isDelivery()) { 🛵 Delivery }
+            </span>
+          }
         </div>
 
         @if (posService.cartItems().length > 0) {
@@ -967,12 +856,77 @@
             (click)="clearCart()"
             [disabled]="!financeService.hasOpenShift()"
             class="text-xs text-error hover:underline font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Vaciar comanda completa"
+            title="Vaciar pedido completo"
           >
             <span>🗑️ Vaciar</span>
           </button>
         }
       </div>
+
+      @if (showOrderModeBar()) {
+        <div class="px-3 py-2 border-b border-border bg-surface-muted/50 flex items-center justify-center gap-1 text-xs font-bold" data-testid="pos-topbar-modality-selector">
+          @if (isOrderModeEnabled('DINE_IN')) {
+            <button
+              type="button"
+              (click)="setOrderType('DINE_IN')"
+              [class.bg-primary]="selectedOrderType() === 'DINE_IN'"
+              [class.text-white]="selectedOrderType() === 'DINE_IN'"
+              [class.shadow-xs]="selectedOrderType() === 'DINE_IN'"
+              [class.text-link]="selectedOrderType() !== 'DINE_IN'"
+              class="flex-1 px-2 py-1 rounded-[5px] transition-all flex items-center justify-center gap-1 cursor-pointer hover:text-primary"
+              data-testid="topbar-modality-dine-in"
+            >
+              <span>🪑</span>
+              <span>Sala</span>
+            </button>
+          }
+          @if (isOrderModeEnabled('TAKEOUT')) {
+            <button
+              type="button"
+              (click)="setOrderType('TAKEOUT')"
+              [class.bg-primary]="selectedOrderType() === 'TAKEOUT'"
+              [class.text-white]="selectedOrderType() === 'TAKEOUT'"
+              [class.shadow-xs]="selectedOrderType() === 'TAKEOUT'"
+              [class.text-link]="selectedOrderType() !== 'TAKEOUT'"
+              class="flex-1 px-2 py-1 rounded-[5px] transition-all flex items-center justify-center gap-1 cursor-pointer hover:text-primary"
+              data-testid="topbar-modality-takeout"
+            >
+              <span>🥡</span>
+              <span>Llevar</span>
+            </button>
+          }
+          @if (isOrderModeEnabled('SCHEDULED_PICKUP')) {
+            <button
+              type="button"
+              (click)="setOrderType('SCHEDULED_PICKUP')"
+              [class.bg-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+              [class.text-white]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+              [class.shadow-xs]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+              [class.text-link]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
+              class="flex-1 px-2 py-1 rounded-[5px] transition-all flex items-center justify-center gap-1 cursor-pointer hover:text-primary"
+              data-testid="topbar-modality-pickup"
+            >
+              <span>🛍️</span>
+              <span>Recoger</span>
+            </button>
+          }
+          @if (isOrderModeEnabled('DELIVERY')) {
+            <button
+              type="button"
+              (click)="setOrderType('DELIVERY')"
+              [class.bg-primary]="selectedOrderType() === 'DELIVERY'"
+              [class.text-white]="selectedOrderType() === 'DELIVERY'"
+              [class.shadow-xs]="selectedOrderType() === 'DELIVERY'"
+              [class.text-link]="selectedOrderType() !== 'DELIVERY'"
+              class="flex-1 px-2 py-1 rounded-[5px] transition-all flex items-center justify-center gap-1 cursor-pointer hover:text-primary"
+              data-testid="topbar-modality-delivery"
+            >
+              <span>🛵</span>
+              <span>Delivery</span>
+            </button>
+          }
+        </div>
+      }
 
       <!-- Lista de Ítems en el Carrito -->
       <div class="flex-1 overflow-y-auto p-3 divide-y divide-border dark:divide-darkborder">
@@ -1027,9 +981,9 @@
         @if (posService.cartItems().length === 0) {
           <div class="h-full flex flex-col items-center justify-center p-6 text-center text-bodytext dark:text-darklink">
             <span class="text-4xl mb-3">🛒</span>
-            <p class="font-semibold text-sm">Comanda vacía</p>
+            <p class="font-semibold text-sm">Pedido vacío</p>
             <p class="text-xs text-bodytext/70 mt-1 max-w-[220px]">
-              Selecciona platos del menú a la izquierda para agregarlos al pedido actual.
+              Selecciona productos o servicios del catálogo a la izquierda para agregarlos al pedido.
             </p>
           </div>
         } @else {
@@ -1103,7 +1057,7 @@
                     (click)="removeFromCart(item.dishId, idx)"
                     [disabled]="!financeService.hasOpenShift()"
                     class="text-xs text-error/70 hover:text-error cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Quitar plato"
+                    title="Quitar ítem"
                   >
                     ✕ Quitar
                   </button>
@@ -1242,12 +1196,492 @@
           <span>Cobrar Pedido (Bs. {{ cartTotalWithDeliveryFee() | number:'1.2-2' }})</span>
         </button>
       </div>
+      } @else if (rightPanelView() === 'payment') {
+      <!-- VISTA 2: CONFIRMAR PAGO IN-PLACE (Stitch ./tmp/suscripciones/code.html) -->
+      <div class="p-3 sm:p-4 border-b border-border flex items-center justify-between bg-surface-muted shrink-0" data-testid="pos-payment-panel">
+        <div class="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            data-testid="back-to-cart-btn"
+            (click)="closeCheckoutModal()"
+            class="px-2 py-1 rounded-md border border-border bg-surface hover:border-primary text-xs font-semibold text-link cursor-pointer"
+          >
+            ← Volver
+          </button>
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-link truncate">Confirmar Pago</h2>
+            <p class="text-[11px] text-bodytext truncate">{{ posService.totalItemsCount() }} ítem(s) en pedido</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          (click)="closeCheckoutModal()"
+          class="text-lg font-bold text-bodytext hover:text-link cursor-pointer"
+          aria-label="Volver al carrito"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 flex flex-col gap-4">
+        <!-- Bloque de Total Destacado + Resumen Compacto de Ítems -->
+        <div class="p-3.5 rounded-[7px] bg-lightprimary/60 border border-primary/20 flex flex-col gap-2">
+          @if (posService.cartItems().length > 0) {
+            <div
+              data-testid="checkout-mini-items-summary"
+              class="max-h-28 overflow-y-auto space-y-1 pr-1 border-b border-primary/15 pb-2 text-[11px]"
+            >
+              @for (item of posService.cartItems(); track item.dishId + '-' + $index) {
+                <div class="flex items-start justify-between gap-2 text-link dark:text-white/90 leading-snug">
+                  <div class="min-w-0 flex-1">
+                    <span class="font-bold text-primary mr-1">{{ item.quantity }}×</span>
+                    <span class="font-medium break-words">{{ item.name }}</span>
+                    @if (item.selectedModifiers && item.selectedModifiers.length > 0) {
+                      <span class="text-[10px] text-bodytext ml-1">
+                        ({{ item.selectedModifiers.length }} extra)
+                      </span>
+                    }
+                  </div>
+                  <span class="font-mono font-semibold shrink-0 tabular-nums">
+                    Bs. {{ item.subtotal | number:'1.2-2' }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+          @if (posService.discountAmount() > 0) {
+            <div class="flex items-center justify-between text-xs text-bodytext">
+              <span>Subtotal bruto:</span>
+              <span>Bs. {{ posService.rawSubtotal() | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-success font-semibold">
+              <span>Descuento aplicado ({{ posService.effectivePromotion()?.name || 'Regla' }}):</span>
+              <span>-Bs. {{ posService.discountAmount() | number:'1.2-2' }}</span>
+            </div>
+          }
+          @if (isDelivery() && (deliveryFee() || 0) > 0) {
+            <div class="flex items-center justify-between text-xs text-bodytext">
+              <span>Subtotal ítems:</span>
+              <span>Bs. {{ posService.totalAmount() | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-link font-semibold">
+              <span>Costo de Envío / Delivery:</span>
+              <span>+Bs. {{ deliveryFee() | number:'1.2-2' }}</span>
+            </div>
+          }
+          <div class="flex items-center justify-between pt-1" [class.border-t]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)" [class.border-primary/20]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)">
+            <span class="text-sm font-semibold text-link">Total Neto a Cobrar:</span>
+            <span class="text-2xl font-black text-primary" data-testid="checkout-net-total">
+              Bs. {{ cartTotalWithDeliveryFee() | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Modalidad del Pedido y Cliente -->
+        <div class="space-y-3">
+          @if (showOrderModeBar()) {
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-link mb-1.5 block">
+                Modalidad del Pedido
+              </span>
+              <div class="grid grid-cols-2 gap-2">
+                @if (isOrderModeEnabled('DINE_IN')) {
+                  <button
+                    type="button"
+                    (click)="setOrderType('DINE_IN')"
+                    [class.border-primary]="selectedOrderType() === 'DINE_IN'"
+                    [class.bg-lightprimary]="selectedOrderType() === 'DINE_IN'"
+                    [class.text-primary]="selectedOrderType() === 'DINE_IN'"
+                    [class.border-border]="selectedOrderType() !== 'DINE_IN'"
+                    class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
+                    data-testid="order-type-dine-in"
+                  >
+                    <span>🍽️</span>
+                    <span>En Mesa</span>
+                  </button>
+                }
+                @if (isOrderModeEnabled('TAKEOUT')) {
+                  <button
+                    type="button"
+                    (click)="setOrderType('TAKEOUT')"
+                    [class.border-primary]="selectedOrderType() === 'TAKEOUT'"
+                    [class.bg-lightprimary]="selectedOrderType() === 'TAKEOUT'"
+                    [class.text-primary]="selectedOrderType() === 'TAKEOUT'"
+                    [class.border-border]="selectedOrderType() !== 'TAKEOUT'"
+                    class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
+                    data-testid="order-type-takeout"
+                  >
+                    <span>🥡</span>
+                    <span>Para Llevar</span>
+                  </button>
+                }
+                @if (isOrderModeEnabled('SCHEDULED_PICKUP')) {
+                  <button
+                    type="button"
+                    (click)="setOrderType('SCHEDULED_PICKUP')"
+                    [class.border-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+                    [class.bg-lightprimary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+                    [class.text-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
+                    [class.border-border]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
+                    class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
+                    data-testid="order-type-pickup"
+                  >
+                    <span>🛍️</span>
+                    <span>Recoger</span>
+                  </button>
+                }
+                @if (isOrderModeEnabled('DELIVERY')) {
+                  <button
+                    type="button"
+                    (click)="setOrderType('DELIVERY')"
+                    [class.border-primary]="selectedOrderType() === 'DELIVERY'"
+                    [class.bg-lightprimary]="selectedOrderType() === 'DELIVERY'"
+                    [class.text-primary]="selectedOrderType() === 'DELIVERY'"
+                    [class.border-border]="selectedOrderType() !== 'DELIVERY'"
+                    class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
+                    data-testid="order-type-delivery"
+                  >
+                    <span>🛵</span>
+                    <span>Delivery</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Datos de Cliente -->
+          <div class="space-y-2.5 p-3 rounded-[7px] bg-surface-muted border border-border">
+            @if (directoryCustomers().length > 0) {
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="pos-customer-lookup" class="text-xs font-semibold text-link">
+                    Vincular Socio / Cliente registrado
+                  </label>
+                  @if (customerId()) {
+                    <button
+                      type="button"
+                      data-testid="pos-clear-customer-btn"
+                      (click)="clearSelectedPosCustomer()"
+                      class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      Desvincular
+                    </button>
+                  }
+                </div>
+                @if (customerId()) {
+                  <div
+                    data-testid="pos-selected-customer-pill"
+                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-lightprimary border border-primary/30 text-xs text-primary font-semibold"
+                  >
+                    <span class="truncate">{{ customerName() }} (Vinculado)</span>
+                    <button
+                      type="button"
+                      (click)="clearSelectedPosCustomer()"
+                      class="text-xs hover:text-error cursor-pointer shrink-0"
+                      aria-label="Quitar cliente vinculado"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                } @else {
+                  <input
+                    id="pos-customer-lookup"
+                    type="text"
+                    [ngModel]="customerSearchQuery()"
+                    (ngModelChange)="customerSearchQuery.set($event)"
+                    placeholder="Buscar por nombre o CI/NIT..."
+                    class="form-control text-xs py-1.5 px-2.5 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                    data-testid="pos-customer-search-input"
+                  />
+                  @if (customerSearchQuery().trim().length > 0 && filteredDirectoryCustomers().length > 0) {
+                    <div class="max-h-32 overflow-y-auto rounded border border-border bg-surface divide-y divide-border shadow-xs">
+                      @for (c of filteredDirectoryCustomers(); track c.id) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'pos-customer-option-' + c.id"
+                          (click)="selectPosCustomer(c)"
+                          class="w-full text-left px-2.5 py-1.5 hover:bg-lightprimary/60 text-xs flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <span class="font-semibold text-link truncate">{{ c.fullName }}</span>
+                          @if (c.documentNumber) {
+                            <span class="text-[11px] text-bodytext shrink-0">{{ c.documentNumber }}</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            }
+
+            <div>
+              <label for="pos-customer-name" class="text-xs font-semibold text-link block mb-1">
+                Nombre del Cliente <span class="font-normal text-bodytext text-[11px]">{{ isDineIn() ? '(Opcional)' : '(Sugerido)' }}</span>
+              </label>
+              <input
+                id="pos-customer-name"
+                type="text"
+                [ngModel]="customerName()"
+                (ngModelChange)="onCustomerNameInput($event)"
+                placeholder="Ej: Carlos Mendizábal"
+                class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                data-testid="input-customer-name"
+              />
+            </div>
+
+            @if (isScheduledPickup() || isDelivery()) {
+              <div>
+                <label for="pos-customer-phone" class="text-xs font-semibold text-link block mb-1">
+                  Teléfono / WhatsApp de Contacto
+                </label>
+                <input
+                  id="pos-customer-phone"
+                  type="tel"
+                  [ngModel]="customerPhone()"
+                  (ngModelChange)="customerPhone.set($event)"
+                  placeholder="Ej: +591 71234567"
+                  class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  data-testid="input-customer-phone"
+                />
+              </div>
+            }
+
+            @if (isDelivery()) {
+              <div>
+                <label for="pos-delivery-address" class="text-xs font-semibold text-link block mb-1">
+                  Dirección de Entrega <span class="text-error font-bold">*</span>
+                </label>
+                <input
+                  id="pos-delivery-address"
+                  type="text"
+                  [ngModel]="deliveryAddress()"
+                  (ngModelChange)="deliveryAddress.set($event)"
+                  placeholder="Calle, número, zona o referencias de entrega"
+                  class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  data-testid="input-delivery-address"
+                  required
+                />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="pos-delivery-fee" class="text-xs font-semibold text-link block">
+                    Costo de Envío (Bs.)
+                  </label>
+                  @if (deliveryFeeEnabled() && deliveryFeeDefault() > 0) {
+                    <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-lightprimary text-primary" data-testid="delivery-fee-auto-badge">
+                      Tarifa sugerida: Bs. {{ deliveryFeeDefault().toFixed(2) }}
+                    </span>
+                  } @else if (!deliveryFeeEnabled()) {
+                    <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-surface text-bodytext/75" data-testid="delivery-fee-disabled-badge">
+                      Tarifa automática desactivada
+                    </span>
+                  }
+                </div>
+                <input
+                  id="pos-delivery-fee"
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  [ngModel]="deliveryFee()"
+                  (ngModelChange)="onDeliveryFeeChange($event)"
+                  placeholder="0.00"
+                  class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none font-bold"
+                  data-testid="input-delivery-fee"
+                />
+              </div>
+            }
+
+            @if (isScheduledPickup() || isDelivery()) {
+              <div>
+                <label for="pos-delivery-notes" class="text-xs font-semibold text-link block mb-1">
+                  {{ isScheduledPickup() ? 'Hora pactada de recogida / Instrucciones' : 'Instrucciones de entrega / Ubicación' }}
+                </label>
+                <input
+                  id="pos-delivery-notes"
+                  type="text"
+                  [ngModel]="deliveryNotes()"
+                  (ngModelChange)="deliveryNotes.set($event)"
+                  [placeholder]="isScheduledPickup() ? 'Ej: Recoge a las 14:30 - Empaque térmico' : 'Ej: Portón blanco, timbre 2B'"
+                  class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  data-testid="input-delivery-notes"
+                />
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Métodos de Pago -->
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-link mb-2 block">
+            Método de Pago
+          </span>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              (click)="selectedPaymentMethod.set('CASH')"
+              [class.border-primary]="selectedPaymentMethod() === 'CASH'"
+              [class.bg-lightprimary]="selectedPaymentMethod() === 'CASH'"
+              [class.text-primary]="selectedPaymentMethod() === 'CASH'"
+              [class.border-border]="selectedPaymentMethod() !== 'CASH'"
+              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
+            >
+              <span class="text-lg">💵</span>
+              <span class="text-[10px] font-bold truncate w-full">Efectivo</span>
+            </button>
+            <button
+              type="button"
+              (click)="selectedPaymentMethod.set('CARD')"
+              [class.border-primary]="selectedPaymentMethod() === 'CARD'"
+              [class.bg-lightprimary]="selectedPaymentMethod() === 'CARD'"
+              [class.text-primary]="selectedPaymentMethod() === 'CARD'"
+              [class.border-border]="selectedPaymentMethod() !== 'CARD'"
+              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
+            >
+              <span class="text-lg">💳</span>
+              <span class="text-[10px] font-bold truncate w-full">Tarjeta</span>
+            </button>
+            <button
+              type="button"
+              (click)="selectedPaymentMethod.set('QR')"
+              [class.border-primary]="selectedPaymentMethod() === 'QR'"
+              [class.bg-lightprimary]="selectedPaymentMethod() === 'QR'"
+              [class.text-primary]="selectedPaymentMethod() === 'QR'"
+              [class.border-border]="selectedPaymentMethod() !== 'QR'"
+              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
+            >
+              <span class="text-lg">📱</span>
+              <span class="text-[10px] font-bold truncate w-full">Pago QR</span>
+            </button>
+            <button
+              type="button"
+              (click)="selectedPaymentMethod.set('TRANSFER')"
+              [class.border-primary]="selectedPaymentMethod() === 'TRANSFER'"
+              [class.bg-lightprimary]="selectedPaymentMethod() === 'TRANSFER'"
+              [class.text-primary]="selectedPaymentMethod() === 'TRANSFER'"
+              [class.border-border]="selectedPaymentMethod() !== 'TRANSFER'"
+              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
+            >
+              <span class="text-lg">🏦</span>
+              <span class="text-[10px] font-bold truncate w-full">Transf.</span>
+            </button>
+          </div>
+        </div>
+
+        @if (selectedPaymentMethod() === 'CASH') {
+          <div class="p-3 rounded-[7px] bg-surface-muted border border-border flex flex-col gap-2.5">
+            <div>
+              <label for="pos-received-amount" class="text-xs font-semibold text-link block mb-1">
+                Monto Recibido en Caja (Bs.)
+              </label>
+              <input
+                id="pos-received-amount"
+                type="number"
+                step="0.5"
+                min="0"
+                [ngModel]="receivedAmount()"
+                (ngModelChange)="receivedAmount.set(+$event)"
+                class="form-control text-lg font-bold py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                data-testid="btn-exact-cash"
+                (click)="setExactAmount()"
+                class="min-h-[36px] px-3 py-1 rounded-[6px] text-xs font-bold bg-primary hover:bg-primaryemphasis text-white shadow-xs cursor-pointer transition-colors"
+              >
+                Exacto
+              </button>
+              <button type="button" (click)="addQuickCash(5)" class="min-h-[36px] px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-surface border border-border hover:border-primary cursor-pointer">+5</button>
+              <button type="button" (click)="addQuickCash(10)" class="min-h-[36px] px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-surface border border-border hover:border-primary cursor-pointer">+10</button>
+              <button type="button" (click)="addQuickCash(20)" class="min-h-[36px] px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-surface border border-border hover:border-primary cursor-pointer">+20</button>
+              <button type="button" (click)="addQuickCash(50)" class="min-h-[36px] px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-surface border border-border hover:border-primary cursor-pointer">+50</button>
+              <button type="button" (click)="addQuickCash(100)" class="min-h-[36px] px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-surface border border-border hover:border-primary cursor-pointer">+100</button>
+            </div>
+
+            @if (changeAmount() >= 0) {
+              <div class="p-2.5 rounded-[7px] bg-lightsuccess text-success border border-success/30 flex items-center justify-between text-xs font-bold">
+                <span>Vuelto / Cambio a Entregar:</span>
+                <span class="text-base font-black">Bs. {{ changeAmount() | number:'1.2-2' }}</span>
+              </div>
+            } @else {
+              <div class="p-2.5 rounded-[7px] bg-lightwarning text-warning border border-warning/40 flex items-center justify-between text-xs font-semibold">
+                <span>⚠️ Monto insuficiente</span>
+                <span>Faltan: Bs. {{ (-changeAmount()) | number:'1.2-2' }}</span>
+              </div>
+            }
+          </div>
+        }
+
+        <div>
+          <label for="pos-order-notes" class="text-xs font-semibold text-link block mb-1">
+            Notas u Observaciones del Pedido (Opcional)
+          </label>
+          <input
+            id="pos-order-notes"
+            type="text"
+            [ngModel]="orderNotes()"
+            (ngModelChange)="orderNotes.set($event)"
+            placeholder="Ej. Detalles adicionales de la venta..."
+            class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="p-3 sm:p-4 border-t border-border bg-surface-muted flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          (click)="closeCheckoutModal()"
+          class="btn btn-light-primary text-xs py-2.5 px-3 rounded-[7px] font-semibold cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmCheckout()"
+          data-testid="confirm-checkout-btn"
+          [disabled]="!isPaymentValid() || isSubmitting() || !financeService.hasOpenShift()"
+          class="btn flex-1 bg-primary hover:bg-primaryemphasis text-white text-xs py-2.5 px-4 rounded-[7px] font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          @if (isSubmitting()) {
+            <span class="animate-spin">⏳</span>
+            <span>Procesando...</span>
+          } @else {
+            <span>✅</span>
+            <span>Confirmar y Emitir Ticket</span>
+          }
+        </button>
+      </div>
+      } @else {
+      <!-- VISTA 3: CONFIRMACIÓN DE PAGO IN-PLACE (Stitch ./tmp/suscripciones/code.html) -->
+      <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-4" data-testid="pos-confirmation-view">
+        <div class="w-14 h-14 rounded-full bg-lightsuccess text-success flex items-center justify-center text-2xl font-bold shadow-xs">
+          ✓
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-link">¡Venta Registrada!</h3>
+          @if (lastOrder(); as ord) {
+            <p class="text-xs text-bodytext mt-1 font-mono">Ticket {{ ord.ticketNumber }} · Bs. {{ ord.totalAmount | number:'1.2-2' }}</p>
+          }
+        </div>
+        <button
+          type="button"
+          data-testid="pos-new-sale-btn"
+          (click)="closeTicketModal()"
+          class="btn w-full py-2.5 bg-primary hover:bg-primaryemphasis text-white font-bold text-xs rounded-[7px] cursor-pointer"
+        >
+          Nueva Venta
+        </button>
+      </div>
+      }
     </aside>
 
   </div>
 
   <!-- ========================================================================= -->
-  <!-- BARRA FLOTANTE DE COMANDA Y BOTTOM SHEET TÁCTIL EN MÓVIL (< LG)           -->
+  <!-- BARRA FLOTANTE DE PEDIDO Y BOTTOM SHEET TÁCTIL EN MÓVIL (< LG)           -->
   <!-- ========================================================================= -->
   @if (posService.cartItems().length > 0) {
     <div
@@ -1260,7 +1694,7 @@
         </span>
         <div>
           <span class="text-xs text-bodytext dark:text-darklink block">
-            {{ posService.totalItemsCount() }} Ítems en comanda
+            {{ posService.totalItemsCount() }} Ítems en pedido
           </span>
           <span class="text-base font-black text-primary">
             Total: Bs. {{ cartTotalWithDeliveryFee() | number:'1.2-2' }}
@@ -1275,14 +1709,14 @@
         [disabled]="posService.cartItems().length === 0 || !financeService.hasOpenShift()"
         class="btn bg-primary hover:bg-primaryemphasis text-white min-h-[44px] px-4 rounded-[7px] text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        <span>Ver Comanda / Cobrar</span>
+        <span>Ver Pedido / Cobrar</span>
         <span>⬆</span>
       </button>
     </div>
   }
 
-  <!-- Bottom Sheet Reutilizable con el detalle de la Comanda Actual en Móvil -->
-  <app-bottom-sheet [(isOpen)]="isMobileCartOpen" title="📋 Comanda Actual" maxHeight="85vh">
+  <!-- Bottom Sheet Reutilizable con el detalle del Pedido Actual en Móvil -->
+  <app-bottom-sheet [(isOpen)]="isMobileCartOpen" title="📋 Detalle de Venta" maxHeight="85vh">
     <div class="space-y-4">
       @if (posService.cartItems().length > 0) {
         <div class="flex items-center justify-between pb-2 border-b border-border dark:border-darkborder">
@@ -1295,7 +1729,7 @@
             [disabled]="!financeService.hasOpenShift()"
             class="text-xs text-error font-semibold min-h-[36px] px-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            🗑️ Vaciar comanda
+            🗑️ Vaciar pedido
           </button>
         </div>
 
@@ -1356,444 +1790,51 @@
           </button>
         </div>
       } @else {
-        <p class="text-center text-sm text-bodytext py-6">La comanda está vacía.</p>
+        <p class="text-center text-sm text-bodytext py-6">El pedido está vacío.</p>
       }
     </div>
   </app-bottom-sheet>
 
-  <!-- ========================================================================= -->
-  <!-- MODAL DE COBRO DE VENTA (EFECTIVO, TARJETA, QR, TRANSFERENCIA)            -->
-  <!-- ========================================================================= -->
-  @if (showCheckoutModal()) {
-    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="card w-full max-w-lg bg-white dark:bg-dark rounded-t-2xl sm:rounded-2xl shadow-xl border border-border dark:border-darkborder overflow-hidden flex flex-col max-h-[90vh] pb-[env(safe-area-inset-bottom,16px)]">
-        
-        <!-- Header Modal -->
-        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between bg-lightprimary/40 dark:bg-dark">
-          <div>
-            <h2 class="text-base font-bold text-link dark:text-white">Cobrar Comanda de Venta</h2>
-            <p class="text-xs text-bodytext dark:text-darklink">Selecciona el método de pago y confirma el importe</p>
-          </div>
-          <button
-            type="button"
-            (click)="closeCheckoutModal()"
-            class="text-xl font-bold text-bodytext hover:text-link dark:text-darklink cursor-pointer"
-          >
-            &times;
-          </button>
-        </div>
-
-        <!-- Cuerpo del Modal -->
-        <div class="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
-          
-          <!-- Bloque de Total Destacado -->
-          <div class="p-3.5 rounded-[7px] bg-lightprimary dark:bg-darkborder/50 border border-primary/20 flex flex-col gap-1.5">
-            @if (posService.discountAmount() > 0) {
-              <div class="flex items-center justify-between text-xs text-bodytext dark:text-darklink">
-                <span>Subtotal bruto:</span>
-                <span>Bs. {{ posService.rawSubtotal() | number:'1.2-2' }}</span>
-              </div>
-              <div class="flex items-center justify-between text-xs text-success font-semibold">
-                <span>Descuento aplicado ({{ posService.effectivePromotion()?.name }}):</span>
-                <span>-Bs. {{ posService.discountAmount() | number:'1.2-2' }}</span>
-              </div>
-            }
-            @if (isDelivery() && (deliveryFee() || 0) > 0) {
-              <div class="flex items-center justify-between text-xs text-bodytext dark:text-darklink">
-                <span>Subtotal ítems:</span>
-                <span>Bs. {{ posService.totalAmount() | number:'1.2-2' }}</span>
-              </div>
-              <div class="flex items-center justify-between text-xs text-link dark:text-white font-semibold">
-                <span>Costo de Envío / Delivery:</span>
-                <span>+Bs. {{ deliveryFee() | number:'1.2-2' }}</span>
-              </div>
-            }
-            <div class="flex items-center justify-between pt-1" [class.border-t]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)" [class.border-primary/20]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)">
-              <span class="text-sm font-semibold text-link dark:text-white">Total Neto a Cobrar:</span>
-              <span class="text-2xl font-black text-primary" data-testid="checkout-net-total">
-                Bs. {{ cartTotalWithDeliveryFee() | number:'1.2-2' }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Modalidad del Pedido y Cliente (ADR-0013 / ADR-0020 / TASK-505) -->
-          <div class="space-y-3">
-            <div>
-              <span class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5 block">
-                Modalidad del Pedido
-              </span>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <button
-                  type="button"
-                  (click)="setOrderType('DINE_IN')"
-                  [class.border-primary]="selectedOrderType() === 'DINE_IN'"
-                  [class.bg-lightprimary]="selectedOrderType() === 'DINE_IN'"
-                  [class.text-primary]="selectedOrderType() === 'DINE_IN'"
-                  [class.border-bordergray]="selectedOrderType() !== 'DINE_IN'"
-                  [class.dark:border-darkborder]="selectedOrderType() !== 'DINE_IN'"
-                  class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
-                  data-testid="order-type-dine-in"
-                >
-                  <span>🍽️</span>
-                  <span>En Mesa</span>
-                </button>
-                <button
-                  type="button"
-                  (click)="setOrderType('TAKEOUT')"
-                  [class.border-primary]="selectedOrderType() === 'TAKEOUT'"
-                  [class.bg-lightprimary]="selectedOrderType() === 'TAKEOUT'"
-                  [class.text-primary]="selectedOrderType() === 'TAKEOUT'"
-                  [class.border-bordergray]="selectedOrderType() !== 'TAKEOUT'"
-                  [class.dark:border-darkborder]="selectedOrderType() !== 'TAKEOUT'"
-                  class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
-                  data-testid="order-type-takeout"
-                >
-                  <span>🥡</span>
-                  <span>Para Llevar</span>
-                </button>
-                @if (allowScheduledPickup()) {
-                  <button
-                    type="button"
-                    (click)="setOrderType('SCHEDULED_PICKUP')"
-                    [class.border-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-                    [class.bg-lightprimary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-                    [class.text-primary]="selectedOrderType() === 'SCHEDULED_PICKUP'"
-                    [class.border-bordergray]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-                    [class.dark:border-darkborder]="selectedOrderType() !== 'SCHEDULED_PICKUP'"
-                    class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
-                    data-testid="order-type-pickup"
-                  >
-                    <span>🛍️</span>
-                    <span>Recoger</span>
-                  </button>
-                }
-                <button
-                  type="button"
-                  (click)="setOrderType('DELIVERY')"
-                  [class.border-primary]="selectedOrderType() === 'DELIVERY'"
-                  [class.bg-lightprimary]="selectedOrderType() === 'DELIVERY'"
-                  [class.text-primary]="selectedOrderType() === 'DELIVERY'"
-                  [class.border-bordergray]="selectedOrderType() !== 'DELIVERY'"
-                  [class.dark:border-darkborder]="selectedOrderType() !== 'DELIVERY'"
-                  class="py-2 px-2.5 rounded-[7px] border flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold transition-all"
-                  data-testid="order-type-delivery"
-                >
-                  <span>🛵</span>
-                  <span>Delivery</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Campos Condicionales según Modalidad -->
-            <div class="space-y-2.5 p-3 rounded-[7px] bg-lightgray/40 dark:bg-darkborder/20 border border-border dark:border-darkborder">
-              <!-- Nombre del Cliente (Disponible para todos, sugerido en TAKEOUT/PICKUP/DELIVERY) -->
-              <div>
-                <label for="pos-customer-name" class="text-xs font-semibold text-link dark:text-darklink block mb-1">
-                  Nombre del Cliente <span class="font-normal text-bodytext text-[11px]">{{ isDineIn() ? '(Opcional)' : '(Sugerido)' }}</span>
-                </label>
-                <input
-                  id="pos-customer-name"
-                  type="text"
-                  [ngModel]="customerName()"
-                  (ngModelChange)="customerName.set($event)"
-                  placeholder="Ej: Carlos Mendizábal"
-                  class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent text-link dark:text-white focus:border-primary focus:outline-none"
-                  data-testid="input-customer-name"
-                />
-              </div>
-
-              <!-- Teléfono / WhatsApp (SCHEDULED_PICKUP y DELIVERY) -->
-              @if (isScheduledPickup() || isDelivery()) {
-                <div>
-                  <label for="pos-customer-phone" class="text-xs font-semibold text-link dark:text-darklink block mb-1">
-                    Teléfono / WhatsApp de Contacto
-                  </label>
-                  <input
-                    id="pos-customer-phone"
-                    type="tel"
-                    [ngModel]="customerPhone()"
-                    (ngModelChange)="customerPhone.set($event)"
-                    placeholder="Ej: +591 71234567"
-                    class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent text-link dark:text-white focus:border-primary focus:outline-none"
-                    data-testid="input-customer-phone"
-                  />
-                </div>
-              }
-
-              <!-- Dirección de Entrega (Obligatoria para DELIVERY) -->
-              @if (isDelivery()) {
-                <div>
-                  <label for="pos-delivery-address" class="text-xs font-semibold text-link dark:text-darklink block mb-1">
-                    Dirección de Entrega <span class="text-error font-bold">*</span>
-                  </label>
-                  <input
-                    id="pos-delivery-address"
-                    type="text"
-                    [ngModel]="deliveryAddress()"
-                    (ngModelChange)="deliveryAddress.set($event)"
-                    placeholder="Calle, número, zona o referencias de entrega"
-                    class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent text-link dark:text-white focus:border-primary focus:outline-none"
-                    data-testid="input-delivery-address"
-                    required
-                  />
-                </div>
-
-                <!-- Costo de Envío / Delivery Fee -->
-                <div>
-                  <div class="flex items-center justify-between gap-2 mb-1">
-                    <label for="pos-delivery-fee" class="text-xs font-semibold text-link dark:text-darklink block">
-                      Costo de Envío (Bs.)
-                    </label>
-                    @if (deliveryFeeEnabled() && deliveryFeeDefault() > 0) {
-                      <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-lightprimary text-primary" data-testid="delivery-fee-auto-badge">
-                        Tarifa sugerida: Bs. {{ deliveryFeeDefault().toFixed(2) }}
-                      </span>
-                    } @else if (!deliveryFeeEnabled()) {
-                      <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-lightgray dark:bg-dark text-bodytext/75 dark:text-darklink/75" data-testid="delivery-fee-disabled-badge">
-                        Tarifa automática desactivada
-                      </span>
-                    }
-                  </div>
-                  <input
-                    id="pos-delivery-fee"
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    [ngModel]="deliveryFee()"
-                    (ngModelChange)="onDeliveryFeeChange($event)"
-                    placeholder="0.00"
-                    class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent text-link dark:text-white focus:border-primary focus:outline-none font-bold"
-                    data-testid="input-delivery-fee"
-                  />
-                </div>
-              }
-
-              <!-- Notas de Entrega / Despacho (SCHEDULED_PICKUP y DELIVERY) -->
-              @if (isScheduledPickup() || isDelivery()) {
-                <div>
-                  <label for="pos-delivery-notes" class="text-xs font-semibold text-link dark:text-darklink block mb-1">
-                    {{ isScheduledPickup() ? 'Hora pactada de recogida / Instrucciones' : 'Instrucciones de entrega / Ubicación' }}
-                  </label>
-                  <input
-                    id="pos-delivery-notes"
-                    type="text"
-                    [ngModel]="deliveryNotes()"
-                    (ngModelChange)="deliveryNotes.set($event)"
-                    [placeholder]="isScheduledPickup() ? 'Ej: Recoge a las 14:30 - Empaque térmico' : 'Ej: Portón blanco, timbre 2B'"
-                    class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent text-link dark:text-white focus:border-primary focus:outline-none"
-                    data-testid="input-delivery-notes"
-                  />
-                </div>
-              }
-            </div>
-          </div>
-
-          <!-- Métodos de Pago Disponibles -->
-          <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-2 block">
-              Método de Pago
-            </span>
-            <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                (click)="selectedPaymentMethod.set('CASH')"
-                [class.border-primary]="selectedPaymentMethod() === 'CASH'"
-                [class.bg-lightprimary]="selectedPaymentMethod() === 'CASH'"
-                [class.text-primary]="selectedPaymentMethod() === 'CASH'"
-                [class.border-bordergray]="selectedPaymentMethod() !== 'CASH'"
-                [class.dark:border-darkborder]="selectedPaymentMethod() !== 'CASH'"
-                class="p-1.5 sm:p-2.5 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 sm:gap-1 cursor-pointer transition-all hover:border-primary text-center"
-              >
-                <span class="text-lg sm:text-xl">💵</span>
-                <span class="text-[10px] sm:text-xs font-bold truncate w-full">Efectivo</span>
-              </button>
-
-              <button
-                type="button"
-                (click)="selectedPaymentMethod.set('CARD')"
-                [class.border-primary]="selectedPaymentMethod() === 'CARD'"
-                [class.bg-lightprimary]="selectedPaymentMethod() === 'CARD'"
-                [class.text-primary]="selectedPaymentMethod() === 'CARD'"
-                [class.border-bordergray]="selectedPaymentMethod() !== 'CARD'"
-                [class.dark:border-darkborder]="selectedPaymentMethod() !== 'CARD'"
-                class="p-1.5 sm:p-2.5 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 sm:gap-1 cursor-pointer transition-all hover:border-primary text-center"
-              >
-                <span class="text-lg sm:text-xl">💳</span>
-                <span class="text-[10px] sm:text-xs font-bold truncate w-full">Tarjeta</span>
-              </button>
-
-              <button
-                type="button"
-                (click)="selectedPaymentMethod.set('QR')"
-                [class.border-primary]="selectedPaymentMethod() === 'QR'"
-                [class.bg-lightprimary]="selectedPaymentMethod() === 'QR'"
-                [class.text-primary]="selectedPaymentMethod() === 'QR'"
-                [class.border-bordergray]="selectedPaymentMethod() !== 'QR'"
-                [class.dark:border-darkborder]="selectedPaymentMethod() !== 'QR'"
-                class="p-1.5 sm:p-2.5 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 sm:gap-1 cursor-pointer transition-all hover:border-primary text-center"
-              >
-                <span class="text-lg sm:text-xl">📱</span>
-                <span class="text-[10px] sm:text-xs font-bold truncate w-full">Pago QR</span>
-              </button>
-
-              <button
-                type="button"
-                (click)="selectedPaymentMethod.set('TRANSFER')"
-                [class.border-primary]="selectedPaymentMethod() === 'TRANSFER'"
-                [class.bg-lightprimary]="selectedPaymentMethod() === 'TRANSFER'"
-                [class.text-primary]="selectedPaymentMethod() === 'TRANSFER'"
-                [class.border-bordergray]="selectedPaymentMethod() !== 'TRANSFER'"
-                [class.dark:border-darkborder]="selectedPaymentMethod() !== 'TRANSFER'"
-                class="p-1.5 sm:p-2.5 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 sm:gap-1 cursor-pointer transition-all hover:border-primary text-center"
-              >
-                <span class="text-lg sm:text-xl">🏦</span>
-                <span class="text-[10px] sm:text-xs font-bold truncate w-full">Transf.</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Sección Específica de Efectivo: Monto Recibido y Cálculo de Vuelto -->
-          @if (selectedPaymentMethod() === 'CASH') {
-            <div class="p-3.5 rounded-[7px] bg-lightgray dark:bg-darkborder/30 border border-border dark:border-darkborder flex flex-col gap-2.5">
-              <div>
-                <label for="pos-received-amount" class="text-xs font-semibold text-link dark:text-darklink block mb-1">
-                  Monto Recibido en Caja (Bs.)
-                </label>
-                <input
-                  id="pos-received-amount"
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  [ngModel]="receivedAmount()"
-                  (ngModelChange)="receivedAmount.set(+$event)"
-                  class="form-control text-lg font-bold py-2 px-3 w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <!-- Botones de Dinero Rápido -->
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  data-testid="btn-exact-cash"
-                  (click)="setExactAmount()"
-                  class="min-h-[40px] px-3.5 py-1.5 rounded-[6px] text-xs font-bold bg-primary hover:bg-primaryemphasis text-white shadow-xs cursor-pointer transition-colors"
-                >
-                  Exacto
-                </button>
-                <button
-                  type="button"
-                  (click)="addQuickCash(5)"
-                  class="min-h-[40px] px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-white dark:bg-dark border border-bordergray dark:border-darkborder hover:border-primary cursor-pointer transition-colors"
-                >
-                  +5
-                </button>
-                <button
-                  type="button"
-                  (click)="addQuickCash(10)"
-                  class="min-h-[40px] px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-white dark:bg-dark border border-bordergray dark:border-darkborder hover:border-primary cursor-pointer transition-colors"
-                >
-                  +10
-                </button>
-                <button
-                  type="button"
-                  (click)="addQuickCash(20)"
-                  class="min-h-[40px] px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-white dark:bg-dark border border-bordergray dark:border-darkborder hover:border-primary cursor-pointer transition-colors"
-                >
-                  +20
-                </button>
-                <button
-                  type="button"
-                  (click)="addQuickCash(50)"
-                  class="min-h-[40px] px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-white dark:bg-dark border border-bordergray dark:border-darkborder hover:border-primary cursor-pointer transition-colors"
-                >
-                  +50
-                </button>
-                <button
-                  type="button"
-                  (click)="addQuickCash(100)"
-                  class="min-h-[40px] px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-white dark:bg-dark border border-bordergray dark:border-darkborder hover:border-primary cursor-pointer transition-colors"
-                >
-                  +100
-                </button>
-                <button
-                  type="button"
-                  (click)="addQuickCash(200)"
-                  class="min-h-[40px] px-3 py-1.5 rounded-[6px] text-xs font-semibold bg-white dark:bg-dark border border-bordergray dark:border-darkborder hover:border-primary cursor-pointer transition-colors"
-                >
-                  +200
-                </button>
-              </div>
-
-              <!-- Estado del Cambio / Vuelto -->
-              @if (changeAmount() >= 0) {
-                <div class="p-3 rounded-[7px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 flex items-center justify-between text-xs font-bold">
-                  <span>Vuelto / Cambio a Entregar:</span>
-                  <span class="text-base font-black">Bs. {{ changeAmount() | number:'1.2-2' }}</span>
-                </div>
-              } @else {
-                <div class="p-3 rounded-[7px] bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 flex items-center justify-between text-xs font-semibold">
-                  <span>⚠️ Monto insuficiente</span>
-                  <span>Faltan: Bs. {{ (-changeAmount()) | number:'1.2-2' }}</span>
-                </div>
-              }
-            </div>
-          }
-
-          <!-- Notas u Observaciones del Pedido -->
-          <div>
-            <label for="pos-order-notes" class="text-xs font-semibold text-link dark:text-darklink block mb-1">
-              Notas u Observaciones del Pedido (Opcional)
-            </label>
-            <input
-              id="pos-order-notes"
-              type="text"
-              [ngModel]="orderNotes()"
-              (ngModelChange)="orderNotes.set($event)"
-              placeholder="Ej. Sin cebolla, extra aderezo, empaque para llevar..."
-              class="form-control text-xs py-2 px-3 w-full rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent text-link dark:text-white focus:border-primary focus:outline-none"
-            />
-          </div>
-
-        </div>
-
-        <!-- Footer Modal -->
-        <div class="p-4 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-end gap-2">
-          <button
-            type="button"
-            (click)="closeCheckoutModal()"
-            class="btn btn-light-primary text-xs py-2 px-4 rounded-[7px] font-semibold cursor-pointer"
-          >
-            Cancelar
-          </button>
-
-          <button
-            type="button"
-            (click)="confirmCheckout()"
-            data-testid="confirm-checkout-btn"
-            [disabled]="!isPaymentValid() || isSubmitting() || !financeService.hasOpenShift()"
-            class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-4 rounded-[7px] font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
-          >
-            @if (isSubmitting()) {
-              <span class="animate-spin">⏳</span>
-              <span>Procesando...</span>
-            } @else {
-              <span>✅</span>
-              <span>Confirmar y Emitir Ticket</span>
-            }
-          </button>
-        </div>
-
-      </div>
-    </div>
-  }
+  <!-- Modales de Comprobante (Ticket) -->
 
   <!-- ========================================================================= -->
   <!-- MODAL DE TICKET / COMPROBANTE DE VENTA (IMPRIMIBLE)                       -->
   <!-- ========================================================================= -->
   @if (showTicketModal() && lastOrder(); as order) {
-    <div data-testid="ticket-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="card w-full max-w-sm bg-white dark:bg-dark rounded-[7px] shadow-2xl border border-border dark:border-darkborder flex flex-col max-h-[92vh] overflow-hidden">
-        
+    <div
+      data-testid="ticket-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Comprobante de venta"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      <div
+        data-testid="ticket-modal-backdrop"
+        aria-hidden="true"
+        (click)="closeTicketModal()"
+        class="fixed inset-0 bg-black/60 backdrop-blur-xs"
+      ></div>
+      <div
+        data-testid="ticket-modal-card"
+        class="relative z-10 card w-full max-w-sm bg-white dark:bg-dark rounded-[7px] shadow-2xl border border-border dark:border-darkborder flex flex-col max-h-[92vh] overflow-hidden"
+      >
+        <!-- Barra superior no imprimible para cierre rápido -->
+        <div class="px-4 py-2.5 border-b border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between gap-2 shrink-0">
+          <span class="text-xs font-bold uppercase tracking-wide text-bodytext dark:text-darklink">
+            Comprobante {{ order.ticketNumber }}
+          </span>
+          <button
+            type="button"
+            (click)="closeTicketModal()"
+            data-testid="close-ticket-x-btn"
+            aria-label="Cerrar comprobante"
+            title="Cerrar (Esc)"
+            class="w-7 h-7 rounded-[6px] flex items-center justify-center text-base font-bold text-bodytext hover:text-link hover:bg-border/40 dark:text-darklink dark:hover:text-white cursor-pointer transition-colors"
+          >
+            &times;
+          </button>
+        </div>
+
         <!-- Contenido Imprimible del Ticket -->
         <div id="printable-ticket" class="p-5 overflow-y-auto flex flex-col font-mono text-xs text-link dark:text-white">
           
@@ -1966,14 +2007,14 @@
         </div>
 
         <!-- Botones de Acción del Modal de Ticket -->
-        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
+        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               (click)="printTicket()"
               [disabled]="isPrintingReceipt()"
               data-testid="print-ticket-btn"
-              class="btn btn-light-primary text-xs py-2 px-3 rounded-[7px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              class="btn btn-light-primary text-xs py-2 px-2.5 rounded-[7px] font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
             >
               <span>🖨️</span>
               <span>{{ isPrintingReceipt() ? 'Imprimiendo...' : 'Imprimir' }}</span>
@@ -1983,12 +2024,13 @@
               <select
                 [ngModel]="selectedReceiptTemplateId()"
                 (ngModelChange)="selectedReceiptTemplateId.set($event)"
-                class="form-select text-xs py-1.5 px-2 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
+                class="form-select text-xs py-1.5 px-2 w-auto max-w-[116px] shrink-0 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
                 data-testid="pos-select-receipt-template"
-                title="Seleccionar Plantilla de Impresión"
+                aria-label="Formato de papel"
+                [title]="selectedReceiptTemplateTitle()"
               >
                 @for (tpl of availableReceiptTemplates(); track tpl.id) {
-                  <option [value]="tpl.id">{{ tpl.name }} ({{ tpl.paperFormat }})</option>
+                  <option [value]="tpl.id" [title]="tpl.name">{{ getCompactReceiptTemplateLabel(tpl) }}</option>
                 }
               </select>
             }
@@ -1998,7 +2040,7 @@
             type="button"
             (click)="closeTicketModal()"
             data-testid="close-ticket-btn"
-            class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-4 rounded-[7px] font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
+            class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-3.5 rounded-[7px] font-bold shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <span>✅</span>
             <span>Nueva Venta</span>
@@ -2209,7 +2251,7 @@
                 } @else {
                   @if (item.selectionSource === 'CATEGORY') {
                     <p class="text-xs text-warning italic" data-testid="combo-slot-empty">
-                      No hay platos activos disponibles en la categoría "{{ item.categoryName || item.name }}".@if (minSel === 0) { Puedes continuar porque este bloque es opcional. }
+                      No hay ítems activos disponibles en la categoría "{{ item.categoryName || item.name }}".@if (minSel === 0) { Puedes continuar porque este bloque es opcional. }
                     </p>
                   } @else {
                     <p class="text-xs text-warning italic" data-testid="combo-slot-empty">
@@ -2290,7 +2332,7 @@
               data-testid="confirm-combo-btn"
               class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-4 rounded-[7px] font-bold shadow-md cursor-pointer"
             >
-              Agregar a la Comanda
+              Agregar al Pedido
             </button>
           </div>
         </div>
@@ -2372,7 +2414,7 @@
           <!-- Campo de Notas Especiales para Cocina (TASK-502 / ADR-0018) -->
           <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/20 dark:bg-dark/40">
             <label for="itemKitchenNotesInput" class="block text-xs font-semibold text-link dark:text-white mb-1.5 flex items-center gap-1.5">
-              <span>📝</span> Notas Especiales para Cocina (opcional)
+              <span>📝</span> Notas Especiales / Indicaciones (opcional)
             </label>
             <textarea
               id="itemKitchenNotesInput"
@@ -2389,7 +2431,7 @@
         <!-- Pie / Acciones -->
         <div class="p-4 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between">
           <div>
-            <span class="text-xs text-bodytext">Total plato con extras:</span>
+            <span class="text-xs text-bodytext">Total con extras:</span>
             <span class="text-lg font-bold text-primary ml-1">
               Bs. {{ (dish.salePrice + modifierExtraTotal()) | number:'1.2-2' }}
             </span>
@@ -2408,7 +2450,7 @@
               data-testid="confirm-modifiers-btn"
               class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-4 rounded-[7px] font-bold shadow-md"
             >
-              Agregar a la Comanda
+              Agregar al Pedido
             </button>
           </div>
         </div>
@@ -2441,7 +2483,7 @@
             @if (activeBranchSession()) {
               Ingresa el importe de fondo inicial en efectivo para iniciar tu turno dentro de la jornada activa.
             } @else {
-              Ingresa el importe de fondo inicial en efectivo y selecciona el Menú o Carta Completa para operar durante el turno.
+              Ingresa el importe de fondo inicial en efectivo y selecciona la Lista o Catálogo Completo para operar durante el turno.
             }
           </p>
 
@@ -2474,7 +2516,7 @@
                 </div>
                 <p class="text-link dark:text-white">
                   Modalidad activa:
-                  <strong>{{ branchSess.menuMode === 'DAILY_MENU' ? ('Menú: ' + ((branchSess.menuNames?.length ? branchSess.menuNames.join(' + ') : branchSess.dailyMenuName) || 'Asignado')) : 'Carta Completa' }}</strong>
+                  <strong>{{ branchSess.menuMode === 'DAILY_MENU' ? ('Lista: ' + ((branchSess.menuNames?.length ? branchSess.menuNames.join(' + ') : branchSess.dailyMenuName) || 'Asignada')) : 'Catálogo Completo' }}</strong>
                 </p>
                 <p class="text-[11px] text-bodytext">Tu caja compartirá automáticamente la disponibilidad de esta jornada.</p>
               </div>
@@ -2544,7 +2586,7 @@
                 data-testid="select-menu-template"
                 class="w-full px-3 py-2 text-xs rounded-[7px] border border-bordergray dark:border-darkborder bg-surface dark:bg-darksurface text-link dark:text-white focus:border-primary focus:outline-none"
               >
-                <option value="">Carta Completa (Todo el catálogo)</option>
+                <option value="">Catálogo Completo (Todo el catálogo)</option>
                 @for (tpl of selectableCustomMenus(); track tpl.id) {
                   <option [value]="tpl.id">
                     {{ tpl.name }}{{ tpl.defaultDayOfWeek ? ' · Default ' + getDayLabel(tpl.defaultDayOfWeek) : (tpl.dayOfWeek ? ' (' + tpl.dayOfWeek + ')' : '') }}{{ tpl.id === suggestedMenuId() ? ' ★ Sugerido para hoy' : '' }}
@@ -2606,7 +2648,7 @@
                       type="text"
                       [ngModel]="quickMenuSearch()"
                       (ngModelChange)="quickMenuSearch.set($event)"
-                      placeholder="Buscar plato para agregar..."
+                      placeholder="Buscar ítem para agregar..."
                       data-testid="quick-menu-dish-search"
                       class="w-full px-2.5 py-1.5 text-xs rounded border border-bordergray dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:border-primary focus:outline-none"
                     />
@@ -2705,10 +2747,10 @@
             >
               <p class="font-bold flex items-center gap-1.5 text-warning">
                 <span>⚠️</span>
-                <span>Catálogo sin platos registrados</span>
+                <span>Catálogo sin ítems registrados</span>
               </p>
               <p class="mt-1">
-                Vas a abrir tu turno sin ningún plato registrado. ¿Estás seguro?
+                Vas a abrir tu turno sin ningún ítem registrado. ¿Estás seguro?
               </p>
               @if (awaitingEmptyCatalogConfirm()) {
                 <p class="mt-1 font-semibold text-warning">

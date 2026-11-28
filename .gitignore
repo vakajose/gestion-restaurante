@@ -78,6 +78,7 @@ docs/.obsidian/graph.json
 
 # 9. Otros
 oci.md
+tmp/
 
 # 10. Terraform / OpenTofu IaC state & secrets (TASK-609)
 **/.terraform/

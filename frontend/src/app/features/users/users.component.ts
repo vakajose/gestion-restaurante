@@ -7,6 +7,7 @@ import { CompanyService } from '../../core/services/company.service';
 import { UserSummaryDto, CreateUserRequest, UpdateUserRequest } from '../../core/models/user.models';
 import { BranchDto } from '../../core/models/company.models';
 import { AuthService } from '../../core/services/auth.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 
 @Component({
   selector: 'app-users',
@@ -19,6 +20,7 @@ export class UsersComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly companyService = inject(CompanyService);
   readonly authService = inject(AuthService);
+  private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
 
   readonly users = signal<UserSummaryDto[]>([]);
   readonly branches = signal<BranchDto[]>([]);
@@ -30,12 +32,19 @@ export class UsersComponent implements OnInit {
   readonly isModalOpen = signal<boolean>(false);
   readonly editingUser = signal<UserSummaryDto | null>(null);
 
-  readonly availableRoles = [
-    { code: 'ADMIN_TENANT', label: 'Administrador de Empresa' },
-    { code: 'BRANCH_MANAGER', label: 'Gerente de Sucursal' },
-    { code: 'CASHIER', label: 'Cajero / Punto de Venta' },
-    { code: 'KITCHEN', label: 'Personal de Cocina (KDS)' },
-  ];
+  readonly availableRoles = computed(() => {
+    const base = [
+      { code: 'ADMIN_TENANT', label: 'Administrador de Empresa' },
+      { code: 'BRANCH_MANAGER', label: 'Gerente de Sucursal' },
+      { code: 'CASHIER', label: 'Cajero / Punto de Venta' },
+    ];
+    const isRestaurant = this.verticalProfileService?.profile()?.code === 'RESTAURANT';
+    const hasKds = this.verticalProfileService?.hasProgram('POS_KDS') ?? false;
+    if (isRestaurant || hasKds) {
+      base.push({ code: 'KITCHEN', label: 'Personal de Cocina (KDS)' });
+    }
+    return base;
+  });
 
   readonly userForm = this.fb.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
@@ -239,8 +248,9 @@ export class UsersComponent implements OnInit {
   }
 
   getRoleLabel(role: string): string {
-    const found = this.availableRoles.find((r) => r.code === role);
-    return found ? found.label : role;
+    const found = this.availableRoles().find((r) => r.code === role);
+    if (found) return found.label;
+    return role === 'KITCHEN' ? 'Personal de Cocina (KDS)' : role;
   }
 
   getUserInitials(fullName?: string | null, username?: string): string {

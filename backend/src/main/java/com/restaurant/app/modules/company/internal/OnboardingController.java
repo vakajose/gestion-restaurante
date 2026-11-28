@@ -1,9 +1,13 @@
 package com.restaurant.app.modules.company.internal;
 
+import com.restaurant.app.core.security.RefreshTokenCookieHelper;
 import com.restaurant.app.modules.company.api.OnboardingPublicApi;
 import com.restaurant.app.modules.company.api.OnboardingPublicApi.CheckAvailabilityResultDto;
 import com.restaurant.app.modules.company.api.OnboardingPublicApi.OnboardingRequest;
 import com.restaurant.app.modules.company.api.OnboardingPublicApi.OnboardingResultDto;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,14 +21,30 @@ import org.springframework.web.bind.annotation.RestController;
 class OnboardingController {
 
     private final OnboardingPublicApi onboardingPublicApi;
+    private final RefreshTokenCookieHelper cookieHelper;
 
     OnboardingController(OnboardingPublicApi onboardingPublicApi) {
+        this(onboardingPublicApi, null);
+    }
+
+    @Autowired
+    OnboardingController(
+        OnboardingPublicApi onboardingPublicApi,
+        ObjectProvider<RefreshTokenCookieHelper> cookieHelperProvider
+    ) {
         this.onboardingPublicApi = onboardingPublicApi;
+        this.cookieHelper = cookieHelperProvider != null ? cookieHelperProvider.getIfAvailable() : null;
     }
 
     @PostMapping("/api/v1/auth/onboarding")
-    public ResponseEntity<OnboardingResultDto> registerTenantOnboarding(@RequestBody OnboardingRequest request) {
+    public ResponseEntity<OnboardingResultDto> registerTenantOnboarding(
+        @RequestBody OnboardingRequest request,
+        HttpServletResponse servletResponse
+    ) {
         OnboardingResultDto result = onboardingPublicApi.executeOnboarding(request);
+        if (cookieHelper != null && result.refreshToken() != null) {
+            cookieHelper.addErpRefreshCookie(servletResponse, result.refreshToken());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 

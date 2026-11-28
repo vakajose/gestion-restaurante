@@ -239,9 +239,9 @@ describe('Repositories (Data Access Layer for Dexie.js)', () => {
       expect(savedProducts.length).toBe(0);
     });
 
-    it('debe definir version(4) en RestaurantPosDb conservando v1/v2/v3 y agregando cachedPricingRules con índices requeridos', () => {
+    it('debe definir version(5) en RestaurantPosDb conservando v1/v2/v3/v4 y agregando cachedCustomers y pendingAttendanceLogs', () => {
       const dbSchema = new RestaurantPosDb();
-      expect(dbSchema.verno).toBe(4);
+      expect(dbSchema.verno).toBe(5);
       const comboIndexes = dbSchema.cachedCombos.schema.indexes.map((i) => i.name);
       expect(dbSchema.cachedCombos.schema.primKey.name).toBe('id');
       expect(comboIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId']));
@@ -253,6 +253,14 @@ describe('Repositories (Data Access Layer for Dexie.js)', () => {
       const pricingRuleIndexes = dbSchema.cachedPricingRules.schema.indexes.map((i) => i.name);
       expect(dbSchema.cachedPricingRules.schema.primKey.name).toBe('id');
       expect(pricingRuleIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'ruleType', 'isActive']));
+
+      const customerIndexes = dbSchema.cachedCustomers.schema.indexes.map((i) => i.name);
+      expect(dbSchema.cachedCustomers.schema.primKey.name).toBe('id');
+      expect(customerIndexes).toEqual(expect.arrayContaining(['tenantId', 'homeBranchId', 'documentNumber']));
+
+      const attendanceIndexes = dbSchema.pendingAttendanceLogs.schema.indexes.map((i) => i.name);
+      expect(dbSchema.pendingAttendanceLogs.schema.primKey.name).toBe('localId');
+      expect(attendanceIndexes).toEqual(expect.arrayContaining(['clientEventId', 'tenantId', 'branchId', 'syncStatus']));
     });
 
     it('debe persistir Combos offline con bloques CATEGORY (categoryId, minSelections/maxSelections) y modifierGroups aislados por tenantId y branchId', async () => {

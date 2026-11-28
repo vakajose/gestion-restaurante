@@ -3,7 +3,7 @@ import type { QuotaResource, ResourceQuotaUsage } from '../types/api';
 const RESOURCE_LABELS: Record<QuotaResource, string> = {
   BRANCHES: 'Sucursales Activas',
   USERS: 'Usuarios Activos',
-  DISHES: 'Platos en Catálogo',
+  DISHES: 'Productos / Servicios en Catálogo',
   INVENTORY_ITEMS: 'Insumos de Inventario',
   MONTHLY_ORDERS: 'Órdenes del Mes',
 };

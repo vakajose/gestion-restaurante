@@ -5,13 +5,14 @@ export interface WikiArticle {
     | 'Primeros Pasos'
     | 'Punto de Venta'
     | 'Caja y Arqueos'
-    | 'Catálogo y Menú'
-    | 'Inventario y Kardex'
-    | 'Impresión Térmica'
+    | 'Catálogo y Ventas'
+    | 'Inventario y Stock'
+    | 'Gimnasio y Membresías'
+    | 'Impresión de Tickets'
     | 'Configuración y Seguridad';
   summary: string;
   tags: string[];
-  verticals: ('ALL' | 'RESTAURANT')[];
+  verticals: ('ALL' | 'RESTAURANT' | 'GYM')[];
   permissions?: string[];
   anyPermissions?: string[];
   markdown: string;
@@ -20,188 +21,249 @@ export interface WikiArticle {
 export const WIKI_ARTICLES: WikiArticle[] = [
   {
     id: 'acceso-directo-slug',
-    title: 'Enlace directo /t/:slug y acceso rápido',
+    title: 'Ingreso rápido y enlace propio de tu negocio',
     category: 'Primeros Pasos',
-    summary: 'Cómo ingresar directo a tu empresa sin memorizar el identificador y anclar la app como PWA.',
-    tags: ['slug', 'login', 'onboarding', 'pwa', 'atajo'],
+    summary: 'Aprende a entrar directo a la pantalla de tu empresa y a instalar el sistema como acceso directo en tu computadora o tablet.',
+    tags: ['acceso', 'inicio', 'empresa', 'escritorio', 'guia'],
     verticals: ['ALL'],
     markdown: `
-# Tu enlace único de empresa
+# Tu enlace directo de ingreso
 
-Cada negocio registrado cuenta con una URL exclusiva con formato \`/t/tu-empresa\`.
+Cada negocio tiene una dirección web exclusiva para que tú y tu equipo entren sin equivocarse de empresa.
 
-## Beneficios principales
-- Recuerda automáticamente tu empresa en este navegador mediante **vinculación local**.
-- Evita que cajeros o mozos tengan que escribir el slug manualmente en cada turno.
-- Permite anclar el terminal POS como **aplicación de escritorio o tablet (PWA)**.
+## Ventajas en el día a día
+- El navegador recuerda automáticamente tu empresa para iniciar turno más rápido.
+- Evita errores al iniciar sesión cuando varias personas comparten un mismo mostrador.
+- Puedes fijar el sistema como una **aplicación directa en el escritorio o tablet**.
 
-1. Abre la **Guía Inicial** y copia tu enlace en el **Paso 0**.
-2. Guárdalo en tus marcadores (\`Ctrl+D\`) o selecciona **Instalar App** en Chrome/Edge.
-3. Si cambias de dispositivo o empresa, usa el botón **Cambiar** en la pantalla de Login.
+## Cómo configurarlo en 3 pasos
+1. Abre la **Guía Inicial** desde el botón superior y copia el enlace de acceso de tu negocio.
+2. Guárdalo en los favoritos de tu navegador o elige **Instalar aplicación** desde el menú del navegador.
+3. Si en algún momento necesitas ingresar a otra sucursal o empresa distinta, pulsa **Cambiar empresa** en la pantalla de bienvenida.
     `.trim(),
   },
   {
     id: 'apertura-cobro-pos',
-    title: 'Operación del POS y modo Offline-First',
+    title: 'Cómo realizar ventas y cobrar en el Punto de Venta',
     category: 'Punto de Venta',
-    summary: 'Flujo completo para cobrar comandas en mesa, para llevar o delivery con respaldo en IndexedDB.',
-    tags: ['pos', 'offline', 'dexie', 'cobro', 'modalidad'],
+    summary: 'Guía paso a paso para elegir productos o servicios, asociar clientes, cobrar y seguir vendiendo aunque se corte internet.',
+    tags: ['pos', 'ventas', 'cobro', 'pagos', 'sin-conexion'],
     verticals: ['ALL'],
     markdown: `
-# Venta rápida en el Terminal POS
+# Vender rápido desde el Punto de Venta
 
-El punto de venta está optimizado para operar sin interrupciones incluso si se cae la conexión a internet.
+El Punto de Venta está pensado para cobrar en segundos con teclado, mouse o pantalla táctil.
 
-## Pasos para registrar una venta
-1. Asegúrate de tener un **turno de caja abierto** en la sucursal activa.
-2. Elige la modalidad en la barra superior (**Sala**, **Llevar**, **Recoger** o **Delivery**).
-3. Selecciona los ítems del catálogo y ajusta notas o descuentos autorizados.
-4. Pulsa **Cobrar Pedido** y confirma el método de pago (**Efectivo**, **QR** o **Tarjeta**).
+## Flujo diario de atención
+1. Verifica que tengas un **turno de caja abierto**. Si la caja está cerrada, haz clic en el indicador **Caja cerrada** en la esquina superior derecha para abrir tu turno con el monto inicial de efectivo.
+2. Elige productos, servicios o combos desde el catálogo o usando el buscador superior. Si necesitas aplicar notas u opciones adicionales, selecciona las variantes antes de confirmar.
+3. Si corresponde a una suscripción, cliente frecuente o facturación nominativa, vincula al **cliente o socio** antes de cobrar.
+4. Pulsa **Cobrar Pedido**, revisa el resumen rápido de ítems, selecciona el medio de pago (**Efectivo**, **QR** o **Tarjeta**) y emite el ticket o comprobante.
 
-> Toda venta se guarda primero en la cola local **Dexie (IndexedDB)** con un identificador idempotente antes de sincronizarse al servidor.
-
-## Indicadores de sincronización
-- Si ves pedidos \`PENDING\`, el sistema los enviará automáticamente apenas detecte red.
-- También puedes forzar el envío con el botón **Sincronizar** en la barra superior del POS.
+## ¿Qué pasa si se corta el internet?
+- No detengas la atención: toda venta cobrada se guarda de forma segura en tu equipo al instante.
+- Cuando regrese la conexión, las ventas pendientes se envían automáticamente al servidor central sin duplicarse.
+- Si deseas verificar o enviar pendientes manualmente en cuanto vuelva la señal, utiliza el botón **Sincronizar** en la barra superior.
     `.trim(),
   },
   {
     id: 'turnos-arqueo-anulaciones',
-    title: 'Control de caja, arqueos y anulaciones multi-rubro',
+    title: 'Control de caja, gastos menores y cierre de turno',
     category: 'Caja y Arqueos',
-    summary: 'Apertura, ingresos/egresos de caja menor, arqueo ciego y políticas de anulación de tickets.',
-    tags: ['caja', 'arqueo', 'anulacion', 'gastos', 'pin'],
+    summary: 'Cómo abrir tu caja, registrar retiros o ingresos de efectivo, reimprimir tickets y realizar el arqueo final sin descuadres.',
+    tags: ['caja', 'arqueo', 'gastos', 'anulacion', 'reimprimir'],
     verticals: ['ALL'],
     anyPermissions: ['finance:shifts', 'finance:shifts_supervisor', 'finance:reports'],
     markdown: `
-# Gestión de turnos y control de caja
+# Control ordenado de tu caja
 
-Mantén cuadre exacto entre el efectivo físico en gaveta y los movimientos digitales registrados.
+Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y salida de dinero durante el turno.
+
+## Durante el turno
+- **Movimientos de caja menor:** Registra pagos a proveedores, compras de emergencia o ingresos adicionales desde **Control de Caja** indicando siempre un motivo claro.
+- **Reimpresión de tickets:** Desde el historial de ventas del turno o detalle de caja puedes volver a imprimir cualquier comprobante en segundos.
+
+## Anulación de tickets cobrados
+- Si cometiste un error de cobro, selecciona la venta y elige **Anular**.
+- Según la política configurada por administración, el sistema solicitará el **PIN de supervisor** y, en productos físicos o elaborados, te preguntará el destino del stock para evitar mermas incorrectas.
 
 ## Cierre de turno (Arqueo)
-- Declara el efectivo contado al finalizar la jornada en **Control de Caja**.
-- El sistema contrasta **Efectivo Esperado vs. Declarado** respetando el huso horario oficial de la sucursal.
-
-## Políticas de anulación de comandas
-- Si necesitas anular un pedido ya cobrado, ingresa el **PIN de supervisor** cuando el parámetro de seguridad esté activo.
-- En el rubro **Restaurante**, puedes indicar si el producto ya fue preparado en cocina o puede devolverse a buffer/stock sin generar mermas falsas.
-
-> IMPORTANTE: Las anulaciones quedan auditadas con fecha, usuario, motivo y efecto exacto en Kardex.
+1. Al finalizar tu horario, cuenta el efectivo físico de la gaveta.
+2. Ingresa el monto contado en **Cerrar Turno** para comparar el **Efectivo Esperado** contra el dinero real.
+3. Confirma el cierre para generar el resumen automático de ventas por método de pago.
     `.trim(),
   },
   {
     id: 'catalogo-menu-del-dia',
-    title: 'Catálogo, Categoría General, Combos, Menús y Reglas de Precios',
-    category: 'Catálogo y Menú',
-    summary: 'Categoría base General, creador de combos en 2 columnas con autocálculo, menús multi-día y Reglas de Precios.',
-    tags: ['catalogo', 'general', 'platos', 'recetas', 'menu', 'combos', 'reglas', 'precios'],
-    verticals: ['RESTAURANT'],
-    anyPermissions: ['catalog:write', 'inventory:read'],
+    title: 'Catálogo, Combos, Listas de Venta y Menús',
+    category: 'Catálogo y Ventas',
+    summary: 'Cómo organizar categorías, productos directos, elaborados o servicios y armar Listas de Venta (o Menús) reutilizables.',
+    tags: ['catalogo', 'productos', 'servicios', 'listas-de-venta', 'combos', 'precios'],
+    verticals: ['ALL'],
+    anyPermissions: ['catalog:write', 'catalog:read', 'inventory:read'],
     markdown: `
-# Administración de tu carta gastronómica
+# Organiza tu oferta comercial en Catálogo
 
-Desde **Catálogo** gestionas toda tu oferta comercial por sucursal.
+En **Catálogo** administras todo lo que vendes en cada sucursal y decides cómo se presenta en el Punto de Venta.
 
-## Categoría Base "General" y Platos
-- Toda empresa incluye una categoría base **General** y el sistema protege la última categoría activa para que tu catálogo nunca quede huérfano.
-- Asocia **Recetas (BOM)** con selector buscable por nombre para descontar insumos en Kardex (opcional según la estrategia de inventario de cada plato).
+## Productos, Servicios y Categorías
+- Toda empresa cuenta con la categoría base **General** y puede crear categorías propias con icono y prefijo de código.
+- Al registrar un ítem nuevo, elige su naturaleza:
+  - **Producto Físico Directo:** Artículos listos para vender por unidad (bebidas, suplementos, mercadería) con control opcional de stock directo.
+  - **Producto Elaborado:** Artículos preparados a partir de materias primas o insumos con receta de descuento automático.
+  - **Servicio / Intangible:** Planes, pases diarios, asesorías o atenciones que nunca descuentan almacén físico.
 
-## Combos en 2 Columnas y Auto-Cálculo
-- El editor de **Combos** organiza a la izquierda los datos y el **Precio Base** destacado, y a la derecha los bloques fijos o dinámicos por categoría.
-- Si dejas el **Precio Base en 0** (o sin edición manual), se calcula automáticamente sumando los platos fijos incluidos; si ingresas un precio promocional manualmente, se respeta sin sobrescribirse.
+## Listas de Venta (y Menús en Gastronomía)
+- Usa **Inclusión** para habilitar categorías completas, tipos de producto o ítems puntuales con cupo limitado o precio promocional.
+- Usa **Exclusión** para mantener disponible todo tu catálogo activo excepto determinadas categorías o artículos específicos, heredando siempre los precios y existencias reales sin configuraciones repetitivas.
+- También puedes marcar los **días predeterminados de la semana** para que el sistema sugiera la lista correcta al abrir cada jornada.
 
-## Menús Reutilizables y Días Predeterminados
-- Crea menús filtrando platos por su **Categoría real** y ajusta opcionalmente su **Precio en Menú** (\`overridePrice\`) o su **Cupo diario**.
-- Agrega **Combos** con selector buscable (conservando su precio base de catálogo).
-- Puedes marcar **varios días predeterminados** por menú; los días ya asignados a otro menú se distinguen en ámbar para reasignarlos con claridad (máximo 1 menú predeterminado por día).
-
-## Reglas de Precios en Catálogo
-- La pestaña **Catálogo → Reglas** (\`/catalog?tab=rules\`) centraliza la creación, edición, activación y eliminación de descuentos por monto mínimo, volumen o combinación de platos, que el POS evalúa automáticamente en vivo.
+## Combos y Reglas Automáticas de Precio
+- Crea **Combos** combinando ítems fijos o dejando elegir opciones de una categoría; si dejas el precio base en cero, el total se calcula sumando los componentes fijos.
+- En **Reglas Automáticas**, configura descuentos por volumen, horarios o monto mínimo que se aplican solos al momento de cobrar.
     `.trim(),
   },
   {
     id: 'jornadas-consolidacion-finanzas',
-    title: 'Jornadas de Sucursal (N-Menús) y Consolidado en Finanzas',
+    title: 'Jornadas diarias y cierre consolidado en Finanzas',
     category: 'Caja y Arqueos',
-    summary: 'Cómo abrir Jornadas combinando menús compatibles, controlar turnos en curso y cerrar el consolidado general.',
-    tags: ['jornada', 'finanzas', 'consolidado', 'turnos', 'multi-menu', 'arqueo'],
+    summary: 'Cómo abrir la jornada comercial de la sucursal, supervisar turnos activos y generar el consolidado diario.',
+    tags: ['jornada', 'finanzas', 'consolidado', 'turnos', 'arqueo'],
     verticals: ['ALL'],
     anyPermissions: ['finance:shifts', 'finance:shifts_supervisor', 'finance:reports'],
     markdown: `
-# Jornadas Operativas en Finanzas (/finance?tab=sessions)
+# Jornadas Operativas en Finanzas
 
-Las **Jornadas de Servicio** se administran de forma centralizada en **Finanzas → Jornadas**.
+Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo día operativo y permiten consolidar los resultados al cierre.
 
-## Apertura con Carta Completa o N Menús Compatibles
-1. Haz clic en **Abrir Jornada de Servicio**.
-2. Elige **Carta Completa** o selecciona uno o más **Menús del Día**.
-3. El sistema pre-sugiere el menú predeterminado de hoy (sin alterar tu calendario semanal) y bloquea en tiempo real menús incompatibles que repitan el mismo plato o combo.
+## Cómo abrir una Jornada
+1. Ingresa a **Finanzas y Arqueos** en la pestaña de **Jornadas**.
+2. Selecciona **Catálogo Completo** o combina una o más **Listas de Venta / Menús** compatibles para el servicio del día.
+3. Si la sucursal tiene habilitada la apertura automática, cuando el primer cajero abra su turno el sistema tomará la lista sugerida para hoy o el catálogo completo sin pasos extra.
 
-> Si el parámetro \`finance.auto_open_full_catalog_session\` está activo, cuando un cajero abre turno sin jornada previa el sistema usa automáticamente el menú predeterminado de hoy o, en su defecto, **Carta Completa**. Si está desactivado, exige que administración abra primero la Jornada en Finanzas.
-
-## Cierre Seguro y Arqueo Consolidado
-- El cierre de Jornada queda bloqueado mientras exista al menos un **turno de caja abierto (\`OPEN\`)** para evitar descuadres.
-- Cuando todos los cajeros han cerrado sus turnos, **Cerrar y Consolidar Jornada** genera automáticamente el **Consolidado General** con totales de efectivo inicial, ventas por medio de pago, egresos de gaveta, efectivo esperado, real contado y diferencia neta.
+## Cierre seguro y Consolidado General
+- Por control financiero, el sistema impide cerrar la jornada si todavía queda algún **turno de caja abierto**.
+- Una vez cerrados todos los turnos de caja, pulsa **Cerrar y Consolidar Jornada** para obtener el reporte consolidado con fondo inicial, ventas por método de pago, gastos menores, efectivo esperado, efectivo contado y diferencia neta.
     `.trim(),
   },
   {
     id: 'inventario-kardex-lotes',
-    title: 'Inventario físico, cargas múltiples y Kardex',
-    category: 'Inventario y Kardex',
-    summary: 'Registra compras por lote, costos unitarios y audita cada entrada o salida en el Kardex.',
-    tags: ['inventario', 'kardex', 'lotes', 'insumos', 'stock'],
+    title: 'Inventario físico, compras por lote y libro Kardex',
+    category: 'Inventario y Stock',
+    summary: 'Registra ingresos de mercadería con su costo de compra, ajusta conteos físicos y revisa el historial completo en el Kardex.',
+    tags: ['inventario', 'kardex', 'lotes', 'compras', 'stock'],
     verticals: ['ALL'],
     permissions: ['inventory:read'],
     markdown: `
-# Control de existencias y libro Kardex
+# Control de stock y costos en Inventario
 
-El almacén centraliza existencias de materia prima, productos pre-elaborados y mercadería terminada de forma desacoplada del catálogo de ventas.
+El módulo de **Inventario y Kardex** mantiene al día las existencias reales de materias primas, insumos y mercadería directa.
 
-## Flujos clave
-1. **Maestro de Ítems:** Crea insumos o revisa aquellos generados por sincronización automática.
-2. **Carga Múltiple (Lotes):** Registra facturas de compra indicando cantidad ingresada y costo total de adquisición.
-3. **Kardex Valorizado:** Inspecciona cada movimiento automático por venta, ajuste físico o reversa de anulación.
+## Flujo recomendado de almacén
+1. **Stock Actual:** Consulta los niveles disponibles en la sucursal, alertas de stock mínimo y realiza ajustes justificados tras un conteo físico.
+2. **Cargar Compra / Lotes:** Ingresa tus facturas o recibos de compra en un solo formulario indicando cantidad recibida y costo total para recalcular automáticamente el costo promedio ponderado.
+3. **Bitácora de Lotes y Kardex:** Revisa cuándo ingresó cada lote y audita cada descuento automático por venta o devolución tras una anulación.
     `.trim(),
   },
   {
     id: 'impresion-termica-escpos',
     title: 'Configuración de impresoras térmicas ESC/POS',
-    category: 'Impresión Térmica',
-    summary: 'Elige entre Iframe del navegador, Bluetooth BLE, USB Serial o red local LAN/TCP 9100.',
-    tags: ['impresora', 'termica', 'escpos', 'bluetooth', 'usb', 'tcp', 'ticket'],
+    category: 'Impresión de Tickets',
+    summary: 'Elige cómo imprimir tus comprobantes y recibos desde el navegador, Bluetooth, cable USB o impresora de red local.',
+    tags: ['impresora', 'termica', 'escpos', 'bluetooth', 'usb', 'red', 'ticket'],
     verticals: ['ALL'],
     permissions: ['settings:read'],
     markdown: `
-# Estación de impresión térmica ESC/POS
+# Estación de impresión de tickets
 
-Dirígete a **Configuración → Reportería y Comprobantes** para configurar el canal de salida de tus tickets en este terminal.
+Desde **Configuración → Reportería y Comprobantes** eliges el medio de salida para las impresoras térmicas ESC/POS de este mostrador.
 
-## Canales disponibles
-- **Navegador / Sistema (Iframe HTML):** Universal con cualquier impresora instalada en Windows/Linux/macOS.
-- **Bluetooth BLE Directo:** Conecta impresoras térmicas portátiles compatibles desde navegador Chromium.
-- **USB / Serial Directo (Web Serial):** Envía bytes ESC/POS de alta velocidad (58mm u 80mm) con pulso opcional para gaveta de dinero.
-- **Red Local TCP/WiFi (9100):** Envía tickets directo al IP privada \`192.168.x.x\` cuando la sucursal opera en LAN compartida con el backend y el parámetro \`reporting.tcp_printing_enabled\` está activado.
+## Opciones disponibles
+- **Impresión estándar del navegador:** Funciona con cualquier impresora instalada en tu computadora (Windows, Mac o Linux).
+- **Bluetooth directo:** Conecta impresoras térmicas portátiles compatibles sin instalar controladores adicionales.
+- **Cable USB directo:** Envía tickets de alta velocidad en rollo de 58 mm u 80 mm con apertura automática de gaveta de efectivo si tu impresora está conectada al cajón.
+- **Red local (WiFi / Cable Ethernet):** Permite enviar recibos directo a una impresora de red interna de la sucursal cuando administración habilita la impresión en red local en parámetros.
 
-> IMPORTANTE: Por seguridad anti-SSRF, el canal TCP/LAN solo acepta direcciones IP privadas locales y puertos estándar \`9100-9109\`.
+> CONSEJO: Realiza siempre una **Impresión de prueba** después de cambiar el ancho de papel o conectar una impresora nueva para comprobar alineación y corte.
     `.trim(),
   },
   {
     id: 'seguridad-roles-parametros',
-    title: 'Roles RBAC, PIN operativo y parámetros dinámicos',
+    title: 'Roles del personal, PIN de supervisión y parámetros',
     category: 'Configuración y Seguridad',
-    summary: 'Reglas de control de acceso, tiempos de inactividad y políticas de sucursal o empresa.',
-    tags: ['rbac', 'roles', 'parametros', 'seguridad', 'pin'],
+    summary: 'Asigna permisos mínimos por puesto, activa autorizaciones con PIN y ajusta tiempos de bloqueo por inactividad.',
+    tags: ['roles', 'permisos', 'seguridad', 'pin', 'personal'],
     verticals: ['ALL'],
     permissions: ['settings:read'],
     markdown: `
-# Seguridad y parametrización del sistema
+# Seguridad operativa y permisos por puesto
 
-Personaliza el comportamiento operativo sin requerir cambios de código desde **Parámetros del Sistema** y **Roles y Permisos**.
+Configura qué puede ver y hacer cada integrante del equipo sin necesidad de soporte técnico externo.
 
-## Recomendaciones de endurecimiento
-- Activa **Exigir PIN de Supervisor** para anular tickets pagados o superar límites de gasto menor.
-- Configura el **Tiempo de Inactividad de Sesión** adecuado para bloquear mostradores desatendidos.
-- Usa roles con privilegio mínimo: asigna \`pos:access\` a cajeros y reserva \`settings:read\` o \`users:read\` a administración.
+## Buenas prácticas recomendadas
+- **Privilegio mínimo por rol:** Otorga acceso a **Punto de Venta** y **Control de Caja** al personal de mostrador, y reserva **Roles**, **Parámetros** o **Finanzas** para encargados y administración.
+- **PIN de Supervisor:** Activa la solicitud de clave rápida de supervisor en **Parámetros del Sistema** antes de permitir anulaciones de tickets pagados o descuentos excepcionales.
+- **Bloqueo por inactividad:** Define un tiempo de espera corto en terminales compartidos para proteger la sesión cuando el cajero se ausente.
+    `.trim(),
+  },
+  {
+    id: 'gym-planes-pos',
+    title: 'Gimnasio: Crear planes y activar membresías desde el POS',
+    category: 'Gimnasio y Membresías',
+    summary: 'Aprende a enlazar servicios del catálogo con planes de duración o paquetes de sesiones para activar suscripciones al cobrar.',
+    tags: ['gimnasio', 'planes', 'membresias', 'pos', 'servicios'],
+    verticals: ['GYM'],
+    anyPermissions: ['subscription_plans:read', 'pos:access'],
+    markdown: `
+# Planes y activación automática en el cobro
+
+![Flujo de Planes y Activación desde POS](/assets/wiki-diagrams/flujo_planes_pos.svg)
+
+## Cómo configurarlo paso a paso
+1. En **Catálogo**, registra tu membresía o pase como **Servicio / Intangible** (por ejemplo, Mensualidad Full o Pase de 10 Clases).
+2. Ingresa a **Planes de Suscripción**, crea el plan eligiendo si funciona por **días/meses calendario** o por **paquete de sesiones**, define en qué sucursales aplica y cuántos días de congelamiento permite.
+3. Enlaza el servicio del catálogo como disparador del plan (también puedes configurar días de prueba automáticos al registrar nuevos socios).
+4. Cuando cobres ese servicio en el **Punto de Venta**, selecciona al socio antes de confirmar el pago: su membresía quedará activa de inmediato y, si ya tenía una vigente, la nueva se programará automáticamente para iniciar al vencer la actual.
+
+> IMPORTANTE: Si anulas una venta cuando el socio todavía no ha registrado asistencias en esa membresía, el sistema cancelará la suscripción automáticamente para mantener tu reporte limpio.
+    `.trim(),
+  },
+  {
+    id: 'gym-socios-qr',
+    title: 'Gimnasio: Registro de socios, pase QR y congelamiento',
+    category: 'Gimnasio y Membresías',
+    summary: 'Alta rápida de socios, descarga y renovación del código QR personal, cambios de fecha de inicio y congelamientos.',
+    tags: ['socios', 'clientes', 'qr', 'congelamiento', 'vigencia'],
+    verticals: ['GYM'],
+    anyPermissions: ['customers:read', 'subscriptions:read'],
+    markdown: `
+# Ficha de socios, pase QR y vigencias
+
+![Ciclo de Vida de la Suscripción y Freeze](/assets/wiki-diagrams/ciclo_vida_suscripcion.svg)
+
+## Operación diaria en recepción
+1. Desde **Clientes y Miembros**, pulsa **Nuevo Socio** para completar sus datos de identificación (el número de documento agiliza el ingreso sin tarjeta) y contacto de emergencia.
+2. Cada socio obtiene al instante su **código QR personal**, listo para descargar como imagen o reemitir con un clic en caso de pérdida.
+3. Si una membresía aún no tiene asistencias usadas, puedes ajustar su **fecha de inicio**. Cuando un socio viaje o se ausente por motivo médico, aplica un **Congelamiento (Freeze)** desde su ficha y el sistema extenderá automáticamente la fecha de vencimiento por los días pausados.
+    `.trim(),
+  },
+  {
+    id: 'gym-recepcion-kiosco',
+    title: 'Gimnasio: Control en Recepción, Monitor en Vivo y Kiosco QR',
+    category: 'Gimnasio y Membresías',
+    summary: 'Valida ingresos en escritorio o modo pantalla completa desatendida con lector QR/documento y panel En Vivo.',
+    tags: ['recepcion', 'kiosco', 'qr', 'asistencia', 'acceso'],
+    verticals: ['GYM'],
+    anyPermissions: ['access:checkin', 'access:checkin_kiosk', 'access:live_feed'],
+    markdown: `
+# Control de acceso y terminal de Kiosco
+
+![Validación Multi-Plan, Kiosco QR/CI y Stream en Vivo](/assets/wiki-diagrams/control_acceso_recepcion_kiosco.svg)
+
+## Recepción y pantalla de Kiosco
+1. En **Recepción y Vigencias** puedes buscar socios al instante, validar su entrada, revisar el motivo si un pase está vencido o congelado y consultar el historial diario de accesos.
+2. Haz clic en **En Vivo** en la barra superior para abrir el panel deslizante con cada marcación en tiempo real sin interrumpir lo que estás haciendo.
+3. Al abrir **Control de Acceso (Kiosco)**, se despliega en una pestaña independiente lista para pantalla completa donde los socios escanean su QR o ingresan su documento. Si la conexión cae momentáneamente, el kiosco registra la entrada de respaldo y la sincroniza al reconectar.
     `.trim(),
   },
 ];

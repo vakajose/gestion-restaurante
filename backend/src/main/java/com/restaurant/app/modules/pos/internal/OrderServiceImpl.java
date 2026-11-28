@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.pos.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ShiftRequiredException;
@@ -566,6 +569,7 @@ class OrderServiceImpl implements PosPublicApi {
             deliveryNotes
         );
         order.setCashShiftId(cashShiftId);
+        order.setCustomerId(request.customerId());
         order.setSubtotalBeforeDiscounts(subtotalBeforeDiscountsTotal);
         order.setItemDiscountsTotal(itemDiscountsTotal);
         order.setOrderDiscountType(request.orderDiscountType() != null ? request.orderDiscountType().trim().toUpperCase() : "NONE");
@@ -711,7 +715,8 @@ class OrderServiceImpl implements PosPublicApi {
                     item.getSubtotal(),
                     item.getComboId(),
                     componentDishIds,
-                    modSummaries
+                    modSummaries,
+                    item.getId()
                 );
             })
             .toList();
@@ -727,7 +732,8 @@ class OrderServiceImpl implements PosPublicApi {
             order.getTotalAmount(),
             order.getPaymentMethod(),
             order.getClosedAt() != null ? order.getClosedAt() : Instant.now(),
-            order.getCashShiftId()
+            order.getCashShiftId(),
+            order.getCustomerId()
         );
 
         eventPublisher.publishEvent(event);
@@ -868,7 +874,8 @@ class OrderServiceImpl implements PosPublicApi {
             order.getOrderDiscountValue(),
             order.getOrderDiscountAmount(),
             order.getAppliedRuleIds(),
-            order.getPriceOverrideBy()
+            order.getPriceOverrideBy(),
+            order.getCustomerId()
         );
     }
 
@@ -962,7 +969,8 @@ class OrderServiceImpl implements PosPublicApi {
                     item.getSubtotal(),
                     item.getComboId(),
                     resolveComponentDishIds(item),
-                    modSummaries
+                    modSummaries,
+                    item.getId()
                 );
             })
             .toList();
@@ -983,7 +991,32 @@ class OrderServiceImpl implements PosPublicApi {
             saved.getCancelledBy(),
             saved.getCancellationAuthorizedBy(),
             effectivePolicy,
-            effectiveDisposition
+            effectiveDisposition,
+            saved.getCustomerId()
+        ));
+
+        Map<String, Object> auditDetails = new HashMap<>();
+        auditDetails.put("ticketNumber", saved.getTicketNumber());
+        auditDetails.put("totalAmount", saved.getTotalAmount());
+        auditDetails.put("refundMethod", saved.getRefundMethod());
+        auditDetails.put("effectivePolicy", effectivePolicy);
+        auditDetails.put("effectiveDisposition", effectiveDisposition);
+        if (saved.getCancellationAuthorizedBy() != null) {
+            auditDetails.put("authorizedBy", saved.getCancellationAuthorizedBy().toString());
+        }
+        eventPublisher.publishEvent(TenantAuditEvent.normal(
+            saved.getTenantId(),
+            saved.getBranchId(),
+            saved.getCancelledBy(),
+            null,
+            "ORDER_CANCELLED",
+            AuditCategory.POS,
+            AuditSeverity.WARN,
+            "ORDER",
+            saved.getId().toString(),
+            auditDetails,
+            null,
+            null
         ));
 
         return toOrderDto(saved);

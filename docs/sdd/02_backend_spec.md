@@ -7,7 +7,7 @@ tags:
   - java25
   - spring-boot
   - spring-modulith
-last_updated: "2026-11-21"
+last_updated: "2026-11-25"
 status: "verified"
 ---
 
@@ -18,14 +18,15 @@ status: "verified"
 
 ## 1. Stack Base, Perfiles Twelve-Factor y Errores
 
-- **Runtime:** Java 25 LTS (Amazon Corretto), Spring Boot `4.1.1`, Spring Modulith `2.1.1`, Virtual Threads (`spring.threads.virtual.enabled=true`), Jackson UTC (`write-dates-as-timestamps: false`), Flyway (`V1`–`V31`), PostgreSQL 16.
+- **Runtime:** Java 25 LTS (Amazon Corretto), Spring Boot `4.1.1`, Spring Modulith `2.1.1`, Virtual Threads (`spring.threads.virtual.enabled=true`), Jackson UTC (`write-dates-as-timestamps: false`), Flyway (`V1`–`V34`), PostgreSQL 16.
 - **Perfiles reales (`backend/src/main/resources/application*.yml`):**
   - `dev` (default): PostgreSQL `restaurant_dev` (o `SPRING_DATASOURCE_URL`), ejecuta `DataInitializer` y seeders demo (`@Profile({"dev", "test"})`).
   - `testing-local`: Contenerizado sin seeds demo (`restaurant_testing`).
-  - `staging` y `prod`: Variables de entorno obligatorias (`SPRING_DATASOURCE_URL`, `JWT_SECRET`, `PLATFORM_JWT_SECRET`, `CORS_ALLOWED_ORIGINS`), `flyway.clean-disabled=true` y supresión de stacktraces.
-  - `test` (`src/test/resources/application-test.yml`): H2 en modo PostgreSQL (`ddl-auto: create-drop`, `flyway.enabled: false`).
+  - `staging` y `prod`: Variables de entorno obligatorias (`SPRING_DATASOURCE_URL`, `JWT_SECRET`, `PLATFORM_JWT_SECRET`, `CORS_ALLOWED_ORIGINS`), `flyway.clean-disabled=true`, cookies de refresh `Secure` (`app.security.cookies.secure: true`) y supresión de stacktraces.
+  - `test` (`src/test/resources/application-test.yml`): H2 en modo PostgreSQL (`ddl-auto: create-drop`, `flyway.enabled: false`, `app.security.rate-limit.enabled: false` salvo pruebas de rate limit).
   - *(Toda autenticación opera nativamente mediante JWT HMAC-SHA256 y Argon2id sin proveedores OIDC externos; la audiencia `platform-backoffice` aísla el Backoffice).*
-- **Errores RFC 7807:** `GlobalExceptionHandler` (`@RestControllerAdvice`) mapea `DomainException` (`EntityNotFoundException`, `BusinessRuleException`, `ResourceConflictException`, `ValidationException`, `UnauthorizedOperationException`, `InsufficientStockException`, `ItemSoldOutException`, `ShiftRequiredException`, `PayloadTooLargeException`, `EntitlementBlockedException`) a `ProblemDetail` con `errorCode`, `timestamp` y `tenantId`.
+- **Errores RFC 7807 y Concurrencia:** `GlobalExceptionHandler` (`@RestControllerAdvice`) mapea `DomainException` (`EntityNotFoundException`, `BusinessRuleException`, `ResourceConflictException`, `ValidationException`, `UnauthorizedOperationException`, `InsufficientStockException`, `ItemSoldOutException`, `ShiftRequiredException`, `PayloadTooLargeException`, `EntitlementBlockedException`) y excepciones JPA `@Version` (`ObjectOptimisticLockingFailureException`, `OptimisticLockingFailureException`, `OptimisticLockException` -> `409 Conflict` / `CONCURRENT_MODIFICATION`) a `ProblemDetail` con `errorCode`, `timestamp` y `tenantId`.
+- **IP Confiable y Caché:** `ClientIpResolver` delega la IP real en `request.getRemoteAddr()` junto a `server.forward-headers-strategy: framework` (`internal-proxies`). `CacheConfig` administra `11` cachés acotadas **Caffeine** con `recordStats()` e invalidación `AFTER_COMMIT` (`CacheEvictionSupport`, [ADR-0034](../adr/0034_selective_caffeine_cache_and_invalidation.md)).
 
 ---
 
@@ -37,7 +38,8 @@ La verificación `ApplicationModules.of(RestaurantApplication.class).verify()` (
 | Paquete | Contratos Públicos / Servicios Clave | Responsabilidad |
 | :--- | :--- | :--- |
 | **`core.common`** | `BaseTenantEntity`, `BaseBranchEntity`, `GlobalExceptionHandler`, `core.common.exception.*` | Infraestructura transversal, excepciones tipadas y servicio estático de `/uploads/**` (`WebConfig`) |
-| **`core.security.api`** | `UserPublicApi`, `RolePublicApi`, `SessionPublicApi`, `PasswordChangePolicyPort` | CRUD usuarios/perfiles/PIN (`ProfileController`, `UserController`), roles dinámicos y matriz de permisos (`RoleController`), rotación de refresh tokens (`AuthController`), `countUsersByTenant` y `findFirstTenantLoginAt` |
+| **`core.security.api`** | `UserPublicApi`, `RolePublicApi`, `SessionPublicApi`, `PasswordChangePolicyPort` | CRUD usuarios/perfiles/PIN (`ProfileController`, `UserController`), roles dinámicos y matriz de permisos (`RoleController`), rotación de refresh tokens + cookies `HttpOnly` (`RefreshTokenCookieHelper`, [ADR-0035](../adr/0035_httponly_cookie_ram_session_offline_kiosk_safeguards.md)), `AuthRateLimitFilter` + `CaffeineRateLimiterAdapter` ([ADR-0036](../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md)), `countUsersByTenant` y `findFirstTenantLoginAt` |
+| **`core.audit.api`** | `TenantAuditPublicApi`, `TenantAuditEvent`, `ImmediateSecurityAuditEvent`, `TenantAuditLogDto` | Auditoría multi-tenant asíncrona (`@ApplicationModuleListener` + `@EventListener @Async` en `REQUIRES_NEW` vía `TenantAuditWriter`), tabla particionada `tenant_audit_logs` (`V34`) y mantenimiento mensual programado (`TenantAuditPartitionMaintenanceService`, [ADR-0036](../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md)) |
 | **`core.config.api`** | `PlatformSettingsService`, `TenantConfigService`, `BranchConfigService` | Configuración global de plataforma (`platform_settings`) y overrides heredados; `FlywayConfig` |
 | **`core.entitlements.api`** | `TenantEntitlementService`, `TenantEntitlementPort`, `TenantEntitlementChangedEvent` | Caché O(1) de suscripciones/cuotas (`assertLoginAllowed`, `assertPosAndShiftOperationsAllowed`, `assertQuotaAvailable`, `getEntitlementView`, `evict`). Implementado por `TenantEntitlementPortImpl` en `modules.backoffice.internal` |
 | **`core.storage.api`** | `MediaStorageService` (`storeDishImage`, `deleteByUrl`, `getActiveProvider`, `getMaxFileSizeBytes`, `testActiveConnection`) | Almacenamiento agnóstico con `LocalStorageStrategy` (`./uploads/dishes/`, `/uploads/dishes/`) y `S3CompatibleStorageStrategy` (OCI/S3/R2/MinIO), validación MIME/magic-bytes y límite por defecto `1 MB` ([ADR-0028](../adr/0028_agnostic_media_storage_and_platform_settings.md)) |

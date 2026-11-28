@@ -3,7 +3,7 @@ title: "C4 Nivel 3 - Componentes del Backend (Spring Modulith)"
 category: "architecture"
 level: "C4-L3"
 tags: ["c4", "components", "spring-modulith", "java-25", "modulith", "events", "api-boundaries"]
-last_updated: "2026-11-17"
+last_updated: "2026-11-27"
 status: "verified"
 ---
 
@@ -32,6 +32,8 @@ flowchart TB
         POS["modules.pos\nOrderController, PromotionController\nOrderServiceImpl, PromotionService, PromotionEngine\n.api: PosPublicApi\nEvents: OrderPaidEvent, OrderCancelledEvent"]
         Inventory["modules.inventory\nInventoryController, InventoryEventListener, KardexService\nInventoryStrategyFactory + DeductionStrategy legado\n.api: InventoryPublicApi"]
         Finance["modules.finance\nFinanceController, AuthorizationController\nCashShiftService, ExpenseService, ShiftAuthorizationService\n.api: FinancePublicApi"]
+        Customers["modules.customers\nCustomerController, CustomerServiceImpl\n.api: CustomerPublicApi\nEvent: CustomerCreatedEvent"]
+        Subscriptions["modules.subscriptions\nSubscriptionPlanController, CustomerSubscriptionController, AccessControlController\nCheckInPolicyEngine, SubscriptionStateEngine, AccessLiveStreamService (SSE)\n.api: SubscriptionPublicApi\nEvent: AccessCheckInRecordedEvent"]
         Backoffice["modules.backoffice\nPlatformAuthController, BackofficeTenantController\nSubscriptionPlanController, TenantSubscriptionController\nBackofficeTelemetryListener, TenantEntitlementPortImpl"]
     end
 
@@ -63,6 +65,11 @@ flowchart TB
     POS -.->|"OrderPaidEvent\n(@ApplicationModuleListener)"| Inventory
     POS -.->|"OrderCancelledEvent\n(@ApplicationModuleListener)"| Inventory
     POS -.->|"OrderPaidEvent\n(@ApplicationModuleListener)"| Backoffice
+    POS -.->|"OrderPaidEvent / OrderCancelledEvent\n(@ApplicationModuleListener)"| Subscriptions
+    Customers -.->|"CustomerCreatedEvent\n(@ApplicationModuleListener)"| Subscriptions
+    Company -.->|"TenantOnboardedEvent\n(@ApplicationModuleListener)"| Subscriptions
+    Subscriptions -->|"CustomerPublicApi"| Customers
+    Subscriptions -->|"BranchPublicApi / ConfigurationPublicApi"| Company
     Backoffice -.->|"TenantEntitlementChangedEvent"| CoreEntitlements
     Configuration -.->|"ParameterUpdatedEvent"| CoreSecurity
 ```

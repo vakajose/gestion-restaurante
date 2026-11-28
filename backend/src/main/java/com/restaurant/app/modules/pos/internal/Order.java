@@ -60,6 +60,9 @@ class Order {
     @Column(name = "customer_name", length = 100)
     private String customerName;
 
+    @Column(name = "customer_id")
+    private UUID customerId;
+
     @Column(name = "customer_phone", length = 30)
     private String customerPhone;
 
@@ -322,6 +325,14 @@ class Order {
 
     public void setCustomerName(String customerName) {
         this.customerName = customerName;
+    }
+
+    public UUID getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(UUID customerId) {
+        this.customerId = customerId;
     }
 
     public String getCustomerPhone() {

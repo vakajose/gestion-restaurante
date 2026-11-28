@@ -53,6 +53,7 @@ export class ParametersComponent implements OnInit, OnDestroy {
     { id: 'INVENTORY', label: 'Inventario', icon: '📦' },
     { id: 'FINANCE', label: 'Finanzas', icon: '💰' },
     { id: 'SECURITY', label: 'Seguridad', icon: '🔒' },
+    { id: 'GYM', label: 'Gimnasio / Suscripciones', icon: '🏋️' },
     { id: 'GENERAL', label: 'General', icon: '🌐' },
   ];
 

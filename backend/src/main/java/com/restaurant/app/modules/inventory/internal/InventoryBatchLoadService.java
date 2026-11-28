@@ -3,8 +3,10 @@ package com.restaurant.app.modules.inventory.internal;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.inventory.api.CatalogBridgePort;
 import com.restaurant.app.core.inventory.api.CatalogItemRef;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
+import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.BatchLoadItemRequest;
@@ -13,6 +15,8 @@ import com.restaurant.app.modules.inventory.api.InventoryBatchLoadDto;
 import com.restaurant.app.modules.inventory.api.InventoryBatchLoadItemDto;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,6 +47,8 @@ class InventoryBatchLoadService {
     private final KardexMovementRepository kardexMovementRepository;
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final ObjectProvider<CatalogBridgePort> catalogBridgePortProvider;
 
     InventoryBatchLoadService(
         InventoryItemRepository inventoryItemRepository,
@@ -53,6 +59,54 @@ class InventoryBatchLoadService {
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider
     ) {
+        this(
+            inventoryItemRepository,
+            batchLoadRepository,
+            batchLoadItemRepository,
+            branchStockRepository,
+            kardexMovementRepository,
+            consumptionResolverProvider,
+            branchPublicApiProvider,
+            null,
+            null
+        );
+    }
+
+    InventoryBatchLoadService(
+        InventoryItemRepository inventoryItemRepository,
+        InventoryBatchLoadRepository batchLoadRepository,
+        InventoryBatchLoadItemRepository batchLoadItemRepository,
+        BranchStockRepository branchStockRepository,
+        KardexMovementRepository kardexMovementRepository,
+        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
+        this(
+            inventoryItemRepository,
+            batchLoadRepository,
+            batchLoadItemRepository,
+            branchStockRepository,
+            kardexMovementRepository,
+            consumptionResolverProvider,
+            branchPublicApiProvider,
+            eventPublisherProvider,
+            null
+        );
+    }
+
+    @Autowired
+    InventoryBatchLoadService(
+        InventoryItemRepository inventoryItemRepository,
+        InventoryBatchLoadRepository batchLoadRepository,
+        InventoryBatchLoadItemRepository batchLoadItemRepository,
+        BranchStockRepository branchStockRepository,
+        KardexMovementRepository kardexMovementRepository,
+        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<CatalogBridgePort> catalogBridgePortProvider
+    ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.batchLoadRepository = batchLoadRepository;
         this.batchLoadItemRepository = batchLoadItemRepository;
@@ -60,6 +114,8 @@ class InventoryBatchLoadService {
         this.kardexMovementRepository = kardexMovementRepository;
         this.consumptionResolverProvider = consumptionResolverProvider;
         this.branchPublicApiProvider = branchPublicApiProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
+        this.catalogBridgePortProvider = catalogBridgePortProvider;
     }
 
     public InventoryBatchLoadDto createBatchLoad(
@@ -125,6 +181,22 @@ class InventoryBatchLoadService {
             item.setBaseUnitCost(newBaseUnitCost);
             inventoryItemRepository.save(item);
 
+            String catalogTarget = line.catalogTarget() != null
+                ? line.catalogTarget().trim().toUpperCase(Locale.ROOT)
+                : "INVENTORY_ONLY";
+            CatalogBridgePort catalogBridge = catalogBridgePortProvider != null
+                ? catalogBridgePortProvider.getIfAvailable()
+                : null;
+            if (catalogBridge != null && "RAW_MATERIAL".equals(catalogTarget)) {
+                catalogBridge.createOrLinkRawMaterialFromInventory(
+                    tenantId,
+                    item.getId(),
+                    item.getName(),
+                    item.getUnit(),
+                    item.getMinStock()
+                );
+            }
+
             UUID linkedIngredientId = syncBranchStockIfLinked(
                 tenantId,
                 branchId,
@@ -134,11 +206,35 @@ class InventoryBatchLoadService {
                 costs.exactLineValue()
             );
 
+            UUID directDishId = null;
+            if (catalogBridge != null && "DIRECT_SELLABLE".equals(catalogTarget)) {
+                directDishId = catalogBridge.createDirectSellableFromInventory(
+                    tenantId,
+                    branchId,
+                    item.getId(),
+                    item.getCode(),
+                    item.getName(),
+                    line.catalogCategoryId(),
+                    line.catalogSalePrice()
+                ).orElse(null);
+                if (directDishId != null) {
+                    syncDirectSellableBranchStock(
+                        tenantId,
+                        branchId,
+                        directDishId,
+                        item.getId(),
+                        qty,
+                        costs.unitCost(),
+                        costs.exactLineValue()
+                    );
+                }
+            }
+
             KardexMovement movement = new KardexMovement(
                 tenantId,
                 branchId,
                 linkedIngredientId,
-                null,
+                directDishId,
                 "PURCHASE_IN",
                 qty,
                 costs.unitCost(),
@@ -167,6 +263,11 @@ class InventoryBatchLoadService {
 
         savedHeader.setTotalAmount(totalAmount.setScale(2, RoundingMode.HALF_UP));
         savedHeader = batchLoadRepository.save(savedHeader);
+
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new InventoryCostChangedEvent(tenantId, branchId));
+        }
 
         return toDto(savedHeader, savedItems);
     }
@@ -337,6 +438,36 @@ class InventoryBatchLoadService {
         }
 
         return linkedIngredientId;
+    }
+
+    private void syncDirectSellableBranchStock(
+        UUID tenantId,
+        UUID branchId,
+        UUID dishId,
+        UUID inventoryItemId,
+        BigDecimal qty,
+        BigDecimal resolvedUnitCost,
+        BigDecimal exactLineValue
+    ) {
+        Optional<BranchStock> stockOpt = branchStockRepository
+            .findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId);
+        if (stockOpt.isPresent()) {
+            BranchStock stock = stockOpt.get();
+            stock.setInventoryItemId(inventoryItemId);
+            BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+            BigDecimal prevCost = stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+            BigDecimal newQty = prevQty.add(qty).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal newAvgCost = prevQty.compareTo(BigDecimal.ZERO) > 0
+                ? prevQty.multiply(prevCost).add(exactLineValue).divide(newQty, 4, RoundingMode.HALF_UP)
+                : resolvedUnitCost;
+            stock.setCurrentQuantity(newQty);
+            stock.setAverageUnitCost(newAvgCost);
+            branchStockRepository.save(stock);
+        } else {
+            BranchStock created = new BranchStock(tenantId, branchId, null, dishId, qty, resolvedUnitCost);
+            created.setInventoryItemId(inventoryItemId);
+            branchStockRepository.save(created);
+        }
     }
 
     private void validateBranchOwnership(UUID tenantId, UUID branchId) {

@@ -16,11 +16,11 @@ public record CreateDishRequest(
 
     UUID branchId,
 
-    @NotBlank(message = "El código del plato es obligatorio")
+    @NotBlank(message = "El código del ítem es obligatorio")
     @Size(max = 30, message = "El código no puede superar 30 caracteres")
     String code,
 
-    @NotBlank(message = "El nombre del plato es obligatorio")
+    @NotBlank(message = "El nombre del ítem es obligatorio")
     @Size(max = 120, message = "El nombre no puede superar 120 caracteres")
     String name,
 
@@ -38,8 +38,88 @@ public record CreateDishRequest(
 
     Boolean allowNegativeStockOverride,
 
-    String imageUrl
+    String imageUrl,
+
+    CatalogItemType itemType,
+
+    Boolean syncToInventory,
+
+    @Size(max = 30, message = "La unidad de inventario no puede superar 30 caracteres")
+    String inventoryUnit,
+
+    @DecimalMin(value = "0.0000", inclusive = true, message = "El stock inicial no puede ser negativo")
+    BigDecimal initialStock,
+
+    @DecimalMin(value = "0.0000", inclusive = true, message = "El stock mínimo no puede ser negativo")
+    BigDecimal minStock,
+
+    @DecimalMin(value = "0.0000", inclusive = true, message = "El costo base no puede ser negativo")
+    BigDecimal baseUnitCost
 ) {
+    public CreateDishRequest(
+        UUID categoryId,
+        UUID branchId,
+        String code,
+        String name,
+        String description,
+        BigDecimal salePrice,
+        Boolean isActive,
+        List<DishRecipeItemRequest> recipeItems,
+        InventoryStrategy inventoryStrategy,
+        Boolean allowNegativeStockOverride,
+        String imageUrl,
+        CatalogItemType itemType
+    ) {
+        this(
+            categoryId,
+            branchId,
+            code,
+            name,
+            description,
+            salePrice,
+            isActive,
+            recipeItems,
+            inventoryStrategy,
+            allowNegativeStockOverride,
+            imageUrl,
+            itemType,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
+    }
+
+    public CreateDishRequest(
+        UUID categoryId,
+        UUID branchId,
+        String code,
+        String name,
+        String description,
+        BigDecimal salePrice,
+        Boolean isActive,
+        List<DishRecipeItemRequest> recipeItems,
+        InventoryStrategy inventoryStrategy,
+        Boolean allowNegativeStockOverride,
+        String imageUrl
+    ) {
+        this(
+            categoryId,
+            branchId,
+            code,
+            name,
+            description,
+            salePrice,
+            isActive,
+            recipeItems,
+            inventoryStrategy,
+            allowNegativeStockOverride,
+            imageUrl,
+            CatalogItemType.PHYSICAL_PRODUCT
+        );
+    }
+
     public CreateDishRequest(
         UUID categoryId,
         UUID branchId,
@@ -97,6 +177,13 @@ public record CreateDishRequest(
     }
 
     public InventoryStrategy resolvedInventoryStrategy() {
+        if (resolvedItemType() == CatalogItemType.SERVICE) {
+            return InventoryStrategy.COMMERCIAL_NO_INVENTORY;
+        }
         return inventoryStrategy != null ? inventoryStrategy : InventoryStrategy.RECIPE_BOM_STRICT;
+    }
+
+    public CatalogItemType resolvedItemType() {
+        return itemType != null ? itemType : CatalogItemType.PHYSICAL_PRODUCT;
     }
 }

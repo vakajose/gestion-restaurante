@@ -6,7 +6,10 @@ import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
+import { InventoryService } from '../../core/services/inventory.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { NavigationRegistryService } from '../../core/services/navigation-registry.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   BadgeComponent,
@@ -15,10 +18,14 @@ import {
   ImageCropperModalComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
+  SellableFilterArchetype,
+  SellableFilterComponent,
 } from '../../shared/components/ui';
+import { InventoryItemDto } from '../../core/models/inventory.models';
 import { DailyMenusComponent } from './menus/daily-menus.component';
 import {
   BranchOverrideRequest,
+  CatalogItemType,
   CategoryDto,
   CloneDishRequest,
   ComboDto,
@@ -58,21 +65,83 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
     ButtonComponent,
     PricingRulesPanelComponent,
     SearchableSelectComponent,
+    SellableFilterComponent,
   ],
   templateUrl: './catalog.component.html',
 })
 export class CatalogComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
+  private readonly inventoryService = inject(InventoryService, { optional: true });
   private readonly notificationService = inject(NotificationService);
   private readonly configurationService = inject(ConfigurationService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
+  readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
+  private readonly navigationRegistry = inject(NavigationRegistryService, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
 
-  // Puente Insumo -> Inventario (TASK-712)
+  private readonly defaultCatalogTabs: { tabKey: CatalogTab; label: string }[] = [
+    { tabKey: 'dishes', label: 'Productos / Servicios' },
+    { tabKey: 'menus', label: 'Listas de Venta' },
+    { tabKey: 'categories', label: 'Categorías' },
+    { tabKey: 'combos', label: 'Combos' },
+    { tabKey: 'modifiers', label: 'Complementos' },
+    { tabKey: 'ingredients', label: 'Materias Primas' },
+    { tabKey: 'rules', label: 'Reglas' },
+  ];
+
+  readonly visibleTabs = computed<{ tabKey: CatalogTab; label: string }[]>(() => {
+    const reg = this.navigationRegistry;
+    if (reg && typeof reg.getModuleTabs === 'function') {
+      const dynamicTabs = reg
+        .getModuleTabs('/catalog')
+        .filter((t): t is { tabKey: CatalogTab; label: string; testId: string; programCode?: string } =>
+          this.isValidCatalogTab(t.tabKey)
+        )
+        .map((t) => ({ tabKey: t.tabKey, label: t.label }));
+      if (dynamicTabs.length > 0) {
+        return dynamicTabs;
+      }
+    }
+    return this.defaultCatalogTabs;
+  });
+
+  readonly hasRecipesProgram = computed<boolean>(() => {
+    const svc = this.verticalProfileService;
+    if (!svc) return true;
+    if (typeof svc.hasProgram === 'function') {
+      return svc.hasProgram('CATALOG_RECIPES');
+    }
+    return svc.profile?.().capabilities?.hasRecipes ?? true;
+  });
+
+  readonly hasInventoryAccess = computed<boolean>(() => {
+    const svc = this.verticalProfileService;
+    const profileLoaded = !!svc?.profile?.()?.effectiveProgramCodes;
+    const hasProgram = svc && typeof svc.hasProgram === 'function'
+      ? svc.hasProgram('INVENTORY_STOCK') || svc.hasProgram('INVENTORY_KARDEX')
+      : true;
+    if (profileLoaded && !hasProgram) {
+      return false;
+    }
+    const user = this.authService.currentUser();
+    if (!user) return true;
+    if (['ADMIN_TENANT', 'BRANCH_MANAGER', 'SUPERADMIN'].includes(user.role || '')) {
+      return hasProgram;
+    }
+    return hasProgram && (
+      typeof this.authService.hasPrivilege === 'function'
+        ? this.authService.hasPrivilege(['inventory:read', 'inventory:write'])
+        : true
+    );
+  });
+
+  // Puente Materia Prima -> Inventario (TASK-712 / TASK-915)
   readonly autoSyncFromCatalogDefault = signal<boolean>(true);
   readonly linkingIngredientId = signal<string | null>(null);
+  readonly inventoryItems = signal<InventoryItemDto[]>([]);
+  readonly showModifiersHelp = signal<boolean>(false);
 
   // Contexto multi-sucursal (TASK-632)
   readonly branches = this.branchContextService.branches;
@@ -98,6 +167,8 @@ export class CatalogComponent implements OnInit {
   // Filtros y búsqueda
   readonly searchDishQuery = signal<string>('');
   readonly selectedCategoryFilter = signal<string>('');
+  readonly selectedArchetypeFilter = signal<SellableFilterArchetype>('ALL');
+  readonly selectedDishIds = signal<Set<string>>(new Set());
   readonly searchComboQuery = signal<string>('');
   readonly searchModifierQuery = signal<string>('');
   readonly searchIngredientQuery = signal<string>('');
@@ -175,17 +246,17 @@ export class CatalogComponent implements OnInit {
   }[] = [
     {
       value: 'RECIPE_BOM_STRICT',
-      label: 'Receta BOM Estricta',
-      shortLabel: 'BOM Receta',
+      label: 'Composición / Materias Primas (BOM)',
+      shortLabel: 'BOM Mat. Prima',
       badgeClass: 'bg-lightprimary text-primary',
-      description: 'Descuenta insumos de inventario según la receta técnica (BOM) del plato.',
+      description: 'Descuenta materias primas de inventario según la composición configurada.',
     },
     {
       value: 'DISH_AS_INVENTORY_UNIT',
-      label: 'Plato como Unidad de Inventario',
+      label: 'Producto por Unidad de Inventario',
       shortLabel: 'Unidad Stock',
       badgeClass: 'bg-lightwarning text-warning',
-      description: 'Controla stock terminado directamente por porción o unidad del plato.',
+      description: 'Controla stock terminado directamente por unidad en Inventario.',
     },
     {
       value: 'COMMERCIAL_NO_INVENTORY',
@@ -204,7 +275,13 @@ export class CatalogComponent implements OnInit {
     salePrice: 0,
     description: '',
     isActive: true,
-    inventoryStrategy: 'RECIPE_BOM_STRICT',
+    inventoryStrategy: 'DISH_AS_INVENTORY_UNIT',
+    itemType: 'PHYSICAL_PRODUCT',
+    syncToInventory: false,
+    inventoryUnit: 'UNIT',
+    initialStock: 0,
+    minStock: 1,
+    baseUnitCost: 0,
   };
 
   newIngredientForm: CreateIngredientRequest = {
@@ -247,6 +324,61 @@ export class CatalogComponent implements OnInit {
         this.loadInventoryAutoSyncParameter();
       }
     });
+    effect(() => {
+      const tabs = this.visibleTabs();
+      if (tabs.length > 0 && !tabs.some((t) => t.tabKey === this.activeTab())) {
+        this.activeTab.set(tabs[0].tabKey);
+      }
+    });
+  }
+
+  getTabEmoji(tabKey: CatalogTab): string {
+    switch (tabKey) {
+      case 'dishes':
+        return '🍲';
+      case 'menus':
+        return '📋';
+      case 'categories':
+        return '🏷️';
+      case 'combos':
+        return '🍱';
+      case 'modifiers':
+        return '🧂';
+      case 'ingredients':
+        return '📦';
+      case 'rules':
+        return '⚡';
+    }
+  }
+
+  getTabBadgeCount(tabKey: CatalogTab): number | null {
+    switch (tabKey) {
+      case 'dishes':
+        return this.dishes().length;
+      case 'categories':
+        return this.categories().length;
+      case 'combos':
+        return this.combos().length;
+      case 'modifiers':
+        return this.modifierGroups().length;
+      case 'ingredients':
+        return this.ingredients().length;
+      default:
+        return null;
+    }
+  }
+
+  getTabBadgeClass(tabKey: CatalogTab): string {
+    switch (tabKey) {
+      case 'categories':
+        return 'bg-lightgray text-bodytext';
+      case 'modifiers':
+        return 'bg-lightwarning text-warning';
+      case 'ingredients':
+        return 'bg-lightsecondary text-secondary';
+      default:
+        return 'bg-lightprimary text-primary';
+    }
   }
 
   newRecipeIngredientId = '';
@@ -256,7 +388,7 @@ export class CatalogComponent implements OnInit {
 
   readonly courseTypes: { value: CourseType; label: string }[] = [
     { value: 'STARTER', label: 'Entrada / Sopa' },
-    { value: 'MAIN', label: 'Segundo / Plato Fuerte' },
+    { value: 'MAIN', label: 'Principal' },
     { value: 'DESSERT', label: 'Postre' },
     { value: 'BEVERAGE', label: 'Bebida' },
     { value: 'GENERAL', label: 'General' },
@@ -317,10 +449,18 @@ export class CatalogComponent implements OnInit {
     );
   });
 
-  // Platos filtrados computados reactivamente
+  readonly availableRowStrategyOptions = computed(() => {
+    if (this.hasRecipesProgram()) {
+      return this.inventoryStrategyOptions;
+    }
+    return this.inventoryStrategyOptions.filter((opt) => opt.value !== 'RECIPE_BOM_STRICT');
+  });
+
+  // Vendibles filtrados computados reactivamente
   readonly filteredDishes = computed(() => {
     const query = this.searchDishQuery().toLowerCase().trim();
     const catFilter = this.selectedCategoryFilter();
+    const archetypeFilter = this.selectedArchetypeFilter();
 
     return this.dishes().filter((dish) => {
       const matchesQuery =
@@ -328,18 +468,59 @@ export class CatalogComponent implements OnInit {
         dish.name.toLowerCase().includes(query) ||
         dish.code.toLowerCase().includes(query);
       const matchesCategory = !catFilter || dish.categoryId === catFilter;
-      return matchesQuery && matchesCategory;
+      const matchesArchetype =
+        archetypeFilter === 'ALL' || this.resolveDishArchetype(dish) === archetypeFilter;
+      return matchesQuery && matchesCategory && matchesArchetype;
     });
   });
 
-  // Ingredientes filtrados reactivamente
+  resolveDishArchetype(dish: DishPriceDto): 'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' | 'SERVICE' {
+    if (dish.itemType === 'SERVICE') {
+      return 'SERVICE';
+    }
+    if (dish.inventoryStrategy === 'RECIPE_BOM_STRICT') {
+      return 'PHYSICAL_PREPARED';
+    }
+    return 'PHYSICAL_DIRECT';
+  }
+
+  isDishSelected(dishId: string): boolean {
+    return this.selectedDishIds().has(dishId);
+  }
+
+  toggleDishSelection(dishId: string): void {
+    this.selectedDishIds.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(dishId)) {
+        next.delete(dishId);
+      } else {
+        next.add(dishId);
+      }
+      return next;
+    });
+  }
+
+  selectAllVisibleDishes(): void {
+    const next = new Set(this.selectedDishIds());
+    for (const d of this.filteredDishes()) {
+      next.add(d.dishId);
+    }
+    this.selectedDishIds.set(next);
+  }
+
+  clearDishSelection(): void {
+    this.selectedDishIds.set(new Set());
+  }
+
+  // Materias primas filtradas reactivamente
   readonly filteredIngredients = computed(() => {
     const query = this.searchIngredientQuery().toLowerCase().trim();
     return this.ingredients().filter((ing) => {
       return (
         !query ||
         ing.name.toLowerCase().includes(query) ||
-        ing.unitOfMeasure.toLowerCase().includes(query)
+        ing.unitOfMeasure.toLowerCase().includes(query) ||
+        (ing.inventoryCode || '').toLowerCase().includes(query)
       );
     });
   });
@@ -395,6 +576,19 @@ export class CatalogComponent implements OnInit {
     this.refreshCombos();
     this.refreshModifierGroups();
     this.loadInventoryAutoSyncParameter();
+    this.refreshInventoryItemsForSelectors();
+  }
+
+  refreshInventoryItemsForSelectors(): void {
+    if (!this.hasInventoryAccess() || !this.inventoryService || typeof this.inventoryService.loadItems !== 'function') {
+      this.inventoryItems.set([]);
+      return;
+    }
+    const branchId = this.activeBranchId() || undefined;
+    this.inventoryService.loadItems({ branchId, activeOnly: true }).subscribe({
+      next: (items) => this.inventoryItems.set(items || []),
+      error: () => this.inventoryItems.set([]),
+    });
   }
 
   loadInventoryAutoSyncParameter(): void {
@@ -452,7 +646,7 @@ export class CatalogComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        this.showError('Error al consultar el catálogo de platos', err);
+        this.showError('Error al consultar el catálogo', err);
         this.isLoading.set(false);
       },
     });
@@ -476,6 +670,10 @@ export class CatalogComponent implements OnInit {
   // Modal Crear / Editar Plato & Recorte de Imágenes (ADR-0021 / PB-036)
   // ---------------------------------------------------------------------------
   readonly editingDishId = signal<string | null>(null);
+  readonly selectedDishItemType = signal<CatalogItemType>('PHYSICAL_PRODUCT');
+  readonly selectedSellableArchetype = signal<'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' | 'SERVICE'>('PHYSICAL_DIRECT');
+  readonly trackDirectUnitStock = signal<boolean>(true);
+  readonly trackPreparedBom = signal<boolean>(true);
   readonly editingIngredientId = signal<string | null>(null);
   readonly ingredientPendingDelete = signal<IngredientDto | null>(null);
   readonly editingCategoryId = signal<string | null>(null);
@@ -486,6 +684,13 @@ export class CatalogComponent implements OnInit {
     this.removeNewDishImage();
     this.editingDishId.set(null);
     const initialCatId = this.categories()[0]?.id || '';
+    const canRecipes = this.hasRecipesProgram();
+    const defaultArchetype: 'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' = canRecipes ? 'PHYSICAL_PREPARED' : 'PHYSICAL_DIRECT';
+    const defaultStrategy: InventoryStrategy = canRecipes
+      ? 'RECIPE_BOM_STRICT'
+      : this.hasInventoryAccess()
+        ? 'DISH_AS_INVENTORY_UNIT'
+        : 'COMMERCIAL_NO_INVENTORY';
     this.newDishForm = {
       code: '',
       name: '',
@@ -494,9 +699,19 @@ export class CatalogComponent implements OnInit {
       salePrice: 0,
       description: '',
       isActive: true,
-      inventoryStrategy: 'RECIPE_BOM_STRICT',
+      inventoryStrategy: defaultStrategy,
+      itemType: 'PHYSICAL_PRODUCT',
+      syncToInventory: false,
+      inventoryUnit: 'UNIT',
+      initialStock: 0,
+      minStock: 1,
+      baseUnitCost: 0,
     };
-    this.initialDishInventoryStrategy.set('RECIPE_BOM_STRICT');
+    this.selectedDishItemType.set('PHYSICAL_PRODUCT');
+    this.selectedSellableArchetype.set(defaultArchetype);
+    this.trackDirectUnitStock.set(defaultStrategy === 'DISH_AS_INVENTORY_UNIT');
+    this.trackPreparedBom.set(defaultStrategy === 'RECIPE_BOM_STRICT');
+    this.initialDishInventoryStrategy.set(defaultStrategy);
     this.isCodeManuallyEdited.set(false);
     this.selectedDishModifierGroupIds.set([]);
     this.showCreateDishModal.set(true);
@@ -510,8 +725,13 @@ export class CatalogComponent implements OnInit {
     this.removeNewDishImage();
     this.editingDishId.set(dish.dishId);
     const matchedCategory = this.categories().find((c) => c.name === dish.categoryName);
+    const itemType: CatalogItemType = (dish.itemType as CatalogItemType) || 'PHYSICAL_PRODUCT';
     const currentStrategy: InventoryStrategy =
-      (dish.inventoryStrategy as InventoryStrategy) || 'RECIPE_BOM_STRICT';
+      itemType === 'SERVICE'
+        ? 'COMMERCIAL_NO_INVENTORY'
+        : (dish.inventoryStrategy as InventoryStrategy) || 'DISH_AS_INVENTORY_UNIT';
+    const archetype = this.resolveDishArchetype({ ...dish, itemType, inventoryStrategy: currentStrategy });
+
     this.newDishForm = {
       code: dish.code || '',
       name: dish.name || '',
@@ -521,7 +741,17 @@ export class CatalogComponent implements OnInit {
       description: dish.description ?? '',
       isActive: dish.isAvailable ?? true,
       inventoryStrategy: currentStrategy,
+      itemType,
+      syncToInventory: false,
+      inventoryUnit: 'UNIT',
+      initialStock: 0,
+      minStock: 1,
+      baseUnitCost: 0,
     };
+    this.selectedDishItemType.set(itemType);
+    this.selectedSellableArchetype.set(archetype);
+    this.trackDirectUnitStock.set(currentStrategy === 'DISH_AS_INVENTORY_UNIT');
+    this.trackPreparedBom.set(currentStrategy === 'RECIPE_BOM_STRICT');
     this.initialDishInventoryStrategy.set(currentStrategy);
     this.isCodeManuallyEdited.set(true);
     this.selectedDishModifierGroupIds.set((dish.modifierGroups || []).map((g) => g.id));
@@ -537,6 +767,52 @@ export class CatalogComponent implements OnInit {
         // Fallback silencioso con modifierGroups del DTO actual
       },
     });
+  }
+
+  onDishItemTypeChange(itemType: CatalogItemType): void {
+    this.onSellableArchetypeChange(itemType === 'SERVICE' ? 'SERVICE' : 'PHYSICAL_DIRECT');
+  }
+
+  onSellableArchetypeChange(archetype: 'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' | 'SERVICE'): void {
+    this.selectedSellableArchetype.set(archetype);
+    if (archetype === 'SERVICE') {
+      this.selectedDishItemType.set('SERVICE');
+      this.newDishForm.itemType = 'SERVICE';
+      this.newDishForm.inventoryStrategy = 'COMMERCIAL_NO_INVENTORY';
+      this.newDishForm.syncToInventory = false;
+      this.trackDirectUnitStock.set(false);
+      this.trackPreparedBom.set(false);
+      return;
+    }
+
+    this.selectedDishItemType.set('PHYSICAL_PRODUCT');
+    this.newDishForm.itemType = 'PHYSICAL_PRODUCT';
+    if (archetype === 'PHYSICAL_PREPARED') {
+      this.trackPreparedBom.set(true);
+      this.newDishForm.inventoryStrategy = 'RECIPE_BOM_STRICT';
+      this.newDishForm.syncToInventory = false;
+    } else {
+      const canStock = this.hasInventoryAccess();
+      this.trackDirectUnitStock.set(canStock);
+      this.newDishForm.inventoryStrategy = canStock ? 'DISH_AS_INVENTORY_UNIT' : 'COMMERCIAL_NO_INVENTORY';
+    }
+  }
+
+  onToggleDirectUnitStock(enabled: boolean): void {
+    this.trackDirectUnitStock.set(enabled);
+    if (this.selectedSellableArchetype() === 'PHYSICAL_DIRECT') {
+      this.newDishForm.inventoryStrategy = enabled ? 'DISH_AS_INVENTORY_UNIT' : 'COMMERCIAL_NO_INVENTORY';
+      if (!enabled) {
+        this.newDishForm.syncToInventory = false;
+      }
+    }
+  }
+
+  onTogglePreparedBom(enabled: boolean): void {
+    this.trackPreparedBom.set(enabled);
+    if (this.selectedSellableArchetype() === 'PHYSICAL_PREPARED') {
+      this.newDishForm.inventoryStrategy = enabled ? 'RECIPE_BOM_STRICT' : 'COMMERCIAL_NO_INVENTORY';
+    }
   }
 
   getInventoryStrategyMeta(strategy?: InventoryStrategy | string | null) {
@@ -569,7 +845,7 @@ export class CatalogComponent implements OnInit {
         const detail =
           err?.problemDetail?.detail ||
           err?.error?.detail ||
-          'No se pudo actualizar la estrategia de inventario del plato.';
+          'No se pudo actualizar la estrategia de inventario del ítem.';
         this.showError(detail, err);
       },
     });
@@ -655,7 +931,7 @@ export class CatalogComponent implements OnInit {
         },
         error: (err) => {
           this.isActionLoading.set(false);
-          const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al subir la imagen del plato.';
+          const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al subir la imagen del ítem.';
           this.showError(detail, err);
         },
       });
@@ -688,7 +964,7 @@ export class CatalogComponent implements OnInit {
 
   saveDish(): void {
     if (!this.newDishForm.code.trim() || !this.newDishForm.name.trim() || !this.newDishForm.categoryId) {
-      this.showError('Complete el código, nombre y categoría del plato.');
+      this.showError('Complete el código, nombre y categoría del producto o servicio.');
       return;
     }
     if (this.newDishForm.salePrice < 0) {
@@ -709,13 +985,16 @@ export class CatalogComponent implements OnInit {
           this.isActionLoading.set(false);
           this.closeCreateDishModal();
           if (imageError) {
-            this.showSuccess(`Plato "${saved.name}" ${verb}, pero ocurrió un error al subir la foto.`);
+            this.showSuccess(`Ítem "${saved.name}" ${verb}, pero ocurrió un error al subir la foto.`);
           } else if (withImage) {
-            this.showSuccess(`Plato "${saved.name}" ${verb} con fotografía exitosamente.`);
+            this.showSuccess(`Ítem "${saved.name}" ${verb} con fotografía exitosamente.`);
           } else {
-            this.showSuccess(`Plato "${saved.name}" ${verb} exitosamente.`);
+            this.showSuccess(`Ítem "${saved.name}" ${verb} exitosamente.`);
           }
           this.refreshDishes();
+          if (this.newDishForm.syncToInventory) {
+            this.refreshInventoryItemsForSelectors();
+          }
         };
 
         const assignModifiersThenFinish = (withImage: boolean, imageError = false) => {
@@ -767,7 +1046,7 @@ export class CatalogComponent implements OnInit {
         const detail =
           err?.problemDetail?.detail ||
           err?.error?.detail ||
-          (editId ? 'No se pudo actualizar el plato.' : 'No se pudo crear el plato.');
+          (editId ? 'No se pudo actualizar el ítem.' : 'No se pudo crear el ítem.');
         this.showError(detail, err);
       },
     });
@@ -960,7 +1239,7 @@ export class CatalogComponent implements OnInit {
 
     if (!dish) return;
     if (!this.cloneForm.newCode.trim() || !this.cloneForm.newName.trim()) {
-      this.showError('Código y nombre del plato clonado son obligatorios.');
+      this.showError('Código y nombre del ítem clonado son obligatorios.');
       return;
     }
 
@@ -980,12 +1259,12 @@ export class CatalogComponent implements OnInit {
         const suffix = targetBranchName && targetBranchId !== currentBranchId
           ? ` hacia "${targetBranchName}"`
           : '';
-        this.showSuccess(`Plato "${cloned.name}" clonado${suffix} exitosamente.`);
+        this.showSuccess(`Ítem "${cloned.name}" clonado${suffix} exitosamente.`);
         this.refreshDishes();
       },
       error: (err) => {
         this.isActionLoading.set(false);
-        const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al clonar el plato.';
+        const detail = err?.problemDetail?.detail || err?.error?.detail || 'Error al clonar el ítem.';
         this.showError(detail, err);
       },
     });
@@ -1292,7 +1571,7 @@ export class CatalogComponent implements OnInit {
       basePrice: 0,
       items: [
         {
-          name: 'Plato Principal',
+          name: 'Ítem Principal',
           selectionSource: 'FIXED',
           selectionMode: 'FIXED',
           isRequired: true,
@@ -1659,7 +1938,7 @@ export class CatalogComponent implements OnInit {
     if (sourceOrItem === 'SPECIFIC_OPTIONS') {
       return 'Opciones a elegir';
     }
-    return 'Plato fijo';
+    return 'Ítem fijo';
   }
 
   // ---------------------------------------------------------------------------
@@ -1673,7 +1952,7 @@ export class CatalogComponent implements OnInit {
       minSelectable: 0,
       maxSelectable: 3,
       isRequired: false,
-      modifiers: [{ name: '', additionalPrice: 0, ingredientId: null, quantityConsumed: 0, sortOrder: 1 }],
+      modifiers: [{ name: '', additionalPrice: 0, ingredientId: null, inventoryItemId: null, quantityConsumed: 0, sortOrder: 1 }],
     };
     this.showModifierGroupModal.set(true);
   }
@@ -1690,6 +1969,7 @@ export class CatalogComponent implements OnInit {
         name: m.name,
         additionalPrice: m.additionalPrice,
         ingredientId: m.ingredientId ?? null,
+        inventoryItemId: null,
         quantityConsumed: m.quantityConsumed ?? 0,
         sortOrder: m.sortOrder ?? idx + 1,
       })),
@@ -1710,10 +1990,41 @@ export class CatalogComponent implements OnInit {
         name: '',
         additionalPrice: 0,
         ingredientId: null,
+        inventoryItemId: null,
         quantityConsumed: 0,
         sortOrder: this.modifierGroupForm.modifiers.length + 1,
       },
     ];
+  }
+
+  getModifierKardexValue(mod: CreateModifierRequest): string {
+    if (mod.ingredientId) return `ING:${mod.ingredientId}`;
+    if (mod.inventoryItemId) return `INV:${mod.inventoryItemId}`;
+    return '';
+  }
+
+  onModifierKardexChange(mod: CreateModifierRequest, rawValue: string): void {
+    if (!rawValue) {
+      mod.ingredientId = null;
+      mod.inventoryItemId = null;
+      mod.quantityConsumed = 0;
+      return;
+    }
+    if (rawValue.startsWith('INV:')) {
+      mod.ingredientId = null;
+      mod.inventoryItemId = rawValue.slice(4);
+      if (!mod.quantityConsumed || mod.quantityConsumed <= 0) {
+        mod.quantityConsumed = 1;
+      }
+      return;
+    }
+    if (rawValue.startsWith('ING:')) {
+      mod.inventoryItemId = null;
+      mod.ingredientId = rawValue.slice(4);
+      if (!mod.quantityConsumed || mod.quantityConsumed <= 0) {
+        mod.quantityConsumed = 1;
+      }
+    }
   }
 
   removeModifierRow(index: number): void {
@@ -1736,13 +2047,17 @@ export class CatalogComponent implements OnInit {
       minSelectable: Math.max(0, Number(this.modifierGroupForm.minSelectable) || 0),
       maxSelectable: Math.max(1, Number(this.modifierGroupForm.maxSelectable) || 1),
       isRequired: Boolean(this.modifierGroupForm.isRequired),
-      modifiers: validMods.map((m, idx) => ({
-        name: m.name.trim(),
-        additionalPrice: Math.max(0, Number(m.additionalPrice) || 0),
-        ingredientId: m.ingredientId || null,
-        quantityConsumed: m.ingredientId ? Math.max(0, Number(m.quantityConsumed) || 0) : 0,
-        sortOrder: idx + 1,
-      })),
+      modifiers: validMods.map((m, idx) => {
+        const hasKardexLink = Boolean(m.ingredientId || m.inventoryItemId);
+        return {
+          name: m.name.trim(),
+          additionalPrice: Math.max(0, Number(m.additionalPrice) || 0),
+          ingredientId: m.ingredientId || null,
+          inventoryItemId: m.ingredientId ? null : (m.inventoryItemId || null),
+          quantityConsumed: hasKardexLink ? Math.max(0, Number(m.quantityConsumed) || 0) : 0,
+          sortOrder: idx + 1,
+        };
+      }),
     };
 
     this.isActionLoading.set(true);

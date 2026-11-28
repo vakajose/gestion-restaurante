@@ -6,6 +6,7 @@ import { ConfigurationService } from './configuration.service';
 
 export const DEFAULT_IDLE_TIMEOUT_MINUTES = 30;
 export const WARNING_COUNTDOWN_SECONDS = 120;
+export const KIOSK_EXEMPT_PERMISSION = 'access:checkin_kiosk';
 
 @Injectable({
   providedIn: 'root',
@@ -20,6 +21,8 @@ export class IdleTimerService implements OnDestroy {
   readonly remainingSeconds = signal<number>(WARNING_COUNTDOWN_SECONDS);
   readonly timeoutMinutes = signal<number>(DEFAULT_IDLE_TIMEOUT_MINUTES);
   readonly isWatching = signal<boolean>(false);
+  readonly isKioskExempt = signal<boolean>(false);
+  readonly kioskExemptionReason = signal<string | null>(null);
 
   private warningTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private countdownIntervalId: ReturnType<typeof setInterval> | null = null;
@@ -44,6 +47,52 @@ export class IdleTimerService implements OnDestroy {
   }
 
   /**
+   * Activa o desactiva la exención de bloqueo por inactividad para terminales permanentes (Kiosko GYM).
+   * Cuando está activa, suprime el modal de cierre por inactividad y mantiene viva la sesión mediante silent refresh.
+   */
+  setKioskExemption(exempt: boolean, reason = 'GYM_KIOSK'): void {
+    this.isKioskExempt.set(exempt);
+    this.kioskExemptionReason.set(exempt ? reason : null);
+
+    if (exempt) {
+      this.isWarningModalOpen.set(false);
+      this.clearTimers();
+      this.authService.enableKioskKeepAlive?.();
+      return;
+    }
+
+    this.authService.disableKioskKeepAlive?.();
+    if (this.isWatching()) {
+      this.scheduleIdleWarning();
+    }
+  }
+
+  /**
+   * Evalúa si la sesión actual debe quedar exenta del temporizador de inactividad
+   * (por bandera explícita o por perfil dedicado únicamente a Kiosko con permiso {@code access:checkin_kiosk}).
+   */
+  evaluateKioskExemption(): boolean {
+    if (this.isKioskExempt()) {
+      return true;
+    }
+    const user = this.authService.currentUser?.();
+    if (!user?.permissions || user.permissions.includes('*')) {
+      return false;
+    }
+    const isDedicatedKiosk =
+      user.permissions.includes(KIOSK_EXEMPT_PERMISSION) &&
+      !user.permissions.includes('pos:access') &&
+      !user.permissions.includes('company:write');
+
+    if (isDedicatedKiosk) {
+      this.isKioskExempt.set(true);
+      this.kioskExemptionReason.set('KIOSK_ROLE_PROFILE');
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Configura el tiempo máximo de inactividad en minutos (mínimo 3 minutos).
    */
   setTimeoutMinutes(minutes: number): void {
@@ -64,6 +113,11 @@ export class IdleTimerService implements OnDestroy {
     this.stopWatching();
     this.isWatching.set(true);
     this.lastActivityTimestamp = Date.now();
+
+    if (this.evaluateKioskExemption()) {
+      this.authService.enableKioskKeepAlive?.();
+      return;
+    }
 
     for (const evt of this.activityEvents) {
       window.addEventListener(evt, this.boundActivityHandler, { passive: true });
@@ -148,6 +202,9 @@ export class IdleTimerService implements OnDestroy {
    * Abre inmediatamente el modal de advertencia e inicia la cuenta regresiva de 120 segundos.
    */
   triggerWarning(): void {
+    if (this.evaluateKioskExemption()) {
+      return;
+    }
     this.clearTimers();
     this.remainingSeconds.set(WARNING_COUNTDOWN_SECONDS);
     this.isWarningModalOpen.set(true);
@@ -186,11 +243,14 @@ export class IdleTimerService implements OnDestroy {
 
   private scheduleIdleWarning(): void {
     this.clearTimers();
+    if (this.evaluateKioskExemption()) {
+      return;
+    }
     const totalSeconds = this.timeoutMinutes() * 60;
     const warningDelaySeconds = Math.max(5, totalSeconds - WARNING_COUNTDOWN_SECONDS);
 
     this.warningTimeoutId = setTimeout(() => {
-      if (this.authService.isAuthenticated()) {
+      if (this.authService.isAuthenticated() && !this.evaluateKioskExemption()) {
         this.triggerWarning();
       }
     }, warningDelaySeconds * 1000);

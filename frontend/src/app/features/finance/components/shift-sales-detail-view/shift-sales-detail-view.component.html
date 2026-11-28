@@ -48,13 +48,13 @@
         <select
           [(ngModel)]="selectedPrintTemplateId"
           data-testid="select-print-format"
-          class="bg-transparent font-medium text-xs focus:outline-none text-gray-800 dark:text-gray-200 cursor-pointer"
-          title="Seleccione el formato o preset para la reimpresión de comandas"
+          class="bg-transparent font-medium text-xs max-w-[160px] focus:outline-none text-gray-800 dark:text-gray-200 cursor-pointer"
+          title="Seleccione el formato o preset para la reimpresión de tickets"
         >
           <option value="DEFAULT">★ Predeterminado Empresa</option>
           @for (tpl of availableTemplates(); track tpl.id) {
-            <option [value]="tpl.id">
-              {{ tpl.name }} ({{ tpl.paperFormat === 'ROLL_58MM' ? '58mm' : tpl.paperFormat === 'ROLL_80MM' ? '80mm' : 'Carta' }})
+            <option [value]="tpl.id" [title]="tpl.name">
+              {{ getCompactReceiptTemplateLabel(tpl) }}
             </option>
           }
         </select>
@@ -177,7 +177,7 @@
         class="pb-2.5 border-b-2 transition-colors cursor-pointer flex items-center gap-1.5"
       >
         <span>🧾</span>
-        <span>Comandas y Ventas ({{ d.orders.length }})</span>
+        <span>Ventas y Pedidos ({{ d.orders.length }})</span>
       </button>
 
       <button
@@ -205,10 +205,10 @@
       </button>
     </div>
 
-    <!-- CONTENIDO TAB 1: COMANDAS CON REIMPRESIÓN (TASK-716) -->
+    <!-- CONTENIDO TAB 1: VENTAS CON REIMPRESIÓN (TASK-716) -->
     @if (activeTab() === 'orders') {
       <div class="space-y-4">
-        <!-- Filtros rápidos dentro de la tabla de comandas -->
+        <!-- Filtros rápidos dentro de la tabla de ventas -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface p-3 rounded-xl border border-border">
           <div class="w-full sm:w-72">
             <input
@@ -243,7 +243,7 @@
           </div>
         </div>
 
-        <!-- Tabla de Comandas -->
+        <!-- Tabla de Ventas -->
         <div class="overflow-x-auto rounded-xl border border-border bg-surface">
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase">
@@ -299,7 +299,7 @@
                       [attr.data-testid]="'btn-reprint-' + (order.ticketNumber || order.id)"
                       (click)="reprintOrder(order)"
                       class="px-2.5 py-1 rounded bg-primary/10 text-primary hover:bg-primary hover:text-white border border-primary/20 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
-                      title="Reimprimir comanda con la plantilla seleccionada"
+                      title="Reimprimir ticket con la plantilla seleccionada"
                     >
                       <span>🖨️</span>
                       <span>Reimprimir</span>
@@ -309,7 +309,7 @@
               } @empty {
                 <tr>
                   <td colspan="8" class="py-12 text-center text-gray-400">
-                    No se encontraron comandas con los criterios de búsqueda.
+                    No se encontraron ventas con los criterios de búsqueda.
                   </td>
                 </tr>
               }
@@ -373,7 +373,7 @@
               <tr class="hover:bg-canvas/50 transition-colors">
                 <td class="py-2.5 px-3 font-mono font-bold text-rose-600">#{{ ref.ticketNumber || ref.id.substring(0, 8) }}</td>
                 <td class="py-2.5 px-3 text-gray-500">{{ ref.createdAt | date:'HH:mm:ss' }}</td>
-                <td class="py-2.5 px-3">{{ ref.cancellationReason || 'Cancelación de Comanda' }}</td>
+                <td class="py-2.5 px-3">{{ ref.cancellationReason || 'Cancelación de Venta' }}</td>
                 <td class="py-2.5 px-3">{{ ref.paymentMethod }}</td>
                 <td class="py-2.5 px-3 text-right font-mono font-bold text-rose-600">Bs. {{ ref.totalAmount | number:'1.2-2' }}</td>
               </tr>

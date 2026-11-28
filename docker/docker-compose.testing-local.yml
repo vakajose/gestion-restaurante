@@ -57,6 +57,7 @@ services:
       CORS_ALLOWED_ORIGINS: http://app.localhost,http://admin.localhost,http://localhost
     volumes:
       - ../uploads/dishes:/app/uploads/dishes
+      - ../uploads/customers:/app/uploads/customers
       - testing_logs:/app/logs
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"UP\"'"]
@@ -74,7 +75,7 @@ services:
       dockerfile: Dockerfile
     container_name: restaurant-testing-erp
     environment:
-      API_BASE_URL: http://api.localhost
+      API_BASE_URL: ""
     logging: *default-logging
     networks:
       - restaurant_internal
@@ -85,7 +86,7 @@ services:
       dockerfile: Dockerfile
     container_name: restaurant-testing-backoffice
     environment:
-      API_BASE_URL: http://api.localhost
+      API_BASE_URL: ""
     logging: *default-logging
     networks:
       - restaurant_internal

@@ -262,6 +262,7 @@ export class PosService {
           categoryName: d.categoryName,
           modifierGroups: d.modifierGroups,
           imageUrl: d.imageUrl,
+          itemType: d.itemType ?? 'PHYSICAL_PRODUCT',
         }));
 
         try {
@@ -472,6 +473,7 @@ export class PosService {
         subtotal: Number((quantity * unitPrice).toFixed(2)),
         notes: normalizedNotes,
         selectedModifiers: cleanModifiers,
+        itemType: dish.itemType ?? 'PHYSICAL_PRODUCT',
       };
       return [...items, newItem];
     });
@@ -635,7 +637,8 @@ export class PosService {
     customerPhone?: string,
     deliveryAddress?: string,
     deliveryFee?: number,
-    deliveryNotes?: string
+    deliveryNotes?: string,
+    customerId?: string | null
   ): Promise<OrderDto> {
     const currentCart = this.cartItems();
     if (currentCart.length === 0) {
@@ -724,6 +727,7 @@ export class PosService {
       orderDiscountAmount: this.orderDiscountAmount(),
       appliedRuleIds: this.autoAppliedRules().map((r) => r.ruleId).join(',') || undefined,
       priceOverridden: this.hasAnyPriceOverridden(),
+      customerId: customerId ?? null,
     };
 
     let localId: number | undefined;
@@ -815,6 +819,7 @@ export class PosService {
       orderDiscountAmount: this.orderDiscountAmount(),
       appliedRuleIds: this.autoAppliedRules().map((r) => r.ruleId).join(',') || undefined,
       priceOverridden: this.hasAnyPriceOverridden(),
+      customerId: customerId ?? null,
       createdAt: nowIso,
       items: currentCart.map((i, idx) => ({
         id: `local-item-${idx + 1}`,

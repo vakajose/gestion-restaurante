@@ -10,6 +10,7 @@ import {
 } from '../models/configuration.model';
 
 export const SESSION_INACTIVITY_TIMEOUT_PARAM_KEY = 'security.session_inactivity_timeout_minutes';
+export const COMPANY_DEFAULT_THEME_PARAM_KEY = 'company.default_theme';
 export const DEFAULT_SESSION_INACTIVITY_TIMEOUT_MINUTES = 15;
 export const SESSION_TIMEOUT_CACHE_PREFIX = 'session_inactivity_timeout_';
 
@@ -225,6 +226,29 @@ export class ConfigurationService {
           }
           return of(null);
         })
+      );
+  }
+
+  /**
+   * Consulta silenciosamente el parámetro company.default_theme a nivel TENANT
+   * para aplicar el tema corporativo por defecto cuando el usuario aún no personalizó su preferencia.
+   */
+  loadTenantDefaultTheme(): Observable<string | null> {
+    if (!this.http) {
+      return of(null);
+    }
+    const params = new HttpParams().set('scope', 'TENANT').set('category', 'GENERAL');
+    const headers = new HttpHeaders().set('X-Skip-Error-Toast', 'true');
+
+    return this.http
+      .get<SystemParameterDto[]>('/api/v1/parameters', { params, headers })
+      .pipe(
+        map((list) => {
+          const param = (list || []).find((p) => p.key === COMPANY_DEFAULT_THEME_PARAM_KEY);
+          const val = (param?.effectiveValue || param?.defaultValue || '').trim();
+          return val.length > 0 ? val : null;
+        }),
+        catchError(() => of(null))
       );
   }
 

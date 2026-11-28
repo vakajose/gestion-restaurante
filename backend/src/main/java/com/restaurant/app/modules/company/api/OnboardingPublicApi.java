@@ -46,8 +46,20 @@ public interface OnboardingPublicApi {
         String businessVertical,
         String businessTemplate, // FAST_FOOD, TRADITIONAL, CAFE, BAR, EMPTY
         Boolean includeDemoCatalog,
-        OnboardingAdminDto adminUser
+        OnboardingAdminDto adminUser,
+        String defaultTheme
     ) {
+        public OnboardingRequest(
+            OnboardingCompanyDto company,
+            OnboardingBranchDto branch,
+            String businessVertical,
+            String businessTemplate,
+            Boolean includeDemoCatalog,
+            OnboardingAdminDto adminUser
+        ) {
+            this(company, branch, businessVertical, businessTemplate, includeDemoCatalog, adminUser, null);
+        }
+
         public OnboardingRequest(
             OnboardingCompanyDto company,
             OnboardingBranchDto branch,
@@ -55,7 +67,7 @@ public interface OnboardingPublicApi {
             Boolean includeDemoCatalog,
             OnboardingAdminDto adminUser
         ) {
-            this(company, branch, "RESTAURANT", businessTemplate, includeDemoCatalog, adminUser);
+            this(company, branch, "RESTAURANT", businessTemplate, includeDemoCatalog, adminUser, null);
         }
 
         public OnboardingRequest(
@@ -65,7 +77,7 @@ public interface OnboardingPublicApi {
             boolean includeDemoCatalog,
             OnboardingAdminDto adminUser
         ) {
-            this(company, branch, "RESTAURANT", businessTemplate, Boolean.valueOf(includeDemoCatalog), adminUser);
+            this(company, branch, "RESTAURANT", businessTemplate, Boolean.valueOf(includeDemoCatalog), adminUser, null);
         }
 
         public boolean shouldIncludeDemoCatalog() {

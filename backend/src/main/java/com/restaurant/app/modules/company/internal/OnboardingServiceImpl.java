@@ -16,11 +16,14 @@ import com.restaurant.app.core.security.api.UserSummaryDto;
 import com.restaurant.app.modules.company.api.BusinessVertical;
 import com.restaurant.app.modules.company.api.OnboardingPublicApi;
 import com.restaurant.app.modules.company.api.TenantOnboardedEvent;
+import com.restaurant.app.modules.company.api.VerticalProfileDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.ParameterScope;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +49,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
     private final ConfigurationPublicApi configurationPublicApi;
     private final ApplicationEventPublisher eventPublisher;
     private final JwtService jwtService;
+    private final VerticalProfileCatalog verticalProfileCatalog;
 
     OnboardingServiceImpl(
         TenantRepository tenantRepository,
@@ -56,6 +60,51 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         ApplicationEventPublisher eventPublisher,
         JwtService jwtService
     ) {
+        this(
+            tenantRepository,
+            branchRepository,
+            userPublicApi,
+            sessionPublicApi,
+            configurationPublicApi,
+            eventPublisher,
+            jwtService,
+            new VerticalProfileCatalog()
+        );
+    }
+
+    @Autowired
+    OnboardingServiceImpl(
+        TenantRepository tenantRepository,
+        BranchRepository branchRepository,
+        UserPublicApi userPublicApi,
+        SessionPublicApi sessionPublicApi,
+        ConfigurationPublicApi configurationPublicApi,
+        ApplicationEventPublisher eventPublisher,
+        JwtService jwtService,
+        ObjectProvider<VerticalProfileCatalog> verticalProfileCatalogProvider
+    ) {
+        this(
+            tenantRepository,
+            branchRepository,
+            userPublicApi,
+            sessionPublicApi,
+            configurationPublicApi,
+            eventPublisher,
+            jwtService,
+            verticalProfileCatalogProvider.getIfAvailable(VerticalProfileCatalog::new)
+        );
+    }
+
+    private OnboardingServiceImpl(
+        TenantRepository tenantRepository,
+        BranchRepository branchRepository,
+        UserPublicApi userPublicApi,
+        SessionPublicApi sessionPublicApi,
+        ConfigurationPublicApi configurationPublicApi,
+        ApplicationEventPublisher eventPublisher,
+        JwtService jwtService,
+        VerticalProfileCatalog verticalProfileCatalog
+    ) {
         this.tenantRepository = tenantRepository;
         this.branchRepository = branchRepository;
         this.userPublicApi = userPublicApi;
@@ -63,6 +112,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         this.configurationPublicApi = configurationPublicApi;
         this.eventPublisher = eventPublisher;
         this.jwtService = jwtService;
+        this.verticalProfileCatalog = verticalProfileCatalog;
     }
 
     @Override
@@ -126,8 +176,9 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         }
 
         BusinessVertical vertical = BusinessVertical.fromCode(request.businessVertical());
-        if (!vertical.isEnabled()) {
-            throw new ValidationException("El rubro '" + vertical.getDisplayName() + "' estará disponible próximamente.");
+        VerticalProfileDto verticalProfile = verticalProfileCatalog.resolve(vertical.name());
+        if (!verticalProfile.enabled()) {
+            throw new ValidationException("El rubro '" + verticalProfile.displayName() + "' estará disponible próximamente.");
         }
 
         String logoUrl = (request.company().logoUrl() != null && !request.company().logoUrl().isBlank())
@@ -165,8 +216,8 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         }
         branch = branchRepository.save(branch);
 
-        // 3. Semillar roles base del sistema para el nuevo Tenant
-        userPublicApi.seedDefaultRolesForTenant(tenant.getId());
+        // 3. Semillar roles base del sistema según el rubro del nuevo Tenant
+        userPublicApi.seedDefaultRolesForTenant(tenant.getId(), vertical.name());
 
         // 4. Crear el usuario Administrador Propietario con hash Argon2id
         UserSummaryDto adminUser = userPublicApi.createUser(
@@ -193,7 +244,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             ? request.businessTemplate().trim().toUpperCase()
             : "EMPTY";
 
-        applyOperationalPresets(tenant.getId(), adminUser.id(), template, currency, timezone);
+        applyOperationalPresets(tenant.getId(), adminUser.id(), vertical, template, currency, timezone, request.defaultTheme());
 
         // 6. Semillar Catálogo Demo si fue solicitado y no es plantilla vacía (siempre garantiza categoría General)
         String effectiveCatalogTemplate = (request.shouldIncludeDemoCatalog() && !"EMPTY".equals(template))
@@ -255,12 +306,25 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         );
     }
 
+    private static final Set<String> SUPPORTED_THEMES = Set.of(
+        "tecton-light",
+        "tecton-dark",
+        "forest-light",
+        "forest-dark",
+        "ocean-light",
+        "ocean-dark",
+        "wine-light",
+        "wine-dark"
+    );
+
     private void applyOperationalPresets(
         UUID tenantId,
         UUID adminUserId,
+        BusinessVertical vertical,
         String template,
         String currency,
-        String timezone
+        String timezone,
+        String requestedDefaultTheme
     ) {
         configurationPublicApi.setOverride(
             SystemParameter.COMPANY_CURRENCY,
@@ -281,7 +345,72 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             ONBOARDING_AUDIT_REASON
         );
 
+        String normalizedTheme = requestedDefaultTheme != null
+            ? requestedDefaultTheme.trim().toLowerCase(java.util.Locale.ROOT)
+            : "";
+        if (SUPPORTED_THEMES.contains(normalizedTheme)) {
+            configurationPublicApi.setOverride(
+                SystemParameter.COMPANY_DEFAULT_THEME,
+                ParameterScope.TENANT,
+                tenantId,
+                null,
+                normalizedTheme,
+                adminUserId,
+                ONBOARDING_AUDIT_REASON
+            );
+        }
+
+        if (vertical == BusinessVertical.GYM) {
+            configurationPublicApi.setOverride(
+                SystemParameter.POS_ORDER_MODE_VISIBILITY,
+                ParameterScope.TENANT,
+                tenantId,
+                null,
+                "HIDDEN",
+                adminUserId,
+                ONBOARDING_AUDIT_REASON
+            );
+            configurationPublicApi.setOverride(
+                SystemParameter.POS_DEFAULT_ORDER_MODE,
+                ParameterScope.TENANT,
+                tenantId,
+                null,
+                "TAKEOUT",
+                adminUserId,
+                ONBOARDING_AUDIT_REASON
+            );
+        }
+
         switch (template) {
+            case "GYM_STANDARD" -> {
+                configurationPublicApi.setOverride(
+                    SystemParameter.INVENTORY_DEDUCTION_MODE,
+                    ParameterScope.TENANT,
+                    tenantId,
+                    null,
+                    "AUTOMATIC_PERMISSIVE",
+                    adminUserId,
+                    ONBOARDING_AUDIT_REASON
+                );
+                configurationPublicApi.setOverride(
+                    SystemParameter.POS_DISPLAY_DISH_IMAGES,
+                    ParameterScope.TENANT,
+                    tenantId,
+                    null,
+                    "true",
+                    adminUserId,
+                    ONBOARDING_AUDIT_REASON
+                );
+                configurationPublicApi.setOverride(
+                    SystemParameter.SECURITY_SESSION_INACTIVITY_TIMEOUT_MINUTES,
+                    ParameterScope.TENANT,
+                    tenantId,
+                    null,
+                    "120",
+                    adminUserId,
+                    ONBOARDING_AUDIT_REASON
+                );
+            }
             case "FAST_FOOD" -> {
                 configurationPublicApi.setOverride(
                     SystemParameter.INVENTORY_DEDUCTION_MODE,

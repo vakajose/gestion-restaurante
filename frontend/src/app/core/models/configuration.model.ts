@@ -1,6 +1,6 @@
 export type ParameterScope = 'GLOBAL' | 'TENANT' | 'BRANCH';
 
-export type ParameterCategory = 'POS' | 'INVENTORY' | 'FINANCE' | 'SECURITY' | 'GENERAL';
+export type ParameterCategory = 'POS' | 'INVENTORY' | 'FINANCE' | 'SECURITY' | 'GYM' | 'GENERAL';
 
 export type ParameterType = 'STRING' | 'BOOLEAN' | 'INTEGER' | 'DOUBLE' | 'ENUM' | 'JSON';
 

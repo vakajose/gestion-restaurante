@@ -110,7 +110,7 @@ export function TenantOverviewTab({
               </dd>
             </div>
             <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-xs text-slate-500">Platos Activos / Totales</dt>
+              <dt className="text-xs text-slate-500">Productos / Servicios Activos / Totales</dt>
               <dd className="mt-1 text-lg font-bold text-slate-800">
                 {u.activeDishes} / {u.totalDishes}
               </dd>
@@ -171,7 +171,7 @@ export function TenantOverviewTab({
             </div>
             <div>
               <label htmlFor="q-dishes" className="label-text">
-                Platos
+                Productos / Servicios
               </label>
               <input
                 id="q-dishes"

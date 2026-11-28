@@ -33,12 +33,18 @@ import type {
   SubscriptionStatus,
   SuspendTenantRequest,
   SuspensionMode,
+  SystemProgramDto,
   TenantChargesSummaryDto,
   TenantEntitlementView,
+  TenantProgramsAndMenuDto,
   TenantTelemetryReportDto,
   TenantUserDto,
   UpdatePlanRequest,
   UpdateQuotasRequest,
+  UpdateTenantMenuRequest,
+  UpdateTenantProgramsRequest,
+  UpdateVerticalProfileRequest,
+  VerticalProfileDto,
 } from '../types/api';
 
 export const brandingApi = {
@@ -58,10 +64,10 @@ export const authApi = {
     });
   },
 
-  logout(refreshToken: string | null): Promise<{ message: string }> {
+  logout(): Promise<{ message: string }> {
     return apiRequest<{ message: string }>('/api/v1/backoffice/auth/logout', {
       method: 'POST',
-      body: refreshToken ? { refreshToken } : {},
+      body: {},
       skipRefreshRetry: true,
     });
   },
@@ -142,6 +148,44 @@ export const tenantsApi = {
       {
         method: 'PATCH',
         body: { isActive },
+      },
+    );
+  },
+
+  getProgramsAndMenu(tenantId: string): Promise<TenantProgramsAndMenuDto> {
+    return apiRequest<TenantProgramsAndMenuDto>(
+      `/api/v1/backoffice/tenants/${tenantId}/programs-and-menu`,
+    );
+  },
+
+  updatePrograms(
+    tenantId: string,
+    payload: UpdateTenantProgramsRequest,
+  ): Promise<TenantProgramsAndMenuDto> {
+    return apiRequest<TenantProgramsAndMenuDto>(
+      `/api/v1/backoffice/tenants/${tenantId}/programs`,
+      {
+        method: 'PUT',
+        body: payload,
+      },
+    );
+  },
+
+  updateMenu(tenantId: string, payload: UpdateTenantMenuRequest): Promise<TenantProgramsAndMenuDto> {
+    return apiRequest<TenantProgramsAndMenuDto>(
+      `/api/v1/backoffice/tenants/${tenantId}/menu`,
+      {
+        method: 'PUT',
+        body: payload,
+      },
+    );
+  },
+
+  resetMenu(tenantId: string): Promise<TenantProgramsAndMenuDto> {
+    return apiRequest<TenantProgramsAndMenuDto>(
+      `/api/v1/backoffice/tenants/${tenantId}/menu`,
+      {
+        method: 'DELETE',
       },
     );
   },
@@ -329,6 +373,46 @@ export const operationsApi = {
         page: query.page ?? 0,
         size: query.size ?? 25,
       },
+    });
+  },
+};
+
+export const programsApi = {
+  listAll(): Promise<SystemProgramDto[]> {
+    return apiRequest<SystemProgramDto[]>('/api/v1/backoffice/programs');
+  },
+};
+
+export const verticalsApi = {
+  listAll(): Promise<VerticalProfileDto[]> {
+    return apiRequest<VerticalProfileDto[]>('/api/v1/backoffice/verticals');
+  },
+
+  getOne(code: string): Promise<VerticalProfileDto> {
+    return apiRequest<VerticalProfileDto>(`/api/v1/backoffice/verticals/${encodeURIComponent(code)}`);
+  },
+
+  update(code: string, payload: UpdateVerticalProfileRequest): Promise<VerticalProfileDto> {
+    return apiRequest<VerticalProfileDto>(`/api/v1/backoffice/verticals/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      body: payload,
+    });
+  },
+
+  getPrograms(code: string): Promise<string[]> {
+    return apiRequest<string[]>(`/api/v1/backoffice/verticals/${encodeURIComponent(code)}/programs`);
+  },
+
+  updatePrograms(code: string, programCodes: string[]): Promise<string[]> {
+    return apiRequest<string[]>(`/api/v1/backoffice/verticals/${encodeURIComponent(code)}/programs`, {
+      method: 'PUT',
+      body: { programCodes },
+    });
+  },
+
+  resetMenu(code: string): Promise<VerticalProfileDto> {
+    return apiRequest<VerticalProfileDto>(`/api/v1/backoffice/verticals/${encodeURIComponent(code)}/menu/reset`, {
+      method: 'POST',
     });
   },
 };

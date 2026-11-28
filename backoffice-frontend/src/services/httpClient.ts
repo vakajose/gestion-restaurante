@@ -73,19 +73,16 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
 async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
-  const refreshToken = tokenStorage.getRefreshToken();
-  if (!refreshToken) {
-    tokenStorage.clear();
-    unauthorizedHandler?.();
-    return null;
-  }
-
   refreshPromise = (async () => {
     try {
       const response = await fetch(buildUrl('/api/v1/backoffice/auth/refresh'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({}),
       });
 
       if (!response.ok) {
@@ -95,7 +92,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       }
 
       const data = (await response.json()) as PlatformAuthResponse;
-      tokenStorage.saveSession(data.accessToken, data.refreshToken, data.admin);
+      tokenStorage.saveSession(data.accessToken, null, data.admin, data.expiresInSeconds);
       return data.accessToken;
     } catch {
       tokenStorage.clear();
@@ -109,21 +106,35 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   return refreshPromise;
 }
 
+export async function refreshSessionToken(): Promise<string | null> {
+  return refreshAccessTokenSingleFlight();
+}
+
+export async function tryBootstrapSession(): Promise<boolean> {
+  const token = await refreshAccessTokenSingleFlight();
+  return token !== null;
+}
+
 function buildFetchInit(
   rest: Omit<RequestInit, 'body'>,
   extraHeaders: HeadersInit | undefined,
   body: unknown,
   token: string | null,
+  includeCsrfHeader: boolean,
 ): RequestInit {
   const headers = new Headers(extraHeaders);
   if (body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
+  }
+  if (includeCsrfHeader && !headers.has('X-Requested-With')) {
+    headers.set('X-Requested-With', 'XMLHttpRequest');
   }
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
   return {
     ...rest,
+    credentials: 'include',
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   };
@@ -133,13 +144,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const { body, query, skipAuth, skipRefreshRetry, headers: extraHeaders, ...rest } = options;
 
   const url = buildUrl(path, query);
+  const isAuthEndpoint = path.startsWith('/api/v1/backoffice/auth/');
   const initialToken = !skipAuth ? tokenStorage.getAccessToken() : null;
-  let response = await fetch(url, buildFetchInit(rest, extraHeaders, body, initialToken));
+  let response = await fetch(url, buildFetchInit(rest, extraHeaders, body, initialToken, isAuthEndpoint));
 
   if (response.status === 401 && !skipAuth && !skipRefreshRetry) {
     const newToken = await refreshAccessTokenSingleFlight();
     if (newToken) {
-      response = await fetch(url, buildFetchInit(rest, extraHeaders, body, newToken));
+      response = await fetch(url, buildFetchInit(rest, extraHeaders, body, newToken, isAuthEndpoint));
     }
   }
 

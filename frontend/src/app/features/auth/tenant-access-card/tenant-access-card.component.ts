@@ -86,7 +86,7 @@ import { buildQrSvgString, generateQrCode } from '../qr-code.util';
           <div>
             <p class="font-bold text-link dark:text-white">Escanea desde el celular o tablet</p>
             <p class="text-bodytext dark:text-darklink mt-0.5">
-              Cualquier cajero o mesero que escanee este QR vinculará su dispositivo automáticamente a <strong>{{ commercialName() }}</strong>.
+              Cualquier cajero u operador que escanee este QR vinculará su dispositivo automáticamente a <strong>{{ commercialName() }}</strong>.
             </p>
           </div>
 
