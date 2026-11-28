@@ -244,7 +244,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             ? request.businessTemplate().trim().toUpperCase()
             : "EMPTY";
 
-        applyOperationalPresets(tenant.getId(), adminUser.id(), vertical, template, currency, timezone);
+        applyOperationalPresets(tenant.getId(), adminUser.id(), vertical, template, currency, timezone, request.defaultTheme());
 
         // 6. Semillar Catálogo Demo si fue solicitado y no es plantilla vacía (siempre garantiza categoría General)
         String effectiveCatalogTemplate = (request.shouldIncludeDemoCatalog() && !"EMPTY".equals(template))
@@ -306,13 +306,25 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         );
     }
 
+    private static final Set<String> SUPPORTED_THEMES = Set.of(
+        "tecton-light",
+        "tecton-dark",
+        "forest-light",
+        "forest-dark",
+        "ocean-light",
+        "ocean-dark",
+        "wine-light",
+        "wine-dark"
+    );
+
     private void applyOperationalPresets(
         UUID tenantId,
         UUID adminUserId,
         BusinessVertical vertical,
         String template,
         String currency,
-        String timezone
+        String timezone,
+        String requestedDefaultTheme
     ) {
         configurationPublicApi.setOverride(
             SystemParameter.COMPANY_CURRENCY,
@@ -332,6 +344,21 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             adminUserId,
             ONBOARDING_AUDIT_REASON
         );
+
+        String normalizedTheme = requestedDefaultTheme != null
+            ? requestedDefaultTheme.trim().toLowerCase(java.util.Locale.ROOT)
+            : "";
+        if (SUPPORTED_THEMES.contains(normalizedTheme)) {
+            configurationPublicApi.setOverride(
+                SystemParameter.COMPANY_DEFAULT_THEME,
+                ParameterScope.TENANT,
+                tenantId,
+                null,
+                normalizedTheme,
+                adminUserId,
+                ONBOARDING_AUDIT_REASON
+            );
+        }
 
         if (vertical == BusinessVertical.GYM) {
             configurationPublicApi.setOverride(

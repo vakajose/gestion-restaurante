@@ -9,7 +9,7 @@ import { OnboardingService } from '../../core/services/onboarding.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { OnboardingTourService } from '../../core/services/onboarding-tour.service';
-import { ThemeService } from '../../core/services/theme.service';
+import { ThemeFamily, ThemeService } from '../../core/services/theme.service';
 import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import {
   BusinessTemplate,
@@ -165,7 +165,54 @@ export class OnboardingComponent implements OnInit {
   readonly shellSteps: AuthShellStepItem[] = [
     { number: 1, title: 'Tu Cuenta', subtitle: 'Empresa y acceso' },
     { number: 2, title: 'Tu Rubro', subtitle: 'Tipo de negocio' },
-    { number: 3, title: 'Plantilla', subtitle: 'Estructura inicial' },
+    { number: 3, title: 'Plantilla', subtitle: 'Estructura y tema' },
+  ];
+
+  readonly paletteOptions: readonly {
+    family: ThemeFamily;
+    label: string;
+    canvas: string;
+    surface: string;
+    border: string;
+    primary: string;
+    accent: string;
+  }[] = [
+    {
+      family: 'tecton',
+      label: 'Tecton',
+      canvas: '#EEF2F7',
+      surface: '#FFFFFF',
+      border: '#D5DEE9',
+      primary: '#5D87FF',
+      accent: '#EA580C',
+    },
+    {
+      family: 'forest',
+      label: 'Forest',
+      canvas: '#F4EAD5',
+      surface: '#FCF8EE',
+      border: '#D9CBAE',
+      primary: '#1E3B2F',
+      accent: '#B9382C',
+    },
+    {
+      family: 'ocean',
+      label: 'Océano',
+      canvas: '#EDF4F7',
+      surface: '#FFFFFF',
+      border: '#CBDCE4',
+      primary: '#0E7490',
+      accent: '#EA580C',
+    },
+    {
+      family: 'wine',
+      label: 'Burdeos',
+      canvas: '#F6F0F2',
+      surface: '#FFFFFF',
+      border: '#E0CFD4',
+      primary: '#881337',
+      accent: '#D97706',
+    },
   ];
 
   readonly currentStep = signal<1 | 2 | 3>(1);
@@ -495,6 +542,7 @@ export class OnboardingComponent implements OnInit {
         username: (s1.username ?? '').trim(),
         password: s1.password ?? '',
       },
+      defaultTheme: this.themeService.activeThemeId(),
     };
 
     this.onboardingService.registerOnboarding(payload).subscribe({
@@ -561,6 +609,14 @@ export class OnboardingComponent implements OnInit {
     }
     this.tourService.startTour();
     this.router.navigate(['/pos']);
+  }
+
+  selectThemeFamily(family: ThemeFamily): void {
+    this.themeService.setThemeFamily(family);
+  }
+
+  setThemeMode(dark: boolean): void {
+    this.themeService.setTheme(dark);
   }
 
   toggleTheme(): void {

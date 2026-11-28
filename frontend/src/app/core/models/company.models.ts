@@ -152,6 +152,7 @@ export interface OnboardingRequest {
   businessTemplate: BusinessTemplate;
   includeDemoCatalog?: boolean;
   adminUser: OnboardingAdminDto;
+  defaultTheme?: string;
 }
 
 export interface OnboardingResultDto {

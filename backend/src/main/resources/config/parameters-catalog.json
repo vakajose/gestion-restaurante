@@ -363,6 +363,31 @@
     "options": []
   },
   {
+    "key": "company.default_theme",
+    "name": "Tema Visual Predeterminado",
+    "description": "Paleta 60-30-10 y modo de brillo predeterminado para los usuarios de esta empresa (cada operador puede cambiarlo luego en su navegador).",
+    "category": "GENERAL",
+    "type": "ENUM",
+    "defaultValue": "tecton-light",
+    "allowedScope": "TENANT",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define la identidad cromática inicial que verán los usuarios nuevos de la empresa al ingresar por primera vez.",
+      "example": "Selecciona 'forest-light' para tonos crema/bosque o 'ocean-dark' para un estilo marítimo oscuro."
+    },
+    "options": [
+      { "value": "tecton-light", "label": "Tecton Claro", "description": "Slate claro, Azul marca y acento Naranja." },
+      { "value": "tecton-dark", "label": "Tecton Oscuro", "description": "Azul noche suave con acento Naranja." },
+      { "value": "forest-light", "label": "Forest Claro", "description": "Butter Cream, verde bosque y acento Terracota." },
+      { "value": "forest-dark", "label": "Forest Oscuro", "description": "Bosque profundo suave y acento Terracota." },
+      { "value": "ocean-light", "label": "Océano Claro", "description": "Slate costero, cian profundo y acento Naranja." },
+      { "value": "ocean-dark", "label": "Océano Oscuro", "description": "Slate abisal, cian luminoso y acento Naranja." },
+      { "value": "wine-light", "label": "Burdeos Claro", "description": "Piedra rosa cálida, burdeos y acento Ámbar." },
+      { "value": "wine-dark", "label": "Burdeos Oscuro", "description": "Ciruela nocturno, rosa carmesí y acento Ámbar." }
+    ]
+  },
+  {
     "key": "catalog.scope_mode",
     "name": "Alcance del Catálogo de Productos y Servicios entre Sucursales",
     "description": "Define si los ítems nuevos se crean de forma independiente por sucursal (recomendado) o compartidos globalmente entre todas las sucursales.",

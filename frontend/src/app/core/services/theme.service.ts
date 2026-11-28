@@ -4,10 +4,25 @@ import { isPlatformBrowser } from '@angular/common';
 export const THEME_STORAGE_KEY = 'app_theme';
 export const UI_PREFERENCES_STORAGE_KEY = 'app_ui_preferences';
 
-export type ThemeId = 'tecton-light' | 'tecton-dark' | 'forest-light' | 'forest-dark';
-export type ThemeFamily = 'tecton' | 'forest';
+export type ThemeId =
+  | 'tecton-light'
+  | 'tecton-dark'
+  | 'forest-light'
+  | 'forest-dark'
+  | 'ocean-light'
+  | 'ocean-dark'
+  | 'wine-light'
+  | 'wine-dark';
+export type ThemeFamily = 'tecton' | 'forest' | 'ocean' | 'wine';
 export type ThemeMode = 'light' | 'dark';
 export type SidebarCollapseMode = 'mini-rail' | 'full-hide';
+
+export const THEME_FAMILY_LABELS: Record<ThemeFamily, string> = {
+  tecton: 'Tecton',
+  forest: 'Forest',
+  ocean: 'Océano',
+  wine: 'Burdeos',
+};
 
 export interface CuratedThemeDefinition {
   id: ThemeId;
@@ -76,6 +91,58 @@ export const CURATED_THEMES: readonly CuratedThemeDefinition[] = [
       accent: '#DF5A49',
     },
   },
+  {
+    id: 'ocean-light',
+    family: 'ocean',
+    mode: 'light',
+    label: 'Océano Claro',
+    description: 'Slate costero fresco, cian profundo y acento Naranja',
+    swatches: {
+      canvas: '#EDF4F7',
+      surface: '#FFFFFF',
+      primary: '#0E7490',
+      accent: '#EA580C',
+    },
+  },
+  {
+    id: 'ocean-dark',
+    family: 'ocean',
+    mode: 'dark',
+    label: 'Océano Oscuro',
+    description: 'Slate abisal nocturno, cian luminoso y acento Naranja',
+    swatches: {
+      canvas: '#0F1B24',
+      surface: '#172834',
+      primary: '#22D3EE',
+      accent: '#EA580C',
+    },
+  },
+  {
+    id: 'wine-light',
+    family: 'wine',
+    mode: 'light',
+    label: 'Burdeos Claro',
+    description: 'Piedra rosa cálida, burdeos ejecutivo y acento Ámbar',
+    swatches: {
+      canvas: '#F6F0F2',
+      surface: '#FFFFFF',
+      primary: '#881337',
+      accent: '#D97706',
+    },
+  },
+  {
+    id: 'wine-dark',
+    family: 'wine',
+    mode: 'dark',
+    label: 'Burdeos Oscuro',
+    description: 'Ciruela nocturno, rosa carmesí y acento Ámbar dorado',
+    swatches: {
+      canvas: '#1C1216',
+      surface: '#291B20',
+      primary: '#FB7185',
+      accent: '#D97706',
+    },
+  },
 ];
 
 export interface UiThemePreferences {
@@ -92,7 +159,7 @@ const DEFAULT_PREFERENCES: UiThemePreferences = {
   isDesktopSidebarCollapsed: false,
 };
 
-function isValidThemeId(val: unknown): val is ThemeId {
+export function isValidThemeId(val: unknown): val is ThemeId {
   return typeof val === 'string' && CURATED_THEMES.some((t) => t.id === val);
 }
 

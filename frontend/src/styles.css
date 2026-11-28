@@ -69,7 +69,7 @@ html[data-theme="tecton-light"] {
 
 /* 2. Tecton Oscuro (Dark Azul Suave + 3 niveles + Acento Naranja) */
 html[data-theme="tecton-dark"],
-html.dark:not([data-theme="forest-dark"]):not([data-theme="forest-light"]):not([data-theme="tecton-light"]) {
+html.dark:not([data-theme="forest-dark"]):not([data-theme="forest-light"]):not([data-theme="tecton-light"]):not([data-theme="ocean-light"]):not([data-theme="ocean-dark"]):not([data-theme="wine-light"]):not([data-theme="wine-dark"]) {
   --bg-canvas: #141c2b;
   --bg-canvas-rgb: 20 28 43;
   --bg-surface: #1e293b;
@@ -234,6 +234,230 @@ html[data-theme="forest-dark"] {
 
   --theme-shadow-md: rgba(0, 0, 0, 0.36) 0px 0px 2px 0px, rgba(0, 0, 0, 0.30) 0px 12px 24px -4px;
   --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.24), 0 1px 2px -1px rgba(0, 0, 0, 0.18);
+}
+
+/* 5. Océano Claro (Slate Costero #EDF4F7 + Cian Profundo #0E7490 + Naranja #EA580C) */
+html[data-theme="ocean-light"] {
+  --bg-canvas: #edf4f7;
+  --bg-canvas-rgb: 237 244 247;
+  --bg-surface: #ffffff;
+  --bg-surface-rgb: 255 255 255;
+  --bg-surface-muted: #e4eef3;
+  --bg-surface-muted-rgb: 228 238 243;
+  --bg-sidebar: #ffffff;
+  --bg-sidebar-rgb: 255 255 255;
+  --bg-topbar: rgba(255, 255, 255, 0.92);
+  --border-default: #cbdce4;
+  --border-default-rgb: 203 220 228;
+  --border-inset: #d8e6ed;
+  --border-inset-rgb: 216 230 237;
+  --border-input: #b8cfd9;
+  --border-input-rgb: 184 207 217;
+  --text-heading: #132028;
+  --text-heading-rgb: 19 32 40;
+  --text-body: #516570;
+  --text-body-rgb: 81 101 112;
+  --sidebar-text: #516570;
+  --sidebar-heading: #132028;
+  --sidebar-border: #cbdce4;
+  --sidebar-hover-bg: #e0f2f7;
+
+  --color-primary: #0e7490;
+  --color-primary-rgb: 14 116 144;
+  --color-primary-emphasis: #0a5a70;
+  --color-primary-emphasis-rgb: 10 90 112;
+  --color-lightprimary: #e0f2f7;
+  --color-lightprimary-rgb: 224 242 247;
+  --color-primary-soft-text: #0e7490;
+  --color-primary-soft-text-rgb: 14 116 144;
+  --color-secondary: #06b6d4;
+  --color-secondary-rgb: 6 182 212;
+  --color-secondary-emphasis: #0891b2;
+  --color-secondary-emphasis-rgb: 8 145 178;
+  --color-lightsecondary: #ecfeff;
+  --color-lightsecondary-rgb: 236 254 255;
+
+  --color-accent: #ea580c;
+  --color-accent-rgb: 234 88 12;
+  --color-accent-emphasis: #d04b00;
+  --color-accent-emphasis-rgb: 208 75 0;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: #fff3eb;
+  --color-lightaccent-rgb: 255 243 235;
+  --color-accent-soft-text: #c2410c;
+  --color-accent-soft-text-rgb: 194 65 12;
+
+  --theme-shadow-md: rgba(19, 32, 40, 0.08) 0px 1px 3px 0px, rgba(19, 32, 40, 0.06) 0px 10px 24px -6px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(19, 32, 40, 0.08), 0 1px 2px -1px rgba(19, 32, 40, 0.05);
+}
+
+/* 6. Océano Oscuro (Slate Abisal #0F1B24 + Cian Luminoso #22D3EE + Coral Naranja #EA580C) */
+html[data-theme="ocean-dark"] {
+  --bg-canvas: #0f1b24;
+  --bg-canvas-rgb: 15 27 36;
+  --bg-surface: #172834;
+  --bg-surface-rgb: 23 40 52;
+  --bg-surface-muted: #12202a;
+  --bg-surface-muted-rgb: 18 32 42;
+  --bg-sidebar: #13222d;
+  --bg-sidebar-rgb: 19 34 45;
+  --bg-topbar: rgba(19, 34, 45, 0.92);
+  --border-default: #253d4f;
+  --border-default-rgb: 37 61 79;
+  --border-inset: #1e3342;
+  --border-inset-rgb: 30 51 66;
+  --border-input: #2e4b60;
+  --border-input-rgb: 46 75 96;
+  --text-heading: #ebf6fa;
+  --text-heading-rgb: 235 246 250;
+  --text-body: #92b0c0;
+  --text-body-rgb: 146 176 192;
+  --sidebar-text: #b7d0de;
+  --sidebar-heading: #ebf6fa;
+  --sidebar-border: #253d4f;
+  --sidebar-hover-bg: rgba(34, 211, 238, 0.16);
+
+  --color-primary: #22d3ee;
+  --color-primary-rgb: 34 211 238;
+  --color-primary-emphasis: #06b6d4;
+  --color-primary-emphasis-rgb: 6 182 212;
+  --color-lightprimary: #163545;
+  --color-lightprimary-rgb: 22 53 69;
+  --color-primary-soft-text: #67e8f9;
+  --color-primary-soft-text-rgb: 103 232 249;
+  --color-secondary: #38bdf8;
+  --color-secondary-rgb: 56 189 248;
+  --color-secondary-emphasis: #0ea5e9;
+  --color-secondary-emphasis-rgb: 14 165 233;
+  --color-lightsecondary: rgba(56, 189, 248, 0.16);
+  --color-lightsecondary-rgb: 22 53 74;
+
+  --color-accent: #ea580c;
+  --color-accent-rgb: 234 88 12;
+  --color-accent-emphasis: #fb923c;
+  --color-accent-emphasis-rgb: 251 146 60;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: rgba(234, 88, 12, 0.20);
+  --color-lightaccent-rgb: 66 36 22;
+  --color-accent-soft-text: #fdba74;
+  --color-accent-soft-text-rgb: 253 186 116;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.36) 0px 0px 2px 0px, rgba(0, 0, 0, 0.32) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.25), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
+}
+
+/* 7. Burdeos Claro (Piedra Rosa #F6F0F2 + Burdeos #881337 + Ámbar #D97706) */
+html[data-theme="wine-light"] {
+  --bg-canvas: #f6f0f2;
+  --bg-canvas-rgb: 246 240 242;
+  --bg-surface: #ffffff;
+  --bg-surface-rgb: 255 255 255;
+  --bg-surface-muted: #efe5e8;
+  --bg-surface-muted-rgb: 239 229 232;
+  --bg-sidebar: #ffffff;
+  --bg-sidebar-rgb: 255 255 255;
+  --bg-topbar: rgba(255, 255, 255, 0.92);
+  --border-default: #e0cfd4;
+  --border-default-rgb: 224 207 212;
+  --border-inset: #e8dbe0;
+  --border-inset-rgb: 232 219 224;
+  --border-input: #d2bcc3;
+  --border-input-rgb: 210 188 195;
+  --text-heading: #221419;
+  --text-heading-rgb: 34 20 25;
+  --text-body: #69535a;
+  --text-body-rgb: 105 83 90;
+  --sidebar-text: #69535a;
+  --sidebar-heading: #221419;
+  --sidebar-border: #e0cfd4;
+  --sidebar-hover-bg: #fce7ed;
+
+  --color-primary: #881337;
+  --color-primary-rgb: 136 19 55;
+  --color-primary-emphasis: #6e0e2b;
+  --color-primary-emphasis-rgb: 110 14 43;
+  --color-lightprimary: #fce7ed;
+  --color-lightprimary-rgb: 252 231 237;
+  --color-primary-soft-text: #881337;
+  --color-primary-soft-text-rgb: 136 19 55;
+  --color-secondary: #be123c;
+  --color-secondary-rgb: 190 18 60;
+  --color-secondary-emphasis: #9f1239;
+  --color-secondary-emphasis-rgb: 159 18 57;
+  --color-lightsecondary: #fff1f2;
+  --color-lightsecondary-rgb: 255 241 242;
+
+  --color-accent: #d97706;
+  --color-accent-rgb: 217 119 6;
+  --color-accent-emphasis: #b45309;
+  --color-accent-emphasis-rgb: 180 83 9;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: #fef3c7;
+  --color-lightaccent-rgb: 254 243 199;
+  --color-accent-soft-text: #b45309;
+  --color-accent-soft-text-rgb: 180 83 9;
+
+  --theme-shadow-md: rgba(34, 20, 25, 0.08) 0px 1px 3px 0px, rgba(34, 20, 25, 0.06) 0px 10px 24px -6px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(34, 20, 25, 0.08), 0 1px 2px -1px rgba(34, 20, 25, 0.05);
+}
+
+/* 8. Burdeos Oscuro (Ciruela Nocturno #1C1216 + Rosa Carmesí #FB7185 + Ámbar #D97706) */
+html[data-theme="wine-dark"] {
+  --bg-canvas: #1c1216;
+  --bg-canvas-rgb: 28 18 22;
+  --bg-surface: #291b20;
+  --bg-surface-rgb: 41 27 32;
+  --bg-surface-muted: #211519;
+  --bg-surface-muted-rgb: 33 21 25;
+  --bg-sidebar: #22161b;
+  --bg-sidebar-rgb: 34 22 27;
+  --bg-topbar: rgba(34, 22, 27, 0.92);
+  --border-default: #422b33;
+  --border-default-rgb: 66 43 51;
+  --border-inset: #36232a;
+  --border-inset-rgb: 54 35 42;
+  --border-input: #523640;
+  --border-input-rgb: 82 54 64;
+  --text-heading: #faf0f3;
+  --text-heading-rgb: 250 240 243;
+  --text-body: #ba9fa8;
+  --text-body-rgb: 186 159 168;
+  --sidebar-text: #d6c0c8;
+  --sidebar-heading: #faf0f3;
+  --sidebar-border: #422b33;
+  --sidebar-hover-bg: rgba(251, 113, 133, 0.18);
+
+  --color-primary: #fb7185;
+  --color-primary-rgb: 251 113 133;
+  --color-primary-emphasis: #f43f5e;
+  --color-primary-emphasis-rgb: 244 63 94;
+  --color-lightprimary: #421c27;
+  --color-lightprimary-rgb: 66 28 39;
+  --color-primary-soft-text: #fda4af;
+  --color-primary-soft-text-rgb: 253 164 175;
+  --color-secondary: #f472b6;
+  --color-secondary-rgb: 244 114 182;
+  --color-secondary-emphasis: #ec4899;
+  --color-secondary-emphasis-rgb: 236 72 153;
+  --color-lightsecondary: rgba(244, 114, 182, 0.16);
+  --color-lightsecondary-rgb: 66 24 44;
+
+  --color-accent: #d97706;
+  --color-accent-rgb: 217 119 6;
+  --color-accent-emphasis: #f59e0b;
+  --color-accent-emphasis-rgb: 245 158 11;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: rgba(217, 119, 6, 0.22);
+  --color-lightaccent-rgb: 61 42 13;
+  --color-accent-soft-text: #fde68a;
+  --color-accent-soft-text-rgb: 253 230 138;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.38) 0px 0px 2px 0px, rgba(0, 0, 0, 0.34) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.26), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
 }
 
 html, body {

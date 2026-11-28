@@ -29,14 +29,24 @@ describe('ThemeService (Design System v3.1)', () => {
     document.documentElement.removeAttribute('data-brand');
   });
 
-  it('should default to tecton-light curated theme with 4 palettes available', () => {
+  it('should default to tecton-light curated theme with 8 curated themes across 4 families', () => {
     expect(service).toBeTruthy();
-    expect(CURATED_THEMES.length).toBe(4);
+    expect(CURATED_THEMES.length).toBe(8);
     expect(service.activeThemeId()).toBe('tecton-light');
     expect(service.activeFamily()).toBe('tecton');
     expect(service.isDarkMode()).toBe(false);
     expect(service.sidebarCollapseMode()).toBe('mini-rail');
     expect(document.documentElement.getAttribute('data-theme')).toBe('tecton-light');
+
+    service.setThemeFamily('ocean');
+    expect(service.activeThemeId()).toBe('ocean-light');
+    service.setTheme(true);
+    expect(service.activeThemeId()).toBe('ocean-dark');
+
+    service.setThemeFamily('wine');
+    expect(service.activeThemeId()).toBe('wine-dark');
+    service.setTheme(false);
+    expect(service.activeThemeId()).toBe('wine-light');
   });
 
   it('should toggle dark/light within the active curated family', () => {

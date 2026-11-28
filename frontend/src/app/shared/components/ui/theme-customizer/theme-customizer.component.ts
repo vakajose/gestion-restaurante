@@ -1,5 +1,9 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
-import { SidebarCollapseMode, ThemeService } from '../../../../core/services/theme.service';
+import {
+  SidebarCollapseMode,
+  THEME_FAMILY_LABELS,
+  ThemeService,
+} from '../../../../core/services/theme.service';
 import { IconComponent } from '../icon/icon.component';
 
 /**
@@ -54,7 +58,7 @@ import { IconComponent } from '../icon/icon.component';
           <!-- 1. Brillo dentro de la familia activa -->
           <div class="space-y-1.5">
             <span class="font-semibold uppercase tracking-wider text-bodytext text-[11px]">
-              1. Modo de Brillo ({{ themeService.activeFamily() === 'tecton' ? 'Tecton' : 'Forest' }})
+              1. Modo de Brillo ({{ familyLabels[themeService.activeFamily()] }})
             </span>
             <div class="grid grid-cols-2 gap-2">
               <button
@@ -89,7 +93,7 @@ import { IconComponent } from '../icon/icon.component';
             <span class="font-semibold uppercase tracking-wider text-bodytext text-[11px]">
               2. Paleta 60-30-10
             </span>
-            <div class="space-y-1.5">
+            <div class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
               @for (theme of themeService.themes; track theme.id) {
                 <button
                   type="button"
@@ -151,6 +155,7 @@ import { IconComponent } from '../icon/icon.component';
 })
 export class ThemeCustomizerComponent {
   readonly themeService = inject(ThemeService);
+  readonly familyLabels = THEME_FAMILY_LABELS;
   readonly isOpen = signal<boolean>(false);
 
   toggleOpen(): void {

@@ -662,4 +662,33 @@ class OnboardingIntegrationTests {
                     """))
             .andExpect(status().isBadRequest());
     }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/onboarding persiste defaultTheme como parámetro company.default_theme del tenant")
+    void onboardingPersistsSelectedDefaultThemeForTenant() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "company": { "legalName": "Ocean Studio %s", "slug": "ocean-studio-%s" },
+                        "businessVertical": "RESTAURANT",
+                        "businessTemplate": "EMPTY",
+                        "defaultTheme": "ocean-dark",
+                        "adminUser": { "username": "ocean_%s", "password": "Password123!" }
+                    }
+                    """.formatted(suffix, suffix, suffix)))
+            .andExpect(status().isCreated())
+            .andReturn();
+
+        String token = "Bearer " + objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/parameters")
+                .header("Authorization", token)
+                .param("scope", "TENANT")
+                .param("category", "GENERAL"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.key=='company.default_theme')].effectiveValue")
+                .value(org.hamcrest.Matchers.contains("ocean-dark")));
+    }
 }

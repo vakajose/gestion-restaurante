@@ -4,7 +4,51 @@
   heroSubtitle="Empieza con una estructura clara, ordenada y pensada para crecer al ritmo de tu operación."
   [steps]="shellSteps"
   [currentStep]="currentStep()"
+  [completedAllSteps]="isConfirmingSummaryInline()"
 >
+  <!-- Marca de agua SVG del rubro seleccionado en la pantalla de confirmación (Paso 4) -->
+  @if (provisioningStage() === 'idle' && currentStep() === 3 && isConfirmingSummaryInline()) {
+    <div
+      authShellBackground
+      data-testid="confirm-bg-illustration"
+      class="absolute right-[-30px] bottom-10 w-[400px] h-[400px] pointer-events-none opacity-25"
+      aria-hidden="true"
+    >
+      @if (selectedVerticalCode() === 'RESTAURANT') {
+        <svg class="w-full h-full" viewBox="0 0 140 140" fill="none">
+          <circle cx="72" cy="70" r="52" fill="var(--color-primary)" fill-opacity="0.14"></circle>
+          <path d="M36 86a34 34 0 0 1 68 0H36Z" fill="var(--color-primary)" fill-opacity="0.22" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round"></path>
+          <path d="M46 82a24 24 0 0 1 24-22" stroke="var(--bg-surface)" stroke-width="2.5" stroke-linecap="round" opacity="0.85"></path>
+          <circle cx="70" cy="46" r="5" fill="var(--color-accent)"></circle>
+          <rect x="28" y="86" width="84" height="7" rx="3.5" fill="var(--color-primary)" fill-opacity="0.45"></rect>
+          <path d="M54 34c0-5 4-7 4-11M70 31c0-5 4-7 4-11M86 34c0-5 4-7 4-11" stroke="var(--color-accent)" stroke-width="2" stroke-linecap="round" opacity="0.7"></path>
+        </svg>
+      } @else if (selectedVerticalCode() === 'RETAIL') {
+        <svg class="w-full h-full" viewBox="0 0 140 140" fill="none">
+          <circle cx="70" cy="70" r="52" fill="var(--color-primary)" fill-opacity="0.14"></circle>
+          <rect x="34" y="58" width="72" height="44" rx="4" fill="var(--color-primary)" fill-opacity="0.18" stroke="var(--color-primary)" stroke-width="2"></rect>
+          <path d="M28 54l9-18h66l9 18H28Z" fill="var(--color-primary)" fill-opacity="0.38" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round"></path>
+          <path d="M28 54a10.5 10.5 0 0 0 21 0 10.5 10.5 0 0 0 21 0 10.5 10.5 0 0 0 21 0 10.5 10.5 0 0 0 21 0" fill="var(--color-accent)" fill-opacity="0.75"></path>
+          <rect x="46" y="72" width="18" height="30" rx="2" fill="var(--color-primary)" fill-opacity="0.45"></rect>
+          <rect x="72" y="72" width="22" height="16" rx="2" fill="var(--bg-surface)" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+          <line x1="26" y1="102" x2="114" y2="102" stroke="var(--color-primary)" stroke-width="2.5" stroke-linecap="round"></line>
+        </svg>
+      } @else {
+        <svg class="w-full h-full" viewBox="0 0 140 140" fill="none">
+          <circle cx="70" cy="70" r="52" fill="var(--color-primary)" fill-opacity="0.14"></circle>
+          <rect x="44" y="66" width="52" height="8" rx="4" fill="var(--color-primary)" fill-opacity="0.55"></rect>
+          <rect x="22" y="52" width="12" height="36" rx="4" fill="var(--color-primary)" fill-opacity="0.32" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+          <rect x="34" y="44" width="13" height="52" rx="4" fill="var(--color-primary)" fill-opacity="0.58" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+          <rect x="47" y="59" width="5" height="22" rx="2" fill="var(--color-accent)"></rect>
+          <rect x="93" y="44" width="13" height="52" rx="4" fill="var(--color-primary)" fill-opacity="0.58" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+          <rect x="106" y="52" width="12" height="36" rx="4" fill="var(--color-primary)" fill-opacity="0.32" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+          <rect x="88" y="59" width="5" height="22" rx="2" fill="var(--color-accent)"></rect>
+          <path d="M52 34l7-11 7 18 7-12 7 5" stroke="var(--color-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      }
+    </div>
+  }
+
   <div class="space-y-6">
     @if (errorMessage()) {
       <div
@@ -332,7 +376,7 @@
         </form>
       }
 
-      <!-- Paso 2: Selector de Rubro (Tarjetas Largas Apiladas Translúcidas) -->
+      <!-- Paso 2: Selector de Rubro con Ilustraciones Flat-Vector SVG -->
       @if (currentStep() === 2) {
         <div class="space-y-5 animate-step-enter">
           <div class="space-y-1.5">
@@ -354,53 +398,92 @@
                 [attr.data-testid]="'vertical-card-' + vertical.code"
                 [disabled]="!vertical.enabled || vertical.comingSoon"
                 (click)="selectVertical(vertical)"
-                class="w-full text-left p-4 sm:p-5 rounded-2xl border backdrop-blur-sm transition-all duration-200 flex items-center gap-4 relative overflow-hidden"
+                class="w-full text-left p-4 pr-28 rounded-xl transition-all duration-200 relative overflow-hidden"
                 [class.cursor-pointer]="vertical.enabled && !vertical.comingSoon"
                 [class.cursor-not-allowed]="!vertical.enabled || vertical.comingSoon"
-                [class.opacity-65]="!vertical.enabled || vertical.comingSoon"
+                [class.opacity-70]="!vertical.enabled || vertical.comingSoon"
+                [class.border-2]="selectedVerticalCode() === vertical.code && vertical.enabled"
+                [class.border]="selectedVerticalCode() !== vertical.code || !vertical.enabled"
                 [class.border-primary]="selectedVerticalCode() === vertical.code && vertical.enabled"
-                [class.bg-lightprimary/40]="selectedVerticalCode() === vertical.code && vertical.enabled"
-                [class.shadow-md]="selectedVerticalCode() === vertical.code && vertical.enabled"
+                [class.bg-lightprimary]="selectedVerticalCode() === vertical.code && vertical.enabled"
+                [class.shadow-sm]="selectedVerticalCode() === vertical.code && vertical.enabled"
                 [class.border-border]="selectedVerticalCode() !== vertical.code || !vertical.enabled"
-                [class.bg-canvas/40]="selectedVerticalCode() !== vertical.code || !vertical.enabled"
+                [class.bg-surface]="selectedVerticalCode() !== vertical.code || !vertical.enabled"
               >
-                <!-- Ilustración ligera SVG referente al rubro -->
-                <div
-                  class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200"
-                  [class.bg-primary]="selectedVerticalCode() === vertical.code && vertical.enabled"
-                  [class.text-white]="selectedVerticalCode() === vertical.code && vertical.enabled"
-                  [class.bg-canvas]="selectedVerticalCode() !== vertical.code || !vertical.enabled"
-                  [class.text-primary]="vertical.enabled && selectedVerticalCode() !== vertical.code"
-                  [class.text-bodytext]="!vertical.enabled"
-                >
-                  @if (vertical.code === 'RESTAURANT') {
-                    <app-icon name="chef-hat" size="lg"></app-icon>
-                  } @else if (vertical.code === 'RETAIL') {
-                    <app-icon name="box-minimalistic" size="lg"></app-icon>
-                  } @else {
-                    <app-icon name="chart-square" size="lg"></app-icon>
-                  }
-                </div>
-
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-base font-bold text-link dark:text-white truncate">
-                      {{ vertical.displayName }}
-                    </h3>
-                    @if (vertical.comingSoon) {
-                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-canvas border border-border text-bodytext dark:text-darklink shrink-0">
-                        Próximamente
-                      </span>
-                    } @else if (selectedVerticalCode() === vertical.code) {
-                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary text-white shrink-0">
-                        Seleccionado
-                      </span>
+                <div class="flex items-start gap-3.5 relative z-10">
+                  <div
+                    class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border transition-colors duration-200"
+                    [class.bg-primary]="selectedVerticalCode() === vertical.code && vertical.enabled"
+                    [class.border-primary]="selectedVerticalCode() === vertical.code && vertical.enabled"
+                    [class.text-white]="selectedVerticalCode() === vertical.code && vertical.enabled"
+                    [class.bg-surface-muted]="selectedVerticalCode() !== vertical.code || !vertical.enabled"
+                    [class.border-border-inset]="selectedVerticalCode() !== vertical.code || !vertical.enabled"
+                    [class.text-primary]="vertical.enabled && selectedVerticalCode() !== vertical.code"
+                    [class.text-bodytext]="!vertical.enabled"
+                  >
+                    @if (vertical.code === 'RESTAURANT') {
+                      <app-icon name="utensils" size="md"></app-icon>
+                    } @else if (vertical.code === 'RETAIL') {
+                      <app-icon name="store" size="md"></app-icon>
+                    } @else {
+                      <app-icon name="fitness" size="md"></app-icon>
                     }
                   </div>
-                  <p class="text-xs text-bodytext dark:text-darklink mt-1 leading-relaxed">
-                    {{ vertical.description }}
-                  </p>
+
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="text-[15px] font-semibold text-link dark:text-white truncate">
+                        {{ vertical.displayName }}
+                      </h3>
+                      @if (vertical.comingSoon) {
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted border border-border-inset text-bodytext dark:text-darklink shrink-0">
+                          Próximamente
+                        </span>
+                      } @else if (selectedVerticalCode() === vertical.code) {
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary text-white shrink-0">
+                          Seleccionado
+                        </span>
+                      }
+                    </div>
+                    <p class="text-[13px] text-bodytext dark:text-darklink mt-1 leading-relaxed">
+                      {{ vertical.description }}
+                    </p>
+                  </div>
                 </div>
+
+                <!-- Ilustración Flat-Vector SVG temática del rubro -->
+                @if (vertical.code === 'RESTAURANT') {
+                  <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-24 h-24 pointer-events-none" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+                    <circle cx="72" cy="70" r="46" fill="var(--color-lightprimary)" opacity="0.75"></circle>
+                    <path d="M36 86a34 34 0 0 1 68 0H36Z" fill="var(--color-primary)" fill-opacity="0.22" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round"></path>
+                    <path d="M46 82a24 24 0 0 1 24-22" stroke="var(--bg-surface)" stroke-width="2.5" stroke-linecap="round" opacity="0.85"></path>
+                    <circle cx="70" cy="46" r="5" fill="var(--color-accent)"></circle>
+                    <rect x="28" y="86" width="84" height="7" rx="3.5" fill="var(--color-primary)" fill-opacity="0.45"></rect>
+                    <path d="M54 34c0-5 4-7 4-11M70 31c0-5 4-7 4-11M86 34c0-5 4-7 4-11" stroke="var(--color-accent)" stroke-width="2" stroke-linecap="round" opacity="0.7"></path>
+                  </svg>
+                } @else if (vertical.code === 'RETAIL') {
+                  <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-24 h-24 pointer-events-none" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+                    <circle cx="70" cy="70" r="46" fill="var(--color-lightprimary)" opacity="0.75"></circle>
+                    <rect x="34" y="58" width="72" height="44" rx="4" fill="var(--color-primary)" fill-opacity="0.18" stroke="var(--color-primary)" stroke-width="2"></rect>
+                    <path d="M28 54l9-18h66l9 18H28Z" fill="var(--color-primary)" fill-opacity="0.38" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round"></path>
+                    <path d="M28 54a10.5 10.5 0 0 0 21 0 10.5 10.5 0 0 0 21 0 10.5 10.5 0 0 0 21 0 10.5 10.5 0 0 0 21 0" fill="var(--color-accent)" fill-opacity="0.75"></path>
+                    <rect x="46" y="72" width="18" height="30" rx="2" fill="var(--color-primary)" fill-opacity="0.45"></rect>
+                    <rect x="72" y="72" width="22" height="16" rx="2" fill="var(--bg-surface)" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+                    <line x1="26" y1="102" x2="114" y2="102" stroke="var(--color-primary)" stroke-width="2.5" stroke-linecap="round"></line>
+                  </svg>
+                } @else {
+                  <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-24 h-24 pointer-events-none" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+                    <circle cx="70" cy="70" r="46" fill="var(--color-primary)" fill-opacity="0.14"></circle>
+                    <rect x="44" y="66" width="52" height="8" rx="4" fill="var(--color-primary)" fill-opacity="0.6"></rect>
+                    <rect x="22" y="52" width="12" height="36" rx="4" fill="var(--color-primary)" fill-opacity="0.35" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+                    <rect x="34" y="44" width="13" height="52" rx="4" fill="var(--color-primary)" fill-opacity="0.65" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+                    <rect x="47" y="59" width="5" height="22" rx="2" fill="var(--color-accent)"></rect>
+                    <rect x="93" y="44" width="13" height="52" rx="4" fill="var(--color-primary)" fill-opacity="0.65" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+                    <rect x="106" y="52" width="12" height="36" rx="4" fill="var(--color-primary)" fill-opacity="0.35" stroke="var(--color-primary)" stroke-width="1.8"></rect>
+                    <rect x="88" y="59" width="5" height="22" rx="2" fill="var(--color-accent)"></rect>
+                    <path d="M52 34l7-11 7 18 7-12 7 5" stroke="var(--color-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                }
               </button>
             }
           </div>
@@ -427,52 +510,54 @@
         </div>
       }
 
-      <!-- Paso 3: Selector de Plantilla + Confirmación Final Inline -->
+      <!-- Paso 3: Selector de Plantilla + Selector de Tema en Vivo + Confirmación Inline -->
       @if (currentStep() === 3) {
         @if (!isConfirmingSummaryInline()) {
-          <div class="space-y-5 animate-step-enter">
-            <div class="space-y-1.5">
+          <div class="space-y-4 animate-step-enter">
+            <div class="space-y-1">
               <span class="text-xs font-bold uppercase tracking-wider text-primary sm:hidden">
-                Paso 3 de 3 · Plantilla
+                Paso 3 de 3 · Plantilla y Tema
               </span>
               <h2 class="text-2xl sm:text-3xl font-bold text-link dark:text-white tracking-tight">
                 Elige tu plantilla inicial
               </h2>
               <p class="text-sm text-bodytext dark:text-darklink">
-                Las plantillas incluyen categorías, productos, insumos y un menú de ejemplo listos para probar. Si prefieres cargar todo desde cero, elige <strong>Vacía</strong>.
+                Las plantillas incluyen categorías, productos y un menú de ejemplo listos para probar. También puedes elegir tu tema visual ahora.
               </p>
             </div>
 
-            <div class="grid grid-cols-1 gap-3">
+            <div class="grid grid-cols-1 gap-2.5">
               @for (tpl of availableTemplates(); track tpl.code) {
                 <button
                   type="button"
                   [attr.data-testid]="'template-card-' + tpl.code"
                   (click)="selectTemplate(tpl.code)"
-                  class="w-full text-left p-4 rounded-2xl border tecton-surface-hover cursor-pointer space-y-2"
+                  class="w-full text-left p-4 rounded-xl transition-all cursor-pointer space-y-2"
+                  [class.border-2]="selectedTemplate() === tpl.code"
+                  [class.border]="selectedTemplate() !== tpl.code"
                   [class.border-primary]="selectedTemplate() === tpl.code"
-                  [class.bg-lightprimary/40]="selectedTemplate() === tpl.code"
+                  [class.bg-lightprimary]="selectedTemplate() === tpl.code"
                   [class.shadow-sm]="selectedTemplate() === tpl.code"
                   [class.border-border]="selectedTemplate() !== tpl.code"
-                  [class.bg-canvas/30]="selectedTemplate() !== tpl.code"
+                  [class.bg-surface]="selectedTemplate() !== tpl.code"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-sm text-link dark:text-white">
+                    <span class="font-semibold text-[15px] text-link dark:text-white">
                       {{ tpl.title }}
                     </span>
                     @if (selectedTemplate() === tpl.code) {
-                      <span class="text-primary font-bold text-xs inline-flex items-center gap-1">
+                      <span class="text-primary-soft-text font-semibold text-xs inline-flex items-center gap-1">
                         <app-icon name="check-circle" size="xs"></app-icon> Elegida
                       </span>
                     }
                   </div>
-                  <p class="text-xs text-bodytext dark:text-darklink leading-relaxed">
+                  <p class="text-[13px] text-bodytext dark:text-darklink leading-relaxed">
                     {{ tpl.subtitle }}
                   </p>
                   @if (tpl.sampleItems.length > 0) {
-                    <div class="flex flex-wrap gap-1.5 pt-1">
+                    <div class="flex flex-wrap gap-1.5 pt-0.5">
                       @for (item of tpl.sampleItems; track item) {
-                        <span class="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-border text-[11px] text-bodytext dark:text-darklink">
+                        <span class="px-2.5 py-0.5 rounded-full bg-surface border border-border text-[11px] font-medium text-bodytext dark:text-darklink">
                           {{ item }}
                         </span>
                       }
@@ -482,7 +567,94 @@
               }
             </div>
 
-            <div class="flex items-center justify-between gap-3 pt-2">
+            <!-- Selector de Temas en Vivo (4 Paletas + Claro/Oscuro) -->
+            <div
+              data-testid="onboarding-theme-selector"
+              class="rounded-xl border border-border-inset bg-surface-muted p-4 space-y-3"
+            >
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <app-icon name="palette" size="sm" class="text-bodytext"></app-icon>
+                  <span class="text-[15px] font-semibold text-link dark:text-white">
+                    ¿Cuál es el estilo de tu negocio?
+                  </span>
+                </div>
+                <div class="bg-surface border border-border rounded-full p-0.5 inline-flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    data-testid="onboarding-mode-light"
+                    (click)="setThemeMode(false)"
+                    class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                    [class.bg-primary]="!themeService.isDarkMode()"
+                    [class.text-white]="!themeService.isDarkMode()"
+                    [class.text-bodytext]="themeService.isDarkMode()"
+                  >
+                    Claro
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="onboarding-mode-dark"
+                    (click)="setThemeMode(true)"
+                    class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+                    [class.bg-primary]="themeService.isDarkMode()"
+                    [class.text-white]="themeService.isDarkMode()"
+                    [class.text-bodytext]="!themeService.isDarkMode()"
+                  >
+                    Oscuro
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                @for (pal of paletteOptions; track pal.family) {
+                  <button
+                    type="button"
+                    [attr.data-testid]="'onboarding-palette-' + pal.family"
+                    (click)="selectThemeFamily(pal.family)"
+                    class="flex flex-col items-center gap-1.5 text-center group cursor-pointer"
+                  >
+                    <div
+                      class="w-full h-14 rounded-lg p-2 flex flex-col justify-between transition-all"
+                      [class.border-2]="themeService.activeFamily() === pal.family"
+                      [class.border-primary]="themeService.activeFamily() === pal.family"
+                      [class.shadow-sm]="themeService.activeFamily() === pal.family"
+                      [class.border]="themeService.activeFamily() !== pal.family"
+                      [class.border-border]="themeService.activeFamily() !== pal.family"
+                      [style.background]="pal.canvas"
+                    >
+                      <div
+                        class="w-full h-5 rounded-sm border flex items-center px-1.5 justify-between"
+                        [style.background]="pal.surface"
+                        [style.border-color]="pal.border"
+                      >
+                        <span class="w-5 h-1.5 rounded-full" [style.background]="pal.primary"></span>
+                        <span class="w-2 h-2 rounded-full" [style.background]="pal.accent"></span>
+                      </div>
+                      <div class="flex gap-1">
+                        <span class="w-6 h-1.5 rounded-full" [style.background]="pal.border"></span>
+                        <span class="w-3 h-1.5 rounded-full" [style.background]="pal.primary"></span>
+                      </div>
+                    </div>
+                    <span
+                      class="text-[12px] transition-colors"
+                      [class.font-semibold]="themeService.activeFamily() === pal.family"
+                      [class.text-link]="themeService.activeFamily() === pal.family"
+                      [class.dark:text-white]="themeService.activeFamily() === pal.family"
+                      [class.font-medium]="themeService.activeFamily() !== pal.family"
+                      [class.text-bodytext]="themeService.activeFamily() !== pal.family"
+                    >
+                      {{ pal.label }}
+                    </span>
+                  </button>
+                }
+              </div>
+
+              <p class="text-[11px] text-bodytext dark:text-darklink text-center">
+                Podrás cambiarlo luego cuando desees.
+              </p>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 pt-1">
               <button
                 type="button"
                 data-testid="step3-prev-btn"
@@ -516,10 +688,10 @@
               </p>
             </div>
 
-            <dl class="divide-y divide-border rounded-2xl border border-border bg-canvas/50 px-4 text-sm">
+            <dl class="divide-y divide-border-inset rounded-xl border border-border-inset bg-surface-muted/95 backdrop-blur-sm px-4 text-sm shadow-sm">
               <div class="py-3 flex items-center justify-between gap-4">
                 <dt class="text-xs font-semibold uppercase tracking-wider text-bodytext">Empresa</dt>
-                <dd class="font-bold text-link dark:text-white text-right">{{ step1Form.controls.legalName.value }}</dd>
+                <dd class="font-semibold text-[15px] text-link dark:text-white text-right">{{ step1Form.controls.legalName.value }}</dd>
               </div>
               <div class="py-3 flex items-center justify-between gap-4">
                 <dt class="text-xs font-semibold uppercase tracking-wider text-bodytext">Identificador (Slug)</dt>
@@ -527,19 +699,23 @@
               </div>
               <div class="py-3 flex items-center justify-between gap-4">
                 <dt class="text-xs font-semibold uppercase tracking-wider text-bodytext">Usuario Admin</dt>
-                <dd class="font-semibold text-link dark:text-white text-right">{{ step1Form.controls.username.value }}</dd>
+                <dd class="font-semibold text-[15px] text-link dark:text-white text-right">{{ step1Form.controls.username.value }}</dd>
               </div>
               <div class="py-3 flex items-center justify-between gap-4">
                 <dt class="text-xs font-semibold uppercase tracking-wider text-bodytext">Rubro</dt>
-                <dd class="font-semibold text-link dark:text-white text-right">{{ selectedVerticalProfile().displayName }}</dd>
+                <dd class="font-semibold text-[15px] text-link dark:text-white text-right">{{ selectedVerticalProfile().displayName }}</dd>
               </div>
               <div class="py-3 flex items-center justify-between gap-4">
                 <dt class="text-xs font-semibold uppercase tracking-wider text-bodytext">Plantilla</dt>
-                <dd class="font-semibold text-primary text-right">{{ selectedTemplateInfo().title }}</dd>
+                <dd class="font-semibold text-[15px] text-primary text-right">{{ selectedTemplateInfo().title }}</dd>
+              </div>
+              <div class="py-3 flex items-center justify-between gap-4">
+                <dt class="text-xs font-semibold uppercase tracking-wider text-bodytext">Tema Visual</dt>
+                <dd data-testid="summary-theme" class="font-semibold text-[15px] text-link dark:text-white text-right">{{ themeService.activeTheme().label }}</dd>
               </div>
             </dl>
 
-            <div class="flex items-center justify-between gap-3 pt-2">
+            <div class="flex items-center justify-between gap-3 pt-1">
               <button
                 type="button"
                 data-testid="summary-back-btn"
@@ -552,9 +728,10 @@
                 type="button"
                 data-testid="confirm-onboarding-btn"
                 (click)="confirmAndSubmitOnboarding()"
-                class="btn flex-1 rounded-xl py-3 px-6 text-sm font-semibold"
+                class="btn flex-1 rounded-xl py-3 px-6 text-sm font-semibold inline-flex items-center justify-center gap-2"
               >
-                Crear mi Empresa
+                <app-icon name="rocket" size="sm"></app-icon>
+                <span>Crear mi Empresa</span>
               </button>
             </div>
           </div>

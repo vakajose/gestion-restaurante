@@ -18,10 +18,11 @@ import {
 } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
-import { ThemeService } from './core/services/theme.service';
+import { ThemeService, isValidThemeId } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
 import { CompanyService } from './core/services/company.service';
+import { ConfigurationService } from './core/services/configuration.service';
 import { FinanceService } from './core/services/finance.service';
 import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
@@ -75,6 +76,7 @@ export class AppComponent implements OnInit {
   readonly navigationRegistry = inject(NavigationRegistryService);
   readonly rightSidebarService = inject(RightSidebarService);
   private readonly companyService = inject(CompanyService, { optional: true });
+  private readonly configurationService = inject(ConfigurationService, { optional: true });
   private readonly tenantBindingService = inject(TenantBindingService, { optional: true });
   private readonly financeService = inject(FinanceService, { optional: true });
 
@@ -188,6 +190,14 @@ export class AppComponent implements OnInit {
         this.lastLoadedCompanyTenantId = user.tenantId;
         this.companyService?.getCompany().subscribe({
           next: (tenant) => this.companyInfo.set(tenant),
+          error: () => undefined,
+        });
+        this.configurationService?.loadTenantDefaultTheme?.()?.subscribe?.({
+          next: (themeId) => {
+            if (isValidThemeId(themeId)) {
+              this.themeService.applyCompanyDefaults({ activeThemeId: themeId }, false);
+            }
+          },
           error: () => undefined,
         });
       } else if (!user) {

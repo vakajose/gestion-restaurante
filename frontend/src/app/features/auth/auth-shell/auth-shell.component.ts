@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PlatformBrandingService } from '../../../core/services/platform-branding.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -15,14 +15,14 @@ export interface AuthShellStepItem {
   standalone: true,
   imports: [CommonModule, IconComponent],
   template: `
-    <div class="min-h-screen w-full flex flex-col lg:flex-row bg-[var(--bg-surface)] text-bodytext dark:text-darklink transition-colors duration-300 relative overflow-x-hidden">
+    <div class="min-h-screen w-full flex flex-col lg:flex-row bg-canvas text-bodytext dark:text-darklink transition-colors duration-300 relative overflow-x-hidden">
       <!-- Botón flotante de cambio de tema (Claro / Oscuro) -->
       <div class="fixed top-4 right-4 sm:top-6 sm:right-6 z-30">
         <button
           type="button"
           data-testid="theme-toggle-btn"
           (click)="toggleTheme()"
-          class="px-3.5 py-2 rounded-full bg-[var(--bg-surface)]/90 backdrop-blur-md border border-border shadow-sm text-link dark:text-white hover:border-primary/50 transition-all flex items-center gap-2 text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20"
+          class="px-3.5 py-2 rounded-full bg-surface/95 backdrop-blur-md border border-border shadow-sm text-link dark:text-white hover:border-primary/50 transition-all flex items-center gap-2 text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20"
           aria-label="Cambiar tema de la aplicación"
         >
           <app-icon [name]="themeService.isDarkMode() ? 'sun' : 'moon'" size="sm"></app-icon>
@@ -30,113 +30,112 @@ export interface AuthShellStepItem {
         </button>
       </div>
 
-      <!-- Panel Izquierdo: Imagen Atmosférica + Degradado Izquierda -> Derecha + Marca / Invitación -->
+      <!-- Panel Izquierdo: Fondo Volcánico Geológico + Scrim Alto Contraste + Stepper Stitch -->
       <section
         aria-label="Presentación de la plataforma"
-        class="relative w-full lg:w-[46%] xl:w-[48%] shrink-0 flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-14 overflow-hidden min-h-[230px] lg:min-h-screen"
+        class="relative w-full lg:w-[42%] lg:min-w-[440px] shrink-0 flex flex-col justify-between p-6 sm:p-8 lg:p-10 overflow-hidden min-h-[240px] lg:min-h-screen select-none"
       >
-        <!-- Imagen de fondo de alta calidad -->
+        <!-- Imagen geológica volcánica de fondo -->
         <div
           class="absolute inset-0 bg-cover bg-center scale-[1.01] transition-transform duration-700"
           style="background-image: url('/assets/auth-hero-bg.jpg');"
           aria-hidden="true"
         ></div>
 
-        <!-- Scrim de legibilidad sobre la mitad izquierda -->
+        <!-- Scrim de legibilidad directa sobre la fotografía (sin tarjeta glassmorphism) -->
         <div
-          class="absolute inset-0 bg-gradient-to-br from-slate-950/88 via-slate-900/72 to-slate-900/45"
+          class="absolute inset-0 bg-gradient-to-t from-[#0A0F18]/92 via-[#0A0F18]/55 to-[#0A0F18]/35"
           aria-hidden="true"
         ></div>
 
-        <!-- Degradado horizontal suave Izquierda -> Derecha hacia el color plano del panel formulario -->
+        <!-- Degradado horizontal suave Izquierda -> Derecha hacia var(--bg-canvas) -->
         <div
-          class="hidden lg:block absolute inset-y-0 right-0 w-36 pointer-events-none"
-          style="background: linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, var(--bg-surface) 100%);"
+          class="hidden lg:block absolute inset-y-0 right-0 w-24 pointer-events-none"
+          style="background: linear-gradient(to right, transparent, var(--bg-canvas));"
           aria-hidden="true"
         ></div>
 
-        <!-- Degradado inferior en móvil/tablet hacia el formulario -->
+        <!-- Degradado vertical suave en móvil/tablet hacia var(--bg-canvas) -->
         <div
           class="lg:hidden absolute inset-x-0 bottom-0 h-16 pointer-events-none"
-          style="background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, var(--bg-surface) 100%);"
+          style="background: linear-gradient(to bottom, transparent, var(--bg-canvas));"
           aria-hidden="true"
         ></div>
 
-        <!-- Marca superior izquierda (Tecton / Branding dinámico) -->
-        <div class="relative z-10 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-primary/30">
-            {{ brandInitial() }}
-          </div>
+        <!-- Título minimalista de plataforma (sin círculo inicial) -->
+        <div class="relative z-10 flex items-center pr-10">
           <span
             data-testid="auth-platform-brand"
-            class="text-white font-bold text-xl tracking-tight"
+            class="text-white font-bold text-2xl sm:text-[26px] tracking-tight"
           >
             {{ brandName() }}
           </span>
         </div>
 
-        <!-- Mensaje principal de invitación y pasos (si aplica) -->
-        <div class="relative z-10 my-6 lg:my-auto max-w-md space-y-5">
-          @if (eyebrow()) {
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 backdrop-blur-md border border-white/20 text-xs font-semibold tracking-wide text-white/95 uppercase">
-              {{ eyebrow() }}
-            </span>
-          }
+        <!-- Mensaje principal y stepper en posición inferior (diseño Stitch) -->
+        <div class="relative z-10 flex flex-col gap-5 mt-8 lg:mt-auto mb-2 lg:mb-4 pr-2 lg:pr-12 max-w-lg">
+          <div class="flex flex-col gap-3">
+            @if (eyebrow()) {
+              <span class="self-start inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 backdrop-blur-md border border-white/20 text-[11px] font-semibold tracking-wider text-white uppercase">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true"></span>
+                <span>{{ eyebrow() }}</span>
+              </span>
+            }
 
-          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-tight tracking-tight">
-            {{ heroTitle() }}
-          </h1>
+            <h1 class="text-2xl sm:text-3xl font-bold text-white leading-tight tracking-tight drop-shadow-sm">
+              {{ heroTitle() }}
+            </h1>
 
-          @if (heroSubtitle()) {
-            <p class="text-sm sm:text-base text-slate-200/90 leading-relaxed">
-              {{ heroSubtitle() }}
-            </p>
-          }
+            @if (heroSubtitle()) {
+              <p class="text-sm text-white/80 leading-relaxed drop-shadow-sm">
+                {{ heroSubtitle() }}
+              </p>
+            }
+          </div>
 
           @if (steps().length > 0) {
-            <div class="hidden sm:grid grid-cols-3 gap-3 pt-4" aria-label="Progreso de registro">
+            <div class="hidden sm:grid grid-cols-3 gap-2.5" aria-label="Progreso de registro">
               @for (step of steps(); track step.number) {
                 <div
-                  class="rounded-xl p-3.5 border backdrop-blur-md transition-all duration-300"
+                  class="rounded-lg p-3 border transition-all duration-300"
                   [class.bg-white]="currentStep() === step.number"
                   [class.text-slate-900]="currentStep() === step.number"
                   [class.border-white]="currentStep() === step.number"
-                  [class.shadow-lg]="currentStep() === step.number"
-                  [class.bg-white/10]="currentStep() !== step.number"
+                  [class.shadow-md]="currentStep() === step.number"
+                  [class.bg-[#0B111A]/65]="currentStep() !== step.number"
+                  [class.backdrop-blur-md]="currentStep() !== step.number"
                   [class.text-white]="currentStep() !== step.number"
-                  [class.border-white/20]="currentStep() !== step.number"
+                  [class.border-white/15]="currentStep() !== step.number"
                 >
-                  <div class="flex items-center gap-2 mb-1.5">
+                  <div class="flex items-center gap-1.5 mb-1">
                     <span
-                      class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center transition-colors"
+                      class="w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center transition-colors shrink-0"
                       [class.bg-primary]="currentStep() >= step.number"
                       [class.text-white]="currentStep() >= step.number"
                       [class.bg-white/20]="currentStep() < step.number"
-                      [class.text-white/90]="currentStep() < step.number"
+                      [class.text-white]="currentStep() < step.number"
                     >
-                      {{ currentStep() > step.number ? '✓' : step.number }}
+                      {{ currentStep() > step.number || (completedAllSteps() && step.number === steps().length) ? '✓' : step.number }}
                     </span>
-                    <span class="text-[11px] font-semibold uppercase tracking-wider opacity-75">
+                    <span class="text-[11px] font-semibold uppercase tracking-wide opacity-75">
                       Paso {{ step.number }}
                     </span>
                   </div>
-                  <p class="text-xs font-bold leading-snug">{{ step.title }}</p>
-                  <p class="text-[11px] opacity-75 mt-0.5 line-clamp-2">{{ step.subtitle }}</p>
+                  <p class="text-[13px] font-semibold leading-tight">{{ step.title }}</p>
+                  <p class="text-[11px] opacity-70 truncate mt-0.5">{{ step.subtitle }}</p>
                 </div>
               }
             </div>
           }
         </div>
-
-        <!-- Pie discreto en desktop -->
-        <div class="relative z-10 hidden lg:flex items-center justify-between text-xs text-slate-300/75">
-          <span>Gestión operativa unificada y offline-first</span>
-        </div>
       </section>
 
-      <!-- Panel Derecho: Superficie Plana del Tema con el Formulario -->
-      <main class="flex-1 flex items-center justify-center px-5 py-8 sm:px-10 lg:px-14 xl:px-20 bg-[var(--bg-surface)]">
-        <div class="w-full max-w-[520px] animate-auth-enter">
+      <!-- Panel Derecho: Superficie Canvas del Tema con el Formulario (sin footer) -->
+      <main class="flex-1 relative flex items-center justify-center px-5 py-8 sm:px-10 lg:px-14 xl:px-20 bg-canvas overflow-hidden">
+        <!-- Slot opcional para marca de agua SVG en la pantalla de confirmación -->
+        <ng-content select="[authShellBackground]"></ng-content>
+
+        <div class="relative z-10 w-full max-w-[560px] animate-auth-enter">
           <ng-content></ng-content>
         </div>
       </main>
@@ -152,12 +151,9 @@ export class AuthShellComponent {
   readonly heroSubtitle = input<string>('');
   readonly steps = input<AuthShellStepItem[]>([]);
   readonly currentStep = input<number>(1);
+  readonly completedAllSteps = input<boolean>(false);
 
   readonly brandName = this.brandingService.brandName;
-  readonly brandInitial = computed<string>(() => {
-    const name = this.brandName().trim();
-    return name.length > 0 ? name.charAt(0).toUpperCase() : 'T';
-  });
 
   toggleTheme(): void {
     this.themeService.toggleTheme();
