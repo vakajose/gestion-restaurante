@@ -16,11 +16,14 @@ import com.restaurant.app.core.security.api.UserSummaryDto;
 import com.restaurant.app.modules.company.api.BusinessVertical;
 import com.restaurant.app.modules.company.api.OnboardingPublicApi;
 import com.restaurant.app.modules.company.api.TenantOnboardedEvent;
+import com.restaurant.app.modules.company.api.VerticalProfileDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.ParameterScope;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +49,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
     private final ConfigurationPublicApi configurationPublicApi;
     private final ApplicationEventPublisher eventPublisher;
     private final JwtService jwtService;
+    private final VerticalProfileCatalog verticalProfileCatalog;
 
     OnboardingServiceImpl(
         TenantRepository tenantRepository,
@@ -56,6 +60,51 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         ApplicationEventPublisher eventPublisher,
         JwtService jwtService
     ) {
+        this(
+            tenantRepository,
+            branchRepository,
+            userPublicApi,
+            sessionPublicApi,
+            configurationPublicApi,
+            eventPublisher,
+            jwtService,
+            new VerticalProfileCatalog()
+        );
+    }
+
+    @Autowired
+    OnboardingServiceImpl(
+        TenantRepository tenantRepository,
+        BranchRepository branchRepository,
+        UserPublicApi userPublicApi,
+        SessionPublicApi sessionPublicApi,
+        ConfigurationPublicApi configurationPublicApi,
+        ApplicationEventPublisher eventPublisher,
+        JwtService jwtService,
+        ObjectProvider<VerticalProfileCatalog> verticalProfileCatalogProvider
+    ) {
+        this(
+            tenantRepository,
+            branchRepository,
+            userPublicApi,
+            sessionPublicApi,
+            configurationPublicApi,
+            eventPublisher,
+            jwtService,
+            verticalProfileCatalogProvider.getIfAvailable(VerticalProfileCatalog::new)
+        );
+    }
+
+    private OnboardingServiceImpl(
+        TenantRepository tenantRepository,
+        BranchRepository branchRepository,
+        UserPublicApi userPublicApi,
+        SessionPublicApi sessionPublicApi,
+        ConfigurationPublicApi configurationPublicApi,
+        ApplicationEventPublisher eventPublisher,
+        JwtService jwtService,
+        VerticalProfileCatalog verticalProfileCatalog
+    ) {
         this.tenantRepository = tenantRepository;
         this.branchRepository = branchRepository;
         this.userPublicApi = userPublicApi;
@@ -63,6 +112,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         this.configurationPublicApi = configurationPublicApi;
         this.eventPublisher = eventPublisher;
         this.jwtService = jwtService;
+        this.verticalProfileCatalog = verticalProfileCatalog;
     }
 
     @Override
@@ -126,8 +176,9 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         }
 
         BusinessVertical vertical = BusinessVertical.fromCode(request.businessVertical());
-        if (!vertical.isEnabled()) {
-            throw new ValidationException("El rubro '" + vertical.getDisplayName() + "' estará disponible próximamente.");
+        VerticalProfileDto verticalProfile = verticalProfileCatalog.resolve(vertical.name());
+        if (!verticalProfile.enabled()) {
+            throw new ValidationException("El rubro '" + verticalProfile.displayName() + "' estará disponible próximamente.");
         }
 
         String logoUrl = (request.company().logoUrl() != null && !request.company().logoUrl().isBlank())
@@ -165,8 +216,8 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         }
         branch = branchRepository.save(branch);
 
-        // 3. Semillar roles base del sistema para el nuevo Tenant
-        userPublicApi.seedDefaultRolesForTenant(tenant.getId());
+        // 3. Semillar roles base del sistema según el rubro del nuevo Tenant
+        userPublicApi.seedDefaultRolesForTenant(tenant.getId(), vertical.name());
 
         // 4. Crear el usuario Administrador Propietario con hash Argon2id
         UserSummaryDto adminUser = userPublicApi.createUser(

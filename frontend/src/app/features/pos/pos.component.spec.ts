@@ -982,7 +982,7 @@ describe('PosComponent', () => {
       fixture.detectChanges();
 
       const warning = fixture.nativeElement.querySelector('[data-testid="empty-catalog-warning"]');
-      expect(warning?.textContent).toContain('Vas a abrir tu turno sin ningún plato registrado. ¿Estás seguro?');
+      expect(warning?.textContent).toContain('Vas a abrir tu turno sin ningún ítem registrado. ¿Estás seguro?');
 
       // Primer clic: exige confirmación explícita y NO abre turno todavía
       component.confirmOpenShift();
@@ -1065,14 +1065,14 @@ describe('PosComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="pricing-rules-modal"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="toggle-daily-menu-mode-btn"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="filter-course-all"]')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('[data-testid="desktop-sync-btn"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="sync-pending-btn"]')).toBeTruthy();
     });
 
     it('debe mostrar directamente el botón de abrir turno sin desplegable contextual cuando la caja está cerrada', () => {
       mockFinanceService.hasOpenShift.set(false);
       fixture.detectChanges();
 
-      const openShiftBtn = fixture.nativeElement.querySelector('[data-testid="desktop-open-shift-btn"]');
+      const openShiftBtn = fixture.nativeElement.querySelector('[data-testid="open-shift-cta-btn"]');
       expect(openShiftBtn).toBeTruthy();
       expect(openShiftBtn.textContent).toContain('Abrir Turno');
     });
@@ -1845,7 +1845,7 @@ describe('PosComponent', () => {
       mockFinanceService.hasOpenShift.set(false);
       const fullCatalogSystemMenu = {
         id: 'menu-system-full',
-        name: 'Carta Completa',
+        name: 'Catálogo Completo',
         priceMode: 'INDIVIDUAL_ITEMS' as const,
         isActive: true,
         isTemplate: true,
@@ -2224,7 +2224,7 @@ describe('PosComponent', () => {
 
       expect(component.showOrderModeBar()).toBe(false);
       expect(fixture.nativeElement.querySelector('[data-testid="pos-topbar-modality-selector"]')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('[data-testid="pos-service-only-badge"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-service-only-badge"]')).toBeFalsy();
 
       mockPosService.cartItems.set([
         {
@@ -2243,6 +2243,45 @@ describe('PosComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-dine-in"]')).toBeFalsy();
       expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-takeout"]')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('[data-testid="topbar-modality-delivery"]')).toBeTruthy();
+    });
+  });
+
+  describe('Stitch Checkout Mini Summary & Terminología Agnóstica (TASK-918 / TASK-914B)', () => {
+    it('debe renderizar resumen compacto de ítems en la vista Confirmar Pago y eliminar terminología Comanda', () => {
+      mockPosService.cartItems.set([
+        {
+          dishId: 'p-1',
+          code: 'MEM-01',
+          name: 'Plan Mensual Full',
+          unitPrice: 180,
+          quantity: 1,
+          subtotal: 180,
+          itemType: 'SERVICE',
+        },
+        {
+          dishId: 'p-2',
+          code: 'BEB-01',
+          name: 'Agua Mineral 500ml',
+          unitPrice: 10,
+          quantity: 2,
+          subtotal: 20,
+          itemType: 'PHYSICAL_PRODUCT',
+        },
+      ]);
+      component.showCheckoutModal.set(true);
+      fixture.detectChanges();
+
+      const summary = fixture.nativeElement.querySelector('[data-testid="checkout-mini-items-summary"]') as HTMLElement;
+      expect(summary).toBeTruthy();
+      expect(summary.textContent).toContain('1×');
+      expect(summary.textContent).toContain('Plan Mensual Full');
+      expect(summary.textContent).toContain('Bs. 180.00');
+      expect(summary.textContent).toContain('2×');
+      expect(summary.textContent).toContain('Agua Mineral 500ml');
+      expect(summary.textContent).toContain('Bs. 20.00');
+
+      const rootText = (fixture.nativeElement as HTMLElement).textContent?.toLowerCase() ?? '';
+      expect(rootText).not.toContain('comanda');
     });
   });
 });

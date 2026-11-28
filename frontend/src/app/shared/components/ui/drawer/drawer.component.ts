@@ -4,21 +4,24 @@ import { IconComponent } from '../icon/icon.component';
 export type UiDrawerWidth = 'md' | 'lg';
 
 /**
- * Slide-Over Drawer Relativo al Contenedor (Design System v3.1 / ADR-0037).
- * Se ancla al contenedor de trabajo debajo del Topbar transparente, permitiendo:
- * - Cambio en vivo al seleccionar otro elemento cuando isDirty = false.
- * - Confirmación explícita de descarte cuando isDirty = true en modo edición.
+ * Slide-Over Drawer Push-Container Relativo (Design System v3.1 / ADR-0037).
+ * En escritorio (lg+) se renderiza dentro del flujo flex del módulo padre
+ * (empujando hacia la izquierda los elementos del contenedor, sin tapar la pantalla, Topbar ni Footer).
+ * En pantallas móviles (< lg) cae limpiamente a slide-over superpuesto.
  */
 @Component({
   selector: 'app-drawer',
   standalone: true,
   imports: [IconComponent],
+  host: {
+    class: 'contents',
+  },
   template: `
     @if (isOpen()) {
-      <!-- Backdrop tenue relativo al contenedor -->
+      <!-- Backdrop solo en móvil/tablet (< lg) cuando el drawer se superpone -->
       <div
         data-testid="ui-drawer-backdrop"
-        class="absolute inset-0 bg-slate-900/10 z-20 transition-opacity"
+        class="fixed inset-0 bg-slate-900/20 backdrop-blur-[1px] z-30 lg:hidden transition-opacity"
         [class.pointer-events-none]="!closeOnBackdrop() && !isDirty()"
         (click)="onBackdropClick()"
         aria-hidden="true"
@@ -118,8 +121,11 @@ export class DrawerComponent {
   readonly confirmDiscardOpen = signal<boolean>(false);
 
   readonly panelClasses = computed<string>(() => {
-    const widthClass = this.width() === 'lg' ? 'w-full sm:w-[560px]' : 'w-full sm:w-[540px]';
-    return `absolute top-0 right-0 bottom-0 z-30 ${widthClass} bg-surface border-l border-t border-border rounded-tl-md shadow-2xl flex flex-col overflow-hidden animate-drawer-in`;
+    const widthClass =
+      this.width() === 'lg'
+        ? 'w-full sm:w-[480px] lg:w-[440px] xl:w-[500px]'
+        : 'w-full sm:w-[440px] lg:w-[400px] xl:w-[460px]';
+    return `fixed inset-y-0 right-0 z-40 lg:static lg:z-10 lg:shrink-0 lg:self-start lg:sticky lg:top-2 lg:max-h-[calc(100vh-10rem)] ${widthClass} bg-surface border-l lg:border border-border lg:rounded-lg shadow-xl lg:shadow-sm flex flex-col overflow-hidden animate-drawer-in`;
   });
 
   constructor() {

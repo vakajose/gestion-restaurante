@@ -51,6 +51,7 @@ export interface InitialStockRequest {
 }
 
 export type InventoryItemType = 'RAW' | 'PRE_ELABORATED' | 'FINISHED_GOOD';
+export type CatalogTargetMode = 'INVENTORY_ONLY' | 'DIRECT_SELLABLE' | 'RAW_MATERIAL';
 
 export interface InventoryItemDto {
   id: string;
@@ -80,6 +81,9 @@ export interface CreateInventoryItemRequest {
   currentStock?: number | null;
   minStock?: number | null;
   isActive?: boolean;
+  catalogTarget?: CatalogTargetMode;
+  catalogCategoryId?: string | null;
+  catalogSalePrice?: number | null;
 }
 
 export interface UpdateInventoryItemRequest {
@@ -92,6 +96,9 @@ export interface UpdateInventoryItemRequest {
   currentStock?: number | null;
   minStock?: number | null;
   isActive?: boolean;
+  catalogTarget?: CatalogTargetMode;
+  catalogCategoryId?: string | null;
+  catalogSalePrice?: number | null;
 }
 
 export type BatchLoadDocumentType = 'INVOICE' | 'RECEIPT' | 'INTERNAL_ENTRY' | string;
@@ -130,6 +137,9 @@ export interface BatchLoadItemRequest {
   quantity: number;
   totalCost?: number | null;
   unitCost?: number | null;
+  catalogTarget?: CatalogTargetMode;
+  catalogCategoryId?: string | null;
+  catalogSalePrice?: number | null;
 }
 
 export interface CreateInventoryBatchLoadRequest {

@@ -10,11 +10,22 @@ public record CreateModifierRequest(
     BigDecimal additionalPrice,
     UUID ingredientId,
     BigDecimal quantityConsumed,
-    Integer sortOrder
+    Integer sortOrder,
+    UUID inventoryItemId
 ) {
     public CreateModifierRequest {
         additionalPrice = additionalPrice != null ? additionalPrice : BigDecimal.ZERO;
         quantityConsumed = quantityConsumed != null ? quantityConsumed : BigDecimal.ZERO;
         sortOrder = sortOrder != null ? sortOrder : 0;
+    }
+
+    public CreateModifierRequest(
+        String name,
+        BigDecimal additionalPrice,
+        UUID ingredientId,
+        BigDecimal quantityConsumed,
+        Integer sortOrder
+    ) {
+        this(name, additionalPrice, ingredientId, quantityConsumed, sortOrder, null);
     }
 }

@@ -58,7 +58,14 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -397,10 +404,10 @@ class DynamicComboCategoryAndFullMenuIntegrationTests {
         UUID fullBranchId = fullBranch.getId();
         TenantContextHolder.set(new TenantContext(tenantId, fullBranchId, adminUserId, "admin", "ADMIN_TENANT"));
 
-        // Auto-asegurar Carta Completa y configurar sesión FULL_CATALOG
+        // Auto-asegurar Catálogo Completo y configurar sesión FULL_CATALOG
         DailyMenuDto cartaCompleta = dailyMenuPublicApi.ensureFullCatalogMenu(tenantId, fullBranchId);
         assertThat(cartaCompleta.isFullCatalog()).isTrue();
-        assertThat(cartaCompleta.name()).isEqualTo("Carta Completa");
+        assertThat(cartaCompleta.name()).isEqualTo("Catálogo Completo");
 
         // No se puede eliminar Carta Completa
         assertThatThrownBy(() -> dailyMenuPublicApi.deleteMenu(tenantId, cartaCompleta.id()))
@@ -731,5 +738,74 @@ class DynamicComboCategoryAndFullMenuIntegrationTests {
                 .content(objectMapper.writeValueAsString(reassignDayReq)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.defaultDayOfWeek").value(todayName));
+    }
+
+    @Test
+    @DisplayName("BUG-902: ensureFullCatalogMenu y findMenus no deben duplicar 'Carta Completa'")
+    void shouldNeverDuplicateFullCatalogMenuAcrossTenantAndBranchCalls() {
+        dailyMenuPublicApi.ensureFullCatalogMenu(tenantId, null);
+        dailyMenuPublicApi.ensureFullCatalogMenu(tenantId, baseBranchId);
+        dailyMenuPublicApi.ensureFullCatalogMenu(tenantId, baseBranchId);
+
+        List<DailyMenuDto> menusForBranch = dailyMenuPublicApi.findMenus(tenantId, baseBranchId, null);
+        long fullCount = menusForBranch.stream().filter(DailyMenuDto::isFullCatalog).count();
+        assertThat(fullCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Concurrency: llamadas paralelas a findMenus, suggested-today y ensureFullCatalogMenu no deben fallar ni duplicar")
+    void shouldHandleConcurrentFullCatalogInitializationWithoutDuplicateOrTxAbort() throws Exception {
+        Branch concurrentBranch = branchRepository.save(
+            new Branch(tenantId, "Sucursal Concurrent " + UUID.randomUUID().toString().substring(0, 6), "America/La_Paz")
+        );
+        UUID concurrentBranchId = concurrentBranch.getId();
+
+        int workers = 6;
+        CountDownLatch ready = new CountDownLatch(workers);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<UUID>> futures;
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(workers)) {
+            futures = new java.util.ArrayList<>(workers);
+            for (int i = 0; i < workers; i++) {
+                final int workerIndex = i;
+                futures.add(pool.submit(() -> {
+                    TenantContextHolder.set(new TenantContext(tenantId, concurrentBranchId, adminUserId, "admin", "ADMIN_TENANT"));
+                    ready.countDown();
+                    if (!start.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timeout esperando barrera de concurrencia");
+                    }
+                    try {
+                        if (workerIndex % 3 == 0) {
+                            return dailyMenuPublicApi.findMenus(tenantId, concurrentBranchId, null).stream()
+                                .filter(DailyMenuDto::isFullCatalog)
+                                .map(DailyMenuDto::id)
+                                .findFirst()
+                                .orElseThrow();
+                        }
+                        if (workerIndex % 3 == 1) {
+                            return dailyMenuPublicApi.getSuggestedMenuForToday(tenantId, concurrentBranchId)
+                                .fallbackFullCatalogMenu()
+                                .id();
+                        }
+                        return dailyMenuPublicApi.ensureFullCatalogMenu(tenantId, concurrentBranchId).id();
+                    } finally {
+                        TenantContextHolder.clear();
+                    }
+                }));
+            }
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            Set<UUID> returnedIds = new java.util.HashSet<>();
+            for (Future<UUID> f : futures) {
+                returnedIds.add(f.get(15, TimeUnit.SECONDS));
+            }
+            assertThat(returnedIds).hasSize(1);
+        }
+
+        List<DailyMenuDto> menus = dailyMenuPublicApi.findMenus(tenantId, concurrentBranchId, null);
+        assertThat(menus.stream().filter(DailyMenuDto::isFullCatalog).collect(Collectors.toList())).hasSize(1);
     }
 }

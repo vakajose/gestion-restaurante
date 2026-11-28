@@ -6,6 +6,7 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
 import {
   CategoryDto,
   ComboDto,
@@ -14,6 +15,9 @@ import {
   CreateDailyMenuRequest,
   DailyMenuDto,
   DishPriceDto,
+  SalesListRuleDto,
+  SalesListRuleType,
+  SalesListSelectionMode,
 } from '../../../core/models/catalog.models';
 import {
   BadgeComponent,
@@ -23,6 +27,7 @@ import {
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
+  SellableFilterArchetype,
   UiBadgeColor,
 } from '../../../shared/components/ui';
 
@@ -49,8 +54,16 @@ export class DailyMenusComponent implements OnInit {
   private readonly router = inject(Router, { optional: true });
   readonly branchContextService = inject(BranchContextService);
   readonly authService = inject(AuthService);
+  private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
 
-  /** Cuando se embebe en la pestaña Menús de Catálogo, omite el wrapper/encabezado duplicado. */
+  readonly isRestaurantVertical = computed(() => this.verticalProfileService?.profile()?.code === 'RESTAURANT');
+  readonly showPreparedArchetype = computed(() => this.verticalProfileService?.capabilities()?.hasRecipes !== false);
+  readonly entitySingular = computed(() => (this.isRestaurantVertical() ? 'Menú' : 'Lista de Ventas'));
+  readonly entityPlural = computed(() => (this.isRestaurantVertical() ? 'Menús' : 'Listas de Venta'));
+  readonly itemSingular = computed(() => this.verticalProfileService?.label('sellableSingular', 'Ítem') || 'Ítem');
+  readonly itemPlural = computed(() => this.verticalProfileService?.label('sellablePlural', 'Ítems') || 'Ítems');
+
+  /** Cuando se embebe en la pestaña Listas de Venta / Menús de Catálogo, omite el wrapper duplicado. */
   readonly embedded = input<boolean>(false);
 
   readonly activeBranchId = computed(
@@ -87,16 +100,30 @@ export class DailyMenusComponent implements OnInit {
   readonly formDayOfWeek = signal<string>('ALL');
   readonly formDaysOfWeek = signal<string[]>(['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES']);
   readonly formDefaultDaysOfWeek = signal<string[]>([]);
+  readonly formSelectionMode = signal<SalesListSelectionMode>('INCLUDE');
+  readonly formRules = signal<SalesListRuleDto[]>([]);
   readonly formItems = signal<CreateDailyMenuItemRequest[]>([]);
   readonly formComboIds = signal<string[]>([]);
 
-  // Campos para agregar nuevo plato/combo al formulario
+  // Campos para agregar nuevo ítem/combo al formulario
   readonly selectedCategoryFilter = signal<string>('ALL');
+  readonly selectedArchetypeFilter = signal<SellableFilterArchetype>('ALL');
   readonly selectedDishId = signal<string>('');
   readonly selectedComboToAddId = signal<string>('');
   readonly selectedSuggestedQuota = signal<number>(20);
   readonly selectedOverridePrice = signal<number | null>(null);
   readonly selectedIsUnlimited = signal<boolean>(false);
+
+  readonly itemTypeRuleOptions = computed<{ value: string; label: string; badge: string }[]>(() => {
+    const base = [
+      { value: 'PHYSICAL_DIRECT', label: 'Producto Físico Directo', badge: '📦' },
+      ...(this.showPreparedArchetype()
+        ? [{ value: 'PHYSICAL_PREPARED', label: 'Elaborado (Materias Primas)', badge: '🍲' }]
+        : []),
+      { value: 'SERVICE', label: 'Servicio / Intangible', badge: '🪪' },
+    ];
+    return base;
+  });
 
   // Modal Clonar / Eliminar Menú
   readonly menuPendingClone = signal<DailyMenuDto | null>(null);
@@ -151,7 +178,36 @@ export class DailyMenusComponent implements OnInit {
 
   readonly filteredDishesForSelect = computed(() => {
     const catId = this.selectedCategoryFilter();
-    return this.dishes().filter((d) => catId === 'ALL' || d.categoryId === catId);
+    const arch = this.selectedArchetypeFilter();
+    return this.dishes().filter((d) => {
+      const matchesCat = catId === 'ALL' || d.categoryId === catId;
+      const matchesArch = arch === 'ALL' || this.resolveDishArchetype(d) === arch;
+      return matchesCat && matchesArch;
+    });
+  });
+
+  readonly liveResolvedPreviewCount = computed(() => {
+    const availableDishes = this.dishes();
+    if (this.editingMenuIsFullCatalog()) {
+      return availableDishes.length;
+    }
+    const mode = this.formSelectionMode();
+    const rules = this.formRules();
+    const explicitIds = new Set(this.formItems().map((it) => it.dishId));
+
+    if (mode === 'EXCLUDE') {
+      return availableDishes.filter((d) => !explicitIds.has(d.dishId) && !this.dishMatchesAnyRule(d, rules)).length;
+    }
+
+    const matchedIds = new Set<string>(explicitIds);
+    if (rules.length > 0) {
+      for (const d of availableDishes) {
+        if (this.dishMatchesAnyRule(d, rules)) {
+          matchedIds.add(d.dishId);
+        }
+      }
+    }
+    return matchedIds.size;
   });
 
   readonly dishSelectOptions = computed<SearchableSelectOption[]>(() =>
@@ -294,9 +350,12 @@ export class DailyMenusComponent implements OnInit {
     this.formDaysOfWeek.set(['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES']);
     this.formDayOfWeek.set('LUNES,MARTES,MIERCOLES,JUEVES,VIERNES');
     this.formDefaultDaysOfWeek.set([]);
+    this.formSelectionMode.set('INCLUDE');
+    this.formRules.set([]);
     this.formItems.set([]);
     this.formComboIds.set([]);
     this.selectedCategoryFilter.set('ALL');
+    this.selectedArchetypeFilter.set('ALL');
     if (this.dishes().length > 0) {
       this.selectedDishId.set(this.dishes()[0].dishId);
     }
@@ -326,20 +385,23 @@ export class DailyMenusComponent implements OnInit {
           ? [menu.defaultDayOfWeek.toUpperCase()]
           : [];
     this.formDefaultDaysOfWeek.set(defDays);
+    this.formSelectionMode.set(menu.selectionMode ?? 'INCLUDE');
+    this.formRules.set([...(menu.rules || [])]);
     this.formItems.set(
       (menu.items || []).map((it, idx) => ({
         dishId: it.dishId,
         courseType: it.courseType ?? null,
         suggestedQuota: it.suggestedQuota,
-        overridePrice: it.overridePrice ?? null,
+        overridePrice: menu.selectionMode === 'EXCLUDE' ? null : (it.overridePrice ?? null),
         isMandatoryInPackage: it.isMandatoryInPackage ?? false,
         sortOrder: it.sortOrder ?? idx + 1,
         allowIndividualSale: true,
-        isUnlimited: it.isUnlimited ?? false,
+        isUnlimited: menu.selectionMode === 'EXCLUDE' ? true : (it.isUnlimited ?? false),
       }))
     );
     this.formComboIds.set([...(menu.comboIds || [])]);
     this.selectedCategoryFilter.set('ALL');
+    this.selectedArchetypeFilter.set('ALL');
     if (this.dishes().length > 0) {
       this.selectedDishId.set(this.dishes()[0].dishId);
     }
@@ -353,12 +415,85 @@ export class DailyMenusComponent implements OnInit {
 
   onDishCategoryFilterChange(catId: string): void {
     this.selectedCategoryFilter.set(catId);
+    this.syncSelectedDishWithFilters();
+  }
+
+  onDishArchetypeFilterChange(arch: SellableFilterArchetype): void {
+    this.selectedArchetypeFilter.set(arch);
+    this.syncSelectedDishWithFilters();
+  }
+
+  private syncSelectedDishWithFilters(): void {
     const filtered = this.filteredDishesForSelect();
     if (filtered.length > 0 && !filtered.some((d) => d.dishId === this.selectedDishId())) {
       this.selectedDishId.set(filtered[0].dishId);
     } else if (filtered.length === 0) {
       this.selectedDishId.set('');
     }
+  }
+
+  setSelectionMode(mode: SalesListSelectionMode): void {
+    this.formSelectionMode.set(mode);
+    if (mode === 'EXCLUDE') {
+      this.selectedOverridePrice.set(null);
+      this.selectedIsUnlimited.set(true);
+      this.formItems.update((list) =>
+        list.map((it) => ({
+          ...it,
+          overridePrice: null,
+          suggestedQuota: 0,
+          isUnlimited: true,
+        }))
+      );
+    }
+  }
+
+  toggleRule(ruleType: SalesListRuleType, targetValue: string): void {
+    this.formRules.update((rules) => {
+      const exists = rules.some((r) => r.ruleType === ruleType && r.targetValue === targetValue);
+      if (exists) {
+        return rules.filter((r) => !(r.ruleType === ruleType && r.targetValue === targetValue));
+      }
+      return [...rules, { ruleType, targetValue }];
+    });
+  }
+
+  isRuleSelected(ruleType: SalesListRuleType, targetValue: string): boolean {
+    return this.formRules().some((r) => r.ruleType === ruleType && r.targetValue === targetValue);
+  }
+
+  getRuleDisplayLabel(rule: SalesListRuleDto): string {
+    if (rule.ruleType === 'CATEGORY') {
+      return this.categories().find((c) => c.id === rule.targetValue)?.name || 'Categoría';
+    }
+    return this.itemTypeRuleOptions().find((opt) => opt.value === rule.targetValue)?.label || rule.targetValue;
+  }
+
+  resolveDishArchetype(dish: DishPriceDto): 'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' | 'SERVICE' {
+    if (dish.itemType === 'SERVICE') {
+      return 'SERVICE';
+    }
+    if (dish.inventoryStrategy === 'RECIPE_BOM_STRICT') {
+      return 'PHYSICAL_PREPARED';
+    }
+    return 'PHYSICAL_DIRECT';
+  }
+
+  private dishMatchesAnyRule(dish: DishPriceDto, rules: SalesListRuleDto[]): boolean {
+    if (!rules || rules.length === 0) return false;
+    return rules.some((rule) => {
+      if (rule.ruleType === 'CATEGORY') {
+        return dish.categoryId === rule.targetValue;
+      }
+      if (rule.ruleType === 'ITEM_TYPE') {
+        const arch = this.resolveDishArchetype(dish);
+        if (rule.targetValue === 'PHYSICAL_PRODUCT') {
+          return arch !== 'SERVICE';
+        }
+        return arch === rule.targetValue;
+      }
+      return false;
+    });
   }
 
   toggleDefaultDayChip(dayKey: string): void {
@@ -459,28 +594,31 @@ export class DailyMenusComponent implements OnInit {
   addItemToForm(): void {
     const dishId = this.selectedDishId();
     if (!dishId) {
-      this.notifyError('Debes seleccionar un plato para agregar al menú.');
+      this.notifyError(`Debes seleccionar un ítem para agregar a ${this.entitySingular().toLowerCase()}.`);
       return;
     }
 
     const current = this.formItems();
     if (current.some((i) => i.dishId === dishId)) {
-      this.notifyError('Este plato ya ha sido agregado al menú.');
+      this.notifyError(`Este ítem ya fue agregado a la ${this.entitySingular().toLowerCase()}.`);
       return;
     }
 
-    const rawOverride = this.selectedOverridePrice();
+    const isExclude = this.formSelectionMode() === 'EXCLUDE';
     let overridePrice: number | null = null;
-    if (rawOverride !== null && rawOverride !== undefined && String(rawOverride).trim() !== '') {
-      const numOverride = Number(rawOverride);
-      if (isNaN(numOverride) || numOverride < 0) {
-        this.notifyError('El precio específico del plato en el menú no puede ser negativo.');
-        return;
+    if (!isExclude) {
+      const rawOverride = this.selectedOverridePrice();
+      if (rawOverride !== null && rawOverride !== undefined && String(rawOverride).trim() !== '') {
+        const numOverride = Number(rawOverride);
+        if (isNaN(numOverride) || numOverride < 0) {
+          this.notifyError('El precio específico del ítem no puede ser negativo.');
+          return;
+        }
+        overridePrice = numOverride;
       }
-      overridePrice = numOverride;
     }
 
-    const unlimited = this.selectedIsUnlimited();
+    const unlimited = isExclude || this.selectedIsUnlimited();
     const newItem: CreateDailyMenuItemRequest = {
       dishId,
       courseType: null,
@@ -563,21 +701,27 @@ export class DailyMenusComponent implements OnInit {
   saveMenu(): void {
     const name = this.formName().trim();
     if (!name) {
-      this.notifyError('El nombre del menú es obligatorio.');
+      this.notifyError(`El nombre de la ${this.entitySingular().toLowerCase()} es obligatorio.`);
       return;
     }
 
-    const items = this.formItems();
+    const mode = this.formSelectionMode();
+    const rules = this.formRules();
+    const items = mode === 'EXCLUDE'
+      ? this.formItems().map((it) => ({ ...it, overridePrice: null, suggestedQuota: 0, isUnlimited: true }))
+      : this.formItems();
     const comboIds = this.formComboIds();
-    if (!this.editingMenuIsFullCatalog() && items.length === 0 && comboIds.length === 0) {
-      this.notifyError('Debes incluir al menos un plato o combo en el menú.');
+    if (!this.editingMenuIsFullCatalog() && mode === 'INCLUDE' && rules.length === 0 && items.length === 0 && comboIds.length === 0) {
+      this.notifyError('Debes definir al menos una regla por lote, un ítem o un combo.');
       return;
     }
 
-    for (const item of items) {
-      if (item.overridePrice !== null && item.overridePrice !== undefined && Number(item.overridePrice) < 0) {
-        this.notifyError('El precio específico de un plato en el menú no puede ser negativo.');
-        return;
+    if (mode === 'INCLUDE') {
+      for (const item of items) {
+        if (item.overridePrice !== null && item.overridePrice !== undefined && Number(item.overridePrice) < 0) {
+          this.notifyError('El precio específico de un ítem no puede ser negativo.');
+          return;
+        }
       }
     }
 
@@ -597,6 +741,8 @@ export class DailyMenusComponent implements OnInit {
       isTemplate: true,
       items,
       comboIds,
+      selectionMode: mode,
+      rules,
     };
 
     this.isSaving.set(true);
@@ -611,12 +757,12 @@ export class DailyMenusComponent implements OnInit {
         this.isSaving.set(false);
         this.lastCreatedMenuId.set(saved.id);
         this.closeCreateModal();
-        this.notifySuccess(`Menú "${saved.name}" ${verb} exitosamente.`);
+        this.notifySuccess(`${this.entitySingular()} "${saved.name}" ${verb} exitosamente.`);
         this.loadData();
       },
       error: (err) => {
         this.isSaving.set(false);
-        const msg = err?.problemDetail?.detail || err?.error?.detail || err?.error?.message || 'Error al guardar el menú.';
+        const msg = err?.problemDetail?.detail || err?.error?.detail || err?.error?.message || `Error al guardar ${this.entitySingular().toLowerCase()}.`;
         this.notifyError(msg, err);
       },
     });
@@ -684,7 +830,7 @@ export class DailyMenusComponent implements OnInit {
 
   requestDeleteMenu(menu: DailyMenuDto): void {
     if (menu.isFullCatalog) {
-      this.notifyError('No se puede eliminar el menú predeterminado "Carta Completa".');
+      this.notifyError('No se puede eliminar la lista predeterminada "Catálogo Completo".');
       return;
     }
     this.errorMessage.set(null);

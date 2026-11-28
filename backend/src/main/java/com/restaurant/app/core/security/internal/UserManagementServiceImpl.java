@@ -3,11 +3,13 @@ package com.restaurant.app.core.security.internal;
 import com.restaurant.app.core.audit.api.AuditCategory;
 import com.restaurant.app.core.audit.api.AuditSeverity;
 import com.restaurant.app.core.audit.api.TenantAuditEvent;
+import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.BranchRepository;
+import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
 import com.restaurant.app.core.security.AppUser;
@@ -60,6 +62,7 @@ class UserManagementServiceImpl implements UserPublicApi {
     private final SessionPublicApi sessionPublicApi;
     private final ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider;
     private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final ObjectProvider<TenantRepository> tenantRepositoryProvider;
 
     UserManagementServiceImpl(
         AppUserRepository appUserRepository,
@@ -80,6 +83,7 @@ class UserManagementServiceImpl implements UserPublicApi {
             passwordEncoder,
             tenantEntitlementService,
             sessionPublicApi,
+            null,
             null,
             null
         );
@@ -106,6 +110,34 @@ class UserManagementServiceImpl implements UserPublicApi {
             tenantEntitlementService,
             sessionPublicApi,
             passwordChangePolicyProvider,
+            null,
+            null
+        );
+    }
+
+    UserManagementServiceImpl(
+        AppUserRepository appUserRepository,
+        BranchRepository branchRepository,
+        RoleRepository roleRepository,
+        RolePermissionRepository rolePermissionRepository,
+        UserBranchRepository userBranchRepository,
+        PasswordEncoder passwordEncoder,
+        TenantEntitlementService tenantEntitlementService,
+        SessionPublicApi sessionPublicApi,
+        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
+        this(
+            appUserRepository,
+            branchRepository,
+            roleRepository,
+            rolePermissionRepository,
+            userBranchRepository,
+            passwordEncoder,
+            tenantEntitlementService,
+            sessionPublicApi,
+            passwordChangePolicyProvider,
+            eventPublisherProvider,
             null
         );
     }
@@ -121,7 +153,8 @@ class UserManagementServiceImpl implements UserPublicApi {
         TenantEntitlementService tenantEntitlementService,
         SessionPublicApi sessionPublicApi,
         ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
-        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<TenantRepository> tenantRepositoryProvider
     ) {
         this.appUserRepository = appUserRepository;
         this.branchRepository = branchRepository;
@@ -133,6 +166,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         this.sessionPublicApi = sessionPublicApi;
         this.passwordChangePolicyProvider = passwordChangePolicyProvider;
         this.eventPublisherProvider = eventPublisherProvider;
+        this.tenantRepositoryProvider = tenantRepositoryProvider;
     }
 
     private PasswordChangePolicyPort resolvePolicyPort() {
@@ -210,10 +244,22 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Override
     @Transactional
     public void seedDefaultRolesForTenant(UUID tenantId) {
+        TenantRepository tenantRepo = tenantRepositoryProvider != null ? tenantRepositoryProvider.getIfAvailable() : null;
+        String vertical = tenantRepo != null
+            ? tenantRepo.findById(tenantId).map(Tenant::getBusinessVertical).orElse("RESTAURANT")
+            : "RESTAURANT";
+        seedDefaultRolesForTenant(tenantId, vertical);
+    }
+
+    @Override
+    @Transactional
+    public void seedDefaultRolesForTenant(UUID tenantId, String businessVertical) {
         createSystemRoleIfNotExists(tenantId, "ADMIN_TENANT", "Administrador de Empresa", "Acceso total a la administración de la empresa");
         createSystemRoleIfNotExists(tenantId, "BRANCH_MANAGER", "Gerente de Sucursal", "Gestión operativa, inventarios y caja de sucursal");
         createSystemRoleIfNotExists(tenantId, "CASHIER", "Cajero", "Operación de ventas y punto de venta");
-        createSystemRoleIfNotExists(tenantId, "KITCHEN", "Cocina", "Visualización de comandas y recetas");
+        if (businessVertical == null || "RESTAURANT".equalsIgnoreCase(businessVertical.trim())) {
+            createSystemRoleIfNotExists(tenantId, "KITCHEN", "Cocina", "Visualización de pedidos y preparación en cocina");
+        }
         ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
         if (publisher != null) {
             publisher.publishEvent(new RolePermissionsChangedEvent(tenantId, null));

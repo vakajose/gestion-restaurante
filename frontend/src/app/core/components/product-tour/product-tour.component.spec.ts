@@ -47,7 +47,7 @@ describe('ProductTourComponent', () => {
     nextBtn.click();
     fixture.detectChanges();
 
-    expect(title.textContent).toContain('Hito 2: Menús y Jornada de Servicio');
+    expect(title.textContent).toContain('Hito 2: Listas de Venta y Jornada');
   });
 
   it('debe cerrar y saltar el tour al presionar la tecla Escape', () => {

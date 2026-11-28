@@ -489,5 +489,60 @@ describe('InventoryComponent', () => {
       expect(detailTable.textContent).toContain('Harina 0000');
       expect(detailTable.textContent).toContain('TER-0001');
     });
+
+    it('debe enviar catalogTarget=DIRECT_SELLABLE al crear ítem y por línea en Carga Múltiple (TASK-915)', () => {
+      const createSpy = vi.spyOn(inventoryService, 'createItem').mockReturnValue(
+        of({
+          id: 'inv-new-1',
+          code: 'PRO-01',
+          name: 'Bebida Isotónica',
+          unit: 'UNIT',
+          itemType: 'FINISHED_GOOD',
+          baseUnitCost: 6,
+          currentStock: 10,
+          minStock: 2,
+          isActive: true,
+        })
+      );
+      component.catalogCategories.set([{ id: 'cat-1', name: 'Bebidas', sortOrder: 1 }]);
+      component.openCreateItemModal();
+      component.itemForm.name = 'Bebida Isotónica';
+      component.itemForm.code = 'PRO-01';
+      component.itemForm.unit = 'UNIT';
+      component.itemForm.catalogTarget = 'DIRECT_SELLABLE';
+      component.itemForm.catalogCategoryId = 'cat-1';
+      component.itemForm.catalogSalePrice = 12;
+      component.saveInventoryItem();
+
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Bebida Isotónica',
+          catalogTarget: 'DIRECT_SELLABLE',
+          catalogCategoryId: 'cat-1',
+          catalogSalePrice: 12,
+        })
+      );
+
+      const batchSpy = vi.spyOn(inventoryService, 'createBatchLoad').mockReturnValue(of(mockBatchLoads[0]));
+      component.setTab('batch-load');
+      const rowId = component.batchLines()[0].rowId;
+      component.onBatchLineSelectItem(rowId, 'item-1');
+      component.onBatchLineQuantityChange(rowId, 5);
+      component.onBatchLineTotalCostChange(rowId, 40);
+      component.onBatchLineCatalogTargetChange(rowId, 'RAW_MATERIAL');
+      component.submitBatchLoad();
+
+      expect(batchSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          items: [
+            expect.objectContaining({
+              inventoryItemId: 'item-1',
+              catalogTarget: 'RAW_MATERIAL',
+            }),
+          ],
+        }),
+        undefined
+      );
+    });
   });
 });

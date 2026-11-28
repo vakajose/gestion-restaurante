@@ -32,6 +32,47 @@ export interface VerticalTemplateOptionDto {
   emptyTemplate: boolean;
 }
 
+export interface VerticalMenuChildDto {
+  id: string;
+  label: string;
+  route: string;
+  queryParams?: Record<string, string>;
+  testId?: string;
+  exactRoute?: boolean;
+  visible?: boolean;
+  requiredCapability?: keyof VerticalCapabilitiesDto | string | null;
+  permissions?: string[];
+  anyPermissions?: string[];
+  roles?: string[];
+  programCode?: string | null;
+}
+
+export interface VerticalMenuItemDto {
+  id: string;
+  label: string;
+  shortLabel?: string;
+  icon: string;
+  route?: string | null;
+  queryParams?: Record<string, string>;
+  testId?: string;
+  exactRoute?: boolean;
+  defaultExpanded?: boolean;
+  visible?: boolean;
+  requiredCapability?: keyof VerticalCapabilitiesDto | string | null;
+  permissions?: string[];
+  anyPermissions?: string[];
+  roles?: string[];
+  children?: VerticalMenuChildDto[];
+  programCode?: string | null;
+}
+
+export interface VerticalMenuSectionDto {
+  id: string;
+  caption: string;
+  visible?: boolean;
+  items: VerticalMenuItemDto[];
+}
+
 export interface VerticalProfileDto {
   code: string;
   displayName: string;
@@ -42,6 +83,8 @@ export interface VerticalProfileDto {
   labels: Record<string, string>;
   defaultCancellationPolicy: string;
   availableTemplates: VerticalTemplateOptionDto[];
+  menuSections?: VerticalMenuSectionDto[];
+  effectiveProgramCodes?: string[];
 }
 
 export interface BranchDto {

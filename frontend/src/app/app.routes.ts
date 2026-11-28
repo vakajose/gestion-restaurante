@@ -132,33 +132,38 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
-    path: 'gym/members',
+    path: 'customers',
     loadComponent: () =>
       import('./features/gym/members/members.component').then((m) => m.MembersComponent),
     canActivate: [authGuard, permissionGuard],
     data: { permissions: ['customers:read'] },
   },
   {
-    path: 'gym/plans',
+    path: 'subscriptions/plans',
     loadComponent: () =>
       import('./features/gym/plans/plans.component').then((m) => m.PlansComponent),
     canActivate: [authGuard, permissionGuard],
     data: { permissions: ['subscription_plans:read'] },
   },
   {
-    path: 'gym/reception',
+    path: 'subscriptions/reception',
     loadComponent: () =>
       import('./features/gym/reception/reception.component').then((m) => m.ReceptionComponent),
     canActivate: [authGuard, permissionGuard],
     data: { anyPermissions: ['subscriptions:read', 'access:checkin'] },
   },
   {
-    path: 'gym/kiosk',
+    path: 'subscriptions/kiosk',
     loadComponent: () =>
       import('./features/gym/kiosk/kiosk.component').then((m) => m.KioskComponent),
     canActivate: [authGuard, permissionGuard],
     data: { fullscreenShell: true, permissions: ['access:checkin_kiosk'] },
   },
+  // Alias heredados por compatibilidad con marcadores y URLs previas
+  { path: 'gym/members', redirectTo: 'customers', pathMatch: 'full' },
+  { path: 'gym/plans', redirectTo: 'subscriptions/plans', pathMatch: 'full' },
+  { path: 'gym/reception', redirectTo: 'subscriptions/reception', pathMatch: 'full' },
+  { path: 'gym/kiosk', redirectTo: 'subscriptions/kiosk', pathMatch: 'full' },
   {
     path: 'help/wiki',
     loadComponent: () =>

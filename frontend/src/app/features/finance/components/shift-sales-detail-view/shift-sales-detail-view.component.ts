@@ -5,7 +5,11 @@ import { FinanceService } from '../../../../core/services/finance.service';
 import { ReportingService } from '../../../../core/reporting/reporting.service';
 import { ReportPrintService } from '../../../../core/reporting/report-print.service';
 import { ShiftAuditDetailDto, OrderAuditSummaryDto, formatExpenseTypeLabel } from '../../../../core/models/finance.models';
-import { ReportTemplate, SalesReceiptPrintData } from '../../../../core/reporting/reporting.models';
+import {
+  ReportTemplate,
+  SalesReceiptPrintData,
+  formatCompactReceiptTemplateLabel,
+} from '../../../../core/reporting/reporting.models';
 import { exportToCsv } from '../../../../shared/utils/csv-exporter';
 import { BadgeComponent } from '../../../../shared/components/ui';
 
@@ -37,7 +41,7 @@ export class ShiftSalesDetailViewComponent implements OnInit {
   readonly activeTab = signal<'orders' | 'expenses' | 'refunds'>('orders');
   readonly formatExpenseType = formatExpenseTypeLabel;
 
-  // Filtros interactivos de comandas
+  // Filtros interactivos de ventas
   readonly searchQuery = signal<string>('');
   readonly paymentMethodFilter = signal<string>('ALL');
   readonly orderStatusFilter = signal<string>('ALL');
@@ -46,6 +50,10 @@ export class ShiftSalesDetailViewComponent implements OnInit {
   readonly availableTemplates = signal<ReportTemplate[]>([]);
   readonly selectedPrintTemplateId = signal<string>('DEFAULT');
   readonly isPrinting = signal<boolean>(false);
+
+  getCompactReceiptTemplateLabel(tpl: ReportTemplate): string {
+    return formatCompactReceiptTemplateLabel(tpl, this.availableTemplates());
+  }
 
   constructor() {
     effect(() => {
@@ -136,7 +144,7 @@ export class ShiftSalesDetailViewComponent implements OnInit {
         customerName: order.customerName || 'Consumidor Final',
         items: [
           {
-            name: `Consumo Comanda #${order.ticketNumber || order.id.substring(0, 8)}`,
+            name: `Consumo Venta #${order.ticketNumber || order.id.substring(0, 8)}`,
             quantity: 1,
             unitPrice: order.totalAmount,
             total: order.totalAmount,
@@ -153,14 +161,14 @@ export class ShiftSalesDetailViewComponent implements OnInit {
           this.isPrinting.set(false);
           this.feedbackMessage.set({
             type: 'success',
-            text: `Comanda #${order.ticketNumber} enviada a impresión (${tpl.name}).`,
+            text: `Ticket #${order.ticketNumber} enviado a impresión (${tpl.name}).`,
           });
         })
         .catch(() => {
           this.isPrinting.set(false);
           this.feedbackMessage.set({
             type: 'error',
-            text: 'Error al imprimir la comanda.',
+            text: 'Error al imprimir el ticket.',
           });
         });
     };

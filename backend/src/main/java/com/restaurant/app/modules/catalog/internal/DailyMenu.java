@@ -1,6 +1,7 @@
 package com.restaurant.app.modules.catalog.internal;
 
 import com.restaurant.app.modules.catalog.api.PriceMode;
+import com.restaurant.app.modules.catalog.api.SalesListSelectionMode;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -62,6 +63,10 @@ class DailyMenu {
     @Column(name = "is_full_catalog", nullable = false)
     private boolean isFullCatalog = false;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "selection_mode", nullable = false, length = 20)
+    private SalesListSelectionMode selectionMode = SalesListSelectionMode.INCLUDE;
+
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
@@ -84,6 +89,10 @@ class DailyMenu {
     @OneToMany(mappedBy = "menu", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("sortOrder ASC")
     private List<DailyMenuCombo> combos = new ArrayList<>();
+
+    @OneToMany(mappedBy = "menu", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OrderBy("sortOrder ASC")
+    private List<DailyMenuRule> rules = new ArrayList<>();
 
     DailyMenu() {
     }
@@ -113,6 +122,23 @@ class DailyMenu {
     public void addCombo(DailyMenuCombo combo) {
         combos.add(combo);
         combo.setMenu(this);
+    }
+
+    public List<DailyMenuRule> getRules() {
+        return rules;
+    }
+
+    public void addRule(DailyMenuRule rule) {
+        rules.add(rule);
+        rule.setMenu(this);
+    }
+
+    public SalesListSelectionMode getSelectionMode() {
+        return selectionMode != null ? selectionMode : SalesListSelectionMode.INCLUDE;
+    }
+
+    public void setSelectionMode(SalesListSelectionMode selectionMode) {
+        this.selectionMode = selectionMode != null ? selectionMode : SalesListSelectionMode.INCLUDE;
     }
 
     public UUID getId() {

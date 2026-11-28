@@ -55,7 +55,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -319,5 +322,190 @@ class AgnosticPosAndCatalogIntegrationTest {
 
         assertThat(visibility).isEqualTo("ALWAYS");
         assertThat(enabledModes).isEqualTo("DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY");
+    }
+
+    @Test
+    @DisplayName("Alta 1-clic desde Catálogo crea InventoryItem y rechazo de estrategia física en SERVICE (TASK-915)")
+    void oneClickCatalogSyncAndRejectServicePhysicalStrategy() throws Exception {
+        String prodCode = "PRD-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String createPayload = String.format("""
+            {
+              "categoryId": "%s",
+              "branchId": "%s",
+              "code": "%s",
+              "name": "Gaseosa 500ml",
+              "salePrice": 10.00,
+              "isActive": true,
+              "itemType": "PHYSICAL_PRODUCT",
+              "inventoryStrategy": "DISH_AS_INVENTORY_UNIT",
+              "syncToInventory": true,
+              "inventoryUnit": "BOTELLA",
+              "initialStock": 24,
+              "minStock": 4,
+              "baseUnitCost": 5.50
+            }
+            """, categoryId, branchId, prodCode);
+
+        mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.inventoryStrategy").value("DISH_AS_INVENTORY_UNIT"));
+
+        MvcResult invSearch = mockMvc.perform(get("/api/v1/inventory/items")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("search", prodCode))
+            .andExpect(status().isOk())
+            .andReturn();
+        JsonNode items = objectMapper.readTree(invSearch.getResponse().getContentAsString());
+        assertThat(items.size()).isGreaterThanOrEqualTo(1);
+        assertThat(items.get(0).get("itemType").asText()).isEqualTo("FINISHED_GOOD");
+        assertThat(items.get(0).get("currentStock").decimalValue()).isEqualByComparingTo("24");
+
+        String srvCode = "SRV-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        DishDto srvDish = createDishViaHttp(new CreateDishRequest(
+            categoryId,
+            branchId,
+            srvCode,
+            "Entrenamiento Personal",
+            "Sesión 1:1",
+            BigDecimal.valueOf(120),
+            true,
+            List.of(),
+            InventoryStrategy.COMMERCIAL_NO_INVENTORY,
+            null,
+            null,
+            CatalogItemType.SERVICE
+        ));
+
+        mockMvc.perform(patch("/api/v1/catalog/dishes/{dishId}/inventory-strategy", srvDish.id())
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"inventoryStrategy\":\"RECIPE_BOM_STRICT\"}"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Puente bidireccional desde Inventario y BatchLoad + stock en vivo en Materias Primas + Complemento con inventoryItemId (TASK-915)")
+    void bidirectionalInventoryCreationLiveRawMaterialAndModifierInventoryLink() throws Exception {
+        String rawCode = "MP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String rawItemBody = String.format("""
+            {
+              "branchId": "%s",
+              "code": "%s",
+              "name": "Proteína Isolate Test",
+              "unit": "GRAM",
+              "itemType": "RAW",
+              "baseUnitCost": 0.45,
+              "currentStock": 500,
+              "minStock": 100,
+              "isActive": true,
+              "catalogTarget": "RAW_MATERIAL"
+            }
+            """, branchId, rawCode);
+
+        MvcResult rawInvRes = mockMvc.perform(post("/api/v1/inventory/items")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(rawItemBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+        JsonNode rawInvNode = objectMapper.readTree(rawInvRes.getResponse().getContentAsString());
+        String rawInvId = rawInvNode.get("id").asText();
+
+        String batchBody = String.format("""
+            {
+              "branchId": "%s",
+              "documentType": "INVOICE",
+              "documentNumber": "FAC-915",
+              "items": [
+                {
+                  "inventoryItemId": "%s",
+                  "quantity": 250,
+                  "unitCost": 0.50,
+                  "catalogTarget": "RAW_MATERIAL"
+                }
+              ]
+            }
+            """, branchId, rawInvId);
+
+        mockMvc.perform(post("/api/v1/inventory/batch-loads")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(batchBody))
+            .andExpect(status().isCreated());
+
+        MvcResult ingRes = mockMvc.perform(get("/api/v1/catalog/ingredients")
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        JsonNode ingredientsNode = objectMapper.readTree(ingRes.getResponse().getContentAsString());
+        assertThat(ingredientsNode)
+            .anySatisfy(node -> {
+                assertThat(node.get("name").asText()).isEqualTo("Proteína Isolate Test");
+                assertThat(node.get("inventoryCode").asText()).isEqualTo(rawCode);
+                assertThat(node.get("currentStock").decimalValue()).isEqualByComparingTo("750");
+            });
+
+        String directCode = "DIR-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String directItemBody = String.format("""
+            {
+              "branchId": "%s",
+              "code": "%s",
+              "name": "Barra Proteica Choco",
+              "unit": "UNIT",
+              "itemType": "FINISHED_GOOD",
+              "baseUnitCost": 8.00,
+              "currentStock": 15,
+              "minStock": 3,
+              "isActive": true,
+              "catalogTarget": "DIRECT_SELLABLE",
+              "catalogCategoryId": "%s",
+              "catalogSalePrice": 18.00
+            }
+            """, branchId, directCode, categoryId);
+
+        mockMvc.perform(post("/api/v1/inventory/items")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(directItemBody))
+            .andExpect(status().isCreated());
+
+        List<DishPriceDto> activeMenu = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId);
+        assertThat(activeMenu)
+            .anySatisfy(d -> {
+                assertThat(d.code()).isEqualTo(directCode);
+                assertThat(d.inventoryStrategy()).isEqualTo(InventoryStrategy.DISH_AS_INVENTORY_UNIT);
+                assertThat(d.effectivePrice()).isEqualByComparingTo("18.00");
+            });
+
+        String modGroupBody = String.format("""
+            {
+              "name": "Extras Proteicos",
+              "minSelectable": 0,
+              "maxSelectable": 2,
+              "isRequired": false,
+              "modifiers": [
+                {
+                  "name": "Doble Scoop Isolate",
+                  "additionalPrice": 12.00,
+                  "inventoryItemId": "%s",
+                  "quantityConsumed": 30,
+                  "sortOrder": 1
+                }
+              ]
+            }
+            """, rawInvId);
+
+        MvcResult mgRes = mockMvc.perform(post("/api/v1/catalog/modifier-groups")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(modGroupBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+        JsonNode mgNode = objectMapper.readTree(mgRes.getResponse().getContentAsString());
+        assertThat(mgNode.get("modifiers").get(0).get("ingredientId").asText()).isNotBlank();
     }
 }

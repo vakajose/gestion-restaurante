@@ -23,6 +23,9 @@ http://api.localhost {
 
 http://app.localhost {
 	import http_hardening
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
 	handle /uploads/dishes/* {
 		reverse_proxy backend:8080
 	}
@@ -39,7 +42,12 @@ http://app.localhost {
 
 http://admin.localhost {
 	import http_hardening
-	reverse_proxy backoffice-frontend:8080
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle {
+		reverse_proxy backoffice-frontend:8080
+	}
 }
 
 http://logs.localhost {

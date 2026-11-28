@@ -561,6 +561,11 @@ class OnboardingIntegrationTests {
 
         assertThat(catalogPublicApi.getActiveMenuForBranch(gymTenantId, gymBranchId)).hasSize(3);
 
+        // Roles base de GYM: solo ADMIN_TENANT, BRANCH_MANAGER y CASHIER (sin rol KITCHEN)
+        var gymRoles = roleRepository.findByTenantId(gymTenantId);
+        assertThat(gymRoles).extracting(r -> r.getCode())
+            .containsExactlyInAnyOrder("ADMIN_TENANT", "BRANCH_MANAGER", "CASHIER");
+
         mockMvc.perform(get("/api/v1/company/vertical-profile")
                 .header("Authorization", gymToken))
             .andExpect(status().isOk())

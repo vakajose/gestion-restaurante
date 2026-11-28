@@ -7,6 +7,7 @@ import { SubscriptionService } from '../../../core/services/subscription.service
 import { AccessControlService } from '../../../core/services/access-control.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
 import {
   AccessCredentialDto,
@@ -38,8 +39,8 @@ import {
   ],
   template: `
     <app-page-wrapper
-      title="Socios y Clientes"
-      subtitle="Directorio unificado, credencial QR de acceso, ficha de emergencia y vigencia de membresías."
+      [title]="pageTitle()"
+      [subtitle]="pageSubtitle()"
     >
       <div pageActions class="flex items-center gap-2">
         <app-button
@@ -49,7 +50,7 @@ import {
           (btnClick)="openCreateDrawer()"
         >
           <app-icon name="user-plus" size="sm" class="mr-1.5"></app-icon>
-          Nuevo Socio
+          {{ hasSubscriptionsModule() ? 'Nuevo Socio' : 'Nuevo Cliente' }}
         </app-button>
       </div>
 
@@ -185,8 +186,9 @@ import {
         }
       </section>
 
-      <!-- Drawer relativo de Ficha, Edición, Foto y QR -->
+      <!-- Drawer relativo push-container de Ficha, Edición, Foto y QR -->
       <app-drawer
+        pageDrawer
         [isOpen]="drawerOpen()"
         [title]="drawerTitle()"
         [subtitle]="drawerSubtitle()"
@@ -227,74 +229,78 @@ import {
                 </div>
               </div>
 
-              <div class="flex items-center justify-between gap-3 border-t md:border-t-0 md:border-l border-border pt-3 md:pt-0 md:pl-4">
-                <div class="min-w-0 space-y-1">
-                  <p class="text-xs font-bold text-link">Pase Digital QR</p>
-                  <p class="text-[11px] font-mono text-bodytext truncate" data-testid="member-qr-value">
-                    {{ activeQrCredential()?.credentialValue || 'Generando QR...' }}
-                  </p>
-                  <div class="flex items-center gap-1.5 pt-1">
-                    <button
-                      type="button"
-                      data-testid="member-qr-download-btn"
-                      [disabled]="!qrDataUrl()"
-                      (click)="downloadQrPng()"
-                      class="px-2 py-1 rounded bg-primary text-white text-[11px] font-semibold hover:bg-primaryemphasis disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
-                    >
-                      <app-icon name="download" size="xs"></app-icon>
-                      PNG
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="member-qr-regenerate-btn"
-                      (click)="regenerateQr()"
-                      class="px-2 py-1 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer"
-                    >
-                      Rotar QR
-                    </button>
-                  </div>
-                </div>
-                @if (qrDataUrl(); as qrImg) {
-                  <img
-                    [src]="qrImg"
-                    alt="Código QR del socio"
-                    data-testid="member-qr-image"
-                    class="w-20 h-20 rounded border border-border bg-white p-1 shrink-0"
-                  />
-                }
-              </div>
-            </div>
-
-            <!-- Suscripciones del socio -->
-            <div class="space-y-2">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-bodytext">
-                Membresías y Vigencia ({{ memberSubscriptions().length }})
-              </h3>
-              @if (memberSubscriptions().length === 0) {
-                <p class="text-xs text-bodytext italic p-3 rounded border border-dashed border-border">
-                  Sin membresías registradas aún. Vende un plan en POS o asígnalo en Recepción.
-                </p>
-              } @else {
-                <div class="space-y-1.5">
-                  @for (sub of memberSubscriptions(); track sub.id) {
-                    <div class="p-2.5 rounded border border-border bg-surface flex items-center justify-between gap-2 text-xs">
-                      <div class="min-w-0">
-                        <p class="font-semibold text-link truncate">{{ sub.planName || 'Plan' }}</p>
-                        <p class="text-[11px] text-bodytext">
-                          {{ sub.startDate }} → {{ sub.endDate }}
-                          @if (sub.planMode === 'SESSION_PACK' && sub.remainingSessions !== null && sub.remainingSessions !== undefined) {
-                            · {{ sub.remainingSessions }}/{{ sub.initialSessions }} sesiones
-                          }
-                        </p>
-                      </div>
-                      <app-badge [color]="sub.status === 'ACTIVE' ? 'success' : sub.status === 'FROZEN' ? 'warning' : 'neutral'">
-                        {{ sub.status }}
-                      </app-badge>
+              @if (hasSubscriptionsModule()) {
+                <div class="flex items-center justify-between gap-3 border-t md:border-t-0 md:border-l border-border pt-3 md:pt-0 md:pl-4">
+                  <div class="min-w-0 space-y-1">
+                    <p class="text-xs font-bold text-link">Pase Digital QR</p>
+                    <p class="text-[11px] font-mono text-bodytext truncate" data-testid="member-qr-value">
+                      {{ activeQrCredential()?.credentialValue || 'Generando QR...' }}
+                    </p>
+                    <div class="flex items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        data-testid="member-qr-download-btn"
+                        [disabled]="!qrDataUrl()"
+                        (click)="downloadQrPng()"
+                        class="px-2 py-1 rounded bg-primary text-white text-[11px] font-semibold hover:bg-primaryemphasis disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <app-icon name="download" size="xs"></app-icon>
+                        PNG
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="member-qr-regenerate-btn"
+                        (click)="regenerateQr()"
+                        class="px-2 py-1 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer"
+                      >
+                        Rotar QR
+                      </button>
                     </div>
+                  </div>
+                  @if (qrDataUrl(); as qrImg) {
+                    <img
+                      [src]="qrImg"
+                      alt="Código QR del socio"
+                      data-testid="member-qr-image"
+                      class="w-20 h-20 rounded border border-border bg-white p-1 shrink-0"
+                    />
                   }
                 </div>
               }
             </div>
+
+            <!-- Suscripciones del socio (solo si tiene módulo de suscripciones habilitado) -->
+            @if (hasSubscriptionsModule()) {
+              <div class="space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-bodytext">
+                  Membresías y Vigencia ({{ memberSubscriptions().length }})
+                </h3>
+                @if (memberSubscriptions().length === 0) {
+                  <p class="text-xs text-bodytext italic p-3 rounded border border-dashed border-border">
+                    Sin membresías registradas aún. Vende un plan en POS o asígnalo en Recepción.
+                  </p>
+                } @else {
+                  <div class="space-y-1.5">
+                    @for (sub of memberSubscriptions(); track sub.id) {
+                      <div class="p-2.5 rounded border border-border bg-surface flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                          <p class="font-semibold text-link truncate">{{ sub.planName || 'Plan' }}</p>
+                          <p class="text-[11px] text-bodytext">
+                            {{ sub.startDate }} → {{ sub.endDate }}
+                            @if (sub.planMode === 'SESSION_PACK' && sub.remainingSessions !== null && sub.remainingSessions !== undefined) {
+                              · {{ sub.remainingSessions }}/{{ sub.initialSessions }} sesiones
+                            }
+                          </p>
+                        </div>
+                        <app-badge [color]="sub.status === 'ACTIVE' ? 'success' : sub.status === 'FROZEN' ? 'warning' : 'neutral'">
+                          {{ sub.status }}
+                        </app-badge>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
           }
 
           <!-- Datos básicos -->
@@ -401,77 +407,79 @@ import {
             </div>
           </div>
 
-          <!-- Ficha de Emergencia y Observaciones Médicas -->
-          <div class="p-4 rounded-lg border border-border bg-surface-muted/50 space-y-3">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-bodytext">
-              Ficha Fitness y Contacto de Emergencia
-            </h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="member-emergency-name" class="text-xs font-semibold text-link block mb-1">
-                  Contacto de Emergencia
-                </label>
-                <input
-                  id="member-emergency-name"
-                  type="text"
-                  [ngModel]="emergencyContactName()"
-                  (ngModelChange)="emergencyContactName.set($event); markDirty()"
-                  name="emergencyContactName"
-                  placeholder="Nombre de familiar / contacto"
-                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-                />
+          @if (hasSubscriptionsModule()) {
+            <!-- Ficha de Emergencia y Observaciones Médicas -->
+            <div class="p-4 rounded-lg border border-border bg-surface-muted/50 space-y-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-bodytext">
+                Ficha Fitness y Contacto de Emergencia
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="member-emergency-name" class="text-xs font-semibold text-link block mb-1">
+                    Contacto de Emergencia
+                  </label>
+                  <input
+                    id="member-emergency-name"
+                    type="text"
+                    [ngModel]="emergencyContactName()"
+                    (ngModelChange)="emergencyContactName.set($event); markDirty()"
+                    name="emergencyContactName"
+                    placeholder="Nombre de familiar / contacto"
+                    class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label for="member-emergency-phone" class="text-xs font-semibold text-link block mb-1">
+                    Teléfono de Emergencia
+                  </label>
+                  <input
+                    id="member-emergency-phone"
+                    type="tel"
+                    [ngModel]="emergencyContactPhone()"
+                    (ngModelChange)="emergencyContactPhone.set($event); markDirty()"
+                    name="emergencyContactPhone"
+                    placeholder="+591 71111111"
+                    class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
+                </div>
               </div>
               <div>
-                <label for="member-emergency-phone" class="text-xs font-semibold text-link block mb-1">
-                  Teléfono de Emergencia
+                <label for="member-medical-notes" class="text-xs font-semibold text-link block mb-1">
+                  Observaciones Médicas / Lesiones
                 </label>
-                <input
-                  id="member-emergency-phone"
-                  type="tel"
-                  [ngModel]="emergencyContactPhone()"
-                  (ngModelChange)="emergencyContactPhone.set($event); markDirty()"
-                  name="emergencyContactPhone"
-                  placeholder="+591 71111111"
+                <textarea
+                  id="member-medical-notes"
+                  rows="2"
+                  [ngModel]="medicalNotes()"
+                  (ngModelChange)="medicalNotes.set($event); markDirty()"
+                  name="medicalNotes"
+                  placeholder="Alergias, restricciones cardiovasculares o lesiones relevantes..."
                   class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-                />
+                ></textarea>
               </div>
             </div>
-            <div>
-              <label for="member-medical-notes" class="text-xs font-semibold text-link block mb-1">
-                Observaciones Médicas / Lesiones
-              </label>
-              <textarea
-                id="member-medical-notes"
-                rows="2"
-                [ngModel]="medicalNotes()"
-                (ngModelChange)="medicalNotes.set($event); markDirty()"
-                name="medicalNotes"
-                placeholder="Alergias, restricciones cardiovasculares o lesiones relevantes..."
-                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-              ></textarea>
-            </div>
-          </div>
 
-          <!-- Tarjeta Próximamente deshabilitada (PB-097 Medidas Corporales) -->
-          <div
-            data-testid="member-biometrics-coming-soon"
-            aria-disabled="true"
-            class="p-4 rounded-lg border border-dashed border-border bg-surface-muted/70 opacity-65 select-none pointer-events-none"
-          >
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <span class="text-xs font-bold text-bodytext uppercase tracking-wider">
-                Medidas Corporales y Objetivos (Antropometría)
-              </span>
-              <span class="px-2 py-0.5 rounded-full bg-surface border border-border text-[10px] font-bold text-bodytext">
-                Próximamente · PB-097
-              </span>
+            <!-- Tarjeta Próximamente deshabilitada (PB-097 Medidas Corporales) -->
+            <div
+              data-testid="member-biometrics-coming-soon"
+              aria-disabled="true"
+              class="p-4 rounded-lg border border-dashed border-border bg-surface-muted/70 opacity-65 select-none pointer-events-none"
+            >
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold text-bodytext uppercase tracking-wider">
+                  Medidas Corporales y Objetivos (Antropometría)
+                </span>
+                <span class="px-2 py-0.5 rounded-full bg-surface border border-border text-[10px] font-bold text-bodytext">
+                  Próximamente · PB-097
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs text-bodytext">
+                <div class="p-2 rounded bg-surface border border-border">Peso (kg): —</div>
+                <div class="p-2 rounded bg-surface border border-border">Altura (cm): —</div>
+                <div class="p-2 rounded bg-surface border border-border">Objetivo: —</div>
+              </div>
             </div>
-            <div class="grid grid-cols-3 gap-2 text-xs text-bodytext">
-              <div class="p-2 rounded bg-surface border border-border">Peso (kg): —</div>
-              <div class="p-2 rounded bg-surface border border-border">Altura (cm): —</div>
-              <div class="p-2 rounded bg-surface border border-border">Objetivo: —</div>
-            </div>
-          </div>
+          }
         </form>
 
         <div drawerFooter class="flex items-center justify-end gap-2">
@@ -498,6 +506,24 @@ export class MembersComponent implements OnInit {
   private readonly accessService = inject(AccessControlService);
   private readonly branchContextService = inject(BranchContextService);
   private readonly notificationService = inject(NotificationService, { optional: true });
+  private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
+
+  readonly hasSubscriptionsModule = computed<boolean>(() => {
+    const svc = this.verticalProfileService;
+    if (svc && typeof svc.hasProgram === 'function') {
+      return svc.hasProgram('SUBSCRIPTIONS_PLANS') || svc.hasProgram('ACCESS_RECEPTION');
+    }
+    return true;
+  });
+
+  readonly pageTitle = computed<string>(() =>
+    this.hasSubscriptionsModule() ? 'Socios y Clientes' : 'Clientes'
+  );
+  readonly pageSubtitle = computed<string>(() =>
+    this.hasSubscriptionsModule()
+      ? 'Directorio unificado, credencial QR de acceso, ficha de emergencia y vigencia de membresías.'
+      : 'Directorio unificado de clientes para ventas en POS, facturación y seguimiento CRM.'
+  );
 
   readonly customers = signal<CustomerDto[]>([]);
   readonly isLoading = signal<boolean>(false);

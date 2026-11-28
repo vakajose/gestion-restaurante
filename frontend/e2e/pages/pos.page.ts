@@ -26,7 +26,7 @@ export class PosPage {
     this.selectMenuTemplate = this.page.locator('[data-testid="select-menu-template"]');
     this.confirmOpenShiftBtn = this.page.locator('[data-testid="confirm-open-shift-btn"]');
     this.openCheckoutBtn = this.page.locator('[data-testid="open-checkout-btn"]');
-    this.checkoutModal = this.page.locator('h2:has-text("Cobrar Comanda de Venta")');
+    this.checkoutModal = this.page.locator('[data-testid="pos-payment-panel"]');
     this.confirmCheckoutBtn = this.page.locator('[data-testid="confirm-checkout-btn"]');
     this.ticketModal = this.page.locator('[data-testid="ticket-modal"]');
     this.closeTicketBtn = this.page.locator('[data-testid="close-ticket-btn"]');
@@ -61,7 +61,7 @@ export class PosPage {
     if (await this.welcomeOpenShiftBtn.isVisible()) {
       await this.welcomeOpenShiftBtn.click();
     } else {
-      const topBtn = this.page.locator('[data-testid="desktop-open-shift-btn"]');
+      const topBtn = this.page.locator('[data-testid="open-shift-cta-btn"]');
       if (await topBtn.isVisible()) {
         await topBtn.click();
       }

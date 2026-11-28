@@ -482,3 +482,135 @@ export interface TenantUserDto {
   authorizedBranchIds: string[];
   createdAt: string;
 }
+
+export interface VerticalCapabilitiesDto {
+  hasRecipes: boolean;
+  hasDailyMenus: boolean;
+  hasModifiers: boolean;
+  hasServiceModalities: boolean;
+  hasKitchenComanda: boolean;
+  hasDirectInventory: boolean;
+  hasCustomers: boolean;
+  hasSubscriptions: boolean;
+  hasAccessControl: boolean;
+}
+
+export interface VerticalTemplateOptionDto {
+  code: string;
+  title: string;
+  subtitle: string;
+  sampleItems: string[];
+  emptyTemplate: boolean;
+}
+
+export interface VerticalMenuChildDto {
+  id: string;
+  label: string;
+  route: string;
+  queryParams?: Record<string, string>;
+  testId?: string;
+  exactRoute?: boolean;
+  visible?: boolean;
+  requiredCapability?: keyof VerticalCapabilitiesDto | string | null;
+  permissions?: string[];
+  anyPermissions?: string[];
+  roles?: string[];
+  programCode?: string | null;
+}
+
+export interface VerticalMenuItemDto {
+  id: string;
+  label: string;
+  shortLabel?: string;
+  icon: string;
+  route?: string | null;
+  queryParams?: Record<string, string>;
+  testId?: string;
+  exactRoute?: boolean;
+  defaultExpanded?: boolean;
+  visible?: boolean;
+  requiredCapability?: keyof VerticalCapabilitiesDto | string | null;
+  permissions?: string[];
+  anyPermissions?: string[];
+  roles?: string[];
+  children?: VerticalMenuChildDto[];
+  programCode?: string | null;
+}
+
+export interface VerticalMenuSectionDto {
+  id: string;
+  caption: string;
+  visible?: boolean;
+  items: VerticalMenuItemDto[];
+}
+
+export interface SystemProgramDto {
+  code: string;
+  parentCode: string | null;
+  routePath: string;
+  queryParams: Record<string, string>;
+  defaultLabel: string;
+  defaultShortLabel: string;
+  defaultIcon: string;
+  testId: string;
+  exactRoute: boolean;
+  module: string;
+  sortOrder: number;
+  active: boolean;
+  permissions: string[];
+}
+
+export interface TenantProgramOverrideDto {
+  programCode: string;
+  effect: 'GRANT' | 'REVOKE';
+  reason: string | null;
+  updatedAt: string;
+}
+
+export interface TenantProgramsAndMenuDto {
+  tenantId: string;
+  businessVertical: string;
+  effectiveProgramCodes: string[];
+  inheritedProgramCodes: string[];
+  overrides: TenantProgramOverrideDto[];
+  hasCustomMenu: boolean;
+  menuSections: VerticalMenuSectionDto[];
+  availablePrograms: SystemProgramDto[];
+}
+
+export interface UpdateTenantProgramsRequest {
+  overrides: Array<{
+    programCode: string;
+    effect: 'GRANT' | 'REVOKE';
+    reason?: string | null;
+  }>;
+}
+
+export interface UpdateTenantMenuRequest {
+  menuSections: VerticalMenuSectionDto[];
+}
+
+export interface VerticalProfileDto {
+  code: string;
+  displayName: string;
+  description: string;
+  enabled: boolean;
+  comingSoon: boolean;
+  capabilities: VerticalCapabilitiesDto;
+  labels: Record<string, string>;
+  defaultCancellationPolicy: string;
+  availableTemplates: VerticalTemplateOptionDto[];
+  menuSections: VerticalMenuSectionDto[];
+  effectiveProgramCodes?: string[];
+}
+
+export interface UpdateVerticalProfileRequest {
+  displayName: string;
+  description: string;
+  enabled: boolean;
+  comingSoon: boolean;
+  defaultCancellationPolicy: string;
+  capabilities: VerticalCapabilitiesDto;
+  labels: Record<string, string>;
+  menuSections: VerticalMenuSectionDto[];
+}

@@ -1,8 +1,13 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AuthService } from './auth.service';
 import { VerticalProfileService } from './vertical-profile.service';
-import { VerticalCapabilitiesDto } from '../models/company.models';
-import { SolarIconName } from '../../shared/components/ui';
+import {
+  VerticalCapabilitiesDto,
+  VerticalMenuChildDto,
+  VerticalMenuItemDto,
+  VerticalMenuSectionDto,
+} from '../models/company.models';
+import { SOLAR_ICON_REGISTRY, SolarIconName } from '../../shared/components/ui';
 
 export interface NavChildItem {
   id: string;
@@ -11,7 +16,9 @@ export interface NavChildItem {
   queryParams?: Record<string, string>;
   testId: string;
   exactRoute?: boolean;
+  openInNewTab?: boolean;
   requiredCapability?: keyof VerticalCapabilitiesDto;
+  programCode?: string;
   permissions?: string[];
   anyPermissions?: string[];
   roles?: string[];
@@ -26,12 +33,21 @@ export interface NavItem {
   queryParams?: Record<string, string>;
   testId: string;
   exactRoute?: boolean;
+  openInNewTab?: boolean;
   defaultExpanded?: boolean;
   children?: NavChildItem[];
   requiredCapability?: keyof VerticalCapabilitiesDto;
+  programCode?: string;
   permissions?: string[];
   anyPermissions?: string[];
   roles?: string[];
+}
+
+export interface ModuleTabItem {
+  tabKey: string;
+  label: string;
+  testId: string;
+  programCode?: string;
 }
 
 export interface NavSection {
@@ -50,13 +66,164 @@ export class NavigationRegistryService {
   readonly sections = computed<NavSection[]>(() => {
     const profile = this.verticalProfileService.profile();
     const caps = profile.capabilities;
+    const effectivePrograms = profile.effectiveProgramCodes;
     const labels = profile.labels || {};
 
+    const rawSections: NavSection[] =
+      profile.menuSections && profile.menuSections.length > 0
+        ? this.mapDynamicSections(profile.menuSections)
+        : this.buildFallbackSections(labels);
+
+    return rawSections
+      .map((section) => ({
+        ...section,
+        items: section.items
+          .filter((item) => this.isEntryAllowed(item, caps, effectivePrograms))
+          .map((item) => {
+            if (!item.children || item.children.length === 0) {
+              return { ...item, children: undefined };
+            }
+            const visibleChildren = item.children.filter((child) =>
+              this.isEntryAllowed(child, caps, effectivePrograms)
+            );
+            return {
+              ...item,
+              children: visibleChildren,
+            };
+          })
+          .filter((item) => !item.children || item.children.length > 0 || !!item.route),
+      }))
+      .filter((section) => section.items.length > 0);
+  });
+
+  /**
+   * Extrae las pestañas dinámicas (hijos Nivel 2 o ítems Nivel 1 promovidos) asociadas
+   * a una ruta base como `/catalog` o `/inventory` manteniendo orden y títulos configurados.
+   */
+  getModuleTabs(baseRoute: string): ModuleTabItem[] {
+    const seen = new Set<string>();
+    const tabs: ModuleTabItem[] = [];
+    for (const section of this.sections()) {
+      for (const item of section.items) {
+        if (item.route === baseRoute && item.queryParams?.['tab']) {
+          const tabKey = item.queryParams['tab'];
+          if (!seen.has(tabKey)) {
+            seen.add(tabKey);
+            tabs.push({
+              tabKey,
+              label: item.label,
+              testId: item.testId,
+              programCode: item.programCode,
+            });
+          }
+        }
+        for (const child of item.children ?? []) {
+          if (child.route === baseRoute && child.queryParams?.['tab']) {
+            const tabKey = child.queryParams['tab'];
+            if (!seen.has(tabKey)) {
+              seen.add(tabKey);
+              tabs.push({
+                tabKey,
+                label: child.label,
+                testId: child.testId,
+                programCode: child.programCode,
+              });
+            }
+          }
+        }
+      }
+    }
+    return tabs;
+  }
+
+  private mapDynamicSections(dynamicSections: VerticalMenuSectionDto[]): NavSection[] {
+    return dynamicSections
+      .filter((section) => section.visible !== false)
+      .map((section) => ({
+        id: section.id,
+        caption: section.caption,
+        items: (section.items || [])
+          .filter((item) => item.visible !== false)
+          .map((item) => this.mapDynamicItem(item)),
+      }));
+  }
+
+  private mapDynamicItem(item: VerticalMenuItemDto): NavItem {
+    const queryParams =
+      item.queryParams && Object.keys(item.queryParams).length > 0 ? item.queryParams : undefined;
+    const visibleChildren = (item.children || [])
+      .filter((child) => child.visible !== false)
+      .map((child) => this.mapDynamicChild(child));
+
+    return {
+      id: item.id,
+      label: item.label,
+      shortLabel: item.shortLabel || undefined,
+      icon: this.resolveSafeIcon(item.icon),
+      route: item.route || undefined,
+      queryParams,
+      testId: item.testId || `nav-${item.id}`,
+      exactRoute: !!item.exactRoute,
+      openInNewTab: this.isKioskEntry(item.programCode, item.route),
+      defaultExpanded: !!item.defaultExpanded,
+      requiredCapability: this.toCapabilityKey(item.requiredCapability),
+      programCode: item.programCode || undefined,
+      permissions: item.permissions && item.permissions.length > 0 ? item.permissions : undefined,
+      anyPermissions:
+        item.anyPermissions && item.anyPermissions.length > 0 ? item.anyPermissions : undefined,
+      roles: item.roles && item.roles.length > 0 ? item.roles : undefined,
+      children: visibleChildren.length > 0 ? visibleChildren : undefined,
+    };
+  }
+
+  private mapDynamicChild(child: VerticalMenuChildDto): NavChildItem {
+    const queryParams =
+      child.queryParams && Object.keys(child.queryParams).length > 0 ? child.queryParams : undefined;
+    return {
+      id: child.id,
+      label: child.label,
+      route: child.route,
+      queryParams,
+      testId: child.testId || `nav-${child.id}`,
+      exactRoute: !!child.exactRoute,
+      openInNewTab: this.isKioskEntry(child.programCode, child.route),
+      requiredCapability: this.toCapabilityKey(child.requiredCapability),
+      programCode: child.programCode || undefined,
+      permissions: child.permissions && child.permissions.length > 0 ? child.permissions : undefined,
+      anyPermissions:
+        child.anyPermissions && child.anyPermissions.length > 0 ? child.anyPermissions : undefined,
+      roles: child.roles && child.roles.length > 0 ? child.roles : undefined,
+    };
+  }
+
+  private isKioskEntry(programCode?: string | null, route?: string | null): boolean {
+    return (
+      programCode === 'ACCESS_KIOSK' ||
+      route === '/subscriptions/kiosk' ||
+      route === '/gym/kiosk'
+    );
+  }
+
+  private resolveSafeIcon(icon?: string | null): SolarIconName {
+    if (icon && icon in SOLAR_ICON_REGISTRY) {
+      return icon as SolarIconName;
+    }
+    return 'list';
+  }
+
+  private toCapabilityKey(cap?: string | null): keyof VerticalCapabilitiesDto | undefined {
+    if (!cap || cap.trim().length === 0) {
+      return undefined;
+    }
+    return cap.trim() as keyof VerticalCapabilitiesDto;
+  }
+
+  private buildFallbackSections(labels: Record<string, string>): NavSection[] {
     const sellablePlural = labels['sellablePlural'] || 'Platos';
     const menuPlural = labels['menuPlural'] || 'Menús del Día';
     const ingredientPlural = labels['ingredientPlural'] || 'Insumos';
 
-    const rawSections: NavSection[] = [
+    return [
       {
         id: 'daily-ops',
         caption: 'Operaciones Diarias',
@@ -68,6 +235,7 @@ export class NavigationRegistryService {
             icon: 'pos-terminal',
             route: '/pos',
             testId: 'nav-pos',
+            programCode: 'POS_TERMINAL',
             permissions: ['pos:access'],
           },
           {
@@ -77,36 +245,40 @@ export class NavigationRegistryService {
             icon: 'wallet-money',
             route: '/cash-control',
             testId: 'nav-cash-control',
+            programCode: 'CASH_CONTROL',
             permissions: ['finance:shifts'],
+          },
+          {
+            id: 'customers',
+            label: 'Clientes',
+            shortLabel: 'Clientes',
+            icon: 'id-card',
+            route: '/customers',
+            testId: 'nav-customers',
+            requiredCapability: 'hasCustomers',
+            programCode: 'CRM_CUSTOMERS',
+            permissions: ['customers:read'],
           },
           {
             id: 'gym-reception',
             label: 'Recepción y Vigencias',
             shortLabel: 'Recepción',
             icon: 'how-to-reg',
-            route: '/gym/reception',
+            route: '/subscriptions/reception',
             testId: 'nav-gym-reception',
             requiredCapability: 'hasSubscriptions',
+            programCode: 'ACCESS_RECEPTION',
             anyPermissions: ['subscriptions:read', 'access:checkin'],
-          },
-          {
-            id: 'gym-members',
-            label: 'Socios y QR',
-            shortLabel: 'Socios',
-            icon: 'id-card',
-            route: '/gym/members',
-            testId: 'nav-gym-members',
-            requiredCapability: 'hasSubscriptions',
-            permissions: ['customers:read'],
           },
           {
             id: 'gym-plans',
             label: 'Planes y Triggers',
             shortLabel: 'Planes',
             icon: 'fitness',
-            route: '/gym/plans',
+            route: '/subscriptions/plans',
             testId: 'nav-gym-plans',
             requiredCapability: 'hasSubscriptions',
+            programCode: 'SUBSCRIPTIONS_PLANS',
             permissions: ['subscription_plans:read'],
           },
           {
@@ -114,9 +286,11 @@ export class NavigationRegistryService {
             label: 'Kiosco de Acceso',
             shortLabel: 'Kiosco',
             icon: 'qr-code',
-            route: '/gym/kiosk',
+            route: '/subscriptions/kiosk',
             testId: 'nav-gym-kiosk',
+            openInNewTab: true,
             requiredCapability: 'hasAccessControl',
+            programCode: 'ACCESS_KIOSK',
             permissions: ['access:checkin_kiosk'],
           },
         ],
@@ -133,7 +307,8 @@ export class NavigationRegistryService {
             route: '/catalog',
             testId: 'nav-catalog',
             defaultExpanded: false,
-            anyPermissions: ['catalog:write', 'inventory:read'],
+            programCode: 'CATALOG_ITEMS',
+            anyPermissions: ['catalog:read', 'catalog:write', 'inventory:read'],
             roles: ['ADMIN_TENANT', 'BRANCH_MANAGER', 'SUPERADMIN'],
             children: [
               {
@@ -142,6 +317,7 @@ export class NavigationRegistryService {
                 route: '/catalog',
                 queryParams: { tab: 'dishes' },
                 testId: 'nav-catalog-dishes',
+                programCode: 'CATALOG_ITEMS',
               },
               {
                 id: 'catalog-menus',
@@ -150,6 +326,7 @@ export class NavigationRegistryService {
                 queryParams: { tab: 'menus' },
                 testId: 'nav-catalog-menus',
                 requiredCapability: 'hasDailyMenus',
+                programCode: 'CATALOG_MENUS',
               },
               {
                 id: 'catalog-combos',
@@ -157,6 +334,7 @@ export class NavigationRegistryService {
                 route: '/catalog',
                 queryParams: { tab: 'combos' },
                 testId: 'nav-catalog-combos',
+                programCode: 'CATALOG_COMBOS',
               },
               {
                 id: 'catalog-modifiers',
@@ -165,6 +343,7 @@ export class NavigationRegistryService {
                 queryParams: { tab: 'modifiers' },
                 testId: 'nav-catalog-modifiers',
                 requiredCapability: 'hasModifiers',
+                programCode: 'CATALOG_MODIFIERS',
               },
               {
                 id: 'catalog-categories',
@@ -172,6 +351,7 @@ export class NavigationRegistryService {
                 route: '/catalog',
                 queryParams: { tab: 'categories' },
                 testId: 'nav-catalog-categories',
+                programCode: 'CATALOG_CATEGORIES',
               },
               {
                 id: 'catalog-ingredients',
@@ -180,6 +360,7 @@ export class NavigationRegistryService {
                 queryParams: { tab: 'ingredients' },
                 testId: 'nav-catalog-ingredients',
                 requiredCapability: 'hasRecipes',
+                programCode: 'CATALOG_RECIPES',
               },
               {
                 id: 'catalog-rules',
@@ -187,6 +368,7 @@ export class NavigationRegistryService {
                 route: '/catalog',
                 queryParams: { tab: 'rules' },
                 testId: 'nav-catalog-rules',
+                programCode: 'CATALOG_RULES',
               },
             ],
           },
@@ -198,6 +380,7 @@ export class NavigationRegistryService {
             route: '/inventory',
             testId: 'nav-inventory',
             defaultExpanded: false,
+            programCode: 'INVENTORY_STOCK',
             permissions: ['inventory:read'],
             children: [
               {
@@ -206,6 +389,7 @@ export class NavigationRegistryService {
                 route: '/inventory',
                 queryParams: { tab: 'stock' },
                 testId: 'nav-inventory-stock',
+                programCode: 'INVENTORY_STOCK',
               },
               {
                 id: 'inventory-batch-load',
@@ -213,6 +397,7 @@ export class NavigationRegistryService {
                 route: '/inventory',
                 queryParams: { tab: 'batch-load' },
                 testId: 'nav-inventory-batch-load',
+                programCode: 'INVENTORY_BATCH_LOAD',
               },
               {
                 id: 'inventory-batch-history',
@@ -220,6 +405,7 @@ export class NavigationRegistryService {
                 route: '/inventory',
                 queryParams: { tab: 'batch-history' },
                 testId: 'nav-inventory-batch-history',
+                programCode: 'INVENTORY_BATCH_HISTORY',
               },
               {
                 id: 'inventory-kardex',
@@ -227,6 +413,7 @@ export class NavigationRegistryService {
                 route: '/inventory',
                 queryParams: { tab: 'kardex' },
                 testId: 'nav-inventory-kardex',
+                programCode: 'INVENTORY_KARDEX',
               },
             ],
           },
@@ -328,39 +515,24 @@ export class NavigationRegistryService {
         ],
       },
     ];
-
-    return rawSections
-      .map((section) => ({
-        ...section,
-        items: section.items
-          .filter((item) => this.isEntryAllowed(item, caps))
-          .map((item) => {
-            if (!item.children) {
-              return item;
-            }
-            const visibleChildren = item.children.filter((child) =>
-              this.isEntryAllowed(child, caps)
-            );
-            return {
-              ...item,
-              children: visibleChildren,
-            };
-          })
-          .filter((item) => !item.children || item.children.length > 0 || !!item.route),
-      }))
-      .filter((section) => section.items.length > 0);
-  });
+  }
 
   private isEntryAllowed(
     entry: {
       requiredCapability?: keyof VerticalCapabilitiesDto;
+      programCode?: string;
       permissions?: string[];
       anyPermissions?: string[];
       roles?: string[];
     },
-    caps: VerticalCapabilitiesDto
+    caps: VerticalCapabilitiesDto,
+    effectivePrograms?: string[]
   ): boolean {
-    if (entry.requiredCapability && !caps[entry.requiredCapability]) {
+    if (effectivePrograms && effectivePrograms.length > 0) {
+      if (entry.programCode && !effectivePrograms.includes(entry.programCode)) {
+        return false;
+      }
+    } else if (entry.requiredCapability && !caps?.[entry.requiredCapability]) {
       return false;
     }
 
@@ -372,15 +544,22 @@ export class NavigationRegistryService {
       return true;
     }
 
-    const permMatch = hasPerms
-      ? entry.permissions!.every((p) => this.authService.hasPermission(p))
-      : false;
-    const anyPermMatch = hasAnyPerms
-      ? this.authService.hasPrivilege(entry.anyPermissions!)
-      : false;
-    const roleMatch = hasRoles
-      ? entry.roles!.some((r) => this.authService.hasRole(r))
-      : false;
+    const permFn =
+      typeof this.authService.hasPermission === 'function'
+        ? (p: string) => this.authService.hasPermission(p)
+        : () => false;
+    const privFn =
+      typeof this.authService.hasPrivilege === 'function'
+        ? (p: string[]) => this.authService.hasPrivilege(p)
+        : () => false;
+    const roleFn =
+      typeof this.authService.hasRole === 'function'
+        ? (r: string) => this.authService.hasRole(r)
+        : () => false;
+
+    const permMatch = hasPerms ? entry.permissions!.every(permFn) : false;
+    const anyPermMatch = hasAnyPerms ? privFn(entry.anyPermissions!) : false;
+    const roleMatch = hasRoles ? entry.roles!.some(roleFn) : false;
 
     if (hasPerms && !hasAnyPerms && !hasRoles) {
       return permMatch;

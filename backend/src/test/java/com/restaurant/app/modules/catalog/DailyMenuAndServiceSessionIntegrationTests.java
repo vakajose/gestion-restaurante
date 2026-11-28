@@ -25,6 +25,8 @@ import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.PriceMode;
+import com.restaurant.app.modules.catalog.api.SalesListRuleDto;
+import com.restaurant.app.modules.catalog.api.SalesListSelectionMode;
 import com.restaurant.app.modules.catalog.api.ShiftMenuDto;
 import com.restaurant.app.modules.catalog.api.ShiftMenuItemDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
@@ -904,5 +906,207 @@ class DailyMenuAndServiceSessionIntegrationTests {
         assertThat(new BigDecimal(overview.path("totalInitialCash").asText())).isEqualByComparingTo("100.00");
         assertThat(new BigDecimal(overview.path("totalCashSales").asText())).isEqualByComparingTo(expectedSale);
         assertThat(new BigDecimal(overview.path("totalExpectedCash").asText())).isEqualByComparingTo(expectedCash);
+    }
+
+    @Test
+    @DisplayName("TASK-916: Listas de Venta declarativas (INCLUDE con reglas por categoría/tipado y EXCLUDE sin materializar catálogo completo)")
+    void testDeclarativeSalesListsIncludeRulesAndExcludeMode() throws Exception {
+        // 1. Crear dos categorías dedicadas y 3 vendibles (SERVICE, PHYSICAL_DIRECT, PHYSICAL_PREPARED)
+        String catSuffix = UUID.randomUUID().toString().substring(0, 6);
+        MvcResult catARes = mockMvc.perform(post("/api/v1/catalog/categories")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Cat Incluidos %s", "codePrefix": "I%s", "icon": "🏷️", "sortOrder": 10}
+                    """.formatted(catSuffix, catSuffix.substring(0, 3).toUpperCase())))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID catAId = UUID.fromString(objectMapper.readTree(catARes.getResponse().getContentAsString()).path("id").asText());
+
+        MvcResult catBRes = mockMvc.perform(post("/api/v1/catalog/categories")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Cat Excluidos %s", "codePrefix": "E%s", "icon": "🚫", "sortOrder": 11}
+                    """.formatted(catSuffix, catSuffix.substring(0, 3).toUpperCase())))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID catBId = UUID.fromString(objectMapper.readTree(catBRes.getResponse().getContentAsString()).path("id").asText());
+
+        MvcResult directDishRes = mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "categoryId": "%s",
+                        "branchId": "%s",
+                        "code": "DIR-%s",
+                        "name": "Bebida Directa",
+                        "salePrice": 18.00,
+                        "isActive": true,
+                        "inventoryStrategy": "DISH_AS_INVENTORY_UNIT",
+                        "itemType": "PHYSICAL_PRODUCT",
+                        "syncToInventory": false
+                    }
+                    """.formatted(catAId, isolatedBranchId, catSuffix)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID directDishId = UUID.fromString(objectMapper.readTree(directDishRes.getResponse().getContentAsString()).path("id").asText());
+
+        MvcResult serviceDishRes = mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "categoryId": "%s",
+                        "branchId": "%s",
+                        "code": "SRV-%s",
+                        "name": "Pase Diario Gym",
+                        "salePrice": 45.00,
+                        "isActive": true,
+                        "inventoryStrategy": "COMMERCIAL_NO_INVENTORY",
+                        "itemType": "SERVICE"
+                    }
+                    """.formatted(catBId, isolatedBranchId, catSuffix)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID serviceDishId = UUID.fromString(objectMapper.readTree(serviceDishRes.getResponse().getContentAsString()).path("id").asText());
+
+        MvcResult prepDishRes = mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "categoryId": "%s",
+                        "branchId": "%s",
+                        "code": "PRP-%s",
+                        "name": "Bowl Proteico",
+                        "salePrice": 35.00,
+                        "isActive": true,
+                        "inventoryStrategy": "RECIPE_BOM_STRICT",
+                        "itemType": "PHYSICAL_PRODUCT"
+                    }
+                    """.formatted(catBId, isolatedBranchId, catSuffix)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID prepDishId = UUID.fromString(objectMapper.readTree(prepDishRes.getResponse().getContentAsString()).path("id").asText());
+
+        // 2. Modo INCLUDE: regla por categoría (catAId) + ítem explícito con overridePrice (serviceDishId)
+        CreateDailyMenuRequest includeReq = new CreateDailyMenuRequest(
+            isolatedBranchId,
+            "Lista Inclusión " + catSuffix,
+            "Incluye Cat A por regla y servicio con precio promo",
+            "ALL",
+            PriceMode.INDIVIDUAL_ITEMS,
+            null,
+            true,
+            List.of(new CreateDailyMenuItemRequest(serviceDishId, null, 5, new BigDecimal("39.00"), false, 1, true, false)),
+            List.of(),
+            null,
+            List.of(),
+            false,
+            SalesListSelectionMode.INCLUDE,
+            List.of(new SalesListRuleDto("CATEGORY", catAId.toString()))
+        );
+        DailyMenuDto includeMenu = dailyMenuPublicApi.createMenu(tenantId, includeReq);
+        assertThat(includeMenu.selectionMode()).isEqualTo(SalesListSelectionMode.INCLUDE);
+        assertThat(includeMenu.rules()).hasSize(1);
+        assertThat(includeMenu.items()).hasSize(1);
+        assertThat(includeMenu.resolvedItemCount()).isGreaterThanOrEqualTo(2);
+
+        // Herencia dinámica: al crear otro producto en catAId, resolvedItemCount sube sin editar la lista
+        MvcResult newCatADishRes = mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "categoryId": "%s",
+                        "branchId": "%s",
+                        "code": "DIR2-%s",
+                        "name": "Agua Isotónica",
+                        "salePrice": 12.00,
+                        "isActive": true,
+                        "inventoryStrategy": "DISH_AS_INVENTORY_UNIT",
+                        "itemType": "PHYSICAL_PRODUCT",
+                        "syncToInventory": false
+                    }
+                    """.formatted(catAId, isolatedBranchId, catSuffix)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID newCatADishId = UUID.fromString(objectMapper.readTree(newCatADishRes.getResponse().getContentAsString()).path("id").asText());
+
+        DailyMenuDto refreshedInclude = dailyMenuPublicApi.getMenuById(includeMenu.id());
+        assertThat(refreshedInclude.resolvedItemCount()).isEqualTo(includeMenu.resolvedItemCount() + 1);
+
+        // Abrir jornada con la lista INCLUDE y validar instanciación de regla + override + cupo
+        BranchServiceSessionDto includeSession = dailyMenuPublicApi.configureServiceSession(
+            tenantId,
+            adminUserId,
+            new ConfigureServiceSessionRequest(isolatedBranchId, "DAILY_MENU", refreshedInclude.id(), Map.of(), List.of(), "Sesión Include Declarativa", List.of(refreshedInclude.id()))
+        );
+        List<ShiftMenuItemDto> sessionItems = includeSession.shiftMenu().items();
+        assertThat(sessionItems).extracting(ShiftMenuItemDto::dishId)
+            .contains(directDishId, newCatADishId, serviceDishId)
+            .doesNotContain(prepDishId);
+        ShiftMenuItemDto serviceShiftItem = sessionItems.stream()
+            .filter(i -> i.dishId().equals(serviceDishId))
+            .findFirst().orElseThrow();
+        assertThat(serviceShiftItem.effectivePrice()).isEqualByComparingTo("39.00");
+        assertThat(serviceShiftItem.initialQuota()).isEqualTo(5);
+
+        dailyMenuPublicApi.closeServiceSession(tenantId, includeSession.id());
+
+        // 3. Modo EXCLUDE: rechaza overridePrice en exclusiones
+        CreateDailyMenuRequest invalidExcludeReq = new CreateDailyMenuRequest(
+            isolatedBranchId,
+            "Lista Exclusión Inválida",
+            null,
+            "ALL",
+            PriceMode.INDIVIDUAL_ITEMS,
+            null,
+            true,
+            List.of(new CreateDailyMenuItemRequest(prepDishId, null, 0, new BigDecimal("10.00"), false, 1, true, true)),
+            List.of(),
+            null,
+            List.of(),
+            false,
+            SalesListSelectionMode.EXCLUDE,
+            List.of()
+        );
+        assertThatThrownBy(() -> dailyMenuPublicApi.createMenu(tenantId, invalidExcludeReq))
+            .isInstanceOf(ValidationException.class);
+
+        // 4. Modo EXCLUDE válido: excluye categoría B y excluye directDishId explícitamente sin materializar todo el catálogo
+        CreateDailyMenuRequest excludeReq = new CreateDailyMenuRequest(
+            isolatedBranchId,
+            "Lista Exclusión " + catSuffix,
+            "Todo activo excepto Cat B y Bebida Directa",
+            "ALL",
+            PriceMode.INDIVIDUAL_ITEMS,
+            null,
+            true,
+            List.of(new CreateDailyMenuItemRequest(directDishId, null, 0, null, false, 1, true, true)),
+            List.of(),
+            null,
+            List.of(),
+            false,
+            SalesListSelectionMode.EXCLUDE,
+            List.of(new SalesListRuleDto("CATEGORY", catBId.toString()))
+        );
+        DailyMenuDto excludeMenu = dailyMenuPublicApi.createMenu(tenantId, excludeReq);
+        assertThat(excludeMenu.selectionMode()).isEqualTo(SalesListSelectionMode.EXCLUDE);
+        assertThat(excludeMenu.items()).hasSize(1);
+
+        BranchServiceSessionDto excludeSession = dailyMenuPublicApi.configureServiceSession(
+            tenantId,
+            adminUserId,
+            new ConfigureServiceSessionRequest(isolatedBranchId, "DAILY_MENU", excludeMenu.id(), Map.of(), List.of(), "Sesión Exclude Declarativa", List.of(excludeMenu.id()))
+        );
+        assertThat(excludeSession.shiftMenu().items())
+            .extracting(ShiftMenuItemDto::dishId)
+            .contains(newCatADishId)
+            .doesNotContain(directDishId, serviceDishId, prepDishId);
+
+        dailyMenuPublicApi.closeServiceSession(tenantId, excludeSession.id());
     }
 }

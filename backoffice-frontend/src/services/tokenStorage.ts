@@ -11,6 +11,7 @@ const ADMIN_KEY = 'backoffice_admin';
  * - Solo metadatos no sensibles del perfil (admin) se conservan para UX de recarga.
  */
 let accessTokenInMemory: string | null = null;
+let accessTokenExpiresAtMs: number | null = null;
 
 function purgeLegacyLocalStorageTokens(): void {
   try {
@@ -26,8 +27,15 @@ export const tokenStorage = {
     return accessTokenInMemory;
   },
 
-  setAccessToken(token: string | null): void {
+  getAccessTokenExpiresAtMs(): number | null {
+    return accessTokenExpiresAtMs;
+  },
+
+  setAccessToken(token: string | null, expiresInSeconds?: number): void {
     accessTokenInMemory = token;
+    accessTokenExpiresAtMs = token
+      ? Date.now() + Math.max(30, expiresInSeconds ?? 900) * 1000
+      : null;
   },
 
   getRefreshToken(): string | null {
@@ -45,8 +53,14 @@ export const tokenStorage = {
     }
   },
 
-  saveSession(accessToken: string, _refreshToken: string | null, admin: PlatformPrincipal): void {
+  saveSession(
+    accessToken: string,
+    _refreshToken: string | null,
+    admin: PlatformPrincipal,
+    expiresInSeconds?: number,
+  ): void {
     accessTokenInMemory = accessToken;
+    accessTokenExpiresAtMs = Date.now() + Math.max(30, expiresInSeconds ?? 900) * 1000;
     purgeLegacyLocalStorageTokens();
     localStorage.setItem(ADMIN_KEY, JSON.stringify(admin));
   },
@@ -57,6 +71,7 @@ export const tokenStorage = {
 
   clear(): void {
     accessTokenInMemory = null;
+    accessTokenExpiresAtMs = null;
     purgeLegacyLocalStorageTokens();
     try {
       localStorage.removeItem(ADMIN_KEY);

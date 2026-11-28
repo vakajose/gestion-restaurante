@@ -28,7 +28,7 @@ public final class SystemPermissions {
     public static final String USERS_WRITE = "users:write";
     public static final String ROLES_MANAGE = "roles:manage";
 
-    // 3. Catálogo y Recetas
+    // 3. Catálogo y Materias Primas
     public static final String CATALOG_READ = "catalog:read";
     public static final String CATALOG_WRITE = "catalog:write";
 
@@ -86,16 +86,16 @@ public final class SystemPermissions {
     private static final List<PermissionCatalogItemDto> CATALOG_ITEMS = List.of(
         // POS
         new PermissionCatalogItemDto(POS_ACCESS, "Acceso a Terminal POS", "Permite ingresar a la pantalla de Punto de Venta", "POS"),
-        new PermissionCatalogItemDto(POS_ORDER_CREATE, "Crear y Cobrar Comandas", "Permite registrar nuevos pedidos y procesar cobros", "POS"),
-        new PermissionCatalogItemDto(POS_DISCOUNT_APPLY, "Aplicar Descuentos y Cortesías", "Autoriza aplicar descuentos manuales o promociones sobre comandas", "POS"),
-        new PermissionCatalogItemDto(POS_VOID_ITEM, "Anular Ítems o Tickets", "Permite anular líneas de comanda ya enviadas a cocina", "POS"),
-        new PermissionCatalogItemDto(POS_KDS, "Monitor de Cocina (KDS)", "Permite ver y despachar comandas en el monitor de cocina/barra", "POS"),
-        new PermissionCatalogItemDto(POS_PRICE_OVERRIDE, "Sobrescribir Precios Manualmente (Precio Libre)", "Permite modificar el precio unitario final de ítems y comanda en POS", "POS"),
+        new PermissionCatalogItemDto(POS_ORDER_CREATE, "Crear y Cobrar Ventas", "Permite registrar nuevos pedidos y procesar cobros", "POS"),
+        new PermissionCatalogItemDto(POS_DISCOUNT_APPLY, "Aplicar Descuentos y Cortesías", "Autoriza aplicar descuentos manuales o promociones sobre pedidos", "POS"),
+        new PermissionCatalogItemDto(POS_VOID_ITEM, "Anular Ítems o Tickets", "Permite anular ítems o tickets ya registrados", "POS"),
+        new PermissionCatalogItemDto(POS_KDS, "Monitor de Preparación (KDS)", "Permite ver y despachar pedidos en el monitor de preparación", "POS"),
+        new PermissionCatalogItemDto(POS_PRICE_OVERRIDE, "Sobrescribir Precios Manualmente (Precio Libre)", "Permite modificar el precio unitario final de ítems en POS", "POS"),
 
         // INVENTORY
         new PermissionCatalogItemDto(INVENTORY_READ, "Consultar Existencias y Kardex", "Permite visualizar el inventario actual y el historial del Kardex", "INVENTORY"),
-        new PermissionCatalogItemDto(INVENTORY_STOCK_INITIAL, "Cargar Inventario Inicial", "Permite registrar saldos iniciales de insumos en almacén", "INVENTORY"),
-        new PermissionCatalogItemDto(INVENTORY_PURCHASE, "Registrar Compras a Proveedores", "Permite ingresar facturas de compra de insumos", "INVENTORY"),
+        new PermissionCatalogItemDto(INVENTORY_STOCK_INITIAL, "Cargar Inventario Inicial", "Permite registrar saldos iniciales de ítems y materias primas en almacén", "INVENTORY"),
+        new PermissionCatalogItemDto(INVENTORY_PURCHASE, "Registrar Compras a Proveedores", "Permite ingresar facturas de compra y recepción de lotes", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_ADJUST, "Ajustes y Mermas de Almacén", "Permite registrar bajas por merma o conteos físicos", "INVENTORY"),
 
         // FINANCE
@@ -107,8 +107,8 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(REPORTS_VIEW, "Analítica Operativa", "Permite visualizar tableros e indicadores de ventas", "REPORTS"),
 
         // CATALOG
-        new PermissionCatalogItemDto(CATALOG_READ, "Ver Catálogo y Recetas", "Permite consultar categorías, platos, combos e insumos", "CATALOG"),
-        new PermissionCatalogItemDto(CATALOG_WRITE, "Administrar Catálogo y Precios", "Permite crear o editar platos, recetas (BOM), modificadores y precios", "CATALOG"),
+        new PermissionCatalogItemDto(CATALOG_READ, "Ver Catálogo", "Permite consultar categorías, productos, servicios, combos y materias primas", "CATALOG"),
+        new PermissionCatalogItemDto(CATALOG_WRITE, "Administrar Catálogo y Precios", "Permite crear o editar productos, servicios, composiciones (BOM), complementos y precios", "CATALOG"),
 
         // ADMIN / USERS / COMPANY / CONFIG
         new PermissionCatalogItemDto(COMPANY_READ, "Ver Datos de Empresa", "Permite visualizar información fiscal y corporativa", "ADMIN"),

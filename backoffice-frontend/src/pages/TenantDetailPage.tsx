@@ -5,6 +5,7 @@ import { AlertBanner } from '../components/AlertBanner';
 import { StatusBadge } from '../components/StatusBadge';
 import { TenantLedgerTab } from '../components/tenant/TenantLedgerTab';
 import { TenantOverviewTab } from '../components/tenant/TenantOverviewTab';
+import { TenantProgramsMenuTab } from '../components/tenant/TenantProgramsMenuTab';
 import { TenantSubscriptionTab } from '../components/tenant/TenantSubscriptionTab';
 import { TenantTelemetryTab } from '../components/tenant/TenantTelemetryTab';
 import { TenantUsersTab } from '../components/tenant/TenantUsersTab';
@@ -21,7 +22,7 @@ import type {
 } from '../types/api';
 import { formatCurrency, formatInstantDateTime, isoDaysAgo, isoToday } from '../utils/formatters';
 
-type TenantTab = 'overview' | 'users' | 'telemetry' | 'subscription' | 'ledger';
+type TenantTab = 'overview' | 'users' | 'programs-menu' | 'telemetry' | 'subscription' | 'ledger';
 
 export function TenantDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -157,6 +158,7 @@ export function TenantDetailPage() {
         {[
           { id: 'overview', label: 'Resumen, Cuotas & Sucursales' },
           { id: 'users', label: `Usuarios (${users.length})` },
+          { id: 'programs-menu', label: 'Programas & Menú' },
           { id: 'telemetry', label: 'Telemetría & Ventas' },
           { id: 'subscription', label: 'Planes, Gracia & Bloqueos' },
           { id: 'ledger', label: 'Cuenta Corriente & Pagos' },
@@ -198,6 +200,21 @@ export function TenantDetailPage() {
           users={users}
           isSuperAdmin={isSuperAdmin}
           onUpdated={loadAll}
+          onError={(m) => {
+            setFeedback(null);
+            setError(m);
+          }}
+          onSuccess={(m) => {
+            setError(null);
+            setFeedback(m);
+          }}
+        />
+      )}
+
+      {activeTab === 'programs-menu' && (
+        <TenantProgramsMenuTab
+          tenantId={detail.tenant.id}
+          isSuperAdmin={isSuperAdmin}
           onError={(m) => {
             setFeedback(null);
             setError(m);

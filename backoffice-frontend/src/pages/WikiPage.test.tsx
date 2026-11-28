@@ -10,25 +10,38 @@ describe('WikiPage (Backoffice SaaS)', () => {
 
     expect(screen.getByText(/Wiki y Manuales de Plataforma/i)).toBeInTheDocument();
     expect(screen.getByTestId('bo-wiki-reader')).toHaveTextContent(
-      /Aprovisionamiento de Empresas y Perfiles Verticales/i,
+      /Alta de Empresas y Selección de Rubro/i,
     );
 
     await user.click(screen.getByTestId('bo-wiki-item-thermal-printing-security'));
     expect(screen.getByTestId('bo-wiki-reader')).toHaveTextContent(
-      /reporting\.tcp_printing_enabled/i,
+      /Soporte de Impresoras Térmicas y Estaciones de Ticket/i,
     );
+    expect(screen.getByTestId('bo-wiki-reader')).toHaveTextContent(/impresión de prueba/i);
   });
 
-  it('filtra artículos en tiempo real mediante el buscador', async () => {
+  it('filtra artículos en tiempo real mediante el buscador y evita jerga técnica interna (TASK-917)', async () => {
     const user = userEvent.setup();
     render(<WikiPage />);
 
     const searchInput = screen.getByTestId('bo-wiki-search');
-    await user.type(searchInput, 'platform-backoffice');
+    await user.type(searchInput, 'auditoría');
 
     expect(screen.getByTestId('bo-wiki-list')).toHaveTextContent(
-      /Segregación Control Plane/i,
+      /Control de Administradores, Seguridad y Auditoría/i,
     );
     expect(screen.queryByTestId('bo-wiki-item-plans-quotas')).not.toBeInTheDocument();
+
+    const fullText = document.body.textContent || '';
+    for (const forbidden of [
+      'GET /api/',
+      'mustChangePassword',
+      'RFC1918',
+      'platform-backoffice',
+      'reporting.tcp_printing_enabled',
+      'AppRoutes',
+    ]) {
+      expect(fullText).not.toContain(forbidden);
+    }
   });
 });

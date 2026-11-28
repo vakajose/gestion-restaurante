@@ -152,8 +152,9 @@ interface EditableTriggerRow {
         </div>
       }
 
-      <!-- Drawer relativo de Plan + Triggers N:M -->
+      <!-- Drawer relativo push-container de Plan + Triggers N:M -->
       <app-drawer
+        pageDrawer
         [isOpen]="drawerOpen()"
         [title]="selectedPlan() ? selectedPlan()!.name : 'Nuevo Plan de Membresía'"
         subtitle="Define reglas de vigencia, freeze y disparadores automáticos POS/Onboarding."
@@ -302,7 +303,7 @@ interface EditableTriggerRow {
                   Disparadores Automáticos (Triggers N:M)
                 </h3>
                 <p class="text-[11px] text-bodytext">
-                  Enlaza ítems de servicio del POS o la creación de nuevos socios para activar este plan sin intervención manual.
+                  Enlaza cualquier Producto, Servicio o Combo del catálogo vendido en POS (o el alta de nuevos clientes) para activar este plan sin intervención manual.
                 </p>
               </div>
               <button
@@ -339,7 +340,7 @@ interface EditableTriggerRow {
                           (ngModelChange)="onTriggerCatalogItemChange(idx, $event)"
                           class="w-full px-2 py-1.5 rounded border border-border bg-surface text-link"
                         >
-                          <option value="">Seleccionar servicio / combo...</option>
+                          <option value="">Seleccionar producto, servicio o combo...</option>
                           @for (opt of selectableCatalogItems(); track opt.id) {
                             <option [value]="opt.id">{{ opt.label }}</option>
                           }

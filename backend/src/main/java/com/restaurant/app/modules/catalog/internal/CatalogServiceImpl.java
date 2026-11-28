@@ -7,9 +7,11 @@ import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.inventory.api.CreateDirectSellableInventoryCommand;
 import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
 import com.restaurant.app.core.inventory.api.InventoryBridgePort;
 import com.restaurant.app.core.inventory.api.InventoryItemRef;
+import com.restaurant.app.core.inventory.api.InventoryItemSnapshot;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.storage.api.MediaStorageService;
 import com.restaurant.app.modules.catalog.api.BranchOverrideRequest;
@@ -350,10 +352,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
     @Transactional(readOnly = true)
     public List<IngredientDto> getIngredients() {
         UUID tenantId = currentTenantId();
-        return ingredientRepository.findByTenantIdOrderByNameAsc(tenantId)
-            .stream()
-            .map(this::toIngredientDto)
-            .toList();
+        List<Ingredient> list = ingredientRepository.findByTenantIdOrderByNameAsc(tenantId);
+        return toEnrichedIngredientDtos(tenantId, list);
     }
 
     public IngredientDto createIngredient(CreateIngredientRequest request) {
@@ -551,6 +551,31 @@ class CatalogServiceImpl implements CatalogPublicApi {
             setDishRecipeInternal(saved.getId(), tenantId, request.recipeItems());
         }
 
+        if (Boolean.TRUE.equals(request.syncToInventory())
+            && saved.getInventoryStrategy() == InventoryStrategy.DISH_AS_INVENTORY_UNIT) {
+            InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+                ? inventoryBridgePortProvider.getIfAvailable()
+                : null;
+            if (bridgePort != null) {
+                UUID effectiveBranchId = saved.getBranchId() != null
+                    ? saved.getBranchId()
+                    : TenantContextHolder.getBranchId();
+                bridgePort.createDirectSellableInventory(
+                    new CreateDirectSellableInventoryCommand(
+                        tenantId,
+                        effectiveBranchId,
+                        saved.getId(),
+                        saved.getCode(),
+                        saved.getName(),
+                        request.inventoryUnit(),
+                        request.initialStock(),
+                        request.minStock(),
+                        request.baseUnitCost()
+                    )
+                );
+            }
+        }
+
         DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
         if (dailyMenuService != null && saved.isActive()) {
             dailyMenuService.onDishCreatedOrActivated(saved);
@@ -578,7 +603,12 @@ class CatalogServiceImpl implements CatalogPublicApi {
             request.inventoryStrategy(),
             request.allowNegativeStockOverride(),
             request.imageUrl(),
-            request.itemType()
+            request.itemType(),
+            request.syncToInventory(),
+            request.inventoryUnit(),
+            request.initialStock(),
+            request.minStock(),
+            request.baseUnitCost()
         );
         return createDish(scopedRequest);
     }
@@ -650,6 +680,11 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Plato", dishId));
+
+        if (dish.getItemType() == CatalogItemType.SERVICE
+            && strategy != InventoryStrategy.COMMERCIAL_NO_INVENTORY) {
+            throw new ValidationException("Un servicio no puede usar estrategia de inventario físico.");
+        }
 
         dish.setInventoryStrategy(strategy);
         Dish saved = dishRepository.save(dish);
@@ -1105,6 +1140,10 @@ class CatalogServiceImpl implements CatalogPublicApi {
     }
 
     private IngredientDto toIngredientDto(Ingredient ingredient) {
+        return toIngredientDto(ingredient, null);
+    }
+
+    private IngredientDto toIngredientDto(Ingredient ingredient, InventoryItemSnapshot snapshot) {
         return new IngredientDto(
             ingredient.getId(),
             ingredient.getTenantId(),
@@ -1113,8 +1152,37 @@ class CatalogServiceImpl implements CatalogPublicApi {
             ingredient.getMinStockAlert(),
             ingredient.getInventoryItemId(),
             ingredient.getInventoryItemId() != null,
-            ingredient.getCreatedAt()
+            ingredient.getCreatedAt(),
+            snapshot != null ? snapshot.code() : null,
+            snapshot != null ? snapshot.currentStock() : null,
+            snapshot != null ? snapshot.minStock() : null,
+            snapshot != null ? snapshot.baseUnitCost() : null,
+            snapshot != null ? snapshot.lowStock() : null
         );
+    }
+
+    private List<IngredientDto> toEnrichedIngredientDtos(UUID tenantId, List<Ingredient> ingredients) {
+        if (ingredients.isEmpty()) {
+            return List.of();
+        }
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        Map<UUID, InventoryItemSnapshot> snapshots = Map.of();
+        if (bridgePort != null) {
+            List<UUID> itemIds = ingredients.stream()
+                .map(Ingredient::getInventoryItemId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+            if (!itemIds.isEmpty()) {
+                snapshots = bridgePort.getInventorySnapshots(tenantId, itemIds);
+            }
+        }
+        Map<UUID, InventoryItemSnapshot> finalSnapshots = snapshots;
+        return ingredients.stream()
+            .map(ing -> toIngredientDto(ing, ing.getInventoryItemId() != null ? finalSnapshots.get(ing.getInventoryItemId()) : null))
+            .toList();
     }
 
     private DishDto toDishDto(Dish dish, String categoryName) {
@@ -1406,11 +1474,12 @@ class CatalogServiceImpl implements CatalogPublicApi {
         if (request.modifiers() != null) {
             int order = 0;
             for (CreateModifierRequest modReq : request.modifiers()) {
+                UUID resolvedIngredientId = resolveModifierIngredientId(tenantId, modReq);
                 Modifier mod = new Modifier(
                     tenantId,
                     modReq.name(),
                     modReq.additionalPrice(),
-                    modReq.ingredientId(),
+                    resolvedIngredientId,
                     modReq.quantityConsumed(),
                     modReq.sortOrder() != null ? modReq.sortOrder() : order++
                 );
@@ -1437,11 +1506,12 @@ class CatalogServiceImpl implements CatalogPublicApi {
         if (request.modifiers() != null) {
             int order = 0;
             for (CreateModifierRequest modReq : request.modifiers()) {
+                UUID resolvedIngredientId = resolveModifierIngredientId(tenantId, modReq);
                 Modifier mod = new Modifier(
                     tenantId,
                     modReq.name(),
                     modReq.additionalPrice(),
-                    modReq.ingredientId(),
+                    resolvedIngredientId,
                     modReq.quantityConsumed(),
                     modReq.sortOrder() != null ? modReq.sortOrder() : order++
                 );
@@ -1452,6 +1522,52 @@ class CatalogServiceImpl implements CatalogPublicApi {
         ModifierGroup saved = modifierGroupRepository.saveAndFlush(group);
         invalidateCatalogCache(tenantId, null);
         return CatalogMapper.toModifierGroupDto(saved);
+    }
+
+    private UUID resolveModifierIngredientId(UUID tenantId, CreateModifierRequest modReq) {
+        if (modReq.ingredientId() != null) {
+            return modReq.ingredientId();
+        }
+        UUID invItemId = modReq.inventoryItemId();
+        if (invItemId == null) {
+            return null;
+        }
+        Optional<Ingredient> existingLinked = ingredientRepository.findByTenantIdAndInventoryItemId(tenantId, invItemId);
+        if (existingLinked.isPresent()) {
+            return existingLinked.get().getId();
+        }
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        if (bridgePort == null) {
+            return null;
+        }
+        Optional<InventoryItemSnapshot> snapshotOpt = bridgePort.findInventoryItemById(tenantId, invItemId);
+        if (snapshotOpt.isEmpty()) {
+            return null;
+        }
+        InventoryItemSnapshot snap = snapshotOpt.get();
+        String baseName = snap.name() != null && !snap.name().isBlank() ? snap.name().trim() : modReq.name().trim();
+        Optional<Ingredient> byName = ingredientRepository.findByTenantIdAndNameIgnoreCase(tenantId, baseName);
+        if (byName.isPresent()) {
+            Ingredient ing = byName.get();
+            if (ing.getInventoryItemId() == null) {
+                ing.setInventoryItemId(invItemId);
+                ing = ingredientRepository.save(ing);
+            }
+            return ing.getId();
+        }
+        String unit = snap.unit() != null && !snap.unit().isBlank()
+            ? snap.unit().trim().toUpperCase(Locale.ROOT)
+            : "UND";
+        Ingredient created = new Ingredient(
+            tenantId,
+            baseName,
+            unit,
+            snap.minStock() != null ? snap.minStock() : BigDecimal.ZERO
+        );
+        created.setInventoryItemId(invItemId);
+        return ingredientRepository.save(created).getId();
     }
 
     public void deleteModifierGroup(UUID tenantId, UUID groupId) {

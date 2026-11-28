@@ -156,6 +156,6 @@ class AtomicQuotaEnforcementTest {
 
         assertThatThrownBy(() -> posPublicApi.placeOrder(secondOrderReq))
             .isInstanceOf(ItemSoldOutException.class)
-            .hasMessageContaining("solo dispone de 0 raciones");
+            .hasMessageContaining("solo dispone de 0 unidades disponibles");
     }
 }

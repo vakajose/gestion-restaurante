@@ -24,7 +24,10 @@ public record DailyMenuDto(
     boolean isFullCatalog,
     String defaultDayOfWeek,
     boolean isDefaultForToday,
-    List<String> defaultDaysOfWeek
+    List<String> defaultDaysOfWeek,
+    SalesListSelectionMode selectionMode,
+    List<SalesListRuleDto> rules,
+    int resolvedItemCount
 ) {
     public DailyMenuDto(
         UUID id,
@@ -42,7 +45,11 @@ public record DailyMenuDto(
         Long version,
         List<DailyMenuItemDto> items
     ) {
-        this(id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, isActive, createdAt, updatedAt, version, items, List.of(), false, null, false, List.of());
+        this(
+            id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice,
+            isTemplate, isActive, createdAt, updatedAt, version, items, List.of(), false, null, false, List.of(),
+            SalesListSelectionMode.INCLUDE, List.of(), items != null ? items.size() : 0
+        );
     }
 
     public DailyMenuDto(
@@ -62,7 +69,11 @@ public record DailyMenuDto(
         List<DailyMenuItemDto> items,
         List<UUID> comboIds
     ) {
-        this(id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice, isTemplate, isActive, createdAt, updatedAt, version, items, comboIds, false, null, false, List.of());
+        this(
+            id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice,
+            isTemplate, isActive, createdAt, updatedAt, version, items, comboIds, false, null, false, List.of(),
+            SalesListSelectionMode.INCLUDE, List.of(), items != null ? items.size() : 0
+        );
     }
 
     public DailyMenuDto(
@@ -87,7 +98,8 @@ public record DailyMenuDto(
         this(
             id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice,
             isTemplate, isActive, createdAt, updatedAt, version, items, comboIds, isFullCatalog,
-            defaultDayOfWeek, false, defaultDayOfWeek != null && !defaultDayOfWeek.isBlank() ? List.of(defaultDayOfWeek) : List.of()
+            defaultDayOfWeek, false, defaultDayOfWeek != null && !defaultDayOfWeek.isBlank() ? List.of(defaultDayOfWeek) : List.of(),
+            SalesListSelectionMode.INCLUDE, List.of(), items != null ? items.size() : 0
         );
     }
 
@@ -115,7 +127,37 @@ public record DailyMenuDto(
             id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice,
             isTemplate, isActive, createdAt, updatedAt, version, items, comboIds, isFullCatalog,
             defaultDayOfWeek, isDefaultForToday,
-            defaultDayOfWeek != null && !defaultDayOfWeek.isBlank() ? List.of(defaultDayOfWeek) : List.of()
+            defaultDayOfWeek != null && !defaultDayOfWeek.isBlank() ? List.of(defaultDayOfWeek) : List.of(),
+            SalesListSelectionMode.INCLUDE, List.of(), items != null ? items.size() : 0
+        );
+    }
+
+    public DailyMenuDto(
+        UUID id,
+        UUID tenantId,
+        UUID branchId,
+        String name,
+        String description,
+        String dayOfWeek,
+        PriceMode priceMode,
+        BigDecimal packagePrice,
+        boolean isTemplate,
+        boolean isActive,
+        Instant createdAt,
+        Instant updatedAt,
+        Long version,
+        List<DailyMenuItemDto> items,
+        List<UUID> comboIds,
+        boolean isFullCatalog,
+        String defaultDayOfWeek,
+        boolean isDefaultForToday,
+        List<String> defaultDaysOfWeek
+    ) {
+        this(
+            id, tenantId, branchId, name, description, dayOfWeek, priceMode, packagePrice,
+            isTemplate, isActive, createdAt, updatedAt, version, items, comboIds, isFullCatalog,
+            defaultDayOfWeek, isDefaultForToday, defaultDaysOfWeek,
+            SalesListSelectionMode.INCLUDE, List.of(), items != null ? items.size() : 0
         );
     }
 
@@ -125,5 +167,7 @@ public record DailyMenuDto(
         defaultDaysOfWeek = defaultDaysOfWeek != null
             ? List.copyOf(defaultDaysOfWeek)
             : (defaultDayOfWeek != null && !defaultDayOfWeek.isBlank() ? List.of(defaultDayOfWeek) : List.of());
+        selectionMode = selectionMode != null ? selectionMode : SalesListSelectionMode.INCLUDE;
+        rules = rules != null ? List.copyOf(rules) : List.of();
     }
 }

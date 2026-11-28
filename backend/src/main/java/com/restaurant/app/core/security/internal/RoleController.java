@@ -53,7 +53,8 @@ class RoleController {
     @GetMapping({"/roles/permissions-catalog", "/permissions/catalog"})
     @PreAuthorize("hasAnyAuthority('roles:manage', 'users:read', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<List<PermissionCatalogItemDto>> getPermissionsCatalog() {
-        return ResponseEntity.ok(rolePublicApi.getPermissionsCatalog());
+        UUID tenantId = TenantContextHolder.getTenantId();
+        return ResponseEntity.ok(rolePublicApi.getPermissionsCatalog(tenantId));
     }
 
     @PostMapping("/roles")

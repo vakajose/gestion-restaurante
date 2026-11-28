@@ -34,6 +34,11 @@ export interface IngredientDto {
   inventoryItemId?: string | null;
   linkedToInventory?: boolean;
   createdAt?: string;
+  inventoryCode?: string | null;
+  currentStock?: number | null;
+  inventoryMinStock?: number | null;
+  baseUnitCost?: number | null;
+  lowStock?: boolean | null;
 }
 
 export interface CreateIngredientRequest {
@@ -66,6 +71,11 @@ export interface DishDto {
   allowNegativeStockOverride?: boolean | null;
   imageUrl?: string | null;
   itemType?: CatalogItemType;
+  syncToInventory?: boolean;
+  inventoryUnit?: string;
+  initialStock?: number;
+  minStock?: number;
+  baseUnitCost?: number;
 }
 
 export interface CreateDishRequest {
@@ -81,6 +91,11 @@ export interface CreateDishRequest {
   allowNegativeStockOverride?: boolean | null;
   imageUrl?: string | null;
   itemType?: CatalogItemType;
+  syncToInventory?: boolean;
+  inventoryUnit?: string;
+  initialStock?: number;
+  minStock?: number;
+  baseUnitCost?: number;
 }
 
 export interface DishPriceDto {
@@ -127,6 +142,7 @@ export interface CreateModifierRequest {
   ingredientId?: string | null;
   quantityConsumed?: number;
   sortOrder?: number;
+  inventoryItemId?: string | null;
 }
 
 export interface CreateModifierGroupRequest {
@@ -247,6 +263,13 @@ export type CourseType = 'STARTER' | 'MAIN' | 'DESSERT' | 'BEVERAGE' | 'GENERAL'
 export type PriceMode = 'INDIVIDUAL_ITEMS' | 'FIXED_PACKAGE';
 export type InventoryStrategy = 'RECIPE_BOM_STRICT' | 'DISH_AS_INVENTORY_UNIT' | 'COMMERCIAL_NO_INVENTORY';
 export type ServiceSessionMenuMode = 'FULL_CATALOG' | 'DAILY_MENU';
+export type SalesListSelectionMode = 'INCLUDE' | 'EXCLUDE';
+export type SalesListRuleType = 'CATEGORY' | 'ITEM_TYPE';
+
+export interface SalesListRuleDto {
+  ruleType: SalesListRuleType;
+  targetValue: string;
+}
 
 export interface DailyMenuItemDto {
   id: string;
@@ -282,6 +305,9 @@ export interface DailyMenuDto {
   version?: number;
   items: DailyMenuItemDto[];
   comboIds?: string[];
+  selectionMode?: SalesListSelectionMode;
+  rules?: SalesListRuleDto[];
+  resolvedItemCount?: number;
 }
 
 export interface CreateDailyMenuItemRequest {
@@ -308,6 +334,8 @@ export interface CreateDailyMenuRequest {
   isTemplate?: boolean;
   items: CreateDailyMenuItemRequest[];
   comboIds?: string[];
+  selectionMode?: SalesListSelectionMode;
+  rules?: SalesListRuleDto[];
 }
 
 export interface SuggestedMenuResponse {

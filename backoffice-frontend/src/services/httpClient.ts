@@ -92,7 +92,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       }
 
       const data = (await response.json()) as PlatformAuthResponse;
-      tokenStorage.saveSession(data.accessToken, null, data.admin);
+      tokenStorage.saveSession(data.accessToken, null, data.admin, data.expiresInSeconds);
       return data.accessToken;
     } catch {
       tokenStorage.clear();
@@ -104,6 +104,10 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   })();
 
   return refreshPromise;
+}
+
+export async function refreshSessionToken(): Promise<string | null> {
+  return refreshAccessTokenSingleFlight();
 }
 
 export async function tryBootstrapSession(): Promise<boolean> {

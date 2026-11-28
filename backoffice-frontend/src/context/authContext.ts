@@ -6,10 +6,12 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   isSuperAdmin: boolean;
   isBootstrapping: boolean;
+  sessionWarningSeconds?: number | null;
   login: (login: string, password: string) => Promise<PlatformPrincipal>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   applyUpdatedPrincipal: (principal: PlatformPrincipal) => void;
+  continueSession?: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

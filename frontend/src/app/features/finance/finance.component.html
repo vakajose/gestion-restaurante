@@ -254,13 +254,13 @@
                     {{ active.session.status === 'ACTIVE' ? 'En Curso' : 'Configurada' }}
                   </app-badge>
                   <app-badge color="info" size="sm">
-                    {{ active.session.menuMode === 'FULL_CATALOG' ? 'Carta Completa' : 'Menú(s) Seleccionados' }}
+                    {{ active.session.menuMode === 'FULL_CATALOG' ? 'Catálogo Completo' : 'Lista(s) Seleccionadas' }}
                   </app-badge>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
                   <span class="text-bodytext dark:text-darklink font-medium">Menús activos:</span>
-                  @for (mName of (active.session.menuNames?.length ? active.session.menuNames : [active.session.dailyMenuName || 'Carta Completa']); track $index) {
+                  @for (mName of (active.session.menuNames?.length ? active.session.menuNames : [active.session.dailyMenuName || 'Catálogo Completo']); track $index) {
                     <app-badge color="primary" size="sm">{{ mName }}</app-badge>
                   }
                 </div>
@@ -307,7 +307,7 @@
                   <span>No hay Jornada Operativa abierta hoy</span>
                 </h2>
                 <p class="text-xs text-bodytext dark:text-darklink">
-                  Abre la Jornada seleccionando Carta Completa o combinando N menús sin platos/combos repetidos. Los cajeros operarán automáticamente sobre esta Jornada.
+                  Abre la Jornada seleccionando Catálogo Completo o combinando N listas sin ítems ni combos repetidos. Los cajeros operarán automáticamente sobre esta Jornada.
                 </p>
               </div>
               <app-button
@@ -349,7 +349,7 @@
                         {{ item.session.status === 'CLOSED' ? 'Cerrada' : (item.session.status === 'ACTIVE' ? 'Activa' : 'Configurada') }}
                       </app-badge>
                       <span class="text-xs font-semibold text-primary">
-                        {{ item.session.menuNames?.join(' + ') || item.session.dailyMenuName || 'Carta Completa' }}
+                        {{ item.session.menuNames?.join(' + ') || item.session.dailyMenuName || 'Catálogo Completo' }}
                       </span>
                     </div>
                     <div class="flex flex-wrap items-center gap-4 text-xs text-bodytext dark:text-darklink">
@@ -1057,7 +1057,7 @@
         class="text-xs font-semibold text-primary hover:underline flex items-center gap-1.5 cursor-pointer py-1.5 px-2 rounded hover:bg-primary/5 transition-colors"
       >
         <span>🔍</span>
-        <span>Ver Detalle Completo de Ventas y Comandas →</span>
+        <span>Ver Detalle Completo de Ventas y Tickets →</span>
       </button>
     }
     <app-button variant="primary" size="sm" (btnClick)="closeShiftSummaryModal()">
@@ -1204,7 +1204,7 @@
 <app-modal
   [isOpen]="showOpenSessionModal()"
   title="Configurar / Abrir Jornada de Sucursal"
-  subtitle="Elige Carta Completa o combina múltiples menús sin platos ni combos repetidos."
+  subtitle="Elige Catálogo Completo o combina múltiples listas/menús sin ítems ni combos repetidos."
   size="lg"
   [hasCustomFooter]="true"
   (closeModal)="closeOpenSessionModal()"
@@ -1248,7 +1248,7 @@
           data-testid="session-mode-full-radio"
         />
         <div>
-          <div class="font-bold text-link dark:text-white">📖 Carta Completa</div>
+          <div class="font-bold text-link dark:text-white">📖 Catálogo Completo</div>
           <p class="text-bodytext mt-0.5">Habilita todo el catálogo y combos activos de la sucursal.</p>
         </div>
       </label>
@@ -1267,7 +1267,7 @@
 
         @if (selectableDailyMenus().length === 0) {
           <p class="p-4 rounded-lg border border-dashed border-border text-center text-bodytext">
-            No hay menús personalizados creados en esta sucursal. Puedes usar Carta Completa o crear uno en Catálogo → Menús.
+            No hay listas personalizadas creadas en esta sucursal. Puedes usar Catálogo Completo o crear una en Catálogo → Listas de Venta / Menús.
           </p>
         } @else {
           <div class="space-y-2 max-h-60 overflow-y-auto p-2 rounded-lg border border-border dark:border-darkborder">
@@ -1293,7 +1293,7 @@
                     }
                   </div>
                   <p class="text-[11px] text-bodytext mt-0.5">
-                    {{ menu.items.length }} plato(s) · {{ menu.comboIds?.length || 0 }} combo(s)
+                    {{ menu.resolvedItemCount ?? menu.items.length }} ítem(s) · {{ menu.comboIds?.length || 0 }} combo(s)
                   </p>
                 </div>
               </label>
@@ -1346,7 +1346,7 @@
 <app-modal
   [isOpen]="consolidatedSessionOverview() !== null"
   title="Consolidado General de Jornada"
-  [subtitle]="consolidatedSessionOverview() ? ('Fecha: ' + consolidatedSessionOverview()!.session.serviceDate + ' · ' + (consolidatedSessionOverview()!.session.menuNames?.join(' + ') || 'Carta Completa')) : ''"
+  [subtitle]="consolidatedSessionOverview() ? ('Fecha: ' + consolidatedSessionOverview()!.session.serviceDate + ' · ' + (consolidatedSessionOverview()!.session.menuNames?.join(' + ') || 'Catálogo Completo')) : ''"
   size="lg"
   [hasCustomFooter]="true"
   (closeModal)="closeSessionConsolidationModal()"

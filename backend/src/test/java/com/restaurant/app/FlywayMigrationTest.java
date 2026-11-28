@@ -605,4 +605,70 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V40__sales_lists_acl_and_batch_rules.sql should add selection_mode and daily_menu_rules")
+    void v40ScriptShouldDefineSalesListSelectionModeAndRules() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v40 = Arrays.stream(flyway.info().all())
+                .filter(m -> "40".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v40).isNotNull();
+        assertThat(v40.getScript()).isEqualTo("V40__sales_lists_acl_and_batch_rules.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V40__sales_lists_acl_and_batch_rules.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE daily_menus");
+        assertThat(sql).containsIgnoringCase("selection_mode");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS daily_menu_rules");
+        assertThat(sql).containsIgnoringCase("rule_type");
+        assertThat(sql).containsIgnoringCase("target_value");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V41__agnostic_seeders_and_full_catalog_naming.sql should clean system seeders and standardize Catálogo Completo")
+    void v41ScriptShouldCleanSeedersAndFullCatalogNaming() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v41 = Arrays.stream(flyway.info().all())
+                .filter(m -> "41".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v41).isNotNull();
+        assertThat(v41.getScript()).isEqualTo("V41__agnostic_seeders_and_full_catalog_naming.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V41__agnostic_seeders_and_full_catalog_naming.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("Catálogo Completo");
+        assertThat(sql).containsIgnoringCase("DELETE FROM roles");
+        assertThat(sql).containsIgnoringCase("UPDATE permissions");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

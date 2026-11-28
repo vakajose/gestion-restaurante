@@ -4,6 +4,7 @@ import {
   BookOpen,
   Building2,
   CreditCard,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -18,10 +19,17 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { useBranding } from '../context/brandingContext';
 import { useTheme } from '../context/themeContext';
+import { Modal } from './Modal';
 import { StatusBadge } from './StatusBadge';
 
 export function AppLayout() {
-  const { admin, isSuperAdmin, logout } = useAuth();
+  const {
+    admin,
+    isSuperAdmin,
+    sessionWarningSeconds = null,
+    logout,
+    continueSession,
+  } = useAuth();
   const { brandName } = useBranding();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -31,6 +39,7 @@ export function AppLayout() {
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, superAdminOnly: false },
     { to: '/tenants', label: 'Inquilinos', icon: Building2, superAdminOnly: false },
     { to: '/plans', label: 'Planes SaaS', icon: CreditCard, superAdminOnly: false },
+    { to: '/platform/verticals', label: 'Rubros & Menús', icon: Layers, superAdminOnly: false },
     { to: '/platform/settings', label: 'Storage & Config', icon: Settings, superAdminOnly: false },
     { to: '/platform/observability', label: 'Observabilidad & Logs', icon: Activity, superAdminOnly: false },
     { to: '/platform/wiki', label: 'Wiki / Manuales', icon: BookOpen, superAdminOnly: false },
@@ -157,6 +166,40 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <Modal
+        open={sessionWarningSeconds !== null && sessionWarningSeconds !== undefined}
+        onClose={() => {
+          void continueSession?.();
+        }}
+        title="Sesión próxima a expirar por inactividad"
+        subtitle="Tu sesión permanecerá activa mientras sigas trabajando en el panel."
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            No se detectó actividad reciente. Por seguridad, tu sesión de Backoffice se cerrará en{' '}
+            <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+              {sessionWarningSeconds ?? 0}s
+            </span>
+            .
+          </p>
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" onClick={handleLogout} className="btn-secondary">
+              Cerrar sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void continueSession?.();
+              }}
+              className="btn-primary"
+            >
+              Continuar trabajando
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

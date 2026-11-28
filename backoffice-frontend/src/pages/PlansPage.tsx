@@ -247,7 +247,7 @@ export function PlansPage() {
                     <dd className="font-semibold text-slate-800">{plan.maxUsers ?? 'Ilimitado'}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-500">Platos</dt>
+                    <dt className="text-slate-500">Productos / Servicios</dt>
                     <dd className="font-semibold text-slate-800">{plan.maxDishes ?? 'Ilimitado'}</dd>
                   </div>
                   <div>
@@ -474,7 +474,7 @@ export function PlansPage() {
                   </div>
                   <div>
                     <label htmlFor="max-dishes" className="label-text">
-                      Platos
+                      Productos / Servicios
                     </label>
                     <input
                       id="max-dishes"

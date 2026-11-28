@@ -75,7 +75,7 @@ services:
       dockerfile: Dockerfile
     container_name: restaurant-testing-erp
     environment:
-      API_BASE_URL: http://api.localhost
+      API_BASE_URL: ""
     logging: *default-logging
     networks:
       - restaurant_internal
@@ -86,7 +86,7 @@ services:
       dockerfile: Dockerfile
     container_name: restaurant-testing-backoffice
     environment:
-      API_BASE_URL: http://api.localhost
+      API_BASE_URL: ""
     logging: *default-logging
     networks:
       - restaurant_internal

@@ -3,10 +3,14 @@ package com.restaurant.app.modules.inventory.internal;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.inventory.api.CatalogBridgePort;
+import com.restaurant.app.core.inventory.api.CreateDirectSellableInventoryCommand;
 import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
 import com.restaurant.app.core.inventory.api.InventoryBridgePort;
 import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
 import com.restaurant.app.core.inventory.api.InventoryItemRef;
+import com.restaurant.app.core.inventory.api.InventoryItemSnapshot;
+import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.CreateInventoryItemRequest;
@@ -44,13 +48,24 @@ class InventoryItemService implements InventoryBridgePort {
     private final BranchStockRepository branchStockRepository;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
     private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final ObjectProvider<KardexMovementRepository> kardexMovementRepositoryProvider;
+    private final ObjectProvider<CatalogBridgePort> catalogBridgePortProvider;
 
     InventoryItemService(
         InventoryItemRepository inventoryItemRepository,
         BranchStockRepository branchStockRepository,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider
     ) {
-        this(inventoryItemRepository, branchStockRepository, branchPublicApiProvider, null);
+        this(inventoryItemRepository, branchStockRepository, branchPublicApiProvider, null, null, null);
+    }
+
+    InventoryItemService(
+        InventoryItemRepository inventoryItemRepository,
+        BranchStockRepository branchStockRepository,
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
+        this(inventoryItemRepository, branchStockRepository, branchPublicApiProvider, eventPublisherProvider, null, null);
     }
 
     @Autowired
@@ -58,12 +73,16 @@ class InventoryItemService implements InventoryBridgePort {
         InventoryItemRepository inventoryItemRepository,
         BranchStockRepository branchStockRepository,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider,
-        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<KardexMovementRepository> kardexMovementRepositoryProvider,
+        ObjectProvider<CatalogBridgePort> catalogBridgePortProvider
     ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.branchStockRepository = branchStockRepository;
         this.branchPublicApiProvider = branchPublicApiProvider;
         this.eventPublisherProvider = eventPublisherProvider;
+        this.kardexMovementRepositoryProvider = kardexMovementRepositoryProvider;
+        this.catalogBridgePortProvider = catalogBridgePortProvider;
     }
 
     @Transactional(readOnly = true)
@@ -142,11 +161,112 @@ class InventoryItemService implements InventoryBridgePort {
         );
 
         InventoryItem saved = inventoryItemRepository.save(item);
+        handleCatalogBridgeTarget(tenantId, request, saved);
         ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
         if (publisher != null) {
             publisher.publishEvent(new InventoryCostChangedEvent(tenantId, saved.getBranchId()));
         }
         return toDto(saved);
+    }
+
+    private void handleCatalogBridgeTarget(
+        UUID tenantId,
+        CreateInventoryItemRequest request,
+        InventoryItem saved
+    ) {
+        String target = request.catalogTarget() != null
+            ? request.catalogTarget().trim().toUpperCase(Locale.ROOT)
+            : "INVENTORY_ONLY";
+        if ("INVENTORY_ONLY".equals(target) || target.isBlank()) {
+            return;
+        }
+        CatalogBridgePort catalogBridge = catalogBridgePortProvider != null
+            ? catalogBridgePortProvider.getIfAvailable()
+            : null;
+        if (catalogBridge == null) {
+            return;
+        }
+
+        UUID effectiveBranchId = saved.getBranchId() != null
+            ? saved.getBranchId()
+            : TenantContextHolder.getBranchId();
+
+        if ("RAW_MATERIAL".equals(target)) {
+            catalogBridge.createOrLinkRawMaterialFromInventory(
+                tenantId,
+                saved.getId(),
+                saved.getName(),
+                saved.getUnit(),
+                saved.getMinStock()
+            );
+            return;
+        }
+
+        if ("DIRECT_SELLABLE".equals(target)) {
+            Optional<UUID> dishIdOpt = catalogBridge.createDirectSellableFromInventory(
+                tenantId,
+                saved.getBranchId(),
+                saved.getId(),
+                saved.getCode(),
+                saved.getName(),
+                request.catalogCategoryId(),
+                request.catalogSalePrice()
+            );
+            if (dishIdOpt.isPresent() && effectiveBranchId != null) {
+                upsertDirectSellableBranchStock(
+                    tenantId,
+                    effectiveBranchId,
+                    dishIdOpt.get(),
+                    saved.getId(),
+                    saved.getCurrentStock(),
+                    saved.getBaseUnitCost()
+                );
+            }
+        }
+    }
+
+    private void upsertDirectSellableBranchStock(
+        UUID tenantId,
+        UUID branchId,
+        UUID dishId,
+        UUID inventoryItemId,
+        BigDecimal initialQty,
+        BigDecimal unitCost
+    ) {
+        BigDecimal safeQty = scaleStock(initialQty);
+        BigDecimal safeCost = scaleCost(unitCost);
+        BranchStock stock = branchStockRepository
+            .findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId)
+            .orElseGet(() -> new BranchStock(tenantId, branchId, null, dishId, BigDecimal.ZERO, safeCost));
+        stock.setInventoryItemId(inventoryItemId);
+        stock.setCurrentQuantity(safeQty);
+        stock.setAverageUnitCost(safeCost);
+        branchStockRepository.save(stock);
+
+        if (safeQty.compareTo(BigDecimal.ZERO) > 0) {
+            KardexMovementRepository kardexRepo = kardexMovementRepositoryProvider != null
+                ? kardexMovementRepositoryProvider.getIfAvailable()
+                : null;
+            if (kardexRepo != null) {
+                com.restaurant.app.modules.inventory.internal.KardexMovement movement =
+                    new com.restaurant.app.modules.inventory.internal.KardexMovement(
+                        tenantId,
+                        branchId,
+                        null,
+                        dishId,
+                        "INITIAL_STOCK",
+                        safeQty,
+                        safeCost,
+                        safeCost.multiply(safeQty).setScale(2, RoundingMode.HALF_UP),
+                        safeQty,
+                        null,
+                        java.time.Instant.now(),
+                        null
+                    );
+                movement.setInventoryItemId(inventoryItemId);
+                kardexRepo.save(movement);
+            }
+        }
     }
 
     public InventoryItemDto updateItem(UUID tenantId, UUID id, UpdateInventoryItemRequest request) {
@@ -281,6 +401,103 @@ class InventoryItemService implements InventoryBridgePort {
         }
 
         return Optional.of(toRef(saved));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, InventoryItemSnapshot> getInventorySnapshots(UUID tenantId, Collection<UUID> inventoryItemIds) {
+        if (tenantId == null || inventoryItemIds == null || inventoryItemIds.isEmpty()) {
+            return Map.of();
+        }
+        return inventoryItemRepository.findByTenantIdAndIdIn(tenantId, inventoryItemIds)
+            .stream()
+            .collect(Collectors.toMap(
+                InventoryItem::getId,
+                this::toSnapshot,
+                (a, b) -> a,
+                LinkedHashMap::new
+            ));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<InventoryItemSnapshot> findInventoryItemById(UUID tenantId, UUID inventoryItemId) {
+        if (tenantId == null || inventoryItemId == null) {
+            return Optional.empty();
+        }
+        return inventoryItemRepository.findByIdAndTenantId(inventoryItemId, tenantId)
+            .map(this::toSnapshot);
+    }
+
+    @Override
+    public Optional<InventoryItemRef> createDirectSellableInventory(CreateDirectSellableInventoryCommand cmd) {
+        if (cmd == null || cmd.tenantId() == null || cmd.dishId() == null
+            || cmd.name() == null || cmd.name().isBlank()) {
+            return Optional.empty();
+        }
+        UUID tenantId = cmd.tenantId();
+        UUID branchId = cmd.branchId() != null ? cmd.branchId() : TenantContextHolder.getBranchId();
+        String unit = (cmd.unit() != null && !cmd.unit().isBlank())
+            ? truncate(cmd.unit().trim().toUpperCase(Locale.ROOT), 30)
+            : "UND";
+
+        InventoryItem item = null;
+        if (cmd.suggestedCode() != null && !cmd.suggestedCode().isBlank()) {
+            item = inventoryItemRepository
+                .findByTenantIdAndCodeIgnoreCase(tenantId, normalizeCode(cmd.suggestedCode()))
+                .orElse(null);
+        }
+
+        BigDecimal initialStock = scaleStock(cmd.initialStock());
+        BigDecimal minStock = scaleStock(cmd.minStock());
+        BigDecimal baseUnitCost = scaleCost(cmd.baseUnitCost());
+
+        if (item == null) {
+            String resolvedCode = (cmd.suggestedCode() != null && !cmd.suggestedCode().isBlank())
+                ? normalizeCode(cmd.suggestedCode())
+                : generateNextSkuCode(tenantId);
+            item = new InventoryItem(
+                tenantId,
+                branchId,
+                resolvedCode,
+                truncate(cmd.name().trim(), 150),
+                unit,
+                InventoryItemType.FINISHED_GOOD,
+                baseUnitCost,
+                initialStock,
+                minStock,
+                true
+            );
+            item = inventoryItemRepository.save(item);
+        }
+
+        if (branchId != null) {
+            upsertDirectSellableBranchStock(
+                tenantId,
+                branchId,
+                cmd.dishId(),
+                item.getId(),
+                item.getCurrentStock(),
+                item.getBaseUnitCost()
+            );
+        }
+        return Optional.of(toRef(item));
+    }
+
+    private InventoryItemSnapshot toSnapshot(InventoryItem item) {
+        BigDecimal current = item.getCurrentStock() != null ? item.getCurrentStock() : BigDecimal.ZERO;
+        BigDecimal min = item.getMinStock() != null ? item.getMinStock() : BigDecimal.ZERO;
+        return new InventoryItemSnapshot(
+            item.getId(),
+            item.getCode(),
+            item.getName(),
+            item.getUnit(),
+            current,
+            min,
+            item.getBaseUnitCost() != null ? item.getBaseUnitCost() : BigDecimal.ZERO,
+            current.compareTo(min) <= 0,
+            item.isActive()
+        );
     }
 
     @Override

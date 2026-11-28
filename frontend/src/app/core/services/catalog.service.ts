@@ -369,7 +369,7 @@ export class CatalogService {
   }
 
   /**
-   * Configura o actualiza la jornada operativa de servicio (Carta Completa o Menú del Día)
+   * Configura o actualiza la jornada operativa de servicio (Catálogo Completo o Lista de Ventas / Menú)
    */
   configureServiceSession(req: ConfigureServiceSessionRequest): Observable<BranchServiceSessionDto> {
     return this.http.post<BranchServiceSessionDto>(`${this.baseUrl}/service-sessions/configure`, req);

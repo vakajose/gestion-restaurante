@@ -146,73 +146,32 @@
     </div>
   }
 
-  <!-- 4 Pestañas Operativas de Inventario -->
+  <!-- Pestañas Operativas de Inventario sincronizadas con el Menú Nivel 2 -->
   <div
     role="tablist"
     aria-label="Secciones de Inventario"
     class="border-b border-border dark:border-darkborder flex flex-wrap gap-1 sm:gap-2"
   >
-    <button
-      type="button"
-      role="tab"
-      [attr.aria-selected]="activeTab() === 'stock'"
-      data-testid="tab-stock"
-      (click)="setTab('stock')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-      [ngClass]="activeTab() === 'stock' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <app-icon name="box-minimalistic" size="sm"></app-icon>
-      <span>Stock y Almacén</span>
-      <app-badge color="primary" size="sm" [pill]="true">
-        {{ kpiTotalCount() }}
-      </app-badge>
-    </button>
-
-    <button
-      type="button"
-      role="tab"
-      [attr.aria-selected]="activeTab() === 'batch-load'"
-      data-testid="tab-batch-load"
-      (click)="setTab('batch-load')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-      [ngClass]="activeTab() === 'batch-load' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <app-icon name="receipt-list" size="sm"></app-icon>
-      <span>Carga Múltiple (Lote / Factura)</span>
-    </button>
-
-    <button
-      type="button"
-      role="tab"
-      [attr.aria-selected]="activeTab() === 'batch-history'"
-      data-testid="tab-batch-history"
-      (click)="setTab('batch-history')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-      [ngClass]="activeTab() === 'batch-history' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <app-icon name="chart-square" size="sm"></app-icon>
-      <span>Bitácora de Cargas</span>
-      <app-badge color="neutral" size="sm" [pill]="true">
-        {{ inventoryService.batchLoadsTotal() || inventoryService.batchLoads().length }}
-      </app-badge>
-    </button>
-
-    <button
-      type="button"
-      role="tab"
-      [attr.aria-selected]="activeTab() === 'kardex'"
-      data-testid="tab-kardex"
-      data-tour="inventory-kardex"
-      (click)="setTab('kardex')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-      [ngClass]="activeTab() === 'kardex' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <app-icon name="refresh" size="sm"></app-icon>
-      <span>Movimientos Kardex</span>
-      <app-badge color="neutral" size="sm" [pill]="true">
-        {{ inventoryService.kardexMovements().length }}
-      </app-badge>
-    </button>
+    @for (tab of visibleTabs(); track tab.tabKey) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab() === tab.tabKey"
+        [attr.data-testid]="'tab-' + tab.tabKey"
+        [attr.data-tour]="tab.tabKey === 'kardex' ? 'inventory-kardex' : null"
+        (click)="setTab(tab.tabKey)"
+        class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
+        [ngClass]="activeTab() === tab.tabKey ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
+      >
+        <app-icon [name]="getTabIcon(tab.tabKey)" size="sm"></app-icon>
+        <span>{{ tab.label }}</span>
+        @if (getTabBadgeCount(tab.tabKey); as badgeCount) {
+          <app-badge [color]="tab.tabKey === 'stock' ? 'primary' : 'neutral'" size="sm" [pill]="true">
+            {{ badgeCount }}
+          </app-badge>
+        }
+      </button>
+    }
   </div>
 
   <!-- ========================================================================= -->
@@ -716,7 +675,7 @@
               data-testid="batch-notes"
               [ngModel]="batchNotes()"
               (ngModelChange)="batchNotes.set($event)"
-              placeholder="Ej. Compra semanal de cocina"
+              placeholder="Ej. Compra semanal de mercadería"
               class="form-control text-sm"
             />
           </app-form-field>
@@ -740,6 +699,9 @@
                 <th class="py-3 px-3 w-32 text-right">Cantidad</th>
                 <th class="py-3 px-3 w-36 text-right">Costo Total (Bs.)</th>
                 <th class="py-3 px-3 w-36 text-right">Costo Unitario (Bs.)</th>
+                @if (hasCatalogAccess()) {
+                  <th class="py-3 px-3 min-w-[200px]">Destino Catálogo</th>
+                }
                 <th class="py-3 px-3 w-14 text-center">Quitar</th>
               </tr>
             </thead>
@@ -821,6 +783,47 @@
                       class="form-control text-xs py-1.5 px-2.5 text-right font-mono"
                     />
                   </td>
+                  @if (hasCatalogAccess()) {
+                    <td class="py-2.5 px-3 space-y-1.5">
+                      <select
+                        [attr.aria-label]="'Destino catálogo línea ' + (idx + 1)"
+                        [attr.data-testid]="'batch-line-target-' + idx"
+                        [ngModel]="line.catalogTarget"
+                        (ngModelChange)="onBatchLineCatalogTargetChange(line.rowId, $event)"
+                        class="form-control text-xs py-1 px-2"
+                      >
+                        <option value="INVENTORY_ONLY">Solo Inventario</option>
+                        <option value="DIRECT_SELLABLE">Vendible Directo</option>
+                        <option value="RAW_MATERIAL">Materia Prima</option>
+                      </select>
+                      @if (line.catalogTarget === 'DIRECT_SELLABLE') {
+                        <div class="grid grid-cols-2 gap-1.5">
+                          <select
+                            [attr.data-testid]="'batch-line-category-' + idx"
+                            [ngModel]="line.catalogCategoryId"
+                            (ngModelChange)="onBatchLineCatalogCategoryChange(line.rowId, $event)"
+                            class="form-control text-[11px] py-1 px-1.5"
+                            aria-label="Categoría destino"
+                          >
+                            @for (cat of catalogCategories(); track cat.id) {
+                              <option [value]="cat.id">{{ cat.name }}</option>
+                            }
+                          </select>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            [attr.data-testid]="'batch-line-sale-price-' + idx"
+                            [ngModel]="line.catalogSalePrice"
+                            (ngModelChange)="onBatchLineCatalogSalePriceChange(line.rowId, $event)"
+                            placeholder="PVP Bs."
+                            class="form-control text-[11px] py-1 px-1.5 text-right font-mono"
+                            aria-label="Precio venta"
+                          />
+                        </div>
+                      }
+                    </td>
+                  }
                   <td class="py-2.5 px-3 text-center">
                     <app-button
                       variant="ghost"
@@ -1240,7 +1243,7 @@
             type="text"
             data-testid="item-name-input"
             [(ngModel)]="itemForm.name"
-            placeholder="Ej. Salsa Base Demi-Glace"
+            placeholder="Ej. Proteína Whey / Harina Base"
             maxlength="150"
             class="form-control"
           />
@@ -1307,6 +1310,54 @@
       />
       <span>Ítem activo disponible para cargas en lote y operaciones de almacén</span>
     </label>
+
+    @if (!editingItemId() && hasCatalogAccess()) {
+      <div
+        data-testid="item-catalog-bridge-box"
+        class="mt-3 p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-2.5"
+      >
+        <app-form-field label="Destino en Catálogo (Opcional)" fieldId="invItemCatalogTarget">
+          <select
+            id="invItemCatalogTarget"
+            data-testid="item-catalog-target-select"
+            [(ngModel)]="itemForm.catalogTarget"
+            class="form-control text-xs"
+          >
+            <option value="INVENTORY_ONLY">Solo Inventario (Uso interno / almacén)</option>
+            <option value="DIRECT_SELLABLE">También crear como Producto Vendible Directo</option>
+            <option value="RAW_MATERIAL">También registrar como Materia Prima en Catálogo</option>
+          </select>
+        </app-form-field>
+
+        @if (itemForm.catalogTarget === 'DIRECT_SELLABLE') {
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <app-form-field label="Categoría en Catálogo" fieldId="invItemCatalogCat">
+              <select
+                id="invItemCatalogCat"
+                data-testid="item-catalog-category-select"
+                [(ngModel)]="itemForm.catalogCategoryId"
+                class="form-control text-xs"
+              >
+                @for (cat of catalogCategories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.name }}</option>
+                }
+              </select>
+            </app-form-field>
+            <app-form-field label="Precio de Venta POS (Bs.)" fieldId="invItemCatalogPrice">
+              <input
+                id="invItemCatalogPrice"
+                type="number"
+                min="0"
+                step="0.5"
+                data-testid="item-catalog-sale-price-input"
+                [(ngModel)]="itemForm.catalogSalePrice"
+                class="form-control text-xs font-mono"
+              />
+            </app-form-field>
+          </div>
+        }
+      </div>
+    }
   </app-modal>
 
   <!-- ========================================================================= -->

@@ -459,7 +459,7 @@ describe('CatalogService', () => {
       serviceDate: '2026-11-20',
       dayOfWeek: 'FRIDAY',
       suggestedMenu: null,
-      fallbackFullCatalogMenu: { id: 'full-1', name: 'Carta Completa', priceMode: 'INDIVIDUAL_ITEMS', isActive: true, isTemplate: true, isFullCatalog: true, items: [] },
+      fallbackFullCatalogMenu: { id: 'full-1', name: 'Catálogo Completo', priceMode: 'INDIVIDUAL_ITEMS', isActive: true, isTemplate: true, isFullCatalog: true, items: [] },
       hasDefaultForToday: true,
     });
   });

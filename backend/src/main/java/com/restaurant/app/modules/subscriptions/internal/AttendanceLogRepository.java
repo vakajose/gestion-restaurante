@@ -1,37 +1,58 @@
 package com.restaurant.app.modules.subscriptions.internal;
 
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-interface AttendanceLogRepository extends JpaRepository<AttendanceLog, UUID> {
+interface AttendanceLogRepository extends JpaRepository<AttendanceLog, UUID>, JpaSpecificationExecutor<AttendanceLog> {
 
     Optional<AttendanceLog> findByTenantIdAndClientEventId(UUID tenantId, UUID clientEventId);
 
     List<AttendanceLog> findTop50ByTenantIdAndBranchIdOrderByCheckedInAtDesc(UUID tenantId, UUID branchId);
 
-    @Query("""
-        SELECT l FROM AttendanceLog l
-        WHERE l.tenantId = :tenantId
-          AND (:branchId IS NULL OR l.branchId = :branchId)
-          AND (:customerId IS NULL OR l.customerId = :customerId)
-          AND (:fromInstant IS NULL OR l.checkedInAt >= :fromInstant)
-        ORDER BY l.checkedInAt DESC
-        """)
-    Page<AttendanceLog> searchLogs(
-        @Param("tenantId") UUID tenantId,
-        @Param("branchId") UUID branchId,
-        @Param("customerId") UUID customerId,
-        @Param("fromInstant") Instant fromInstant,
+    default Page<AttendanceLog> searchLogs(
+        UUID tenantId,
+        UUID branchId,
+        UUID customerId,
+        Instant fromInstant,
         Pageable pageable
-    );
+    ) {
+        Specification<AttendanceLog> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("tenantId"), tenantId));
+            if (branchId != null) {
+                predicates.add(cb.equal(root.get("branchId"), branchId));
+            }
+            if (customerId != null) {
+                predicates.add(cb.equal(root.get("customerId"), customerId));
+            }
+            if (fromInstant != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("checkedInAt"), fromInstant));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        Pageable sorted = pageable.getSort().isSorted()
+            ? pageable
+            : PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "checkedInAt")
+            );
+        return findAll(spec, sorted);
+    }
 
     List<AttendanceLog> findByTenantIdAndCustomerIdAndCheckedInAtGreaterThanEqualOrderByCheckedInAtDesc(
         UUID tenantId,

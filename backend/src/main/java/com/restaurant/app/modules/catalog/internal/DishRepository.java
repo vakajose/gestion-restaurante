@@ -16,6 +16,8 @@ interface DishRepository extends JpaRepository<Dish, UUID> {
 
     Optional<Dish> findByIdAndTenantId(UUID id, UUID tenantId);
 
+    Optional<Dish> findFirstByTenantIdAndCodeIgnoreCase(UUID tenantId, String code);
+
     boolean existsByTenantIdAndBranchIdAndCode(UUID tenantId, UUID branchId, String code);
 
     boolean existsByTenantIdAndBranchIdIsNullAndCode(UUID tenantId, String code);

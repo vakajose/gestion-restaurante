@@ -640,12 +640,12 @@ describe('CatalogComponent', () => {
       const labels = tabButtons.map((b) => b.textContent?.trim());
       expect(labels).toEqual(
         expect.arrayContaining([
-          expect.stringContaining('Platos'),
-          expect.stringContaining('Menús'),
+          expect.stringContaining('Productos / Servicios'),
+          expect.stringContaining('Listas de Venta'),
           expect.stringContaining('Categorías'),
           expect.stringContaining('Combos'),
           expect.stringContaining('Complementos'),
-          expect.stringContaining('Insumos'),
+          expect.stringContaining('Materias Primas'),
         ])
       );
 
@@ -788,17 +788,17 @@ describe('CatalogComponent', () => {
     });
   });
 
-  describe('Selector de InventoryStrategy por Plato (ADR-0015 / TASK-711)', () => {
-    it('debe mostrar el selector de InventoryStrategy en el modal y enviar PATCH cuando cambia en edición', () => {
-      component.openEditDishModal(mockDishes[0]);
+  describe('Selector de InventoryStrategy por Vendible (ADR-0015 / TASK-711 / TASK-915)', () => {
+    it('debe mostrar el tipado no redundante en el modal y enviar PATCH cuando cambia en edición', () => {
+      component.openEditDishModal({ ...mockDishes[0], inventoryStrategy: 'RECIPE_BOM_STRICT' });
       fixture.detectChanges();
 
       const select = fixture.nativeElement.querySelector(
-        '[data-testid="dish-inventory-strategy-select"]'
+        '[data-testid="dish-item-type-select"]'
       ) as HTMLSelectElement | null;
       expect(select).toBeTruthy();
 
-      component.newDishForm.inventoryStrategy = 'DISH_AS_INVENTORY_UNIT';
+      component.onSellableArchetypeChange('PHYSICAL_DIRECT');
       component.saveDish();
 
       expect(catalogServiceSpy.updateDish).toHaveBeenCalledWith(
@@ -969,6 +969,93 @@ describe('CatalogComponent', () => {
       expect(component.newDishForm.inventoryStrategy).toBe('COMMERCIAL_NO_INVENTORY');
       expect(fixture.nativeElement.querySelector('[data-testid="service-no-inventory-notice"]')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('[data-testid="dish-inventory-strategy-select"]')).toBeFalsy();
+    });
+  });
+
+  describe('Reconceptualización Multi-Rubro TASK-915 (Tipado, Alta 1-Clic, Materias Primas y Complementos)', () => {
+    it('debe configurar alta 1-clic a Inventario en vendibles físicos directos y filtrar por arquetipo', () => {
+      component.dishes.set([
+        {
+          dishId: 'd-prod',
+          code: 'BEB-01',
+          name: 'Agua 500ml',
+          categoryId: 'cat-1',
+          categoryName: 'Bebidas',
+          basePrice: 8,
+          effectivePrice: 8,
+          hasOverride: false,
+          isAvailable: true,
+          inventoryStrategy: 'DISH_AS_INVENTORY_UNIT',
+          itemType: 'PHYSICAL_PRODUCT',
+        },
+        {
+          dishId: 'd-srv',
+          code: 'MEM-01',
+          name: 'Plan Mensual',
+          categoryId: 'cat-1',
+          categoryName: 'Membresías',
+          basePrice: 180,
+          effectivePrice: 180,
+          hasOverride: false,
+          isAvailable: true,
+          inventoryStrategy: 'COMMERCIAL_NO_INVENTORY',
+          itemType: 'SERVICE',
+        },
+      ]);
+      component.selectedArchetypeFilter.set('SERVICE');
+      fixture.detectChanges();
+      expect(component.filteredDishes().map((d) => d.dishId)).toEqual(['d-srv']);
+
+      component.openCreateDishModal();
+      component.onSellableArchetypeChange('PHYSICAL_DIRECT');
+      component.newDishForm.syncToInventory = true;
+      component.newDishForm.initialStock = 24;
+      component.newDishForm.inventoryUnit = 'UNIT';
+      fixture.detectChanges();
+
+      expect(component.newDishForm.itemType).toBe('PHYSICAL_PRODUCT');
+      expect(component.newDishForm.inventoryStrategy).toBe('DISH_AS_INVENTORY_UNIT');
+      expect(fixture.nativeElement.querySelector('[data-testid="dish-1click-inventory-box"]')).toBeTruthy();
+    });
+
+    it('debe mostrar stock en vivo en Materias Primas y desplegar ayuda contextual ¿Qué es esto? en Complementos', () => {
+      component.ingredients.set([
+        {
+          id: 'ing-live-1',
+          name: 'Proteína Whey',
+          unitOfMeasure: 'KG',
+          minStockAlert: 2,
+          inventoryItemId: 'inv-live-1',
+          linkedToInventory: true,
+          inventoryCode: 'INV-0099',
+          currentStock: 12.5,
+          inventoryMinStock: 2,
+          baseUnitCost: 145,
+          lowStock: false,
+        },
+      ]);
+      component.setTab('ingredients');
+      fixture.detectChanges();
+
+      const liveCell = fixture.nativeElement.querySelector('[data-testid="ingredient-live-stock-ing-live-1"]') as HTMLElement;
+      expect(liveCell).toBeTruthy();
+      expect(liveCell.textContent).toContain('12.50');
+
+      component.setTab('modifiers');
+      fixture.detectChanges();
+      const helpBtn = fixture.nativeElement.querySelector('[data-testid="modifiers-help-btn"]') as HTMLButtonElement;
+      expect(helpBtn).toBeTruthy();
+      helpBtn.click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="modifiers-help-panel"]')).toBeTruthy();
+    });
+
+    it('debe soportar vinculación a Inventario directo (INV:) en opciones de Complementos', () => {
+      const modReq = { name: 'Agua Extra', additionalPrice: 5, ingredientId: null as string | null, inventoryItemId: null as string | null, quantityConsumed: 0, sortOrder: 1 };
+      component.onModifierKardexChange(modReq, 'INV:inv-item-99');
+      expect(modReq.inventoryItemId).toBe('inv-item-99');
+      expect(modReq.ingredientId).toBeNull();
+      expect(modReq.quantityConsumed).toBe(1);
     });
   });
 });

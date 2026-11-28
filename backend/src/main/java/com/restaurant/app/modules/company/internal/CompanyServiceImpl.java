@@ -8,9 +8,16 @@ import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
 import com.restaurant.app.modules.company.api.OnboardingGuideProgressDto;
 import com.restaurant.app.modules.company.api.PublicTenantMetadataDto;
+import com.restaurant.app.modules.company.api.SystemProgramDto;
 import com.restaurant.app.modules.company.api.TenantDto;
+import com.restaurant.app.modules.company.api.TenantProgramsAndMenuDto;
 import com.restaurant.app.modules.company.api.UpdateCompanyRequest;
 import com.restaurant.app.modules.company.api.UpdateOnboardingGuideRequest;
+import com.restaurant.app.modules.company.api.UpdateTenantMenuRequest;
+import com.restaurant.app.modules.company.api.UpdateTenantProgramsRequest;
+import com.restaurant.app.modules.company.api.UpdateVerticalProfileRequest;
+import com.restaurant.app.modules.company.api.VerticalCapabilitiesDto;
+import com.restaurant.app.modules.company.api.VerticalMenuSectionDto;
 import com.restaurant.app.modules.company.api.VerticalProfileDto;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,33 +43,38 @@ class CompanyServiceImpl implements CompanyPublicApi {
     private final TenantRepository tenantRepository;
     private final VerticalProfileCatalog verticalProfileCatalog;
     private final UserOnboardingProgressRepository onboardingProgressRepository;
+    private final ProgramRegistryService programRegistryService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     CompanyServiceImpl(TenantRepository tenantRepository) {
-        this(tenantRepository, new VerticalProfileCatalog(), null);
+        this(tenantRepository, new VerticalProfileCatalog(), null, null);
     }
 
     @Autowired
     CompanyServiceImpl(
         TenantRepository tenantRepository,
         ObjectProvider<VerticalProfileCatalog> catalogProvider,
-        ObjectProvider<UserOnboardingProgressRepository> onboardingProgressProvider
+        ObjectProvider<UserOnboardingProgressRepository> onboardingProgressProvider,
+        ObjectProvider<ProgramRegistryService> programRegistryProvider
     ) {
         this(
             tenantRepository,
             catalogProvider.getIfAvailable(VerticalProfileCatalog::new),
-            onboardingProgressProvider.getIfAvailable()
+            onboardingProgressProvider.getIfAvailable(),
+            programRegistryProvider.getIfAvailable()
         );
     }
 
     private CompanyServiceImpl(
         TenantRepository tenantRepository,
         VerticalProfileCatalog verticalProfileCatalog,
-        UserOnboardingProgressRepository onboardingProgressRepository
+        UserOnboardingProgressRepository onboardingProgressRepository,
+        ProgramRegistryService programRegistryService
     ) {
         this.tenantRepository = tenantRepository;
         this.verticalProfileCatalog = verticalProfileCatalog;
         this.onboardingProgressRepository = onboardingProgressRepository;
+        this.programRegistryService = programRegistryService;
     }
 
     @Override
@@ -163,10 +175,105 @@ class CompanyServiceImpl implements CompanyPublicApi {
 
     @Override
     @Transactional(readOnly = true)
+    public VerticalProfileDto getVerticalProfile(String verticalCode) {
+        return verticalProfileCatalog.resolve(verticalCode);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public VerticalProfileDto getVerticalProfileForTenant(UUID tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Empresa", tenantId));
-        return verticalProfileCatalog.resolve(tenant.getBusinessVertical());
+        VerticalProfileDto base = verticalProfileCatalog.resolve(tenant.getBusinessVertical());
+        if (programRegistryService == null) {
+            return base;
+        }
+        List<String> effectivePrograms = programRegistryService.resolveEffectiveProgramCodesForTenant(tenant);
+        VerticalCapabilitiesDto derivedCapabilities = ProgramRegistryService.deriveCapabilities(effectivePrograms);
+        List<VerticalMenuSectionDto> effectiveMenu = programRegistryService.findTenantMenuOverride(tenantId)
+            .orElse(base.menuSections());
+        return new VerticalProfileDto(
+            base.code(),
+            base.displayName(),
+            base.description(),
+            base.enabled(),
+            base.comingSoon(),
+            derivedCapabilities,
+            base.labels(),
+            base.defaultCancellationPolicy(),
+            base.availableTemplates(),
+            effectiveMenu,
+            effectivePrograms
+        );
+    }
+
+    @Override
+    @Transactional
+    public VerticalProfileDto updateVerticalProfile(String verticalCode, UpdateVerticalProfileRequest request) {
+        return verticalProfileCatalog.updateProfile(verticalCode, request);
+    }
+
+    @Override
+    @Transactional
+    public VerticalProfileDto resetVerticalMenu(String verticalCode) {
+        return verticalProfileCatalog.resetMenu(verticalCode);
+    }
+
+    @Override
+    @Transactional
+    public List<SystemProgramDto> listSystemPrograms() {
+        return requireProgramRegistry().listSystemPrograms();
+    }
+
+    @Override
+    @Transactional
+    public List<String> getVerticalProgramCodes(String verticalCode) {
+        return requireProgramRegistry().getVerticalProgramCodes(verticalCode);
+    }
+
+    @Override
+    @Transactional
+    public List<String> updateVerticalPrograms(String verticalCode, List<String> programCodes) {
+        return requireProgramRegistry().updateVerticalPrograms(verticalCode, programCodes);
+    }
+
+    @Override
+    @Transactional
+    public TenantProgramsAndMenuDto getTenantProgramsAndMenu(UUID tenantId) {
+        return requireProgramRegistry().getTenantProgramsAndMenu(tenantId, verticalProfileCatalog);
+    }
+
+    @Override
+    @Transactional
+    public TenantProgramsAndMenuDto updateTenantPrograms(
+        UUID tenantId,
+        UpdateTenantProgramsRequest request,
+        UUID actorAdminId
+    ) {
+        return requireProgramRegistry().updateTenantPrograms(tenantId, request, actorAdminId, verticalProfileCatalog);
+    }
+
+    @Override
+    @Transactional
+    public TenantProgramsAndMenuDto updateTenantMenuOverride(
+        UUID tenantId,
+        UpdateTenantMenuRequest request,
+        UUID actorAdminId
+    ) {
+        return requireProgramRegistry().updateTenantMenuOverride(tenantId, request, actorAdminId, verticalProfileCatalog);
+    }
+
+    @Override
+    @Transactional
+    public TenantProgramsAndMenuDto resetTenantMenuOverride(UUID tenantId) {
+        return requireProgramRegistry().resetTenantMenuOverride(tenantId, verticalProfileCatalog);
+    }
+
+    private ProgramRegistryService requireProgramRegistry() {
+        if (programRegistryService == null) {
+            throw new IllegalStateException("ProgramRegistryService no disponible en el contexto actual.");
+        }
+        return programRegistryService;
     }
 
     @Override

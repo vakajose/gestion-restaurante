@@ -23,6 +23,7 @@ import com.restaurant.app.core.security.UserBranch;
 import com.restaurant.app.core.security.UserBranchRepository;
 import com.restaurant.app.core.security.api.RolePublicApi;
 import com.restaurant.app.core.security.api.SessionPublicApi;
+import com.restaurant.app.core.security.api.TenantEffectivePermissionsPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -51,6 +52,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
     private final SessionPublicApi sessionPublicApi;
     private final PasswordEncoder passwordEncoder;
     private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final ObjectProvider<TenantEffectivePermissionsPort> effectivePermissionsPortProvider;
 
     RoleManagementServiceImpl(
         RoleRepository roleRepository,
@@ -69,6 +71,30 @@ class RoleManagementServiceImpl implements RolePublicApi {
             userBranchRepository,
             sessionPublicApi,
             passwordEncoder,
+            null,
+            null
+        );
+    }
+
+    RoleManagementServiceImpl(
+        RoleRepository roleRepository,
+        RolePermissionRepository rolePermissionRepository,
+        AppUserRepository appUserRepository,
+        BranchRepository branchRepository,
+        UserBranchRepository userBranchRepository,
+        SessionPublicApi sessionPublicApi,
+        PasswordEncoder passwordEncoder,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
+        this(
+            roleRepository,
+            rolePermissionRepository,
+            appUserRepository,
+            branchRepository,
+            userBranchRepository,
+            sessionPublicApi,
+            passwordEncoder,
+            eventPublisherProvider,
             null
         );
     }
@@ -82,7 +108,8 @@ class RoleManagementServiceImpl implements RolePublicApi {
         UserBranchRepository userBranchRepository,
         SessionPublicApi sessionPublicApi,
         PasswordEncoder passwordEncoder,
-        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<TenantEffectivePermissionsPort> effectivePermissionsPortProvider
     ) {
         this.roleRepository = roleRepository;
         this.rolePermissionRepository = rolePermissionRepository;
@@ -92,6 +119,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
         this.sessionPublicApi = sessionPublicApi;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisherProvider = eventPublisherProvider;
+        this.effectivePermissionsPortProvider = effectivePermissionsPortProvider;
     }
 
     private void publishRolePermissionsChanged(UUID tenantId, String roleCode) {
@@ -163,7 +191,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
         Role role = new Role(tenantId, code, name, request.description(), false);
         role = roleRepository.save(role);
 
-        Set<String> perms = sanitizePermissions(request.permissions());
+        Set<String> perms = sanitizePermissions(request.permissions(), tenantId);
         for (String perm : perms) {
             rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
         }
@@ -201,9 +229,9 @@ class RoleManagementServiceImpl implements RolePublicApi {
         role = roleRepository.save(role);
 
         if (request.permissions() != null) {
+            Set<String> perms = sanitizePermissions(request.permissions(), tenantId);
             rolePermissionRepository.deleteByRoleId(role.getId());
             rolePermissionRepository.flush();
-            Set<String> perms = sanitizePermissions(request.permissions());
             for (String perm : perms) {
                 rolePermissionRepository.save(new RolePermission(tenantId, role.getId(), perm));
             }
@@ -238,6 +266,24 @@ class RoleManagementServiceImpl implements RolePublicApi {
     @Override
     public List<PermissionCatalogItemDto> getPermissionsCatalog() {
         return SystemPermissions.getPermissionsCatalog();
+    }
+
+    @Override
+    public List<PermissionCatalogItemDto> getPermissionsCatalog(UUID tenantId) {
+        TenantEffectivePermissionsPort port = effectivePermissionsPortProvider != null
+            ? effectivePermissionsPortProvider.getIfAvailable()
+            : null;
+        if (port == null || tenantId == null) {
+            return SystemPermissions.getPermissionsCatalog();
+        }
+        Optional<Set<String>> allowedOpt = port.resolveAllowedPermissionsForTenant(tenantId);
+        if (allowedOpt.isEmpty()) {
+            return SystemPermissions.getPermissionsCatalog();
+        }
+        Set<String> allowed = allowedOpt.get();
+        return SystemPermissions.getPermissionsCatalog().stream()
+            .filter(item -> allowed.contains(item.code()))
+            .toList();
     }
 
     @Override
@@ -385,7 +431,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
         return normalized.isBlank() ? "CUSTOM_ROLE" : normalized;
     }
 
-    private static Set<String> sanitizePermissions(Set<String> permissions) {
+    private Set<String> sanitizePermissions(Set<String> permissions, UUID tenantId) {
         if (permissions == null || permissions.isEmpty()) {
             return Set.of();
         }
@@ -393,6 +439,22 @@ class RoleManagementServiceImpl implements RolePublicApi {
         for (String p : permissions) {
             if (p != null && !p.isBlank() && !"*".equals(p.trim())) {
                 clean.add(p.trim());
+            }
+        }
+        TenantEffectivePermissionsPort port = effectivePermissionsPortProvider != null
+            ? effectivePermissionsPortProvider.getIfAvailable()
+            : null;
+        if (port != null && tenantId != null && !clean.isEmpty()) {
+            Optional<Set<String>> allowedOpt = port.resolveAllowedPermissionsForTenant(tenantId);
+            if (allowedOpt.isPresent()) {
+                Set<String> allowed = allowedOpt.get();
+                for (String perm : clean) {
+                    if (!allowed.contains(perm)) {
+                        throw new ValidationException(
+                            "El recurso '" + perm + "' no pertenece a los programas habilitados para esta empresa."
+                        );
+                    }
+                }
             }
         }
         return clean;

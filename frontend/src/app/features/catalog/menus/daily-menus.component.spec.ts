@@ -6,6 +6,7 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
 import { CategoryDto, ComboDto, DailyMenuDto, DishPriceDto } from '../../../core/models/catalog.models';
 
 describe('DailyMenusComponent', () => {
@@ -393,11 +394,82 @@ describe('DailyMenusComponent', () => {
     const systemMenu: DailyMenuDto = {
       ...mockMenus[0],
       id: 'sys-full',
-      name: 'Carta Completa',
+      name: 'Catálogo Completo',
       isFullCatalog: true,
     };
     component.requestDeleteMenu(systemMenu);
     expect(component.menuPendingDelete()).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('debe soportar reglas por lote (INCLUDE) y modo EXCLUDE declarativo sin precios especiales (TASK-916)', () => {
+    const verticalService = TestBed.inject(VerticalProfileService);
+    verticalService.profile.set({
+      ...verticalService.profile(),
+      code: 'GYM',
+      displayName: 'Gimnasio y Fitness',
+    });
+    fixture.detectChanges();
+    expect(component.entityPlural()).toBe('Listas de Venta');
+
+    component.openCreateModal();
+    fixture.detectChanges();
+    component.formName.set('Solo Membresías y Tienda');
+    component.toggleRule('CATEGORY', 'cat-1');
+    component.toggleRule('ITEM_TYPE', 'SERVICE');
+    expect(component.liveResolvedPreviewCount()).toBe(1);
+
+    catalogServiceSpy.createDailyMenu.mockReturnValue(
+      of({
+        ...mockMenus[0],
+        id: 'list-acl',
+        name: 'Solo Membresías y Tienda',
+        selectionMode: 'INCLUDE',
+        rules: [
+          { ruleType: 'CATEGORY', targetValue: 'cat-1' },
+          { ruleType: 'ITEM_TYPE', targetValue: 'SERVICE' },
+        ],
+        resolvedItemCount: 1,
+      })
+    );
+    component.saveMenu();
+    expect(catalogServiceSpy.createDailyMenu).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectionMode: 'INCLUDE',
+        rules: [
+          { ruleType: 'CATEGORY', targetValue: 'cat-1' },
+          { ruleType: 'ITEM_TYPE', targetValue: 'SERVICE' },
+        ],
+      })
+    );
+
+    // Probar modo EXCLUDE
+    component.openCreateModal();
+    fixture.detectChanges();
+    component.formName.set('Catálogo General sin Categoría 1');
+    component.setSelectionMode('EXCLUDE');
+    component.toggleRule('CATEGORY', 'cat-1');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="input-item-override-price"]')).toBeFalsy();
+    expect(component.liveResolvedPreviewCount()).toBe(1); // dish-1 de cat-0 permanece activo
+
+    catalogServiceSpy.createDailyMenu.mockReturnValue(
+      of({
+        ...mockMenus[0],
+        id: 'list-exclude',
+        name: 'Catálogo General sin Categoría 1',
+        selectionMode: 'EXCLUDE',
+        rules: [{ ruleType: 'CATEGORY', targetValue: 'cat-1' }],
+        resolvedItemCount: 1,
+      })
+    );
+    component.saveMenu();
+    expect(catalogServiceSpy.createDailyMenu).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectionMode: 'EXCLUDE',
+        rules: [{ ruleType: 'CATEGORY', targetValue: 'cat-1' }],
+      })
+    );
   });
 });

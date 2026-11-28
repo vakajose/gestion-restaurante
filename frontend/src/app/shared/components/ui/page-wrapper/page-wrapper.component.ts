@@ -63,7 +63,12 @@ export interface BreadcrumbItem {
         </div>
       }
 
-      <ng-content></ng-content>
+      <div class="flex flex-col lg:flex-row items-start gap-5 w-full relative min-w-0">
+        <div class="flex-1 min-w-0 w-full space-y-6">
+          <ng-content></ng-content>
+        </div>
+        <ng-content select="[pageDrawer]"></ng-content>
+      </div>
     </div>
   `,
 })

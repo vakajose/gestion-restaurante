@@ -30,7 +30,7 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
                 <span>⚡</span> Reglas de Precios y Descuentos Automáticos
               </h2>
               <p class="text-xs text-bodytext dark:text-darklink mt-1">
-                Configura descuentos por combinación de productos, volumen por cantidad o monto mínimo de comanda. El Punto de Venta los evaluará en tiempo real.
+                Configura descuentos por combinación de productos/servicios, volumen por cantidad o monto mínimo de pedido. El Punto de Venta los evaluará en tiempo real.
               </p>
             </div>
             <div class="flex items-center gap-2.5 flex-wrap">
@@ -117,9 +117,9 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
                     (ngModelChange)="onRuleTypeChange($event)"
                     class="form-control text-sm cursor-pointer"
                   >
-                    <option value="ORDER_SUBTOTAL_THRESHOLD">Por Monto Mínimo de Comanda</option>
+                    <option value="ORDER_SUBTOTAL_THRESHOLD">Por Monto Mínimo de Pedido</option>
                     <option value="QUANTITY_THRESHOLD">Por Cantidad Mínima de Ítems</option>
-                    <option value="PRODUCT_COMBINATION">Por Combinación de Platos</option>
+                    <option value="PRODUCT_COMBINATION">Por Combinación de Productos / Servicios</option>
                   </select>
                 </div>
 
@@ -167,8 +167,8 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
                     (ngModelChange)="targetScope.set($event)"
                     class="form-control text-sm cursor-pointer"
                   >
-                    <option value="ORDER">Toda la Comanda</option>
-                    <option value="MATCHED_ITEMS">Solo Platos Coincidentes</option>
+                    <option value="ORDER">Todo el Pedido</option>
+                    <option value="MATCHED_ITEMS">Solo Ítems Coincidentes</option>
                   </select>
                 </div>
               </div>
@@ -217,8 +217,8 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
                     <label for="pricingRuleDishFilterInput" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink">
                       {{
                         ruleType() === 'PRODUCT_COMBINATION'
-                          ? 'Platos Requeridos en la Combinación (' + selectedDishIds().length + ' seleccionados)'
-                          : 'Filtrar Platos Específicos (opcional, vacío aplica a cualquier plato)'
+                          ? 'Productos / Servicios Requeridos en la Combinación (' + selectedDishIds().length + ' seleccionados)'
+                          : 'Filtrar Productos / Servicios Específicos (opcional, vacío aplica a cualquiera)'
                       }}
                     </label>
                     <input
@@ -226,13 +226,13 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
                       type="text"
                       [ngModel]="dishFilter()"
                       (ngModelChange)="dishFilter.set($event)"
-                      placeholder="Filtrar plato..."
+                      placeholder="Filtrar producto o servicio..."
                       class="form-control text-xs sm:w-56"
                     />
                   </div>
                   @if (filteredDishes().length === 0) {
                     <p class="text-xs text-bodytext/70 dark:text-darklink/70 italic">
-                      No hay platos cargados para seleccionar.
+                      No hay productos ni servicios cargados para seleccionar.
                     </p>
                   } @else {
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto p-2 rounded-lg border border-border dark:border-darkborder bg-white dark:bg-darkcard">
@@ -344,7 +344,7 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
               <span class="text-4xl block mb-2">🏷️</span>
               <p class="text-base font-semibold text-link dark:text-white">No hay reglas de precios configuradas</p>
               <p class="text-xs text-bodytext/75 dark:text-darklink/75 mt-1 mb-4">
-                Crea reglas por monto mínimo, volumen o combinación de platos para agilizar promociones en caja.
+                Crea reglas por monto mínimo, volumen o combinación de productos/servicios para agilizar promociones en caja.
               </p>
               @if (!isFormOpen() && canManageRules()) {
                 <app-button
@@ -615,7 +615,7 @@ export class PricingRulesPanelComponent implements OnInit {
 
     const rType = this.ruleType();
     if (rType === 'PRODUCT_COMBINATION' && this.selectedDishIds().length === 0) {
-      this.formError.set('Selecciona al menos un plato para la regla de combinación.');
+      this.formError.set('Selecciona al menos un producto o servicio para la regla de combinación.');
       return;
     }
 
@@ -702,7 +702,7 @@ export class PricingRulesPanelComponent implements OnInit {
   formatRuleType(ruleType: string): string {
     switch (ruleType) {
       case 'PRODUCT_COMBINATION':
-        return 'Combinación de Platos';
+        return 'Combinación de Ítems';
       case 'QUANTITY_THRESHOLD':
         return 'Volumen / Cantidad';
       case 'ORDER_SUBTOTAL_THRESHOLD':
@@ -725,17 +725,17 @@ export class PricingRulesPanelComponent implements OnInit {
   describeConditions(rule: PricingRuleDto): string {
     const parsed = this.parseConditions(rule.conditionsJson);
     if (rule.ruleType === 'ORDER_SUBTOTAL_THRESHOLD') {
-      return `Aplica en comandas desde Bs ${Number(parsed.minSubtotal ?? 0).toFixed(2)} (${rule.targetScope === 'MATCHED_ITEMS' ? 'solo ítems' : 'toda la orden'}).`;
+      return `Aplica en pedidos desde Bs ${Number(parsed.minSubtotal ?? 0).toFixed(2)} (${rule.targetScope === 'MATCHED_ITEMS' ? 'solo ítems' : 'todo el pedido'}).`;
     }
     if (rule.ruleType === 'QUANTITY_THRESHOLD') {
       const count = parsed.productIds?.length ?? 0;
-      const scope = count > 0 ? `en ${count} plato(s) específico(s)` : 'en cualquier plato';
+      const scope = count > 0 ? `en ${count} ítem(s) específico(s)` : 'en cualquier producto o servicio';
       return `Aplica desde ${parsed.minQuantity ?? 1} unidades ${scope}.`;
     }
     if (rule.ruleType === 'PRODUCT_COMBINATION') {
       const ids = parsed.productIds ?? [];
-      if (ids.length === 0) return 'Combinación sin platos asignados.';
-      const dishNames = ids.map((id) => this.availableDishes().find((d) => d.dishId === id)?.name || 'Plato');
+      if (ids.length === 0) return 'Combinación sin ítems asignados.';
+      const dishNames = ids.map((id) => this.availableDishes().find((d) => d.dishId === id)?.name || 'Ítem');
       return `Requiere combinar: ${dishNames.join(' + ')}.`;
     }
     return '';

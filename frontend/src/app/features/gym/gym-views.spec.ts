@@ -236,4 +236,22 @@ describe('Gym Feature Views Suite (N2)', () => {
     expect(authMock.disableKioskKeepAlive).toHaveBeenCalled();
     expect(authMock.logout).toHaveBeenCalledWith(true);
   });
+
+  it('MembersComponent se desacopla a modo CRM puro (Clientes) cuando no hay programas de suscripciones', () => {
+    const profileService = TestBed.inject(VerticalProfileService) as unknown as {
+      hasProgram?: (code: string) => boolean;
+    };
+    profileService.hasProgram = (code: string) => code === 'CRM_CUSTOMERS';
+
+    const fixture = TestBed.createComponent(MembersComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Nuevo Cliente');
+    const row = fixture.nativeElement.querySelector('[data-testid="member-edit-btn-cust-1"]');
+    row.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="member-qr-value"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="member-biometrics-coming-soon"]')).toBeNull();
+  });
 });

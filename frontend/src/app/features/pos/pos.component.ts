@@ -847,7 +847,7 @@ export class PosComponent implements OnInit {
       return;
     }
     if (dishes.length === 0) {
-      this.quickMenuError.set('Agrega al menos un plato del catálogo.');
+      this.quickMenuError.set('Agrega al menos un ítem del catálogo.');
       return;
     }
 
@@ -1085,7 +1085,7 @@ export class PosComponent implements OnInit {
       case 'STARTER':
         return 'Entrada / Sopa';
       case 'MAIN':
-        return 'Segundo / Plato Fuerte';
+        return 'Principal';
       case 'DESSERT':
         return 'Postre';
       case 'BEVERAGE':
@@ -1694,11 +1694,11 @@ export class PosComponent implements OnInit {
       return;
     }
     if (prod.isSoldOut || (prod.quota !== undefined && prod.quota !== null && prod.quota <= 0)) {
-      this.showNotification('error', `El plato "${prod.name}" está AGOTADO en este turno`);
+      this.showNotification('error', `El ítem "${prod.name}" está AGOTADO en este turno`);
       return;
     }
     if (!prod.isAvailable) {
-      this.showNotification('warning', `El plato "${prod.name}" no está disponible`);
+      this.showNotification('warning', `El ítem "${prod.name}" no está disponible`);
       return;
     }
     if (prod.modifierGroups && prod.modifierGroups.length > 0) {

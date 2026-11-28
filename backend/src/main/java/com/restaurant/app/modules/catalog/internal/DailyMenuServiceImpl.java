@@ -7,6 +7,7 @@ import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
+import com.restaurant.app.modules.catalog.api.CatalogItemType;
 import com.restaurant.app.modules.catalog.api.ComboDto;
 import com.restaurant.app.modules.catalog.api.ConfigureServiceSessionRequest;
 import com.restaurant.app.modules.catalog.api.CourseType;
@@ -15,15 +16,25 @@ import com.restaurant.app.modules.catalog.api.CreateDailyMenuRequest;
 import com.restaurant.app.modules.catalog.api.DailyMenuDto;
 import com.restaurant.app.modules.catalog.api.DailyMenuItemDto;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
+import com.restaurant.app.modules.catalog.api.InventoryStrategy;
 import com.restaurant.app.modules.catalog.api.PriceMode;
+import com.restaurant.app.modules.catalog.api.SalesListRuleDto;
+import com.restaurant.app.modules.catalog.api.SalesListSelectionMode;
 import com.restaurant.app.modules.catalog.api.ShiftMenuDto;
 import com.restaurant.app.modules.catalog.api.ShiftMenuItemDto;
 import com.restaurant.app.modules.catalog.api.SuggestedMenuResponse;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
@@ -44,6 +55,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 @Service
@@ -51,7 +64,7 @@ import java.util.stream.Collectors;
 class DailyMenuServiceImpl implements DailyMenuPublicApi {
 
     private static final String DEFAULT_TIMEZONE = "America/La_Paz";
-    private static final String FULL_CATALOG_NAME = "Carta Completa";
+    private static final String FULL_CATALOG_NAME = "Catálogo Completo";
 
     private final DailyMenuRepository dailyMenuRepository;
     private final DishRepository dishRepository;
@@ -64,6 +77,39 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     private final BranchServiceSessionRepository branchServiceSessionRepository;
     private final BranchPublicApi branchPublicApi;
     private final JdbcClient jdbcClient;
+    private final PlatformTransactionManager transactionManager;
+    private final ConcurrentHashMap<String, ReentrantLock> fullCatalogLocks = new ConcurrentHashMap<>();
+
+    @Autowired
+    DailyMenuServiceImpl(
+        DailyMenuRepository dailyMenuRepository,
+        DishRepository dishRepository,
+        ComboRepository comboRepository,
+        CategoryRepository categoryRepository,
+        BranchDishRepository branchDishRepository,
+        ShiftMenuAssignmentRepository shiftMenuAssignmentRepository,
+        ShiftMenuItemRepository shiftMenuItemRepository,
+        ShiftMenuQuotaAdjustmentRepository shiftMenuQuotaAdjustmentRepository,
+        BranchServiceSessionRepository branchServiceSessionRepository,
+        BranchPublicApi branchPublicApi,
+        JdbcClient jdbcClient,
+        ObjectProvider<PlatformTransactionManager> transactionManagerProvider
+    ) {
+        this(
+            dailyMenuRepository,
+            dishRepository,
+            comboRepository,
+            categoryRepository,
+            branchDishRepository,
+            shiftMenuAssignmentRepository,
+            shiftMenuItemRepository,
+            shiftMenuQuotaAdjustmentRepository,
+            branchServiceSessionRepository,
+            branchPublicApi,
+            jdbcClient,
+            transactionManagerProvider != null ? transactionManagerProvider.getIfAvailable() : null
+        );
+    }
 
     DailyMenuServiceImpl(
         DailyMenuRepository dailyMenuRepository,
@@ -78,6 +124,36 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         BranchPublicApi branchPublicApi,
         JdbcClient jdbcClient
     ) {
+        this(
+            dailyMenuRepository,
+            dishRepository,
+            comboRepository,
+            categoryRepository,
+            branchDishRepository,
+            shiftMenuAssignmentRepository,
+            shiftMenuItemRepository,
+            shiftMenuQuotaAdjustmentRepository,
+            branchServiceSessionRepository,
+            branchPublicApi,
+            jdbcClient,
+            (PlatformTransactionManager) null
+        );
+    }
+
+    private DailyMenuServiceImpl(
+        DailyMenuRepository dailyMenuRepository,
+        DishRepository dishRepository,
+        ComboRepository comboRepository,
+        CategoryRepository categoryRepository,
+        BranchDishRepository branchDishRepository,
+        ShiftMenuAssignmentRepository shiftMenuAssignmentRepository,
+        ShiftMenuItemRepository shiftMenuItemRepository,
+        ShiftMenuQuotaAdjustmentRepository shiftMenuQuotaAdjustmentRepository,
+        BranchServiceSessionRepository branchServiceSessionRepository,
+        BranchPublicApi branchPublicApi,
+        JdbcClient jdbcClient,
+        PlatformTransactionManager transactionManager
+    ) {
         this.dailyMenuRepository = dailyMenuRepository;
         this.dishRepository = dishRepository;
         this.comboRepository = comboRepository;
@@ -89,6 +165,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         this.branchServiceSessionRepository = branchServiceSessionRepository;
         this.branchPublicApi = branchPublicApi;
         this.jdbcClient = jdbcClient;
+        this.transactionManager = transactionManager;
     }
 
     @Override
@@ -140,6 +217,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         if (!menu.isFullCatalog()) {
             menu.getItems().clear();
             menu.getCombos().clear();
+            menu.getRules().clear();
             dailyMenuRepository.flush();
             applyMenuItemsAndCombos(tenantId, menu, request);
         }
@@ -160,7 +238,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         DailyMenu menu = dailyMenuRepository.findByIdAndTenantId(menuId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Menú Diario", menuId));
         if (menu.isFullCatalog()) {
-            throw new BusinessRuleException("No se puede eliminar el menú predeterminado 'Carta Completa'.");
+            throw new BusinessRuleException("No se puede eliminar la lista predeterminada 'Catálogo Completo'.");
         }
         menu.setActive(false);
         menu.setDefaultDayOfWeek(null);
@@ -208,6 +286,11 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         );
         copy.setFullCatalog(false);
         copy.setDefaultDayOfWeek(null);
+        copy.setSelectionMode(source.getSelectionMode());
+
+        for (DailyMenuRule srcRule : source.getRules()) {
+            copy.addRule(new DailyMenuRule(copy, srcRule.getRuleType(), srcRule.getTargetValue(), srcRule.getSortOrder()));
+        }
 
         for (DailyMenuItem srcItem : source.getItems()) {
             DailyMenuItem itemCopy = new DailyMenuItem(
@@ -233,28 +316,72 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     }
 
     private void applyMenuItemsAndCombos(UUID tenantId, DailyMenu menu, CreateDailyMenuRequest request) {
+        SalesListSelectionMode mode = request.resolvedSelectionMode();
+        menu.setSelectionMode(mode);
+
+        Set<String> seenRuleKeys = new HashSet<>();
+        int ruleOrder = 0;
+        for (SalesListRuleDto ruleDto : request.resolvedRules()) {
+            if (ruleDto == null || ruleDto.ruleType() == null || ruleDto.targetValue() == null) {
+                continue;
+            }
+            String normalizedType = ruleDto.ruleType().trim().toUpperCase(Locale.ROOT);
+            String rawTarget = ruleDto.targetValue().trim();
+            if (rawTarget.isBlank()) {
+                continue;
+            }
+            String normalizedTarget;
+            switch (normalizedType) {
+                case "CATEGORY" -> {
+                    UUID catId;
+                    try {
+                        catId = UUID.fromString(rawTarget);
+                    } catch (IllegalArgumentException ex) {
+                        throw new ValidationException("Categoría inválida en regla de lista de ventas: " + rawTarget);
+                    }
+                    categoryRepository.findByIdAndTenantId(catId, tenantId)
+                        .orElseThrow(() -> new EntityNotFoundException("Categoría", catId));
+                    normalizedTarget = catId.toString();
+                }
+                case "ITEM_TYPE" -> {
+                    normalizedTarget = rawTarget.toUpperCase(Locale.ROOT);
+                    if (!Set.of("SERVICE", "PHYSICAL_DIRECT", "PHYSICAL_PREPARED", "PHYSICAL_PRODUCT").contains(normalizedTarget)) {
+                        throw new ValidationException("Tipado inválido en regla de lista de ventas: " + rawTarget);
+                    }
+                }
+                default -> throw new ValidationException("Tipo de regla inválido en lista de ventas: " + ruleDto.ruleType());
+            }
+            if (seenRuleKeys.add(normalizedType + ":" + normalizedTarget)) {
+                menu.addRule(new DailyMenuRule(menu, normalizedType, normalizedTarget, ruleOrder++));
+            }
+        }
+
         Set<CourseType> presentCourses = new HashSet<>();
         if (request.items() != null) {
             for (CreateDailyMenuItemRequest itemReq : request.items()) {
+                if (mode == SalesListSelectionMode.EXCLUDE && itemReq.overridePrice() != null) {
+                    throw new ValidationException("No se permiten precios especiales en listas de venta en modo EXCLUSIÓN.");
+                }
                 if (itemReq.overridePrice() != null && itemReq.overridePrice().compareTo(BigDecimal.ZERO) < 0) {
-                    throw new ValidationException("El precio personalizado del plato en el menú no puede ser negativo.");
+                    throw new ValidationException("El precio personalizado del ítem en la lista no puede ser negativo.");
                 }
                 Dish dish = dishRepository.findByIdAndTenantId(itemReq.dishId(), tenantId)
-                    .orElseThrow(() -> new EntityNotFoundException("Plato", itemReq.dishId()));
+                    .orElseThrow(() -> new EntityNotFoundException("Ítem", itemReq.dishId()));
 
+                boolean isExclude = mode == SalesListSelectionMode.EXCLUDE;
                 DailyMenuItem item = new DailyMenuItem(
                     menu,
                     dish,
-                    itemReq.courseType(),
-                    itemReq.suggestedQuota(),
-                    itemReq.overridePrice(),
-                    itemReq.isMandatoryInPackage(),
+                    isExclude ? null : itemReq.courseType(),
+                    isExclude ? 0 : itemReq.suggestedQuota(),
+                    isExclude ? null : itemReq.overridePrice(),
+                    !isExclude && itemReq.isMandatoryInPackage(),
                     itemReq.sortOrder()
                 );
-                item.setAllowIndividualSale(itemReq.resolvedAllowIndividualSale());
-                item.setUnlimited(itemReq.resolvedIsUnlimited());
+                item.setAllowIndividualSale(isExclude || itemReq.resolvedAllowIndividualSale());
+                item.setUnlimited(isExclude || itemReq.resolvedIsUnlimited());
                 menu.addItem(item);
-                if (itemReq.courseType() != null) {
+                if (!isExclude && itemReq.courseType() != null) {
                     presentCourses.add(itemReq.courseType());
                 }
             }
@@ -269,13 +396,15 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                 }
                 Combo combo = comboRepository.findByIdAndTenantId(comboId, tenantId)
                     .orElseThrow(() -> new EntityNotFoundException("Combo", comboId));
-                for (ComboItem ci : combo.getItems()) {
-                    if ("MENU_COURSE".equalsIgnoreCase(ci.getSelectionSource()) && ci.getCourseType() != null) {
-                        if (!presentCourses.contains(ci.getCourseType())) {
-                            throw new BusinessRuleException(
-                                "El combo armable '" + combo.getName() + "' requiere al menos un plato del tiempo '" +
-                                ci.getCourseType() + "' dentro del menú."
-                            );
+                if (mode == SalesListSelectionMode.INCLUDE) {
+                    for (ComboItem ci : combo.getItems()) {
+                        if ("MENU_COURSE".equalsIgnoreCase(ci.getSelectionSource()) && ci.getCourseType() != null) {
+                            if (!presentCourses.contains(ci.getCourseType())) {
+                                throw new BusinessRuleException(
+                                    "El combo armable '" + combo.getName() + "' requiere al menos un ítem del tiempo '" +
+                                    ci.getCourseType() + "' dentro de la lista."
+                                );
+                            }
                         }
                     }
                 }
@@ -290,7 +419,24 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             ensureAndSyncFullCatalogMenuEntity(tenantId, branchId);
         }
         ZoneId branchZone = resolveBranchZoneId(branchId);
-        return dailyMenuRepository.findMenus(tenantId, branchId, templateOnly).stream()
+        List<DailyMenu> rawMenus = dailyMenuRepository.findMenus(tenantId, branchId, templateOnly);
+
+        // BUG-902: Evitar devolver duplicados de "Carta Completa" si coexiste una fila tenant-wide y una branch-specific
+        DailyMenu chosenFullCatalog = null;
+        for (DailyMenu m : rawMenus) {
+            if (m.isFullCatalog()) {
+                if (chosenFullCatalog == null) {
+                    chosenFullCatalog = m;
+                } else if (branchId != null && branchId.equals(m.getBranchId())
+                    && !branchId.equals(chosenFullCatalog.getBranchId())) {
+                    chosenFullCatalog = m;
+                }
+            }
+        }
+
+        UUID chosenFullId = chosenFullCatalog != null ? chosenFullCatalog.getId() : null;
+        return rawMenus.stream()
+            .filter(m -> !m.isFullCatalog() || Objects.equals(m.getId(), chosenFullId))
             .map(m -> toDailyMenuDto(m, branchZone))
             .toList();
     }
@@ -370,7 +516,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                 mode = "FULL_CATALOG";
             } else if (targetMenus.size() > 1) {
                 if (targetMenus.stream().anyMatch(DailyMenu::isFullCatalog)) {
-                    throw new ValidationException("Menú incompatible: 'Carta Completa' no puede combinarse con otros menús en la misma jornada.");
+                    throw new ValidationException("Menú incompatible: 'Catálogo Completo' no puede combinarse con otras listas o menús en la misma jornada.");
                 }
                 validateNoMenuOverlap(tenantId, targetMenus);
             }
@@ -533,7 +679,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                 fullMenu.getId(),
                 "ACTIVE",
                 openedBy,
-                "Jornada automática Carta Completa"
+                "Jornada automática Catálogo Completo"
             ));
             saveSessionMenus(session.getId(), List.of(fullMenu));
             instantiateForServiceSession(tenantId, branchId, session.getId(), cashShiftId, fullMenu.getId(), Map.of(), List.of(), openedBy);
@@ -673,32 +819,32 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         Set<UUID> addedDishIds = new HashSet<>();
 
         for (DailyMenu template : resolvedTemplates) {
-            for (DailyMenuItem templateItem : template.getItems()) {
-                Dish dish = templateItem.getDish();
+            for (ResolvedMenuDish resolved : resolveEffectiveDishesForMenu(tenantId, branchId, template)) {
+                Dish dish = resolved.dish();
                 if (!dish.isActive() || !addedDishIds.add(dish.getId())) {
                     continue;
                 }
 
-                boolean isUnlimited = template.isFullCatalog() || templateItem.isUnlimited() || unlimitedSet.contains(dish.getId());
+                boolean isUnlimited = resolved.unlimited() || unlimitedSet.contains(dish.getId());
                 int initialQuota = isUnlimited
                     ? 0
                     : ((customQuotas != null && customQuotas.containsKey(dish.getId()))
                         ? customQuotas.get(dish.getId())
-                        : templateItem.getSuggestedQuota());
+                        : resolved.suggestedQuota());
 
-                BigDecimal effectivePrice = resolveEffectivePrice(templateItem, dish, branchId);
+                BigDecimal effectivePrice = resolveEffectivePriceForAmount(resolved.overridePrice(), dish, branchId);
 
                 ShiftMenuItem shiftItem = new ShiftMenuItem(
                     assignment,
                     dish,
-                    templateItem.getCourseType(),
+                    resolved.courseType(),
                     initialQuota,
                     initialQuota,
                     0,
                     effectivePrice,
                     !isUnlimited && initialQuota <= 0
                 );
-                shiftItem.setAllowIndividualSale(templateItem.isAllowIndividualSale());
+                shiftItem.setAllowIndividualSale(resolved.allowIndividualSale());
                 shiftItem.setUnlimited(isUnlimited);
                 assignment.addItem(shiftItem);
             }
@@ -709,8 +855,12 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     }
 
     private BigDecimal resolveEffectivePrice(DailyMenuItem templateItem, Dish dish, UUID branchId) {
-        if (templateItem != null && templateItem.getOverridePrice() != null) {
-            return templateItem.getOverridePrice();
+        return resolveEffectivePriceForAmount(templateItem != null ? templateItem.getOverridePrice() : null, dish, branchId);
+    }
+
+    private BigDecimal resolveEffectivePriceForAmount(BigDecimal overridePrice, Dish dish, UUID branchId) {
+        if (overridePrice != null) {
+            return overridePrice;
         }
         if (branchId != null) {
             Optional<BranchDish> branchOverride = branchDishRepository.findByBranchIdAndDishId(branchId, dish.getId());
@@ -833,22 +983,22 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         ShiftMenuItem item = shiftItemOpt.get();
         if (!item.isUnlimited() && (item.getCurrentQuota() < quantity || item.isSoldOut())) {
             throw new ItemSoldOutException(
-                "El plato '" + item.getDish().getName() + "' solo dispone de " +
-                item.getCurrentQuota() + " raciones y se solicitaron " + quantity + "."
+                "El ítem '" + item.getDish().getName() + "' solo dispone de " +
+                item.getCurrentQuota() + " unidades disponibles y se solicitaron " + quantity + "."
             );
         }
 
         int updatedRows = shiftMenuItemRepository.decrementQuota(item.getId(), quantity, item.getVersion());
         if (updatedRows == 0) {
             ShiftMenuItem reloaded = shiftMenuItemRepository.findById(item.getId())
-                .orElseThrow(() -> new EntityNotFoundException("Ítem de Menú", item.getId()));
+                .orElseThrow(() -> new EntityNotFoundException("Ítem de Lista / Menú", item.getId()));
             if (!reloaded.isUnlimited() && (reloaded.getCurrentQuota() < quantity || reloaded.isSoldOut())) {
                 throw new ItemSoldOutException(
-                    "El plato '" + reloaded.getDish().getName() + "' solo dispone de " +
-                    reloaded.getCurrentQuota() + " raciones y se solicitaron " + quantity + "."
+                    "El ítem '" + reloaded.getDish().getName() + "' solo dispone de " +
+                    reloaded.getCurrentQuota() + " unidades disponibles y se solicitaron " + quantity + "."
                 );
             }
-            throw new ResourceConflictException("Conflicto concurrente al decrementar cupo para el plato: " + reloaded.getDish().getName());
+            throw new ResourceConflictException("Conflicto concurrente al decrementar cupo para el ítem: " + reloaded.getDish().getName());
         }
     }
 
@@ -885,7 +1035,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             ? resolveSessionMenuEntities(sessionOpt.get())
             : List.of();
         for (DailyMenu menu : sessionMenus) {
-            if (menu.isFullCatalog()) {
+            if (menu.isFullCatalog() || menu.getSelectionMode() == SalesListSelectionMode.EXCLUDE) {
                 continue;
             }
             for (DailyMenuItem item : menu.getItems()) {
@@ -926,31 +1076,117 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     }
 
     DailyMenu ensureAndSyncFullCatalogMenuEntity(UUID tenantId, UUID branchId) {
-        Optional<DailyMenu> existingOpt = branchId != null
-            ? dailyMenuRepository.findFullCatalogMenusForBranch(tenantId, branchId).stream().findFirst()
-            : dailyMenuRepository.findFullCatalogMenusForTenant(tenantId).stream().findFirst();
-
-        DailyMenu fullMenu = existingOpt.orElseGet(() -> {
-            DailyMenu created = new DailyMenu(
-                tenantId,
-                branchId,
-                FULL_CATALOG_NAME,
-                "Menú automático con el catálogo completo activo",
-                null,
-                PriceMode.INDIVIDUAL_ITEMS,
-                null,
-                true,
-                true
+        Optional<DailyMenu> existingOpt = resolveExistingFullCatalogMenu(tenantId, branchId);
+        DailyMenu fullMenu;
+        if (existingOpt.isPresent()) {
+            fullMenu = existingOpt.get();
+        } else {
+            ReentrantLock lock = fullCatalogLocks.computeIfAbsent(
+                fullCatalogLockKey(tenantId, branchId),
+                ignored -> new ReentrantLock()
             );
-            created.setFullCatalog(true);
-            return dailyMenuRepository.save(created);
-        });
+            lock.lock();
+            try {
+                fullMenu = resolveExistingFullCatalogMenu(tenantId, branchId)
+                    .orElseGet(() -> createOrAdoptFullCatalogMenuSafely(tenantId, branchId));
+            } finally {
+                lock.unlock();
+            }
+        }
 
-        syncFullCatalogMenuContents(fullMenu, tenantId, branchId);
-        return dailyMenuRepository.saveAndFlush(fullMenu);
+        boolean changed = syncFullCatalogMenuContents(fullMenu, tenantId, branchId);
+        if (changed || fullMenu.getId() == null) {
+            return dailyMenuRepository.saveAndFlush(fullMenu);
+        }
+        return fullMenu;
     }
 
-    private void syncFullCatalogMenuContents(DailyMenu fullMenu, UUID tenantId, UUID branchId) {
+    private String fullCatalogLockKey(UUID tenantId, UUID branchId) {
+        return tenantId + ":" + (branchId != null ? branchId : "TENANT");
+    }
+
+    private DailyMenu createOrAdoptFullCatalogMenuSafely(UUID tenantId, UUID branchId) {
+        if (transactionManager != null) {
+            TransactionTemplate requiresNew = new TransactionTemplate(transactionManager);
+            requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            try {
+                UUID createdId = requiresNew.execute(status -> {
+                    DailyMenu isolated = resolveExistingFullCatalogMenu(tenantId, branchId)
+                        .orElseGet(() -> createOrAdoptFullCatalogMenuInternal(tenantId, branchId));
+                    boolean synced = syncFullCatalogMenuContents(isolated, tenantId, branchId);
+                    if (synced || isolated.getId() == null) {
+                        isolated = dailyMenuRepository.saveAndFlush(isolated);
+                    }
+                    return isolated.getId();
+                });
+                if (createdId != null) {
+                    return dailyMenuRepository.findByIdAndTenantId(createdId, tenantId)
+                        .orElseGet(() -> resolveExistingFullCatalogMenu(tenantId, branchId)
+                            .orElseThrow(() -> new EntityNotFoundException("Menú Diario", createdId)));
+                }
+            } catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException ex) {
+                // En PostgreSQL, si la inserción/adopción falló por unicidad en REQUIRES_NEW,
+                // la transacción del llamador sigue limpia y puede leer el registro ya confirmado.
+                Optional<DailyMenu> winner = resolveExistingFullCatalogMenu(tenantId, branchId);
+                if (winner.isPresent()) {
+                    return winner.get();
+                }
+                // Si el tenant/sucursal aún no están confirmados (ej. test @Transactional), crear en la tx actual.
+                return createOrAdoptFullCatalogMenuInCurrentTx(tenantId, branchId);
+            }
+        }
+        return createOrAdoptFullCatalogMenuInCurrentTx(tenantId, branchId);
+    }
+
+    private DailyMenu createOrAdoptFullCatalogMenuInCurrentTx(UUID tenantId, UUID branchId) {
+        try {
+            return createOrAdoptFullCatalogMenuInternal(tenantId, branchId);
+        } catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException ex) {
+            return resolveExistingFullCatalogMenu(tenantId, branchId)
+                .orElseThrow(() -> ex);
+        }
+    }
+
+    private DailyMenu createOrAdoptFullCatalogMenuInternal(UUID tenantId, UUID branchId) {
+        // Si llega con branchId != null y solo existía una Carta Completa a nivel tenant (branchId == null)
+        // y ninguna otra sucursal tiene Carta Completa propia, adoptarla para esa sucursal evitando duplicados.
+        if (branchId != null) {
+            List<DailyMenu> tenantWide = dailyMenuRepository.findFullCatalogMenusForTenant(tenantId);
+            List<DailyMenu> allFull = dailyMenuRepository.findAllFullCatalogMenusByTenant(tenantId);
+            if (!tenantWide.isEmpty() && allFull.size() == tenantWide.size()) {
+                DailyMenu reusable = tenantWide.getFirst();
+                reusable.setBranchId(branchId);
+                return dailyMenuRepository.saveAndFlush(reusable);
+            }
+        }
+
+        DailyMenu created = new DailyMenu(
+            tenantId,
+            branchId,
+            FULL_CATALOG_NAME,
+            "Lista automática con el catálogo completo activo",
+            null,
+            PriceMode.INDIVIDUAL_ITEMS,
+            null,
+            true,
+            true
+        );
+        created.setFullCatalog(true);
+        return dailyMenuRepository.saveAndFlush(created);
+    }
+
+    private Optional<DailyMenu> resolveExistingFullCatalogMenu(UUID tenantId, UUID branchId) {
+        if (branchId != null) {
+            return dailyMenuRepository.findFullCatalogMenusForBranch(tenantId, branchId).stream().findFirst();
+        }
+        List<DailyMenu> tenantWide = dailyMenuRepository.findFullCatalogMenusForTenant(tenantId);
+        if (!tenantWide.isEmpty()) {
+            return Optional.of(tenantWide.getFirst());
+        }
+        return dailyMenuRepository.findAllFullCatalogMenusByTenant(tenantId).stream().findFirst();
+    }
+
+    private boolean syncFullCatalogMenuContents(DailyMenu fullMenu, UUID tenantId, UUID branchId) {
         List<Dish> activeDishes = branchId != null
             ? dishRepository.findActiveDishesForBranch(tenantId, branchId)
             : dishRepository.findByTenantIdOrderByNameAsc(tenantId).stream()
@@ -972,7 +1208,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             validDishIds.add(d.getId());
         }
 
-        fullMenu.getItems().removeIf(item -> !validDishIds.contains(item.getDish().getId()));
+        boolean modified = fullMenu.getItems().removeIf(item -> !validDishIds.contains(item.getDish().getId()));
         Set<UUID> existingDishIds = fullMenu.getItems().stream()
             .map(i -> i.getDish().getId())
             .collect(Collectors.toSet());
@@ -989,13 +1225,16 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                 item.setUnlimited(true);
                 fullMenu.addItem(item);
                 existingDishIds.add(d.getId());
+                modified = true;
             }
         }
 
         List<Combo> activeCombos = comboRepository.findActiveCombosForBranch(tenantId, branchId);
         Set<UUID> validComboIds = activeCombos.stream().map(Combo::getId).collect(Collectors.toSet());
 
-        fullMenu.getCombos().removeIf(c -> !validComboIds.contains(c.getComboId()));
+        if (fullMenu.getCombos().removeIf(c -> !validComboIds.contains(c.getComboId()))) {
+            modified = true;
+        }
         Set<UUID> existingComboIds = fullMenu.getCombos().stream()
             .map(DailyMenuCombo::getComboId)
             .collect(Collectors.toSet());
@@ -1009,8 +1248,10 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             if (!existingComboIds.contains(c.getId())) {
                 fullMenu.addCombo(new DailyMenuCombo(fullMenu, c.getId(), nextComboSort++));
                 existingComboIds.add(c.getId());
+                modified = true;
             }
         }
+        return modified;
     }
 
     void onDishCreatedOrActivated(Dish dish) {
@@ -1034,17 +1275,21 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             if (dish.getBranchId() != null && !dish.getBranchId().equals(session.getBranchId())) {
                 continue;
             }
-            if (!isSessionFullCatalog(session)) {
+            if (isSessionFullCatalog(session)) {
+                if (isDishDisabledInBranch(session.getBranchId(), dish.getId())) {
+                    continue;
+                }
+                DailyMenu fullMenu = resolveOrBindFullCatalogMenuForSession(session);
+                addDishToFullCatalogMenuIfAbsent(fullMenu, dish);
+                dailyMenuRepository.save(fullMenu);
+                addDishToFullCatalogSessionAssignment(session, fullMenu, dish);
                 continue;
             }
-            if (isDishDisabledInBranch(session.getBranchId(), dish.getId())) {
-                continue;
+            for (DailyMenu menu : resolveSessionMenuEntities(session)) {
+                if (menu.getSelectionMode() == SalesListSelectionMode.EXCLUDE || !menu.getRules().isEmpty()) {
+                    syncOpenSessionsUsingMenu(menu);
+                }
             }
-
-            DailyMenu fullMenu = resolveOrBindFullCatalogMenuForSession(session);
-            addDishToFullCatalogMenuIfAbsent(fullMenu, dish);
-            dailyMenuRepository.save(fullMenu);
-            addDishToFullCatalogSessionAssignment(session, fullMenu, dish);
         }
     }
 
@@ -1062,6 +1307,11 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                 continue;
             }
             if (!isSessionFullCatalog(session)) {
+                for (DailyMenu menu : resolveSessionMenuEntities(session)) {
+                    if (menu.getSelectionMode() == SalesListSelectionMode.EXCLUDE || !menu.getRules().isEmpty()) {
+                        syncOpenSessionsUsingMenu(menu);
+                    }
+                }
                 continue;
             }
             boolean available = dish.isActive() && !isDishDisabledInBranch(session.getBranchId(), dish.getId());
@@ -1254,9 +1504,9 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             Set<UUID> siblingDishIds = new HashSet<>();
             for (DailyMenu other : allSessionMenus) {
                 if (!other.getId().equals(menu.getId())) {
-                    other.getItems().stream()
-                        .filter(i -> i.getDish().isActive())
-                        .forEach(i -> siblingDishIds.add(i.getDish().getId()));
+                    resolveEffectiveDishesForMenu(menu.getTenantId(), session.getBranchId(), other).stream()
+                        .filter(i -> i.dish().isActive())
+                        .forEach(i -> siblingDishIds.add(i.dish().getId()));
                 }
             }
 
@@ -1265,41 +1515,41 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                     .collect(Collectors.toMap(i -> i.getDish().getId(), i -> i, (a, b) -> a));
 
                 Set<UUID> menuDishIds = new HashSet<>();
-                for (DailyMenuItem templateItem : menu.getItems()) {
-                    Dish dish = templateItem.getDish();
+                for (ResolvedMenuDish resolved : resolveEffectiveDishesForMenu(menu.getTenantId(), session.getBranchId(), menu)) {
+                    Dish dish = resolved.dish();
                     if (!dish.isActive()) {
                         continue;
                     }
                     menuDishIds.add(dish.getId());
-                    boolean isUnlimited = menu.isFullCatalog() || templateItem.isUnlimited();
-                    BigDecimal effectivePrice = resolveEffectivePrice(templateItem, dish, session.getBranchId());
+                    boolean isUnlimited = resolved.unlimited();
+                    BigDecimal effectivePrice = resolveEffectivePriceForAmount(resolved.overridePrice(), dish, session.getBranchId());
                     ShiftMenuItem existing = existingByDish.get(dish.getId());
                     if (existing != null) {
-                        existing.setCourseType(templateItem.getCourseType());
+                        existing.setCourseType(resolved.courseType());
                         existing.setEffectivePrice(effectivePrice);
-                        existing.setAllowIndividualSale(templateItem.isAllowIndividualSale());
+                        existing.setAllowIndividualSale(resolved.allowIndividualSale());
                         if (isUnlimited) {
                             existing.setUnlimited(true);
                             existing.setSoldOut(false);
                         } else if ("CONFIGURED".equalsIgnoreCase(session.getStatus())) {
                             existing.setUnlimited(false);
-                            existing.setInitialQuota(templateItem.getSuggestedQuota());
-                            existing.setCurrentQuota(templateItem.getSuggestedQuota());
-                            existing.setSoldOut(templateItem.getSuggestedQuota() <= 0);
+                            existing.setInitialQuota(resolved.suggestedQuota());
+                            existing.setCurrentQuota(resolved.suggestedQuota());
+                            existing.setSoldOut(resolved.suggestedQuota() <= 0);
                         }
                     } else {
-                        int initialQuota = isUnlimited ? 0 : templateItem.getSuggestedQuota();
+                        int initialQuota = isUnlimited ? 0 : resolved.suggestedQuota();
                         ShiftMenuItem created = new ShiftMenuItem(
                             assignment,
                             dish,
-                            templateItem.getCourseType(),
+                            resolved.courseType(),
                             initialQuota,
                             initialQuota,
                             0,
                             effectivePrice,
                             !isUnlimited && initialQuota <= 0
                         );
-                        created.setAllowIndividualSale(templateItem.isAllowIndividualSale());
+                        created.setAllowIndividualSale(resolved.allowIndividualSale());
                         created.setUnlimited(isUnlimited);
                         assignment.addItem(created);
                     }
@@ -1309,6 +1559,16 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                     assignment.getItems().removeIf(i ->
                         !menuDishIds.contains(i.getDish().getId()) && !siblingDishIds.contains(i.getDish().getId())
                     );
+                } else {
+                    for (ShiftMenuItem existingItem : assignment.getItems()) {
+                        UUID dId = existingItem.getDish().getId();
+                        if (!menuDishIds.contains(dId) && !siblingDishIds.contains(dId)
+                            && (!existingItem.getDish().isActive() || (session.getBranchId() != null && isDishDisabledInBranch(session.getBranchId(), dId)))) {
+                            existingItem.setUnlimited(false);
+                            existingItem.setCurrentQuota(0);
+                            existingItem.setSoldOut(true);
+                        }
+                    }
                 }
                 shiftMenuAssignmentRepository.save(assignment);
             });
@@ -1325,22 +1585,22 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         List<String> overlaps = new ArrayList<>();
 
         for (DailyMenu m : menus) {
-            for (DailyMenuItem item : m.getItems()) {
-                Dish dish = item.getDish();
+            for (ResolvedMenuDish resolved : resolveEffectiveDishesForMenu(tenantId, m.getBranchId(), m)) {
+                Dish dish = resolved.dish();
                 if (dish == null || !dish.isActive()) {
                     continue;
                 }
                 String prev = dishOwners.putIfAbsent(dish.getId(), m.getName());
                 if (prev != null) {
-                    overlaps.add("Plato '" + dish.getName() + "' en '" + prev + "' y '" + m.getName() + "'");
+                    overlaps.add("Ítem '" + dish.getName() + "' en '" + prev + "' y '" + m.getName() + "'");
                 }
             }
-            for (DailyMenuCombo mc : m.getCombos()) {
-                String prev = comboOwners.putIfAbsent(mc.getComboId(), m.getName());
+            for (UUID comboId : resolveEffectiveComboIdsForMenu(tenantId, m.getBranchId(), m)) {
+                String prev = comboOwners.putIfAbsent(comboId, m.getName());
                 if (prev != null) {
-                    String comboName = comboRepository.findByIdAndTenantId(mc.getComboId(), tenantId)
+                    String comboName = comboRepository.findByIdAndTenantId(comboId, tenantId)
                         .map(Combo::getName)
-                        .orElse(mc.getComboId().toString());
+                        .orElse(comboId.toString());
                     overlaps.add("Combo '" + comboName + "' en '" + prev + "' y '" + m.getName() + "'");
                 }
             }
@@ -1348,7 +1608,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
 
         if (!overlaps.isEmpty()) {
             throw new ValidationException(
-                "Menú incompatible: contiene platos o combos repetidos ("
+                "Menú incompatible: contiene ítems o combos repetidos ("
                 + String.join("; ", overlaps.stream().distinct().limit(4).toList()) + ")."
             );
         }
@@ -1610,6 +1870,13 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         boolean isDefaultForToday = menu.isActive()
             && defaultDays.stream().anyMatch(d -> todayDow.name().equalsIgnoreCase(d));
 
+        List<SalesListRuleDto> ruleDtos = menu.getRules().stream()
+            .sorted(Comparator.comparingInt(DailyMenuRule::getSortOrder))
+            .map(r -> new SalesListRuleDto(r.getRuleType(), r.getTargetValue()))
+            .toList();
+
+        int resolvedCount = resolveEffectiveDishesForMenu(menu.getTenantId(), menu.getBranchId(), menu).size();
+
         return new DailyMenuDto(
             menu.getId(),
             menu.getTenantId(),
@@ -1629,8 +1896,141 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             menu.isFullCatalog(),
             primaryDefaultDay,
             isDefaultForToday,
-            defaultDays
+            defaultDays,
+            menu.getSelectionMode(),
+            ruleDtos,
+            resolvedCount
         );
+    }
+
+    private record ResolvedMenuDish(
+        Dish dish,
+        boolean unlimited,
+        int suggestedQuota,
+        BigDecimal overridePrice,
+        CourseType courseType,
+        boolean allowIndividualSale
+    ) {
+    }
+
+    private List<Dish> listActiveBranchDishes(UUID tenantId, UUID branchId) {
+        List<Dish> activeDishes = branchId != null
+            ? dishRepository.findActiveDishesForBranch(tenantId, branchId)
+            : dishRepository.findByTenantIdOrderByNameAsc(tenantId).stream()
+                .filter(Dish::isActive)
+                .toList();
+
+        Map<UUID, Boolean> branchAvailability = new HashMap<>();
+        if (branchId != null) {
+            for (BranchDish bd : branchDishRepository.findByTenantIdAndBranchId(tenantId, branchId)) {
+                branchAvailability.put(bd.getDishId(), bd.isAvailable());
+            }
+        }
+
+        List<Dish> available = new ArrayList<>();
+        for (Dish d : activeDishes) {
+            if (d.isActive() && !Boolean.FALSE.equals(branchAvailability.get(d.getId()))) {
+                available.add(d);
+            }
+        }
+        return available;
+    }
+
+    private boolean matchesAnyRule(Dish dish, List<DailyMenuRule> rules) {
+        if (dish == null || rules == null || rules.isEmpty()) {
+            return false;
+        }
+        for (DailyMenuRule rule : rules) {
+            if ("CATEGORY".equalsIgnoreCase(rule.getRuleType())) {
+                if (dish.getCategoryId() != null && dish.getCategoryId().toString().equalsIgnoreCase(rule.getTargetValue())) {
+                    return true;
+                }
+            } else if ("ITEM_TYPE".equalsIgnoreCase(rule.getRuleType())) {
+                String target = rule.getTargetValue() != null ? rule.getTargetValue().toUpperCase(Locale.ROOT) : "";
+                boolean isService = dish.getItemType() == CatalogItemType.SERVICE;
+                boolean matches = switch (target) {
+                    case "SERVICE" -> isService;
+                    case "PHYSICAL_PREPARED" -> !isService && dish.getInventoryStrategy() == InventoryStrategy.RECIPE_BOM_STRICT;
+                    case "PHYSICAL_DIRECT" -> !isService && dish.getInventoryStrategy() != InventoryStrategy.RECIPE_BOM_STRICT;
+                    case "PHYSICAL_PRODUCT" -> !isService;
+                    default -> false;
+                };
+                if (matches) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private List<ResolvedMenuDish> resolveEffectiveDishesForMenu(UUID tenantId, UUID branchId, DailyMenu menu) {
+        if (menu == null) {
+            return List.of();
+        }
+        if (menu.isFullCatalog()) {
+            return listActiveBranchDishes(tenantId, branchId).stream()
+                .map(d -> new ResolvedMenuDish(d, true, 0, null, null, true))
+                .toList();
+        }
+
+        if (menu.getSelectionMode() == SalesListSelectionMode.EXCLUDE) {
+            Set<UUID> excludedDishIds = menu.getItems().stream()
+                .map(i -> i.getDish().getId())
+                .collect(Collectors.toSet());
+            List<DailyMenuRule> rules = menu.getRules();
+            return listActiveBranchDishes(tenantId, branchId).stream()
+                .filter(d -> !excludedDishIds.contains(d.getId()))
+                .filter(d -> !matchesAnyRule(d, rules))
+                .map(d -> new ResolvedMenuDish(d, true, 0, null, null, true))
+                .toList();
+        }
+
+        List<ResolvedMenuDish> resolved = new ArrayList<>();
+        Set<UUID> addedIds = new HashSet<>();
+        for (DailyMenuItem item : menu.getItems().stream().sorted(Comparator.comparingInt(DailyMenuItem::getSortOrder)).toList()) {
+            Dish d = item.getDish();
+            if (d != null && d.isActive() && (branchId == null || !isDishDisabledInBranch(branchId, d.getId()))) {
+                if (addedIds.add(d.getId())) {
+                    resolved.add(new ResolvedMenuDish(
+                        d,
+                        item.isUnlimited(),
+                        item.getSuggestedQuota(),
+                        item.getOverridePrice(),
+                        item.getCourseType(),
+                        item.isAllowIndividualSale()
+                    ));
+                }
+            }
+        }
+
+        List<DailyMenuRule> rules = menu.getRules();
+        if (rules != null && !rules.isEmpty()) {
+            for (Dish d : listActiveBranchDishes(tenantId, branchId)) {
+                if (!addedIds.contains(d.getId()) && matchesAnyRule(d, rules)) {
+                    addedIds.add(d.getId());
+                    resolved.add(new ResolvedMenuDish(d, true, 0, null, null, true));
+                }
+            }
+        }
+        return resolved;
+    }
+
+    private List<UUID> resolveEffectiveComboIdsForMenu(UUID tenantId, UUID branchId, DailyMenu menu) {
+        if (menu == null) {
+            return List.of();
+        }
+        List<UUID> configuredComboIds = menu.getCombos().stream()
+            .sorted(Comparator.comparingInt(DailyMenuCombo::getSortOrder))
+            .map(DailyMenuCombo::getComboId)
+            .toList();
+        if (menu.getSelectionMode() == SalesListSelectionMode.EXCLUDE) {
+            Set<UUID> excluded = new HashSet<>(configuredComboIds);
+            return comboRepository.findActiveCombosForBranch(tenantId, branchId).stream()
+                .map(Combo::getId)
+                .filter(id -> !excluded.contains(id))
+                .toList();
+        }
+        return configuredComboIds;
     }
 
     private ShiftMenuDto toShiftMenuDto(ShiftMenuAssignment assignment, List<DailyMenu> menus) {
@@ -1645,11 +2045,11 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         List<UUID> allComboIds = new ArrayList<>();
         Set<UUID> seenComboIds = new HashSet<>();
         for (DailyMenu menu : activeMenus) {
-            menu.getCombos().stream()
-                .sorted(Comparator.comparingInt(DailyMenuCombo::getSortOrder))
-                .map(DailyMenuCombo::getComboId)
-                .filter(seenComboIds::add)
-                .forEach(allComboIds::add);
+            for (UUID comboId : resolveEffectiveComboIdsForMenu(assignment.getTenantId(), assignment.getBranchId(), menu)) {
+                if (seenComboIds.add(comboId)) {
+                    allComboIds.add(comboId);
+                }
+            }
         }
 
         List<ComboDto> combos = List.of();

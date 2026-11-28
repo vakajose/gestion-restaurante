@@ -21,6 +21,22 @@ public record BatchLoadItemRequest(
     BigDecimal totalCost,
 
     @DecimalMin(value = "0.0000", inclusive = true, message = "El costo unitario no puede ser negativo")
-    BigDecimal unitCost
+    BigDecimal unitCost,
+
+    String catalogTarget,
+
+    UUID catalogCategoryId,
+
+    @DecimalMin(value = "0.00", inclusive = true, message = "El precio de venta no puede ser negativo")
+    BigDecimal catalogSalePrice
 ) {
+    public BatchLoadItemRequest(
+        UUID inventoryItemId,
+        String itemCode,
+        BigDecimal quantity,
+        BigDecimal totalCost,
+        BigDecimal unitCost
+    ) {
+        this(inventoryItemId, itemCode, quantity, totalCost, unitCost, null, null, null);
+    }
 }

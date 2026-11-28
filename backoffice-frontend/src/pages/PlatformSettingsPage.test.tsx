@@ -89,4 +89,69 @@ describe('PlatformSettingsPage', () => {
       await screen.findByText(/Parámetro "security\.rate_limit\.login_per_account_per_minute" actualizado/i),
     ).toBeInTheDocument();
   });
+
+  it('filtra parámetros de plataforma por texto y categoría desde el buscador', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(operationsApi, 'listSettings').mockResolvedValue([
+      {
+        key: 'storage.active_provider',
+        value: 'LOCAL',
+        valueType: 'STRING',
+        description: 'Proveedor activo',
+        updatedAt: null,
+        updatedBy: null,
+      },
+      {
+        key: 'security.rate_limit.enabled',
+        value: 'true',
+        valueType: 'BOOLEAN',
+        description: 'Activa o desactiva el Rate Limiting adaptativo',
+        updatedAt: null,
+        updatedBy: null,
+      },
+    ]);
+
+    render(
+      <AuthContext.Provider
+        value={{
+          admin: {
+            adminId: 'admin-1',
+            username: 'superadmin',
+            email: null,
+            fullName: 'Superadmin',
+            role: 'SUPERADMIN',
+            mustChangePassword: false,
+          },
+          isAuthenticated: true,
+          isSuperAdmin: true,
+          isBootstrapping: false,
+          login: vi.fn(),
+          logout: vi.fn(),
+          refreshProfile: vi.fn(),
+          applyUpdatedPrincipal: vi.fn(),
+        }}
+      >
+        <BrandingContext.Provider
+          value={{
+            brandName: 'Tecton',
+            refreshBranding: vi.fn(),
+            setBrandName: vi.fn(),
+          }}
+        >
+          <PlatformSettingsPage />
+        </BrandingContext.Provider>
+      </AuthContext.Provider>,
+    );
+
+    const searchInput = await screen.findByLabelText(/Buscar parámetro de plataforma/i);
+    await user.type(searchInput, 'rate_limit');
+
+    expect(screen.getByText('security.rate_limit.enabled')).toBeInTheDocument();
+    expect(screen.queryByText('storage.active_provider')).not.toBeInTheDocument();
+
+    await user.clear(searchInput);
+    await user.click(screen.getByRole('button', { name: 'Storage' }));
+    expect(screen.getByText('storage.active_provider')).toBeInTheDocument();
+    expect(screen.queryByText('security.rate_limit.enabled')).not.toBeInTheDocument();
+  });
 });

@@ -22,7 +22,27 @@ public interface CompanyPublicApi {
 
     List<VerticalProfileDto> listVerticalProfiles();
 
+    VerticalProfileDto getVerticalProfile(String verticalCode);
+
     VerticalProfileDto getVerticalProfileForTenant(UUID tenantId);
+
+    VerticalProfileDto updateVerticalProfile(String verticalCode, UpdateVerticalProfileRequest request);
+
+    VerticalProfileDto resetVerticalMenu(String verticalCode);
+
+    List<SystemProgramDto> listSystemPrograms();
+
+    List<String> getVerticalProgramCodes(String verticalCode);
+
+    List<String> updateVerticalPrograms(String verticalCode, List<String> programCodes);
+
+    TenantProgramsAndMenuDto getTenantProgramsAndMenu(UUID tenantId);
+
+    TenantProgramsAndMenuDto updateTenantPrograms(UUID tenantId, UpdateTenantProgramsRequest request, UUID actorAdminId);
+
+    TenantProgramsAndMenuDto updateTenantMenuOverride(UUID tenantId, UpdateTenantMenuRequest request, UUID actorAdminId);
+
+    TenantProgramsAndMenuDto resetTenantMenuOverride(UUID tenantId);
 
     OnboardingGuideProgressDto getOnboardingGuideProgress(UUID tenantId, UUID userId);
 
