@@ -77,8 +77,9 @@ A partir del **Sprint 9B**, toda nueva funcionalidad o modificación aplica de f
    - **Causa Raíz:** reproducir el fallo antes de corregirlo; prohibido parches defensivos que solo oculten el bug.
    - **Complejidad, Duplicación y Mutación:** mantener funciones pequeñas y enfocadas (baja complejidad ciclomática / CRAP < 10), eliminar duplicación relevante y asegurar aserciones fuertes que maten mutaciones (aplicado con criterio manual o herramientas del stack cuando los CLIs `crapper`/`dryer`/`mutator` no estén instalados en PATH).
    - **Refactor Seguro:** fijar comportamiento con tests $\rightarrow$ refactorizar estructura $\rightarrow$ demostrar comportamiento idéntico.
-3. **Follow Practice (Trazabilidad y Git Seguro):**
-   - Avanzar en unidades pequeñas verificables con commits ordenados que indiquen *por qué*, *qué cambió* y *cómo se probó*, manteniendo un registro breve de decisiones.
+3. **Follow Practice (Trazabilidad, Registro en `docs/tasks.md` y Commit Atómico Obligatorio):**
+   - Esta disciplina aplica **sin excepciones incluso a tareas rápidas, ajustes estéticos con lógica y hotfixes** (prohibido hacer *test-after* cuando el comportamiento es verificable por TDD `Red → Green → Refactor`).
+   - Al cerrar cada tarea verificada en verde: registrar/marcar `[x]` en `docs/tasks.md`, catalogar pruebas en `docs/testing/inventario_de_pruebas.md` y ejecutar un **commit local atómico** con *Conventional Commit* que indique *por qué* y *qué cambió*.
    - **Reconciliación obligatoria con `AGENTS.md`:** la regla final de `ub-mode` sobre *push* queda subordinada a `AGENTS.md` §3 — **PROHIBIDO ejecutar `git push` autónomo sin orden directa del usuario**.
 
 ---

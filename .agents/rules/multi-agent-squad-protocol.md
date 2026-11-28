@@ -106,4 +106,5 @@ sequenceDiagram
 ```
 
 - **Promoción por Ambientes:** `feat/*` $\rightarrow$ PR `develop` (CI) $\rightarrow$ `release/sprint-X` (`testing-local`) $\rightarrow$ tag `vX.Y.Z-rc.N` (`staging`) $\rightarrow$ PR `main` + tag `vX.Y.Z` (`prod`).
+- **Cierre Atómico Obligatorio (incluye Tareas Rápidas y Fast-Track):** Toda tarea, ajuste o hotfix verificado debe registrarse en `docs/tasks.md` (`[x]`), sincronizar `docs/testing/inventario_de_pruebas.md` (si aplica) y cerrarse con un **commit local atómico** antes de finalizar la respuesta.
 - **Regla Absoluta:** Nunca ejecutar `git push` sin orden explícita del usuario.

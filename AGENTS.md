@@ -2,8 +2,8 @@
 
 ## 1. Alcance y Stack Real (3 Aplicaciones)
 - **Host / OS:** WSL2 sobre Linux Fedora (`dnf`); cliente local `psql` para diagnósticos PostgreSQL.
-- **Backend (`backend/`):** Java 25 LTS (Amazon Corretto), Spring Boot 4.1.x, Spring Modulith 2.1.x, PostgreSQL 16, Flyway (`V1`–`V34`, próximas `V35`–`V37`), Maven.
-- **ERP Multi-Vertical (`frontend/`):** Angular 22 (`provideZonelessChangeDetection()`, `ReactiveFormsModule` / `FormsModule` con Signals, Standalone Components), Design System v3.1 (4 temas `60-30-10`, SVG offline `<app-icon>`), Dexie.js (`PENDING` | `SYNCED` | `FAILED`).
+- **Backend (`backend/`):** Java 25 LTS (Amazon Corretto), Spring Boot 4.1.x, Spring Modulith 2.1.x, PostgreSQL 16, Flyway (`V1`–`V41`), Maven.
+- **ERP Multi-Vertical (`frontend/`):** Angular 22 (`provideZonelessChangeDetection()`, `ReactiveFormsModule` / `FormsModule` con Signals, Standalone Components), Design System v3.1 (4 familias / 8 temas `60-30-10`: Tecton, Forest, Océano, Burdeos; SVG offline `<app-icon>`), Dexie.js (`PENDING` | `SYNCED` | `FAILED`).
 - **Backoffice SaaS (`backoffice-frontend/`):** React 19 LTS, TypeScript, Vite, React Router, Tailwind CSS 3.4, Lucide React, Vitest + React Testing Library.
 - **Aislamiento Multi-Tenant y Plataforma:** Toda entidad operativa exige `tenant_id` (UUID) y `branch_id` (UUID) vía `TenantContextHolder` (JWT). El plano plataforma (`modules.backoffice`) opera segregado por audiencia JWT `platform-backoffice`.
 
@@ -41,10 +41,15 @@
    - **Documentación para Usuario Final (`docs/manuals/`):** Utilizar el skill **`/diagram-design`** (HTML/SVG/PNG editoriales con identidad visual del proyecto + explicación clara paso a paso) en todo manual nuevo (ej. `docs/manuals/gimnasio/`) y reemplazar progresivamente los diagramas Mermaid de manuales existentes cada vez que se actualicen. Mermaid permanece únicamente para arquitectura técnica SDD (`docs/project/architecture/`).
    - Referencia: [multi-agent-squad-protocol.md](.agents/rules/multi-agent-squad-protocol.md).
 9. **Gobernanza de Testing (`ADR-0017` + V-Model + `/ub-mode`):**
-   - Combinar la **Pirámide de 4 Niveles** (Dominio, Componentes, Integración Modulith, E2E Playwright POM en `frontend/e2e/`) con el **V-Model** y el skill **`/ub-mode`** (*First Make it Work $\rightarrow$ Then Make it Right $\rightarrow$ Follow Practice*) de forma progresiva en cada nueva funcionalidad o modificación.
-   - Aplicar **TDD honesto** (test que falla por la razón esperada antes de implementar $\rightarrow$ cambio mínimo $\rightarrow$ refactor), probar **comportamiento observable** y no implementación interna, y **prohibir pruebas falsas/tautológicas** (pruebas que pasarían aunque el código devolviera vacío). *(Excepción obligatoria sobre `/ub-mode`: `git push` sigue estrictamente prohibido sin orden explícita del usuario).*
+   - Combinar la **Pirámide de 4 Niveles** (Dominio, Componentes, Integración Modulith, E2E Playwright POM en `frontend/e2e/`) con el **V-Model** y el skill **`/ub-mode`** (*First Make it Work $\rightarrow$ Then Make it Right $\rightarrow$ Follow Practice*) de forma obligatoria en cada nueva funcionalidad, modificación, tarea rápida o hotfix.
+   - Aplicar **TDD honesto estricto (`Red → Green → Refactor`)**: leer `ub-mode/SKILL.md` antes de modificar código, escribir primero el test que falla por la razón esperada, verificar el fallo en rojo, implementar el cambio mínimo que lo hace pasar y refactorizar. Probar **comportamiento observable** y **prohibir pruebas falsas/tautológicas** (pruebas que pasarían aunque el código devolviera vacío). *(Excepción obligatoria sobre `/ub-mode`: `git push` sigue estrictamente prohibido sin orden explícita del usuario).*
    - Prohibido `waitForTimeout()`/`sleep()` en E2E y cerrar tareas sin catalogar pruebas en [inventario_de_pruebas.md](docs/testing/inventario_de_pruebas.md).
    - Referencia: [testing-governance.md](.agents/rules/testing-governance.md).
+10. **Protocolo Obligatorio de Cierre Atómico por Tarea (Incluye Tareas Rápidas y Hotfixes — SIN EXCEPCIONES):**
+   - **Nunca saltar este cierre**, incluso cuando el usuario pida una tarea rápida, un ajuste estético, un seeder o un hotfix en medio de la conversación:
+     1. **Verificar en verde** todos los quality gates aplicables (`mvn test`/`spotbugs`, `npm run lint`/`test`/`build`).
+     2. **Registrar inmediatamente la tarea en `docs/tasks.md`** (creando un nuevo `TASK-XXX` o `BUG-XXX` si surgió ad-hoc y marcándolo `[x]`) y actualizar `docs/testing/inventario_de_pruebas.md` si cambió el conteo o cobertura de pruebas.
+     3. **Ejecutar `git commit` local atómico automáticamente al finalizar la tarea** (staging selectivo solo de los archivos de esa tarea, usando *Conventional Commits* e incluyendo el ID `TASK-XXX`/`BUG-XXX`), dejando el árbol de trabajo limpio antes de entregar la respuesta final — manteniendo **estrictamente prohibido `git push`** sin orden directa del usuario.
 
 ## 3. Git Flow, 4 Ambientes, Worktrees y Quality Gates
 - **Ramas y Tags (`ci.yml`, `cd-staging.yml`, `cd-production.yml`):**
@@ -53,10 +58,10 @@
   3. **Staging Nube (`staging`):** Tags `vX.Y.Z-rc.N` o `vX.Y.Z-staging.N` disparan `cd-staging.yml` (`linux/arm64` + Trivy + GHCR + OCI).
   4. **Producción (`prod`):** PR `release/sprint-X` $\rightarrow$ `main` + tag final `vX.Y.Z` (dispara `cd-production.yml` con aprobación manual). Prohibido *push* directo a `main`.
 - **Anti-Colisión Multi-Agente:**
-  - **Flyway dinámico:** Preasignar `V(N+1)` secuencial (última aplicada: `V34`; Sprint 9B reserva `V35`–`V37`); nunca modificar migraciones ya aplicadas.
+  - **Flyway dinámico:** Preasignar `V(N+1)` secuencial (última aplicada: `V41`); nunca modificar migraciones ya aplicadas.
   - **Worktrees:** Los subagentes de construcción operan en worktrees aislados de Antigravity (`Workspace: "branch"` o `"share"`) acotados a su módulo/app; orquestación y `doc-architect` operan en el workspace principal.
-- **Commits y `git push`:**
-  - Usar Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`).
+- **Commits Atómicos y `git push`:**
+  - **Commit local atómico obligatorio al concluir cada tarea** (incluyendo tareas rápidas y hotfixes), tras actualizar `docs/tasks.md` y pasar los quality gates, usando Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`).
   - **PROHIBIDO ejecutar `git push` autónomo** sin orden directa y explícita del usuario.
 - **Comandos de Calidad Obligatorios (`.github/workflows/ci.yml`):**
   - **Backend:** `cd backend && ./mvnw clean test` (y `./mvnw -B clean test spotbugs:check -Psecurity`)
