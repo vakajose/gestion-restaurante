@@ -365,4 +365,9 @@ describe('OnboardingComponent (PB-083 Split-Screen 3 Pasos)', () => {
       })
     );
   });
+
+  it('BUG-906: AuthShell debe referenciar auth-hero-bg.jpg con query de versión para invalidar caché de navegador', () => {
+    const html = fixture.nativeElement.innerHTML as string;
+    expect(html).toContain('/assets/auth-hero-bg.jpg?v=2');
+  });
 });

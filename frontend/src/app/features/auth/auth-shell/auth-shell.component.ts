@@ -38,7 +38,7 @@ export interface AuthShellStepItem {
         <!-- Imagen geológica volcánica de fondo -->
         <div
           class="absolute inset-0 bg-cover bg-center scale-[1.01] transition-transform duration-700"
-          style="background-image: url('/assets/auth-hero-bg.jpg');"
+          style="background-image: url('/assets/auth-hero-bg.jpg?v=2');"
           aria-hidden="true"
         ></div>
 
