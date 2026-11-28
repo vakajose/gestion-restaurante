@@ -3,17 +3,17 @@
 # ==============================================================================
 # Stage 1: Build con Java 25 (Amazon Corretto) + Maven Wrapper
 # ==============================================================================
-FROM amazoncorretto:25-alpine AS builder
+FROM --platform=$BUILDPLATFORM amazoncorretto:25-alpine AS builder
 WORKDIR /build
 
 RUN apk add --no-cache bash curl unzip
 
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2 chmod +x mvnw && ./mvnw -B dependency:go-offline
 
 COPY src/ src/
-RUN ./mvnw -B clean package -DskipTests \
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B clean package -DskipTests \
     && cp target/restaurant-pos-erp-*.jar /build/app.jar
 
 # ==============================================================================
@@ -22,7 +22,8 @@ RUN ./mvnw -B clean package -DskipTests \
 FROM amazoncorretto:25-alpine AS runtime
 WORKDIR /app
 
-RUN addgroup -g 1001 -S appgroup \
+RUN apk upgrade --no-cache \
+    && addgroup -g 1001 -S appgroup \
     && adduser -u 1001 -S appuser -G appgroup \
     && mkdir -p /app/logs /app/uploads/dishes \
     && chown -R 1001:1001 /app

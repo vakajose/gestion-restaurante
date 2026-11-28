@@ -3,11 +3,11 @@
 # ==============================================================================
 # Stage 1: Build React 19 + Vite + TypeScript Backoffice SPA
 # ==============================================================================
-FROM node:22-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 
 COPY . .
 RUN npm run build

@@ -23,12 +23,32 @@ env:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
+  security-gate:
+    name: DevSecOps Static & Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Quick DevSecOps audit & Frontend prod npm audit
+        run: |
+          ./scripts/security/run-security-scan.sh --quick
+          (cd frontend && npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high)
+          (cd backoffice-frontend && npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high)
+
   build-scan-push:
     name: Build, Trivy Scan & Push (${{ matrix.component }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: true
       matrix:
@@ -44,6 +64,8 @@ jobs:
             image_suffix: gestion-restaurante-backoffice
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU (ARM64 emulation)
         uses: docker/setup-qemu-action@v3
@@ -91,7 +113,7 @@ jobs:
 
   deploy-staging:
     name: Deploy Ephemeral Staging to OCI VM 1
-    needs: build-scan-push
+    needs: [security-gate, build-scan-push]
     if: vars.OCI_STAGING_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment:
@@ -104,6 +126,7 @@ jobs:
           VM1_USER: ${{ secrets.OCI_VM1_USER }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          trap 'rm -rf ~/.ssh' EXIT
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/oci_vm1
           chmod 600 ~/.ssh/oci_vm1
