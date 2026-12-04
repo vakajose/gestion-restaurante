@@ -7,7 +7,7 @@ tags:
   - roadmap
   - agile
   - execution-plan
-last_updated: "2026-11-25"
+last_updated: "2026-12-04"
 status: "active"
 ---
 
@@ -28,12 +28,16 @@ Esta carpeta contiene el registro desacoplado de todos los ciclos de desarrollo 
 | **Sprint 5** | `COMPLETADO` | Servicio Avanzado: Extras, Modificadores, Cancelaciones, Delivery, Catálogo Visual, Auditoría y Humanización | **Release `v0.5.0`** ([Planning](./sprint_05_planning.md)) | [**`sprint_05_backlog.md`**](./sprint_05_backlog.md) |
 | **Sprint 6** | `COMPLETADO` | Cloud OCI (`TASK-609`), Storage S3/R2, DevSecOps, Backoffice SaaS React, GitFlow 4 Ambientes y Estabilización MVP v1 (`TASK-601`–`TASK-635`) | **Staging Nube `v0.6.0-rc.1` + Backoffice React LTS** ([Planning](./sprint_06_planning.md)) | [**`sprint_06_backlog.md`**](./sprint_06_backlog.md) |
 | **Sprint 7** | `COMPLETADO` | Bugs UAT, Infra OCI, Acceso sin Slug, Rediseño Catálogo/Combos/Menús, Inventario Desacoplado + Lotes, Precios Avanzados y Reportería Texto (`TASK-701`–`TASK-717`) | **Fundación Desacoplada y Estabilización v2** ([Planning](./sprint_07_planning.md)) | [**`sprint_07_backlog.md`**](./sprint_07_backlog.md) |
-| **Sprint 8** | `COMPLETADO` | Arquitectura Base Multi-Rubro (`VerticalProfile`), Onboarding/Login Split-Screen, Menú 2 Niveles, Hardware ESC/POS, Guía Spotlight (`driver.js`), Wiki In-App y Auditoría OWASP (`TASK-801`–`TASK-807`) | **Release v2 Certificado en `feat/sprint-8`** ([Planning](./sprint_08_planning.md)) | [**`sprint_08_backlog.md`**](./sprint_08_backlog.md) |
-| **Sprint 9** | `EN PROGRESO` | **Track 9A ✅:** Hardening `@Version`, Caffeine, Sesión `HttpOnly`/Kiosko, Rate Limiting, `core.audit` (`TASK-901`–`TASK-905` + `BUG-901`). **Track 9B (Especificado ✅):** Design System v3.1 `60-30-10`, Stitch UX/UI, POS Agnóstico y Gimnasio MVP v1 (`TASK-906A`–`TASK-911`) | **9A Completado / 9B Listo para Construir** ([Planning](./sprint_09_planning.md) · [Spec 9B](./sprint_09b_technical_spec.md)) | [**`docs/tasks.md`**](../../tasks.md) |
+| **Sprint 8** | `COMPLETADO` | Arquitectura Base Multi-Rubro (`VerticalProfile`), Onboarding/Login Split-Screen, Menú 2 Niveles, Hardware ESC/POS, Guía Spotlight (`driver.js`), Wiki In-App y Auditoría OWASP (`TASK-801`–`TASK-814`) | **Release `v0.8.0-rc.2` Certificado** ([Planning](./sprint_08_planning.md)) | [**`sprint_08_backlog.md`**](./sprint_08_backlog.md) |
+| **Sprint 9** | `COMPLETADO` | **Track 9A:** Hardening `@Version`, Caffeine, Sesión `HttpOnly`/Kiosko, Rate Limiting, `core.audit`. **Track 9B:** Design System v3.1 `60-30-10`, POS Agnóstico, Gimnasio MVP v1, Menús/Programas Dinámicos (`V38`–`V40`) y DevSecOps (`TASK-901`–`TASK-924`) | **Staging `v0.9.0-rc.4` + CI/CD Hardened** ([Planning](./sprint_09_planning.md) · [Spec 9B](./sprint_09b_technical_spec.md)) | [**`sprint_09_backlog.md`**](./sprint_09_backlog.md) |
+| **Sprint 10** | `EN ANÁLISIS` | **3 Puntos Estratégicos:** (1) Evolución Gimnasio v2 y capacidades transversales (`PB-099`), (2) Rendimiento, Pruebas de Estrés, Capacidad, Seguridad y Caché Menús/RBAC (`PB-101`, `PB-102`), (3) Redefinición Integral de Inventario Genérico (`PB-100`) | **Co-Diseño de Hitos y Definición de Alcance** ([Planning](./sprint_10_planning.md)) | [**`docs/tasks.md`**](../../tasks.md) |
 
 ---
 
-## 📌 Relación con el Product Backlog y Notas Históricas
+## 📌 Modelo Operativo (3 Niveles)
 
-- Cada tarea de los sprints se deriva directamente de un requerimiento priorizado en el [**Product Backlog Vivo**](../product_backlog/README.md) (donde solo se conservan ítems pendientes o parciales; todo lo completado en Sprints 1–6 reside en los backlogs históricos de esta carpeta).
-- El archivo raíz [**`docs/tasks.md`**](../../tasks.md) concentra **exclusivamente las tareas activas del Sprint 8 (`TASK-801`–`TASK-807`)**.
+A partir del Sprint 10 la gobernanza de trabajo sigue una jerarquía transversal de 3 capas:
+
+1. **Iniciativa (`INI-XX`):** Dirección estratégica multi-sprint (vive en [`docs/project/product_backlog/`](../product_backlog/README.md)).
+2. **Hito / Feature (`PB-XXX`):** Capacidad entregable de negocio priorizada (`P0`–`P3`); puede evolucionar a lo largo de uno o varios sprints.
+3. **Ejecución en Sprint (`TASK-XXXX` / `BUG-XXXX`):** Trabajo atómico extraído hacia [**`docs/tasks.md`**](../../tasks.md) para el Sprint activo (nacen y mueren dentro del mismo Sprint bajo TDD `/ub-mode` y commit local atómico).
