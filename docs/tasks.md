@@ -13,7 +13,7 @@ last_updated: "2026-12-04"
 # 🚀 Tablero Activo — Sprint 10 (`TASK-10XX` / `BUG-10XX`)
 
 > **Rama Base:** `develop` *(Sprint 9 archivado en [`sprint_09_backlog.md`](./project/sprints/sprint_09_backlog.md))*  
-> **Planificación del Sprint:** [`sprint_10_planning.md`](./project/sprints/sprint_10_planning.md)  
+> **Planificación por Hilos:** [`sprint_10_planning.md`](./project/sprints/sprint_10_planning.md)  
 > **Product Backlog (Iniciativas e Hitos):** [`docs/project/product_backlog/README.md`](./project/product_backlog/README.md)  
 > **Histórico de Sprints:** [`docs/project/sprints/README.md`](./project/sprints/README.md)
 
@@ -22,29 +22,43 @@ last_updated: "2026-12-04"
 ## 📋 Reglas de Trabajo del Sprint 10
 
 1. **Taxonomía de 3 Niveles:** Cada tarea o bug (`TASK-10XX` / `BUG-10XX`) pertenece a un **Hito / Feature (`PB-XXX`)** dentro de una **Iniciativa (`INI-XX`)** y debe **iniciar y finalizar dentro del Sprint 10**.
-2. **SDD + TDD Estricto (`/ub-mode`):** Toda nueva funcionalidad o ajuste pasa por análisis/especificación (`Fase 1–2`) antes de desglosarse aquí, y se implementa con `Red → Green → Refactor` + pruebas de comportamiento observable (N1–N4).
+2. **SDD + TDD Estricto (`/ub-mode`):** Ningún hilo pasa a construcción sin especificación aprobada por el usuario (`Fase 1–2`); la ejecución aplica `Red → Green → Refactor` y pruebas de comportamiento observable (N1–N4).
 3. **Quality Gates:** Backend (`./mvnw clean test` + `spotbugs:check -Psecurity`), ERP Angular (`npm run lint && npm test -- --watch=false && npm run build`), Backoffice React (`npm run lint && npm test -- --run && npm run build`), DevSecOps y Playwright POM cuando aplique.
 4. **Cierre Atómico:** Al terminar cada tarea, marcar `[x]` aquí, actualizar [`inventario_de_pruebas.md`](./testing/inventario_de_pruebas.md) si cambia cobertura y ejecutar **commit local atómico** (`git push` prohibido sin orden directa).
 
 ---
 
-## 🧭 Hitos Activos del Sprint 10 (En Fase de Análisis y Co-Diseño)
+## 🧵 Hilo A (`INI-03`) — Rendimiento, Estrés, Capacidad, Seguridad y Caché *(Análisis + Ejecución)*
 
-### 1. [`INI-01`] `PB-099` (`P1 - #1`) — Evolución del Módulo de Gimnasio v2 y Capacidades Transversales
-> *Pendiente de sesión de análisis con las observaciones del cliente para clasificar qué se construye de forma genérica vs específica de `GYM` y desglosar `TASK-10XX`.*
+### [`INI-03`] `PB-101` + `PB-102` (`P1`) — Auditoría de Capacidad, Estrés, Seguridad y Caché de Menús/RBAC
+> *Objetivo: definir suite estándar de pruebas de carga/estrés, medir techo de tenants/usuarios en la infra actual, revisar seguridad bajo estrés, implementar caché de menús/permisos (`PB-102`) y entregar plan de escalamiento.*
 
-*(Sin tareas asignadas aún — en co-diseño)*
-
----
-
-### 2. [`INI-03`] `PB-101` + `PB-102` (`P1 - #2`) — Rendimiento, Pruebas de Estrés, Capacidad, Seguridad y Caché de Menús/RBAC
-> *Pendiente de definición de estrategia/herramientas estándar de pruebas de carga y análisis arquitectónico de cuellos de botella, límites de capacidad, postura de seguridad y diseño de caché (`PB-102`).*
-
-*(Sin tareas asignadas aún — en co-diseño)*
+*(En Fase 1/2 — sin tareas desglosadas hasta acordar estrategia y herramientas)*
 
 ---
 
-### 3. [`INI-02`] `PB-100` (`P1 - #3`) — Redefinición Integral del Módulo de Inventario Independiente
-> *Pendiente de estudio profundo del dominio Inventario (costos, lotes, compras, materias primas, productos directos, integración opcional POS/Catálogo y base para futuros activos fijos).*
+## 🧵 Hilo B (`INI-01` / `INI-04`) — Gimnasio v2, Pago Mixto, Coaches y Reportería *(Análisis + Ejecución)*
 
-*(Sin tareas asignadas aún — en co-diseño)*
+### 1. [`INI-01`] `PB-099` (`P1`) — POS Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente
+> *Incluye: Pago Mixto en POS (genérico), Web Speech API parametrizable en accesos, flujo claro Pase Diario sin registro, y `KioskInputStrategy` sin robo de foco al cajero.*
+
+*(En Fase 1/2 — pendiente de co-diseño de reglas y estrategia hardware)*
+
+### 2. [`INI-01`] `PB-104` (`P1`) — Gestión de Coaches / Colaboradores y Políticas de Comisiones
+> *Incluye: directorio de coaches, modalidad con/sin horario y motor de reglas de comisiones/pago.*
+
+*(En Fase 1/2 — pendiente de co-diseño de políticas de pago y horarios)*
+
+### 3. [`INI-04`] `PB-103` (`P1`) — Centro de Reportería Interactiva Screen-First (`/reports`)
+> *Incluye: vista interactiva en pantalla (gráficos + tablas + filtros + impresión bajo demanda sobre la consulta) conectada a Accesos (`PB-095`) y Liquidación de Coaches (`PB-104`).*
+
+*(En Fase 1/2 — pendiente de co-diseño de gráficos, librería y plantillas de consulta)*
+
+---
+
+## 🧵 Hilo C (`INI-02`) — Inventario Genérico Independiente *(Solo Fases 1 y 2: Spec para Sprint 11)*
+
+### [`INI-02`] `PB-100` (`P1`) — Estudio Profundo y Especificación Congelada de Inventario Independiente
+> *Objetivo en Sprint 10: congelar modelo de datos (costos, lotes, compras, materias primas, productos directos, integración POS y base activos fijos), ADR y contratos `.api` para implementar en Sprint 11.*
+
+*(En Fase 1/2 — estudio arquitectónico independiente)*

@@ -22,7 +22,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 9** (incluyendo `PB-068` resuelto en Sprint 7 y `PB-085`–`PB-096` en Sprint 9) residen archivados en [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-103`** (`PB-001`–`PB-102` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-105`** (`PB-001`–`PB-104` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -40,7 +40,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-099** — Evolución Gimnasio v2 y Capacidades Transversales (Feedback Cliente) | **P1** | `En Análisis` | Sprint 10 *(Prioridad #1)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-099) |
+| **PB-099** | Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente) | **P1** | `En Análisis` | Sprint 10 *(Hilo B)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-099) |
+| **PB-104** | Gestión de Coaches / Colaboradores y Políticas de Comisiones | **P1** | `En Análisis` | Sprint 10 *(Hilo B)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-104) |
 | **PB-097** — Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
 | **PB-098** — Evolución a PWA Completa (Service Worker, App-Shell y Sync Alto Volumen) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-098) |
 | **PB-082** — Acceso Multi-Tenant Avanzado sin Slug (Subdominios Wildcard / Discovery Email) | **P2** | `En Backlog` *(bajado desde P0)* | Backlog *(MVP `/t/:slug` cubierto)* | [Ver en P2](./02_prioridad_p2_media.md#pb-082) |
@@ -59,7 +60,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-100** — Redefinición Integral de Inventario Independiente (Núcleo, Lotes, Costos, Compras, Materias Primas, Productos Directos e Integración POS; base Activos Fijos) | **P1** | `En Análisis` | Sprint 10 *(Prioridad #3; absorbe evolución de `PB-021`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-100) |
+| **PB-100** — Redefinición Integral de Inventario Independiente (Núcleo, Lotes, Costos, Compras, Materias Primas, Productos Directos e Integración POS; base Activos Fijos) | **P1** | `En Análisis` | Sprint 10 *(Hilo C: Spec)* → Sprint 11 *(Build)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-100) |
 | **PB-004** — Transferencias de Stock entre Sucursales (`StockTransfer`) | **P1** | `En Backlog` | Post-núcleo `PB-100` | [Ver en P1](./01_prioridad_p1_alta.md#pb-004) |
 | **PB-033** — Modelo de Inventario Parametrizable (Almacén Central vs Sucursal) | **P1** | `En Backlog` | Post-núcleo `PB-100` | [Ver en P1](./01_prioridad_p1_alta.md#pb-033) |
 | **PB-014** — Polimorfismo e Inyección Dinámica del Strategy Pattern en Kardex | **P2** | `En Backlog` | Deuda técnica Kardex | [Ver en P2](./02_prioridad_p2_media.md#pb-014) |
@@ -71,8 +72,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-101** — Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad en Infraestructura Actual | **P1** | `En Análisis` | Sprint 10 *(Prioridad #2)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-101) |
-| **PB-102** — Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | **P1** | `En Backlog` | Sprint 10 *(ligado a `PB-101`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-102) |
+| **PB-101** — Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad en Infraestructura Actual | **P1** | `En Análisis` | Sprint 10 *(Hilo A)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-101) |
+| **PB-102** — Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | **P1** | `En Backlog` | Sprint 10 *(Hilo A, con `PB-101`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-102) |
 | **PB-090** — Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
 | **PB-006** — Desacoplamiento y Compatibilidad Multi-Motor SQL | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-006) |
 | **PB-013** — Evolución a Modelo de Dominio Rico (`Rich Domain Model`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-013) |
@@ -82,11 +83,12 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 ---
 
-### `INI-04` — Inteligencia Financiera, Cumplimiento Fiscal y Presencia Digital SaaS
-> Analítica de rentabilidad, consolidación multi-sucursal, facturación electrónica oficial y madurez de adquisición web/SEO.
+### `INI-04` — Inteligencia de Negocio, Reportería Interactiva, Fiscal y Presencia Digital SaaS
+> Centro de reportería screen-first (gráficos + tablas + impresión bajo demanda), analítica de rentabilidad, consolidación multi-sucursal, facturación electrónica oficial y madurez web/SEO.
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
+| **PB-103** — Centro de Reportería Interactiva Screen-First (Gráficos, Tablas e Impresión bajo Demanda) | **P1** | `En Análisis` | Sprint 10 *(Hilo B: Accesos + Coaches)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-103) |
 | **PB-024** — Panel de Analítica, Métricas de Negocio y Rentabilidad Neta (`modules.analytics`) | **P1** | `En Backlog` | Post-núcleo Inventario `PB-100` | [Ver en P1](./01_prioridad_p1_alta.md#pb-024) |
 | **PB-005** — Consolidación Financiera y Reportería Multi-Sucursal | **P1** | `En Backlog` | Futuro | [Ver en P1](./01_prioridad_p1_alta.md#pb-005) |
 | **PB-007** — Facturación Electrónica Oficial | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-007) |

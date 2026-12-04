@@ -24,10 +24,12 @@ status: "active"
 
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado | Planificación |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-099** | `INI-01` | Evolución del Módulo de Gimnasio v2 y Capacidades Transversales (Feedback Cliente) | `En Análisis` | **Sprint 10 (#1)** |
-| **PB-101** | `INI-03` | Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Seguridad | `En Análisis` | **Sprint 10 (#2)** |
-| **PB-102** | `INI-03` | Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | `En Backlog` | **Sprint 10 (con `PB-101`)** |
-| **PB-100** | `INI-02` | Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS) | `En Análisis` | **Sprint 10 (#3)** |
+| **PB-099** | `INI-01` | Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente) | `En Análisis` | **Sprint 10 (Hilo B)** |
+| **PB-104** | `INI-01` | Gestión de Coaches / Colaboradores y Políticas de Comisiones | `En Análisis` | **Sprint 10 (Hilo B)** |
+| **PB-103** | `INI-04` | Centro de Reportería Interactiva Screen-First (Gráficos, Tablas e Impresión bajo Demanda) | `En Análisis` | **Sprint 10 (Hilo B)** |
+| **PB-101** | `INI-03` | Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Seguridad | `En Análisis` | **Sprint 10 (Hilo A)** |
+| **PB-102** | `INI-03` | Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | `En Backlog` | **Sprint 10 (Hilo A)** |
+| **PB-100** | `INI-02` | Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS) | `En Análisis` | **Sprint 10 (Hilo C: Spec) → Sprint 11 (Build)** |
 | **PB-004** | `INI-02` | Transferencias de Stock entre Sucursales (`StockTransfer`) | `En Backlog` | Post-`PB-100` |
 | **PB-033** | `INI-02` | Modelo de Inventario Parametrizable (Almacén General Centralizado vs Sucursal) | `En Backlog` | Post-`PB-100` |
 | **PB-024** | `INI-04` | Panel de Analítica, Métricas de Negocio y Rentabilidad Neta (`modules.analytics`) | `En Backlog` | Post-`PB-100` |
@@ -38,14 +40,43 @@ status: "active"
 ## Detalle de Hitos P1 Pendientes
 
 <a id="pb-099"></a>
-### PB-099 [`INI-01`] [GYM/MULTI-RUBRO]: Evolución del Módulo de Gimnasio v2 y Capacidades Transversales (Feedback Cliente)
+### PB-099 [`INI-01`] [GYM/POS/ACCESO]: Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz, Pase Diario y Teclado Independiente)
 - **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
-- **Prioridad:** `P1 - Alta (Prioridad #1 de Sprint 10)`
+- **Prioridad:** `P1 - Alta (Sprint 10 — Hilo B)`
 - **Estado:** `En Análisis y Co-Diseño`
-- **Contexto:** Tras validar el MVP v1 (`PB-093`–`PB-096`) con un cliente real potencial del vertical Gimnasio, surgieron observaciones operativas de alto valor. Muchas de ellas trascienden al gimnasio y pueden diseñarse como **capacidades genéricas reutilizables** para cualquier vertical (Retail, Restaurante, Servicios).
-- **Alcance Inicial (por definir en sesión de análisis):**
-  1. Levantar y clasificar las observaciones del cliente separando qué corresponde al núcleo transversal (POS, Socios/Clientes, Suscripciones/Planes, Caja, Inventario) vs especialización `GYM`.
-  2. Definir entregables atómicos del Sprint 10 en [`sprint_10_planning.md`](../sprints/sprint_10_planning.md) y [`docs/tasks.md`](../../tasks.md) bajo SDD + `/ub-mode`.
+- **Contexto:** Observaciones operativas directas de cliente potencial del vertical Gimnasio, priorizando capacidades genéricas reutilizables entre rubros donde aplique.
+- **Alcance Acordado (sujeto a especificación detallada en Fase 2):**
+  1. **Pago Mixto en POS (Genérico Multi-Rubro):** permitir dividir una misma orden entre $N$ métodos de pago (ej. Efectivo + QR) con impacto coherente en `orders` / `order_payments`, `OrderPaidEvent`, arqueo de `CashShift`, tickets y cola offline Dexie.
+  2. **Anuncio Auditivo con Voz Parametrizable en Control de Acceso:** evolución sobre el beep actual en `/gym/kiosk` (y opcionalmente Recepción) mediante Web Speech API (`speechSynthesis`) + fallback a tono; configurable por sucursal (modo y plantillas editables de saludo/rechazo discreto).
+  3. **Flujo Exprés de Pase Diario sin Registro Obligatorio:** verificar que el flujo POS para vender ítems `SERVICE` de sesión única sin asociar `customer_id` sea claro y sin fricciones en UI y documentarlo en Wiki/guía (opción de nombre referencial libre sin crear ficha en `customers`).
+  4. **Marcado Independiente sin Robar Foco al Cajero (`KioskInputStrategy`):** soporte mediante Patrón Strategy para hardware dedicado en PC compartida con 2 monitores (ej. `LocalHardwareBridgeStrategy` / `WebSerialStrategy` / `WebHidStrategy` / `StandardFocusStrategy`), documentado por sistema operativo y extensible a futuros lectores de huella/RFID.
+
+---
+
+<a id="pb-104"></a>
+### PB-104 [`INI-01`] [GYM/STAFF/FINANCE]: Gestión de Coaches / Colaboradores y Políticas de Comisiones
+- **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
+- **Prioridad:** `P1 - Alta (Sprint 10 — Hilo B)`
+- **Estado:** `En Análisis y Co-Diseño`
+- **Contexto:** El gimnasio requiere gestionar a sus coaches/entrenadores (como entidad operativa sin obligar a que tengan usuario de login en el ERP) y calcular sus pagos/comisiones según reglas configurables; diseñado con visión extensible hacia colaboradores de otros rubros.
+- **Alcance Acordado (por detallar en Fase 2):**
+  1. Directorio de coaches/colaboradores por tenant y sucursal.
+  2. Modalidad de asignación flexible: por horario/turno definido o rango libre sin horario fijo.
+  3. Motor de políticas de pago/comisión (sueldo fijo, comisión por cliente/asistencia, por tiempo/horas o por servicio/plan) conectado al Reporte de Liquidación en `PB-103`.
+
+---
+
+<a id="pb-103"></a>
+### PB-103 [`INI-04`] [REPORTING/ANALYTICS/UI]: Centro de Reportería Interactiva Screen-First (Gráficos, Tablas e Impresión bajo Demanda)
+- **Iniciativa:** `INI-04` — Inteligencia de Negocio, Reportería Interactiva, Fiscal y Presencia Digital SaaS
+- **Prioridad:** `P1 - Alta (Sprint 10 — Hilo B)`
+- **Estado:** `En Análisis y Co-Diseño`
+- **Contexto:** Separado de `modules.reporting` (tickets térmicos) y del futuro Dashboard ejecutivo (`PB-024`), el sistema requiere un **Centro de Reportería Interactiva (`/reports`)** enfocado en usabilidad en pantalla antes que en generar PDFs crudos: visualización con gráficos cuando aporta valor, tablas estructuradas con filtros, e impresión/exportación opcional sobre la consulta visible en cualquier momento.
+- **Alcance Sprint 10 (por detallar en Fase 2):**
+  1. Arquitectura transversal `/reports` filtrada por vertical y permisos RBAC (más accesos directos desde cada módulo hacia `/reports?tab=...`), evaluando librería ligera de gráficos vs SVG nativo (`AGENTS.md` Regla 7).
+  2. **Reporte de Control de Accesos (`GYM`):** asistencias, rechazos, horas pico y filtros por rango/sucursal/socio.
+  3. **Reporte de Liquidación y Comisiones de Coaches (`PB-104`).**
+  4. *(Siguientes fases)* **Reporte de Stock y Valorización** (con `PB-100` en Sprint 11).
 
 ---
 
@@ -79,8 +110,8 @@ status: "active"
 <a id="pb-100"></a>
 ### PB-100 [`INI-02`] [INVENTORY/ARQ]: Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS)
 - **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro
-- **Prioridad:** `P1 - Alta (Prioridad #3 de Sprint 10)`
-- **Estado:** `En Análisis y Co-Diseño`
+- **Prioridad:** `P1 - Alta (Sprint 10 — Hilo C: Solo Análisis y Spec; Sprint 11: Implementación)`
+- **Estado:** `En Análisis y Co-Diseño (Spec para Sprint 11)`
 - **Origen:** Evolución de `SPRINT-10-PRIO` y consolidación del alcance pendiente de `PB-021` (lotes, compras, mermas).
 - **Contexto:** Aunque Sprint 7/8 desacoplaron técnicamente `modules.inventory` (`InventoryBridgePort` / `ConsumptionResolverPort`), el módulo aún arrastra supuestos iniciales y requiere una **reestructuración profunda** para operar como módulo independiente y **100% genérico** en cualquier rubro (gimnasio, retail, restaurante), integrado limpiamente con POS y Catálogo.
 - **Alcance Inicial (por definir en estudio profundo):**

@@ -1,5 +1,5 @@
 ---
-title: "Sprint 10 Planning — Evolución Gimnasio v2, Rendimiento/Capacidad/Seguridad e Inventario Genérico Independiente"
+title: "Sprint 10 Planning — Gimnasio v2 + Reportería/Coaches, Rendimiento/Estrés/Caché y Spec de Inventario Genérico"
 category: "sprints"
 sprint: 10
 status: "planning"
@@ -8,36 +8,38 @@ tags:
   - planning
   - sprint-10
   - gym
+  - reporting
+  - coaches
   - performance
   - stress-testing
   - inventory
 last_updated: "2026-12-04"
 ---
 
-# 🚀 Sprint 10 Planning — 3 Puntos Estratégicos
+# 🚀 Sprint 10 Planning — Hilos Transversales de Trabajo
 
-> **Estado del Sprint:** `EN ANÁLISIS Y CO-DISEÑO (Fase 1 SDD)`  
+> **Estado del Sprint:** `EN ANÁLISIS Y CO-DISEÑO (Fase 1–2 SDD antes de ejecución)`  
 > **Tablero Activo de Ejecución:** [`docs/tasks.md`](../../tasks.md)  
 > **Sprint Previo:** [`sprint_09_backlog.md`](./sprint_09_backlog.md) (`v0.9.0-rc.4`)  
 > **Product Backlog (Iniciativas e Hitos):** [`docs/project/product_backlog/README.md`](../product_backlog/README.md)
 
 ---
 
-## 🎯 Enfoque Estratégico y Prioridad del Sprint 10
+## 🧭 Estrategia de Ejecución: Hilos Paralelos Supervisados
 
-El Sprint 10 inaugura la organización en **3 niveles** (**Iniciativa $\rightarrow$ Hito/Feature `PB-XXX` $\rightarrow$ Tareas/Bugs `TASK-10XX` / `BUG-10XX`**) alrededor de **tres puntos estratégicos**, ordenados por prioridad de impacto:
+Para equilibrar la capacidad de ejecución paralela con IA frente al foco de supervisión humana en el co-diseño, el Sprint 10 se organiza en **3 Hilos independientes** (sin bloquearse entre sí a nivel de análisis), respetando la regla SDD inviolable: **ningún hilo pasa a implementación sin especificación y diseño validados por el usuario**.
 
-| Orden | Iniciativa | Hito / Feature (`PB`) | Prioridad | Objetivo del Hito en Sprint 10 | Estado |
-| :---: | :---: | :---: | :---: | :--- | :---: |
-| **1** | **`INI-01`** | [`PB-099`](../product_backlog/01_prioridad_p1_alta.md#pb-099) | `P1 - #1` | **Evolución Gimnasio v2 y Capacidades Transversales:** incorporar observaciones reales de cliente potencial priorizando soluciones genéricas aplicables a cualquier vertical. | `En Análisis` |
-| **2** | **`INI-03`** | [`PB-101`](../product_backlog/01_prioridad_p1_alta.md#pb-101) + [`PB-102`](../product_backlog/01_prioridad_p1_alta.md#pb-102) | `P1 - #2` | **Rendimiento, Pruebas de Estrés, Capacidad, Seguridad y Caché:** definir e implementar suite estándar automatizable de estrés/rendimiento para medir el techo real de tenants/usuarios en la infraestructura actual, auditar postura de seguridad bajo carga, implementar caché de menús/permisos (`PB-102`) y trazar el siguiente paso de escalamiento. | `En Análisis` |
-| **3** | **`INI-02`** | [`PB-100`](../product_backlog/01_prioridad_p1_alta.md#pb-100) | `P1 - #3` | **Redefinición Integral del Módulo de Inventario Independiente:** estudio profundo y reestructuración 100% genérica (costos, lotes, compras, materias primas, productos directos y base para activos fijos) integrada limpiamente con POS y Catálogo. | `En Análisis` |
+| Hilo | Iniciativa | Hitos (`PB`) | Alcance en Sprint 10 | Fases en Sprint 10 |
+| :---: | :---: | :--- | :--- | :---: |
+| **Hilo A** *(Técnico / Infra)* | **`INI-03`** | [`PB-101`](../product_backlog/01_prioridad_p1_alta.md#pb-101) + [`PB-102`](../product_backlog/01_prioridad_p1_alta.md#pb-102) | **Rendimiento, Estrés, Capacidad, Seguridad y Caché:** definir suite estándar reproducible de carga/estrés, medir techo real de tenants/usuarios en la infra actual (`v0.9.0-rc.4`), auditar postura de seguridad bajo carga, implementar **Caché de Menús y Permisos (`PB-102`)** y trazar plan de escalamiento. | **Análisis + Ejecución completa** |
+| **Hilo B** *(Producto / Gimnasio & Transversal)* | **`INI-01`** / **`INI-04`** | 1. [`PB-099`](../product_backlog/01_prioridad_p1_alta.md#pb-099)<br>2. [`PB-104`](../product_backlog/01_prioridad_p1_alta.md#pb-104)<br>3. [`PB-103`](../product_backlog/01_prioridad_p1_alta.md#pb-103) | **Secuencia interna recomendada:**<br>1. **POS & Acceso (`PB-099`):** Pago Mixto (genérico), Voz parametrizable en Kiosco, UX Pase Diario sin registro, y Marcado independiente (`KioskInputStrategy` sin robar foco al cajero).<br>2. **Coaches (`PB-104`):** Directorio de coaches/colaboradores, modalidad con/sin horario y motor de políticas de comisiones.<br>3. **Reportería Interactiva (`PB-103`):** Centro `/reports` screen-first (gráficos + tablas + impresión bajo demanda) conectado a **Accesos (`PB-095`)** y **Coaches (`PB-104`)**. | **Co-Diseño + Ejecución completa** |
+| **Hilo C** *(Arquitectura / Estudio)* | **`INI-02`** | [`PB-100`](../product_backlog/01_prioridad_p1_alta.md#pb-100) | **Redefinición Integral del Módulo de Inventario Independiente:** estudio profundo, modelo ER (costos, lotes, compras, materias primas, productos directos, integración POS y base para activos fijos), ADR y contratos `.api`. *(La construcción + Reporte de Stock queda planificada para **Sprint 11**).* | **Solo Fases 1 y 2 (Análisis y Spec Congelada)** |
 
 ---
 
 ## 📋 Notas de Gobernanza para Sprint 10
 
-1. **Co-Diseño antes de Desglose de Tareas:** No se pre-asignan `TASK-10XX` hasta completar el análisis conjunto de cada Hito (`Fase 1` $\rightarrow$ `Fase 2` SDD).
-2. **Regla de Cierre de Sprint:** Los Hitos (`PB-099`, `PB-100`, `PB-101`, `PB-102`) pueden abarcar más de un sprint si evolucionan en fases, pero **toda `TASK-10XX` / `BUG-10XX` que entre en [`docs/tasks.md`](../../tasks.md) debe cerrarse dentro del Sprint 10**.
+1. **Co-Diseño Obligatorio (`Fase 1` $\rightarrow$ `Fase 2`):** Cada Hito dentro de su hilo debe cerrar primero reglas de negocio, modelo de datos y contratos antes de desglosar `TASK-10XX` en [`docs/tasks.md`](../../tasks.md).
+2. **Regla de Cierre de Sprint:** Los Hitos (`PB-XXX`) pueden continuar evolucionando en sprints posteriores (ej. `PB-100` en Sprint 11 o nuevos módulos en `PB-103`), pero **toda `TASK-10XX` / `BUG-10XX` que entre en [`docs/tasks.md`](../../tasks.md) se cierra dentro del Sprint 10**.
 3. **Flyway Secuencial:** Última migración aplicada en Sprint 9: **`V41`**. Próxima migración disponible: **`V42`** *(verificar `backend/src/main/resources/db/migration/` antes de crear)*.
 4. **Calidad y Commits (`TASK-923`):** TDD estricto (`/ub-mode`: `Red → Green → Refactor`), actualización de `docs/tasks.md` e `inventario_de_pruebas.md` y commit local atómico por tarea (`git push` solo bajo orden explícita).
