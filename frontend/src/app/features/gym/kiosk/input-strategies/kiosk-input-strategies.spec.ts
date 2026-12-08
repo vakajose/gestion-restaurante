@@ -21,6 +21,14 @@ describe('KioskInputStrategy Pattern (TASK-1004)', () => {
       credentialType: 'CI',
       credentialValue: '8392012',
     });
+    expect(classifyScannedCredential('hola')).toEqual({
+      credentialType: 'CI',
+      credentialValue: '',
+    });
+    expect(classifyScannedCredential('abc-123')).toEqual({
+      credentialType: 'CI',
+      credentialValue: '',
+    });
 
     expect(parseKioskInputConfig([])).toEqual(DEFAULT_KIOSK_INPUT_CONFIG);
     const parsed = parseKioskInputConfig([
@@ -151,6 +159,16 @@ describe('KioskInputStrategy Pattern (TASK-1004)', () => {
     expect(received.map((r) => [r.credentialType, r.credentialValue, r.source])).toEqual([
       ['QR_CAMERA', 'GYM-QR-BRIDGE-99', 'LOCAL_BRIDGE_WS'],
       ['CI', '77665544', 'LOCAL_BRIDGE_WS'],
+    ]);
+
+    lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'key', key: '4', deviceId: 'HID-02' }) });
+    lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'key', key: 'A', deviceId: 'HID-02' }) });
+    lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'key', key: 'BACKSPACE', deviceId: 'HID-02' }) });
+    lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'scan', value: 'hola', deviceId: 'HID-02' }) });
+
+    expect(received.slice(2).map((r) => [r.action, r.credentialValue])).toEqual([
+      ['KEY_DIGIT', '4'],
+      ['KEY_BACKSPACE', ''],
     ]);
 
     const sockRef = lastSocket!;

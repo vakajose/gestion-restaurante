@@ -46,7 +46,7 @@ tags:
 - **Módulo / Ruta:** Kiosco (`/subscriptions/kiosk`) + `tools/kiosk-input-bridge`
 - **Tipo:** `BUG` / `MEJORA`
 - **Severidad:** `ALTA`
-- **Estado:** `PENDIENTE`
+- **Estado:** `RESUELTO (Bloque 1 - TASK-1010)`
 - **Descripción:**
   - Mostrar lista identificable de hardware HID disponible para emparejar/cambiar al vuelo (ej. intercambiar teclado USB vs teclado laptop).
   - Mini ventana de diagnóstico en vivo en el agente mostrando dispositivo activo y buffer capturado.
@@ -58,7 +58,7 @@ tags:
 - **Módulo / Ruta:** Backend `SecurityConfig` (`SseEmitter` `/api/v1/access-control/live-stream`) y Backoffice `PlatformAuthService`
 - **Tipo:** `BUG`
 - **Severidad:** `ALTA`
-- **Estado:** `PENDIENTE`
+- **Estado:** `RESUELTO (Bloque 1 - TASK-1010)`
 - **Descripción:**
   - Permitir `DispatcherType.ASYNC` y `DispatcherType.ERROR` en `SecurityConfig` para evitar `AuthorizationDeniedException` cuando cierra/expira `SseEmitter` ya comprometido.
   - Serializar/deduplicar en Backoffice llamadas concurrentes a `/api/v1/backoffice/auth/refresh` (evitar falso positivo de reúso de refresh token ante 401 simultáneos).

@@ -365,6 +365,14 @@ class SubscriptionsAndAccessIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(header().string("X-Accel-Buffering", "no"));
 
+        // Simular dispatch ASYNC interno de Tomcat sin cabecera JWT: AuthorizationFilter NO debe rechazar con 401
+        mockMvc.perform(get("/api/v1/access/live-stream")
+                .with(req -> {
+                    req.setDispatcherType(jakarta.servlet.DispatcherType.ASYNC);
+                    return req;
+                }))
+            .andExpect(status().is(org.hamcrest.Matchers.not(401)));
+
         // Desactivar planes creados en este test para no contaminar el tenant demo en otros tests
         mockMvc.perform(patch("/api/v1/subscription-plans/{id}/status", trialPlan.id())
                 .header("Authorization", "Bearer " + jwtToken)

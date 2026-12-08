@@ -18,6 +18,7 @@ export interface WebSocketLike {
 interface BridgeMessagePayload {
   type?: string;
   value?: string;
+  key?: string;
   deviceId?: string;
   captureEnabled?: boolean;
   mode?: string;
@@ -149,6 +150,35 @@ export class LocalBridgeWsStrategy implements KioskInputStrategy {
           const modeLabel = parsed.mode || 'RawInputHook';
           const stateLabel = parsed.captureEnabled === false ? 'pausado' : 'activo';
           this.statusDetail.set(`Agente ${stateLabel} · ${modeLabel}`);
+          return;
+        }
+        if (parsed.type === 'key' && this.onEvent) {
+          const rawKey = String(parsed.key ?? '').trim().toUpperCase();
+          if (rawKey === 'BACKSPACE') {
+            this.onEvent({
+              credentialType: 'CI',
+              credentialValue: '',
+              source: 'LOCAL_BRIDGE_WS',
+              deviceId: parsed.deviceId,
+              action: 'KEY_BACKSPACE',
+            });
+          } else if (rawKey === 'CLEAR' || rawKey === 'ESCAPE') {
+            this.onEvent({
+              credentialType: 'CI',
+              credentialValue: '',
+              source: 'LOCAL_BRIDGE_WS',
+              deviceId: parsed.deviceId,
+              action: 'KEY_CLEAR',
+            });
+          } else if (/^[0-9]$/.test(rawKey)) {
+            this.onEvent({
+              credentialType: 'CI',
+              credentialValue: rawKey,
+              source: 'LOCAL_BRIDGE_WS',
+              deviceId: parsed.deviceId,
+              action: 'KEY_DIGIT',
+            });
+          }
           return;
         }
         if (parsed.type === 'scan' && parsed.value) {

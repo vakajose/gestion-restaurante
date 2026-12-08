@@ -70,34 +70,45 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   }
 }
 
+async function runSingleFlightRefreshFetch(): Promise<string | null> {
+  try {
+    const response = await fetch(buildUrl('/api/v1/backoffice/auth/refresh'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({}),
+    });
+
+    if (!response.ok) {
+      tokenStorage.clear();
+      unauthorizedHandler?.();
+      return null;
+    }
+
+    const data = (await response.json()) as PlatformAuthResponse;
+    tokenStorage.saveSession(data.accessToken, null, data.admin, data.expiresInSeconds);
+    return data.accessToken;
+  } catch {
+    tokenStorage.clear();
+    unauthorizedHandler?.();
+    return null;
+  }
+}
+
 async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
     try {
-      const response = await fetch(buildUrl('/api/v1/backoffice/auth/refresh'), {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: JSON.stringify({}),
-      });
-
-      if (!response.ok) {
-        tokenStorage.clear();
-        unauthorizedHandler?.();
-        return null;
+      if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+        return await navigator.locks.request('tecton_backoffice_refresh', () =>
+          runSingleFlightRefreshFetch()
+        );
       }
-
-      const data = (await response.json()) as PlatformAuthResponse;
-      tokenStorage.saveSession(data.accessToken, null, data.admin, data.expiresInSeconds);
-      return data.accessToken;
-    } catch {
-      tokenStorage.clear();
-      unauthorizedHandler?.();
-      return null;
+      return await runSingleFlightRefreshFetch();
     } finally {
       refreshPromise = null;
     }

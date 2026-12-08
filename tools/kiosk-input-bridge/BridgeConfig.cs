@@ -31,16 +31,20 @@ public sealed class BridgeConfig
         return Path.Combine(dir, "config.json");
     }
 
-    public static BridgeConfig Load()
+    public static BridgeConfig Load() => Load(out _);
+
+    public static BridgeConfig Load(out bool isFirstRun)
     {
         var path = GetConfigPath();
         if (!File.Exists(path))
         {
+            isFirstRun = true;
             var initial = new BridgeConfig();
             initial.Save();
             return initial;
         }
 
+        isFirstRun = false;
         try
         {
             var raw = File.ReadAllText(path);

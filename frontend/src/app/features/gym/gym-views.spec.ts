@@ -356,4 +356,59 @@ describe('Gym Feature Views Suite (N2)', () => {
       'Acceso Permitido'
     );
   });
+
+  it('mantiene video montado tras check-in, agranda Siguiente socio, refleja dígitos en vivo e ignora letras como CI', async () => {
+    const fixture = TestBed.createComponent(KioskComponent);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    expect(videoEl).toBeTruthy();
+
+    // Teclas numéricas en vivo actualizan visor y BACKSPACE borra
+    await comp.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '4',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'KEY_DIGIT',
+    });
+    await comp.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '8',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'KEY_DIGIT',
+    });
+    await comp.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'KEY_BACKSPACE',
+    });
+    fixture.detectChanges();
+    expect(comp.ciInput()).toBe('4');
+
+    // Texto alfabético inválido NO dispara checkInWithOfflineFallback
+    await comp.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: 'hola',
+      source: 'LOCAL_BRIDGE_WS',
+    });
+    expect(accessMock.checkInWithOfflineFallback).not.toHaveBeenCalled();
+
+    // Check-in numérico válido limpia ciInput, conserva <video> en el DOM y muestra botón táctil grande
+    await comp.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '4829103',
+      source: 'LOCAL_BRIDGE_WS',
+    });
+    fixture.detectChanges();
+
+    expect(accessMock.checkInWithOfflineFallback).toHaveBeenCalledWith('CI', '4829103');
+    expect(comp.ciInput()).toBe('');
+    expect(fixture.nativeElement.querySelector('video')).toBe(videoEl);
+
+    const nextBtn = fixture.nativeElement.querySelector('[data-testid="kiosk-reset-now-btn"]') as HTMLButtonElement;
+    expect(nextBtn).toBeTruthy();
+    expect(nextBtn.className).toContain('min-h-[52px]');
+  });
 });

@@ -13,11 +13,14 @@ export type KioskInputConnectionState =
   | 'UNSUPPORTED'
   | 'ERROR';
 
+export type KioskInputEventAction = 'SUBMIT' | 'KEY_DIGIT' | 'KEY_BACKSPACE' | 'KEY_CLEAR';
+
 export interface KioskInputEvent {
   credentialType: CheckInCredentialType;
   credentialValue: string;
   source: KioskInputStrategyKind;
   deviceId?: string;
+  action?: KioskInputEventAction;
 }
 
 export interface KioskInputConfig {
@@ -53,9 +56,16 @@ export function classifyScannedCredential(raw: string): {
 } {
   const clean = raw.replace(/[\r\n]+/g, '').trim();
   const isQr = clean.toUpperCase().startsWith('GYM-QR-');
+  if (isQr) {
+    return {
+      credentialType: 'QR_CAMERA',
+      credentialValue: clean,
+    };
+  }
+  const isNumericCi = /^\d+$/.test(clean);
   return {
-    credentialType: isQr ? 'QR_CAMERA' : 'CI',
-    credentialValue: clean,
+    credentialType: 'CI',
+    credentialValue: isNumericCi ? clean : '',
   };
 }
 

@@ -189,21 +189,24 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
                   [style.width.%]="countdownPercent()"
                 ></div>
               </div>
-              <div class="flex items-center justify-between text-xs text-bodytext">
+              <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-bodytext">
                 <span>Reiniciando pantalla en {{ secondsRemaining() }}s</span>
                 <button
                   type="button"
                   data-testid="kiosk-reset-now-btn"
                   (click)="resetResult()"
-                  class="font-semibold text-primary hover:underline cursor-pointer"
+                  class="w-full sm:w-auto min-h-[52px] px-8 py-3 rounded-xl bg-primary hover:bg-primaryemphasis text-white text-base font-bold transition-colors cursor-pointer shadow-sm"
                 >
                   Siguiente socio
                 </button>
               </div>
             </div>
           </section>
-        } @else {
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
+        }
+        <div
+          class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full"
+          [class.hidden]="activeResult() !== null"
+        >
             <!-- Panel Izquierdo: Escáner QR Cámara -->
             <section class="tecton-card p-6 flex flex-col justify-between space-y-4">
               <div class="flex items-center justify-between">
@@ -324,7 +327,6 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
               </button>
             </section>
           </div>
-        }
       </main>
 
       <!-- Footer discreto con botón obligatorio de Salir de Sesión -->
@@ -377,6 +379,7 @@ export class KioskComponent implements OnInit, OnDestroy {
   private mediaStream: MediaStream | null = null;
   private scanFrameId: number | null = null;
   private resetIntervalId: ReturnType<typeof setInterval> | null = null;
+  private ciInactivityTimerId: ReturnType<typeof setTimeout> | null = null;
   private lastScannedQr = '';
   private lastScannedAt = 0;
 
@@ -405,6 +408,7 @@ export class KioskComponent implements OnInit, OnDestroy {
     this.inputStrategy().stop();
     this.stopCamera();
     this.clearResetTimer();
+    this.clearCiInactivityTimer();
   }
 
   async connectInputStrategy(): Promise<void> {
@@ -412,8 +416,34 @@ export class KioskComponent implements OnInit, OnDestroy {
   }
 
   async handleExternalInputEvent(event: KioskInputEvent): Promise<void> {
-    const clean = event.credentialValue?.trim();
+    const action = event.action ?? 'SUBMIT';
+    if (action === 'KEY_BACKSPACE') {
+      this.ciInput.update((v) => v.slice(0, -1));
+      this.scheduleCiInactivityClear();
+      return;
+    }
+    if (action === 'KEY_CLEAR') {
+      this.ciInput.set('');
+      this.clearCiInactivityTimer();
+      return;
+    }
+    if (action === 'KEY_DIGIT') {
+      const digit = event.credentialValue?.trim() ?? '';
+      if (/^[0-9]$/.test(digit) && this.ciInput().length < 20) {
+        this.ciInput.update((v) => v + digit);
+        this.scheduleCiInactivityClear();
+      }
+      return;
+    }
+
+    const clean = event.credentialValue?.trim() ?? '';
+    this.clearCiInactivityTimer();
+    this.ciInput.set('');
     if (!clean) {
+      return;
+    }
+    if (event.credentialType === 'CI' && !/^\d+$/.test(clean)) {
+      console.info('[KioskBridge] Lectura ignorada en frontend (no es CI numérico ni QR):', clean);
       return;
     }
     console.info('[KioskBridge] Lectura recibida:', event.source, event.credentialType, clean, event.deviceId ?? '');
@@ -504,6 +534,30 @@ export class KioskComponent implements OnInit, OnDestroy {
   resetResult(): void {
     this.clearResetTimer();
     this.activeResult.set(null);
+    if (this.cameraActive()) {
+      const video = this.videoRef?.nativeElement;
+      if (video && this.mediaStream) {
+        if (video.srcObject !== this.mediaStream) {
+          video.srcObject = this.mediaStream;
+        }
+        void video.play?.();
+      }
+    }
+  }
+
+  private scheduleCiInactivityClear(): void {
+    this.clearCiInactivityTimer();
+    this.ciInactivityTimerId = setTimeout(() => {
+      this.ciInput.set('');
+      this.ciInactivityTimerId = null;
+    }, 8000);
+  }
+
+  private clearCiInactivityTimer(): void {
+    if (this.ciInactivityTimerId !== null) {
+      clearTimeout(this.ciInactivityTimerId);
+      this.ciInactivityTimerId = null;
+    }
   }
 
   logoutKiosk(): void {

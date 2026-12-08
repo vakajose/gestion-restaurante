@@ -263,7 +263,20 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 ## Recepción y pantalla de Kiosco
 1. En **Recepción y Vigencias** puedes buscar socios al instante, validar su entrada, revisar el motivo si un pase está vencido o congelado y consultar el historial diario de accesos.
 2. Haz clic en **En Vivo** en la barra superior para abrir el panel deslizante con cada marcación en tiempo real sin interrumpir lo que estás haciendo.
-3. Al abrir **Control de Acceso (Kiosco)**, se despliega en una pestaña independiente lista para pantalla completa donde los socios escanean su QR o ingresan su documento. Si la conexión cae momentáneamente, el kiosco registra la entrada de respaldo y la sincroniza al reconectar.
+3. Al abrir **Control de Acceso (Kiosco)**, se despliega en una pestaña independiente lista para pantalla completa donde los socios escanean su QR con la cámara o digitan su documento. Si la conexión cae momentáneamente, el kiosco registra la entrada de respaldo y la sincroniza al reconectar.
+
+## Teclado o Lector USB Exclusivo para Kiosco (Windows)
+Si usas la misma PC para cobrar en caja mientras los socios digitan su carnet en un segundo teclado o lector USB:
+1. Descarga y ejecuta **Tecton Kiosk Bridge** (\`tecton-kiosk-bridge.exe\`) desde el enlace proporcionado por tu administrador. Verás una ventana de confirmación y el ícono con la letra **T** junto al reloj de Windows.
+2. Haz doble clic en el ícono **T**, selecciona tu teclado o lector USB de la lista (o usa **Detectar presionando 1 tecla**) y confirma en el monitor en vivo que las teclas queden aisladas.
+3. En **Configuración → Parámetros del Sistema → Gimnasio / Suscripciones**, selecciona **Agente Local Windows** en *Estrategia de Lectura Independiente en Kiosco*.
+
+### Activar Modo 2 Determinístico (Driver Interception en Windows)
+Para un aislamiento total que garantice que ninguna tecla rápida escape hacia otras ventanas:
+1. Descarga **Interception** desde el repositorio oficial: https://github.com/oblitum/Interception/releases y descomprime el archivo descargado.
+2. Copia el archivo **interception.dll** (carpeta \`library\\x64\`) junto a \`tecton-kiosk-bridge.exe\`.
+3. Abre **Símbolo del sistema (CMD) como Administrador**, entra a la carpeta \`command line installer\` y ejecuta: \`install-interception.exe /install\`.
+4. **Reinicia la PC**. Al iniciar nuevamente **Tecton Kiosk Bridge** (ícono **T**), selecciona **Modo 2: Driver Kernel (Interception)** en la ventana de control.
     `.trim(),
   },
 ];

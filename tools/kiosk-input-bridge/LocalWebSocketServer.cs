@@ -7,8 +7,8 @@ using System.Text.Json;
 namespace TectonKioskBridge;
 
 /// <summary>
-/// Servidor WebSocket exclusivamente loopback (http://127.0.0.1:&lt;port&gt;/ws/) para entregar lecturas
-/// del teclado/lector emparejado al Kiosco sin exponer puertos a la red local.
+/// Servidor WebSocket exclusivamente loopback (http://127.0.0.1:&lt;port&gt;/) para entregar lecturas
+/// y teclas en vivo del hardware emparejado al Kiosco sin exponer puertos a la red local.
 /// </summary>
 public sealed class LocalWebSocketServer : IDisposable
 {
@@ -25,13 +25,24 @@ public sealed class LocalWebSocketServer : IDisposable
     public LocalWebSocketServer(int port = 18765)
     {
         _port = port > 0 ? port : 18765;
-        _listener.Prefixes.Add($"http://127.0.0.1:{_port}/ws/");
+        _listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
     }
 
     public void Start()
     {
         _listener.Start();
         _acceptTask = Task.Run(() => AcceptLoop(_cts.Token), _cts.Token);
+    }
+
+    public async Task BroadcastKeyAsync(string key, string deviceId)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "key",
+            key,
+            deviceId
+        });
+        await BroadcastRawAsync(payload);
     }
 
     public async Task BroadcastScanAsync(string value, string deviceId)
@@ -97,6 +108,16 @@ public sealed class LocalWebSocketServer : IDisposable
             if (!context.Request.IsWebSocketRequest)
             {
                 context.Response.StatusCode = 400;
+                context.Response.Close();
+                continue;
+            }
+
+            var path = context.Request.Url?.AbsolutePath ?? "/";
+            if (!string.Equals(path, "/ws", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(path, "/ws/", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(path, "/", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.StatusCode = 404;
                 context.Response.Close();
                 continue;
             }

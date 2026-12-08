@@ -25,9 +25,35 @@
 
 ---
 
-## Paso 3 · Terminal Autónomo Kiosco (`/gym/kiosk`)
+## Paso 3 · Terminal Autónomo Kiosco
 
-1. Abre **Kiosco de Acceso** (`/gym/kiosk`): la pantalla oculta el menú lateral para dejar el lector QR de cámara (`BarcodeDetector` / `jsQR`) y el teclado numérico táctil listos para el socio.
-2. Tras mostrar el resultado (`Acceso Permitido`, `Período de Gracia` o `Acceso Denegado`), el kiosco se reinicia automáticamente tras `gym.kiosk_auto_reset_seconds` segundos.
-3. **Modo Contingencia Offline:** Si cae el servidor o internet, las marcaciones se guardan en Dexie (`OFFLINE_OPTIMISTIC`) y muestran un contador en la cabecera. Al volver la red, pulsa **Sincronizar** en Kiosco o Recepción.
-4. **Salir de sesión:** Al pie del Kiosco encontrarás el botón discreto **Salir de sesión** para cerrar la sesión dedicada de terminal cuando termine la jornada.
+1. Abre **Control de Acceso** desde el menú: la pantalla oculta la barra lateral para dejar el lector QR de cámara y el teclado numérico táctil listos para el socio.
+2. Si activaste los anuncios auditivos en **Parámetros del Sistema**, la terminal dará la bienvenida por voz al socio al registrar su ingreso.
+3. Tras mostrar el resultado (**Acceso Permitido**, **Período de Gracia** o **Acceso Denegado**), puedes pulsar el botón grande **Siguiente socio** o esperar unos segundos a que se reinicie automáticamente.
+4. **Modo Contingencia sin Internet:** Si cae el internet temporalmente, las marcaciones quedan guardadas en el equipo y muestran un contador en la cabecera. Al volver la red, pulsa **Sincronizar**.
+5. **Salir de sesión:** Al pie de la pantalla encontrarás el botón **Salir de sesión** para cerrar el terminal al finalizar la jornada.
+
+---
+
+## Paso 4 · Usar un Teclado o Lector USB Externo sin Interrumpir la Caja (Windows)
+
+Si el cajero usa la misma computadora para cobrar en el Punto de Venta mientras los socios marcan en una segunda pantalla o con un teclado numérico/lector USB exclusivo:
+
+1. Descarga el programa **Tecton Kiosk Bridge** (`tecton-kiosk-bridge.exe`) desde la sección de descargas compartida por tu administrador y ejecútalo en Windows.
+2. En el primer inicio verás la **ventana de confirmación** indicando que el servicio quedó instalado y activo. Cuando la cierres, seguirá corriendo en segundo plano con el ícono de la letra **T** junto al reloj de Windows.
+3. En esa ventana (o haciendo doble clic en el ícono **T**):
+   - Elige de la lista el **teclado o lector USB exclusivo para el Kiosco** (o pulsa **Detectar presionando 1 tecla** y toca una tecla en ese teclado externo), y verifica en el monitor en vivo que las teclas aparezcan como aisladas.
+4. En el sistema web ve a **Configuración → Parámetros del Sistema → Gimnasio / Suscripciones** y cambia **Estrategia de Lectura Independiente en Kiosco** a **Agente Local Windows**.
+
+### Modo 2 Determinístico (Recomendado si el teclado externo aún interfiere con otras ventanas)
+
+Si necesitas aislamiento garantizado a nivel de sistema para evitar que cualquier tecla rápida llegue por error a otra aplicación en Windows:
+
+1. Descarga el paquete oficial gratuito **Interception** desde:
+   - `https://github.com/oblitum/Interception/releases` (descarga el archivo `.zip` de la última versión y descomprímelo).
+2. Copia el archivo **`interception.dll`** correspondiente (`x64`) a la misma carpeta donde guardaste **`tecton-kiosk-bridge.exe`**.
+3. Abre el menú de Windows, busca **Símbolo del sistema (CMD)**, haz clic derecho → **Ejecutar como administrador**, navega a la carpeta descomprimida `command line installer` y ejecuta:
+   ```text
+   install-interception.exe /install
+   ```
+4. **Reinicia la computadora Windows.** Al volver a abrir **Tecton Kiosk Bridge** (ícono **T**), verás habilitada la opción **Modo 2: Driver Kernel (Interception)** para seleccionarla de forma definitiva.
