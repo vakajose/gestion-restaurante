@@ -1,0 +1,64 @@
+name: Build Kiosk Bridge (.exe Windows)
+
+# Regla TASK-1006: Se dispara exclusivamente cuando cambian archivos dentro de
+# tools/kiosk-input-bridge/ (o este mismo workflow), por tags kiosk-bridge-v* o manual.
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - 'tools/kiosk-input-bridge/**'
+      - '.github/workflows/build-kiosk-bridge.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-kiosk-bridge-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    name: Publish Self-Contained Win-x64 .exe
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish Single-File tecton-kiosk-bridge.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/kiosk-bridge | Out-Null
+          dotnet publish tools/kiosk-input-bridge/TectonKioskBridge.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -o dist/kiosk-bridge
+          $exe = Get-Item dist/kiosk-bridge/tecton-kiosk-bridge.exe
+          $hash = (Get-FileHash -Path $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  tecton-kiosk-bridge.exe" | Out-File -FilePath dist/kiosk-bridge/SHA256SUMS.txt -Encoding utf8
+
+      - name: Upload Windows Binary Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tecton-kiosk-bridge-win-x64
+          path: dist/kiosk-bridge/
+          retention-days: 30
+
+      - name: Upload to OCI Object Storage Bucket (Optional via PAR URL)
+        if: ${{ vars.KIOSK_BRIDGE_PAR_URL != '' }}
+        shell: pwsh
+        env:
+          PAR_BASE_URL: ${{ vars.KIOSK_BRIDGE_PAR_URL }}
+        run: |
+          $base = $env:PAR_BASE_URL.TrimEnd('/')
+          Invoke-RestMethod -Method Put -Uri "$base/tecton-kiosk-bridge.exe" -InFile "dist/kiosk-bridge/tecton-kiosk-bridge.exe" -ContentType "application/octet-stream"
+          Invoke-RestMethod -Method Put -Uri "$base/SHA256SUMS.txt" -InFile "dist/kiosk-bridge/SHA256SUMS.txt" -ContentType "text/plain"

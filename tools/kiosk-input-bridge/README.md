@@ -23,6 +23,12 @@ dotnet publish tools/kiosk-input-bridge/TectonKioskBridge.csproj -c Release -r w
 
 El binario generado queda listo en `bin/Release/net8.0-windows/win-x64/publish/tecton-kiosk-bridge.exe`.
 
+## Compilación automática en GitHub Actions (solo cuando cambia este módulo)
+
+El workflow [`.github/workflows/build-kiosk-bridge.yml`](../../.github/workflows/build-kiosk-bridge.yml) utiliza filtro `paths` (`tools/kiosk-input-bridge/**` y el propio workflow) para ejecutarse en `windows-latest` **únicamente cuando se modifica este agente** (o manualmente vía `workflow_dispatch` / tags `kiosk-bridge-v*`), generando:
+- Artifact descargable `tecton-kiosk-bridge-win-x64` (`tecton-kiosk-bridge.exe` + `SHA256SUMS.txt`).
+- Publicación opcional a un bucket OCI Object Storage si defines la variable de repositorio `KIOSK_BRIDGE_PAR_URL` (Pre-Authenticated Request URL con permiso de escritura de objetos).
+
 ## Configuración en Tecton ERP
 
 1. Ir a **Configuración → Parámetros del Sistema → Gimnasio** en la sucursal correspondiente.
