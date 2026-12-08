@@ -73,7 +73,7 @@ flowchart TD
      - Endpoints/eventos $\rightarrow$ `04-behavior-and-flows/` (y `docs/backoffice/architecture/sequence_and_state_subscriptions.md`).
      - Componentes UI $\rightarrow$ `01-c4-system/c4_level3_frontend_angular.md` (y `c4_level3_backend_modulith.md`).
   3. **Especificaciones SDD:** Sincronizar `docs/sdd/01..05` y `docs/backoffice/sdd/01..04`.
-  4. **Pruebas y Manuales:** Actualizar `docs/testing/inventario_de_pruebas.md`, `docs/business-processes/` y manuales de usuario final (`docs/manuals/gimnasio/`, `docs/manuals/restaurante/`, `docs/manuals/plataforma/`), usando **`/diagram-design`** (HTML/SVG/PNG editorial + explicación clara paso a paso) para todo diagrama nuevo de usuario final y reemplazando progresivamente los Mermaid de manuales existentes al actualizarlos (Mermaid permanece únicamente para arquitectura técnica SDD).
+  4. **Pruebas y Manuales / Wiki In-App:** Actualizar `docs/testing/inventario_de_pruebas.md`, `docs/business-processes/` y, **únicamente cuando cambie o nazca un flujo visible para el usuario** (nunca por cambios puramente técnicos), actualizar los manuales/Wiki (`docs/manuals/gimnasio/`, `restaurante/`, `plataforma/`) organizados por flujos y módulos en **lenguaje 100% no técnico** (sin clases, tablas, endpoints ni ADRs), usando **`/diagram-design`** y reemplazando progresivamente los Mermaid existentes (Mermaid permanece solo en arquitectura técnica SDD).
 
 ---
 

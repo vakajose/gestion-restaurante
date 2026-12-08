@@ -21,7 +21,7 @@ Estándar metodológico para el desarrollo basado en especificaciones (**Specifi
 > [!IMPORTANT]
 > Los diagramas Mermaid son **artefactos vivos de especificación técnica** que evolucionan en estricta sincronía con el código en `docs/project/architecture/` y `docs/backoffice/architecture/`.
 >
-> **Separación de Audiencias (`docs/manuals/`):** Para documentación dirigida al **usuario final** (`docs/manuals/gimnasio/`, `docs/manuals/restaurante/`, `docs/manuals/plataforma/`), está prohibido añadir nuevos diagramas Mermaid; utilizar **`/diagram-design`** (HTML/SVG/PNG editoriales + explicación paso a paso) y reemplazar progresivamente los diagramas Mermaid existentes cuando se actualice un manual.
+> **Separación de Audiencias (`docs/manuals/` y Wiki In-App):** La documentación de **usuario final** (`docs/manuals/gimnasio/`, `restaurante/`, `plataforma/`) se organiza por **flujos y módulos de uso** en lenguaje **100% no técnico** (prohibido mencionar clases, tablas, endpoints, migraciones o ADRs) y se actualiza **solo ante cambios funcionales visibles** (no por tareas puramente técnicas). Está prohibido añadir Mermaid en manuales; usar **`/diagram-design`** (HTML/SVG/PNG editoriales + guía paso a paso) y reemplazar progresivamente los Mermaid existentes al actualizar.
 
 ---
 
