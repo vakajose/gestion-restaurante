@@ -229,7 +229,13 @@
 
             <!-- Controles Interactivos Según Tipo de Parámetro -->
             <div class="pt-3 border-t border-border dark:border-darkborder space-y-2">
-              <div class="flex items-center justify-between gap-3">
+              <div
+                class="flex gap-3"
+                [class.flex-col]="param.type === 'MULTI_ENUM'"
+                [class.items-stretch]="param.type === 'MULTI_ENUM'"
+                [class.items-center]="param.type !== 'MULTI_ENUM'"
+                [class.justify-between]="param.type !== 'MULTI_ENUM'"
+              >
                 <span class="text-xs font-semibold uppercase tracking-wider text-bodytext/70 dark:text-darklink/70">
                   Valor Actual:
                 </span>
@@ -283,6 +289,19 @@
                   </select>
                 }
 
+                <!-- 2b. Tipo MULTI_ENUM: Chips + selector de opciones legibles -->
+                @if (param.type === 'MULTI_ENUM') {
+                  <app-multi-select-chips
+                    [options]="param.options"
+                    [selectedValues]="parseMultiEnumValues(param.effectiveValue)"
+                    [minSelections]="1"
+                    [disabled]="isSavingKey() === param.key"
+                    placeholder="Agregar opción"
+                    [testIdPrefix]="'param-multi-' + param.key"
+                    (selectionChange)="onMultiEnumChange(param, $event)"
+                  ></app-multi-select-chips>
+                }
+
                 <!-- 3. Tipo INTEGER / DOUBLE / STRING: Input en línea con sufijo contextual y botón guardar -->
                 @if (param.type === 'INTEGER' || param.type === 'DOUBLE' || param.type === 'STRING') {
                   <div class="flex items-center gap-2 max-w-[250px]">
@@ -318,7 +337,7 @@
 
               <!-- Pie de Tarjeta: Botón de Restablecer (Reset to Default) si está sobreescrito -->
               <div class="flex items-center justify-between text-[11px] text-bodytext/60 dark:text-darklink/60 pt-1">
-                <span>Default: <code class="font-mono">{{ param.defaultValue }}</code></span>
+                <span>Default: <code class="font-mono">{{ formatDefaultDisplay(param) }}</code></span>
 
                 @if (param.isOverridden) {
                   <button

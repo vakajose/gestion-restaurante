@@ -550,16 +550,90 @@
   {
     "key": "pos.enabled_order_modes",
     "name": "Modalidades de Pedido Habilitadas en POS",
-    "description": "Lista CSV de modalidades permitidas cuando el selector está activo (DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY).",
+    "description": "Modalidades de atención habilitadas en el selector de pedido del POS (al menos una).",
     "category": "POS",
-    "type": "STRING",
+    "type": "MULTI_ENUM",
     "defaultValue": "DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY",
     "allowedScope": "BRANCH",
     "criticality": "LOW",
     "requiresRestart": false,
     "help": {
-      "impact": "Define qué botones aparecen en el selector de modalidad del POS, útil tanto para restaurante como para retail con delivery.",
-      "example": "Para un retail con retiros y envíos configura: SCHEDULED_PICKUP,DELIVERY"
+      "impact": "Define qué opciones aparecen en el selector de modalidad del POS, útil tanto para restaurante como para retail con delivery.",
+      "example": "Para un negocio con retiros y envíos selecciona: Para Llevar y Delivery."
+    },
+    "options": [
+      {
+        "value": "DINE_IN",
+        "label": "En Sala / Mesa",
+        "description": "Consumo en el local o atención en mesa."
+      },
+      {
+        "value": "TAKEOUT",
+        "label": "Para Llevar",
+        "description": "Pedido empaquetado para retiro inmediato en mostrador."
+      },
+      {
+        "value": "SCHEDULED_PICKUP",
+        "label": "Encargo Programado",
+        "description": "Pedido reservado para retiro en un horario posterior."
+      },
+      {
+        "value": "DELIVERY",
+        "label": "Delivery",
+        "description": "Entrega a domicilio con dirección y tarifa opcional."
+      }
+    ]
+  },
+  {
+    "key": "pos.enabled_payment_methods",
+    "name": "Métodos de Pago Habilitados en POS",
+    "description": "Define qué medios de cobro puede seleccionar el cajero en el POS de la sucursal (mínimo uno).",
+    "category": "POS",
+    "type": "MULTI_ENUM",
+    "defaultValue": "CASH,QR,CARD,TRANSFER",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Limita los métodos disponibles tanto en cobro simple como en cobro mixto y valida el alta de órdenes en el servidor.",
+      "example": "Si la sucursal no tiene datáfono ni transferencias, deja activos únicamente Efectivo y QR."
+    },
+    "options": [
+      {
+        "value": "CASH",
+        "label": "Efectivo",
+        "description": "Cobro en moneda física con cálculo de vuelto."
+      },
+      {
+        "value": "QR",
+        "label": "QR",
+        "description": "Pago digital mediante código QR bancario o billetera."
+      },
+      {
+        "value": "CARD",
+        "label": "Tarjeta",
+        "description": "Cobro con tarjeta de débito o crédito en datáfono/POS."
+      },
+      {
+        "value": "TRANSFER",
+        "label": "Transferencia",
+        "description": "Transferencia bancaria directa a cuenta del negocio."
+      }
+    ]
+  },
+  {
+    "key": "pos.mixed_payment_enabled",
+    "name": "Permitir Pago Mixto en POS",
+    "description": "Habilita combinar dos o más métodos de pago permitidos dentro de una misma venta en el POS.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite dividir el cobro entre Efectivo, QR, Tarjeta o Transferencia en una sola orden y exige desglose real en arqueos.",
+      "example": "Útil cuando un cliente paga una parte por QR y el resto en efectivo."
     },
     "options": []
   },

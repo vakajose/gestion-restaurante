@@ -29,6 +29,8 @@ public enum SystemParameter {
     POS_ALLOW_MANUAL_PRICE_OVERRIDE("pos.allow_manual_price_override"),
     POS_ORDER_MODE_VISIBILITY("pos.order_mode_visibility"),
     POS_ENABLED_ORDER_MODES("pos.enabled_order_modes"),
+    POS_ENABLED_PAYMENT_METHODS("pos.enabled_payment_methods"),
+    POS_MIXED_PAYMENT_ENABLED("pos.mixed_payment_enabled"),
     REPORTING_TCP_PRINTING_ENABLED("reporting.tcp_printing_enabled"),
     REPORTING_DEFAULT_PRINTER_MODE("reporting.default_printer_mode"),
     GYM_SUBSCRIPTION_DEFAULT_START_STRATEGY("gym.subscription_default_start_strategy"),

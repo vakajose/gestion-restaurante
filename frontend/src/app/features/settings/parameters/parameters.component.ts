@@ -8,6 +8,7 @@ import { BranchContextService } from '../../../core/services/branch-context.serv
 import { AuthService } from '../../../core/services/auth.service';
 import { BadgeComponent } from '../../../shared/components/ui/badge/badge.component';
 import { ContextHelpComponent } from '../../../shared/components/ui/context-help/context-help.component';
+import { MultiSelectChipsComponent } from '../../../shared/components/ui/multi-select-chips/multi-select-chips.component';
 import {
   ParameterCategory,
   ParameterScope,
@@ -17,7 +18,7 @@ import {
 @Component({
   selector: 'app-parameters',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BadgeComponent, ContextHelpComponent],
+  imports: [CommonModule, FormsModule, RouterLink, BadgeComponent, ContextHelpComponent, MultiSelectChipsComponent],
   templateUrl: './parameters.component.html',
 })
 export class ParametersComponent implements OnInit, OnDestroy {
@@ -125,6 +126,47 @@ export class ParametersComponent implements OnInit, OnDestroy {
     } else {
       this.applyUpdate(param.key, nextValue);
     }
+  }
+
+  parseMultiEnumValues(raw: string | null | undefined): string[] {
+    if (!raw) {
+      return [];
+    }
+    const unique = new Set<string>();
+    for (const part of raw.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed.length > 0) {
+        unique.add(trimmed);
+      }
+    }
+    return Array.from(unique);
+  }
+
+  onMultiEnumChange(param: SystemParameterDto, values: string[]): void {
+    const unique = Array.from(new Set(values.map((v) => v.trim()).filter((v) => v.length > 0)));
+    if (unique.length === 0) {
+      this.showFeedback('error', `Debe seleccionar al menos una opción para '${param.name}'.`);
+      return;
+    }
+    const nextValue = unique.join(',');
+    if (nextValue === param.effectiveValue) {
+      return;
+    }
+    if (param.criticality === 'HIGH') {
+      this.openCriticalModal(param, nextValue);
+    } else {
+      this.applyUpdate(param.key, nextValue);
+    }
+  }
+
+  formatDefaultDisplay(param: SystemParameterDto): string {
+    if (param.type !== 'MULTI_ENUM' || !param.options || param.options.length === 0) {
+      return param.defaultValue;
+    }
+    const labelsMap = new Map(param.options.map((o) => [o.value, o.label]));
+    return this.parseMultiEnumValues(param.defaultValue)
+      .map((val) => labelsMap.get(val) ?? val)
+      .join(', ');
   }
 
   // Actualización de input de texto o número

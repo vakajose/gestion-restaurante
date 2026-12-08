@@ -155,6 +155,7 @@ class ConfigurationServiceImpl implements ConfigurationPublicApi {
             .orElseThrow(() -> new EntityNotFoundException("Parámetro no registrado", key));
 
         SystemParameterCatalog.validate(def, scope, value);
+        String normalizedValue = SystemParameterCatalog.normalizeValue(def, value);
 
         String oldValue = resolver.resolveEffectiveValue(key, branchId, tenantId);
 
@@ -177,7 +178,7 @@ class ConfigurationServiceImpl implements ConfigurationPublicApi {
         SystemParameterValue entity;
         if (existingOpt.isPresent()) {
             entity = existingOpt.get();
-            entity.setParameterValue(value.trim());
+            entity.setParameterValue(normalizedValue);
             entity.setUpdatedBy(userId);
             entity.setAuditReason(reason);
         } else {
@@ -186,7 +187,7 @@ class ConfigurationServiceImpl implements ConfigurationPublicApi {
                 scope,
                 tenantId,
                 branchId,
-                value.trim(),
+                normalizedValue,
                 userId,
                 reason
             );
@@ -203,11 +204,11 @@ class ConfigurationServiceImpl implements ConfigurationPublicApi {
             tenantId,
             branchId,
             oldValue,
-            value.trim()
+            normalizedValue
         ));
 
         log.info("Parámetro '{}' actualizado en scope {} para tenant {} sucursal {} por usuario {}: '{}' -> '{}'",
-            def.key(), scope, tenantId, branchId, userId, oldValue, value.trim());
+            def.key(), scope, tenantId, branchId, userId, oldValue, normalizedValue);
     }
 
     @Override

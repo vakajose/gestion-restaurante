@@ -16,9 +16,11 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 class SystemParameterCatalog {
 
@@ -138,9 +140,54 @@ class SystemParameterCatalog {
                     }
                 }
             }
+            case MULTI_ENUM -> normalizeMultiEnum(def, trimmed);
             case STRING, JSON -> {
                 // Validación básica de no vacío
             }
         }
+    }
+
+    public static String normalizeValue(ParameterDefinition def, String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return switch (def.type()) {
+            case MULTI_ENUM -> normalizeMultiEnum(def, trimmed);
+            case ENUM -> def.options().stream()
+                .map(ParameterOptionDto::value)
+                .filter(optVal -> optVal.equalsIgnoreCase(trimmed))
+                .findFirst()
+                .orElse(trimmed);
+            default -> trimmed;
+        };
+    }
+
+    private static String normalizeMultiEnum(ParameterDefinition def, String value) {
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String rawToken : value.split(",")) {
+            String token = rawToken.trim();
+            if (token.isEmpty()) {
+                continue;
+            }
+            if (def.options() != null && !def.options().isEmpty()) {
+                String canonical = def.options().stream()
+                    .map(ParameterOptionDto::value)
+                    .filter(optVal -> optVal.equalsIgnoreCase(token))
+                    .findFirst()
+                    .orElseThrow(() -> {
+                        List<String> validValues = def.options().stream().map(ParameterOptionDto::value).toList();
+                        return new ValidationException("El valor '" + token + "' no es válido para '" + def.key() +
+                            "'. Opciones permitidas: " + validValues);
+                    });
+                normalized.add(canonical);
+            } else {
+                normalized.add(token);
+            }
+        }
+        if (normalized.isEmpty()) {
+            throw new ValidationException("Debe seleccionar al menos una opción válida para '" + def.key() + "'");
+        }
+        return String.join(",", normalized);
     }
 }

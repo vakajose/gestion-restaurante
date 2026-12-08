@@ -2,7 +2,7 @@ export type ParameterScope = 'GLOBAL' | 'TENANT' | 'BRANCH';
 
 export type ParameterCategory = 'POS' | 'INVENTORY' | 'FINANCE' | 'SECURITY' | 'GYM' | 'GENERAL';
 
-export type ParameterType = 'STRING' | 'BOOLEAN' | 'INTEGER' | 'DOUBLE' | 'ENUM' | 'JSON';
+export type ParameterType = 'STRING' | 'BOOLEAN' | 'INTEGER' | 'DOUBLE' | 'ENUM' | 'MULTI_ENUM' | 'JSON';
 
 export type ParameterCriticality = 'LOW' | 'MEDIUM' | 'HIGH';
 

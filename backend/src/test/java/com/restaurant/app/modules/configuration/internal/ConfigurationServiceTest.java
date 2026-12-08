@@ -243,4 +243,40 @@ class ConfigurationServiceTest {
         verify(repository).save(any(SystemParameterValue.class));
         verify(eventPublisher).publishEvent(any(ParameterUpdatedEvent.class));
     }
+
+    @Test
+    @DisplayName("setOverride normaliza MULTI_ENUM al guardar y rechaza opciones desconocidas sin persistir")
+    void setOverrideNormalizesMultiEnumAndRejectsInvalid() {
+        when(repository.findOverridesHierarchical(any(), any(), any())).thenReturn(List.of());
+        when(repository.findByParameterKeyAndScopeAndBranchId("pos.enabled_payment_methods", ParameterScope.BRANCH, branchId))
+            .thenReturn(Optional.empty());
+
+        service.setOverride(
+            SystemParameter.POS_ENABLED_PAYMENT_METHODS,
+            ParameterScope.BRANCH,
+            tenantId,
+            branchId,
+            " qr , cash , QR ",
+            userId,
+            "Habilitar solo QR y Efectivo"
+        );
+
+        ArgumentCaptor<SystemParameterValue> entityCaptor = ArgumentCaptor.forClass(SystemParameterValue.class);
+        verify(repository).save(entityCaptor.capture());
+        assertThat(entityCaptor.getValue().getParameterValue()).isEqualTo("QR,CASH");
+
+        ArgumentCaptor<ParameterUpdatedEvent> eventCaptor = ArgumentCaptor.forClass(ParameterUpdatedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().newValue()).isEqualTo("QR,CASH");
+
+        assertThatThrownBy(() -> service.setOverride(
+            SystemParameter.POS_ENABLED_PAYMENT_METHODS,
+            ParameterScope.BRANCH,
+            tenantId,
+            branchId,
+            "CASH,BITCOIN",
+            userId,
+            "Intento inválido"
+        )).isInstanceOf(ValidationException.class);
+    }
 }

@@ -37,7 +37,7 @@ class SystemParameterCatalogTest {
                 new TypeReference<List<SystemParameterCatalog.ParameterDefinition>>() {}
             );
 
-            assertThat(catalog).as("El catálogo debe contener exactamente 36 parámetros").hasSize(36);
+            assertThat(catalog).as("El catálogo debe contener exactamente 38 parámetros").hasSize(38);
 
             Set<String> catalogKeys = catalog.stream()
                 .map(SystemParameterCatalog.ParameterDefinition::key)
@@ -63,8 +63,8 @@ class SystemParameterCatalogTest {
                 assertThat(def.help().impact()).as("El parámetro %s debe tener impacto operativo", def.key()).isNotBlank();
                 assertThat(def.help().example()).as("El parámetro %s debe tener ejemplo práctico", def.key()).isNotBlank();
 
-                if (def.type() == ParameterType.ENUM) {
-                    assertThat(def.options()).as("El parámetro ENUM %s debe tener opciones", def.key()).isNotEmpty();
+                if (def.type() == ParameterType.ENUM || def.type() == ParameterType.MULTI_ENUM) {
+                    assertThat(def.options()).as("El parámetro %s %s debe tener opciones", def.type(), def.key()).isNotEmpty();
                     for (ParameterOptionDto opt : def.options()) {
                         assertThat(opt.value()).isNotBlank();
                         assertThat(opt.label()).isNotBlank();
@@ -172,5 +172,42 @@ class SystemParameterCatalogTest {
         assertThatThrownBy(() -> SystemParameterCatalog.validate(tenantOnlyDef, ParameterScope.BRANCH, "AUTOMATIC_STRICT"))
             .isInstanceOf(BusinessRuleException.class)
             .hasMessageContaining("no permite sobreescrituras a nivel de sucursal");
+    }
+
+    @Test
+    @DisplayName("Validación y normalización de MULTI_ENUM para pos.enabled_order_modes y pos.enabled_payment_methods")
+    void validateAndNormalizeMultiEnum() {
+        SystemParameterCatalog.ParameterDefinition orderModesDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.POS_ENABLED_ORDER_MODES.getKey())
+            .orElseThrow();
+        assertThat(orderModesDef.type()).isEqualTo(ParameterType.MULTI_ENUM);
+        assertThat(orderModesDef.options()).hasSize(4);
+        assertThat(orderModesDef.options()).extracting(ParameterOptionDto::label)
+            .containsExactly("En Sala / Mesa", "Para Llevar", "Encargo Programado", "Delivery");
+
+        SystemParameterCatalog.ParameterDefinition paymentMethodsDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.POS_ENABLED_PAYMENT_METHODS.getKey())
+            .orElseThrow();
+        assertThat(paymentMethodsDef.type()).isEqualTo(ParameterType.MULTI_ENUM);
+        assertThat(paymentMethodsDef.defaultValue()).isEqualTo("CASH,QR,CARD,TRANSFER");
+        assertThat(paymentMethodsDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+        assertThat(paymentMethodsDef.options()).hasSize(4);
+
+        SystemParameterCatalog.ParameterDefinition mixedEnabledDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.POS_MIXED_PAYMENT_ENABLED.getKey())
+            .orElseThrow();
+        assertThat(mixedEnabledDef.type()).isEqualTo(ParameterType.BOOLEAN);
+        assertThat(mixedEnabledDef.defaultValue()).isEqualTo("true");
+        assertThat(mixedEnabledDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+
+        SystemParameterCatalog.validate(paymentMethodsDef, ParameterScope.BRANCH, "CASH");
+        SystemParameterCatalog.validate(paymentMethodsDef, ParameterScope.BRANCH, "CASH,QR");
+        assertThat(SystemParameterCatalog.normalizeValue(paymentMethodsDef, " qr , cash , QR "))
+            .isEqualTo("QR,CASH");
+
+        assertThatThrownBy(() -> SystemParameterCatalog.validate(paymentMethodsDef, ParameterScope.BRANCH, " , , "))
+            .isInstanceOf(ValidationException.class);
+        assertThatThrownBy(() -> SystemParameterCatalog.validate(paymentMethodsDef, ParameterScope.BRANCH, "CASH,CRYPTO"))
+            .isInstanceOf(ValidationException.class);
     }
 }

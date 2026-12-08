@@ -76,6 +76,30 @@ describe('ParametersComponent', () => {
         example: 'Comprar hielo por 45 BOB no exige PIN.',
       },
     },
+    {
+      key: 'pos.enabled_payment_methods',
+      name: 'Métodos de Pago Habilitados en POS',
+      description: 'Define qué medios de cobro puede seleccionar el cajero en el POS.',
+      category: 'POS',
+      type: 'MULTI_ENUM',
+      effectiveValue: 'CASH,QR',
+      defaultValue: 'CASH,QR,CARD,TRANSFER',
+      scope: 'BRANCH',
+      inheritedFrom: 'BRANCH',
+      isOverridden: true,
+      criticality: 'MEDIUM',
+      requiresRestart: false,
+      options: [
+        { value: 'CASH', label: 'Efectivo', description: 'Cobro físico' },
+        { value: 'QR', label: 'QR', description: 'Pago digital QR' },
+        { value: 'CARD', label: 'Tarjeta', description: 'Datáfono / POS' },
+        { value: 'TRANSFER', label: 'Transferencia', description: 'Transferencia bancaria' },
+      ],
+      help: {
+        impact: 'Restringe los métodos de cobro disponibles en POS y pago mixto.',
+        example: 'Deja activos Efectivo y QR si no cuentas con datáfono.',
+      },
+    },
   ];
 
   let configServiceMock: {
@@ -278,5 +302,38 @@ describe('ParametersComponent', () => {
       'BRANCH',
       'branch-123'
     );
+  });
+
+  it('debe renderizar app-multi-select-chips para parámetros MULTI_ENUM con labels legibles y persistir CSV válido', () => {
+    const cashChip = fixture.nativeElement.querySelector('[data-testid="param-multi-pos.enabled_payment_methods-chip-CASH"]');
+    const qrChip = fixture.nativeElement.querySelector('[data-testid="param-multi-pos.enabled_payment_methods-chip-QR"]');
+    expect(cashChip).toBeTruthy();
+    expect(cashChip.textContent).toContain('Efectivo');
+    expect(qrChip).toBeTruthy();
+    expect(qrChip.textContent).toContain('QR');
+
+    const addBtn = fixture.nativeElement.querySelector('[data-testid="param-multi-pos.enabled_payment_methods-add-btn"]') as HTMLButtonElement;
+    expect(addBtn).toBeTruthy();
+    addBtn.click();
+    fixture.detectChanges();
+
+    const cardOpt = fixture.nativeElement.querySelector('[data-testid="param-multi-pos.enabled_payment_methods-option-CARD"]') as HTMLButtonElement;
+    expect(cardOpt).toBeTruthy();
+    cardOpt.click();
+    fixture.detectChanges();
+
+    expect(configServiceMock.updateParameter).toHaveBeenCalledWith(
+      'pos.enabled_payment_methods',
+      expect.objectContaining({
+        value: 'CASH,QR,CARD',
+        scope: 'BRANCH',
+        branchId: 'branch-123',
+      })
+    );
+
+    // No debe permitir guardar arreglo vacío (mínimo 1 opción)
+    configServiceMock.updateParameter.mockClear();
+    component.onMultiEnumChange(mockParams[3], []);
+    expect(configServiceMock.updateParameter).not.toHaveBeenCalled();
   });
 });

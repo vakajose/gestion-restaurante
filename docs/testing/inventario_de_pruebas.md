@@ -8,7 +8,7 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-11-28"
+last_updated: "2026-12-08"
 status: "active"
 ---
 
@@ -22,8 +22,8 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
-1. **Backend 100% Verde:** `cd backend && ./mvnw -B compile test-compile surefire:test spotbugs:check -Psecurity` (**`317` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` con `15` pruebas `V1`–`V41`, `SystemParameterCatalogTest` con `36` parámetros incluyendo `company.default_theme`, `GlobalExceptionHandlerTest` con `13`, `HttpHardeningIntegrationTest`, `CustomerIntegrationTest`, `AgnosticPosAndCatalogIntegrationTest` con `5`, `DailyMenuAndServiceSessionIntegrationTests` con `7`, `DynamicComboCategoryAndFullMenuIntegrationTests` con `5` incluida inicialización concurrente de `"Catálogo Completo"`, `SubscriptionDomainEngineTest`, `SubscriptionsAndAccessIntegrationTest`, `OnboardingIntegrationTests` con `8`, `BackofficeVerticalIntegrationTest` con `4` y SpotBugs/FindSecBugs con `0` bugs y `0` errores).
-2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`63` archivos `.spec.ts` / `544` casos de prueba**).
+1. **Backend 100% Verde:** `cd backend && ./mvnw -B clean test spotbugs:check -Psecurity` (**`319` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` con `15` pruebas `V1`–`V41`, `SystemParameterCatalogTest` con `38` parámetros incluyendo `pos.enabled_payment_methods` y `pos.mixed_payment_enabled`, `ConfigurationServiceTest` con `7` pruebas, `GlobalExceptionHandlerTest` con `13`, `HttpHardeningIntegrationTest`, `CustomerIntegrationTest`, `AgnosticPosAndCatalogIntegrationTest` con `5`, `DailyMenuAndServiceSessionIntegrationTests` con `7`, `DynamicComboCategoryAndFullMenuIntegrationTests` con `5` incluida inicialización concurrente de `"Catálogo Completo"`, `SubscriptionDomainEngineTest`, `SubscriptionsAndAccessIntegrationTest`, `OnboardingIntegrationTests` con `8`, `BackofficeVerticalIntegrationTest` con `4` y SpotBugs/FindSecBugs con `0` bugs y `0` errores).
+2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`64` archivos `.spec.ts` / `549` casos de prueba**).
 3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`17` archivos `.test.*` / `40` tests**).
 4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` / `cd frontend && npx playwright test --list` (**`10` archivos `.spec.ts` / `43` tests + `6` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)). Suite Sprint 7 & 8 (`sprint8-multivertical.spec.ts` + `sprint7-8-operations.spec.ts`) certificada en vivo contra PostgreSQL 16 (`V1`–`V32`) + Chromium (`8/8` PASS); suite `sprint9b-gym.spec.ts` descubierta y compilada en `npx playwright test --list`.
 5. **DevSecOps & SCA:** `./scripts/security/run-security-scan.sh --quick` (`failures=0`, `0` secretos, non-root Dockerfiles).
@@ -377,3 +377,11 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-S9B-013** | N2 / N3 / Arq | Listas de Venta declarativas (`TASK-916`, `V40`): migración `V40__sales_lists_acl_and_batch_rules.sql` (`selection_mode` + `daily_menu_rules`), resolución declarativa `INCLUDE`/`EXCLUDE` sin materialización del catálogo completo, reglas por Categoría y Tipado heredando precio/stock en vivo, rechazo de `overridePrice` en modo `EXCLUDE`, instanciación en jornadas y selector UI dinámico (`Menús` en Restaurante / `Listas de Venta` en otros rubros) | `FlywayMigrationTest.java` (`14` `@Test`), `DailyMenuAndServiceSessionIntegrationTests.java` (`7` `@Test`), `daily-menus.component.spec.ts` |
 | **TC-S9B-014** | N2 (UI / UX) | Wiki In-App ERP y Backoffice orientada a usuario final (`TASK-917`): reformulación libre de jerga técnica interna (`IndexedDB`, `Dexie`, `OrderPaidEvent`, `overridePrice`, `RFC1918`, `mustChangePassword`, rutas/endpoints internos), conservación de diagramas SVG de Gimnasio y renovación visual Stitch (ERP `63` archivos / `540` tests, Backoffice `17` archivos / `40` tests) | `wiki.component.spec.ts`, `backoffice-frontend/src/pages/WikiPage.test.tsx` (`2` tests) |
 | **TC-S9B-015** | N2 / N3 (Audit) | Auditoría agnóstica multi-vertical ERP, Backoffice y seeders base Backend (`TASK-919`, `V41`): erradicación de vestigios de restaurante (`"Plato"`, `"Comanda"`, `"Mesero"`, `"Cocina"`) en UI, seeders base (`SystemPermissions`, `ProgramRegistryService`, `DataInitializer`, `parameters-catalog.json`, `QuotaResource`, `ItemSoldOutException`, `onboarding-tour.service.ts`), unificación `"Carta Completa"` $\rightarrow$ `"Catálogo Completo"`, migración `V41` y siembra condicional de rol `KITCHEN` solo para rubro `RESTAURANT` (`OnboardingServiceImpl` / `UserManagementServiceImpl` / `UsersComponent`) (`Backend 315 @Test / SpotBugs 0`, `ERP 63 archivos / 540 tests`, `Backoffice 17 archivos / 40 tests`) | `FlywayMigrationTest.java` (`15` `@Test`), `OnboardingIntegrationTests.java` (`7` `@Test`), `AtomicQuotaEnforcementTest.java`, `pos.component.spec.ts`, `product-tour.component.spec.ts` |
+
+---
+
+## 8. Pruebas Agregadas y Certificadas en Sprint 10 (`PB-099`, `TASK-1001`+)
+
+| ID Caso | Nivel | Descripción / Cobertura Verificada | Casos / Archivo Ejecutable |
+| :--- | :---: | :--- | :--- |
+| **TC-S10-001** | N1 / N2 / N3 | Tipo de parámetro `MULTI_ENUM` con validación/normalización CSV (`SystemParameterCatalog` + `ConfigurationServiceImpl`), migración `pos.enabled_order_modes` a `MULTI_ENUM`, parámetros `pos.enabled_payment_methods` (`CASH,QR,CARD,TRANSFER`) y `pos.mixed_payment_enabled` (`true`), más componente UI `<app-multi-select-chips>` con mínimo 1 selección y etiquetas legibles en `ParametersComponent` (`Backend 319 @Test / SpotBugs 0`, `ERP 64 archivos / 549 tests`) | `SystemParameterCatalogTest.java` (`9` `@Test`), `ConfigurationServiceTest.java` (`7` `@Test`), `multi-select-chips.component.spec.ts` (`4` tests), `parameters.component.spec.ts` (`14` tests) |

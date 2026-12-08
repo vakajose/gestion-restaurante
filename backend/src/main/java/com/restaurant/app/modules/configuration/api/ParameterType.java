@@ -6,5 +6,6 @@ public enum ParameterType {
     INTEGER,
     DOUBLE,
     ENUM,
+    MULTI_ENUM,
     JSON
 }

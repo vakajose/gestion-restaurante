@@ -46,7 +46,6 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | **PB-098** — Evolución a PWA Completa (Service Worker, App-Shell y Sync Alto Volumen) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-098) |
 | **PB-082** — Acceso Multi-Tenant Avanzado sin Slug (Subdominios Wildcard / Discovery Email) | **P2** | `En Backlog` *(bajado desde P0)* | Backlog *(MVP `/t/:slug` cubierto)* | [Ver en P2](./02_prioridad_p2_media.md#pb-082) |
 | **PB-054** — Encargos Programados Avanzados (`Scheduled Pickups & Kitchen Queue`) | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-054) |
-| **PB-055** — Parametrización de Métodos de Pago Habilitados por Sucursal | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-055) |
 | **PB-009** — Mapa Visual Interactivo de Distribución de Mesas | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-009) |
 | **PB-010** — Panel KDS Táctil con Métricas de Despacho en Cocina | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-010) |
 | **PB-038** — Gestión de Reservas, Capacidad de Salón y Asignación | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-038) |

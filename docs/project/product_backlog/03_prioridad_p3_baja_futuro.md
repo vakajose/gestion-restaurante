@@ -17,6 +17,7 @@ status: "active"
 
 > [!NOTE]
 > **Definición de Prioridad P3:** Funcionalidades avanzadas, módulos complementarios y extensiones futuras que se abordarán en etapas maduras del producto o ante demanda específica de mercado.  
+> **Nota de Absorción:** `PB-055` (*Parametrización de Métodos de Pago Habilitados por Sucursal*) fue absorbido dentro de [`PB-099`](./01_prioridad_p1_alta.md#pb-099) (`TASK-1001`) en Sprint 10.  
 > ⬅️ **Navegación:** [Índice por Iniciativas](./README.md) | [Prioridad P0](./00_prioridad_p0_critica.md) | [Prioridad P1](./01_prioridad_p1_alta.md) | [Prioridad P2](./02_prioridad_p2_media.md)
 
 ---
@@ -31,7 +32,6 @@ status: "active"
 | **PB-051** | `INI-01` | Integración de Proveedor de Mapas para Selección de Ubicación en Onboarding | `En Backlog` |
 | **PB-052** | `INI-01` | Auditoría y Estandarización de Paletas Visuales para Temas Dinámicos | `En Backlog` |
 | **PB-054** | `INI-01` | Módulo Avanzado de Encargos Programados (`Scheduled Pickups & Kitchen Queue`) | `En Backlog` |
-| **PB-055** | `INI-01` | Parametrización de Métodos de Pago Habilitados por Sucursal | `En Backlog` |
 | **PB-053** | `INI-03` | Desacoplamiento y Extracción del Motor Transversal de Autorizaciones (`core.authorization`) | `En Backlog` |
 | **PB-056** | `INI-03` | Gobernanza de Eliminación Lógica (`Soft Deletes`) y Trazabilidad Histórica | `En Backlog` |
 
@@ -78,13 +78,6 @@ status: "active"
 ### PB-054 [`INI-01`] [POS/OPERACIONES]: Módulo Avanzado de Encargos Programados (`Scheduled Pickups`)
 - **Iniciativa:** `INI-01` | **Prioridad:** `P3 - Baja` | **Estado:** `En Backlog`
 - **Alcance:** Agenda cronológica de entregas (`pickup_scheduled_time` en `TIMESTAMPTZ`), alertas previas y gestión de señas parciales.
-
----
-
-<a id="pb-055"></a>
-### PB-055 [`INI-01`] [CONFIG/FINANCE]: Parametrización de Métodos de Pago Habilitados por Sucursal
-- **Iniciativa:** `INI-01` | **Prioridad:** `P3 - Baja` | **Estado:** `En Backlog`
-- **Alcance:** Parámetros multinivel (`payment.cash_enabled`, `payment.digital_methods_enabled`) para restringir dinámicamente medios de cobro por sucursal en el checkout POS.
 
 ---
 
