@@ -23,7 +23,7 @@ public sealed class RawInputHookCaptureEngine : NativeWindow, IKeyboardCaptureEn
     private const int RI_KEY_BREAK = 0x01;
 
     private readonly StringBuilder _scanBuffer = new();
-    private readonly Lock _syncLock = new();
+    private readonly object _syncLock = new();
     private string? _pairedDeviceName;
     private bool _captureEnabled = true;
     private bool _pairingRequested;
