@@ -121,7 +121,7 @@
                         [class.lg:gap-1]="isMiniRailActive()"
                         [class.lg:py-2]="isMiniRailActive()"
                         [class.lg:px-1]="isMiniRailActive()"
-                        [class.text-primary]="isGroupRouteActive(item)"
+                        [class.sidebar-group-active]="isGroupRouteActive(item)"
                         [title]="item.label"
                         [attr.aria-expanded]="isGroupExpanded(item.id)"
                         [attr.data-testid]="item.testId"
@@ -176,7 +176,7 @@
                               (click)="closeSidebar()"
                               [attr.tabindex]="isGroupExpanded(item.id) ? 0 : -1"
                               [attr.data-testid]="child.testId"
-                              class="flex items-center gap-2 rounded-md px-3 py-2 text-[13px] text-sidebar-text hover:text-primary hover:bg-canvas/50 transition-colors truncate"
+                              class="sidebar-child-link"
                               [title]="child.label + ' (abre en nueva ventana)'"
                             >
                               <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
@@ -187,12 +187,12 @@
                             <a
                               [routerLink]="child.route"
                               [queryParams]="child.queryParams ?? null"
-                              routerLinkActive="text-primary font-semibold bg-lightprimary/60 dark:bg-primary/15"
+                              routerLinkActive="sidebar-child-active"
                               [routerLinkActiveOptions]="{ exact: child.exactRoute ?? false, queryParams: child.queryParams ? 'exact' : 'ignored' }"
                               (click)="closeSidebar()"
                               [attr.tabindex]="isGroupExpanded(item.id) ? 0 : -1"
                               [attr.data-testid]="child.testId"
-                              class="flex items-center gap-2 rounded-md px-3 py-2 text-[13px] text-sidebar-text hover:text-primary hover:bg-canvas/50 transition-colors truncate"
+                              class="sidebar-child-link"
                             >
                               <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
                               <span class="truncate">{{ child.label }}</span>

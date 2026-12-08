@@ -124,7 +124,9 @@ class BackofficeVerticalIntegrationTest {
             .andExpect(jsonPath("$[0].menuSections").isArray())
             .andExpect(jsonPath("$[0].menuSections.length()").value(4))
             .andExpect(jsonPath("$[2].code").value("GYM"))
-            .andExpect(jsonPath("$[2].menuSections[0].items").isArray());
+            .andExpect(jsonPath("$[2].menuSections[0].items").isArray())
+            .andExpect(jsonPath("$[2].menuSections[*].items[*].children[?(@.id=='roles')].route").value(org.hamcrest.Matchers.contains("/users/roles")))
+            .andExpect(jsonPath("$[2].menuSections[*].items[?(@.id=='gym-coaches')].route").value(org.hamcrest.Matchers.contains("/coaches")));
     }
 
     @Test

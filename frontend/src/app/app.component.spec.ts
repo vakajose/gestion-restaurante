@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Title } from '@angular/platform-browser';
@@ -551,6 +551,29 @@ describe('AppComponent', () => {
       expect(main.className).toContain('min-h-0');
       expect(main.className).toContain('overflow-y-auto');
       expect(footer.className).toContain('shrink-0');
+    });
+
+    it('debe marcar el grupo padre activo con sidebar-group-active (sin text-primary invisible en forest-light) al navegar a un submenú', async () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      const themeService = TestBed.inject(ThemeService);
+      const router = TestBed.inject(Router);
+      themeService.setThemeById('forest-light');
+      authService.currentUser.set(mockUser);
+
+      await router.navigateByUrl('/settings/parameters');
+      fixture.detectChanges();
+
+      const configBtn = fixture.nativeElement.querySelector('[data-testid="nav-config-group"]') as HTMLButtonElement;
+      expect(configBtn).toBeTruthy();
+      expect(configBtn.classList.contains('sidebar-group-active')).toBe(true);
+      expect(configBtn.classList.contains('text-primary')).toBe(false);
+    });
+
+    it('debe mantener el alias /roles apuntando a users/roles en lugar de caer en el wildcard /pos', () => {
+      const rolesAlias = routes.find((r) => r.path === 'roles');
+      expect(rolesAlias).toBeTruthy();
+      expect(rolesAlias?.redirectTo).toBe('users/roles');
     });
   });
 });

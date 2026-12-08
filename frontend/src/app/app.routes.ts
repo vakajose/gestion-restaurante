@@ -92,18 +92,23 @@ export const routes: Routes = [
     data: { permissions: ['company:read'] },
   },
   {
+    path: 'roles',
+    redirectTo: 'users/roles',
+    pathMatch: 'full',
+  },
+  {
     path: 'users/roles',
     loadComponent: () =>
       import('./features/users/roles/roles.component').then((m) => m.RolesComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { permissions: ['users:read'] },
+    data: { anyPermissions: ['users:read', 'roles:read', 'roles:manage'] },
   },
   {
     path: 'settings/roles',
     loadComponent: () =>
       import('./features/users/roles/roles.component').then((m) => m.RolesComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { permissions: ['users:read'] },
+    data: { anyPermissions: ['users:read', 'roles:read', 'roles:manage'] },
   },
   {
     path: 'users',

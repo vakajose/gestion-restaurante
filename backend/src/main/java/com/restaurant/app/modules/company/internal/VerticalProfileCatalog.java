@@ -1737,6 +1737,24 @@ class VerticalProfileCatalog {
                         List.of(),
                         List.of(),
                         "ACCESS_RECEPTION"
+                    ),
+                    new VerticalMenuItemDto(
+                        "gym-coaches",
+                        "Coaches y Comisiones",
+                        "Coaches",
+                        "users-group",
+                        "/coaches",
+                        Map.of(),
+                        "nav-gym-coaches",
+                        false,
+                        false,
+                        true,
+                        "hasSubscriptions",
+                        List.of(),
+                        List.of("coaches:read", "coaches:write"),
+                        List.of(),
+                        List.of(),
+                        "COACHES_MANAGEMENT"
                     )
                 )
             ),
@@ -1780,7 +1798,7 @@ class VerticalProfileCatalog {
                         List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
                         List.of(
                             new VerticalMenuChildDto("users", "Gestión de Personal", "/users", Map.of(), "nav-users", false, true, null, List.of("users:read"), List.of(), List.of(), "USERS_MANAGEMENT"),
-                            new VerticalMenuChildDto("roles", "Roles y Privilegios", "/roles", Map.of(), "nav-roles", false, true, null, List.of("roles:read"), List.of(), List.of(), "ROLES_PRIVILEGES")
+                            new VerticalMenuChildDto("roles", "Roles y Privilegios", "/users/roles", Map.of(), "nav-roles", false, true, null, List.of(), List.of("users:read", "roles:read", "roles:manage"), List.of(), "ROLES_PRIVILEGES")
                         ),
                         null
                     ),
