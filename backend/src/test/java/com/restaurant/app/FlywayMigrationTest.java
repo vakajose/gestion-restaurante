@@ -704,4 +704,37 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V43__coaches_commissions_and_reports_programs.sql should create coaches, coach_commission_entries and seed programs")
+    void v43ScriptShouldCreateCoachesCommissionsAndPrograms() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v43 = Arrays.stream(flyway.info().all())
+                .filter(m -> "43".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v43).isNotNull();
+        assertThat(v43.getScript()).isEqualTo("V43__coaches_commissions_and_reports_programs.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V43__coaches_commissions_and_reports_programs.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS coaches");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS coach_commission_entries");
+        assertThat(sql).contains("COACHES_MANAGEMENT");
+        assertThat(sql).contains("REPORTS_CENTER");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

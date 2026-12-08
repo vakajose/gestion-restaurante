@@ -52,12 +52,13 @@ last_updated: "2026-12-04"
 ### 2. [`INI-01`] `PB-104` (`P1`) — Gestión de Coaches / Colaboradores y Políticas de Comisiones
 > *Incluye: directorio de coaches, modalidad con/sin horario y motor de reglas de comisiones/pago.*
 
-*(En Fase 1/2 — pendiente de co-diseño de políticas de pago y horarios)*
+- [x] **TASK-1007 [COACHES/COMMISSIONS] [BACKEND] (`PB-104`, `V43`):** Módulo `modules.coaches` (`coaches` + `coach_commission_entries`), permisos `coaches:read`/`coaches:write`, programas `COACHES_MANAGEMENT` (`/coaches`) y `REPORTS_CENTER` (`/reports`), cálculo de comisiones (`PERCENTAGE`, `FIXED_PER_SESSION`, `NONE`), liquidación batch (`PENDING -> PAID`) y anulación (`PENDING -> VOIDED`).
 
 ### 3. [`INI-04`] `PB-103` (`P1`) — Centro de Reportería Interactiva Screen-First (`/reports`)
 > *Incluye: vista interactiva en pantalla (gráficos + tablas + filtros + impresión bajo demanda sobre la consulta) conectada a Accesos (`PB-095`) y Liquidación de Coaches (`PB-104`).*
 
-*(En Fase 1/2 — pendiente de co-diseño de gráficos, librería y plantillas de consulta)*
+- [ ] **TASK-1008 [ANALYTICS/REPORTS] [BACKEND] (`PB-103`):** Módulo `modules.analytics` (`/api/v1/reports/access`, `/api/v1/reports/coach-commissions`, `/api/v1/reports/stock`) agregando solo APIs públicas (`.api`) de `subscriptions`, `coaches`, `inventory` y `company`.
+- [ ] **TASK-1009 [COACHES + REPORTS/UX] [FRONTEND] (`PB-104` + `PB-103`):** Gráfica interactiva SVG compartida (`<app-interactive-bar-chart>`), pantalla `/coaches` (directorio + liquidaciones) y centro `/reports` Screen-First con filtros, gráficos interactivos, tablas e impresión bajo demanda.
 
 ---
 

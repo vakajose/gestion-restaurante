@@ -630,6 +630,24 @@ class VerticalProfileCatalog {
                         List.of(),
                         List.of(),
                         "FINANCE_REPORTS"
+                    ),
+                    new VerticalMenuItemDto(
+                        "reports-center",
+                        "Centro de Reportes",
+                        "Reportes",
+                        "pie-chart",
+                        "/reports",
+                        Map.of(),
+                        "nav-reports",
+                        false,
+                        false,
+                        true,
+                        null,
+                        List.of(),
+                        List.of("reports:view", "access:logs_read", "coaches:read", "inventory:read"),
+                        List.of(),
+                        List.of(),
+                        "REPORTS_CENTER"
                     )
                 )
             ),
@@ -1082,6 +1100,24 @@ class VerticalProfileCatalog {
                         "SUBSCRIPTIONS_PLANS"
                     ),
                     new VerticalMenuItemDto(
+                        "gym-coaches",
+                        "Coaches y Comisiones",
+                        "Coaches",
+                        "users-group",
+                        "/coaches",
+                        Map.of(),
+                        "nav-gym-coaches",
+                        false,
+                        false,
+                        true,
+                        "hasSubscriptions",
+                        List.of(),
+                        List.of("coaches:read", "coaches:write"),
+                        List.of(),
+                        List.of(),
+                        "COACHES_MANAGEMENT"
+                    ),
+                    new VerticalMenuItemDto(
                         "gym-kiosk",
                         "Kiosco de Acceso",
                         "Kiosco",
@@ -1320,6 +1356,24 @@ class VerticalProfileCatalog {
                         List.of(),
                         List.of(),
                         "FINANCE_REPORTS"
+                    ),
+                    new VerticalMenuItemDto(
+                        "reports-center",
+                        "Centro de Reportes",
+                        "Reportes",
+                        "pie-chart",
+                        "/reports",
+                        Map.of(),
+                        "nav-reports",
+                        false,
+                        false,
+                        true,
+                        null,
+                        List.of(),
+                        List.of("reports:view", "access:logs_read", "coaches:read", "inventory:read"),
+                        List.of(),
+                        List.of(),
+                        "REPORTS_CENTER"
                     )
                 )
             ),
@@ -1530,6 +1584,24 @@ class VerticalProfileCatalog {
                         List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
                         List.of(),
                         "FINANCE_REPORTS"
+                    ),
+                    new VerticalMenuItemDto(
+                        "reports-center",
+                        "Centro de Reportes",
+                        "Reportes",
+                        "pie-chart",
+                        "/reports",
+                        Map.of(),
+                        "nav-reports",
+                        false,
+                        false,
+                        true,
+                        null,
+                        List.of(),
+                        List.of("reports:view", "access:logs_read", "coaches:read", "inventory:read"),
+                        List.of(),
+                        List.of(),
+                        "REPORTS_CENTER"
                     )
                 )
             ),

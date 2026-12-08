@@ -48,6 +48,8 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             List.of("access:checkin", "subscriptions:read", "subscriptions:manage", "subscriptions:freeze", "subscriptions:cancel_used", "access:live_feed", "access:logs_read")),
         seed("ACCESS_KIOSK", null, "/subscriptions/kiosk", Map.of(), "Kiosco de Acceso", "Kiosco", "qr-code", "nav-gym-kiosk", false, "ACCESS", 50,
             List.of("access:checkin_kiosk")),
+        seed("COACHES_MANAGEMENT", null, "/coaches", Map.of(), "Coaches y Comisiones", "Coaches", "users-group", "nav-gym-coaches", false, "COACHES", 48,
+            List.of("coaches:read", "coaches:write")),
         seed("CATALOG_ITEMS", null, "/catalog", Map.of("tab", "dishes"), "Productos / Servicios", "Catálogo", "chef-hat", "nav-catalog-dishes", false, "CATALOG", 60,
             List.of("catalog:read", "catalog:write")),
         seed("CATALOG_MENUS", "CATALOG_ITEMS", "/catalog", Map.of("tab", "menus"), "Listas de Venta / Menús", "Listas", "calendar", "nav-catalog-menus", false, "CATALOG", 61,
@@ -72,6 +74,8 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             List.of("inventory:read")),
         seed("FINANCE_REPORTS", null, "/finance", Map.of(), "Finanzas y Arqueos", "Finanzas", "chart-square", "nav-finance", false, "FINANCE", 80,
             List.of("finance:reports", "finance:shifts_supervisor", "finance:expenses_approve", "reports:view")),
+        seed("REPORTS_CENTER", null, "/reports", Map.of(), "Centro de Reportes", "Reportes", "pie-chart", "nav-reports", false, "REPORTS", 82,
+            List.of("reports:view")),
         seed("COMPANY_BRANCHES", null, "/company", Map.of(), "Empresa y Sucursales", "Empresa", "buildings-2", "nav-company", false, "ADMIN", 90,
             List.of("company:read", "company:write", "branches:read", "branches:write")),
         seed("USERS_MANAGEMENT", null, "/users", Map.of(), "Gestión de Personal", "Personal", "users-group", "nav-users", true, "ADMIN", 100,
@@ -90,7 +94,7 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         "POS_TERMINAL", "CASH_CONTROL", "CRM_CUSTOMERS",
         "CATALOG_ITEMS", "CATALOG_COMBOS", "CATALOG_CATEGORIES", "CATALOG_RULES",
         "INVENTORY_STOCK", "INVENTORY_BATCH_LOAD", "INVENTORY_BATCH_HISTORY", "INVENTORY_KARDEX",
-        "FINANCE_REPORTS", "COMPANY_BRANCHES", "USERS_MANAGEMENT", "ROLES_PRIVILEGES",
+        "FINANCE_REPORTS", "REPORTS_CENTER", "COMPANY_BRANCHES", "USERS_MANAGEMENT", "ROLES_PRIVILEGES",
         "SETTINGS_PARAMETERS", "SETTINGS_REPORTING", "HELP_WIKI"
     );
 
@@ -416,6 +420,7 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
                 codes.add("SUBSCRIPTIONS_PLANS");
                 codes.add("ACCESS_RECEPTION");
                 codes.add("ACCESS_KIOSK");
+                codes.add("COACHES_MANAGEMENT");
             }
             case RETAIL -> {
                 // Solo programas base + inventario directo + CRM

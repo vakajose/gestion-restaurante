@@ -68,6 +68,10 @@ public final class SystemPermissions {
     public static final String ACCESS_LIVE_FEED = "access:live_feed";
     public static final String ACCESS_LOGS_READ = "access:logs_read";
 
+    // 8. Coaches / Colaboradores y Comisiones (PB-104)
+    public static final String COACHES_READ = "coaches:read";
+    public static final String COACHES_WRITE = "coaches:write";
+
     public static final Set<String> ALL_PERMISSIONS = Collections.unmodifiableSet(new LinkedHashSet<>(Set.of(
         COMPANY_READ, COMPANY_WRITE,
         BRANCHES_READ, BRANCHES_WRITE,
@@ -80,7 +84,8 @@ public final class SystemPermissions {
         CUSTOMERS_READ, CUSTOMERS_WRITE,
         SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
         SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED,
-        ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ
+        ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
+        COACHES_READ, COACHES_WRITE
     )));
 
     private static final List<PermissionCatalogItemDto> CATALOG_ITEMS = List.of(
@@ -133,7 +138,11 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(ACCESS_CHECKIN, "Registrar Asistencia en Recepción", "Permite validar accesos por QR/CI desde la recepción", "ACCESS"),
         new PermissionCatalogItemDto(ACCESS_CHECKIN_KIOSK, "Operar Kiosco de Auto-Check-In", "Autoriza el modo pantalla dedicada /gym/kiosk exento de timeout", "ACCESS"),
         new PermissionCatalogItemDto(ACCESS_LIVE_FEED, "Ver Feed de Ingresos en Vivo", "Permite abrir la barra lateral SSE de ingresos en tiempo real", "ACCESS"),
-        new PermissionCatalogItemDto(ACCESS_LOGS_READ, "Consultar Bitácora de Asistencias", "Permite consultar el historial y motivos de acceso concedido o denegado", "ACCESS")
+        new PermissionCatalogItemDto(ACCESS_LOGS_READ, "Consultar Bitácora de Asistencias", "Permite consultar el historial y motivos de acceso concedido o denegado", "ACCESS"),
+
+        // COACHES (PB-104)
+        new PermissionCatalogItemDto(COACHES_READ, "Ver Coaches y Comisiones", "Permite consultar el directorio de coaches y sus liquidaciones", "COACHES"),
+        new PermissionCatalogItemDto(COACHES_WRITE, "Administrar Coaches y Liquidaciones", "Permite registrar coaches, comisiones y liquidar pagos", "COACHES")
     );
 
     public static List<PermissionCatalogItemDto> getPermissionsCatalog() {
@@ -157,7 +166,8 @@ public final class SystemPermissions {
                 CUSTOMERS_READ, CUSTOMERS_WRITE,
                 SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
                 SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE,
-                ACCESS_CHECKIN, ACCESS_LIVE_FEED, ACCESS_LOGS_READ
+                ACCESS_CHECKIN, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
+                COACHES_READ, COACHES_WRITE
             );
             case "CASHIER" -> Set.of(
                 BRANCHES_READ,
