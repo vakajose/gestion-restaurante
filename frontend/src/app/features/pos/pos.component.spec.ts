@@ -2384,4 +2384,128 @@ describe('PosComponent', () => {
       expect(breakdown.textContent).toContain('60.00');
     });
   });
+
+  describe('Favoritos fijables por cajero y Venta Exprés Pase Diario (TASK-1005)', () => {
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    it('permite fijar y desfijar favoritos en tarjetas, muestra barra superior y agrega en 1 clic', () => {
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-favorites-bar"]')).toBeNull();
+
+      const starBtn = fixture.nativeElement.querySelector('[data-testid="fav-toggle-HAMB-01"]') as HTMLButtonElement;
+      expect(starBtn).toBeTruthy();
+      starBtn.click();
+      fixture.detectChanges();
+
+      const favBar = fixture.nativeElement.querySelector('[data-testid="pos-favorites-bar"]') as HTMLElement;
+      expect(favBar).toBeTruthy();
+      expect(favBar.textContent).toContain('Hamburguesa Doble');
+
+      const quickBtn = fixture.nativeElement.querySelector('[data-testid="fav-quick-btn-HAMB-01"]') as HTMLButtonElement;
+      quickBtn.click();
+      expect(mockPosService.addToCart).toHaveBeenCalledWith(expect.objectContaining({ id: 'p-1', code: 'HAMB-01' }));
+
+      const unpinBtn = fixture.nativeElement.querySelector('[data-testid="fav-unpin-btn-HAMB-01"]') as HTMLButtonElement;
+      unpinBtn.click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-favorites-bar"]')).toBeNull();
+    });
+
+    it('filtra favoritos fijados según la Lista de Ventas activa cuando la jornada está restringida', () => {
+      component.toggleFavorite('p-1');
+      component.toggleFavorite('p-3');
+
+      component.activeBranchSession.set({
+        id: 'sess-1',
+        branchId: 'branch-100',
+        menuMode: 'DAILY_MENU',
+        status: 'OPEN',
+        openedAt: new Date().toISOString(),
+      } as never);
+      component.shiftMenu.set({
+        id: 'sm-1',
+        menuId: 'm-1',
+        menuName: 'Lista Gimnasio',
+        items: [
+          {
+            dishId: 'p-3',
+            dishName: 'Gaseosa Cola',
+            dishCode: 'BEB-01',
+            salePrice: 10,
+            currentQuota: 10,
+            isUnlimited: true,
+            isSoldOut: false,
+            allowIndividualSale: true,
+          },
+        ],
+        combos: [],
+      } as unknown as ShiftMenuDto);
+      fixture.detectChanges();
+
+      const favBar = fixture.nativeElement.querySelector('[data-testid="pos-favorites-bar"]') as HTMLElement;
+      expect(favBar).toBeTruthy();
+      expect(favBar.textContent).toContain('Gaseosa Cola');
+      expect(favBar.textContent).not.toContain('Hamburguesa Doble');
+    });
+
+    it('permite cobro exprés de Pase Diario fijado sin seleccionar cliente', async () => {
+      const dayPass: CachedProduct = {
+        id: 'p-daypass',
+        categoryId: 'cat-2',
+        code: 'PASE-01',
+        name: 'Pase Diario Gimnasio',
+        salePrice: 25,
+        isAvailable: true,
+        isUnlimited: true,
+        itemType: 'SERVICE',
+      };
+      mockPosService.products.set([...sampleProducts, dayPass]);
+      fixture.detectChanges();
+
+      const starBtn = fixture.nativeElement.querySelector('[data-testid="fav-toggle-PASE-01"]') as HTMLButtonElement;
+      starBtn.click();
+      fixture.detectChanges();
+
+      mockPosService.addToCart.mockImplementationOnce(() => {
+        mockPosService.cartItems.set([
+          { dishId: 'p-daypass', code: 'PASE-01', name: 'Pase Diario Gimnasio', unitPrice: 25, quantity: 1, subtotal: 25, itemType: 'SERVICE' },
+        ]);
+        mockPosService.totalAmount.set(25);
+      });
+      const quickBtn = fixture.nativeElement.querySelector('[data-testid="fav-quick-btn-PASE-01"]') as HTMLButtonElement;
+      quickBtn.click();
+      fixture.detectChanges();
+
+      component.customerId.set(null);
+      component.openCheckoutModal();
+      component.selectedPaymentMethod.set('CASH');
+      component.receivedAmount.set(25);
+
+      mockPosService.checkout.mockResolvedValue({
+        id: 'ord-daypass-1',
+        branchId: 'branch-100',
+        ticketNumber: 'T-7701',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 25,
+        createdAt: new Date().toISOString(),
+        items: [],
+      } as OrderDto);
+
+      await component.confirmCheckout();
+      expect(mockPosService.checkout).toHaveBeenCalledTimes(1);
+      const checkoutArgs = mockPosService.checkout.mock.calls[0];
+      expect(checkoutArgs[0]).toBe('CASH');
+      expect(checkoutArgs[2]).toBe('branch-100');
+      expect(checkoutArgs[10]).toBeFalsy();
+      expect(component.showTicketModal()).toBe(true);
+    });
+  });
 });

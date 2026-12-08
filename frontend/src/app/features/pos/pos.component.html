@@ -232,6 +232,40 @@
           </div>
         }
 
+        <!-- Barra Rápida de Favoritos Fijados por Cajero (TASK-1005) -->
+        @if (financeService.hasOpenShift() && favoriteProducts().length > 0) {
+          <div data-testid="pos-favorites-bar" class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 shrink-0 flex items-center gap-1">
+              <app-icon name="star" size="xs"></app-icon>
+              <span>Favoritos</span>
+            </span>
+            @for (fav of favoriteProducts(); track fav.id) {
+              <div class="inline-flex items-center rounded-[7px] border border-amber-400/50 bg-amber-50 dark:bg-amber-950/30 shrink-0 overflow-hidden">
+                <button
+                  type="button"
+                  [attr.data-testid]="'fav-quick-btn-' + fav.code"
+                  [disabled]="!fav.isAvailable || fav.isSoldOut"
+                  (click)="addToCart(fav)"
+                  class="px-2.5 py-1 text-xs font-semibold text-link dark:text-white hover:bg-amber-100 dark:hover:bg-amber-900/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>{{ fav.name }}</span>
+                  <span class="text-[11px] font-bold text-primary">Bs. {{ fav.salePrice | number:'1.2-2' }}</span>
+                </button>
+                <button
+                  type="button"
+                  [attr.data-testid]="'fav-unpin-btn-' + fav.code"
+                  (click)="toggleFavorite(fav.id)"
+                  class="px-1.5 py-1 text-[10px] text-amber-700 dark:text-amber-300 hover:bg-amber-200/60 dark:hover:bg-amber-900/60 cursor-pointer"
+                  title="Quitar de favoritos"
+                  aria-label="Quitar de favoritos"
+                >
+                  ✕
+                </button>
+              </div>
+            }
+          </div>
+        }
+
         <!-- Pestañas/Pills de Categorías -->
         <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
           @for (cat of categoriesWithCount(); track cat.id) {
@@ -437,15 +471,29 @@
                     </div>
                   </div>
 
-                  <div class="flex items-center gap-1.5 mb-1">
-                    @if (prod.courseType) {
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
-                        {{ prod.courseType }}
-                      </span>
-                    }
-                    <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-1">
-                      {{ prod.name }}
-                    </h3>
+                  <div class="flex items-center justify-between gap-1.5 mb-1">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      @if (prod.courseType) {
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
+                          {{ prod.courseType }}
+                        </span>
+                      }
+                      <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-1">
+                        {{ prod.name }}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      [attr.data-testid]="'fav-toggle-' + prod.code"
+                      (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
+                      [class.text-amber-500]="isFavorite(prod.id)"
+                      [class.text-bodytext/50]="!isFavorite(prod.id)"
+                      class="p-1 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                      [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                      [attr.aria-pressed]="isFavorite(prod.id)"
+                    >
+                      <app-icon name="star" size="xs"></app-icon>
+                    </button>
                   </div>
 
                   @if (prod.description) {
@@ -569,36 +617,50 @@
                     <span class="px-1.5 py-0.5 rounded-[4px] bg-lightgray dark:bg-[#1b222c] text-[10px] font-mono font-bold text-bodytext dark:text-darklink">
                       {{ prod.code }}
                     </span>
-                    @if (prod.isSoldOut) {
-                      <span data-testid="badge-sold-out" class="text-[10px] font-bold text-white bg-error px-2 py-0.5 rounded-[4px] uppercase tracking-wider animate-pulse">
-                        AGOTADO
-                      </span>
-                    } @else if (prod.isUnlimited) {
-                      <span data-testid="badge-unlimited" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded-[4px]">
-                        ∞ Ilimitado
-                      </span>
-                    } @else if (prod.quota !== undefined && prod.quota !== null) {
-                      <span
-                        data-testid="badge-quota"
-                        [class.bg-success]="prod.quota > 3"
-                        [class.bg-warning]="prod.quota <= 3"
-                        class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded-[4px]"
+                    <div class="flex items-center gap-1">
+                      @if (prod.isSoldOut) {
+                        <span data-testid="badge-sold-out" class="text-[10px] font-bold text-white bg-error px-2 py-0.5 rounded-[4px] uppercase tracking-wider animate-pulse">
+                          AGOTADO
+                        </span>
+                      } @else if (prod.isUnlimited) {
+                        <span data-testid="badge-unlimited" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded-[4px]">
+                          ∞ Ilimitado
+                        </span>
+                      } @else if (prod.quota !== undefined && prod.quota !== null) {
+                        <span
+                          data-testid="badge-quota"
+                          [class.bg-success]="prod.quota > 3"
+                          [class.bg-warning]="prod.quota <= 3"
+                          class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded-[4px]"
+                        >
+                          Cupo: {{ prod.quota }}
+                        </span>
+                      } @else if (!prod.isAvailable) {
+                        <span class="text-[10px] font-semibold text-error bg-lighterror px-1.5 py-0.5 rounded-[4px]">
+                          Agotado
+                        </span>
+                      } @else if (prod.modifierGroups && prod.modifierGroups.length > 0) {
+                        <span class="text-[9px] font-bold text-primary bg-lightprimary px-1.5 py-0.5 rounded-[4px]">
+                          ⚙️ Extras
+                        </span>
+                      } @else if (prod.categoryName) {
+                        <span class="text-[10px] font-medium text-bodytext/80 truncate max-w-[90px]">
+                          {{ prod.categoryName }}
+                        </span>
+                      }
+                      <button
+                        type="button"
+                        [attr.data-testid]="'fav-toggle-' + prod.code"
+                        (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
+                        [class.text-amber-500]="isFavorite(prod.id)"
+                        [class.text-bodytext/50]="!isFavorite(prod.id)"
+                        class="p-0.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                        [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                        [attr.aria-pressed]="isFavorite(prod.id)"
                       >
-                        Cupo: {{ prod.quota }}
-                      </span>
-                    } @else if (!prod.isAvailable) {
-                      <span class="text-[10px] font-semibold text-error bg-lighterror px-1.5 py-0.5 rounded-[4px]">
-                        Agotado
-                      </span>
-                    } @else if (prod.modifierGroups && prod.modifierGroups.length > 0) {
-                      <span class="text-[9px] font-bold text-primary bg-lightprimary px-1.5 py-0.5 rounded-[4px]">
-                        ⚙️ Extras
-                      </span>
-                    } @else if (prod.categoryName) {
-                      <span class="text-[10px] font-medium text-bodytext/80 truncate max-w-[90px]">
-                        {{ prod.categoryName }}
-                      </span>
-                    }
+                        <app-icon name="star" size="xs"></app-icon>
+                      </button>
+                    </div>
                   </div>
 
                   <div class="flex items-center gap-1.5">
@@ -759,6 +821,18 @@
                 </div>
 
                 <div class="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    [attr.data-testid]="'fav-toggle-' + prod.code"
+                    (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
+                    [class.text-amber-500]="isFavorite(prod.id)"
+                    [class.text-bodytext/50]="!isFavorite(prod.id)"
+                    class="p-1.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                    [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                    [attr.aria-pressed]="isFavorite(prod.id)"
+                  >
+                    <app-icon name="star" size="xs"></app-icon>
+                  </button>
                   <span class="font-bold text-sm sm:text-base text-primary">
                     Bs. {{ prod.salePrice | number:'1.2-2' }}
                   </span>

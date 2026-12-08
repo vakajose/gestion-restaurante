@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -12,6 +12,7 @@ import { ConfigurationService } from '../../core/services/configuration.service'
 import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
 import { CustomerService } from '../../core/services/customer.service';
+import { PosFavoritesService } from '../../core/services/pos-favorites.service';
 import { CustomerDirectoryItemDto } from '../../core/models/gym.models';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
@@ -45,11 +46,12 @@ import {
   SuggestedMenuResponse,
 } from '../../core/models/catalog.models';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
+import { IconComponent } from '../../shared/components/ui';
 
 @Component({
   selector: 'app-pos',
   standalone: true,
-  imports: [CommonModule, FormsModule, BottomSheetComponent],
+  imports: [CommonModule, FormsModule, BottomSheetComponent, IconComponent],
   templateUrl: './pos.component.html',
   host: {
     '(document:keydown.escape)': 'onEscapeKey()',
@@ -67,6 +69,7 @@ export class PosComponent implements OnInit {
   readonly reportingService = inject(ReportingService, { optional: true });
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
   readonly customerService = inject(CustomerService, { optional: true });
+  readonly posFavoritesService = inject(PosFavoritesService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
@@ -441,6 +444,45 @@ export class PosComponent implements OnInit {
     );
   });
 
+  // Favoritos fijables por cajero filtrados por Lista de Ventas activa (TASK-1005)
+  readonly favoriteProducts = computed<CachedProduct[]>(() => {
+    const favIds = this.posFavoritesService.favoriteIds();
+    if (favIds.length === 0) {
+      return [];
+    }
+    const products = this.effectiveProducts();
+    const dailyOnly = this.isDailyMenuRestricted();
+    const shift = this.shiftMenu();
+    const byId = new Map<string, CachedProduct>();
+
+    for (const prod of products) {
+      if (prod.allowIndividualSale === false) {
+        continue;
+      }
+      if (dailyOnly) {
+        const inMenu = shift?.items?.some(
+          (i) => i.dishId === prod.id && i.allowIndividualSale !== false
+        );
+        if (!inMenu) {
+          continue;
+        }
+      }
+      byId.set(prod.id, prod);
+    }
+
+    return favIds
+      .map((id) => byId.get(id))
+      .filter((p): p is CachedProduct => Boolean(p));
+  });
+
+  isFavorite(productId: string): boolean {
+    return this.posFavoritesService.isFavorite(productId);
+  }
+
+  toggleFavorite(productId: string): void {
+    this.posFavoritesService.toggleFavorite(productId);
+  }
+
   // Mapeo seguro de iconos de categoría a emojis gastronómicos
   private mapCategoryIcon(rawIcon?: string | null): string {
     if (!rawIcon) return '🍽️';
@@ -596,6 +638,14 @@ export class PosComponent implements OnInit {
       } else {
         this.shiftMenu.set(null);
       }
+    });
+
+    effect(() => {
+      const user = this.authService.currentUser();
+      const branchId = this.branchContextService.activeBranchId() || user?.branchId;
+      untracked(() => {
+        this.posFavoritesService.setContext(user?.tenantId, branchId, user?.id);
+      });
     });
   }
 
