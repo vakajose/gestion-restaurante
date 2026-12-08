@@ -37,7 +37,7 @@ class SystemParameterCatalogTest {
                 new TypeReference<List<SystemParameterCatalog.ParameterDefinition>>() {}
             );
 
-            assertThat(catalog).as("El catálogo debe contener exactamente 38 parámetros").hasSize(38);
+            assertThat(catalog).as("El catálogo debe contener exactamente 43 parámetros").hasSize(43);
 
             Set<String> catalogKeys = catalog.stream()
                 .map(SystemParameterCatalog.ParameterDefinition::key)
@@ -209,5 +209,51 @@ class SystemParameterCatalogTest {
             .isInstanceOf(ValidationException.class);
         assertThatThrownBy(() -> SystemParameterCatalog.validate(paymentMethodsDef, ParameterScope.BRANCH, "CASH,CRYPTO"))
             .isInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    @DisplayName("Parámetros de voz y audio para control de accesos (TASK-1003)")
+    void validateGymAccessAudioParameters() {
+        SystemParameterCatalog.ParameterDefinition modeDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.GYM_ACCESS_AUDIO_MODE.getKey())
+            .orElseThrow();
+        assertThat(modeDef.category()).isEqualTo(ParameterCategory.GYM);
+        assertThat(modeDef.type()).isEqualTo(ParameterType.ENUM);
+        assertThat(modeDef.defaultValue()).isEqualTo("BEEP_AND_SPEECH");
+        assertThat(modeDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+        assertThat(modeDef.options()).extracting(ParameterOptionDto::value)
+            .containsExactly("SILENT", "BEEP_ONLY", "SPEECH_ONLY", "BEEP_AND_SPEECH");
+        SystemParameterCatalog.validate(modeDef, ParameterScope.BRANCH, "SPEECH_ONLY");
+        assertThatThrownBy(() -> SystemParameterCatalog.validate(modeDef, ParameterScope.BRANCH, "INVALID_AUDIO"))
+            .isInstanceOf(ValidationException.class);
+
+        SystemParameterCatalog.ParameterDefinition grantedTpl = SystemParameterCatalog
+            .getDefinition(SystemParameter.GYM_ACCESS_SPEECH_GRANTED_TEMPLATE.getKey())
+            .orElseThrow();
+        assertThat(grantedTpl.category()).isEqualTo(ParameterCategory.GYM);
+        assertThat(grantedTpl.type()).isEqualTo(ParameterType.STRING);
+        assertThat(grantedTpl.defaultValue()).isEqualTo("Bienvenido {nombre}");
+        assertThat(grantedTpl.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+
+        SystemParameterCatalog.ParameterDefinition graceTpl = SystemParameterCatalog
+            .getDefinition(SystemParameter.GYM_ACCESS_SPEECH_GRACE_TEMPLATE.getKey())
+            .orElseThrow();
+        assertThat(graceTpl.type()).isEqualTo(ParameterType.STRING);
+        assertThat(graceTpl.defaultValue()).isEqualTo("Bienvenido {nombre}, tu plan está en período de gracia");
+
+        SystemParameterCatalog.ParameterDefinition deniedTpl = SystemParameterCatalog
+            .getDefinition(SystemParameter.GYM_ACCESS_SPEECH_DENIED_TEMPLATE.getKey())
+            .orElseThrow();
+        assertThat(deniedTpl.type()).isEqualTo(ParameterType.STRING);
+        assertThat(deniedTpl.defaultValue()).isEqualTo("Acceso denegado, pase por recepción");
+
+        SystemParameterCatalog.ParameterDefinition receptionEnabled = SystemParameterCatalog
+            .getDefinition(SystemParameter.GYM_ACCESS_RECEPTION_AUDIO_ENABLED.getKey())
+            .orElseThrow();
+        assertThat(receptionEnabled.category()).isEqualTo(ParameterCategory.GYM);
+        assertThat(receptionEnabled.type()).isEqualTo(ParameterType.BOOLEAN);
+        assertThat(receptionEnabled.defaultValue()).isEqualTo("false");
+        assertThat(receptionEnabled.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+        SystemParameterCatalog.validate(receptionEnabled, ParameterScope.BRANCH, "true");
     }
 }

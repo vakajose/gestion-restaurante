@@ -6,6 +6,13 @@ import { AccessControlService } from '../../../core/services/access-control.serv
 import { CustomerService } from '../../../core/services/customer.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ConfigurationService } from '../../../core/services/configuration.service';
+import {
+  AccessAudioConfig,
+  AccessAudioService,
+  DEFAULT_ACCESS_AUDIO_CONFIG,
+  parseAccessAudioConfig,
+} from '../../../core/services/access-audio.service';
 import {
   AttendanceLogDto,
   CheckInCredentialType,
@@ -122,6 +129,18 @@ import {
           >
             {{ isCheckingIn() ? 'Validando...' : 'Registrar Ingreso' }}
           </app-button>
+          <button
+            type="button"
+            data-testid="reception-audio-toggle-btn"
+            (click)="receptionAudioEnabled.set(!receptionAudioEnabled())"
+            class="p-2 rounded-[7px] border border-border bg-surface text-bodytext hover:text-link transition-colors cursor-pointer shrink-0"
+            [class.border-primary]="receptionAudioEnabled()"
+            [class.text-primary]="receptionAudioEnabled()"
+            [title]="receptionAudioEnabled() ? 'Audio de recepción activo (clic para silenciar)' : 'Audio de recepción silenciado (clic para activar)'"
+            [attr.aria-label]="receptionAudioEnabled() ? 'Silenciar audio en recepción' : 'Activar audio en recepción'"
+          >
+            <app-icon [name]="receptionAudioEnabled() ? 'volume-up' : 'volume-off'" size="sm"></app-icon>
+          </button>
         </div>
 
         @if (lastCheckInResult(); as res) {
@@ -435,6 +454,11 @@ export class ReceptionComponent implements OnInit {
   private readonly customerService = inject(CustomerService);
   private readonly branchContextService = inject(BranchContextService);
   private readonly notificationService = inject(NotificationService, { optional: true });
+  private readonly accessAudioService = inject(AccessAudioService);
+  private readonly configurationService = inject(ConfigurationService, { optional: true });
+
+  readonly audioConfig = signal<AccessAudioConfig>(DEFAULT_ACCESS_AUDIO_CONFIG);
+  readonly receptionAudioEnabled = signal<boolean>(false);
 
   readonly kpis = signal<SubscriptionSummaryKpisDto>({
     activeCount: 0,
@@ -470,6 +494,15 @@ export class ReceptionComponent implements OnInit {
   ngOnInit(): void {
     this.loadAll();
     void this.accessService.refreshPendingCount();
+    const branchId = this.branchContextService.activeBranchId() || null;
+    this.configurationService?.loadParameters?.('BRANCH', 'GYM', branchId).subscribe({
+      next: (params) => {
+        const parsed = parseAccessAudioConfig(params);
+        this.audioConfig.set(parsed);
+        this.receptionAudioEnabled.set(parsed.receptionAudioEnabled);
+      },
+      error: () => undefined,
+    });
   }
 
   loadAll(): void {
@@ -517,6 +550,9 @@ export class ReceptionComponent implements OnInit {
     try {
       const result = await this.accessService.checkInWithOfflineFallback(this.checkInType(), value);
       this.lastCheckInResult.set(result);
+      if (this.receptionAudioEnabled()) {
+        this.accessAudioService.announce(result, this.audioConfig());
+      }
       this.checkInValue.set('');
       this.loadKpis();
       this.loadSubscriptions();

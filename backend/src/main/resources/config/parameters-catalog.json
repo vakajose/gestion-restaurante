@@ -796,5 +796,90 @@
       "example": "5 segundos permite leer días/sesiones restantes antes de quedar listo para el siguiente socio."
     },
     "options": []
+  },
+  {
+    "key": "gym.access_audio_mode",
+    "name": "Modo Auditivo de Control de Acceso",
+    "description": "Define si el kiosco y la recepción emiten pitido, voz hablada, ambos o silencio al validar un ingreso.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "BEEP_AND_SPEECH",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite al personal de caja escuchar el saludo o alerta sin mirar constantemente la pantalla del kiosco.",
+      "example": "BEEP_AND_SPEECH reproduce un tono audible seguido del mensaje hablado en voz alta."
+    },
+    "options": [
+      { "value": "SILENT", "label": "Silencioso", "description": "Sin sonido ni síntesis de voz." },
+      { "value": "BEEP_ONLY", "label": "Solo pitido", "description": "Emite únicamente tonos de confirmación o error." },
+      { "value": "SPEECH_ONLY", "label": "Solo voz", "description": "Lee el mensaje configurado mediante síntesis de voz." },
+      { "value": "BEEP_AND_SPEECH", "label": "Pitido + Voz", "description": "Emite pitido inicial y luego anuncia el resultado en voz." }
+    ]
+  },
+  {
+    "key": "gym.access_speech_granted_template",
+    "name": "Plantilla de Voz para Acceso Permitido",
+    "description": "Mensaje hablado cuando el socio ingresa con plan vigente. Soporta variables {nombre}, {plan} y {dias}.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "Bienvenido {nombre}",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Personaliza la bienvenida auditiva que escucha el socio y el cajero.",
+      "example": "Bienvenido {nombre}, tienes {dias} días en tu {plan}."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_speech_grace_template",
+    "name": "Plantilla de Voz para Período de Gracia",
+    "description": "Mensaje hablado cuando el ingreso se concede en período de gracia (alerta ámbar). Soporta {nombre}, {plan} y {dias}.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "Bienvenido {nombre}, tu plan está en período de gracia",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Recuerda amablemente al socio y al cajero que corresponde renovar pronto.",
+      "example": "Hola {nombre}, pasa por caja para renovar tu {plan}."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_speech_denied_template",
+    "name": "Plantilla de Voz para Acceso Denegado",
+    "description": "Mensaje hablado cuando el ingreso es rechazado. Soporta variables {nombre}, {plan} y {dias}.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "Acceso denegado, pase por recepción",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Alerta de inmediato en sala sin requerir lectura visual de la pantalla.",
+      "example": "Acceso denegado para {nombre}, pase por recepción."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_reception_audio_enabled",
+    "name": "Audio y Voz Activos en Recepción",
+    "description": "Habilita anuncios auditivos al validar ingresos manualmente desde la pantalla de Recepción (/gym/reception).",
+    "category": "GYM",
+    "type": "BOOLEAN",
+    "defaultValue": "false",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Útil si recepción no cuenta con pantalla Kiosco dedicada y desea confirmación auditiva.",
+      "example": "true activa los anuncios de voz en Recepción usando las mismas plantillas de la sucursal."
+    },
+    "options": []
   }
 ]

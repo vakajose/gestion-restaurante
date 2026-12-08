@@ -14,6 +14,7 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { AuthService } from '../../core/services/auth.service';
 import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
+import { AccessAudioService } from '../../core/services/access-audio.service';
 
 describe('Gym Feature Views Suite (N2)', () => {
   const customerMock = {
@@ -253,5 +254,73 @@ describe('Gym Feature Views Suite (N2)', () => {
 
     expect(fixture.nativeElement.querySelector('[data-testid="member-qr-value"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="member-biometrics-coming-soon"]')).toBeNull();
+  });
+
+  it('KioskComponent anuncia en voz y respeta silencio por toggle en check-in (TASK-1003)', async () => {
+    const configService = TestBed.inject(ConfigurationService);
+    vi.spyOn(configService, 'loadParameters').mockReturnValue(
+      of([
+        { key: 'gym.kiosk_auto_reset_seconds', defaultValue: '5', effectiveValue: '4' },
+        { key: 'gym.access_audio_mode', defaultValue: 'BEEP_AND_SPEECH', effectiveValue: 'BEEP_AND_SPEECH' },
+        { key: 'gym.access_speech_granted_template', defaultValue: 'Bienvenido {nombre}', effectiveValue: 'Hola {nombre}' },
+      ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+    );
+
+    const audioService = TestBed.inject(AccessAudioService);
+    const announceSpy = vi.spyOn(audioService, 'announce').mockImplementation(() => undefined);
+
+    const fixture = TestBed.createComponent(KioskComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.pressKeypad('8');
+    await fixture.componentInstance.submitCi();
+
+    expect(announceSpy).toHaveBeenCalledTimes(1);
+    expect(announceSpy.mock.calls[0]?.[1]?.mode).toBe('BEEP_AND_SPEECH');
+    expect(announceSpy.mock.calls[0]?.[1]?.grantedTemplate).toBe('Hola {nombre}');
+    expect(announceSpy.mock.calls[0]?.[2]).toEqual({ muted: false });
+
+    const soundBtn = fixture.nativeElement.querySelector('[data-testid="kiosk-sound-toggle-btn"]') as HTMLButtonElement;
+    soundBtn.click();
+    fixture.detectChanges();
+
+    fixture.componentInstance.resetResult();
+    fixture.componentInstance.pressKeypad('9');
+    await fixture.componentInstance.submitCi();
+
+    expect(announceSpy).toHaveBeenCalledTimes(2);
+    expect(announceSpy.mock.calls[1][2]).toEqual({ muted: true });
+  });
+
+  it('ReceptionComponent mantiene audio desactivado por defecto y anuncia cuando gym.access_reception_audio_enabled es true (TASK-1003)', async () => {
+    const audioService = TestBed.inject(AccessAudioService);
+    const announceSpy = vi.spyOn(audioService, 'announce').mockImplementation(() => undefined);
+
+    // Por defecto (false) no anuncia
+    const defaultFixture = TestBed.createComponent(ReceptionComponent);
+    defaultFixture.detectChanges();
+    defaultFixture.componentInstance.checkInValue.set('8392012');
+    await defaultFixture.componentInstance.performCheckIn();
+    expect(announceSpy).not.toHaveBeenCalled();
+
+    // Con parámetro habilitado en sucursal (true) sí anuncia y permite toggle manual
+    const configService = TestBed.inject(ConfigurationService);
+    vi.spyOn(configService, 'loadParameters').mockReturnValue(
+      of([
+        { key: 'gym.access_audio_mode', defaultValue: 'BEEP_AND_SPEECH', effectiveValue: 'SPEECH_ONLY' },
+        { key: 'gym.access_reception_audio_enabled', defaultValue: 'false', effectiveValue: 'true' },
+      ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+    );
+
+    const enabledFixture = TestBed.createComponent(ReceptionComponent);
+    enabledFixture.detectChanges();
+    const toggleBtn = enabledFixture.nativeElement.querySelector('[data-testid="reception-audio-toggle-btn"]');
+    expect(toggleBtn).toBeTruthy();
+
+    enabledFixture.componentInstance.checkInValue.set('8392012');
+    await enabledFixture.componentInstance.performCheckIn();
+
+    expect(announceSpy).toHaveBeenCalledTimes(1);
+    expect(announceSpy.mock.calls[0]?.[1]?.mode).toBe('SPEECH_ONLY');
   });
 });

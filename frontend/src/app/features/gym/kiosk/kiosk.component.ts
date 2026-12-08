@@ -16,6 +16,12 @@ import { VerticalProfileService } from '../../../core/services/vertical-profile.
 import { AccessControlService } from '../../../core/services/access-control.service';
 import { CustomerService } from '../../../core/services/customer.service';
 import { ConfigurationService } from '../../../core/services/configuration.service';
+import {
+  AccessAudioConfig,
+  AccessAudioService,
+  DEFAULT_ACCESS_AUDIO_CONFIG,
+  parseAccessAudioConfig,
+} from '../../../core/services/access-audio.service';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
 import { CheckInCredentialType, CheckInResultDto } from '../../../core/models/gym.models';
 import { IconComponent } from '../../../shared/components/ui';
@@ -66,8 +72,8 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
             data-testid="kiosk-sound-toggle-btn"
             (click)="soundEnabled.set(!soundEnabled())"
             class="p-2 rounded-lg border border-border bg-surface text-bodytext hover:text-link cursor-pointer"
-            [title]="soundEnabled() ? 'Silenciar pitido' : 'Activar pitido'"
-            [attr.aria-label]="soundEnabled() ? 'Silenciar sonido' : 'Activar sonido'"
+            [title]="soundEnabled() ? 'Silenciar audio y voz' : 'Activar audio y voz'"
+            [attr.aria-label]="soundEnabled() ? 'Silenciar audio y voz' : 'Activar audio y voz'"
           >
             <app-icon [name]="soundEnabled() ? 'volume-up' : 'volume-off'" size="sm"></app-icon>
           </button>
@@ -312,6 +318,7 @@ export class KioskComponent implements OnInit, OnDestroy {
   readonly branchContextService = inject(BranchContextService);
   private readonly verticalProfileService = inject(VerticalProfileService);
   readonly accessService = inject(AccessControlService);
+  private readonly accessAudioService = inject(AccessAudioService);
   private readonly customerService = inject(CustomerService);
   private readonly configurationService = inject(ConfigurationService);
 
@@ -320,6 +327,7 @@ export class KioskComponent implements OnInit, OnDestroy {
   readonly manualQrValue = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
   readonly soundEnabled = signal<boolean>(true);
+  readonly audioConfig = signal<AccessAudioConfig>(DEFAULT_ACCESS_AUDIO_CONFIG);
   readonly autoResetSeconds = signal<number>(5);
   readonly secondsRemaining = signal<number>(5);
   readonly activeResult = signal<CheckInResultDto | null>(null);
@@ -345,6 +353,7 @@ export class KioskComponent implements OnInit, OnDestroy {
     const branchId = this.branchContextService.activeBranchId() || null;
     this.configurationService.loadParameters('BRANCH', 'GYM', branchId).subscribe({
       next: (params) => {
+        this.audioConfig.set(parseAccessAudioConfig(params));
         const param = (params ?? []).find((p) => p.key === 'gym.kiosk_auto_reset_seconds');
         const val = Number(param?.effectiveValue || param?.defaultValue || 5);
         if (Number.isFinite(val) && val >= 2) {
@@ -467,7 +476,7 @@ export class KioskComponent implements OnInit, OnDestroy {
     try {
       const result = await this.accessService.checkInWithOfflineFallback(type, value);
       this.activeResult.set(result);
-      this.playFeedbackTone(result.decision !== 'DENIED');
+      this.accessAudioService.announce(result, this.audioConfig(), { muted: !this.soundEnabled() });
       this.startAutoResetCountdown();
     } finally {
       this.isSubmitting.set(false);
@@ -546,30 +555,6 @@ export class KioskComponent implements OnInit, OnDestroy {
     if (this.resetIntervalId !== null) {
       clearInterval(this.resetIntervalId);
       this.resetIntervalId = null;
-    }
-  }
-
-  private playFeedbackTone(positive: boolean): void {
-    if (!this.soundEnabled() || typeof window === 'undefined') {
-      return;
-    }
-    const AudioCtx = window.AudioContext;
-    if (!AudioCtx) {
-      return;
-    }
-    try {
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = positive ? 880 : 240;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + (positive ? 0.16 : 0.3));
-    } catch {
-      // Ignorar bloqueo de autoplay si no hubo gesto previo
     }
   }
 }

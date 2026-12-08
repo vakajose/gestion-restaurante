@@ -41,7 +41,12 @@ public enum SystemParameter {
     GYM_ACCESS_ANTIPASSBACK_MODE("gym.access_antipassback_mode"),
     GYM_ACCESS_MULTIPLAN_SELECTION_STRATEGY("gym.access_multiplan_selection_strategy"),
     GYM_ACCESS_OFFLINE_MODE("gym.access_offline_mode"),
-    GYM_KIOSK_AUTO_RESET_SECONDS("gym.kiosk_auto_reset_seconds");
+    GYM_KIOSK_AUTO_RESET_SECONDS("gym.kiosk_auto_reset_seconds"),
+    GYM_ACCESS_AUDIO_MODE("gym.access_audio_mode"),
+    GYM_ACCESS_SPEECH_GRANTED_TEMPLATE("gym.access_speech_granted_template"),
+    GYM_ACCESS_SPEECH_GRACE_TEMPLATE("gym.access_speech_grace_template"),
+    GYM_ACCESS_SPEECH_DENIED_TEMPLATE("gym.access_speech_denied_template"),
+    GYM_ACCESS_RECEPTION_AUDIO_ENABLED("gym.access_reception_audio_enabled");
 
     private final String key;
 
