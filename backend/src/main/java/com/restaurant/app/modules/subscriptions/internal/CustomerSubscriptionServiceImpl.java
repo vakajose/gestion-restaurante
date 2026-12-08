@@ -11,6 +11,7 @@ import com.restaurant.app.modules.customers.api.CustomerPublicApi;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.subscriptions.api.AccessAnalyticsSnapshotDto;
 import com.restaurant.app.modules.subscriptions.api.CancelSubscriptionRequest;
 import com.restaurant.app.modules.subscriptions.api.CatalogItemKind;
 import com.restaurant.app.modules.subscriptions.api.CreateManualSubscriptionRequest;
@@ -25,6 +26,7 @@ import com.restaurant.app.modules.subscriptions.api.TriggerSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
@@ -44,6 +46,7 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
     private final CustomerPublicApi customerPublicApi;
     private final BranchPublicApi branchPublicApi;
     private final ConfigurationPublicApi configurationPublicApi;
+    private final AccessControlServiceImpl accessControlService;
 
     CustomerSubscriptionServiceImpl(
         CustomerSubscriptionRepository subscriptionRepository,
@@ -52,7 +55,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         SubscriptionFreezeRepository freezeRepository,
         CustomerPublicApi customerPublicApi,
         BranchPublicApi branchPublicApi,
-        ConfigurationPublicApi configurationPublicApi
+        ConfigurationPublicApi configurationPublicApi,
+        AccessControlServiceImpl accessControlService
     ) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
@@ -61,6 +65,19 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         this.customerPublicApi = customerPublicApi;
         this.branchPublicApi = branchPublicApi;
         this.configurationPublicApi = configurationPublicApi;
+        this.accessControlService = accessControlService;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AccessAnalyticsSnapshotDto getAccessAnalytics(
+        UUID tenantId,
+        UUID branchId,
+        Instant from,
+        Instant to,
+        String timezone
+    ) {
+        return accessControlService.getAccessAnalytics(tenantId, branchId, from, to, timezone);
     }
 
     @Override

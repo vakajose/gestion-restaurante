@@ -1,0 +1,194 @@
+package com.restaurant.app.modules.analytics;
+
+import com.restaurant.app.core.common.domain.Branch;
+import com.restaurant.app.core.common.domain.Tenant;
+import com.restaurant.app.core.common.repository.BranchRepository;
+import com.restaurant.app.core.common.repository.TenantRepository;
+import com.restaurant.app.core.security.SystemPermissions;
+import com.restaurant.app.core.security.TenantContext;
+import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.modules.coaches.api.CoachDto;
+import com.restaurant.app.modules.customers.api.CreateCustomerRequest;
+import com.restaurant.app.modules.customers.api.CustomerDocumentType;
+import com.restaurant.app.modules.customers.api.CustomerDto;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDate;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class AnalyticsReportsIntegrationTest {
+
+    @Autowired
+    private WebApplicationContext context;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private TenantRepository tenantRepository;
+
+    @Autowired
+    private BranchRepository branchRepository;
+
+    private MockMvc mockMvc;
+    private String jwtToken;
+    private UUID tenantId;
+    private UUID branchId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        this.mockMvc = MockMvcBuilders
+            .webAppContextSetup(context)
+            .apply(springSecurity())
+            .build();
+
+        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "login": "admin",
+                        "password": "admin123"
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        this.jwtToken = objectMapper.readTree(loginResult.getResponse().getContentAsString()).get("token").asText();
+        Tenant tenant = tenantRepository.findByNitOrTaxId("12345678").orElseThrow();
+        this.tenantId = tenant.getId();
+        Branch branch = branchRepository.findByTenantId(tenantId).getFirst();
+        this.branchId = branch.getId();
+
+        TenantContextHolder.set(new TenantContext(
+            tenantId,
+            branchId,
+            UUID.randomUUID(),
+            "admin",
+            "ADMIN_TENANT",
+            tenant.getSlug(),
+            SystemPermissions.ALL_PERMISSIONS,
+            Set.of(branchId)
+        ));
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContextHolder.clear();
+    }
+
+    @Test
+    @DisplayName("N3: /api/v1/reports/{access,coach-commissions,stock} agregan datos en vivo por APIs públicas sin romper límites Modulith")
+    void endToEndInteractiveReportsEndpoints() throws Exception {
+        // 1. Generar un check-in denegado y validar reporte de accesos
+        String ciDoc = "REP-" + UUID.randomUUID().toString().substring(0, 6);
+        MvcResult custRes = mockMvc.perform(post("/api/v1/customers")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new CreateCustomerRequest(
+                    branchId, CustomerDocumentType.CI, ciDoc, "Socio Reporte", "+59170000111", null, null, null, null
+                ))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        CustomerDto customer = objectMapper.readValue(custRes.getResponse().getContentAsString(), CustomerDto.class);
+
+        mockMvc.perform(post("/api/v1/access/check-in")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "credentialType": "CI",
+                        "credentialValue": "%s",
+                        "clientEventId": "%s"
+                    }
+                    """.formatted(branchId, customer.documentNumber(), UUID.randomUUID())))
+            .andExpect(status().isOk());
+
+        LocalDate today = LocalDate.now();
+        mockMvc.perform(get("/api/v1/reports/access")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("from", today.minusDays(1).toString())
+                .param("to", today.plusDays(1).toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCheckIns").isNumber())
+            .andExpect(jsonPath("$.dailySeries").isArray())
+            .andExpect(jsonPath("$.hourlyDistribution").isArray())
+            .andExpect(jsonPath("$.recentLogs[0].customerName").value("Socio Reporte"));
+
+        // 2. Crear coach + comisión fija y consultar /api/v1/reports/coach-commissions
+        MvcResult coachRes = mockMvc.perform(post("/api/v1/coaches")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "fullName": "Coach Marco Reportería",
+                        "specialty": "Boxeo",
+                        "scheduleMode": "PER_SESSION",
+                        "commissionType": "FIXED_PER_SESSION",
+                        "commissionValue": 40.00,
+                        "baseSalary": 0.00
+                    }
+                    """.formatted(branchId)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        CoachDto coach = objectMapper.readValue(coachRes.getResponse().getContentAsString(), CoachDto.class);
+
+        mockMvc.perform(post("/api/v1/coaches/commissions")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "coachId": "%s",
+                        "entryDate": "%s",
+                        "sourceType": "SESSION",
+                        "serviceName": "Clase Privada Boxeo",
+                        "grossAmount": 120.00
+                    }
+                    """.formatted(branchId, coach.id(), today)))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/reports/coach-commissions")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("coachId", coach.id().toString())
+                .param("from", today.minusDays(1).toString())
+                .param("to", today.plusDays(1).toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalEntries").value(1))
+            .andExpect(jsonPath("$.pendingCommissionAmount").value(40.00))
+            .andExpect(jsonPath("$.byCoach[0].coachName").value("Coach Marco Reportería"));
+
+        // 3. Validar reporte de stock
+        mockMvc.perform(get("/api/v1/reports/stock")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("lowStockOnly", "false"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalItems").isNumber())
+            .andExpect(jsonPath("$.items").isArray());
+    }
+}

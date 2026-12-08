@@ -7,6 +7,7 @@ import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.customers.api.CustomerDto;
 import com.restaurant.app.modules.customers.api.CustomerPublicApi;
+import com.restaurant.app.modules.subscriptions.api.AccessAnalyticsSnapshotDto;
 import com.restaurant.app.modules.subscriptions.api.AccessCheckInRecordedEvent;
 import com.restaurant.app.modules.subscriptions.api.AccessCredentialDto;
 import com.restaurant.app.modules.subscriptions.api.AccessCredentialType;
@@ -15,6 +16,8 @@ import com.restaurant.app.modules.subscriptions.api.AttendanceLogDto;
 import com.restaurant.app.modules.subscriptions.api.CheckInCredentialType;
 import com.restaurant.app.modules.subscriptions.api.CheckInRequest;
 import com.restaurant.app.modules.subscriptions.api.CheckInResultDto;
+import com.restaurant.app.modules.subscriptions.api.DailyAccessPointDto;
+import com.restaurant.app.modules.subscriptions.api.HourlyAccessPointDto;
 import com.restaurant.app.modules.subscriptions.api.OfflineCheckInBatchRequest;
 import com.restaurant.app.modules.subscriptions.api.OfflineCheckInSyncResultDto;
 import com.restaurant.app.modules.subscriptions.api.PlanMode;
@@ -30,12 +33,15 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -392,6 +398,127 @@ class AccessControlServiceImpl {
         UUID effectiveBranchId = branchId != null ? branchId : TenantContextHolder.getBranchId();
         Instant dayStart = BranchDateSupport.startOfTodayUtc(branchPublicApi, effectiveBranchId);
         return attendanceLogRepository.countTodayGrantedForBranch(tenantId, effectiveBranchId, dayStart);
+    }
+
+    @Transactional(readOnly = true)
+    public AccessAnalyticsSnapshotDto getAccessAnalytics(
+        UUID tenantId,
+        UUID branchId,
+        Instant from,
+        Instant toExclusive,
+        String timezone
+    ) {
+        ZoneId zone;
+        try {
+            zone = ZoneId.of(timezone != null && !timezone.isBlank() ? timezone.trim() : "America/La_Paz");
+        } catch (Exception _) {
+            zone = ZoneId.of("America/La_Paz");
+        }
+
+        List<AttendanceLog> logs = attendanceLogRepository.searchAnalyticsRange(tenantId, branchId, from, toExclusive);
+        Set<UUID> custIds = logs.stream()
+            .map(AttendanceLog::getCustomerId)
+            .filter(java.util.Objects::nonNull)
+            .collect(Collectors.toSet());
+        Map<UUID, CustomerDto> custMap = custIds.isEmpty()
+            ? Map.of()
+            : customerPublicApi.findAllByIds(tenantId, custIds).stream()
+                .collect(Collectors.toMap(CustomerDto::id, c -> c));
+
+        long grantedCount = 0L;
+        long graceCount = 0L;
+        long deniedCount = 0L;
+        long offlineCount = 0L;
+        Set<UUID> uniqueMembers = new HashSet<>();
+        Map<LocalDate, DailyAccessAccumulator> dailyMap = new TreeMap<>();
+        long[] hourCounts = new long[24];
+        List<AttendanceLogDto> recentLogs = new ArrayList<>();
+
+        for (AttendanceLog l : logs) {
+            if (l.getCustomerId() != null) {
+                uniqueMembers.add(l.getCustomerId());
+            }
+            if (l.getDecision() == AccessDecision.GRANTED) {
+                grantedCount++;
+            } else if (l.getDecision() == AccessDecision.GRANTED_GRACE) {
+                graceCount++;
+            } else if (l.getDecision() == AccessDecision.DENIED) {
+                deniedCount++;
+            } else if (l.getDecision() == AccessDecision.OFFLINE_OPTIMISTIC) {
+                offlineCount++;
+            }
+
+            if (l.getCheckedInAt() != null) {
+                ZonedDateTime zdt = l.getCheckedInAt().atZone(zone);
+                LocalDate localDate = zdt.toLocalDate();
+                int hour = zdt.getHour();
+                hourCounts[hour]++;
+                DailyAccessAccumulator acc = dailyMap.computeIfAbsent(localDate, k -> new DailyAccessAccumulator());
+                acc.total++;
+                if (l.getDecision() == AccessDecision.DENIED) {
+                    acc.denied++;
+                } else if (l.getDecision() == AccessDecision.GRANTED_GRACE) {
+                    acc.grace++;
+                } else {
+                    acc.granted++;
+                }
+            }
+
+            if (recentLogs.size() < 200) {
+                CustomerDto c = l.getCustomerId() != null ? custMap.get(l.getCustomerId()) : null;
+                recentLogs.add(new AttendanceLogDto(
+                    l.getId(),
+                    l.getTenantId(),
+                    l.getBranchId(),
+                    l.getCustomerId(),
+                    c != null ? c.fullName() : "Desconocido",
+                    c != null ? c.photoUrl() : null,
+                    l.getSubscriptionId(),
+                    null,
+                    l.getCredentialType(),
+                    l.getCredentialValueMasked(),
+                    l.getDecision(),
+                    l.getDenialReason(),
+                    l.getClientEventId(),
+                    l.getCheckedInAt(),
+                    l.getRegisteredBy()
+                ));
+            }
+        }
+
+        List<DailyAccessPointDto> dailySeries = dailyMap.entrySet().stream()
+            .map(e -> new DailyAccessPointDto(
+                e.getKey(),
+                e.getValue().total,
+                e.getValue().granted,
+                e.getValue().grace,
+                e.getValue().denied
+            ))
+            .toList();
+
+        List<HourlyAccessPointDto> hourlyDistribution = new ArrayList<>(24);
+        for (int h = 0; h < 24; h++) {
+            hourlyDistribution.add(new HourlyAccessPointDto(h, hourCounts[h]));
+        }
+
+        return new AccessAnalyticsSnapshotDto(
+            logs.size(),
+            grantedCount,
+            graceCount,
+            deniedCount,
+            offlineCount,
+            uniqueMembers.size(),
+            dailySeries,
+            hourlyDistribution,
+            recentLogs
+        );
+    }
+
+    private static final class DailyAccessAccumulator {
+        long total = 0L;
+        long granted = 0L;
+        long grace = 0L;
+        long denied = 0L;
     }
 
     private Optional<CustomerDto> resolveCustomer(UUID tenantId, CheckInCredentialType type, String rawValue) {

@@ -54,6 +54,29 @@ interface AttendanceLogRepository extends JpaRepository<AttendanceLog, UUID>, Jp
         return findAll(spec, sorted);
     }
 
+    default List<AttendanceLog> searchAnalyticsRange(
+        UUID tenantId,
+        UUID branchId,
+        Instant fromInstant,
+        Instant toExclusiveInstant
+    ) {
+        Specification<AttendanceLog> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("tenantId"), tenantId));
+            if (branchId != null) {
+                predicates.add(cb.equal(root.get("branchId"), branchId));
+            }
+            if (fromInstant != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("checkedInAt"), fromInstant));
+            }
+            if (toExclusiveInstant != null) {
+                predicates.add(cb.lessThan(root.get("checkedInAt"), toExclusiveInstant));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return findAll(spec, Sort.by(Sort.Direction.DESC, "checkedInAt"));
+    }
+
     List<AttendanceLog> findByTenantIdAndCustomerIdAndCheckedInAtGreaterThanEqualOrderByCheckedInAtDesc(
         UUID tenantId,
         UUID customerId,
