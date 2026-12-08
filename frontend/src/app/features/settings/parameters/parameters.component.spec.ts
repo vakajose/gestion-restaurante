@@ -336,4 +336,35 @@ describe('ParametersComponent', () => {
     component.onMultiEnumChange(mockParams[3], []);
     expect(configServiceMock.updateParameter).not.toHaveBeenCalled();
   });
+
+  it('debe seleccionar en el DOM la opción effectiveValue (ej. LOCAL_BRIDGE_WS) de un parámetro ENUM al recargar la vista', () => {
+    const bridgeParam: SystemParameterDto = {
+      key: 'gym.kiosk_input_strategy',
+      name: 'Estrategia de Lectura Independiente en Kiosco',
+      description: 'Modo de captura',
+      category: 'GYM',
+      type: 'ENUM',
+      effectiveValue: 'LOCAL_BRIDGE_WS',
+      defaultValue: 'STANDARD_FOCUS',
+      scope: 'BRANCH',
+      inheritedFrom: 'BRANCH',
+      isOverridden: true,
+      criticality: 'MEDIUM',
+      requiresRestart: false,
+      options: [
+        { value: 'STANDARD_FOCUS', label: 'Foco estándar' },
+        { value: 'WEB_SERIAL', label: 'Puerto Serial USB' },
+        { value: 'LOCAL_BRIDGE_WS', label: 'Agente Local Windows' },
+      ],
+      updatedAt: '2026-12-08T17:00:00Z',
+    };
+    configServiceMock.filteredParameters.mockReturnValue([bridgeParam]);
+    configServiceMock.loadParameters.mockReturnValue(of([bridgeParam]));
+    const freshFixture = TestBed.createComponent(ParametersComponent);
+    freshFixture.detectChanges();
+
+    const select = freshFixture.nativeElement.querySelector('[data-testid="select-gym.kiosk_input_strategy"]') as HTMLSelectElement;
+    expect(select).toBeTruthy();
+    expect(select.value).toBe('LOCAL_BRIDGE_WS');
+  });
 });

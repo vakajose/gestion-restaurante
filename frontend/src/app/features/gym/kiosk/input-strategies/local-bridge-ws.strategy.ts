@@ -92,6 +92,7 @@ export class LocalBridgeWsStrategy implements KioskInputStrategy {
     try {
       this.state.set('CONNECTING');
       this.statusDetail.set(`Conectando a ${this.wsUrl}...`);
+      console.info(`[KioskBridge] Conectando WebSocket a ${this.wsUrl}...`);
       const ws = this.socketFactory(this.wsUrl);
       this.socket = ws;
 
@@ -100,17 +101,21 @@ export class LocalBridgeWsStrategy implements KioskInputStrategy {
         this.reconnectAttempt = 0;
         this.state.set('CONNECTED');
         this.statusDetail.set('Agente local conectado (sin robo de foco)');
+        console.info(`[KioskBridge] Conectado a ${this.wsUrl}`);
       };
 
       ws.onmessage = (ev: { data: string }) => {
         if (this.stopped) return;
-        this.handleMessage(String(ev.data ?? ''));
+        const raw = String(ev.data ?? '');
+        console.info('[KioskBridge] Mensaje recibido:', raw);
+        this.handleMessage(raw);
       };
 
       ws.onerror = () => {
         if (this.stopped) return;
         this.state.set('ERROR');
         this.statusDetail.set('Agente local no disponible en esta PC');
+        console.warn(`[KioskBridge] Error de conexión con ${this.wsUrl}`);
       };
 
       ws.onclose = () => {
@@ -120,11 +125,13 @@ export class LocalBridgeWsStrategy implements KioskInputStrategy {
         }
         this.state.set('DISCONNECTED');
         this.statusDetail.set('Reconectando con agente local...');
+        console.warn(`[KioskBridge] Conexión cerrada con ${this.wsUrl}; programando reconexión...`);
         this.scheduleReconnect();
       };
-    } catch {
+    } catch (err) {
       this.state.set('ERROR');
       this.statusDetail.set('No se pudo inicializar WebSocket local');
+      console.warn('[KioskBridge] Fallo inicializando WebSocket:', err);
       this.scheduleReconnect();
     }
   }

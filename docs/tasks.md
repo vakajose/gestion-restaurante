@@ -62,6 +62,7 @@ last_updated: "2026-12-04"
 - [x] **BUG-1001 [SIDEBAR/MENU] [FULLSTACK]:** Corregida ruta `"roles"` en perfil `GYM` (`"/roles"` $\rightarrow$ `"/users/roles"` + alias `roles` $\rightarrow$ `users/roles` en `app.routes.ts` e inclusión de `gym-coaches` en `buildDefaultGymMenuSections()`), y contraste del grupo padre/submenú activo en tema `forest-light` (`.sidebar-group-active` y `.sidebar-child-active` en lugar de `text-primary` invisible sobre `--bg-sidebar: #1e3b2f`).
 - [x] **BUG-1002 [BACKOFFICE/MENU]:** Sincronizados `ERP_SCREEN_PRESETS` (`gym-coaches` `/coaches`, `reports-center` `/reports` y permiso `roles:read` en `roles`) y `MENU_ICON_OPTIONS` (`pie-chart`) en `backoffice-frontend/src/utils/menuBuilder.ts`.
 - [x] **BUG-1003 [POS/UX]:** Validación en cascada en Pago Mixto (`PosComponent`): cada combo `k` excluye métodos elegidos en filas `0..k-1`, rotación automática sin duplicados y límite máximo de filas igual a `pos.enabled_payment_methods`. Registrada Ronda 4 de observaciones (`OBS-031`–`OBS-036`) en `docs/observaciones_y_hallazgos.md`.
+- [x] **BUG-1004 [CONFIG/KIOSK] [FRONTEND]:** Corregido `[selected]="opt.value === param.effectiveValue"` en `<select>` ENUM de `ParametersComponent` (evita revertir visualmente a opción 0 tras F5 cuando ya persistió en BD) y agregados logs `[KioskBridge]` en consola de navegador para diagnosticar WebSocket y lecturas externas en `/subscriptions/kiosk`.
 
 ---
 

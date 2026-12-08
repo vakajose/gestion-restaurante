@@ -416,6 +416,7 @@ export class KioskComponent implements OnInit, OnDestroy {
     if (!clean) {
       return;
     }
+    console.info('[KioskBridge] Lectura recibida:', event.source, event.credentialType, clean, event.deviceId ?? '');
     await this.executeCheckIn(event.credentialType, clean);
   }
 
@@ -424,6 +425,7 @@ export class KioskComponent implements OnInit, OnDestroy {
     if (current.kind === config.strategy && current.kind === 'STANDARD_FOCUS') {
       return;
     }
+    console.info('[KioskBridge] Estrategia activa:', config.strategy, config.bridgeWsUrl);
     current.stop();
     const next = createKioskInputStrategy(config);
     this.inputStrategy.set(next);

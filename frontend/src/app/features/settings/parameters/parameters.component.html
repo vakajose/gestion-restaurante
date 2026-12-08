@@ -282,7 +282,11 @@
                     [attr.data-testid]="'select-' + param.key"
                   >
                     @for (opt of param.options; track opt.value) {
-                      <option [value]="opt.value" [title]="opt.description || opt.label">
+                      <option
+                        [value]="opt.value"
+                        [selected]="opt.value === param.effectiveValue"
+                        [title]="opt.description || opt.label"
+                      >
                         {{ opt.label }}
                       </option>
                     }
