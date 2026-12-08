@@ -190,5 +190,27 @@ describe('ReportPrintService', () => {
       expect(result.discounts?.[1].label).toContain('RULE-COMBO-PROMO');
       expect(result.discounts?.[1].amount).toBe(10);
     });
+
+    it('debe formatear desglose legible cuando la orden tiene pagos mixtos (TASK-1002)', () => {
+      const mixedOrder = {
+        id: 'ord-mix-1',
+        branchId: 'b-1',
+        ticketNumber: 'T-202',
+        orderStatus: 'PAID',
+        paymentMethod: 'MIXED',
+        payments: [
+          { paymentMethod: 'CASH', amount: 40 },
+          { paymentMethod: 'QR', amount: 60 },
+        ],
+        totalAmount: 100,
+        createdAt: '2026-12-08T15:00:00.000Z',
+        items: [],
+      } as unknown as OrderDto;
+
+      const result = service.buildSalesReceiptData(mixedOrder, { brandName: 'Tecton' });
+      expect(result.paymentMethod).toContain('MIXTO');
+      expect(result.paymentMethod).toContain('Efectivo Bs. 40.00');
+      expect(result.paymentMethod).toContain('QR Bs. 60.00');
+    });
   });
 });

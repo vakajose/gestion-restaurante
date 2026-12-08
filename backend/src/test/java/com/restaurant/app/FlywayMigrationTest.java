@@ -671,4 +671,37 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V42__order_payments_and_mixed_payment_support.sql should create order_payments and backfill single-method orders")
+    void v42ScriptShouldCreateOrderPaymentsAndBackfill() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v42 = Arrays.stream(flyway.info().all())
+                .filter(m -> "42".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v42).isNotNull();
+        assertThat(v42.getScript()).isEqualTo("V42__order_payments_and_mixed_payment_support.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V42__order_payments_and_mixed_payment_support.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS order_payments");
+        assertThat(sql).containsIgnoringCase("idx_order_payments_tenant_order");
+        assertThat(sql).containsIgnoringCase("idx_order_payments_tenant_method");
+        assertThat(sql).containsIgnoringCase("INSERT INTO order_payments");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

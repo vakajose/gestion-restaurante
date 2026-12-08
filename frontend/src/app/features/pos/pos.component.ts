@@ -24,6 +24,7 @@ import {
   CachedProduct,
   CartItem,
   OrderModeVisibility,
+  OrderPaymentDto,
   PaymentMethod,
   OrderDto,
   OrderItemSelectionRequest,
@@ -116,6 +117,8 @@ export class PosComponent implements OnInit {
   // Formulario de Cobro
   readonly selectedPaymentMethod = signal<PaymentMethod>('CASH');
   readonly receivedAmount = signal<number>(0);
+  readonly isMixedPaymentMode = signal<boolean>(false);
+  readonly mixedPaymentLines = signal<{ paymentMethod: PaymentMethod; amount: number }[]>([]);
   readonly orderNotes = signal<string>('');
   readonly selectedOrderType = signal<OrderType>('DINE_IN');
   readonly customerId = signal<string | null>(null);
@@ -151,6 +154,29 @@ export class PosComponent implements OnInit {
     'SCHEDULED_PICKUP',
     'DELIVERY',
   ]);
+  readonly enabledPaymentMethods = signal<PaymentMethod[]>(['CASH', 'QR', 'CARD', 'TRANSFER']);
+  readonly mixedPaymentEnabled = signal<boolean>(true);
+  readonly canUseMixedPayment = computed<boolean>(
+    () => this.mixedPaymentEnabled() && this.enabledPaymentMethods().length >= 2
+  );
+  readonly mixedTenderedTotal = computed<number>(() =>
+    Number(
+      this.mixedPaymentLines()
+        .reduce((sum, l) => sum + (Number.isFinite(l.amount) && l.amount > 0 ? l.amount : 0), 0)
+        .toFixed(2)
+    )
+  );
+  readonly mixedRemainingAmount = computed<number>(() =>
+    Number((this.cartTotalWithDeliveryFee() - this.mixedTenderedTotal()).toFixed(2))
+  );
+  readonly mixedCashTendered = computed<number>(() =>
+    Number(
+      this.mixedPaymentLines()
+        .filter((l) => l.paymentMethod === 'CASH')
+        .reduce((sum, l) => sum + (Number.isFinite(l.amount) && l.amount > 0 ? l.amount : 0), 0)
+        .toFixed(2)
+    )
+  );
   readonly rightPanelView = computed<'cart' | 'payment' | 'confirmation'>(() => {
     if (this.showTicketModal()) return 'confirmation';
     if (this.showCheckoutModal()) return 'payment';
@@ -502,9 +528,12 @@ export class PosComponent implements OnInit {
     this.posService.updateQuantity(prod.id, -1);
   }
 
-  // Cálculo de cambio / vuelto para pago en efectivo
+  // Cálculo de cambio / vuelto para pago en efectivo (simple o parte en efectivo de pago mixto)
   readonly changeAmount = computed(() => {
     const total = this.cartTotalWithDeliveryFee();
+    if (this.isMixedPaymentMode()) {
+      return Number(Math.max(0, this.mixedTenderedTotal() - total).toFixed(2));
+    }
     const received = this.receivedAmount();
     return Number((received - total).toFixed(2));
   });
@@ -513,6 +542,29 @@ export class PosComponent implements OnInit {
   readonly isPaymentValid = computed(() => {
     const total = this.cartTotalWithDeliveryFee();
     if (total <= 0) return false;
+    const enabled = this.enabledPaymentMethods();
+    if (this.isMixedPaymentMode()) {
+      if (!this.canUseMixedPayment()) return false;
+      const lines = this.mixedPaymentLines();
+      if (lines.length < 2) return false;
+      const distinctMethods = new Set<PaymentMethod>();
+      for (const line of lines) {
+        if (!enabled.includes(line.paymentMethod)) return false;
+        if (!Number.isFinite(line.amount) || line.amount <= 0) return false;
+        distinctMethods.add(line.paymentMethod);
+      }
+      if (distinctMethods.size < 2) return false;
+      const tendered = this.mixedTenderedTotal();
+      if (tendered < total) return false;
+      const overpayment = Number((tendered - total).toFixed(2));
+      if (overpayment > 0 && overpayment >= this.mixedCashTendered()) {
+        return false;
+      }
+      return true;
+    }
+    if (!enabled.includes(this.selectedPaymentMethod())) {
+      return false;
+    }
     if (this.selectedPaymentMethod() === 'CASH') {
       return this.receivedAmount() >= total;
     }
@@ -680,6 +732,36 @@ export class PosComponent implements OnInit {
           if (!finalModes.includes(this.selectedOrderType())) {
             this.selectedOrderType.set(finalModes[0]);
             this.deliveryFee.set(0);
+          }
+
+          const enabledPayParam = findParam('pos.enabled_payment_methods');
+          const rawPayMethods =
+            enabledPayParam?.effectiveValue ??
+            enabledPayParam?.defaultValue ??
+            'CASH,QR,CARD,TRANSFER';
+          const allPayMethods: PaymentMethod[] = ['CASH', 'QR', 'CARD', 'TRANSFER'];
+          const parsedPay = Array.from(
+            new Set(
+              rawPayMethods
+                .split(',')
+                .map((m) => m.trim().toUpperCase() as PaymentMethod)
+                .filter((m) => allPayMethods.includes(m))
+            )
+          );
+          const finalPayMethods = parsedPay.length > 0 ? parsedPay : allPayMethods;
+          this.enabledPaymentMethods.set(finalPayMethods);
+          if (!finalPayMethods.includes(this.selectedPaymentMethod())) {
+            this.selectedPaymentMethod.set(finalPayMethods[0]);
+          }
+
+          const mixedParam = findParam('pos.mixed_payment_enabled');
+          const mixedAllowed = mixedParam
+            ? (mixedParam.effectiveValue ?? mixedParam.defaultValue ?? 'true').toLowerCase() === 'true'
+            : true;
+          this.mixedPaymentEnabled.set(mixedAllowed);
+          if ((!mixedAllowed || finalPayMethods.length < 2) && this.isMixedPaymentMode()) {
+            this.isMixedPaymentMode.set(false);
+            this.mixedPaymentLines.set([]);
           }
 
           if ((this.canManualPriceOverride() || this.canManagePricingRules()) && typeof this.posService.loadCatalogBaseCosts === 'function') {
@@ -1829,11 +1911,170 @@ export class PosComponent implements OnInit {
     }
     if (this.posService.cartItems().length === 0) return;
     this.isMobileCartOpen.set(false);
-    this.selectedPaymentMethod.set('CASH');
+    const enabled = this.enabledPaymentMethods();
+    const defaultMethod: PaymentMethod = enabled.includes('CASH') ? 'CASH' : (enabled[0] || 'CASH');
+    this.isMixedPaymentMode.set(false);
+    this.mixedPaymentLines.set([]);
+    this.selectedPaymentMethod.set(defaultMethod);
     this.receivedAmount.set(this.cartTotalWithDeliveryFee());
     this.orderNotes.set('');
     this.loadDirectoryForCheckout();
     this.showCheckoutModal.set(true);
+  }
+
+  selectSinglePaymentMethod(method: PaymentMethod): void {
+    if (!this.enabledPaymentMethods().includes(method)) {
+      return;
+    }
+    this.isMixedPaymentMode.set(false);
+    this.selectedPaymentMethod.set(method);
+    if (method === 'CASH' && this.receivedAmount() < this.cartTotalWithDeliveryFee()) {
+      this.receivedAmount.set(this.cartTotalWithDeliveryFee());
+    }
+  }
+
+  toggleMixedPaymentMode(): void {
+    if (!this.canUseMixedPayment()) {
+      return;
+    }
+    if (this.isMixedPaymentMode()) {
+      this.isMixedPaymentMode.set(false);
+      this.mixedPaymentLines.set([]);
+      return;
+    }
+    const enabled = this.enabledPaymentMethods();
+    const first = enabled[0];
+    const second = enabled[1];
+    const total = this.cartTotalWithDeliveryFee();
+    const half = Number((total / 2).toFixed(2));
+    const rest = Number((total - half).toFixed(2));
+    this.isMixedPaymentMode.set(true);
+    this.mixedPaymentLines.set([
+      { paymentMethod: first, amount: half },
+      { paymentMethod: second, amount: rest },
+    ]);
+  }
+
+  setMixedLineMethod(index: number, method: PaymentMethod): void {
+    if (!this.enabledPaymentMethods().includes(method)) {
+      return;
+    }
+    this.mixedPaymentLines.update((lines) =>
+      lines.map((line, i) => (i === index ? { ...line, paymentMethod: method } : line))
+    );
+  }
+
+  setMixedLineAmount(index: number, amount: number | null): void {
+    const valid = amount == null || Number.isNaN(Number(amount)) || Number(amount) < 0
+      ? 0
+      : Number(Number(amount).toFixed(2));
+    this.mixedPaymentLines.update((lines) =>
+      lines.map((line, i) => (i === index ? { ...line, amount: valid } : line))
+    );
+  }
+
+  addMixedPaymentLine(): void {
+    const enabled = this.enabledPaymentMethods();
+    if (enabled.length === 0) return;
+    const used = new Set(this.mixedPaymentLines().map((l) => l.paymentMethod));
+    const nextMethod = enabled.find((m) => !used.has(m)) ?? enabled[0];
+    const remaining = Math.max(0, this.mixedRemainingAmount());
+    this.mixedPaymentLines.update((lines) => [
+      ...lines,
+      { paymentMethod: nextMethod, amount: remaining },
+    ]);
+  }
+
+  removeMixedPaymentLine(index: number): void {
+    if (this.mixedPaymentLines().length <= 2) {
+      return;
+    }
+    this.mixedPaymentLines.update((lines) => lines.filter((_, i) => i !== index));
+  }
+
+  fillRemainingOnLine(index: number): void {
+    const remaining = this.mixedRemainingAmount();
+    this.mixedPaymentLines.update((lines) =>
+      lines.map((line, i) =>
+        i === index
+          ? { ...line, amount: Number(Math.max(0, line.amount + remaining).toFixed(2)) }
+          : line
+      )
+    );
+  }
+
+  getPaymentMethodLabel(method: string): string {
+    switch (method?.toUpperCase()) {
+      case 'CASH':
+        return 'Efectivo';
+      case 'QR':
+        return 'Pago QR';
+      case 'CARD':
+        return 'Tarjeta';
+      case 'TRANSFER':
+        return 'Transferencia';
+      case 'MIXED':
+        return 'Pago Mixto';
+      default:
+        return method || 'Efectivo';
+    }
+  }
+
+  getPaymentMethodShortLabel(method: string): string {
+    switch (method?.toUpperCase()) {
+      case 'CASH':
+        return 'Efectivo';
+      case 'QR':
+        return 'QR';
+      case 'CARD':
+        return 'Tarjeta';
+      case 'TRANSFER':
+        return 'Transf.';
+      default:
+        return method;
+    }
+  }
+
+  getPaymentMethodIcon(method: string): string {
+    switch (method?.toUpperCase()) {
+      case 'CASH':
+        return '💵';
+      case 'QR':
+        return '📱';
+      case 'CARD':
+        return '💳';
+      case 'TRANSFER':
+        return '🏦';
+      default:
+        return '💰';
+    }
+  }
+
+  private buildNormalizedMixedPayments(): OrderPaymentDto[] {
+    const consolidated = new Map<PaymentMethod, number>();
+    for (const line of this.mixedPaymentLines()) {
+      if (line.amount > 0) {
+        consolidated.set(
+          line.paymentMethod,
+          Number(((consolidated.get(line.paymentMethod) ?? 0) + line.amount).toFixed(2))
+        );
+      }
+    }
+    const total = this.cartTotalWithDeliveryFee();
+    const sum = Array.from(consolidated.values()).reduce((a, b) => a + b, 0);
+    const change = Number(Math.max(0, sum - total).toFixed(2));
+    if (change > 0 && consolidated.has('CASH')) {
+      const cashNet = Number(((consolidated.get('CASH') ?? 0) - change).toFixed(2));
+      if (cashNet > 0) {
+        consolidated.set('CASH', cashNet);
+      } else {
+        consolidated.delete('CASH');
+      }
+    }
+    return Array.from(consolidated.entries()).map(([paymentMethod, amount]) => ({
+      paymentMethod,
+      amount,
+    }));
   }
 
   private loadDirectoryForCheckout(): void {
@@ -1903,39 +2144,59 @@ export class PosComponent implements OnInit {
     }
 
     this.isSubmitting.set(true);
-    const paidBeforeCheckout = this.receivedAmount();
+    const isMixed = this.isMixedPaymentMode();
+    const paidBeforeCheckout = isMixed ? this.mixedTenderedTotal() : this.receivedAmount();
     const expectedTotalBeforeCheckout = this.cartTotalWithDeliveryFee();
     try {
       const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined;
       const cashShiftId = this.financeService.currentShift()?.id || null;
 
       const activeCustomerId = this.customerId();
-      const order = activeCustomerId
-        ? await this.posService.checkout(
-            this.selectedPaymentMethod(),
-            this.orderNotes(),
-            branchId,
-            cashShiftId,
-            this.selectedOrderType(),
-            this.customerName(),
-            this.customerPhone(),
-            this.deliveryAddress(),
-            this.deliveryFee(),
-            this.deliveryNotes(),
-            activeCustomerId
-          )
-        : await this.posService.checkout(
-            this.selectedPaymentMethod(),
-            this.orderNotes(),
-            branchId,
-            cashShiftId,
-            this.selectedOrderType(),
-            this.customerName(),
-            this.customerPhone(),
-            this.deliveryAddress(),
-            this.deliveryFee(),
-            this.deliveryNotes()
-          );
+      let order: OrderDto;
+      if (isMixed) {
+        const normalizedPayments = this.buildNormalizedMixedPayments();
+        order = await this.posService.checkout(
+          'MIXED',
+          this.orderNotes(),
+          branchId,
+          cashShiftId,
+          this.selectedOrderType(),
+          this.customerName(),
+          this.customerPhone(),
+          this.deliveryAddress(),
+          this.deliveryFee(),
+          this.deliveryNotes(),
+          activeCustomerId ?? null,
+          normalizedPayments
+        );
+      } else {
+        order = activeCustomerId
+          ? await this.posService.checkout(
+              this.selectedPaymentMethod(),
+              this.orderNotes(),
+              branchId,
+              cashShiftId,
+              this.selectedOrderType(),
+              this.customerName(),
+              this.customerPhone(),
+              this.deliveryAddress(),
+              this.deliveryFee(),
+              this.deliveryNotes(),
+              activeCustomerId
+            )
+          : await this.posService.checkout(
+              this.selectedPaymentMethod(),
+              this.orderNotes(),
+              branchId,
+              cashShiftId,
+              this.selectedOrderType(),
+              this.customerName(),
+              this.customerPhone(),
+              this.deliveryAddress(),
+              this.deliveryFee(),
+              this.deliveryNotes()
+            );
+      }
 
       const finalTotal = order.totalAmount ?? expectedTotalBeforeCheckout;
       this.ticketReceivedAmount.set(paidBeforeCheckout);

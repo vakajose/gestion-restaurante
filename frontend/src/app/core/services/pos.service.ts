@@ -10,6 +10,7 @@ import {
   CartItem,
   CreateOrderRequest,
   OrderDto,
+  OrderPaymentDto,
   PaymentMethod,
   PendingOrderEntity,
   SyncOrdersRequest,
@@ -628,7 +629,7 @@ export class PosService {
    * 4. Si está offline o la red falla, mantiene en 'PENDING' y emite ticket local.
    */
   async checkout(
-    paymentMethod: PaymentMethod,
+    paymentMethod: PaymentMethod | 'MIXED',
     notes?: string,
     branchId?: string,
     cashShiftId?: string | null,
@@ -638,7 +639,8 @@ export class PosService {
     deliveryAddress?: string,
     deliveryFee?: number,
     deliveryNotes?: string,
-    customerId?: string | null
+    customerId?: string | null,
+    payments?: OrderPaymentDto[]
   ): Promise<OrderDto> {
     const currentCart = this.cartItems();
     if (currentCart.length === 0) {
@@ -669,12 +671,16 @@ export class PosService {
       }
     }
 
+    const normalizedPayments = payments && payments.length > 0 ? payments : undefined;
+    const summaryPaymentMethod = normalizedPayments && normalizedPayments.length > 1 ? 'MIXED' : paymentMethod;
+
     const promo = this.effectivePromotion();
     const orderRequest: CreateOrderRequest = {
       clientTransactionId: clientTxId,
       branchId: effectiveBranchId,
       cashShiftId: effectiveCashShiftId,
-      paymentMethod,
+      paymentMethod: summaryPaymentMethod,
+      payments: normalizedPayments,
       notes: notes?.trim() || undefined,
       items: currentCart.map((i) => {
         const extraModifiersPrice = (i.selectedModifiers || []).reduce(
@@ -802,7 +808,8 @@ export class PosService {
       cashierId: this.authService.currentUser()?.id || null,
       ticketNumber: localTicketNumber,
       orderStatus: 'PAID',
-      paymentMethod,
+      paymentMethod: summaryPaymentMethod,
+      payments: normalizedPayments,
       totalAmount: currentTotal,
       clientTransactionId: clientTxId,
       notes: notes?.trim(),

@@ -45,6 +45,7 @@ import com.restaurant.app.modules.pos.api.OrderItemSelectionDto;
 import com.restaurant.app.modules.pos.api.OrderItemSelectionRequest;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.pos.api.OrderPaymentDto;
 import com.restaurant.app.modules.pos.api.SelectedModifierRequest;
 import com.restaurant.app.modules.pos.api.SyncOrdersRequest;
 import com.restaurant.app.modules.pos.api.SyncOrdersResponse;
@@ -76,7 +77,6 @@ import java.util.stream.Collectors;
 @Transactional
 class OrderServiceImpl implements PosPublicApi {
 
-    private static final Set<String> VALID_PAYMENT_METHODS = Set.of("CASH", "CARD", "QR", "TRANSFER");
     private static final String DEFAULT_TIMEZONE = "America/La_Paz";
 
     private final OrderRepository orderRepository;
@@ -192,21 +192,11 @@ class OrderServiceImpl implements PosPublicApi {
         long currentMonthOrders = orderRepository.countActiveOrdersInRange(tenantId, monthStart, nextMonthStart);
         tenantEntitlementService.assertQuotaAvailable(tenantId, QuotaResource.MONTHLY_ORDERS, currentMonthOrders + 1);
 
-        // 3. Método de pago y estado
-        String paymentMethod = null;
-        String orderStatus = "WAITING";
-        Instant closedAt = null;
-
-        if (request.paymentMethod() != null && !request.paymentMethod().isBlank()) {
-            paymentMethod = request.paymentMethod().trim().toUpperCase();
-            if (!VALID_PAYMENT_METHODS.contains(paymentMethod)) {
-                throw new ValidationException(
-                    "Método de pago inválido: " + request.paymentMethod() + ". Valores permitidos: " + VALID_PAYMENT_METHODS
-                );
-            }
-            orderStatus = "PAID";
-            closedAt = Instant.now();
-        }
+        // 3. Intención de pago y estado inicial
+        boolean hasPaymentIntent = (request.payments() != null && !request.payments().isEmpty())
+            || (request.paymentMethod() != null && !request.paymentMethod().isBlank());
+        String orderStatus = hasPaymentIntent ? "PAID" : "WAITING";
+        Instant closedAt = hasPaymentIntent ? Instant.now() : null;
 
         // 3.1. Invariante Estricto de Turno Abierto en POS (ADR-0013 / PB-041)
         Optional<CashShiftDto> activeShiftOpt = financePublicApi.findActiveShift(tenantId, request.branchId());
@@ -520,6 +510,26 @@ class OrderServiceImpl implements PosPublicApi {
         }
         totalAmount = totalAmount.add(deliveryFee).setScale(2, RoundingMode.HALF_UP);
 
+        // 5.4. Resolución y validación de pagos simples/mixtos contra parámetros de sucursal (TASK-1002)
+        String enabledMethodsCsv = configurationPublicApi.getString(
+            SystemParameter.POS_ENABLED_PAYMENT_METHODS,
+            request.branchId(),
+            tenantId
+        );
+        boolean mixedPaymentEnabled = configurationPublicApi.getBoolean(
+            SystemParameter.POS_MIXED_PAYMENT_ENABLED,
+            request.branchId(),
+            tenantId
+        );
+        PaymentSplitResolver.ResolvedPayment resolvedPayment = PaymentSplitResolver.resolve(
+            request.paymentMethod(),
+            request.payments(),
+            totalAmount,
+            PaymentSplitResolver.parseEnabledMethods(enabledMethodsCsv),
+            mixedPaymentEnabled
+        );
+        String paymentMethod = resolvedPayment.summaryMethod();
+
         // 6. Persistencia atómica de la orden y sus ítems
         String orderType = request.orderType() != null && !request.orderType().isBlank()
             ? request.orderType().trim().toUpperCase()
@@ -584,17 +594,33 @@ class OrderServiceImpl implements PosPublicApi {
             order.addItem(item);
         }
 
+        for (OrderPaymentDto paymentLine : resolvedPayment.payments()) {
+            order.addPayment(new OrderPayment(tenantId, paymentLine.paymentMethod(), paymentLine.amount()));
+        }
+
         Order savedOrder = orderRepository.saveAndFlush(order);
 
         // 7. Registro de venta en turno activo y publicación de OrderPaidEvent
         if ("PAID".equals(savedOrder.getOrderStatus())) {
-            financePublicApi.recordSale(
-                savedOrder.getTenantId(),
-                savedOrder.getBranchId(),
-                savedOrder.getCashShiftId(),
-                savedOrder.getPaymentMethod(),
-                savedOrder.getTotalAmount()
-            );
+            if (!savedOrder.getPayments().isEmpty()) {
+                for (OrderPayment paymentLine : savedOrder.getPayments()) {
+                    financePublicApi.recordSale(
+                        savedOrder.getTenantId(),
+                        savedOrder.getBranchId(),
+                        savedOrder.getCashShiftId(),
+                        paymentLine.getPaymentMethod(),
+                        paymentLine.getAmount()
+                    );
+                }
+            } else {
+                financePublicApi.recordSale(
+                    savedOrder.getTenantId(),
+                    savedOrder.getBranchId(),
+                    savedOrder.getCashShiftId(),
+                    savedOrder.getPaymentMethod(),
+                    savedOrder.getTotalAmount()
+                );
+            }
             publishOrderPaidEvent(savedOrder);
         }
 
@@ -721,6 +747,8 @@ class OrderServiceImpl implements PosPublicApi {
             })
             .toList();
 
+        List<OrderPaymentDto> paymentDtos = toPaymentDtos(order);
+
         OrderPaidEvent event = new OrderPaidEvent(
             UUID.randomUUID(),
             order.getTenantId(),
@@ -733,7 +761,8 @@ class OrderServiceImpl implements PosPublicApi {
             order.getPaymentMethod(),
             order.getClosedAt() != null ? order.getClosedAt() : Instant.now(),
             order.getCashShiftId(),
-            order.getCustomerId()
+            order.getCustomerId(),
+            paymentDtos
         );
 
         eventPublisher.publishEvent(event);
@@ -754,14 +783,28 @@ class OrderServiceImpl implements PosPublicApi {
         for (Order o : orders) {
             if ("PAID".equalsIgnoreCase(o.getOrderStatus())) {
                 count++;
-                BigDecimal amt = o.getTotalAmount() != null ? o.getTotalAmount() : BigDecimal.ZERO;
-                String method = o.getPaymentMethod() != null ? o.getPaymentMethod().toUpperCase() : "";
-                if ("CASH".equals(method)) {
-                    cash = cash.add(amt);
-                } else if ("CARD".equals(method)) {
-                    card = card.add(amt);
-                } else if ("QR".equals(method) || "TRANSFER".equals(method)) {
-                    other = other.add(amt);
+                if (o.getPayments() != null && !o.getPayments().isEmpty()) {
+                    for (OrderPayment p : o.getPayments()) {
+                        BigDecimal part = p.getAmount() != null ? p.getAmount() : BigDecimal.ZERO;
+                        String method = p.getPaymentMethod() != null ? p.getPaymentMethod().toUpperCase() : "";
+                        if ("CASH".equals(method)) {
+                            cash = cash.add(part);
+                        } else if ("CARD".equals(method)) {
+                            card = card.add(part);
+                        } else if ("QR".equals(method) || "TRANSFER".equals(method)) {
+                            other = other.add(part);
+                        }
+                    }
+                } else {
+                    BigDecimal amt = o.getTotalAmount() != null ? o.getTotalAmount() : BigDecimal.ZERO;
+                    String method = o.getPaymentMethod() != null ? o.getPaymentMethod().toUpperCase() : "";
+                    if ("CASH".equals(method)) {
+                        cash = cash.add(amt);
+                    } else if ("CARD".equals(method)) {
+                        card = card.add(amt);
+                    } else if ("QR".equals(method) || "TRANSFER".equals(method)) {
+                        other = other.add(amt);
+                    }
                 }
             }
         }
@@ -875,8 +918,25 @@ class OrderServiceImpl implements PosPublicApi {
             order.getOrderDiscountAmount(),
             order.getAppliedRuleIds(),
             order.getPriceOverrideBy(),
-            order.getCustomerId()
+            order.getCustomerId(),
+            toPaymentDtos(order)
         );
+    }
+
+    private List<OrderPaymentDto> toPaymentDtos(Order order) {
+        if (order.getPayments() != null && !order.getPayments().isEmpty()) {
+            return order.getPayments().stream()
+                .map(p -> new OrderPaymentDto(p.getPaymentMethod(), p.getAmount()))
+                .toList();
+        }
+        if (order.getPaymentMethod() != null
+            && !order.getPaymentMethod().isBlank()
+            && !"MIXED".equalsIgnoreCase(order.getPaymentMethod())
+            && order.getTotalAmount() != null
+            && order.getTotalAmount().compareTo(BigDecimal.ZERO) > 0) {
+            return List.of(new OrderPaymentDto(order.getPaymentMethod(), order.getTotalAmount()));
+        }
+        return List.of();
     }
 
     @Override

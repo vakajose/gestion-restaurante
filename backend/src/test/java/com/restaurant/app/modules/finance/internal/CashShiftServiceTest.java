@@ -15,6 +15,8 @@ import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.ParameterScope;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
+import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
+import com.restaurant.app.modules.catalog.api.DishPriceDto;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.CreateExpenseRequest;
@@ -22,8 +24,10 @@ import com.restaurant.app.modules.finance.api.ExpenseApprovalRequest;
 import com.restaurant.app.modules.finance.api.ExpenseDto;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.OrderAuditSummaryDto;
+import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
 import com.restaurant.app.modules.pos.api.CreateOrderItemRequest;
+import com.restaurant.app.modules.pos.api.CreateOrderPaymentRequest;
 import com.restaurant.app.modules.pos.api.CreateOrderRequest;
 import com.restaurant.app.modules.pos.api.OrderDto;
 import com.restaurant.app.modules.pos.api.PosPublicApi;
@@ -60,6 +64,9 @@ class CashShiftServiceTest {
 
     @Autowired
     private PosPublicApi posPublicApi;
+
+    @Autowired
+    private CatalogPublicApi catalogPublicApi;
 
     @Autowired
     private CashShiftRepository cashShiftRepository;
@@ -501,5 +508,78 @@ class CashShiftServiceTest {
 
         assertThat(historyWithAll).hasSameSizeAs(historyWithNulls);
         assertThat(historyUnknownBranch).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Pago mixto en POS persiste desglose en order_payments y refleja totales reales por método en cierre de turno y jornada (TASK-1002)")
+    void shouldPersistMixedPaymentAndExposeRealBreakdownAcrossShiftAndSessionClosings() {
+        TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
+
+        CashShiftDto shift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        List<DishPriceDto> dishes = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId);
+        assertThat(dishes).isNotEmpty();
+        DishPriceDto dish = dishes.stream().filter(DishPriceDto::isAvailable).findFirst().orElseThrow();
+        BigDecimal unitPrice = dish.effectivePrice();
+        BigDecimal qrPart = unitPrice;
+        BigDecimal cashTendered = unitPrice.add(new BigDecimal("10.00"));
+
+        OrderDto mixedOrder = posPublicApi.placeOrder(new CreateOrderRequest(
+            UUID.randomUUID(),
+            branchId,
+            shift.id(),
+            "MIXED",
+            "Pago mixto con vuelto",
+            List.of(new CreateOrderItemRequest(dish.dishId(), 2, unitPrice, null)),
+            null,
+            "DINE_IN",
+            null,
+            null,
+            null,
+            BigDecimal.ZERO,
+            null,
+            null,
+            BigDecimal.ZERO,
+            "NONE",
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            null,
+            false,
+            null,
+            null,
+            List.of(
+                new CreateOrderPaymentRequest("QR", qrPart),
+                new CreateOrderPaymentRequest("CASH", cashTendered)
+            )
+        ));
+
+        assertThat(mixedOrder.paymentMethod()).isEqualTo("MIXED");
+        assertThat(mixedOrder.payments()).hasSize(2);
+        assertThat(mixedOrder.payments().get(0).paymentMethod()).isEqualTo("QR");
+        assertThat(mixedOrder.payments().get(0).amount()).isEqualByComparingTo(qrPart);
+        assertThat(mixedOrder.payments().get(1).paymentMethod()).isEqualTo("CASH");
+        assertThat(mixedOrder.payments().get(1).amount()).isEqualByComparingTo(unitPrice);
+
+        ShiftAuditDetailDto audit = cashShiftService.getShiftAuditDetail(shift.id());
+        assertThat(audit.cashSales()).isEqualByComparingTo(unitPrice);
+        assertThat(audit.qrSales()).isEqualByComparingTo(qrPart);
+        assertThat(audit.cardSales()).isEqualByComparingTo("0.00");
+        assertThat(audit.transferSales()).isEqualByComparingTo("0.00");
+        assertThat(audit.orders()).hasSize(1);
+        assertThat(audit.orders().getFirst().payments()).hasSize(2);
+
+        CashShiftDto closed = cashShiftService.closeShift(shift.id(), new CloseShiftRequest(new BigDecimal("100.00").add(unitPrice), "Cierre con pago mixto"));
+        assertThat(closed.salesByPaymentMethod().get("CASH")).isEqualByComparingTo(unitPrice);
+        assertThat(closed.salesByPaymentMethod().get("QR")).isEqualByComparingTo(qrPart);
+        assertThat(closed.salesByPaymentMethod().get("CARD")).isEqualByComparingTo("0.00");
+        assertThat(closed.salesByPaymentMethod().get("TRANSFER")).isEqualByComparingTo("0.00");
+
+        if (closed.serviceSessionId() != null) {
+            ServiceSessionOverviewDto sessionOverview = cashShiftService.listServiceSessions(branchId, 20).stream()
+                .filter(ov -> closed.serviceSessionId().equals(ov.session().id()))
+                .findFirst()
+                .orElseThrow();
+            assertThat(sessionOverview.salesByPaymentMethod().get("CASH")).isEqualByComparingTo(unitPrice);
+            assertThat(sessionOverview.salesByPaymentMethod().get("QR")).isEqualByComparingTo(qrPart);
+        }
     }
 }

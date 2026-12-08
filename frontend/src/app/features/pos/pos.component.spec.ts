@@ -2284,4 +2284,104 @@ describe('PosComponent', () => {
       expect(rootText).not.toContain('comanda');
     });
   });
+
+  describe('Pago Mixto y Parámetros de Métodos de Pago (TASK-1002)', () => {
+    it('debe ocultar métodos deshabilitados y el botón Pago Mixto cuando pos.mixed_payment_enabled es false', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([
+          { key: 'pos.enabled_payment_methods', defaultValue: 'CASH,QR,CARD,TRANSFER', effectiveValue: 'CASH,QR' },
+          { key: 'pos.mixed_payment_enabled', defaultValue: 'true', effectiveValue: 'false' },
+        ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      );
+
+      component.loadPosParameters('branch-100');
+      mockPosService.cartItems.set([
+        { dishId: 'p-1', code: 'BEB-01', name: 'Agua', unitPrice: 20, quantity: 1, subtotal: 20 },
+      ]);
+      mockPosService.totalAmount.set(20);
+      component.openCheckoutModal();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="pay-method-CASH"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pay-method-QR"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="pay-method-CARD"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="pay-method-TRANSFER"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="toggle-mixed-payment-btn"]')).toBeNull();
+    });
+
+    it('debe cobrar en modo Pago Mixto calculando vuelto solo sobre efectivo y enviando montos netos en payments[]', async () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([
+          { key: 'pos.enabled_payment_methods', defaultValue: 'CASH,QR,CARD,TRANSFER', effectiveValue: 'CASH,QR,CARD' },
+          { key: 'pos.mixed_payment_enabled', defaultValue: 'true', effectiveValue: 'true' },
+        ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      );
+
+      component.loadPosParameters('branch-100');
+      mockPosService.cartItems.set([
+        { dishId: 'p-1', code: 'MEM-01', name: 'Mensualidad', unitPrice: 100, quantity: 1, subtotal: 100 },
+      ]);
+      mockPosService.totalAmount.set(100);
+      component.openCheckoutModal();
+      fixture.detectChanges();
+
+      const mixedBtn = fixture.nativeElement.querySelector('[data-testid="toggle-mixed-payment-btn"]') as HTMLButtonElement;
+      expect(mixedBtn).toBeTruthy();
+      mixedBtn.click();
+      fixture.detectChanges();
+
+      // Por defecto inicia con 2 líneas habilitadas (CASH y QR). Ajustar QR=60 y CASH=50 (vuelto=10)
+      component.setMixedLineMethod(0, 'QR');
+      component.setMixedLineAmount(0, 60);
+      component.setMixedLineMethod(1, 'CASH');
+      component.setMixedLineAmount(1, 50);
+      fixture.detectChanges();
+
+      expect(component.isPaymentValid()).toBe(true);
+      expect(component.changeAmount()).toBe(10);
+
+      mockPosService.checkout.mockResolvedValue({
+        id: 'ord-mix-1',
+        branchId: 'branch-100',
+        ticketNumber: 'T-5001',
+        orderStatus: 'PAID',
+        paymentMethod: 'MIXED',
+        payments: [
+          { paymentMethod: 'QR', amount: 60 },
+          { paymentMethod: 'CASH', amount: 40 },
+        ],
+        totalAmount: 100,
+        createdAt: new Date().toISOString(),
+        items: [],
+      } as OrderDto);
+
+      await component.confirmCheckout();
+      fixture.detectChanges();
+
+      expect(mockPosService.checkout).toHaveBeenCalledWith(
+        'MIXED',
+        expect.anything(),
+        'branch-100',
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        null,
+        [
+          { paymentMethod: 'QR', amount: 60 },
+          { paymentMethod: 'CASH', amount: 40 },
+        ]
+      );
+      expect(component.ticketChangeAmount()).toBe(10);
+      const breakdown = fixture.nativeElement.querySelector('[data-testid="ticket-mixed-payments-breakdown"]');
+      expect(breakdown).toBeTruthy();
+      expect(breakdown.textContent).toContain('QR');
+      expect(breakdown.textContent).toContain('60.00');
+    });
+  });
 });

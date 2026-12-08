@@ -23,6 +23,7 @@ import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.ExpenseDto;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.OrderAuditSummaryDto;
+import com.restaurant.app.modules.finance.api.OrderPaymentSummaryDto;
 import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
 import jakarta.persistence.criteria.Predicate;
@@ -41,6 +42,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -411,6 +413,29 @@ class CashShiftService {
             .toList();
     }
 
+    private record OrderAuditRow(
+        UUID id,
+        String ticketNumber,
+        Instant createdAt,
+        String customerName,
+        String paymentMethod,
+        BigDecimal totalAmount,
+        String orderStatus,
+        String orderType,
+        String cancellationReason
+    ) {}
+
+    private record OrderPaymentRow(
+        UUID orderId,
+        String paymentMethod,
+        BigDecimal amount
+    ) {}
+
+    private record PaymentMethodTotalRow(
+        String paymentMethod,
+        BigDecimal totalAmount
+    ) {}
+
     @Transactional(readOnly = true)
     public ShiftAuditDetailDto getShiftAuditDetail(UUID shiftId) {
         UUID tenantId = currentTenantId();
@@ -421,7 +446,7 @@ class CashShiftService {
             ? enrichActiveShiftDto(shift)
             : toDto(shift, shift.getExpectedCash());
 
-        List<OrderAuditSummaryDto> allOrders = jdbcClient.sql("""
+        List<OrderAuditRow> rawOrders = jdbcClient.sql("""
             SELECT id, ticket_number, created_at, customer_name, payment_method, total_amount, order_status, order_type, cancellation_reason
             FROM orders
             WHERE tenant_id = :tenantId AND cash_shift_id = :shiftId
@@ -429,23 +454,67 @@ class CashShiftService {
         """)
         .param("tenantId", tenantId)
         .param("shiftId", shiftId)
-        .query(OrderAuditSummaryDto.class)
+        .query(OrderAuditRow.class)
         .list();
 
+        List<OrderPaymentRow> rawOrderPayments = jdbcClient.sql("""
+            SELECT op.order_id, UPPER(op.payment_method) AS payment_method, op.amount
+            FROM order_payments op
+            INNER JOIN orders o ON o.id = op.order_id
+            WHERE o.tenant_id = :tenantId AND o.cash_shift_id = :shiftId
+            ORDER BY op.created_at ASC
+        """)
+        .param("tenantId", tenantId)
+        .param("shiftId", shiftId)
+        .query(OrderPaymentRow.class)
+        .list();
+
+        Map<UUID, List<OrderPaymentSummaryDto>> paymentsByOrder = new LinkedHashMap<>();
+        for (OrderPaymentRow row : rawOrderPayments) {
+            paymentsByOrder.computeIfAbsent(row.orderId(), k -> new ArrayList<>())
+                .add(new OrderPaymentSummaryDto(row.paymentMethod(), row.amount()));
+        }
+
+        List<OrderAuditSummaryDto> allOrders = new ArrayList<>(rawOrders.size());
         BigDecimal cashSales = BigDecimal.ZERO;
         BigDecimal cardSales = BigDecimal.ZERO;
         BigDecimal qrSales = BigDecimal.ZERO;
         BigDecimal transferSales = BigDecimal.ZERO;
 
-        for (OrderAuditSummaryDto order : allOrders) {
+        for (OrderAuditRow order : rawOrders) {
+            List<OrderPaymentSummaryDto> orderPayments = paymentsByOrder.getOrDefault(order.id(), List.of());
+            if (orderPayments.isEmpty()
+                && order.paymentMethod() != null
+                && !order.paymentMethod().isBlank()
+                && !"MIXED".equalsIgnoreCase(order.paymentMethod())
+                && order.totalAmount() != null
+                && order.totalAmount().compareTo(BigDecimal.ZERO) > 0) {
+                orderPayments = List.of(new OrderPaymentSummaryDto(order.paymentMethod().toUpperCase(), order.totalAmount()));
+            }
+
+            allOrders.add(new OrderAuditSummaryDto(
+                order.id(),
+                order.ticketNumber(),
+                order.createdAt(),
+                order.customerName(),
+                order.paymentMethod(),
+                order.totalAmount(),
+                order.orderStatus(),
+                order.orderType(),
+                order.cancellationReason(),
+                orderPayments
+            ));
+
             if ("PAID".equalsIgnoreCase(order.orderStatus())) {
-                String pm = order.paymentMethod() != null ? order.paymentMethod().toUpperCase() : "CASH";
-                BigDecimal amt = order.totalAmount() != null ? order.totalAmount() : BigDecimal.ZERO;
-                switch (pm) {
-                    case "CARD" -> cardSales = cardSales.add(amt);
-                    case "QR" -> qrSales = qrSales.add(amt);
-                    case "TRANSFER" -> transferSales = transferSales.add(amt);
-                    default -> cashSales = cashSales.add(amt);
+                for (OrderPaymentSummaryDto p : orderPayments) {
+                    String pm = p.paymentMethod() != null ? p.paymentMethod().toUpperCase() : "CASH";
+                    BigDecimal amt = p.amount() != null ? p.amount() : BigDecimal.ZERO;
+                    switch (pm) {
+                        case "CARD" -> cardSales = cardSales.add(amt);
+                        case "QR" -> qrSales = qrSales.add(amt);
+                        case "TRANSFER" -> transferSales = transferSales.add(amt);
+                        default -> cashSales = cashSales.add(amt);
+                    }
                 }
             }
         }
@@ -455,6 +524,10 @@ class CashShiftService {
         }
         if (cardSales.compareTo(BigDecimal.ZERO) == 0 && shift.getTotalCardSales() != null && shift.getTotalCardSales().compareTo(BigDecimal.ZERO) > 0) {
             cardSales = shift.getTotalCardSales();
+        }
+        if (qrSales.compareTo(BigDecimal.ZERO) == 0 && transferSales.compareTo(BigDecimal.ZERO) == 0
+            && shift.getTotalOtherSales() != null && shift.getTotalOtherSales().compareTo(BigDecimal.ZERO) > 0) {
+            qrSales = shift.getTotalOtherSales();
         }
 
         List<OrderAuditSummaryDto> refunds = allOrders.stream()
@@ -617,7 +690,8 @@ class CashShiftService {
             resolveUserName(shift.getConsolidatedBy()),
             shift.getConsolidatedAt(),
             shift.getConsolidationNotes(),
-            shift.getServiceSessionId()
+            shift.getServiceSessionId(),
+            loadSalesBreakdownByShift(shift)
         );
     }
 
@@ -646,8 +720,61 @@ class CashShiftService {
             resolveUserName(shift.getConsolidatedBy()),
             shift.getConsolidatedAt(),
             shift.getConsolidationNotes(),
-            shift.getServiceSessionId()
+            shift.getServiceSessionId(),
+            loadSalesBreakdownByShift(shift)
         );
+    }
+
+    private Map<String, BigDecimal> emptyMethodBreakdown() {
+        Map<String, BigDecimal> map = new LinkedHashMap<>();
+        map.put("CASH", BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        map.put("QR", BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        map.put("CARD", BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        map.put("TRANSFER", BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        return map;
+    }
+
+    private Map<String, BigDecimal> loadSalesBreakdownByShift(CashShift shift) {
+        Map<String, BigDecimal> breakdown = emptyMethodBreakdown();
+        if (shift.getId() == null || shift.getTenantId() == null) {
+            return Map.copyOf(breakdown);
+        }
+
+        List<PaymentMethodTotalRow> rows = jdbcClient.sql("""
+            SELECT UPPER(op.payment_method) AS payment_method, COALESCE(SUM(op.amount), 0) AS total_amount
+            FROM order_payments op
+            INNER JOIN orders o ON o.id = op.order_id
+            WHERE o.tenant_id = :tenantId
+              AND o.cash_shift_id = :shiftId
+              AND UPPER(o.order_status) = 'PAID'
+            GROUP BY UPPER(op.payment_method)
+        """)
+        .param("tenantId", shift.getTenantId())
+        .param("shiftId", shift.getId())
+        .query(PaymentMethodTotalRow.class)
+        .list();
+
+        boolean hasOrderPaymentRows = false;
+        for (PaymentMethodTotalRow row : rows) {
+            if (row.paymentMethod() != null && row.totalAmount() != null && row.totalAmount().compareTo(BigDecimal.ZERO) > 0) {
+                hasOrderPaymentRows = true;
+                breakdown.merge(
+                    row.paymentMethod().toUpperCase(),
+                    row.totalAmount().setScale(2, RoundingMode.HALF_UP),
+                    BigDecimal::add
+                );
+            }
+        }
+
+        if (!hasOrderPaymentRows) {
+            BigDecimal cash = zeroIfNull(shift.getTotalCashSales()).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal card = zeroIfNull(shift.getTotalCardSales()).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal other = zeroIfNull(shift.getTotalOtherSales()).setScale(2, RoundingMode.HALF_UP);
+            breakdown.put("CASH", cash);
+            breakdown.put("CARD", card);
+            breakdown.put("QR", other);
+        }
+        return Map.copyOf(breakdown);
     }
 
     public CashShiftDto consolidateShift(UUID shiftId, String notes) {
@@ -766,6 +893,7 @@ class CashShiftService {
         BigDecimal totalExpected = BigDecimal.ZERO;
         BigDecimal totalActual = BigDecimal.ZERO;
         BigDecimal totalDiff = BigDecimal.ZERO;
+        Map<String, BigDecimal> aggregatedByMethod = emptyMethodBreakdown();
 
         for (CashShiftDto s : shifts) {
             if ("OPEN".equalsIgnoreCase(s.status())) {
@@ -782,6 +910,15 @@ class CashShiftService {
             totalExpected = totalExpected.add(zeroIfNull(s.expectedCash()));
             totalActual = totalActual.add(zeroIfNull(s.actualCash()));
             totalDiff = totalDiff.add(zeroIfNull(s.difference()));
+            if (s.salesByPaymentMethod() != null && !s.salesByPaymentMethod().isEmpty()) {
+                for (Map.Entry<String, BigDecimal> entry : s.salesByPaymentMethod().entrySet()) {
+                    aggregatedByMethod.merge(
+                        entry.getKey().toUpperCase(),
+                        zeroIfNull(entry.getValue()).setScale(2, RoundingMode.HALF_UP),
+                        BigDecimal::add
+                    );
+                }
+            }
         }
 
         return new ServiceSessionOverviewDto(
@@ -797,7 +934,8 @@ class CashShiftService {
             totalRefunds.setScale(2, RoundingMode.HALF_UP),
             totalExpected.setScale(2, RoundingMode.HALF_UP),
             totalActual.setScale(2, RoundingMode.HALF_UP),
-            totalDiff.setScale(2, RoundingMode.HALF_UP)
+            totalDiff.setScale(2, RoundingMode.HALF_UP),
+            Map.copyOf(aggregatedByMethod)
         );
     }
 

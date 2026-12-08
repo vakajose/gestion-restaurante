@@ -17,10 +17,29 @@ public record OrderPaidEvent(
     String paymentMethod,
     Instant paidAt,
     UUID cashShiftId,
-    UUID customerId
+    UUID customerId,
+    List<OrderPaymentDto> payments
 ) {
     public OrderPaidEvent {
         items = items != null ? List.copyOf(items) : List.of();
+        payments = payments != null ? List.copyOf(payments) : List.of();
+    }
+
+    public OrderPaidEvent(
+        UUID eventId,
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        UUID clientTransactionId,
+        String ticketNumber,
+        List<OrderItemSummary> items,
+        BigDecimal totalAmount,
+        String paymentMethod,
+        Instant paidAt,
+        UUID cashShiftId,
+        UUID customerId
+    ) {
+        this(eventId, tenantId, branchId, orderId, clientTransactionId, ticketNumber, items, totalAmount, paymentMethod, paidAt, cashShiftId, customerId, List.of());
     }
 
     public OrderPaidEvent(

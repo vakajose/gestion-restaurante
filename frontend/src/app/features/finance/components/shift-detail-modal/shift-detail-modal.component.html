@@ -271,8 +271,15 @@
                         </td>
                         <td class="py-2 px-2.5">
                           <span class="px-1.5 py-0.5 rounded bg-lightprimary text-primary font-semibold text-[10px]">
-                            {{ order.paymentMethod }}
+                            {{ order.paymentMethod === 'MIXED' ? 'MIXTO' : order.paymentMethod }}
                           </span>
+                          @if (order.payments && order.payments.length > 1) {
+                            <div class="mt-0.5 text-[10px] text-bodytext/80 dark:text-darklink/80 font-mono">
+                              @for (p of order.payments; track p.paymentMethod) {
+                                <div>{{ p.paymentMethod }}: Bs. {{ p.amount | number:'1.2-2' }}</div>
+                              }
+                            </div>
+                          }
                         </td>
                         <td class="py-2 px-2.5 text-bodytext text-[11px]">
                           {{ order.orderType }}

@@ -3,10 +3,12 @@ package com.restaurant.app.modules.pos.internal;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -135,6 +137,11 @@ class Order {
     @BatchSize(size = 50)
     private List<OrderItem> items = new ArrayList<>();
 
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OrderBy("createdAt ASC")
+    @BatchSize(size = 50)
+    private List<OrderPayment> payments = new ArrayList<>();
+
     Order() {
     }
 
@@ -185,6 +192,15 @@ class Order {
     public void addItem(OrderItem item) {
         items.add(item);
         item.setOrder(this);
+    }
+
+    public void addPayment(OrderPayment payment) {
+        payments.add(payment);
+        payment.setOrder(this);
+    }
+
+    public List<OrderPayment> getPayments() {
+        return payments;
     }
 
     public UUID getId() {

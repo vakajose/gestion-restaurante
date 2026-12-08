@@ -107,8 +107,21 @@ export class ReportPrintService {
       QR: 'PAGO QR',
       CARD: 'TARJETA',
       TRANSFER: 'TRANSFERENCIA',
+      MIXED: 'MIXTO',
     };
-    const paymentMethod = paymentLabels[order.paymentMethod] || order.paymentMethod || 'EFECTIVO';
+    const shortLabels: Record<string, string> = {
+      CASH: 'Efectivo',
+      QR: 'QR',
+      CARD: 'Tarjeta',
+      TRANSFER: 'Transferencia',
+    };
+    let paymentMethod = paymentLabels[order.paymentMethod] || order.paymentMethod || 'EFECTIVO';
+    if (order.payments && order.payments.length > 1) {
+      const breakdown = order.payments
+        .map((p) => `${shortLabels[p.paymentMethod] || p.paymentMethod} Bs. ${Number(p.amount).toFixed(2)}`)
+        .join(' + ');
+      paymentMethod = `MIXTO (${breakdown})`;
+    }
 
     let issuedAt: string;
     try {

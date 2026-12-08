@@ -861,4 +861,30 @@ export class FinanceComponent implements OnInit {
   closeSessionConsolidationModal(): void {
     this.consolidatedSessionOverview.set(null);
   }
+
+  getPaymentBreakdown(source: {
+    totalCashSales?: number;
+    totalCardSales?: number;
+    totalOtherSales?: number;
+    salesByPaymentMethod?: Record<string, number>;
+  } | null | undefined): { CASH: number; QR: number; CARD: number; TRANSFER: number } {
+    if (!source) {
+      return { CASH: 0, QR: 0, CARD: 0, TRANSFER: 0 };
+    }
+    const map = source.salesByPaymentMethod;
+    if (map && Object.keys(map).length > 0) {
+      return {
+        CASH: Number(map['CASH'] ?? source.totalCashSales ?? 0),
+        QR: Number(map['QR'] ?? 0),
+        CARD: Number(map['CARD'] ?? source.totalCardSales ?? 0),
+        TRANSFER: Number(map['TRANSFER'] ?? 0),
+      };
+    }
+    return {
+      CASH: Number(source.totalCashSales ?? 0),
+      QR: Number(source.totalOtherSales ?? 0),
+      CARD: Number(source.totalCardSales ?? 0),
+      TRANSFER: 0,
+    };
+  }
 }

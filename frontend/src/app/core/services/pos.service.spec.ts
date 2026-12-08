@@ -988,4 +988,40 @@ describe('PosService', () => {
       expect(service.totalAmount()).toBe(50);
     });
   });
+
+  describe('Pago Mixto Offline y Online (TASK-1002)', () => {
+    it('envía paymentMethod MIXED y payments[] al backend y los persiste intactos en Dexie offline', async () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70
+      vi.spyOn(service, 'isOnline').mockReturnValue(false);
+
+      const splitPayments = [
+        { paymentMethod: 'QR' as const, amount: 40 },
+        { paymentMethod: 'CASH' as const, amount: 30 },
+      ];
+
+      const localOrder = await service.checkout(
+        'MIXED',
+        'Pago mixto offline',
+        'branch-1',
+        'shift-1',
+        'DINE_IN',
+        undefined,
+        undefined,
+        undefined,
+        0,
+        undefined,
+        null,
+        splitPayments
+      );
+
+      expect(localOrder.paymentMethod).toBe('MIXED');
+      expect(localOrder.payments).toEqual(splitPayments);
+
+      const pending = await service.db.pendingOrders.where('syncStatus').equals('PENDING').toArray();
+      expect(pending.length).toBe(1);
+      expect(pending[0].orderData.paymentMethod).toBe('MIXED');
+      expect(pending[0].orderData.payments).toEqual(splitPayments);
+    });
+  });
 });

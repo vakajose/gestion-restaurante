@@ -2,6 +2,11 @@ import { ModifierGroupDto } from './catalog.models';
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'QR' | 'TRANSFER';
 
+export interface OrderPaymentDto {
+  paymentMethod: PaymentMethod;
+  amount: number;
+}
+
 export type OrderType = 'DINE_IN' | 'TAKEOUT' | 'DELIVERY' | 'SCHEDULED_PICKUP';
 
 export type OrderModeVisibility = 'ALWAYS' | 'PHYSICAL_ITEMS_ONLY' | 'HIDDEN';
@@ -97,6 +102,7 @@ export interface CreateOrderRequest {
   branchId: string;
   cashShiftId?: string | null;
   paymentMethod: PaymentMethod | string;
+  payments?: OrderPaymentDto[];
   notes?: string;
   items: CreateOrderItemRequest[];
   appliedPromotionId?: string | null;
@@ -153,7 +159,8 @@ export interface OrderDto {
   cashierName?: string;
   ticketNumber: string;
   orderStatus: string;
-  paymentMethod: PaymentMethod | string;
+  paymentMethod: PaymentMethod | 'MIXED' | string;
+  payments?: OrderPaymentDto[];
   totalAmount: number;
   clientTransactionId?: string;
   notes?: string;

@@ -472,4 +472,30 @@ describe('CashControlComponent', () => {
     const optionTexts = Array.from(selectEl.options).map((o) => o.textContent?.trim());
     expect(optionTexts).toEqual(['80mm', '58mm']);
   });
+
+  it('debe mostrar el desglose real por método de pago (QR, Transferencia, Tarjeta, Efectivo) en el modal de cierre de caja (TASK-1002)', () => {
+    const updatedShift = {
+      ...component.financeService.currentShift()!,
+      totalCashSales: 350,
+      totalCardSales: 120,
+      totalOtherSales: 80,
+      salesByPaymentMethod: {
+        CASH: 350,
+        QR: 55,
+        CARD: 120,
+        TRANSFER: 25,
+      },
+    };
+    component.financeService.currentShift.set(updatedShift);
+    component.financeService.activeShifts.set([updatedShift]);
+    component.openCloseShiftModal();
+    fixture.detectChanges();
+
+    const breakdownEl = document.body.querySelector('[data-testid="close-shift-payment-breakdown"]') as HTMLElement;
+    expect(breakdownEl).toBeTruthy();
+    expect(breakdownEl.textContent).toContain('350.00');
+    expect(breakdownEl.textContent).toContain('55.00');
+    expect(breakdownEl.textContent).toContain('120.00');
+    expect(breakdownEl.textContent).toContain('25.00');
+  });
 });

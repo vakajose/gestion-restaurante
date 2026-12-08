@@ -6,6 +6,9 @@ import com.restaurant.app.core.common.repository.BranchRepository;
 import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
+import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
+import com.restaurant.app.modules.configuration.api.ParameterScope;
+import com.restaurant.app.modules.configuration.api.SystemParameter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,6 +56,9 @@ class PosIntegrationTest {
 
     @Autowired
     private CatalogPublicApi catalogPublicApi;
+
+    @Autowired
+    private ConfigurationPublicApi configurationPublicApi;
 
     private MockMvc mockMvc;
     private String jwtToken;
@@ -354,5 +360,79 @@ class PosIntegrationTest {
             .andExpect(jsonPath("$.title").value("Turno de Caja Requerido"))
             .andExpect(jsonPath("$.status").value(409))
             .andExpect(jsonPath("$.detail").value("No es posible registrar ventas: la caja de la sucursal se encuentra cerrada."));
+    }
+
+    @Test
+    @DisplayName("Debe cobrar orden con pago mixto (QR + CASH) validando parámetros de sucursal y devolviendo payments[] (TASK-1002)")
+    void shouldCreateMixedPaymentOrderAndRespectBranchPaymentParams() throws Exception {
+        UUID clientTxId = UUID.randomUUID();
+        String mixedJson = String.format("""
+            {
+                "clientTransactionId": "%s",
+                "branchId": "%s",
+                "paymentMethod": "MIXED",
+                "payments": [
+                    { "paymentMethod": "QR", "amount": 40.00 },
+                    { "paymentMethod": "CASH", "amount": 35.00 }
+                ],
+                "items": [
+                    {
+                        "dishId": "%s",
+                        "quantity": 2,
+                        "unitPrice": 35.00
+                    }
+                ]
+            }
+            """, clientTxId, branchId, demoDishId);
+
+        mockMvc.perform(post("/api/v1/pos/orders")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mixedJson))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.paymentMethod").value("MIXED"))
+            .andExpect(jsonPath("$.totalAmount").value(70.00))
+            .andExpect(jsonPath("$.payments", hasSize(2)))
+            .andExpect(jsonPath("$.payments[0].paymentMethod").value("QR"))
+            .andExpect(jsonPath("$.payments[0].amount").value(40.00))
+            .andExpect(jsonPath("$.payments[1].paymentMethod").value("CASH"))
+            .andExpect(jsonPath("$.payments[1].amount").value(30.00));
+
+        // Deshabilitar pago mixto y verificar rechazo 422
+        configurationPublicApi.setOverride(
+            SystemParameter.POS_MIXED_PAYMENT_ENABLED,
+            ParameterScope.BRANCH,
+            tenantId,
+            branchId,
+            "false",
+            null,
+            "Deshabilitar pago mixto en prueba"
+        );
+
+        UUID blockedMixedTx = UUID.randomUUID();
+        String blockedMixedJson = String.format("""
+            {
+                "clientTransactionId": "%s",
+                "branchId": "%s",
+                "paymentMethod": "MIXED",
+                "payments": [
+                    { "paymentMethod": "QR", "amount": 40.00 },
+                    { "paymentMethod": "CASH", "amount": 30.00 }
+                ],
+                "items": [
+                    {
+                        "dishId": "%s",
+                        "quantity": 2,
+                        "unitPrice": 35.00
+                    }
+                ]
+            }
+            """, blockedMixedTx, branchId, demoDishId);
+
+        mockMvc.perform(post("/api/v1/pos/orders")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(blockedMixedJson))
+            .andExpect(status().isUnprocessableEntity());
     }
 }

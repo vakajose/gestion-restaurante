@@ -39,6 +39,7 @@ export interface CashShiftDto {
   actualCash?: number;
   difference?: number;
   status: ShiftStatus;
+  salesByPaymentMethod?: Record<string, number>;
 }
 
 export interface OpenShiftRequest {
@@ -144,6 +145,11 @@ export interface DecideAuthorizationRequest {
   notes?: string;
 }
 
+export interface OrderPaymentSummaryDto {
+  paymentMethod: string;
+  amount: number;
+}
+
 export interface OrderAuditSummaryDto {
   id: string;
   ticketNumber: string;
@@ -154,6 +160,7 @@ export interface OrderAuditSummaryDto {
   orderStatus: string;
   orderType: string;
   cancellationReason?: string;
+  payments?: OrderPaymentSummaryDto[];
 }
 
 export interface ShiftAuditDetailDto {
@@ -181,4 +188,5 @@ export interface ServiceSessionOverviewDto {
   totalExpectedCash: number;
   totalActualCash: number;
   totalDifference: number;
+  salesByPaymentMethod?: Record<string, number>;
 }

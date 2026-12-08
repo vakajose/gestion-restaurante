@@ -44,7 +44,7 @@ describe('ShiftSalesDetailViewComponent', () => {
     cashSales: 500,
     cardSales: 300,
     qrSales: 150,
-    transferSales: 0,
+    transferSales: 30,
     orders: [
       {
         id: 'order-1',
@@ -60,7 +60,11 @@ describe('ShiftSalesDetailViewComponent', () => {
         id: 'order-2',
         ticketNumber: '102',
         customerName: 'Pedro Gómez',
-        paymentMethod: 'CARD',
+        paymentMethod: 'MIXED',
+        payments: [
+          { paymentMethod: 'QR', amount: 50.0 },
+          { paymentMethod: 'TRANSFER', amount: 30.0 },
+        ],
         orderType: 'TAKEOUT',
         totalAmount: 80.0,
         orderStatus: 'PAID',
@@ -143,5 +147,13 @@ describe('ShiftSalesDetailViewComponent', () => {
     // Esperar resolución de promesa
     await Promise.resolve();
     expect(mockReportPrintService.printReceipt).toHaveBeenCalled();
+  });
+
+  it('debe mostrar QR y Transferencia diferenciados y el desglose de órdenes MIXED (TASK-1002)', () => {
+    const rootText = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(rootText).toContain('150.00');
+    expect(rootText).toContain('30.00');
+    expect(rootText).toContain('QR');
+    expect(rootText).toContain('50.00');
   });
 });

@@ -490,5 +490,47 @@ describe('FinanceComponent', () => {
       expect(component.consolidatedSessionOverview()?.totalDifference).toBe(15);
       expect(fixture.nativeElement.querySelector('[data-testid="session-consolidation-modal"]')).toBeTruthy();
     });
+
+    it('debe mostrar desglose real por cada método de pago en el cierre/consolidado de jornada (TASK-1002)', () => {
+      const overviewWithBreakdown: ServiceSessionOverviewDto = {
+        session: {
+          id: 'sess-mix-1',
+          tenantId: 'tenant-1',
+          branchId: 'branch-1',
+          serviceDate: '2026-12-08',
+          menuMode: 'FULL_CATALOG',
+          status: 'CLOSED',
+          createdAt: '2026-12-08T08:00:00Z',
+        },
+        shifts: [],
+        openShiftsCount: 0,
+        closedShiftsCount: 1,
+        totalInitialCash: 200,
+        totalCashSales: 400,
+        totalCardSales: 100,
+        totalOtherSales: 150,
+        totalCashExpenses: 20,
+        totalCashRefunds: 0,
+        totalExpectedCash: 580,
+        totalActualCash: 580,
+        totalDifference: 0,
+        salesByPaymentMethod: {
+          CASH: 400,
+          QR: 90,
+          CARD: 100,
+          TRANSFER: 60,
+        },
+      };
+
+      component.openSessionConsolidationModal(overviewWithBreakdown);
+      fixture.detectChanges();
+
+      const breakdown = document.body.querySelector('[data-testid="session-payment-breakdown"]') as HTMLElement;
+      expect(breakdown).toBeTruthy();
+      expect(breakdown.textContent).toContain('400.00');
+      expect(breakdown.textContent).toContain('90.00');
+      expect(breakdown.textContent).toContain('100.00');
+      expect(breakdown.textContent).toContain('60.00');
+    });
   });
 });

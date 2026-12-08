@@ -117,10 +117,14 @@
           <div class="text-2xl font-bold text-sky-600 dark:text-sky-400">
             Bs. {{ ((s.totalCardSales || 0) + (s.totalOtherSales || 0)) | number:'1.2-2' }}
           </div>
-          <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mt-1">
-            <span>Tarj: Bs. {{ (s.totalCardSales || 0) | number:'1.2-2' }}</span>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <span>Tarj: Bs. {{ getShiftPaymentBreakdown(s).CARD | number:'1.2-2' }}</span>
             <span>•</span>
-            <span>QR: Bs. {{ (s.totalOtherSales || 0) | number:'1.2-2' }}</span>
+            <span>QR: Bs. {{ getShiftPaymentBreakdown(s).QR | number:'1.2-2' }}</span>
+            @if (getShiftPaymentBreakdown(s).TRANSFER > 0) {
+              <span>•</span>
+              <span>Transf: Bs. {{ getShiftPaymentBreakdown(s).TRANSFER | number:'1.2-2' }}</span>
+            }
           </div>
         } @else {
           <div class="text-2xl font-bold text-gray-400">Bs. 0.00</div>
@@ -687,6 +691,34 @@
         }
       </div>
     </div>
+
+    <!-- Desglose Real por Método de Pago en Cierre de Caja (TASK-1002) -->
+    @if (activeShift(); as currentShift) {
+      @let breakdown = getShiftPaymentBreakdown(currentShift);
+      <div class="p-3.5 rounded-lg bg-canvas border border-border space-y-2" data-testid="close-shift-payment-breakdown">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
+          Desglose Real de Ventas por Método de Pago
+        </span>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-gray-500 block">Efectivo</span>
+            <strong class="font-mono text-emerald-600">Bs. {{ breakdown.CASH | number:'1.2-2' }}</strong>
+          </div>
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-gray-500 block">QR</span>
+            <strong class="font-mono text-purple-600">Bs. {{ breakdown.QR | number:'1.2-2' }}</strong>
+          </div>
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-gray-500 block">Tarjeta</span>
+            <strong class="font-mono text-sky-600">Bs. {{ breakdown.CARD | number:'1.2-2' }}</strong>
+          </div>
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-gray-500 block">Transferencia</span>
+            <strong class="font-mono text-indigo-600">Bs. {{ breakdown.TRANSFER | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+      </div>
+    }
 
     <app-form-field label="Observaciones / Justificación">
       <textarea

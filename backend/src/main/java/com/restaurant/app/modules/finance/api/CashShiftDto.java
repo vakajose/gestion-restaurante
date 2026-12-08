@@ -2,6 +2,7 @@ package com.restaurant.app.modules.finance.api;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 public record CashShiftDto(
@@ -28,8 +29,47 @@ public record CashShiftDto(
     String consolidatedByName,
     Instant consolidatedAt,
     String consolidationNotes,
-    UUID serviceSessionId
+    UUID serviceSessionId,
+    Map<String, BigDecimal> salesByPaymentMethod
 ) {
+    public CashShiftDto {
+        salesByPaymentMethod = salesByPaymentMethod != null ? Map.copyOf(salesByPaymentMethod) : Map.of();
+    }
+
+    public CashShiftDto(
+        UUID id,
+        UUID tenantId,
+        UUID branchId,
+        UUID openedBy,
+        String openedByName,
+        UUID closedBy,
+        String closedByName,
+        Instant openedAt,
+        Instant closedAt,
+        BigDecimal initialCash,
+        BigDecimal totalCashSales,
+        BigDecimal totalCardSales,
+        BigDecimal totalOtherSales,
+        BigDecimal totalCashExpenses,
+        BigDecimal totalCashRefunds,
+        BigDecimal expectedCash,
+        BigDecimal actualCash,
+        BigDecimal difference,
+        String status,
+        UUID consolidatedBy,
+        String consolidatedByName,
+        Instant consolidatedAt,
+        String consolidationNotes,
+        UUID serviceSessionId
+    ) {
+        this(
+            id, tenantId, branchId, openedBy, openedByName, closedBy, closedByName,
+            openedAt, closedAt, initialCash, totalCashSales, totalCardSales, totalOtherSales,
+            totalCashExpenses, totalCashRefunds, expectedCash, actualCash, difference,
+            status, consolidatedBy, consolidatedByName, consolidatedAt, consolidationNotes,
+            serviceSessionId, Map.of()
+        );
+    }
     public CashShiftDto(
         UUID id,
         UUID tenantId,

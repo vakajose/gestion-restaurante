@@ -1513,62 +1513,130 @@
 
         <!-- Métodos de Pago -->
         <div>
-          <span class="text-xs font-semibold uppercase tracking-wider text-link mb-2 block">
-            Método de Pago
-          </span>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button
-              type="button"
-              (click)="selectedPaymentMethod.set('CASH')"
-              [class.border-primary]="selectedPaymentMethod() === 'CASH'"
-              [class.bg-lightprimary]="selectedPaymentMethod() === 'CASH'"
-              [class.text-primary]="selectedPaymentMethod() === 'CASH'"
-              [class.border-border]="selectedPaymentMethod() !== 'CASH'"
-              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
-            >
-              <span class="text-lg">💵</span>
-              <span class="text-[10px] font-bold truncate w-full">Efectivo</span>
-            </button>
-            <button
-              type="button"
-              (click)="selectedPaymentMethod.set('CARD')"
-              [class.border-primary]="selectedPaymentMethod() === 'CARD'"
-              [class.bg-lightprimary]="selectedPaymentMethod() === 'CARD'"
-              [class.text-primary]="selectedPaymentMethod() === 'CARD'"
-              [class.border-border]="selectedPaymentMethod() !== 'CARD'"
-              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
-            >
-              <span class="text-lg">💳</span>
-              <span class="text-[10px] font-bold truncate w-full">Tarjeta</span>
-            </button>
-            <button
-              type="button"
-              (click)="selectedPaymentMethod.set('QR')"
-              [class.border-primary]="selectedPaymentMethod() === 'QR'"
-              [class.bg-lightprimary]="selectedPaymentMethod() === 'QR'"
-              [class.text-primary]="selectedPaymentMethod() === 'QR'"
-              [class.border-border]="selectedPaymentMethod() !== 'QR'"
-              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
-            >
-              <span class="text-lg">📱</span>
-              <span class="text-[10px] font-bold truncate w-full">Pago QR</span>
-            </button>
-            <button
-              type="button"
-              (click)="selectedPaymentMethod.set('TRANSFER')"
-              [class.border-primary]="selectedPaymentMethod() === 'TRANSFER'"
-              [class.bg-lightprimary]="selectedPaymentMethod() === 'TRANSFER'"
-              [class.text-primary]="selectedPaymentMethod() === 'TRANSFER'"
-              [class.border-border]="selectedPaymentMethod() !== 'TRANSFER'"
-              class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
-            >
-              <span class="text-lg">🏦</span>
-              <span class="text-[10px] font-bold truncate w-full">Transf.</span>
-            </button>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-link">
+              Método de Pago
+            </span>
+            @if (canUseMixedPayment()) {
+              <button
+                type="button"
+                data-testid="toggle-mixed-payment-btn"
+                (click)="toggleMixedPaymentMode()"
+                class="px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors cursor-pointer"
+                [class.bg-primary]="isMixedPaymentMode()"
+                [class.text-white]="isMixedPaymentMode()"
+                [class.border-primary]="isMixedPaymentMode()"
+                [class.bg-surface]="!isMixedPaymentMode()"
+                [class.text-primary]="!isMixedPaymentMode()"
+                [class.border-primary/40]="!isMixedPaymentMode()"
+              >
+                {{ isMixedPaymentMode() ? '↩ Pago Simple' : '🔀 Pago Mixto' }}
+              </button>
+            }
           </div>
+
+          @if (!isMixedPaymentMode()) {
+            <div class="grid gap-1.5" [ngClass]="{
+              'grid-cols-1': enabledPaymentMethods().length === 1,
+              'grid-cols-2': enabledPaymentMethods().length === 2,
+              'grid-cols-3': enabledPaymentMethods().length === 3,
+              'grid-cols-4': enabledPaymentMethods().length >= 4
+            }">
+              @for (method of enabledPaymentMethods(); track method) {
+                <button
+                  type="button"
+                  [attr.data-testid]="'pay-method-' + method"
+                  (click)="selectSinglePaymentMethod(method)"
+                  [class.border-primary]="selectedPaymentMethod() === method"
+                  [class.bg-lightprimary]="selectedPaymentMethod() === method"
+                  [class.text-primary]="selectedPaymentMethod() === method"
+                  [class.border-border]="selectedPaymentMethod() !== method"
+                  class="p-2 rounded-[7px] border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all hover:border-primary text-center"
+                >
+                  <span class="text-lg">{{ getPaymentMethodIcon(method) }}</span>
+                  <span class="text-[10px] font-bold truncate w-full">{{ getPaymentMethodShortLabel(method) }}</span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="p-3 rounded-[7px] bg-surface-muted border border-border space-y-2.5" data-testid="pos-mixed-payment-panel">
+              @for (line of mixedPaymentLines(); track $index) {
+                <div class="flex items-center gap-2">
+                  <select
+                    [ngModel]="line.paymentMethod"
+                    (ngModelChange)="setMixedLineMethod($index, $event)"
+                    [attr.data-testid]="'mixed-method-select-' + $index"
+                    class="form-control text-xs py-1.5 px-2 rounded-[7px] border border-border bg-surface text-link flex-1"
+                  >
+                    @for (method of enabledPaymentMethods(); track method) {
+                      <option [value]="method">{{ getPaymentMethodLabel(method) }}</option>
+                    }
+                  </select>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    [ngModel]="line.amount"
+                    (ngModelChange)="setMixedLineAmount($index, +$event)"
+                    [attr.data-testid]="'mixed-amount-input-' + $index"
+                    class="form-control text-xs font-bold font-mono py-1.5 px-2.5 w-28 text-right rounded-[7px] border border-border bg-surface text-link"
+                  />
+                  @if (mixedRemainingAmount() > 0) {
+                    <button
+                      type="button"
+                      (click)="fillRemainingOnLine($index)"
+                      title="Completar saldo faltante aquí"
+                      class="px-2 py-1 rounded text-[10px] font-bold bg-lightprimary text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                    >
+                      Saldo
+                    </button>
+                  }
+                  @if (mixedPaymentLines().length > 2) {
+                    <button
+                      type="button"
+                      (click)="removeMixedPaymentLine($index)"
+                      aria-label="Quitar línea de pago"
+                      class="px-1.5 py-1 rounded text-xs text-error hover:bg-error/10 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  }
+                </div>
+              }
+
+              <div class="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  (click)="addMixedPaymentLine()"
+                  class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  + Agregar otro método
+                </button>
+                <span class="text-[11px] font-mono font-bold text-link">
+                  Suma: Bs. {{ mixedTenderedTotal() | number:'1.2-2' }}
+                </span>
+              </div>
+
+              @if (mixedRemainingAmount() > 0) {
+                <div class="p-2 rounded bg-lightwarning text-warning border border-warning/40 flex items-center justify-between text-xs font-semibold">
+                  <span>⚠️ Falta cubrir</span>
+                  <span>Bs. {{ mixedRemainingAmount() | number:'1.2-2' }}</span>
+                </div>
+              } @else if (changeAmount() > 0 && changeAmount() < mixedCashTendered()) {
+                <div class="p-2 rounded bg-lightsuccess text-success border border-success/30 flex items-center justify-between text-xs font-bold">
+                  <span>Vuelto (Efectivo):</span>
+                  <span class="font-mono">Bs. {{ changeAmount() | number:'1.2-2' }}</span>
+                </div>
+              } @else if (changeAmount() > 0) {
+                <div class="p-2 rounded bg-error/10 text-error border border-error/30 text-[11px] font-semibold">
+                  ⚠️ El excedente (Bs. {{ changeAmount() | number:'1.2-2' }}) solo puede venir de Efectivo.
+                </div>
+              }
+            </div>
+          }
         </div>
 
-        @if (selectedPaymentMethod() === 'CASH') {
+        @if (!isMixedPaymentMode() && selectedPaymentMethod() === 'CASH') {
           <div class="p-3 rounded-[7px] bg-surface-muted border border-border flex flex-col gap-2.5">
             <div>
               <label for="pos-received-amount" class="text-xs font-semibold text-link block mb-1">
@@ -1924,8 +1992,18 @@
             }
             <div class="flex justify-between">
               <span class="text-bodytext dark:text-darklink">MÉTODO:</span>
-              <span class="font-bold">{{ order.paymentMethod }}</span>
+              <span class="font-bold">{{ getPaymentMethodLabel(order.paymentMethod) }}</span>
             </div>
+            @if (order.payments && order.payments.length > 1) {
+              <div class="pt-1 pl-2 space-y-0.5 text-[10px] text-bodytext dark:text-darklink" data-testid="ticket-mixed-payments-breakdown">
+                @for (p of order.payments; track p.paymentMethod) {
+                  <div class="flex justify-between">
+                    <span>• {{ getPaymentMethodShortLabel(p.paymentMethod) }}</span>
+                    <span class="font-mono font-semibold">Bs. {{ p.amount | number:'1.2-2' }}</span>
+                  </div>
+                }
+              </div>
+            }
             @if (order.notes) {
               <div class="pt-1 text-[10px] text-bodytext dark:text-darklink">
                 <span class="font-bold">NOTAS:</span> {{ order.notes }}
@@ -1986,9 +2064,9 @@
               <span class="text-primary">Bs. {{ order.totalAmount | number:'1.2-2' }}</span>
             </div>
 
-            @if (order.paymentMethod === 'CASH' && ticketReceivedAmount() >= order.totalAmount) {
+            @if ((order.paymentMethod === 'CASH' || order.paymentMethod === 'MIXED') && ticketReceivedAmount() >= order.totalAmount && (order.paymentMethod === 'CASH' || ticketChangeAmount() > 0)) {
               <div class="flex justify-between text-[11px] text-bodytext dark:text-darklink">
-                <span>Efectivo Recibido:</span>
+                <span>{{ order.paymentMethod === 'MIXED' ? 'Total Entregado:' : 'Efectivo Recibido:' }}</span>
                 <span>Bs. {{ ticketReceivedAmount() | number:'1.2-2' }}</span>
               </div>
               <div class="flex justify-between text-[11px] text-success font-bold">

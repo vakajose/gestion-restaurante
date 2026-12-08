@@ -1,5 +1,5 @@
 import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, OnDestroy, computed, inject, signal, DestroyRef, effect } from '@angular/core';
+import { Component, OnInit, OnDestroy, computed, inject, signal, DestroyRef, effect, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { interval, Subscription, firstValueFrom } from 'rxjs';
@@ -156,6 +156,32 @@ export class CashControlComponent implements OnInit, OnDestroy {
     return Boolean(shift && shift.status === 'OPEN');
   });
 
+  getShiftPaymentBreakdown(shift: CashShiftDto | null | undefined): {
+    CASH: number;
+    QR: number;
+    CARD: number;
+    TRANSFER: number;
+  } {
+    if (!shift) {
+      return { CASH: 0, QR: 0, CARD: 0, TRANSFER: 0 };
+    }
+    const map = shift.salesByPaymentMethod;
+    if (map && Object.keys(map).length > 0) {
+      return {
+        CASH: Number(map['CASH'] ?? shift.totalCashSales ?? 0),
+        QR: Number(map['QR'] ?? 0),
+        CARD: Number(map['CARD'] ?? shift.totalCardSales ?? 0),
+        TRANSFER: Number(map['TRANSFER'] ?? 0),
+      };
+    }
+    return {
+      CASH: Number(shift.totalCashSales ?? 0),
+      QR: Number(shift.totalOtherSales ?? 0),
+      CARD: Number(shift.totalCardSales ?? 0),
+      TRANSFER: 0,
+    };
+  }
+
   // Diferencia calculada para el arqueo ciego
   readonly liveDifference = computed<number>(() => {
     const expected = this.financeService.expectedDrawerCash();
@@ -235,7 +261,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
     effect(() => {
       const branchId = this.currentBranchId();
       if (branchId) {
-        this.refreshAll();
+        untracked(() => this.refreshAll());
       }
     });
   }

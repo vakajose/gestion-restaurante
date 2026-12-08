@@ -53,8 +53,60 @@ public record CreateOrderRequest(
 
     UUID priceOverrideBy,
 
-    UUID customerId
+    UUID customerId,
+
+    List<@Valid CreateOrderPaymentRequest> payments
 ) {
+    public CreateOrderRequest(
+        UUID clientTransactionId,
+        UUID branchId,
+        UUID cashShiftId,
+        String paymentMethod,
+        String notes,
+        List<CreateOrderItemRequest> items,
+        UUID appliedPromotionId,
+        String orderType,
+        String customerName,
+        String customerPhone,
+        String deliveryAddress,
+        BigDecimal deliveryFee,
+        String deliveryNotes,
+        BigDecimal subtotalBeforeDiscounts,
+        BigDecimal itemDiscountsTotal,
+        String orderDiscountType,
+        BigDecimal orderDiscountValue,
+        BigDecimal orderDiscountAmount,
+        String appliedRuleIds,
+        Boolean priceOverridden,
+        UUID priceOverrideBy,
+        UUID customerId
+    ) {
+        this(
+            clientTransactionId,
+            branchId,
+            cashShiftId,
+            paymentMethod,
+            notes,
+            items,
+            appliedPromotionId,
+            orderType,
+            customerName,
+            customerPhone,
+            deliveryAddress,
+            deliveryFee,
+            deliveryNotes,
+            subtotalBeforeDiscounts,
+            itemDiscountsTotal,
+            orderDiscountType,
+            orderDiscountValue,
+            orderDiscountAmount,
+            appliedRuleIds,
+            priceOverridden,
+            priceOverrideBy,
+            customerId,
+            List.of()
+        );
+    }
     public CreateOrderRequest(
         UUID clientTransactionId,
         UUID branchId,
@@ -106,6 +158,7 @@ public record CreateOrderRequest(
 
     public CreateOrderRequest {
         items = items != null ? List.copyOf(items) : List.of();
+        payments = payments != null ? List.copyOf(payments) : List.of();
         orderType = (orderType != null && !orderType.isBlank()) ? orderType : "DINE_IN";
         deliveryFee = deliveryFee != null ? deliveryFee : BigDecimal.ZERO;
         orderDiscountType = (orderDiscountType != null && !orderDiscountType.isBlank()) ? orderDiscountType : "NONE";

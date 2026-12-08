@@ -100,7 +100,7 @@
     </div>
   } @else if (detail(); as d) {
     <!-- Panel de KPIs Sintetizados del Turno -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
       <div class="p-3 bg-surface rounded-xl border border-border">
         <span class="text-[11px] font-semibold text-gray-500 uppercase block">Fondo Base</span>
         <span class="text-base font-bold text-gray-800 dark:text-gray-100 mt-0.5 block">
@@ -111,21 +111,28 @@
       <div class="p-3 bg-surface rounded-xl border border-border">
         <span class="text-[11px] font-semibold text-emerald-600 uppercase block">Ventas Efectivo</span>
         <span class="text-base font-bold text-emerald-600 mt-0.5 block">
-          Bs. {{ (d.shift.totalCashSales || 0) | number:'1.2-2' }}
+          Bs. {{ (d.cashSales || d.shift.totalCashSales || 0) | number:'1.2-2' }}
         </span>
       </div>
 
       <div class="p-3 bg-surface rounded-xl border border-border">
         <span class="text-[11px] font-semibold text-blue-600 uppercase block">Ventas Tarjeta</span>
         <span class="text-base font-bold text-blue-600 mt-0.5 block">
-          Bs. {{ (d.shift.totalCardSales || 0) | number:'1.2-2' }}
+          Bs. {{ (d.cardSales || d.shift.totalCardSales || 0) | number:'1.2-2' }}
         </span>
       </div>
 
       <div class="p-3 bg-surface rounded-xl border border-border">
-        <span class="text-[11px] font-semibold text-purple-600 uppercase block">Ventas QR/Transf</span>
+        <span class="text-[11px] font-semibold text-purple-600 uppercase block">Ventas QR</span>
         <span class="text-base font-bold text-purple-600 mt-0.5 block">
-          Bs. {{ (d.shift.totalOtherSales || 0) | number:'1.2-2' }}
+          Bs. {{ (d.qrSales || 0) | number:'1.2-2' }}
+        </span>
+      </div>
+
+      <div class="p-3 bg-surface rounded-xl border border-border">
+        <span class="text-[11px] font-semibold text-indigo-600 uppercase block">Transferencia</span>
+        <span class="text-base font-bold text-indigo-600 mt-0.5 block">
+          Bs. {{ (d.transferSales || 0) | number:'1.2-2' }}
         </span>
       </div>
 
@@ -228,7 +235,9 @@
               <option value="ALL">Todos</option>
               <option value="CASH">Efectivo</option>
               <option value="CARD">Tarjeta</option>
-              <option value="QR">QR / Transferencia</option>
+              <option value="QR">QR</option>
+              <option value="TRANSFER">Transferencia</option>
+              <option value="MIXED">Pago Mixto</option>
             </select>
 
             <span class="text-gray-500 font-semibold uppercase text-[10px] ml-2">Estado:</span>
@@ -275,8 +284,15 @@
                   </td>
                   <td class="py-2.5 px-3">
                     <span class="px-2 py-0.5 rounded bg-canvas border border-border font-semibold text-[11px]">
-                      {{ order.paymentMethod }}
+                      {{ order.paymentMethod === 'MIXED' ? 'MIXTO' : order.paymentMethod }}
                     </span>
+                    @if (order.payments && order.payments.length > 1) {
+                      <div class="mt-1 space-y-0.5 text-[10px] text-gray-500 dark:text-gray-400 font-mono">
+                        @for (p of order.payments; track p.paymentMethod) {
+                          <div>{{ p.paymentMethod }}: Bs. {{ p.amount | number:'1.2-2' }}</div>
+                        }
+                      </div>
+                    }
                   </td>
                   <td class="py-2.5 px-3 text-right font-bold font-mono">
                     Bs. {{ order.totalAmount | number:'1.2-2' }}

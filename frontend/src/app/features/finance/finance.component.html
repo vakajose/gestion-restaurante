@@ -1020,13 +1020,18 @@
             <span class="text-gray-400">—</span>
           }
         </div>
+        @let shiftBreakdown = getPaymentBreakdown(shift);
         <div class="flex justify-between text-xs pt-2 border-t border-border">
           <span class="text-gray-600 dark:text-gray-400">Ventas Tarjeta:</span>
-          <span class="font-medium">Bs. {{ (shift.totalCardSales || 0) | number:'1.2-2' }}</span>
+          <span class="font-medium">Bs. {{ shiftBreakdown.CARD | number:'1.2-2' }}</span>
         </div>
         <div class="flex justify-between text-xs">
-          <span class="text-gray-600 dark:text-gray-400">Ventas QR / Bancarias:</span>
-          <span class="font-medium">Bs. {{ (shift.totalOtherSales || 0) | number:'1.2-2' }}</span>
+          <span class="text-gray-600 dark:text-gray-400">Ventas QR:</span>
+          <span class="font-medium">Bs. {{ shiftBreakdown.QR | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-xs">
+          <span class="text-gray-600 dark:text-gray-400">Ventas Transferencia:</span>
+          <span class="font-medium">Bs. {{ shiftBreakdown.TRANSFER | number:'1.2-2' }}</span>
         </div>
       </div>
 
@@ -1394,6 +1399,31 @@
         </div>
       </div>
 
+      @let ovBreakdown = getPaymentBreakdown(ov);
+      <div class="p-3 rounded-lg bg-canvas border border-border space-y-2" data-testid="session-payment-breakdown">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext block">
+          Desglose General de Jornada por Método de Pago
+        </span>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-bodytext block">Efectivo</span>
+            <strong class="font-mono text-primary">Bs. {{ ovBreakdown.CASH | number:'1.2-2' }}</strong>
+          </div>
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-bodytext block">QR</span>
+            <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.QR | number:'1.2-2' }}</strong>
+          </div>
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-bodytext block">Tarjeta</span>
+            <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.CARD | number:'1.2-2' }}</strong>
+          </div>
+          <div class="p-2 rounded bg-surface border border-border/60">
+            <span class="text-[10px] text-bodytext block">Transferencia</span>
+            <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.TRANSFER | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+      </div>
+
       @if (ov.shifts.length > 0) {
         <div class="border border-border dark:border-darkborder rounded-lg overflow-hidden">
           <table class="w-full text-left">
@@ -1412,7 +1442,13 @@
                 <tr>
                   <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ s.openedByName || 'Cajero' }}</td>
                   <td class="px-3 py-2">{{ s.status }}</td>
-                  <td class="px-3 py-2 text-right font-mono">Bs. {{ (s.totalCashSales + s.totalCardSales + s.totalOtherSales) | number:'1.2-2' }}</td>
+                  <td class="px-3 py-2 text-right font-mono">
+                    @let sBreak = getPaymentBreakdown(s);
+                    <div>Bs. {{ (s.totalCashSales + s.totalCardSales + s.totalOtherSales) | number:'1.2-2' }}</div>
+                    <div class="text-[10px] text-bodytext/80">
+                      Ef: {{ sBreak.CASH | number:'1.2-2' }} · QR: {{ sBreak.QR | number:'1.2-2' }} · Tarj: {{ sBreak.CARD | number:'1.2-2' }} · Tr: {{ sBreak.TRANSFER | number:'1.2-2' }}
+                    </div>
+                  </td>
                   <td class="px-3 py-2 text-right font-mono">Bs. {{ (s.expectedCash ?? 0) | number:'1.2-2' }}</td>
                   <td class="px-3 py-2 text-right font-mono">{{ s.actualCash !== null && s.actualCash !== undefined ? ('Bs. ' + (s.actualCash | number:'1.2-2')) : '—' }}</td>
                   <td class="px-3 py-2 text-right font-mono">{{ s.difference !== null && s.difference !== undefined ? ('Bs. ' + (s.difference | number:'1.2-2')) : '—' }}</td>
