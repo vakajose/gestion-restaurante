@@ -2383,6 +2383,65 @@ describe('PosComponent', () => {
       expect(breakdown.textContent).toContain('QR');
       expect(breakdown.textContent).toContain('60.00');
     });
+
+    it('debe excluir métodos ya elegidos en otras filas de Pago Mixto y limitar líneas al máximo configurado', () => {
+      const configService = TestBed.inject(ConfigurationService);
+      vi.spyOn(configService, 'loadParameters').mockReturnValue(
+        of([
+          { key: 'pos.enabled_payment_methods', defaultValue: 'CASH,QR,CARD,TRANSFER', effectiveValue: 'CASH,QR,CARD' },
+          { key: 'pos.mixed_payment_enabled', defaultValue: 'true', effectiveValue: 'true' },
+        ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      );
+      component.loadPosParameters('branch-100');
+      mockPosService.cartItems.set([
+        { dishId: 'p-1', code: 'HAMB-01', name: 'Hamburguesa Doble', unitPrice: 90, quantity: 1, subtotal: 90 },
+      ]);
+      mockPosService.totalAmount.set(90);
+
+      fixture.detectChanges();
+      component.openCheckoutModal();
+      component.toggleMixedPaymentMode();
+      fixture.detectChanges();
+
+      const select0 = fixture.nativeElement.querySelector('[data-testid="mixed-method-select-0"]') as HTMLSelectElement;
+      const select1 = fixture.nativeElement.querySelector('[data-testid="mixed-method-select-1"]') as HTMLSelectElement;
+      const options0 = Array.from(select0.options).map((o) => o.value);
+      const options1 = Array.from(select1.options).map((o) => o.value);
+
+      // Combo 0 muestra todos los habilitados; Combo 1 excluye el método elegido en Combo 0 (CASH)
+      expect(options0).toEqual(['CASH', 'QR', 'CARD']);
+      expect(options1).toEqual(['QR', 'CARD']);
+
+      // Si Combo 0 cambia a QR, Combo 1 rota automáticamente sin duplicar
+      component.setMixedLineMethod(0, 'QR');
+      fixture.detectChanges();
+      expect(component.mixedPaymentLines()[0].paymentMethod).toBe('QR');
+      expect(component.mixedPaymentLines()[1].paymentMethod).not.toBe('QR');
+
+      // Intentar asignar QR duplicado en fila 1 (ya elegido previamente en fila 0) no debe permitirse
+      const currentRow1 = component.mixedPaymentLines()[1].paymentMethod;
+      component.setMixedLineMethod(1, 'QR');
+      expect(component.mixedPaymentLines()[1].paymentMethod).toBe(currentRow1);
+
+      // Restaurar fila 0 -> CASH, fila 1 -> QR y agregar tercera línea (solo queda CARD en Combo 2)
+      component.setMixedLineMethod(0, 'CASH');
+      component.setMixedLineMethod(1, 'QR');
+      fixture.detectChanges();
+
+      const addBtn = fixture.nativeElement.querySelector('[data-testid="add-mixed-payment-line-btn"]') as HTMLButtonElement;
+      expect(addBtn).toBeTruthy();
+      addBtn.click();
+      fixture.detectChanges();
+
+      const select2 = fixture.nativeElement.querySelector('[data-testid="mixed-method-select-2"]') as HTMLSelectElement;
+      expect(Array.from(select2.options).map((o) => o.value)).toEqual(['CARD']);
+      expect(component.mixedPaymentLines().length).toBe(3);
+      expect(component.mixedPaymentLines().map((l) => l.paymentMethod)).toEqual(['CASH', 'QR', 'CARD']);
+      expect(fixture.nativeElement.querySelector('[data-testid="add-mixed-payment-line-btn"]')).toBeNull();
+
+      component.addMixedPaymentLine();
+      expect(component.mixedPaymentLines().length).toBe(3);
+    });
   });
 
   describe('Favoritos fijables por cajero y Venta Exprés Pase Diario (TASK-1005)', () => {

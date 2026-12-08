@@ -162,6 +162,9 @@ export class PosComponent implements OnInit {
   readonly canUseMixedPayment = computed<boolean>(
     () => this.mixedPaymentEnabled() && this.enabledPaymentMethods().length >= 2
   );
+  readonly canAddMixedPaymentLine = computed<boolean>(
+    () => this.mixedPaymentLines().length < this.enabledPaymentMethods().length
+  );
   readonly mixedTenderedTotal = computed<number>(() =>
     Number(
       this.mixedPaymentLines()
@@ -2005,13 +2008,49 @@ export class PosComponent implements OnInit {
     ]);
   }
 
+  availablePaymentMethodsForLine(index: number): PaymentMethod[] {
+    const lines = this.mixedPaymentLines();
+    const usedPreviously = new Set(
+      lines.slice(0, index).map((line) => line.paymentMethod)
+    );
+    return this.enabledPaymentMethods().filter((method) => !usedPreviously.has(method));
+  }
+
   setMixedLineMethod(index: number, method: PaymentMethod): void {
-    if (!this.enabledPaymentMethods().includes(method)) {
+    const enabled = this.enabledPaymentMethods();
+    if (!enabled.includes(method)) {
       return;
     }
-    this.mixedPaymentLines.update((lines) =>
-      lines.map((line, i) => (i === index ? { ...line, paymentMethod: method } : line))
-    );
+    this.mixedPaymentLines.update((lines) => {
+      const usedPreviously = new Set(
+        lines.slice(0, index).map((line) => line.paymentMethod)
+      );
+      if (usedPreviously.has(method)) {
+        return lines;
+      }
+
+      const assigned = new Set(usedPreviously);
+      assigned.add(method);
+
+      return lines.map((line, i) => {
+        if (i < index) {
+          return line;
+        }
+        if (i === index) {
+          return { ...line, paymentMethod: method };
+        }
+        if (!assigned.has(line.paymentMethod)) {
+          assigned.add(line.paymentMethod);
+          return line;
+        }
+        const fallback = enabled.find((candidate) => !assigned.has(candidate));
+        if (fallback) {
+          assigned.add(fallback);
+          return { ...line, paymentMethod: fallback };
+        }
+        return line;
+      });
+    });
   }
 
   setMixedLineAmount(index: number, amount: number | null): void {
@@ -2025,9 +2064,15 @@ export class PosComponent implements OnInit {
 
   addMixedPaymentLine(): void {
     const enabled = this.enabledPaymentMethods();
-    if (enabled.length === 0) return;
-    const used = new Set(this.mixedPaymentLines().map((l) => l.paymentMethod));
-    const nextMethod = enabled.find((m) => !used.has(m)) ?? enabled[0];
+    const currentLines = this.mixedPaymentLines();
+    if (enabled.length === 0 || currentLines.length >= enabled.length) {
+      return;
+    }
+    const used = new Set(currentLines.map((l) => l.paymentMethod));
+    const nextMethod = enabled.find((m) => !used.has(m));
+    if (!nextMethod) {
+      return;
+    }
     const remaining = Math.max(0, this.mixedRemainingAmount());
     this.mixedPaymentLines.update((lines) => [
       ...lines,

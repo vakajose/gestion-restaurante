@@ -1642,7 +1642,7 @@
                     [attr.data-testid]="'mixed-method-select-' + $index"
                     class="form-control text-xs py-1.5 px-2 rounded-[7px] border border-border bg-surface text-link flex-1"
                   >
-                    @for (method of enabledPaymentMethods(); track method) {
+                    @for (method of availablePaymentMethodsForLine($index); track method) {
                       <option [value]="method">{{ getPaymentMethodLabel(method) }}</option>
                     }
                   </select>
@@ -1679,13 +1679,18 @@
               }
 
               <div class="flex items-center justify-between pt-1">
-                <button
-                  type="button"
-                  (click)="addMixedPaymentLine()"
-                  class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  + Agregar otro método
-                </button>
+                @if (canAddMixedPaymentLine()) {
+                  <button
+                    type="button"
+                    data-testid="add-mixed-payment-line-btn"
+                    (click)="addMixedPaymentLine()"
+                    class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    + Agregar otro método
+                  </button>
+                } @else {
+                  <span class="text-[11px] text-bodytext italic">Máximo de métodos activos alcanzado</span>
+                }
                 <span class="text-[11px] font-mono font-bold text-link">
                   Suma: Bs. {{ mixedTenderedTotal() | number:'1.2-2' }}
                 </span>
