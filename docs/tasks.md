@@ -60,6 +60,7 @@ last_updated: "2026-12-04"
 - [x] **TASK-1008 [ANALYTICS/REPORTS] [BACKEND] (`PB-103`):** Módulo `modules.analytics` (`/api/v1/reports/access`, `/api/v1/reports/coach-commissions`, `/api/v1/reports/stock`) agregando solo APIs públicas (`.api`) de `subscriptions`, `coaches`, `inventory` y `company`.
 - [x] **TASK-1009 [COACHES + REPORTS/UX] [FRONTEND] (`PB-104` + `PB-103`):** Gráfica interactiva SVG compartida (`<app-interactive-bar-chart>`), pantalla `/coaches` (directorio + liquidaciones) y centro `/reports` Screen-First con filtros, gráficos interactivos, tablas e impresión bajo demanda.
 - [x] **BUG-1001 [SIDEBAR/MENU] [FULLSTACK]:** Corregida ruta `"roles"` en perfil `GYM` (`"/roles"` $\rightarrow$ `"/users/roles"` + alias `roles` $\rightarrow$ `users/roles` en `app.routes.ts` e inclusión de `gym-coaches` en `buildDefaultGymMenuSections()`), y contraste del grupo padre/submenú activo en tema `forest-light` (`.sidebar-group-active` y `.sidebar-child-active` en lugar de `text-primary` invisible sobre `--bg-sidebar: #1e3b2f`).
+- [x] **BUG-1002 [BACKOFFICE/MENU]:** Sincronizados `ERP_SCREEN_PRESETS` (`gym-coaches` `/coaches`, `reports-center` `/reports` y permiso `roles:read` en `roles`) y `MENU_ICON_OPTIONS` (`pie-chart`) en `backoffice-frontend/src/utils/menuBuilder.ts`.
 
 ---
 
