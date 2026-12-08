@@ -22,6 +22,14 @@ import {
   DEFAULT_ACCESS_AUDIO_CONFIG,
   parseAccessAudioConfig,
 } from '../../../core/services/access-audio.service';
+import {
+  KioskInputConfig,
+  KioskInputEvent,
+  KioskInputStrategy,
+  parseKioskInputConfig,
+} from './input-strategies/kiosk-input-strategy';
+import { StandardFocusStrategy } from './input-strategies/standard-focus.strategy';
+import { createKioskInputStrategy } from './input-strategies/kiosk-input-strategy.factory';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
 import { CheckInCredentialType, CheckInResultDto } from '../../../core/models/gym.models';
 import { IconComponent } from '../../../shared/components/ui';
@@ -56,6 +64,31 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <div
+            data-testid="kiosk-input-status-pill"
+            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-surface text-[11px] font-semibold text-bodytext"
+            [title]="inputStrategy().statusDetail()"
+          >
+            <span
+              class="w-2 h-2 rounded-full"
+              [class.bg-success]="inputStrategy().state() === 'CONNECTED' || inputStrategy().state() === 'READY'"
+              [class.bg-warning]="inputStrategy().state() === 'CONNECTING'"
+              [class.bg-error]="inputStrategy().state() === 'ERROR' || inputStrategy().state() === 'UNSUPPORTED' || inputStrategy().state() === 'DISCONNECTED'"
+            ></span>
+            <span>{{ inputStrategy().label }}</span>
+          </div>
+
+          @if (inputStrategy().kind !== 'STANDARD_FOCUS' && inputStrategy().state() !== 'CONNECTED') {
+            <button
+              type="button"
+              data-testid="kiosk-input-connect-btn"
+              (click)="connectInputStrategy()"
+              class="px-2.5 py-1.5 rounded-lg border border-primary/40 bg-lightprimary/40 text-primary text-xs font-semibold hover:bg-lightprimary cursor-pointer"
+            >
+              Conectar lector
+            </button>
+          }
+
           @if (accessService.pendingSyncCount() > 0) {
             <button
               type="button"
@@ -328,6 +361,7 @@ export class KioskComponent implements OnInit, OnDestroy {
   readonly isSubmitting = signal<boolean>(false);
   readonly soundEnabled = signal<boolean>(true);
   readonly audioConfig = signal<AccessAudioConfig>(DEFAULT_ACCESS_AUDIO_CONFIG);
+  readonly inputStrategy = signal<KioskInputStrategy>(new StandardFocusStrategy());
   readonly autoResetSeconds = signal<number>(5);
   readonly secondsRemaining = signal<number>(5);
   readonly activeResult = signal<CheckInResultDto | null>(null);
@@ -350,10 +384,12 @@ export class KioskComponent implements OnInit, OnDestroy {
     this.authService.enableKioskKeepAlive();
     void this.accessService.refreshPendingCount();
     this.customerService.loadDirectory().subscribe({ error: () => undefined });
+    this.inputStrategy().start((ev) => void this.handleExternalInputEvent(ev));
     const branchId = this.branchContextService.activeBranchId() || null;
     this.configurationService.loadParameters('BRANCH', 'GYM', branchId).subscribe({
       next: (params) => {
         this.audioConfig.set(parseAccessAudioConfig(params));
+        this.activateInputStrategy(parseKioskInputConfig(params));
         const param = (params ?? []).find((p) => p.key === 'gym.kiosk_auto_reset_seconds');
         const val = Number(param?.effectiveValue || param?.defaultValue || 5);
         if (Number.isFinite(val) && val >= 2) {
@@ -366,8 +402,32 @@ export class KioskComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.authService.disableKioskKeepAlive();
+    this.inputStrategy().stop();
     this.stopCamera();
     this.clearResetTimer();
+  }
+
+  async connectInputStrategy(): Promise<void> {
+    await this.inputStrategy().requestUserConnect?.();
+  }
+
+  async handleExternalInputEvent(event: KioskInputEvent): Promise<void> {
+    const clean = event.credentialValue?.trim();
+    if (!clean) {
+      return;
+    }
+    await this.executeCheckIn(event.credentialType, clean);
+  }
+
+  private activateInputStrategy(config: KioskInputConfig): void {
+    const current = this.inputStrategy();
+    if (current.kind === config.strategy && current.kind === 'STANDARD_FOCUS') {
+      return;
+    }
+    current.stop();
+    const next = createKioskInputStrategy(config);
+    this.inputStrategy.set(next);
+    next.start((ev) => void this.handleExternalInputEvent(ev));
   }
 
   pressKeypad(key: string): void {
@@ -446,6 +506,7 @@ export class KioskComponent implements OnInit, OnDestroy {
 
   logoutKiosk(): void {
     this.authService.disableKioskKeepAlive();
+    this.inputStrategy().stop();
     this.stopCamera();
     this.clearResetTimer();
     this.branchContextService.clear();

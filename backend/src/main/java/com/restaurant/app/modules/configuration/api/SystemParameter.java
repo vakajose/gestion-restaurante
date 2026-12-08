@@ -46,7 +46,9 @@ public enum SystemParameter {
     GYM_ACCESS_SPEECH_GRANTED_TEMPLATE("gym.access_speech_granted_template"),
     GYM_ACCESS_SPEECH_GRACE_TEMPLATE("gym.access_speech_grace_template"),
     GYM_ACCESS_SPEECH_DENIED_TEMPLATE("gym.access_speech_denied_template"),
-    GYM_ACCESS_RECEPTION_AUDIO_ENABLED("gym.access_reception_audio_enabled");
+    GYM_ACCESS_RECEPTION_AUDIO_ENABLED("gym.access_reception_audio_enabled"),
+    GYM_KIOSK_INPUT_STRATEGY("gym.kiosk_input_strategy"),
+    GYM_KIOSK_BRIDGE_WS_URL("gym.kiosk_bridge_ws_url");
 
     private final String key;
 

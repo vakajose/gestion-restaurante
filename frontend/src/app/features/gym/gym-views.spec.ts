@@ -323,4 +323,37 @@ describe('Gym Feature Views Suite (N2)', () => {
     expect(announceSpy).toHaveBeenCalledTimes(1);
     expect(announceSpy.mock.calls[0]?.[1]?.mode).toBe('SPEECH_ONLY');
   });
+
+  it('KioskComponent activa estrategia LOCAL_BRIDGE_WS, muestra estado y procesa escaneos sin foco en inputs (TASK-1004)', async () => {
+    const configService = TestBed.inject(ConfigurationService);
+    vi.spyOn(configService, 'loadParameters').mockReturnValue(
+      of([
+        { key: 'gym.kiosk_input_strategy', defaultValue: 'STANDARD_FOCUS', effectiveValue: 'LOCAL_BRIDGE_WS' },
+        { key: 'gym.kiosk_bridge_ws_url', defaultValue: 'ws://127.0.0.1:18765/ws', effectiveValue: 'ws://127.0.0.1:18765/ws' },
+      ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+    );
+
+    const fixture = TestBed.createComponent(KioskComponent);
+    fixture.detectChanges();
+
+    const statusPill = fixture.nativeElement.querySelector('[data-testid="kiosk-input-status-pill"]');
+    expect(statusPill).toBeTruthy();
+    expect(statusPill.textContent).toContain('Agente Local');
+
+    const connectBtn = fixture.nativeElement.querySelector('[data-testid="kiosk-input-connect-btn"]');
+    expect(connectBtn).toBeTruthy();
+
+    await fixture.componentInstance.handleExternalInputEvent({
+      credentialType: 'QR_CAMERA',
+      credentialValue: 'GYM-QR-TEST-777',
+      source: 'LOCAL_BRIDGE_WS',
+      deviceId: 'HID-2',
+    });
+    fixture.detectChanges();
+
+    expect(accessMock.checkInWithOfflineFallback).toHaveBeenCalledWith('QR_CAMERA', 'GYM-QR-TEST-777');
+    expect(fixture.nativeElement.querySelector('[data-testid="kiosk-result-decision"]').textContent).toContain(
+      'Acceso Permitido'
+    );
+  });
 });

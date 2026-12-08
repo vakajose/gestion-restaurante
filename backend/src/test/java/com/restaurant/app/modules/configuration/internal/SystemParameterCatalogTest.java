@@ -37,7 +37,7 @@ class SystemParameterCatalogTest {
                 new TypeReference<List<SystemParameterCatalog.ParameterDefinition>>() {}
             );
 
-            assertThat(catalog).as("El catálogo debe contener exactamente 43 parámetros").hasSize(43);
+            assertThat(catalog).as("El catálogo debe contener exactamente 45 parámetros").hasSize(45);
 
             Set<String> catalogKeys = catalog.stream()
                 .map(SystemParameterCatalog.ParameterDefinition::key)
@@ -255,5 +255,30 @@ class SystemParameterCatalogTest {
         assertThat(receptionEnabled.defaultValue()).isEqualTo("false");
         assertThat(receptionEnabled.allowedScope()).isEqualTo(ParameterScope.BRANCH);
         SystemParameterCatalog.validate(receptionEnabled, ParameterScope.BRANCH, "true");
+    }
+
+    @Test
+    @DisplayName("Parámetros de estrategia de lectura independiente en Kiosco (TASK-1004)")
+    void validateGymKioskInputParameters() {
+        SystemParameterCatalog.ParameterDefinition strategyDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.GYM_KIOSK_INPUT_STRATEGY.getKey())
+            .orElseThrow();
+        assertThat(strategyDef.category()).isEqualTo(ParameterCategory.GYM);
+        assertThat(strategyDef.type()).isEqualTo(ParameterType.ENUM);
+        assertThat(strategyDef.defaultValue()).isEqualTo("STANDARD_FOCUS");
+        assertThat(strategyDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+        assertThat(strategyDef.options()).extracting(ParameterOptionDto::value)
+            .containsExactly("STANDARD_FOCUS", "WEB_SERIAL", "LOCAL_BRIDGE_WS");
+        SystemParameterCatalog.validate(strategyDef, ParameterScope.BRANCH, "LOCAL_BRIDGE_WS");
+        assertThatThrownBy(() -> SystemParameterCatalog.validate(strategyDef, ParameterScope.BRANCH, "UNKNOWN_STRATEGY"))
+            .isInstanceOf(ValidationException.class);
+
+        SystemParameterCatalog.ParameterDefinition wsUrlDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.GYM_KIOSK_BRIDGE_WS_URL.getKey())
+            .orElseThrow();
+        assertThat(wsUrlDef.category()).isEqualTo(ParameterCategory.GYM);
+        assertThat(wsUrlDef.type()).isEqualTo(ParameterType.STRING);
+        assertThat(wsUrlDef.defaultValue()).isEqualTo("ws://127.0.0.1:18765/ws");
+        assertThat(wsUrlDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
     }
 }

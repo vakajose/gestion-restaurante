@@ -881,5 +881,41 @@
       "example": "true activa los anuncios de voz en Recepción usando las mismas plantillas de la sucursal."
     },
     "options": []
+  },
+  {
+    "key": "gym.kiosk_input_strategy",
+    "name": "Estrategia de Lectura Independiente en Kiosco",
+    "description": "Define cómo recibe credenciales el Kiosco para permitir marcado de socios sin robar foco al cajero.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "STANDARD_FOCUS",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite usar un segundo lector USB, teclado o puerto serial exclusivamente para el Kiosco mientras el cajero cobra en otra ventana.",
+      "example": "LOCAL_BRIDGE_WS conecta el Kiosco al agente local tecton-kiosk-bridge.exe en 127.0.0.1."
+    },
+    "options": [
+      { "value": "STANDARD_FOCUS", "label": "Foco estándar (cámara / teclado normal)", "description": "Captura cámara QR y campo manual con foco en ventana." },
+      { "value": "WEB_SERIAL", "label": "Puerto Serial USB (Web Serial API)", "description": "Lectura directa desde lector configurado como puerto COM virtual." },
+      { "value": "LOCAL_BRIDGE_WS", "label": "Agente Local Windows (WebSocket Loopback)", "description": "Conecta con tecton-kiosk-bridge.exe sin necesidad de foco en el navegador." }
+    ]
+  },
+  {
+    "key": "gym.kiosk_bridge_ws_url",
+    "name": "URL WebSocket del Agente Local de Kiosco",
+    "description": "Dirección loopback local usada por /gym/kiosk cuando gym.kiosk_input_strategy es LOCAL_BRIDGE_WS.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "ws://127.0.0.1:18765/ws",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Debe apuntar siempre a loopback local (127.0.0.1 o localhost) para aislar hardware de la PC del terminal.",
+      "example": "ws://127.0.0.1:18765/ws"
+    },
+    "options": []
   }
 ]
