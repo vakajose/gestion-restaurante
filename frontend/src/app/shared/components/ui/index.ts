@@ -16,3 +16,4 @@ export * from './drawer/drawer.component';
 export * from './live-attendance-sidebar/live-attendance-sidebar.component';
 export * from './sellable-filter/sellable-filter.component';
 export * from './multi-select-chips/multi-select-chips.component';
+export * from './bar-chart/interactive-bar-chart.component';

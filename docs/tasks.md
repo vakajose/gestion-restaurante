@@ -58,7 +58,7 @@ last_updated: "2026-12-04"
 > *Incluye: vista interactiva en pantalla (gráficos + tablas + filtros + impresión bajo demanda sobre la consulta) conectada a Accesos (`PB-095`) y Liquidación de Coaches (`PB-104`).*
 
 - [x] **TASK-1008 [ANALYTICS/REPORTS] [BACKEND] (`PB-103`):** Módulo `modules.analytics` (`/api/v1/reports/access`, `/api/v1/reports/coach-commissions`, `/api/v1/reports/stock`) agregando solo APIs públicas (`.api`) de `subscriptions`, `coaches`, `inventory` y `company`.
-- [ ] **TASK-1009 [COACHES + REPORTS/UX] [FRONTEND] (`PB-104` + `PB-103`):** Gráfica interactiva SVG compartida (`<app-interactive-bar-chart>`), pantalla `/coaches` (directorio + liquidaciones) y centro `/reports` Screen-First con filtros, gráficos interactivos, tablas e impresión bajo demanda.
+- [x] **TASK-1009 [COACHES + REPORTS/UX] [FRONTEND] (`PB-104` + `PB-103`):** Gráfica interactiva SVG compartida (`<app-interactive-bar-chart>`), pantalla `/coaches` (directorio + liquidaciones) y centro `/reports` Screen-First con filtros, gráficos interactivos, tablas e impresión bajo demanda.
 
 ---
 

@@ -164,6 +164,20 @@ export const routes: Routes = [
     canActivate: [authGuard, permissionGuard],
     data: { fullscreenShell: true, permissions: ['access:checkin_kiosk'] },
   },
+  {
+    path: 'coaches',
+    loadComponent: () =>
+      import('./features/coaches/coaches.component').then((m) => m.CoachesComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { anyPermissions: ['coaches:read', 'coaches:write'] },
+  },
+  {
+    path: 'reports',
+    loadComponent: () =>
+      import('./features/reports/reports.component').then((m) => m.ReportsComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { anyPermissions: ['reports:view', 'access:logs_read', 'coaches:read', 'inventory:read'] },
+  },
   // Alias heredados por compatibilidad con marcadores y URLs previas
   { path: 'gym/members', redirectTo: 'customers', pathMatch: 'full' },
   { path: 'gym/plans', redirectTo: 'subscriptions/plans', pathMatch: 'full' },

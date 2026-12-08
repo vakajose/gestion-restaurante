@@ -1,0 +1,79 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ReportsService } from './reports.service';
+
+describe('ReportsService (TASK-1009)', () => {
+  let service: ReportsService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [ReportsService, provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(ReportsService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('consulta reportes interactivos de accesos, comisiones de coaches y stock', () => {
+    service.getAccessReport('b-1', '2026-12-01', '2026-12-08').subscribe((res) => {
+      expect(res.totalCheckIns).toBe(42);
+    });
+    const accessReq = httpMock.expectOne(
+      '/api/v1/reports/access?branchId=b-1&from=2026-12-01&to=2026-12-08'
+    );
+    expect(accessReq.request.method).toBe('GET');
+    accessReq.flush({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-08',
+      timezone: 'America/La_Paz',
+      totalCheckIns: 42,
+      grantedCount: 38,
+      graceCount: 2,
+      deniedCount: 2,
+      offlineCount: 0,
+      uniqueMembers: 20,
+      dailySeries: [],
+      hourlyDistribution: [],
+      recentLogs: [],
+    });
+
+    service.getCoachCommissionsReport('b-1', 'coach-1', '2026-12-01', '2026-12-08').subscribe((res) => {
+      expect(res.pendingCommissionAmount).toBe(150);
+    });
+    const commReq = httpMock.expectOne(
+      '/api/v1/reports/coach-commissions?branchId=b-1&coachId=coach-1&from=2026-12-01&to=2026-12-08'
+    );
+    commReq.flush({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-08',
+      totalEntries: 3,
+      totalGrossAmount: 750,
+      totalCommissionAmount: 150,
+      pendingCommissionAmount: 150,
+      paidCommissionAmount: 0,
+      byCoach: [],
+      entries: [],
+    });
+
+    service.getStockReport('b-1', true).subscribe((res) => {
+      expect(res.lowStockCount).toBe(4);
+    });
+    const stockReq = httpMock.expectOne(
+      '/api/v1/reports/stock?branchId=b-1&lowStockOnly=true'
+    );
+    stockReq.flush({
+      branchId: 'b-1',
+      totalItems: 10,
+      healthyCount: 6,
+      lowStockCount: 4,
+      outOfStockCount: 1,
+      totalInventoryValue: 1200,
+      items: [],
+    });
+  });
+});
