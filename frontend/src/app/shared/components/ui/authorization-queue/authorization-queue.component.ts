@@ -26,6 +26,7 @@ import { IconComponent } from '../icon/icon.component';
               <option value="ALL">Todos los Tipos</option>
               <option value="ORDER_CANCELLATION">Cancelación de Pedido</option>
               <option value="EXPENSE">Gasto Excedente</option>
+              <option value="SUBSCRIPTION_UNPAID">Suscripciones sin Cobro</option>
             </select>
           </div>
 
@@ -232,6 +233,8 @@ export class AuthorizationQueueComponent {
         return 'Cancelación de Pedido';
       case 'EXPENSE':
         return 'Gasto Excedente';
+      case 'SUBSCRIPTION_UNPAID':
+        return 'Suscripción sin Cobro';
       default:
         return type;
     }
@@ -243,6 +246,8 @@ export class AuthorizationQueueComponent {
         return 'warning';
       case 'EXPENSE':
         return 'info';
+      case 'SUBSCRIPTION_UNPAID':
+        return 'primary';
       default:
         return 'neutral';
     }

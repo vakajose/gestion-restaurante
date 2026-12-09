@@ -187,6 +187,8 @@ export interface CreateManualSubscriptionRequest {
   planId: string;
   branchId?: string | null;
   startDate?: string | null;
+  authorizationRequestId?: string | null;
+  supervisorPin?: string | null;
 }
 
 export interface FreezeSubscriptionRequest {

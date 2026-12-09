@@ -97,7 +97,7 @@ export interface CashShiftSummaryDto {
   pendingExpensesCount: number;
 }
 
-export type AuthorizationRequestType = 'EXPENSE' | 'ORDER_CANCELLATION';
+export type AuthorizationRequestType = 'EXPENSE' | 'ORDER_CANCELLATION' | 'SUBSCRIPTION_UNPAID';
 export type AuthorizationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type AuthorizationChannel = 'IN_SITU_PIN' | 'REMOTE_SESSION';
 

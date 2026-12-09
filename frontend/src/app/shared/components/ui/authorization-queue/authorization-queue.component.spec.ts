@@ -128,4 +128,29 @@ describe('AuthorizationQueueComponent', () => {
     expect(emptyState).toBeTruthy();
     expect(component.filteredAuthorizations().length).toBe(0);
   });
+
+  it('debe renderizar etiqueta amigable y filtrar solicitudes SUBSCRIPTION_UNPAID', () => {
+    fixture.componentRef.setInput('authorizations', [
+      ...mockAuthorizations,
+      {
+        id: 'auth-3',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        requestType: 'SUBSCRIPTION_UNPAID',
+        referenceId: 'plan-1',
+        requestedBy: 'user-rec',
+        requestedByName: 'Ana Recepción',
+        amount: 0,
+        status: 'PENDING',
+        justification: 'Cortesía gerencial',
+        createdAt: '2026-11-08T02:00:00Z',
+      },
+    ]);
+    component.filterType.set('SUBSCRIPTION_UNPAID');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(component.filteredAuthorizations().length).toBe(1);
+    expect(compiled.textContent).toContain('Suscripción sin Cobro');
+  });
 });

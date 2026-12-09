@@ -2567,4 +2567,90 @@ describe('PosComponent', () => {
       expect(component.showTicketModal()).toBe(true);
     });
   });
+
+  describe('Carritos en Espera Locales y Handoff POS (TASK-1012)', () => {
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    it('debe poner el carrito actual en espera y limpiar la comanda activa', () => {
+      mockPosService.cartItems.set([
+        { dishId: 'p-1', code: 'HAMB-01', name: 'Hamburguesa Doble', unitPrice: 35, quantity: 1, subtotal: 35 },
+      ]);
+      mockPosService.totalItemsCount.set(1);
+      mockPosService.totalAmount.set(35);
+      component.customerId.set('cust-77');
+      component.customerName.set('Carlos Socio');
+      fixture.detectChanges();
+
+      const parkBtn = fixture.nativeElement.querySelector('[data-testid="pos-park-cart-btn"]') as HTMLButtonElement;
+      expect(parkBtn).toBeTruthy();
+      parkBtn.click();
+      fixture.detectChanges();
+
+      expect(mockPosService.clearCart).toHaveBeenCalledTimes(1);
+      const heldBtn = fixture.nativeElement.querySelector('[data-testid="pos-held-carts-btn"]') as HTMLElement;
+      expect(heldBtn.textContent).toContain('En Espera (1)');
+    });
+
+    it('debe restaurar directamente un carrito en espera cuando el carrito actual está vacío', () => {
+      component.posHeldCartsService.setContext('tenant-1', 'branch-100', 'usr-1');
+      component.posHeldCartsService.parkCart({
+        label: 'Ana · Plan Mensual',
+        source: 'CUSTOMERS',
+        customer: { id: 'cust-10', fullName: 'Ana Pérez', documentNumber: '887766' },
+        items: [{ dishId: 'p-1', code: 'HAMB-01', name: 'Hamburguesa Doble', unitPrice: 35, quantity: 2 }],
+      });
+      mockPosService.cartItems.set([]);
+      fixture.detectChanges();
+
+      const heldBtn = fixture.nativeElement.querySelector('[data-testid="pos-held-carts-btn"]') as HTMLButtonElement;
+      heldBtn.click();
+      fixture.detectChanges();
+
+      const resumeBtn = fixture.nativeElement.querySelector('[data-testid="pos-held-resume-btn"]') as HTMLButtonElement;
+      expect(resumeBtn).toBeTruthy();
+      resumeBtn.click();
+      fixture.detectChanges();
+
+      expect(mockPosService.addToCart).toHaveBeenCalledTimes(1);
+      expect(component.customerId()).toBe('cust-10');
+      expect(component.customerName()).toBe('Ana Pérez');
+      expect(component.posHeldCartsService.heldCount()).toBe(0);
+    });
+
+    it('debe pedir confirmación antes de sobrescribir un carrito activo no vacío al retomar', () => {
+      mockPosService.cartItems.set([
+        { dishId: 'p-3', code: 'BEB-01', name: 'Gaseosa Cola', unitPrice: 10, quantity: 1, subtotal: 10 },
+      ]);
+      mockPosService.totalItemsCount.set(1);
+
+      component.posHeldCartsService.setContext('tenant-1', 'branch-100', 'usr-1');
+      component.posHeldCartsService.parkCart({
+        label: 'Pedido Pendiente',
+        source: 'SUBSCRIPTIONS',
+        customer: { id: 'cust-20', fullName: 'Luis Gómez' },
+        items: [{ dishId: 'p-1', code: 'HAMB-01', name: 'Hamburguesa Doble', unitPrice: 35, quantity: 1 }],
+      });
+      fixture.detectChanges();
+
+      (fixture.nativeElement.querySelector('[data-testid="pos-held-carts-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      (fixture.nativeElement.querySelector('[data-testid="pos-held-resume-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const overwriteModal = fixture.nativeElement.querySelector('[data-testid="pos-held-overwrite-modal"]');
+      expect(overwriteModal).toBeTruthy();
+
+      // Guardar actual en espera y cargar el elegido
+      (fixture.nativeElement.querySelector('[data-testid="pos-overwrite-save-current-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(mockPosService.clearCart).toHaveBeenCalled();
+      expect(component.customerId()).toBe('cust-20');
+      expect(component.posHeldCartsService.heldCount()).toBe(1);
+      expect(component.posHeldCartsService.heldCarts()[0].items[0].dishId).toBe('p-3');
+    });
+  });
 });

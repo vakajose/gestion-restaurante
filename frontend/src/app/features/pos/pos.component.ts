@@ -13,6 +13,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
 import { CustomerService } from '../../core/services/customer.service';
 import { PosFavoritesService } from '../../core/services/pos-favorites.service';
+import { HeldCartEntry, PosHeldCartsService } from '../../core/services/pos-held-carts.service';
 import { CustomerDirectoryItemDto } from '../../core/models/gym.models';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
@@ -70,6 +71,7 @@ export class PosComponent implements OnInit {
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
   readonly customerService = inject(CustomerService, { optional: true });
   readonly posFavoritesService = inject(PosFavoritesService);
+  readonly posHeldCartsService = inject(PosHeldCartsService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
@@ -99,6 +101,8 @@ export class PosComponent implements OnInit {
   readonly catalogViewMode = signal<'grid' | 'compact' | 'list'>('grid');
   readonly failedImageIds = signal<Set<string>>(new Set());
   readonly isMobileCartOpen = signal<boolean>(false);
+  readonly showHeldCartsDrawer = signal<boolean>(false);
+  readonly pendingCartRestore = signal<{ mode: 'held' | 'immediate'; entry: HeldCartEntry } | null>(null);
 
   // Estados de Modales
   readonly showCheckoutModal = signal<boolean>(false);
@@ -648,6 +652,7 @@ export class PosComponent implements OnInit {
       const branchId = this.branchContextService.activeBranchId() || user?.branchId;
       untracked(() => {
         this.posFavoritesService.setContext(user?.tenantId, branchId, user?.id);
+        this.posHeldCartsService.setContext(user?.tenantId, branchId, user?.id);
       });
     });
   }
@@ -1116,6 +1121,8 @@ export class PosComponent implements OnInit {
         // Ignorar si no tiene permisos o falla
       });
     }
+
+    this.checkPendingImmediateCheckout();
   }
 
   getSlotKey(item: ComboItemDto): string {
@@ -1924,6 +1931,158 @@ export class PosComponent implements OnInit {
   clearCart(): void {
     if (!this.financeService.hasOpenShift()) return;
     this.posService.clearCart();
+  }
+
+  parkCurrentCart(): void {
+    const items = this.posService.cartItems();
+    if (items.length === 0) return;
+
+    const custName = this.customerName().trim();
+    const custId = this.customerId();
+    const label = custName
+      ? `${custName} · ${items.length} ítem(s)`
+      : `${items[0].name}${items.length > 1 ? ` +${items.length - 1}` : ''}`;
+
+    this.posHeldCartsService.parkCart({
+      label,
+      source: 'POS',
+      customer:
+        custId || custName
+          ? {
+              id: custId || '',
+              fullName: custName || 'Cliente',
+              phone: this.customerPhone().trim() || null,
+            }
+          : null,
+      items: items.map((i) => ({
+        dishId: i.dishId,
+        code: i.code,
+        name: i.name,
+        unitPrice: i.unitPrice,
+        quantity: i.quantity,
+        isCombo: i.isCombo,
+        comboId: i.comboId,
+        notes: i.notes,
+        itemType: i.itemType,
+      })),
+      notes: this.orderNotes().trim() || undefined,
+      orderType: this.selectedOrderType(),
+    });
+
+    this.posService.clearCart();
+    this.customerId.set(null);
+    this.customerName.set('');
+    this.customerPhone.set('');
+    this.orderNotes.set('');
+    this.showNotification('info', 'Venta guardada en espera');
+  }
+
+  requestResumeHeldCart(entry: HeldCartEntry): void {
+    this.showHeldCartsDrawer.set(false);
+    if (this.posService.cartItems().length > 0) {
+      this.pendingCartRestore.set({ mode: 'held', entry });
+      return;
+    }
+    this.applyRestoredCart(entry, true);
+  }
+
+  discardHeldCart(id: string): void {
+    this.posHeldCartsService.removeCart(id);
+  }
+
+  confirmOverwriteWithSaveCurrent(): void {
+    const pending = this.pendingCartRestore();
+    if (!pending) return;
+    this.parkCurrentCart();
+    this.pendingCartRestore.set(null);
+    this.applyRestoredCart(pending.entry, pending.mode === 'held');
+  }
+
+  confirmOverwriteDiscardCurrent(): void {
+    const pending = this.pendingCartRestore();
+    if (!pending) return;
+    this.posService.clearCart();
+    this.customerId.set(null);
+    this.customerName.set('');
+    this.customerPhone.set('');
+    this.orderNotes.set('');
+    this.pendingCartRestore.set(null);
+    this.applyRestoredCart(pending.entry, pending.mode === 'held');
+  }
+
+  cancelOverwriteRestore(): void {
+    const pending = this.pendingCartRestore();
+    if (pending?.mode === 'immediate') {
+      this.posHeldCartsService.parkCart(pending.entry);
+      this.showNotification('info', 'Venta entrante guardada en En Espera para no perderla');
+    }
+    this.pendingCartRestore.set(null);
+  }
+
+  private checkPendingImmediateCheckout(): void {
+    const staged = this.posHeldCartsService.consumeImmediateCheckout();
+    if (!staged) return;
+    if (this.posService.cartItems().length > 0) {
+      this.pendingCartRestore.set({ mode: 'immediate', entry: staged });
+      return;
+    }
+    this.applyRestoredCart(staged, false);
+  }
+
+  private applyRestoredCart(entry: HeldCartEntry, removeFromHeld: boolean): void {
+    if (entry.customer) {
+      this.customerId.set(entry.customer.id || null);
+      this.customerName.set(entry.customer.fullName || '');
+      if (entry.customer.phone) {
+        this.customerPhone.set(entry.customer.phone);
+      }
+    } else {
+      this.customerId.set(null);
+      this.customerName.set('');
+    }
+    if (entry.orderType) {
+      this.selectedOrderType.set(entry.orderType);
+    }
+    if (entry.notes !== undefined) {
+      this.orderNotes.set(entry.notes);
+    }
+
+    const effective = this.effectiveProducts();
+    const rawProds = this.posService.products();
+    const combos = this.combos();
+
+    for (const item of entry.items) {
+      if (item.isCombo) {
+        const foundCombo = combos.find((c) => c.id === (item.comboId || item.dishId));
+        if (foundCombo) {
+          this.posService.addComboToCart(foundCombo, item.quantity, undefined, item.notes);
+          continue;
+        }
+      }
+      const foundProd =
+        effective.find((p) => p.id === item.dishId) ||
+        rawProds.find((p) => p.id === item.dishId);
+      if (foundProd) {
+        this.posService.addToCart(foundProd, item.quantity, item.notes);
+      } else {
+        const fallbackProd: CachedProduct = {
+          id: item.dishId,
+          categoryId: '',
+          code: item.code || 'ITEM',
+          name: item.name,
+          salePrice: item.unitPrice,
+          isAvailable: true,
+          isUnlimited: true,
+          itemType: item.itemType ?? 'SERVICE',
+        };
+        this.posService.addToCart(fallbackProd, item.quantity, item.notes);
+      }
+    }
+
+    if (removeFromHeld) {
+      this.posHeldCartsService.removeCart(entry.id);
+    }
+    this.showNotification('success', `Pedido retomado: ${entry.customer?.fullName || entry.label}`);
   }
 
   setOrderType(type: OrderType): void {
