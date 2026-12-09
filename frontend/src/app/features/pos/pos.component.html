@@ -3452,7 +3452,7 @@
                   <strong class="text-sm text-primary">Bs. {{ ord.totalAmount | number:'1.2-2' }}</strong>
                 </div>
 
-                @if (ord.syncStatus === 'FAILED' && ord.localId != null) {
+                @if (ord.syncStatus === 'FAILED' && ord.localId !== undefined && ord.localId !== null) {
                   <div class="pt-1 flex justify-end">
                     <button
                       type="button"
