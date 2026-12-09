@@ -116,6 +116,10 @@ describe('Gym Feature Views Suite (N2)', () => {
   const branchContextMock = {
     activeBranchId: () => 'b1',
     activeBranch: () => ({ id: 'b1', name: 'Sucursal Norte', timezone: 'America/La_Paz' }),
+    branches: () => [
+      { id: 'b1', name: 'Sucursal Norte' },
+      { id: 'b2', name: 'Sucursal Sur' },
+    ],
     clear: vi.fn(),
   };
 
@@ -145,6 +149,21 @@ describe('Gym Feature Views Suite (N2)', () => {
               ])
             ),
             getCombos: vi.fn().mockReturnValue(of([])),
+            getCategories: vi.fn().mockReturnValue(
+              of([{ id: 'cat-srv', name: 'Membresías y Servicios' }])
+            ),
+            suggestNextDishCode: vi.fn().mockReturnValue(of({ nextCode: 'SRV-001', code: 'SRV-001' })),
+            createDish: vi.fn().mockReturnValue(
+              of({
+                id: 'dish-created-1',
+                categoryId: 'cat-srv',
+                code: 'SRV-001',
+                name: 'Membresía Funcional 3x',
+                salePrice: 220,
+                isActive: true,
+                itemType: 'SERVICE',
+              })
+            ),
           },
         },
         { provide: BranchContextService, useValue: branchContextMock },
@@ -193,7 +212,98 @@ describe('Gym Feature Views Suite (N2)', () => {
     addTriggerBtn.click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Mensualidad 30 Días [Servicio]');
+    const triggerSelectBtn = fixture.nativeElement.querySelector(
+      '[data-testid="plan-trigger-select-0-trigger"]'
+    ) as HTMLButtonElement | null;
+    if (triggerSelectBtn) {
+      triggerSelectBtn.click();
+      fixture.detectChanges();
+    }
+
+    expect(fixture.nativeElement.textContent).toContain('Mensualidad 30 Días');
+  });
+
+  it('PlansComponent expone horarios, tope diario, multisede, Reglas de Asignación y creación inline de servicio (OBS-035/036)', () => {
+    subscriptionMock.createPlan.mockReturnValue(
+      of({
+        id: 'plan-new-1',
+        tenantId: 't1',
+        name: 'Funcional 3x Semana',
+        planMode: 'DURATION',
+        durationDays: 30,
+        branchScope: 'MULTI_BRANCH',
+        allowedBranchIds: ['b1', 'b2'],
+        allowedDaysMask: 'MON,WED,FRI',
+        allowedTimeFrom: '06:00',
+        allowedTimeTo: '22:00',
+        maxCheckinsPerDay: 2,
+        allowFreeze: false,
+        maxFreezeDays: 0,
+        selectionPriority: 100,
+        isActive: true,
+        triggers: [],
+      })
+    );
+    subscriptionMock.replaceTriggers.mockReturnValue(of({ id: 'plan-new-1', name: 'Funcional 3x Semana', triggers: [] }));
+
+    const fixture = TestBed.createComponent(PlansComponent);
+    fixture.detectChanges();
+
+    const newBtnHost = fixture.nativeElement.querySelector('[data-testid="new-plan-btn"]');
+    const newBtn = newBtnHost?.querySelector('button') ?? newBtnHost;
+    newBtn.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Reglas de Asignación Automática');
+    expect(fixture.nativeElement.textContent).not.toContain('Triggers Automáticos');
+
+    const comp = fixture.componentInstance;
+    comp.name.set('Funcional 3x Semana');
+    comp.branchScope.set('MULTI_BRANCH');
+    comp.toggleAllowedBranch('b1', true);
+    comp.toggleAllowedBranch('b2', true);
+    comp.toggleAllowedDay('MON', true);
+    comp.toggleAllowedDay('WED', true);
+    comp.toggleAllowedDay('FRI', true);
+    comp.allowedTimeFrom.set('06:00');
+    comp.allowedTimeTo.set('22:00');
+    comp.maxCheckinsPerDay.set(2);
+
+    // Crear servicio equivalente inline y asociarlo
+    const openInlineBtn = fixture.nativeElement.querySelector('[data-testid="open-inline-service-btn"]') as HTMLButtonElement;
+    expect(openInlineBtn).toBeTruthy();
+    openInlineBtn.click();
+    fixture.detectChanges();
+
+    comp.newServicePrice.set(220);
+    comp.newServiceCategoryId.set('cat-srv');
+    const confirmHost = fixture.nativeElement.querySelector('[data-testid="confirm-inline-service-btn"]');
+    const confirmInlineBtn = (confirmHost?.querySelector('button') ?? confirmHost) as HTMLButtonElement;
+    confirmInlineBtn.click();
+    fixture.detectChanges();
+
+    const catalogSpy = TestBed.inject(CatalogService);
+    expect(catalogSpy.createDish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        itemType: 'SERVICE',
+        inventoryStrategy: 'NONE',
+        salePrice: 220,
+        categoryId: 'cat-srv',
+      })
+    );
+    expect(comp.editableTriggers().some((t) => t.catalogItemId === 'dish-created-1')).toBe(true);
+
+    comp.savePlan();
+    expect(subscriptionMock.createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        branchScope: 'MULTI_BRANCH',
+        allowedBranchIds: ['b1', 'b2'],
+        allowedDaysMask: 'MON,WED,FRI',
+        allowedTimeFrom: '06:00',
+        allowedTimeTo: '22:00',
+        maxCheckinsPerDay: 2,
+      })
+    );
   });
 
   it('ReceptionComponent muestra KPIs y ejecuta check-in rápido', async () => {

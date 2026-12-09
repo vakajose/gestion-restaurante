@@ -6,7 +6,7 @@ import { SubscriptionService } from '../../../core/services/subscription.service
 import { CatalogService } from '../../../core/services/catalog.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
+import { CategoryDto, ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
 import {
   BranchScope,
   CatalogItemKind,
@@ -21,6 +21,8 @@ import {
   DrawerComponent,
   IconComponent,
   PageWrapperComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
 } from '../../../shared/components/ui';
 
 interface EditableTriggerRow {
@@ -43,6 +45,7 @@ interface EditableTriggerRow {
     BadgeComponent,
     DrawerComponent,
     IconComponent,
+    SearchableSelectComponent,
   ],
   template: `
     <app-page-wrapper
@@ -125,8 +128,8 @@ interface EditableTriggerRow {
                   </strong>
                 </div>
                 <div>
-                  <span class="text-bodytext block text-[10px] uppercase">Disparadores</span>
-                  <strong class="text-primary">{{ plan.triggers.length }} enlace(s)</strong>
+                  <span class="text-bodytext block text-[10px] uppercase">Activación POS / Alta</span>
+                  <strong class="text-primary">{{ plan.triggers.length }} regla(s)</strong>
                 </div>
               </div>
 
@@ -137,7 +140,7 @@ interface EditableTriggerRow {
                   (click)="$event.stopPropagation(); openEditDrawer(plan)"
                   class="font-semibold text-primary hover:underline cursor-pointer"
                 >
-                  Editar plan y triggers
+                  Editar plan y reglas
                 </button>
                 <button
                   type="button"
@@ -157,7 +160,7 @@ interface EditableTriggerRow {
         pageDrawer
         [isOpen]="drawerOpen()"
         [title]="selectedPlan() ? selectedPlan()!.name : 'Nuevo Plan de Membresía'"
-        subtitle="Define reglas de vigencia, freeze y disparadores automáticos POS/Onboarding."
+        subtitle="Define reglas de vigencia, horarios permitidos, congelamiento y qué ventas POS o altas activan el plan."
         [isDirty]="isDirty()"
         [hasFooter]="true"
         width="lg"
@@ -293,31 +296,205 @@ interface EditableTriggerRow {
                 />
               </div>
             }
+
+            <!-- Restricciones de Cobertura, Horarios y Límite Diario (OBS-036) -->
+            <div class="sm:col-span-2 p-3.5 rounded-lg border border-border bg-surface-muted/40 space-y-3" data-testid="plan-restrictions-box">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-link">Restricciones de Acceso y Cobertura</h4>
+                <span class="text-[11px] text-bodytext">Opcional (vacío = acceso libre todos los días y horarios)</span>
+              </div>
+
+              @if (branchScope() === 'MULTI_BRANCH') {
+                <div>
+                  <span class="text-xs font-semibold text-link block mb-1.5">Sucursales Habilitadas (Multisucursal)</span>
+                  @if (availableBranches().length === 0) {
+                    <p class="text-[11px] text-bodytext italic">No hay otras sucursales cargadas para seleccionar.</p>
+                  } @else {
+                    <div class="flex flex-wrap gap-2">
+                      @for (br of availableBranches(); track br.id) {
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-surface text-xs cursor-pointer">
+                          <input
+                            type="checkbox"
+                            [checked]="allowedBranchIds().includes(br.id)"
+                            (change)="toggleAllowedBranch(br.id, $any($event.target).checked)"
+                            class="rounded border-border text-primary focus:ring-primary"
+                          />
+                          <span>{{ br.name }}</span>
+                        </label>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              <div>
+                <span class="text-xs font-semibold text-link block mb-1.5">Días Permitidos de la Semana</span>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (day of weekDays; track day.code) {
+                    <label
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors"
+                      [class.bg-lightprimary]="allowedDays().includes(day.code)"
+                      [class.border-primary]="allowedDays().includes(day.code)"
+                      [class.text-primary]="allowedDays().includes(day.code)"
+                      [class.bg-surface]="!allowedDays().includes(day.code)"
+                      [class.border-border]="!allowedDays().includes(day.code)"
+                      [attr.data-testid]="'plan-day-' + day.code"
+                    >
+                      <input
+                        type="checkbox"
+                        class="sr-only"
+                        [checked]="allowedDays().includes(day.code)"
+                        (change)="toggleAllowedDay(day.code, $any($event.target).checked)"
+                      />
+                      <span>{{ day.label }}</span>
+                    </label>
+                  }
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label for="plan-time-from" class="text-xs font-semibold text-link block mb-1">Hora Desde</label>
+                  <input
+                    id="plan-time-from"
+                    type="time"
+                    [ngModel]="allowedTimeFrom()"
+                    (ngModelChange)="allowedTimeFrom.set($event || ''); isDirty.set(true)"
+                    class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label for="plan-time-to" class="text-xs font-semibold text-link block mb-1">Hora Hasta</label>
+                  <input
+                    id="plan-time-to"
+                    type="time"
+                    [ngModel]="allowedTimeTo()"
+                    (ngModelChange)="allowedTimeTo.set($event || ''); isDirty.set(true)"
+                    class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label for="plan-max-checkins" class="text-xs font-semibold text-link block mb-1">Máx. Ingresos / Día</label>
+                  <input
+                    id="plan-max-checkins"
+                    type="number"
+                    min="1"
+                    placeholder="Sin límite"
+                    [ngModel]="maxCheckinsPerDay()"
+                    (ngModelChange)="maxCheckinsPerDay.set($event ? Math.max(1, +$event) : null); isDirty.set(true)"
+                    class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- Triggers N:M -->
+          <!-- Reglas de Asignación Automática (OBS-035) -->
           <div class="p-4 rounded-lg border border-border bg-surface-muted/50 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-link">
-                  Disparadores Automáticos (Triggers N:M)
+                  Reglas de Asignación Automática
                 </h3>
                 <p class="text-[11px] text-bodytext">
-                  Enlaza cualquier Producto, Servicio o Combo del catálogo vendido en POS (o el alta de nuevos clientes) para activar este plan sin intervención manual.
+                  Define qué Producto, Servicio o Combo vendido en Punto de Venta (o el alta de un nuevo socio) activa automáticamente este plan.
                 </p>
               </div>
-              <button
-                type="button"
-                data-testid="add-plan-trigger-btn"
-                (click)="addTriggerRow()"
-                class="px-2.5 py-1.5 rounded bg-lightprimary text-primary text-xs font-semibold hover:bg-primary hover:text-white transition-colors cursor-pointer shrink-0"
-              >
-                + Añadir trigger
-              </button>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="open-inline-service-btn"
+                  (click)="openInlineServiceForm()"
+                  class="px-2.5 py-1.5 rounded border border-primary/40 bg-surface text-primary text-xs font-semibold hover:bg-lightprimary transition-colors cursor-pointer"
+                >
+                  + Crear Servicio equivalente y asociar
+                </button>
+                <button
+                  type="button"
+                  data-testid="add-plan-trigger-btn"
+                  (click)="addTriggerRow()"
+                  class="px-2.5 py-1.5 rounded bg-lightprimary text-primary text-xs font-semibold hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                >
+                  + Añadir Regla
+                </button>
+              </div>
             </div>
 
+            @if (creatingServiceOpen()) {
+              <div class="p-3 rounded-lg border border-primary/40 bg-surface space-y-2.5" data-testid="inline-service-form">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-primary">Nuevo Servicio en Catálogo POS (sin inventario)</span>
+                  <button
+                    type="button"
+                    (click)="creatingServiceOpen.set(false)"
+                    class="text-xs text-bodytext hover:text-link cursor-pointer"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+                @if (categories().length === 0) {
+                  <p class="text-xs text-warning">
+                    No existen categorías en el catálogo. Crea primero una categoría en Catálogo antes de generar el servicio.
+                  </p>
+                } @else {
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
+                    <div class="sm:col-span-5">
+                      <label for="inline-srv-name" class="block font-semibold text-link mb-1">Nombre del Servicio</label>
+                      <input
+                        id="inline-srv-name"
+                        type="text"
+                        [ngModel]="newServiceName()"
+                        (ngModelChange)="newServiceName.set($event)"
+                        class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+                        placeholder="Ej: Mensualidad Gimnasio"
+                      />
+                    </div>
+                    <div class="sm:col-span-3">
+                      <label for="inline-srv-price" class="block font-semibold text-link mb-1">Precio Venta (Bs.)</label>
+                      <input
+                        id="inline-srv-price"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        [ngModel]="newServicePrice()"
+                        (ngModelChange)="newServicePrice.set(Math.max(0, +$event || 0))"
+                        class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+                      />
+                    </div>
+                    <div class="sm:col-span-4">
+                      <label for="inline-srv-cat" class="block font-semibold text-link mb-1">Categoría</label>
+                      <select
+                        id="inline-srv-cat"
+                        [ngModel]="newServiceCategoryId()"
+                        (ngModelChange)="newServiceCategoryId.set($event)"
+                        class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+                      >
+                        @for (cat of categories(); track cat.id) {
+                          <option [value]="cat.id">{{ cat.name }}</option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+                  <div class="flex justify-end gap-2 pt-1">
+                    <app-button variant="neutral" size="sm" (btnClick)="creatingServiceOpen.set(false)">
+                      Cancelar
+                    </app-button>
+                    <app-button
+                      variant="primary"
+                      size="sm"
+                      data-testid="confirm-inline-service-btn"
+                      [disabled]="isCreatingService() || !newServiceName().trim() || !newServiceCategoryId()"
+                      (btnClick)="createInlineService()"
+                    >
+                      {{ isCreatingService() ? 'Creando...' : 'Crear y Asociar al Plan' }}
+                    </app-button>
+                  </div>
+                }
+              </div>
+            }
+
             @if (editableTriggers().length === 0) {
-              <p class="text-xs text-bodytext italic">Sin triggers configurados (solo asignación manual en Recepción).</p>
+              <p class="text-xs text-bodytext italic">Sin reglas configuradas (requiere cobro manual o autorización en Recepción).</p>
             } @else {
               <div class="space-y-2">
                 @for (tr of editableTriggers(); track $index; let idx = $index) {
@@ -335,16 +512,14 @@ interface EditableTriggerRow {
 
                     @if (tr.triggerSource === 'CATALOG_ITEM') {
                       <div class="sm:col-span-5">
-                        <select
-                          [ngModel]="tr.catalogItemId"
-                          (ngModelChange)="onTriggerCatalogItemChange(idx, $event)"
-                          class="w-full px-2 py-1.5 rounded border border-border bg-surface text-link"
-                        >
-                          <option value="">Seleccionar producto, servicio o combo...</option>
-                          @for (opt of selectableCatalogItems(); track opt.id) {
-                            <option [value]="opt.id">{{ opt.label }}</option>
-                          }
-                        </select>
+                        <app-searchable-select
+                          [options]="catalogSelectOptions()"
+                          [value]="tr.catalogItemId"
+                          (valueChange)="onTriggerCatalogItemChange(idx, $event)"
+                          [compact]="true"
+                          [testId]="'plan-trigger-select-' + idx"
+                          placeholder="Buscar producto, servicio o combo..."
+                        ></app-searchable-select>
                       </div>
                     } @else {
                       <div class="sm:col-span-5 text-[11px] text-bodytext italic px-2">
@@ -368,7 +543,7 @@ interface EditableTriggerRow {
                         type="button"
                         (click)="removeTriggerRow(idx)"
                         class="p-1 text-error hover:bg-lighterror rounded cursor-pointer"
-                        title="Quitar trigger"
+                        title="Quitar regla"
                       >
                         <app-icon name="trash-bin" size="xs"></app-icon>
                       </button>
@@ -408,6 +583,7 @@ export class PlansComponent implements OnInit {
   readonly plans = signal<SubscriptionPlanDto[]>([]);
   readonly dishes = signal<DishPriceDto[]>([]);
   readonly combos = signal<ComboDto[]>([]);
+  readonly categories = signal<CategoryDto[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
 
@@ -421,24 +597,61 @@ export class PlansComponent implements OnInit {
   readonly durationDays = signal<number>(30);
   readonly totalSessions = signal<number>(10);
   readonly branchScope = signal<BranchScope>('SINGLE_BRANCH');
+  readonly allowedBranchIds = signal<string[]>([]);
+  readonly allowedDays = signal<string[]>([]);
+  readonly allowedTimeFrom = signal<string>('');
+  readonly allowedTimeTo = signal<string>('');
+  readonly maxCheckinsPerDay = signal<number | null>(null);
   readonly selectionPriority = signal<number>(100);
   readonly allowFreeze = signal<boolean>(true);
   readonly maxFreezeDays = signal<number>(15);
   readonly editableTriggers = signal<EditableTriggerRow[]>([]);
 
-  readonly selectableCatalogItems = computed<{ id: string; kind: CatalogItemKind; label: string }[]>(() => {
+  readonly creatingServiceOpen = signal<boolean>(false);
+  readonly newServiceName = signal<string>('');
+  readonly newServicePrice = signal<number>(0);
+  readonly newServiceCategoryId = signal<string>('');
+  readonly isCreatingService = signal<boolean>(false);
+
+  readonly weekDays = [
+    { code: 'MON', label: 'Lun' },
+    { code: 'TUE', label: 'Mar' },
+    { code: 'WED', label: 'Mié' },
+    { code: 'THU', label: 'Jue' },
+    { code: 'FRI', label: 'Vie' },
+    { code: 'SAT', label: 'Sáb' },
+    { code: 'SUN', label: 'Dom' },
+  ] as const;
+
+  readonly availableBranches = computed(() => {
+    const fn = (this.branchContextService as unknown as { branches?: () => { id: string; name: string }[] }).branches;
+    return typeof fn === 'function' ? (fn() ?? []) : [];
+  });
+
+  readonly selectableCatalogItems = computed<{ id: string; kind: CatalogItemKind; label: string; code?: string }[]>(() => {
     const dishOptions = this.dishes().map((d) => ({
       id: d.dishId,
       kind: 'DISH' as CatalogItemKind,
       label: `${d.name}${d.itemType === 'SERVICE' ? ' [Servicio]' : ' [Producto]'}`,
+      code: d.code,
     }));
     const comboOptions = this.combos().map((c) => ({
       id: c.id,
       kind: 'COMBO' as CatalogItemKind,
       label: `${c.name} [Combo]`,
+      code: c.code,
     }));
     return [...dishOptions, ...comboOptions];
   });
+
+  readonly catalogSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.selectableCatalogItems().map((item) => ({
+      value: item.id,
+      label: item.label,
+      code: item.code,
+      sublabel: item.kind === 'COMBO' ? 'Combo / Pack' : 'Ítem de catálogo',
+    }))
+  );
 
   ngOnInit(): void {
     this.loadPlans();
@@ -449,6 +662,17 @@ export class PlansComponent implements OnInit {
     this.catalogService.getCombos(branchId).subscribe({
       next: (list) => this.combos.set(list ?? []),
     });
+    if (typeof this.catalogService.getCategories === 'function') {
+      this.catalogService.getCategories().subscribe({
+        next: (cats) => {
+          const list = cats ?? [];
+          this.categories.set(list);
+          if (!this.newServiceCategoryId() && list.length > 0) {
+            this.newServiceCategoryId.set(list[0].id);
+          }
+        },
+      });
+    }
   }
 
   loadPlans(): void {
@@ -463,6 +687,7 @@ export class PlansComponent implements OnInit {
   }
 
   openCreateDrawer(): void {
+    const activeBranchId = this.branchContextService.activeBranchId();
     this.selectedPlan.set(null);
     this.name.set('');
     this.description.set('');
@@ -470,10 +695,16 @@ export class PlansComponent implements OnInit {
     this.durationDays.set(30);
     this.totalSessions.set(10);
     this.branchScope.set('SINGLE_BRANCH');
+    this.allowedBranchIds.set(activeBranchId ? [activeBranchId] : []);
+    this.allowedDays.set([]);
+    this.allowedTimeFrom.set('');
+    this.allowedTimeTo.set('');
+    this.maxCheckinsPerDay.set(null);
     this.selectionPriority.set(100);
     this.allowFreeze.set(true);
     this.maxFreezeDays.set(15);
     this.editableTriggers.set([]);
+    this.creatingServiceOpen.set(false);
     this.isDirty.set(false);
     this.drawerOpen.set(true);
   }
@@ -489,6 +720,15 @@ export class PlansComponent implements OnInit {
     this.durationDays.set(plan.durationDays ?? 30);
     this.totalSessions.set(plan.totalSessions ?? 10);
     this.branchScope.set(plan.branchScope);
+    this.allowedBranchIds.set([...(plan.allowedBranchIds ?? [])]);
+    this.allowedDays.set(
+      plan.allowedDaysMask
+        ? plan.allowedDaysMask.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean)
+        : []
+    );
+    this.allowedTimeFrom.set(plan.allowedTimeFrom ? plan.allowedTimeFrom.slice(0, 5) : '');
+    this.allowedTimeTo.set(plan.allowedTimeTo ? plan.allowedTimeTo.slice(0, 5) : '');
+    this.maxCheckinsPerDay.set(plan.maxCheckinsPerDay ?? null);
     this.selectionPriority.set(plan.selectionPriority);
     this.allowFreeze.set(plan.allowFreeze);
     this.maxFreezeDays.set(plan.maxFreezeDays);
@@ -501,8 +741,100 @@ export class PlansComponent implements OnInit {
         isActive: t.isActive,
       }))
     );
+    this.creatingServiceOpen.set(false);
     this.isDirty.set(false);
     this.drawerOpen.set(true);
+  }
+
+  toggleAllowedBranch(branchId: string, checked: boolean): void {
+    this.allowedBranchIds.update((list) =>
+      checked ? (list.includes(branchId) ? list : [...list, branchId]) : list.filter((id) => id !== branchId)
+    );
+    this.isDirty.set(true);
+  }
+
+  toggleAllowedDay(dayCode: string, checked: boolean): void {
+    this.allowedDays.update((list) =>
+      checked ? (list.includes(dayCode) ? list : [...list, dayCode]) : list.filter((d) => d !== dayCode)
+    );
+    this.isDirty.set(true);
+  }
+
+  openInlineServiceForm(): void {
+    this.newServiceName.set(this.name().trim() || 'Servicio de Membresía');
+    if (!this.newServiceCategoryId() && this.categories().length > 0) {
+      this.newServiceCategoryId.set(this.categories()[0].id);
+    }
+    this.creatingServiceOpen.set(true);
+  }
+
+  createInlineService(): void {
+    const cleanName = this.newServiceName().trim();
+    const categoryId = this.newServiceCategoryId();
+    if (!cleanName || !categoryId || this.isCreatingService()) {
+      return;
+    }
+    this.isCreatingService.set(true);
+    const activeBranchId = this.branchContextService.activeBranchId() || null;
+
+    const persistWithCode = (code: string) => {
+      this.catalogService
+        .createDish({
+          categoryId,
+          branchId: activeBranchId,
+          code,
+          name: cleanName,
+          salePrice: Math.max(0, Number(this.newServicePrice() || 0)),
+          isActive: true,
+          itemType: 'SERVICE',
+          inventoryStrategy: 'NONE',
+        })
+        .subscribe({
+          next: (created) => {
+            const addedPrice: DishPriceDto = {
+              dishId: created.id,
+              code: created.code,
+              name: created.name,
+              description: created.description ?? null,
+              categoryId: created.categoryId,
+              categoryName: this.categories().find((c) => c.id === created.categoryId)?.name || 'Servicios',
+              basePrice: created.salePrice,
+              effectivePrice: created.salePrice,
+              hasOverride: false,
+              isAvailable: true,
+              branchId: activeBranchId,
+              itemType: created.itemType ?? 'SERVICE',
+            };
+            this.dishes.update((list) => [addedPrice, ...list]);
+            this.editableTriggers.update((rows) => [
+              ...rows,
+              {
+                triggerSource: 'CATALOG_ITEM',
+                catalogItemId: created.id,
+                catalogItemKind: 'DISH',
+                quantityMultiplier: 1,
+                isActive: true,
+              },
+            ]);
+            this.isCreatingService.set(false);
+            this.creatingServiceOpen.set(false);
+            this.isDirty.set(true);
+            this.notificationService?.show('success', `Servicio "${created.name}" creado y asociado al plan.`);
+          },
+          error: () => {
+            this.isCreatingService.set(false);
+          },
+        });
+    };
+
+    if (typeof this.catalogService.suggestNextDishCode === 'function') {
+      this.catalogService.suggestNextDishCode(categoryId).subscribe({
+        next: (res) => persistWithCode(res?.nextCode || `SRV-${Date.now().toString().slice(-4)}`),
+        error: () => persistWithCode(`SRV-${Date.now().toString().slice(-4)}`),
+      });
+    } else {
+      persistWithCode(`SRV-${Date.now().toString().slice(-4)}`);
+    }
   }
 
   addTriggerRow(): void {
@@ -546,6 +878,10 @@ export class PlansComponent implements OnInit {
     this.isSaving.set(true);
     const activeBranchId = this.branchContextService.activeBranchId() || null;
 
+    const canonicalDays = this.weekDays
+      .map((d) => d.code)
+      .filter((code) => this.allowedDays().includes(code));
+
     const payload: CreateSubscriptionPlanRequest = {
       name: this.name().trim(),
       description: this.description().trim() || null,
@@ -554,7 +890,16 @@ export class PlansComponent implements OnInit {
       totalSessions: this.planMode() === 'SESSION_PACK' ? this.totalSessions() : null,
       branchScope: this.branchScope(),
       defaultBranchId: activeBranchId,
-      allowedBranchIds: activeBranchId ? [activeBranchId] : [],
+      allowedBranchIds:
+        this.branchScope() === 'MULTI_BRANCH'
+          ? this.allowedBranchIds()
+          : activeBranchId
+            ? [activeBranchId]
+            : [],
+      allowedDaysMask: canonicalDays.length > 0 ? canonicalDays.join(',') : null,
+      allowedTimeFrom: this.allowedTimeFrom() ? this.allowedTimeFrom() : null,
+      allowedTimeTo: this.allowedTimeTo() ? this.allowedTimeTo() : null,
+      maxCheckinsPerDay: this.maxCheckinsPerDay() ? Math.max(1, Number(this.maxCheckinsPerDay())) : null,
       allowFreeze: this.allowFreeze(),
       maxFreezeDays: this.allowFreeze() ? this.maxFreezeDays() : 0,
       selectionPriority: this.selectionPriority(),
