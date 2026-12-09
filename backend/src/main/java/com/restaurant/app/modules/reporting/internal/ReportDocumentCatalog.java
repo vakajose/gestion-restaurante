@@ -47,6 +47,7 @@ final class ReportDocumentCatalog {
                     new ReportVariableDto("payments", "Desglose de Pagos ({{#each payments}})", "Pagos", "payments"),
                     new ReportVariableDto("amountTenderedFormatted", "Monto Recibido", "Pagos", "120.00"),
                     new ReportVariableDto("changeAmountFormatted", "Vuelto Entregado", "Pagos", "6.00"),
+                    new ReportVariableDto("notesText", "Nota / Observación de Venta", "Pie", "Sin observaciones"),
                     new ReportVariableDto("footerMessage", "Mensaje al Pie", "Pie", "¡Gracias por su preferencia!")
                 )
             )

@@ -26,6 +26,7 @@ import {
   TemplateSectionKey,
   VisualTemplateConfig,
   buildTemplateFromVisualConfig,
+  getAvailableSectionsForDocument,
   getDefaultVisualConfig,
   parseVisualConfig,
   serializeVisualConfig,
@@ -142,6 +143,12 @@ export class ReportingTemplatesComponent implements OnInit {
   );
 
   readonly sectionLabels = TEMPLATE_SECTION_LABELS;
+
+  readonly availableSectionsToAdd = computed<TemplateSectionKey[]>(() => {
+    const allowed = getAvailableSectionsForDocument(this.formModuleCode(), this.formReportType());
+    const active = new Set(this.visualConfig().sectionOrder);
+    return allowed.filter((s) => !active.has(s));
+  });
 
   readonly activeEditorVariables = computed<ReportVariableDefinition[]>(() => {
     const mod = this.formModuleCode();
@@ -406,6 +413,23 @@ export class ReportingTemplatesComponent implements OnInit {
     key: K,
     value: VisualTemplateConfig[K]
   ): void {
+    const sectionSyncMap: Partial<Record<keyof VisualTemplateConfig, TemplateSectionKey>> = {
+      showNotes: 'notes',
+      showCustomNote: 'customNote',
+      showSignatures: 'signatures',
+      showKpis: 'kpis',
+    };
+    const mappedSection = sectionSyncMap[key];
+
+    if (mappedSection && typeof value === 'boolean') {
+      if (value) {
+        this.addVisualSection(mappedSection);
+      } else {
+        this.removeVisualSection(mappedSection);
+      }
+      return;
+    }
+
     this.visualConfig.update((prev) => ({ ...prev, [key]: value }));
     this.rebuildFromVisualConfig();
   }
@@ -414,6 +438,47 @@ export class ReportingTemplatesComponent implements OnInit {
     if (this.editorMode() === 'visual') {
       this.rebuildFromVisualConfig();
     }
+  }
+
+  addVisualSection(section: TemplateSectionKey): void {
+    this.visualConfig.update((prev) => {
+      const nextOrder = [...prev.sectionOrder];
+      if (!nextOrder.includes(section)) {
+        const footerIdx = nextOrder.indexOf('footer');
+        if (footerIdx >= 0 && section !== 'footer') {
+          nextOrder.splice(footerIdx, 0, section);
+        } else {
+          nextOrder.push(section);
+        }
+      }
+      return {
+        ...prev,
+        sectionOrder: nextOrder,
+        ...(section === 'notes' ? { showNotes: true } : {}),
+        ...(section === 'customNote' ? { showCustomNote: true } : {}),
+        ...(section === 'signatures' ? { showSignatures: true } : {}),
+        ...(section === 'kpis' ? { showKpis: true } : {}),
+      };
+    });
+    this.rebuildFromVisualConfig();
+  }
+
+  removeVisualSection(section: TemplateSectionKey): void {
+    this.visualConfig.update((prev) => {
+      if (prev.sectionOrder.length <= 1) {
+        return prev;
+      }
+      const nextOrder = prev.sectionOrder.filter((s) => s !== section);
+      return {
+        ...prev,
+        sectionOrder: nextOrder,
+        ...(section === 'notes' ? { showNotes: false } : {}),
+        ...(section === 'customNote' ? { showCustomNote: false } : {}),
+        ...(section === 'signatures' ? { showSignatures: false } : {}),
+        ...(section === 'kpis' ? { showKpis: false } : {}),
+      };
+    });
+    this.rebuildFromVisualConfig();
   }
 
   moveVisualSection(index: number, delta: -1 | 1): void {

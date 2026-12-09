@@ -50,6 +50,7 @@ export const DEFAULT_REPORT_DOCUMENT_CATALOG: ReportDocumentDefinition[] = [
       { key: 'paymentMethod', label: 'Método de Pago', group: 'Pagos', sampleValue: 'EFECTIVO' },
       { key: 'amountTenderedFormatted', label: 'Recibido', group: 'Pagos', sampleValue: '120.00' },
       { key: 'changeAmountFormatted', label: 'Vuelto', group: 'Pagos', sampleValue: '6.00' },
+      { key: 'notesText', label: 'Nota / Observación de Venta', group: 'Pie', sampleValue: 'Sin observaciones' },
       { key: 'footerMessage', label: 'Mensaje al Pie', group: 'Pie', sampleValue: '¡Gracias por su preferencia!' },
     ],
   },

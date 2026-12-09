@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildTemplateFromVisualConfig,
+  getAvailableSectionsForDocument,
   getDefaultVisualConfig,
   parseVisualConfig,
   serializeVisualConfig,
@@ -61,5 +62,38 @@ describe('template-visual-builder (Constructor Visual Paramétrico, TASK-1020)',
     expect(analyticsTpl.htmlTemplate).toContain('{{#each columns}}');
     expect(analyticsTpl.htmlTemplate).toContain('{{#each rows}}');
     expect(analyticsTpl.htmlTemplate).toContain('{{#each kpis}}');
+  });
+
+  it('permite configurar todos los campos (incluyendo showUnitPrice=false en DETAILED, subtítulo, nota de venta y nota personalizada fija)', () => {
+    const sections = getAvailableSectionsForDocument('POS', 'SALES_RECEIPT');
+    expect(sections).toContain('notes');
+    expect(sections).toContain('customNote');
+
+    const cfg = getDefaultVisualConfig('POS', 'SALES_RECEIPT', 'DETAILED');
+    cfg.subtitle = 'Sucursal Gourmet';
+    cfg.showLegalName = false;
+    cfg.showBranchName = false;
+    cfg.showCustomer = false;
+    cfg.showModality = false;
+    cfg.showUnitPrice = false;
+    cfg.showSubtotal = false;
+    cfg.showDiscounts = false;
+    cfg.showNotes = true;
+    cfg.showCustomNote = true;
+    cfg.customNote = 'WiFi Clientes: Tecton2026';
+    cfg.sectionOrder = ['header', 'items', 'totals', 'notes', 'customNote', 'footer'];
+
+    const compiled = buildTemplateFromVisualConfig('POS', 'SALES_RECEIPT', 'ROLL_80MM', 'DETAILED', cfg);
+
+    expect(compiled.htmlTemplate).toContain('Sucursal Gourmet');
+    expect(compiled.htmlTemplate).not.toContain('{{company.legalName}}');
+    expect(compiled.htmlTemplate).not.toContain('{{branch.name}}');
+    expect(compiled.htmlTemplate).not.toContain('{{customerName}}');
+    expect(compiled.htmlTemplate).not.toContain('{{modalityLabel}}');
+    expect(compiled.htmlTemplate).not.toContain('{{unitPriceFormatted}}');
+    expect(compiled.htmlTemplate).not.toContain('{{subtotalFormatted}}');
+    expect(compiled.htmlTemplate).not.toContain('{{#each discounts}}');
+    expect(compiled.htmlTemplate).toContain('{{{notes}}}');
+    expect(compiled.htmlTemplate).toContain('WiFi Clientes: Tecton2026');
   });
 });

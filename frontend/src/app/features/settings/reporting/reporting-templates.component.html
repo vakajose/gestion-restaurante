@@ -516,14 +516,38 @@
               </app-form-field>
             </div>
 
-            <app-form-field label="Mensaje al Pie del Documento">
-              <input
-                type="text"
-                [ngModel]="visualConfig().footerMessage"
-                (ngModelChange)="updateVisualField('footerMessage', $event)"
-                class="w-full text-xs py-2 px-3 rounded-lg bg-canvas border border-border"
-              />
-            </app-form-field>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <app-form-field label="Subtítulo en Cabecera (Opcional)">
+                <input
+                  type="text"
+                  [ngModel]="visualConfig().subtitle"
+                  (ngModelChange)="updateVisualField('subtitle', $event)"
+                  placeholder="Ej. Sucursal Central · Comida al Paso"
+                  class="w-full text-xs py-2 px-3 rounded-lg bg-canvas border border-border"
+                />
+              </app-form-field>
+              <app-form-field label="Mensaje al Pie del Documento">
+                <input
+                  type="text"
+                  [ngModel]="visualConfig().footerMessage"
+                  (ngModelChange)="updateVisualField('footerMessage', $event)"
+                  class="w-full text-xs py-2 px-3 rounded-lg bg-canvas border border-border"
+                />
+              </app-form-field>
+            </div>
+
+            @if (visualConfig().showCustomNote || visualConfig().sectionOrder.includes('customNote')) {
+              <app-form-field label="Texto de Nota Personalizada Fija">
+                <input
+                  type="text"
+                  data-testid="visual-custom-note-input"
+                  [ngModel]="visualConfig().customNote"
+                  (ngModelChange)="updateVisualField('customNote', $event)"
+                  placeholder="Ej. WiFi: Invitados123 · Conserve su comprobante"
+                  class="w-full text-xs py-2 px-3 rounded-lg bg-canvas border border-border"
+                />
+              </app-form-field>
+            }
 
             <!-- Toggles de Campos Visibles -->
             <div class="p-3 rounded-xl bg-canvas border border-border space-y-2">
@@ -536,8 +560,16 @@
                   <span>Logo de Empresa</span>
                 </label>
                 <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" [ngModel]="visualConfig().showLegalName" (ngModelChange)="updateVisualField('showLegalName', $event)" />
+                  <span>Razón Social / Marca</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" [ngModel]="visualConfig().showNit" (ngModelChange)="updateVisualField('showNit', $event)" />
                   <span>NIT / RUC</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" [ngModel]="visualConfig().showBranchName" (ngModelChange)="updateVisualField('showBranchName', $event)" />
+                  <span>Nombre de Sucursal</span>
                 </label>
                 <label class="inline-flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" [ngModel]="visualConfig().showBranchAddress" (ngModelChange)="updateVisualField('showBranchAddress', $event)" />
@@ -553,6 +585,26 @@
                     <span>Nombre de Cajero</span>
                   </label>
                   <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showModality" (ngModelChange)="updateVisualField('showModality', $event)" />
+                    <span>Modalidad de Venta</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showCustomer" (ngModelChange)="updateVisualField('showCustomer', $event)" />
+                    <span>Cliente y CI/NIT</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showUnitPrice" (ngModelChange)="updateVisualField('showUnitPrice', $event)" />
+                    <span>Precio Unitario (P.U.)</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showSubtotal" (ngModelChange)="updateVisualField('showSubtotal', $event)" />
+                    <span>Subtotal</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showDiscounts" (ngModelChange)="updateVisualField('showDiscounts', $event)" />
+                    <span>Descuentos</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" [ngModel]="visualConfig().showPaymentBreakdown" (ngModelChange)="updateVisualField('showPaymentBreakdown', $event)" />
                     <span>Desglose Pago Mixto</span>
                   </label>
@@ -561,11 +613,35 @@
                     <span>Recibido y Vuelto</span>
                   </label>
                   <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showNotes" (ngModelChange)="updateVisualField('showNotes', $event)" />
+                    <span>Nota de la Venta</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showCustomNote" (ngModelChange)="updateVisualField('showCustomNote', $event)" />
+                    <span>Nota Personalizada Fija</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" [ngModel]="visualConfig().showReprintBadge" (ngModelChange)="updateVisualField('showReprintBadge', $event)" />
                     <span>Sello de Reimpresión</span>
                   </label>
                 }
                 @if (formReportType() === 'SHIFT_SUMMARY') {
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showCashier" (ngModelChange)="updateVisualField('showCashier', $event)" />
+                    <span>Cajero Responsable</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showPaymentBreakdown" (ngModelChange)="updateVisualField('showPaymentBreakdown', $event)" />
+                    <span>Ingresos por Método</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showNotes" (ngModelChange)="updateVisualField('showNotes', $event)" />
+                    <span>Observaciones de Cierre</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showCustomNote" (ngModelChange)="updateVisualField('showCustomNote', $event)" />
+                    <span>Nota Personalizada Fija</span>
+                  </label>
                   <label class="inline-flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" [ngModel]="visualConfig().showSignatures" (ngModelChange)="updateVisualField('showSignatures', $event)" />
                     <span>Bloque de Firmas</span>
@@ -576,14 +652,18 @@
                     <input type="checkbox" [ngModel]="visualConfig().showKpis" (ngModelChange)="updateVisualField('showKpis', $event)" />
                     <span>Tarjetas Resumen (KPIs)</span>
                   </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" [ngModel]="visualConfig().showCustomNote" (ngModelChange)="updateVisualField('showCustomNote', $event)" />
+                    <span>Nota Personalizada Fija</span>
+                  </label>
                 }
               </div>
             </div>
 
-            <!-- Reordenamiento de Bloques -->
-            <div class="p-3 rounded-xl bg-canvas border border-border space-y-2">
+            <!-- Gestión de Componentes y Orden de Bloques -->
+            <div class="p-3 rounded-xl bg-canvas border border-border space-y-2.5">
               <div class="text-[11px] font-bold uppercase tracking-wider text-subtitle">
-                Orden de Bloques del Documento
+                Componentes y Orden de Bloques
               </div>
               <div class="space-y-1.5">
                 @for (sec of visualConfig().sectionOrder; track sec; let idx = $index) {
@@ -608,10 +688,40 @@
                       >
                         ↓
                       </button>
+                      <button
+                        type="button"
+                        [disabled]="visualConfig().sectionOrder.length <= 1"
+                        (click)="removeVisualSection(sec)"
+                        [attr.data-testid]="'remove-section-' + sec"
+                        class="px-2 py-0.5 rounded bg-canvas border border-border text-rose-600 hover:bg-rose-50 text-[11px] font-bold disabled:opacity-30 cursor-pointer"
+                        title="Quitar componente"
+                      >
+                        &times;
+                      </button>
                     </div>
                   </div>
                 }
               </div>
+
+              @if (availableSectionsToAdd().length > 0) {
+                <div class="pt-2 border-t border-border/70 space-y-1.5">
+                  <div class="text-[11px] font-semibold text-subtitle">
+                    Agregar componente al documento:
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (avail of availableSectionsToAdd(); track avail) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'add-section-' + avail"
+                        (click)="addVisualSection(avail)"
+                        class="px-2.5 py-1 rounded-lg bg-surface hover:bg-primary/10 border border-border hover:border-primary/40 text-[11px] font-semibold text-title transition-colors cursor-pointer"
+                      >
+                        + {{ getSectionLabel(avail) }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             </div>
           </div>
         } @else if (editorMode() === 'wysiwyg') {

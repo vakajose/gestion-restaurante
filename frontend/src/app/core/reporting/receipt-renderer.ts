@@ -179,6 +179,7 @@ export function renderSalesReceiptHtml(
     itemsRows: itemsHtml,
     discountsRows: discountsHtml,
     notes: notesHtml,
+    notesText: data.notes?.trim() || '',
   };
 
   let normalizedTpl = template.htmlTemplate;

@@ -258,4 +258,48 @@ describe('ReportingTemplatesComponent', () => {
       }, 20);
     });
   });
+
+  it('permite agregar, quitar y editar componentes como Nota de la Venta y Nota Personalizada Fija desde el Editor Visual', () => {
+    const minimalTpl: ReportTemplate = {
+      ...mockTemplates[0],
+      id: 'tpl-min',
+      stylePreset: 'MINIMALIST',
+      isSystemPreset: false,
+    };
+
+    component.openEditModal(minimalTpl);
+    fixture.detectChanges();
+
+    // En MINIMALIST inicial, 'notes' y 'customNote' no están en sectionOrder
+    expect(component.visualConfig().sectionOrder).not.toContain('notes');
+    expect(component.visualConfig().sectionOrder).not.toContain('customNote');
+
+    // Agregar componente Nota de la Venta ('notes')
+    component.addVisualSection('notes');
+    expect(component.visualConfig().sectionOrder).toContain('notes');
+    expect(component.visualConfig().showNotes).toBe(true);
+    expect(component.formHtmlTemplate()).toContain('{{{notes}}}');
+
+    // Agregar componente Nota Personalizada Fija ('customNote') y escribir texto
+    component.addVisualSection('customNote');
+    component.updateVisualField('customNote', 'Horario: Lun-Dom 08:00 a 22:00');
+    expect(component.visualConfig().sectionOrder).toContain('customNote');
+    expect(component.visualConfig().showCustomNote).toBe(true);
+    expect(component.formHtmlTemplate()).toContain('Horario: Lun-Dom 08:00 a 22:00');
+
+    // Quitar ambos componentes y ocultar Razón Social / Cliente
+    component.removeVisualSection('notes');
+    component.removeVisualSection('customNote');
+    component.updateVisualField('showLegalName', false);
+    component.updateVisualField('showCustomer', false);
+
+    expect(component.visualConfig().sectionOrder).not.toContain('notes');
+    expect(component.visualConfig().showNotes).toBe(false);
+    expect(component.visualConfig().sectionOrder).not.toContain('customNote');
+    expect(component.visualConfig().showCustomNote).toBe(false);
+    expect(component.formHtmlTemplate()).not.toContain('{{{notes}}}');
+    expect(component.formHtmlTemplate()).not.toContain('Horario: Lun-Dom');
+    expect(component.formHtmlTemplate()).not.toContain('{{company.legalName}}');
+    expect(component.formHtmlTemplate()).not.toContain('{{customerName}}');
+  });
 });

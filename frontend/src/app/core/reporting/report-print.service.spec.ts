@@ -126,6 +126,16 @@ describe('ReportPrintService', () => {
       expect(rendered).not.toContain('<script>drop()</script>');
     });
 
+    it('expone notesText seguro en contexto además de {{{notes}}}', () => {
+      const tplWithNotesText: ReportTemplate = {
+        ...mockTemplate80,
+        htmlTemplate: '<div>Obs: {{notesText}}</div>',
+      };
+      const rendered = service.interpolateTemplate(tplWithNotesText, mockData);
+      expect(rendered).toContain('Obs: Sin cebolla');
+      expect(rendered).not.toContain('<script>');
+    });
+
     it('debe construir el documento HTML completo con estilos y @page', () => {
       const fullDoc = service.buildFullHtmlDocument(mockTemplate80, mockData);
 
