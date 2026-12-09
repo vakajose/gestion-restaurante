@@ -2646,7 +2646,8 @@ export class PosComponent implements OnInit {
         changeAmount: this.ticketChangeAmount() || undefined,
       });
 
-      await this.reportPrintService.printReceipt(template, printData);
+      const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined;
+      await this.reportPrintService.printReceipt(template, printData, branchId);
 
       if (order.id && !order.ticketNumber.startsWith('LOCAL-')) {
         if (typeof this.posService.recordOrderPrint === 'function') {

@@ -30,6 +30,11 @@ import {
   parseVisualConfig,
   serializeVisualConfig,
 } from '../../../core/reporting/template-visual-builder';
+import {
+  protectTemplateBlocksInTables,
+  repairFosterParentedLoops,
+  restoreTemplateBlocksFromDom,
+} from '../../../core/reporting/template-engine';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CompanyService } from '../../../core/services/company.service';
@@ -290,7 +295,7 @@ export class ReportingTemplatesComponent implements OnInit {
     this.formReportType.set(tpl.reportType);
     this.formPaperFormat.set(tpl.paperFormat);
     this.formStylePreset.set(tpl.stylePreset);
-    this.formHtmlTemplate.set(tpl.htmlTemplate);
+    this.formHtmlTemplate.set(repairFosterParentedLoops(tpl.htmlTemplate));
     this.formCssStyles.set(tpl.cssStyles);
     this.visualConfig.set(
       parseVisualConfig(tpl.visualConfig, tpl.moduleCode, tpl.reportType, tpl.stylePreset)
@@ -313,7 +318,7 @@ export class ReportingTemplatesComponent implements OnInit {
     this.formReportType.set(tpl.reportType);
     this.formPaperFormat.set(tpl.paperFormat);
     this.formStylePreset.set(tpl.stylePreset);
-    this.formHtmlTemplate.set(tpl.htmlTemplate);
+    this.formHtmlTemplate.set(repairFosterParentedLoops(tpl.htmlTemplate));
     this.formCssStyles.set(tpl.cssStyles);
     this.visualConfig.set(
       parseVisualConfig(tpl.visualConfig, tpl.moduleCode, tpl.reportType, tpl.stylePreset)
@@ -337,18 +342,18 @@ export class ReportingTemplatesComponent implements OnInit {
   private syncWysiwygCanvasFromHtml(): void {
     const el = this.wysiwygEditorRef?.nativeElement;
     if (!el) return;
-    const rawHtml = this.formHtmlTemplate();
+    const rawHtml = repairFosterParentedLoops(this.formHtmlTemplate());
     const safe =
       typeof this.reportPrintService.sanitizeHtml === 'function'
         ? this.reportPrintService.sanitizeHtml(rawHtml)
         : rawHtml;
-    el.innerHTML = safe;
+    el.innerHTML = protectTemplateBlocksInTables(safe);
   }
 
   onWysiwygInput(): void {
     const el = this.wysiwygEditorRef?.nativeElement;
     if (!el) return;
-    this.formHtmlTemplate.set(el.innerHTML);
+    this.formHtmlTemplate.set(restoreTemplateBlocksFromDom(el.innerHTML));
   }
 
   execWysiwygCommand(command: string): void {

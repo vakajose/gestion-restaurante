@@ -58,4 +58,84 @@ describe('EscPosEncoderService (TASK-803 / PB-008)', () => {
     const b64 = service.toBase64(bytes58);
     expect(b64.length).toBeGreaterThan(20);
   });
+
+  it('debe codificar fielmente una plantilla personalizada HTML (encabezado, columnas, descuentos y pie exactos)', () => {
+    const renderedCustomHtml = `
+      <div class="receipt">
+        <div class="header-block">
+          <div class="center bold brand-name">Punto de sabor</div>
+          <div class="center doc-title">TICKET DE VENTA</div>
+          <div class="divider"></div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-row"><span>Ticket:</span><span class="bold">#T-1011</span></div>
+          <div class="meta-row"><span>Fecha:</span><span>9/12/2026, 6:23:09 p. m.</span></div>
+          <div class="divider"></div>
+        </div>
+        <table class="items-table">
+          <thead><tr><th align="left">Cant / Ítem</th><th align="right">Total</th></tr></thead>
+          <tbody>
+            <tr><td>1x Bife Chorizo a la Carta</td><td class="right">65.00</td></tr>
+            <tr><td>1x Bife con huevo</td><td class="right">20.00</td></tr>
+            <tr><td>1x Chuleta de Res</td><td class="right">20.00</td></tr>
+          </tbody>
+        </table>
+        <div class="divider"></div>
+        <table class="totals-table">
+          <tr><td>Subtotal:</td><td class="right">Bs. 105.00</td></tr>
+          <tr><td class="bold total-title">TOTAL:</td><td class="right bold total-amount">Bs. 105.00</td></tr>
+        </table>
+        <div class="divider"></div>
+        <div class="payments-block">
+          <div class="meta-row"><span>Pago:</span><span class="bold">EFECTIVO</span></div>
+        </div>
+        <div class="footer-msg center">Vuelva pronto!</div>
+      </div>
+    `;
+
+    const bytes = service.encodeHtmlReceipt(renderedCustomHtml, {
+      paperFormat: 'ROLL_58MM',
+      stylePreset: 'DETAILED',
+      openCashDrawer: false,
+    });
+
+    const text = new TextDecoder('ascii').decode(bytes);
+    expect(text).toContain('TICKET DE VENTA');
+    expect(text).toContain('#T-1011');
+    expect(text).toContain('Subtotal:');
+    expect(text).toContain('1x Bife Chorizo a la Carta 65.00');
+    expect(text).toContain('Vuelva pronto!');
+    // No debe inyectar campos ocultos ni mensajes hardcodeados que la plantilla no incluye
+    expect(text).not.toContain('Cajero:');
+    expect(text).not.toContain('Modalidad:');
+    expect(text).not.toContain('Casa Matriz');
+    expect(text).not.toContain('Gracias por su compra!');
+  });
+
+  it('alinea columnas P.U. y Total en tablas 80mm detalladas de 3 columnas', () => {
+    const html80 = `
+      <div class="receipt">
+        <table class="items-table">
+          <thead><tr><th>Cant / Descripción</th><th align="right">P.U.</th><th align="right">Total</th></tr></thead>
+          <tbody>
+            <tr><td>2x Hamburguesa</td><td class="right">35.00</td><td class="right">70.00</td></tr>
+            <tr><td>1x Jugo</td><td class="right">5.00</td><td class="right">5.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+    const bytes = service.encodeHtmlReceipt(html80, {
+      paperFormat: 'ROLL_80MM',
+      stylePreset: 'DETAILED',
+    });
+    const text = new TextDecoder('ascii').decode(bytes);
+    const lines = text.split('\n');
+    const rawRow1 = lines.find((l) => l.includes('2x Hamburguesa')) || '';
+    const rawRow2 = lines.find((l) => l.includes('1x Jugo')) || '';
+    const row1 = rawRow1.slice(rawRow1.indexOf('2x Hamburguesa'));
+    const row2 = rawRow2.slice(rawRow2.indexOf('1x Jugo'));
+    expect(row1.length).toBe(48);
+    expect(row2.length).toBe(48);
+    expect(row1.indexOf('35.00') + '35.00'.length).toBe(row2.indexOf('5.00') + '5.00'.length);
+  });
 });

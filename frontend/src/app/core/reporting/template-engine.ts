@@ -209,8 +209,166 @@ function evalNodes(nodes: AstNode[], scopes: unknown[], meta?: EvalMeta): string
   return out;
 }
 
+const TPL_COMMENT_PREFIX = '<!--__TPL__';
+const TPL_COMMENT_SUFFIX = '__-->';
+
+/**
+ * Protege etiquetas de control Handlebars ({{#each}}, {{/each}}, {{#if}}, etc.)
+ * ubicadas estructuralmente dentro de <table>/<thead>/<tbody>/<tfoot>/<tr> para que
+ * el parser HTML5 de un editor contenteditable (WYSIWYG) no las expulse fuera de la tabla.
+ */
+export function protectTemplateBlocksInTables(html: string): string {
+  if (!html) return '';
+  let out = '';
+  let tableDepth = 0;
+  let cellDepth = 0;
+  let cursor = 0;
+  const htmlTagRegex = /<\/?([a-zA-Z0-9-]+)(?:\s[^>]*)?>/g;
+  let match: RegExpExecArray | null;
+
+  const wrapControlTags = (text: string): string => {
+    if (tableDepth <= 0 || cellDepth > 0) return text;
+    return text.replace(/{{\s*(?:[#/](?:each|if|unless)|else)\b[^{}]*}}/g, (tag) => {
+      return `${TPL_COMMENT_PREFIX}${tag}${TPL_COMMENT_SUFFIX}`;
+    });
+  };
+
+  while ((match = htmlTagRegex.exec(html)) !== null) {
+    if (match.index > cursor) {
+      out += wrapControlTags(html.slice(cursor, match.index));
+    }
+    const fullTag = match[0];
+    const tagName = match[1].toLowerCase();
+    const isClosing = fullTag.startsWith('</');
+    const isSelfClosing = fullTag.endsWith('/>');
+
+    if (tagName === 'table' && !isSelfClosing) {
+      tableDepth = isClosing ? Math.max(0, tableDepth - 1) : tableDepth + 1;
+    } else if ((tagName === 'td' || tagName === 'th') && !isSelfClosing) {
+      cellDepth = isClosing ? Math.max(0, cellDepth - 1) : cellDepth + 1;
+    }
+
+    out += fullTag;
+    cursor = match.index + fullTag.length;
+  }
+
+  if (cursor < html.length) {
+    out += wrapControlTags(html.slice(cursor));
+  }
+
+  return out;
+}
+
+/**
+ * Restaura las etiquetas Handlebars protegidas tras leer innerHTML del editor WYSIWYG.
+ */
+export function restoreTemplateBlocksFromDom(html: string): string {
+  if (!html) return '';
+  return html.replace(/<!--__TPL__([\s\S]*?)__-->/g, '$1');
+}
+
+/**
+ * Repara plantillas afectadas históricamente por foster-parenting HTML5 en tablas:
+ * cuando {{#each X}}{{/each}} quedó expulsado fuera de <table> y su <tr> quedó huérfano.
+ */
+export function repairFosterParentedLoops(html: string): string {
+  if (!html || !html.includes('{{#each ')) return html;
+
+  let repaired = html;
+
+  const loopMatchers: {
+    key: string;
+    rowPattern: RegExp;
+  }[] = [
+    {
+      key: 'items',
+      rowPattern: /<tr\b[^>]*>(?:(?!<\/tr>)[\s\S])*?(?:{{\s*(?:quantity|name|unitPriceFormatted)\s*}})(?:(?!<\/tr>)[\s\S])*?<\/tr>/i,
+    },
+    {
+      key: 'discounts',
+      rowPattern: /<tr\b[^>]*>(?:(?!<\/tr>)[\s\S])*?(?:Desc\.|{{\s*label\s*}}|-{{\s*currency\s*}}|-\s*{{\s*amountFormatted\s*}})(?:(?!<\/tr>)[\s\S])*?{{\s*amountFormatted\s*}}(?:(?!<\/tr>)[\s\S])*?<\/tr>/i,
+    },
+    {
+      key: 'salesByMethod',
+      rowPattern: /<tr\b[^>]*>(?:(?!<\/tr>)[\s\S])*?{{\s*label\s*}}(?:(?!<\/tr>)[\s\S])*?{{\s*amountFormatted\s*}}(?:(?!<\/tr>)[\s\S])*?<\/tr>/i,
+    },
+    {
+      key: 'payments',
+      rowPattern: /<tr\b[^>]*>(?:(?!<\/tr>)[\s\S])*?{{\s*label\s*}}(?:(?!<\/tr>)[\s\S])*?{{\s*amountFormatted\s*}}(?:(?!<\/tr>)[\s\S])*?<\/tr>/i,
+    },
+  ];
+
+  for (const { key, rowPattern } of loopMatchers) {
+    const emptyLoopRegex = new RegExp(`{{\\s*#each\\s+${key}\\s*}}\\s*{{\\s*/each\\s*}}`);
+    const emptyMatch = emptyLoopRegex.exec(repaired);
+    if (!emptyMatch) continue;
+
+    // Buscar una fila candidata después del bloque vacío (y asegurarse de que no esté ya dentro de otro #each key)
+    const afterEmpty = repaired.slice(emptyMatch.index + emptyMatch[0].length);
+    const rowMatch = rowPattern.exec(afterEmpty);
+    if (!rowMatch) continue;
+
+    const beforeEmpty = repaired.slice(0, emptyMatch.index);
+    const betweenEmptyAndRow = afterEmpty.slice(0, rowMatch.index);
+    const afterRow = afterEmpty.slice(rowMatch.index + rowMatch[0].length);
+
+    repaired =
+      beforeEmpty +
+      betweenEmptyAndRow +
+      `{{#each ${key}}}${rowMatch[0]}{{/each}}` +
+      afterRow;
+  }
+
+  // Caso especial columnas/filas de ANALYTICS_TABLE
+  const emptyColsRegex = /{{\s*#each\s+columns\s*}}\s*{{\s*\/each\s*}}/;
+  const emptyColsMatch = emptyColsRegex.exec(repaired);
+  if (emptyColsMatch) {
+    const afterEmpty = repaired.slice(emptyColsMatch.index + emptyColsMatch[0].length);
+    const thPattern = /<th\b[^>]*>{{\s*this\s*}}<\/th>/i;
+    const thMatch = thPattern.exec(afterEmpty);
+    if (thMatch) {
+      repaired =
+        repaired.slice(0, emptyColsMatch.index) +
+        afterEmpty.slice(0, thMatch.index) +
+        `{{#each columns}}${thMatch[0]}{{/each}}` +
+        afterEmpty.slice(thMatch.index + thMatch[0].length);
+    }
+  }
+
+  const emptyRowsRegex = /{{\s*#each\s+rows\s*}}\s*{{\s*\/each\s*}}/;
+  const emptyRowsMatch = emptyRowsRegex.exec(repaired);
+  if (emptyRowsMatch) {
+    const afterEmpty = repaired.slice(emptyRowsMatch.index + emptyRowsMatch[0].length);
+    const tdRowPattern = /<tr\b[^>]*>(?:(?!<\/tr>)[\s\S])*?<td\b[^>]*>{{\s*this\s*}}<\/td>(?:(?!<\/tr>)[\s\S])*?<\/tr>/i;
+    const tdRowMatch = tdRowPattern.exec(afterEmpty);
+    if (tdRowMatch) {
+      let rowHtml = tdRowMatch[0];
+      const emptyThisRegex = /{{\s*#each\s+this\s*}}\s*{{\s*\/each\s*}}/;
+      const beforeRow = afterEmpty.slice(0, tdRowMatch.index);
+      if (emptyThisRegex.test(beforeRow) || emptyThisRegex.test(repaired.slice(0, emptyRowsMatch.index))) {
+        repaired = repaired.replace(emptyThisRegex, '');
+        rowHtml = rowHtml.replace(/<td\b[^>]*>{{\s*this\s*}}<\/td>/i, (cell) => `{{#each this}}${cell}{{/each}}`);
+      }
+      const freshEmptyRowsMatch = emptyRowsRegex.exec(repaired);
+      if (freshEmptyRowsMatch) {
+        const freshAfterEmpty = repaired.slice(freshEmptyRowsMatch.index + freshEmptyRowsMatch[0].length);
+        const freshRowMatch = tdRowPattern.exec(freshAfterEmpty);
+        if (freshRowMatch) {
+          repaired =
+            repaired.slice(0, freshEmptyRowsMatch.index) +
+            freshAfterEmpty.slice(0, freshRowMatch.index) +
+            `{{#each rows}}${rowHtml}{{/each}}` +
+            freshAfterEmpty.slice(freshRowMatch.index + freshRowMatch[0].length);
+        }
+      }
+    }
+  }
+
+  return repaired;
+}
+
 export function renderTemplate(template: string, context: Record<string, unknown>): string {
   if (!template) return '';
-  const ast = parseAst(template);
+  const ast = parseAst(repairFosterParentedLoops(template));
   return evalNodes(ast, [context]);
 }

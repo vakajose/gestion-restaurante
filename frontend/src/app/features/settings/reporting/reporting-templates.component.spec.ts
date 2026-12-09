@@ -218,4 +218,44 @@ describe('ReportingTemplatesComponent', () => {
     const wysiwygCanvas = document.body.querySelector('[data-testid="reporting-wysiwyg-editor"]') as HTMLElement | null;
     expect(wysiwygCanvas).toBeTruthy();
   });
+
+  it('no corrompe {{#each items}} ni {{#each discounts}} dentro de <table> al abrir o editar en WYSIWYG', () => {
+    const tableTemplate: ReportTemplate = {
+      id: 'tpl-table',
+      code: 'POS_58',
+      name: 'Ticket 58mm',
+      moduleCode: 'POS',
+      reportType: 'SALES_RECEIPT',
+      paperFormat: 'ROLL_58MM',
+      stylePreset: 'DETAILED',
+      htmlTemplate:
+        '<div class="receipt">' +
+        '<table class="items-table"><thead><tr><th>Cant / Ítem</th><th align="right">Total</th></tr></thead>' +
+        '<tbody>{{#each items}}<tr><td>{{quantity}}x {{name}}</td><td class="right">{{totalFormatted}}</td></tr>{{/each}}</tbody></table>' +
+        '<table class="totals-table"><tr><td>Subtotal:</td><td class="right">{{currency}} {{subtotalFormatted}}</td></tr>' +
+        '{{#each discounts}}<tr><td>Desc. {{label}}:</td><td class="right">-{{currency}} {{amountFormatted}}</td></tr>{{/each}}' +
+        '<tr><td class="bold">TOTAL:</td><td class="right bold">{{currency}} {{totalFormatted}}</td></tr></table>' +
+        '</div>',
+      cssStyles: '@page { size: 58mm auto; }',
+      isSystemPreset: false,
+      isActive: true,
+    };
+
+    component.openEditModal(tableTemplate);
+    fixture.detectChanges();
+
+    component.setEditorMode('wysiwyg');
+    fixture.detectChanges();
+    // Esperar al setTimeout(0) de syncWysiwygCanvasFromHtml
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        component.onWysiwygInput();
+        const savedHtml = component.formHtmlTemplate();
+        expect(savedHtml).toMatch(/<tbody>\s*{{#each items}}<tr>/);
+        expect(savedHtml).toContain('</tr>{{/each}}');
+        expect(savedHtml).toMatch(/{{#each discounts}}<tr><td>Desc\./);
+        resolve();
+      }, 20);
+    });
+  });
 });

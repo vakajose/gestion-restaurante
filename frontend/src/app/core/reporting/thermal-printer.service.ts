@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { EscPosEncoderService } from './esc-pos-encoder.service';
 import { ReportTemplate, SalesReceiptPrintData } from './reporting.models';
+import { renderSalesReceiptHtml } from './receipt-renderer';
 
 export type PrinterTransportMode =
   | 'BROWSER_IFRAME'
@@ -42,8 +43,24 @@ const DEFAULT_PRINTER_CONFIG: PrinterStationConfig = {
 };
 
 interface BluetoothCharacteristicLike {
+  properties?: { write?: boolean; writeWithoutResponse?: boolean };
   writeValue?(value: BufferSource): Promise<void>;
   writeValueWithoutResponse?(value: BufferSource): Promise<void>;
+}
+
+interface BluetoothDeviceLike {
+  name?: string;
+  gatt?: {
+    connected?: boolean;
+    connect(): Promise<{
+      getPrimaryServices(): Promise<
+        {
+          getCharacteristics(): Promise<BluetoothCharacteristicLike[]>;
+        }[]
+      >;
+    }>;
+  };
+  addEventListener?(type: string, listener: () => void): void;
 }
 
 interface SerialPortLike {
@@ -63,6 +80,7 @@ export class ThermalPrinterService {
   readonly config = signal<PrinterStationConfig>(this.restoreConfig());
   readonly lastDispatchStatus = signal<string | null>(null);
 
+  private bluetoothDevice: BluetoothDeviceLike | null = null;
   private bluetoothCharacteristic: BluetoothCharacteristicLike | null = null;
   private serialPort: SerialPortLike | null = null;
 
@@ -104,27 +122,33 @@ export class ThermalPrinterService {
         requestDevice(options: {
           acceptAllDevices?: boolean;
           optionalServices?: string[];
-        }): Promise<{
-          name?: string;
-          gatt?: {
-            connect(): Promise<{
-              getPrimaryServices(): Promise<
-                {
-                  getCharacteristics(): Promise<
-                    (BluetoothCharacteristicLike & { properties?: { write?: boolean; writeWithoutResponse?: boolean } })[]
-                  >;
-                }[]
-              >;
-            }>;
-          };
-        }>;
+        }): Promise<BluetoothDeviceLike>;
       };
     };
 
     const device = await nav.bluetooth.requestDevice({
       acceptAllDevices: true,
-      optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455'],
+      optionalServices: [
+        '000018f0-0000-1000-8000-00805f9b34fb',
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+        '0000ff00-0000-1000-8000-00805f9b34fb',
+        '0000fee7-0000-1000-8000-00805f9b34fb',
+        '0000af30-0000-1000-8000-00805f9b34fb',
+      ],
     });
+    this.bluetoothDevice = device;
+    device.addEventListener?.('gattserverdisconnected', () => {
+      this.bluetoothCharacteristic = null;
+    });
+
+    await this.connectDeviceGatt(device);
+    const devName = device.name || 'Impresora Bluetooth ESC/POS';
+    this.updateConfig({ bluetoothDeviceName: devName, mode: 'WEB_BLUETOOTH' });
+    return devName;
+  }
+
+  private async connectDeviceGatt(device: BluetoothDeviceLike): Promise<BluetoothCharacteristicLike> {
     const server = await device.gatt?.connect();
     if (!server) {
       throw new Error('No se pudo conectar al servidor GATT de la impresora.');
@@ -135,12 +159,10 @@ export class ThermalPrinterService {
       const writable = chars.find((c) => c.properties?.write || c.properties?.writeWithoutResponse);
       if (writable) {
         this.bluetoothCharacteristic = writable;
-        break;
+        return writable;
       }
     }
-    const devName = device.name || 'Impresora Bluetooth ESC/POS';
-    this.updateConfig({ bluetoothDeviceName: devName, mode: 'WEB_BLUETOOTH' });
-    return devName;
+    throw new Error('La impresora Bluetooth no expone una característica GATT de escritura.');
   }
 
   async pairSerialPrinter(): Promise<void> {
@@ -170,11 +192,21 @@ export class ThermalPrinterService {
       return false;
     }
 
-    const escPosBytes = this.escPosEncoder.encodeSalesReceipt(data, {
-      paperFormat: template.paperFormat,
-      stylePreset: template.stylePreset,
-      openCashDrawer: cfg.openCashDrawer,
-    });
+    const renderedHtml = template.htmlTemplate?.trim()
+      ? renderSalesReceiptHtml(template, data)
+      : undefined;
+
+    const escPosBytes = renderedHtml
+      ? this.escPosEncoder.encodeHtmlReceipt(renderedHtml, {
+          paperFormat: template.paperFormat,
+          stylePreset: template.stylePreset,
+          openCashDrawer: cfg.openCashDrawer,
+        })
+      : this.escPosEncoder.encodeSalesReceipt(data, {
+          paperFormat: template.paperFormat,
+          stylePreset: template.stylePreset,
+          openCashDrawer: cfg.openCashDrawer,
+        });
 
     try {
       if (cfg.mode === 'NETWORK_TCP') {
@@ -225,14 +257,34 @@ export class ThermalPrinterService {
   }
 
   private async dispatchBluetooth(bytes: Uint8Array): Promise<void> {
-    if (!this.bluetoothCharacteristic) {
-      await this.pairBluetoothPrinter();
+    if (!this.bluetoothCharacteristic || (this.bluetoothDevice?.gatt && this.bluetoothDevice.gatt.connected === false)) {
+      if (this.bluetoothDevice?.gatt) {
+        await this.connectDeviceGatt(this.bluetoothDevice);
+      } else {
+        await this.pairBluetoothPrinter();
+      }
     }
-    const char = this.bluetoothCharacteristic;
+    let char = this.bluetoothCharacteristic;
     if (!char) {
       throw new Error('No hay característica Bluetooth ESC/POS emparejada.');
     }
-    const chunkSize = 100;
+
+    try {
+      await this.writeBluetoothChunks(char, bytes);
+    } catch (err) {
+      // Si la conexión GATT expiró entre ventas en Android, reconectar y reintentar una vez
+      if (this.bluetoothDevice?.gatt) {
+        this.bluetoothCharacteristic = null;
+        char = await this.connectDeviceGatt(this.bluetoothDevice);
+        await this.writeBluetoothChunks(char, bytes);
+        return;
+      }
+      throw err;
+    }
+  }
+
+  private async writeBluetoothChunks(char: BluetoothCharacteristicLike, bytes: Uint8Array): Promise<void> {
+    const chunkSize = 20;
     for (let offset = 0; offset < bytes.length; offset += chunkSize) {
       const slice = bytes.slice(offset, offset + chunkSize);
       if (char.writeValueWithoutResponse) {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { renderTemplate } from './template-engine';
+import {
+  protectTemplateBlocksInTables,
+  renderTemplate,
+  repairFosterParentedLoops,
+  restoreTemplateBlocksFromDom,
+} from './template-engine';
 
 describe('template-engine (AST sin eval, TASK-1020)', () => {
   it('reemplaza variables simples y anidadas escapando caracteres HTML peligrosos', () => {
@@ -70,5 +75,60 @@ describe('template-engine (AST sin eval, TASK-1020)', () => {
     expect(out).toContain('1: 2x Agua = Bs. 16.00');
     expect(out).toContain('<th>Socio</th><th>Estado</th>');
     expect(out).toContain('<td>Carlos</td><td>ACTIVO</td>');
+  });
+
+  it('preserva bloques {{#each}} dentro de <table> tras ida y vuelta por DOM innerHTML (WYSIWYG)', () => {
+    const original =
+      '<div class="receipt">' +
+      '<table class="items-table"><thead><tr><th>Cant / Ítem</th><th>Total</th></tr></thead>' +
+      '<tbody>{{#each items}}<tr><td>{{quantity}}x {{name}}</td><td class="right">{{totalFormatted}}</td></tr>{{/each}}</tbody></table>' +
+      '<table class="totals-table"><tr><td>Subtotal:</td><td class="right">{{currency}} {{subtotalFormatted}}</td></tr>' +
+      '{{#each discounts}}<tr><td>Desc. {{label}}:</td><td class="right">-{{currency}} {{amountFormatted}}</td></tr>{{/each}}' +
+      '<tr><td class="bold">TOTAL:</td><td class="right bold">{{currency}} {{totalFormatted}}</td></tr></table>' +
+      '</div>';
+
+    const domSafe = protectTemplateBlocksInTables(original);
+    const host = document.createElement('div');
+    host.innerHTML = domSafe;
+    const restored = restoreTemplateBlocksFromDom(host.innerHTML);
+
+    const rendered = renderTemplate(restored, {
+      currency: 'Bs.',
+      subtotalFormatted: '60.00',
+      totalFormatted: '60.00',
+      items: [{ quantity: 2, name: 'Bife Chorizo', totalFormatted: '60.00' }],
+      discounts: [],
+    });
+
+    expect(rendered).toContain('2x Bife Chorizo');
+    expect(rendered).not.toContain('Desc. :');
+    expect(rendered).not.toContain('-Bs.');
+  });
+
+  it('repara automáticamente plantillas ya corruptas por foster-parenting de HTML5 en <table>', () => {
+    const corrupted =
+      '<div class="receipt">{{#each items}}{{/each}}<table class="items-table"><thead><tr><th>Cant / Ítem</th><th>Total</th></tr></thead>' +
+      '<tbody><tr><td>{{quantity}}x {{name}}</td><td class="right">{{totalFormatted}}</td></tr></tbody></table>' +
+      '{{#each discounts}}{{/each}}<table class="totals-table"><tbody><tr><td>Subtotal:</td><td class="right">{{currency}} {{subtotalFormatted}}</td></tr>' +
+      '<tr><td>Desc. {{label}}:</td><td class="right">-{{currency}} {{amountFormatted}}</td></tr>' +
+      '<tr><td class="bold">TOTAL:</td><td class="right bold">{{currency}} {{totalFormatted}}</td></tr></tbody></table></div>';
+
+    const healed = repairFosterParentedLoops(corrupted);
+    const rendered = renderTemplate(healed, {
+      currency: 'Bs.',
+      subtotalFormatted: '105.00',
+      totalFormatted: '105.00',
+      items: [
+        { quantity: 1, name: 'Bife Chorizo a la Carta', totalFormatted: '65.00' },
+        { quantity: 1, name: 'Bife con huevo', totalFormatted: '20.00' },
+        { quantity: 1, name: 'Chuleta de Res', totalFormatted: '20.00' },
+      ],
+      discounts: [],
+    });
+
+    expect(rendered).toContain('1x Bife Chorizo a la Carta');
+    expect(rendered).toContain('1x Bife con huevo');
+    expect(rendered).toContain('1x Chuleta de Res');
+    expect(rendered).not.toContain('Desc. :');
   });
 });
