@@ -19,6 +19,8 @@ import {
   DrawerComponent,
   IconComponent,
   PageWrapperComponent,
+  StepSectionComponent,
+  TablePaginationComponent,
 } from '../../shared/components/ui';
 
 @Component({
@@ -32,6 +34,8 @@ import {
     BadgeComponent,
     DrawerComponent,
     IconComponent,
+    StepSectionComponent,
+    TablePaginationComponent,
   ],
   template: `
     <app-page-wrapper
@@ -100,30 +104,64 @@ import {
 
       @if (activeTab() === 'directory') {
         <section class="tecton-card overflow-hidden">
+          <div class="p-4 border-b border-border bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <app-icon
+                name="magnifer"
+                size="sm"
+                class="text-bodytext absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              ></app-icon>
+              <input
+                type="search"
+                data-testid="coaches-search-input"
+                [ngModel]="coachSearch()"
+                (ngModelChange)="coachSearch.set($event); coachesPage.set(0)"
+                placeholder="Buscar coach por nombre o especialidad..."
+                class="w-full pl-9 pr-3 py-2 text-sm rounded-[7px] border border-border bg-surface-muted/50 text-link focus:bg-surface focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <app-button variant="neutral" size="sm" (btnClick)="loadCoaches()">
+              <app-icon name="refresh" size="sm" class="mr-1"></app-icon>
+              Actualizar
+            </app-button>
+          </div>
+
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="w-full text-left border-collapse text-xs" data-testid="coaches-table">
               <thead>
-                <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
-                  <th class="px-4 py-3">Coach / Especialidad</th>
-                  <th class="px-4 py-3">Modalidad Horario</th>
-                  <th class="px-4 py-3">Política Comisión</th>
-                  <th class="px-4 py-3 text-right">Salario Base</th>
-                  <th class="px-4 py-3">Estado</th>
-                  <th class="px-4 py-3 text-right">Acciones</th>
+                <tr class="border-b border-border bg-surface-muted/60 text-[11px] uppercase tracking-wider text-bodytext">
+                  <th class="px-5 py-3.5 font-semibold">Coach / Especialidad</th>
+                  <th class="px-5 py-3.5 font-semibold">Modalidad Horario</th>
+                  <th class="px-5 py-3.5 font-semibold">Política Comisión</th>
+                  <th class="px-5 py-3.5 font-semibold text-right">Salario Base</th>
+                  <th class="px-5 py-3.5 font-semibold">Estado</th>
+                  <th class="px-5 py-3.5 font-semibold text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-border">
-                @for (coach of coaches(); track coach.id) {
-                  <tr class="hover:bg-surface-muted/50">
-                    <td class="px-4 py-3">
-                      <p class="font-bold text-link dark:text-white">{{ coach.fullName }}</p>
-                      <p class="text-[11px] text-bodytext">
-                        {{ coach.specialty || 'Entrenador General' }}
-                        @if (coach.phone) { · {{ coach.phone }} }
-                      </p>
+              <tbody class="divide-y divide-border/80">
+                @for (coach of paginatedCoaches(); track coach.id) {
+                  <tr
+                    (click)="openEditDrawer(coach)"
+                    class="hover:bg-surface-muted/60 cursor-pointer transition-colors"
+                    [class.bg-lightprimary/40]="editingCoachId() === coach.id && coachDrawerOpen()"
+                  >
+                    <td class="px-5 py-3.5">
+                      <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-lightprimary text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                          {{ coachInitials(coach.fullName) }}
+                        </div>
+                        <div class="min-w-0">
+                          <p class="font-bold text-link dark:text-white truncate">{{ coach.fullName }}</p>
+                          <p class="text-[11px] text-bodytext truncate">
+                            {{ coach.specialty || 'Entrenador General' }}
+                            @if (coach.phone) { · {{ coach.phone }} }
+                          </p>
+                        </div>
+                      </div>
                     </td>
-                    <td class="px-4 py-3">{{ scheduleLabel(coach.scheduleMode) }}</td>
-                    <td class="px-4 py-3 font-semibold text-primary">
+                    <td class="px-5 py-3.5">{{ scheduleLabel(coach.scheduleMode) }}</td>
+                    <td class="px-5 py-3.5 font-semibold text-primary">
                       @if (coach.commissionType === 'PERCENTAGE') {
                         {{ coach.commissionValue | number:'1.2-2' }}% sobre venta
                       } @else if (coach.commissionType === 'FIXED_PER_SESSION') {
@@ -132,27 +170,27 @@ import {
                         Sin comisión variable
                       }
                     </td>
-                    <td class="px-4 py-3 text-right font-mono">
+                    <td class="px-5 py-3.5 text-right font-mono font-semibold text-link">
                       Bs. {{ coach.baseSalary | number:'1.2-2' }}
                     </td>
-                    <td class="px-4 py-3">
-                      <app-badge [color]="coach.status === 'ACTIVE' ? 'success' : 'neutral'">
+                    <td class="px-5 py-3.5">
+                      <app-badge [color]="coach.status === 'ACTIVE' ? 'success' : 'neutral'" [dot]="true">
                         {{ coach.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}
                       </app-badge>
                     </td>
-                    <td class="px-4 py-3 text-right">
+                    <td class="px-5 py-3.5 text-right" (click)="$event.stopPropagation()">
                       <div class="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           (click)="openEditDrawer(coach)"
-                          class="px-2.5 py-1 rounded border border-border hover:border-primary text-[11px] font-semibold cursor-pointer"
+                          class="px-2.5 py-1.5 rounded-md border border-border bg-surface hover:border-primary text-[11px] font-semibold cursor-pointer"
                         >
                           Editar
                         </button>
                         <button
                           type="button"
                           (click)="toggleCoachStatus(coach)"
-                          class="px-2.5 py-1 rounded border border-border hover:border-warning text-[11px] font-semibold cursor-pointer"
+                          class="px-2.5 py-1.5 rounded-md border border-border bg-surface hover:border-warning text-[11px] font-semibold cursor-pointer"
                         >
                           {{ coach.status === 'ACTIVE' ? 'Inactivar' : 'Activar' }}
                         </button>
@@ -161,7 +199,7 @@ import {
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-bodytext">
+                    <td colspan="6" class="px-4 py-10 text-center text-bodytext">
                       Aún no registraste coaches en esta sucursal.
                     </td>
                   </tr>
@@ -169,6 +207,17 @@ import {
               </tbody>
             </table>
           </div>
+
+          <app-table-pagination
+            testId="coaches-pagination"
+            itemLabel="coaches"
+            [page]="coachesPage()"
+            [pageSize]="coachesPageSize()"
+            [totalItems]="filteredCoaches().length"
+            [pageSizeOptions]="[10, 20, 50]"
+            (pageChange)="coachesPage.set($event)"
+            (pageSizeChange)="coachesPageSize.set($event); coachesPage.set(0)"
+          ></app-table-pagination>
         </section>
       } @else {
         <!-- Registrar nueva sesión / venta comisionable -->
@@ -250,12 +299,12 @@ import {
 
         <!-- Filtros y acción masiva -->
         <section class="tecton-card overflow-hidden">
-          <div class="p-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
+          <div class="p-4 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <select
                 [ngModel]="filterCoachId()"
-                (ngModelChange)="filterCoachId.set($event); loadCommissions()"
-                class="px-2.5 py-1.5 text-xs rounded border border-border bg-surface text-link"
+                (ngModelChange)="filterCoachId.set($event); commissionsPage.set(0); loadCommissions()"
+                class="px-2.5 py-1.5 text-xs rounded-md border border-border bg-surface text-link"
               >
                 <option value="">Todos los coaches</option>
                 @for (c of coaches(); track c.id) {
@@ -264,8 +313,8 @@ import {
               </select>
               <select
                 [ngModel]="filterStatus()"
-                (ngModelChange)="filterStatus.set($event); loadCommissions()"
-                class="px-2.5 py-1.5 text-xs rounded border border-border bg-surface text-link"
+                (ngModelChange)="filterStatus.set($event); commissionsPage.set(0); loadCommissions()"
+                class="px-2.5 py-1.5 text-xs rounded-md border border-border bg-surface text-link"
               >
                 <option value="">Todos los estados</option>
                 <option value="PENDING">Pendientes</option>
@@ -287,23 +336,23 @@ import {
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="w-full text-left border-collapse text-xs" data-testid="commissions-table">
               <thead>
-                <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
-                  <th class="px-3 py-2.5 w-8"></th>
-                  <th class="px-3 py-2.5">Fecha</th>
-                  <th class="px-3 py-2.5">Coach</th>
-                  <th class="px-3 py-2.5">Servicio / Socio</th>
-                  <th class="px-3 py-2.5 text-right">Bruto</th>
-                  <th class="px-3 py-2.5 text-right">Comisión</th>
-                  <th class="px-3 py-2.5">Estado</th>
-                  <th class="px-3 py-2.5 text-right">Acciones</th>
+                <tr class="border-b border-border bg-surface-muted/60 text-[11px] uppercase tracking-wider text-bodytext">
+                  <th class="px-4 py-3 w-8"></th>
+                  <th class="px-4 py-3 font-semibold">Fecha</th>
+                  <th class="px-4 py-3 font-semibold">Coach</th>
+                  <th class="px-4 py-3 font-semibold">Servicio / Socio</th>
+                  <th class="px-4 py-3 font-semibold text-right">Bruto</th>
+                  <th class="px-4 py-3 font-semibold text-right">Comisión</th>
+                  <th class="px-4 py-3 font-semibold">Estado</th>
+                  <th class="px-4 py-3 font-semibold text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-border">
-                @for (entry of commissions(); track entry.id) {
-                  <tr class="hover:bg-surface-muted/50">
-                    <td class="px-3 py-2.5">
+              <tbody class="divide-y divide-border/80">
+                @for (entry of paginatedCommissions(); track entry.id) {
+                  <tr class="hover:bg-surface-muted/60 transition-colors">
+                    <td class="px-4 py-3">
                       @if (entry.settlementStatus === 'PENDING') {
                         <input
                           type="checkbox"
@@ -312,24 +361,24 @@ import {
                         />
                       }
                     </td>
-                    <td class="px-3 py-2.5 font-mono">{{ entry.entryDate }}</td>
-                    <td class="px-3 py-2.5 font-semibold text-link dark:text-white">{{ entry.coachName }}</td>
-                    <td class="px-3 py-2.5">
-                      <p class="font-medium">{{ entry.serviceName }}</p>
+                    <td class="px-4 py-3 font-mono text-[11px]">{{ entry.entryDate }}</td>
+                    <td class="px-4 py-3 font-bold text-link dark:text-white">{{ entry.coachName }}</td>
+                    <td class="px-4 py-3">
+                      <p class="font-medium text-link">{{ entry.serviceName }}</p>
                       @if (entry.customerName) {
                         <p class="text-[11px] text-bodytext">{{ entry.customerName }}</p>
                       }
                     </td>
-                    <td class="px-3 py-2.5 text-right font-mono">Bs. {{ entry.grossAmount | number:'1.2-2' }}</td>
-                    <td class="px-3 py-2.5 text-right font-mono font-bold text-primary">
+                    <td class="px-4 py-3 text-right font-mono">Bs. {{ entry.grossAmount | number:'1.2-2' }}</td>
+                    <td class="px-4 py-3 text-right font-mono font-bold text-primary">
                       Bs. {{ entry.commissionAmount | number:'1.2-2' }}
                     </td>
-                    <td class="px-3 py-2.5">
-                      <app-badge [color]="settlementBadge(entry.settlementStatus)">
+                    <td class="px-4 py-3">
+                      <app-badge [color]="settlementBadge(entry.settlementStatus)" [dot]="true">
                         {{ entry.settlementStatus }}
                       </app-badge>
                     </td>
-                    <td class="px-3 py-2.5 text-right">
+                    <td class="px-4 py-3 text-right">
                       @if (entry.settlementStatus === 'PENDING') {
                         <div class="inline-flex items-center gap-1.5">
                           <app-button
@@ -343,7 +392,7 @@ import {
                           <button
                             type="button"
                             (click)="voidEntry(entry.id)"
-                            class="px-2 py-1 rounded border border-border text-error hover:bg-lighterror text-[11px] font-semibold cursor-pointer"
+                            class="px-2 py-1 rounded border border-border bg-surface text-error hover:bg-lighterror text-[11px] font-semibold cursor-pointer"
                           >
                             Anular
                           </button>
@@ -355,7 +404,7 @@ import {
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="8" class="px-4 py-8 text-center text-bodytext">
+                    <td colspan="8" class="px-4 py-10 text-center text-bodytext">
                       Sin movimientos de comisiones para los filtros actuales.
                     </td>
                   </tr>
@@ -363,124 +412,176 @@ import {
               </tbody>
             </table>
           </div>
+
+          <app-table-pagination
+            testId="commissions-pagination"
+            itemLabel="comisiones"
+            [page]="commissionsPage()"
+            [pageSize]="commissionsPageSize()"
+            [totalItems]="commissions().length"
+            [pageSizeOptions]="[10, 20, 50]"
+            (pageChange)="commissionsPage.set($event)"
+            (pageSizeChange)="commissionsPageSize.set($event); commissionsPage.set(0)"
+          ></app-table-pagination>
         </section>
       }
 
-      <!-- Drawer Alta / Edición de Coach -->
+      <!-- Sidepanel Push Drawer Alta / Edición de Coach con Steppers Colapsables -->
       <app-drawer
+        pageDrawer
+        data-testid="coach-drawer"
         [isOpen]="coachDrawerOpen()"
         [title]="editingCoachId() ? 'Editar Coach' : 'Nuevo Coach / Colaborador'"
-        subtitle="Configura modalidad de horario y política de comisiones."
-        (closeDrawer)="coachDrawerOpen.set(false)"
+        subtitle="Configura identidad, modalidad de horario y política de comisiones."
+        [isDirty]="coachFormDirty()"
+        [hasFooter]="true"
+        width="md"
+        (closed)="closeCoachDrawer()"
       >
         <div class="space-y-3 text-xs">
-          <div>
-            <label for="coach-form-name" class="font-semibold text-link block mb-1">Nombre completo *</label>
-            <input
-              id="coach-form-name"
-              type="text"
-              [ngModel]="formFullName()"
-              (ngModelChange)="formFullName.set($event)"
-              placeholder="Ej. Coach Valeria Ríos"
-              class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-            />
-          </div>
+          <app-step-section
+            testId="coach-step-1"
+            [stepNumber]="1"
+            title="Identidad y Especialidad"
+            subtitle="Datos personales, contacto y disciplina principal."
+            [summary]="coachStep1Summary()"
+            [expanded]="activeCoachStep() === 1"
+            [completed]="!!formFullName().trim()"
+            (headerClick)="activeCoachStep.set(1)"
+          >
+            <div class="space-y-3">
+              <div>
+                <label for="coach-form-name" class="font-semibold text-link block mb-1">Nombre completo *</label>
+                <input
+                  id="coach-form-name"
+                  type="text"
+                  [ngModel]="formFullName()"
+                  (ngModelChange)="formFullName.set($event); coachFormDirty.set(true)"
+                  placeholder="Ej. Coach Valeria Ríos"
+                  class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                />
+              </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label for="coach-form-doc" class="font-semibold text-link block mb-1">CI / Documento</label>
-              <input
-                id="coach-form-doc"
-                type="text"
-                [ngModel]="formDoc()"
-                (ngModelChange)="formDoc.set($event)"
-                class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-              />
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="coach-form-doc" class="font-semibold text-link block mb-1">CI / Documento</label>
+                  <input
+                    id="coach-form-doc"
+                    type="text"
+                    [ngModel]="formDoc()"
+                    (ngModelChange)="formDoc.set($event); coachFormDirty.set(true)"
+                    class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                  />
+                </div>
+                <div>
+                  <label for="coach-form-phone" class="font-semibold text-link block mb-1">Teléfono</label>
+                  <input
+                    id="coach-form-phone"
+                    type="text"
+                    [ngModel]="formPhone()"
+                    (ngModelChange)="formPhone.set($event); coachFormDirty.set(true)"
+                    class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="coach-form-specialty" class="font-semibold text-link block mb-1">Especialidad</label>
+                <input
+                  id="coach-form-specialty"
+                  type="text"
+                  [ngModel]="formSpecialty()"
+                  (ngModelChange)="formSpecialty.set($event); coachFormDirty.set(true)"
+                  placeholder="Musculación, CrossFit, Pilates..."
+                  class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                />
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button
+                  type="button"
+                  (click)="activeCoachStep.set(2)"
+                  class="px-3 py-1.5 rounded-lg bg-lightprimary text-primary text-xs font-bold hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                >
+                  Siguiente: Horario y Comisiones →
+                </button>
+              </div>
             </div>
-            <div>
-              <label for="coach-form-phone" class="font-semibold text-link block mb-1">Teléfono</label>
-              <input
-                id="coach-form-phone"
-                type="text"
-                [ngModel]="formPhone()"
-                (ngModelChange)="formPhone.set($event)"
-                class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-              />
+          </app-step-section>
+
+          <app-step-section
+            testId="coach-step-2"
+            [stepNumber]="2"
+            title="Horario y Política de Comisiones"
+            subtitle="Modalidad laboral, esquema de comisión y salario base."
+            [summary]="coachStep2Summary()"
+            [expanded]="activeCoachStep() === 2"
+            [completed]="activeCoachStep() === 2 || !!editingCoachId()"
+            (headerClick)="activeCoachStep.set(2)"
+          >
+            <div class="space-y-3">
+              <div>
+                <label for="coach-form-schedule" class="font-semibold text-link block mb-1">Modalidad de Horario</label>
+                <select
+                  id="coach-form-schedule"
+                  [ngModel]="formScheduleMode()"
+                  (ngModelChange)="formScheduleMode.set($event); coachFormDirty.set(true)"
+                  class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                >
+                  <option value="FIXED_SCHEDULE">Horario fijo</option>
+                  <option value="PER_SESSION">Por sesión / clase</option>
+                  <option value="MIXED">Mixto (horario + sesiones)</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="coach-form-comm-type" class="font-semibold text-link block mb-1">Tipo de Comisión</label>
+                  <select
+                    id="coach-form-comm-type"
+                    [ngModel]="formCommissionType()"
+                    (ngModelChange)="formCommissionType.set($event); coachFormDirty.set(true)"
+                    class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                  >
+                    <option value="PERCENTAGE">Porcentaje (%)</option>
+                    <option value="FIXED_PER_SESSION">Fijo por sesión (Bs.)</option>
+                    <option value="NONE">Sin comisión</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="coach-form-comm-val" class="font-semibold text-link block mb-1">
+                    {{ formCommissionType() === 'PERCENTAGE' ? 'Porcentaje (%)' : 'Monto (Bs.)' }}
+                  </label>
+                  <input
+                    id="coach-form-comm-val"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    [ngModel]="formCommissionValue()"
+                    (ngModelChange)="formCommissionValue.set(+$event || 0); coachFormDirty.set(true)"
+                    class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="coach-form-salary" class="font-semibold text-link block mb-1">Salario base mensual (Bs.)</label>
+                <input
+                  id="coach-form-salary"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  [ngModel]="formBaseSalary()"
+                  (ngModelChange)="formBaseSalary.set(+$event || 0); coachFormDirty.set(true)"
+                  class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
+                />
+              </div>
             </div>
-          </div>
-
-          <div>
-            <label for="coach-form-specialty" class="font-semibold text-link block mb-1">Especialidad</label>
-            <input
-              id="coach-form-specialty"
-              type="text"
-              [ngModel]="formSpecialty()"
-              (ngModelChange)="formSpecialty.set($event)"
-              placeholder="Musculación, CrossFit, Pilates..."
-              class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-            />
-          </div>
-
-          <div>
-            <label for="coach-form-schedule" class="font-semibold text-link block mb-1">Modalidad de Horario</label>
-            <select
-              id="coach-form-schedule"
-              [ngModel]="formScheduleMode()"
-              (ngModelChange)="formScheduleMode.set($event)"
-              class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-            >
-              <option value="FIXED_SCHEDULE">Horario fijo</option>
-              <option value="PER_SESSION">Por sesión / clase</option>
-              <option value="MIXED">Mixto (horario + sesiones)</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label for="coach-form-comm-type" class="font-semibold text-link block mb-1">Tipo de Comisión</label>
-              <select
-                id="coach-form-comm-type"
-                [ngModel]="formCommissionType()"
-                (ngModelChange)="formCommissionType.set($event)"
-                class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-              >
-                <option value="PERCENTAGE">Porcentaje (%)</option>
-                <option value="FIXED_PER_SESSION">Fijo por sesión (Bs.)</option>
-                <option value="NONE">Sin comisión</option>
-              </select>
-            </div>
-            <div>
-              <label for="coach-form-comm-val" class="font-semibold text-link block mb-1">
-                {{ formCommissionType() === 'PERCENTAGE' ? 'Porcentaje (%)' : 'Monto (Bs.)' }}
-              </label>
-              <input
-                id="coach-form-comm-val"
-                type="number"
-                min="0"
-                step="0.01"
-                [ngModel]="formCommissionValue()"
-                (ngModelChange)="formCommissionValue.set(+$event || 0)"
-                class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label for="coach-form-salary" class="font-semibold text-link block mb-1">Salario base mensual (Bs.)</label>
-            <input
-              id="coach-form-salary"
-              type="number"
-              min="0"
-              step="0.01"
-              [ngModel]="formBaseSalary()"
-              (ngModelChange)="formBaseSalary.set(+$event || 0)"
-              class="w-full px-3 py-2 rounded-[7px] border border-border bg-surface text-link"
-            />
-          </div>
+          </app-step-section>
         </div>
 
         <div drawerFooter class="flex justify-end gap-2">
-          <app-button variant="neutral" size="sm" (btnClick)="coachDrawerOpen.set(false)">
+          <app-button variant="neutral" size="sm" (btnClick)="closeCoachDrawer()">
             Cancelar
           </app-button>
           <app-button
@@ -504,6 +605,31 @@ export class CoachesComponent implements OnInit {
   readonly activeTab = signal<'directory' | 'commissions'>('directory');
   readonly coaches = signal<CoachDto[]>([]);
   readonly commissions = signal<CoachCommissionEntryDto[]>([]);
+
+  readonly coachSearch = signal<string>('');
+  readonly coachesPage = signal<number>(0);
+  readonly coachesPageSize = signal<number>(10);
+  readonly commissionsPage = signal<number>(0);
+  readonly commissionsPageSize = signal<number>(10);
+
+  readonly filteredCoaches = computed<CoachDto[]>(() => {
+    const q = this.coachSearch().trim().toLowerCase();
+    const list = this.coaches();
+    if (!q) return list;
+    return list.filter((c) =>
+      `${c.fullName} ${c.specialty ?? ''} ${c.documentNumber ?? ''}`.toLowerCase().includes(q)
+    );
+  });
+
+  readonly paginatedCoaches = computed<CoachDto[]>(() => {
+    const start = this.coachesPage() * this.coachesPageSize();
+    return this.filteredCoaches().slice(start, start + this.coachesPageSize());
+  });
+
+  readonly paginatedCommissions = computed<CoachCommissionEntryDto[]>(() => {
+    const start = this.commissionsPage() * this.commissionsPageSize();
+    return this.commissions().slice(start, start + this.commissionsPageSize());
+  });
 
   readonly activeCoaches = computed(() => this.coaches().filter((c) => c.status === 'ACTIVE'));
   readonly activeCoachesCount = computed(() => this.activeCoaches().length);
@@ -548,6 +674,8 @@ export class CoachesComponent implements OnInit {
 
   // Drawer Coach
   readonly coachDrawerOpen = signal<boolean>(false);
+  readonly coachFormDirty = signal<boolean>(false);
+  readonly activeCoachStep = signal<1 | 2>(1);
   readonly editingCoachId = signal<string | null>(null);
   readonly formFullName = signal<string>('');
   readonly formDoc = signal<string>('');
@@ -557,6 +685,23 @@ export class CoachesComponent implements OnInit {
   readonly formCommissionType = signal<CommissionType>('PERCENTAGE');
   readonly formCommissionValue = signal<number>(20);
   readonly formBaseSalary = signal<number>(0);
+
+  readonly coachStep1Summary = computed<string>(() => {
+    const name = this.formFullName().trim() || 'Sin nombre';
+    const spec = this.formSpecialty().trim() || 'Entrenador General';
+    return `${name} · ${spec}`;
+  });
+
+  readonly coachStep2Summary = computed<string>(() => {
+    const sched = this.scheduleLabel(this.formScheduleMode());
+    const comm =
+      this.formCommissionType() === 'PERCENTAGE'
+        ? `${this.formCommissionValue()}%`
+        : this.formCommissionType() === 'FIXED_PER_SESSION'
+          ? `Bs. ${this.formCommissionValue()}/ses.`
+          : 'Sin comisión';
+    return `${sched} · ${comm} · Base Bs. ${this.formBaseSalary()}`;
+  });
 
   ngOnInit(): void {
     this.loadCoaches();
@@ -588,6 +733,8 @@ export class CoachesComponent implements OnInit {
 
   openCreateDrawer(): void {
     this.editingCoachId.set(null);
+    this.activeCoachStep.set(1);
+    this.coachFormDirty.set(false);
     this.formFullName.set('');
     this.formDoc.set('');
     this.formPhone.set('');
@@ -601,6 +748,8 @@ export class CoachesComponent implements OnInit {
 
   openEditDrawer(coach: CoachDto): void {
     this.editingCoachId.set(coach.id);
+    this.activeCoachStep.set(1);
+    this.coachFormDirty.set(false);
     this.formFullName.set(coach.fullName);
     this.formDoc.set(coach.documentNumber || '');
     this.formPhone.set(coach.phone || '');
@@ -610,6 +759,20 @@ export class CoachesComponent implements OnInit {
     this.formCommissionValue.set(coach.commissionValue);
     this.formBaseSalary.set(coach.baseSalary);
     this.coachDrawerOpen.set(true);
+  }
+
+  closeCoachDrawer(): void {
+    this.coachDrawerOpen.set(false);
+    this.coachFormDirty.set(false);
+  }
+
+  coachInitials(name: string): string {
+    return (name || '')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? '')
+      .join('') || 'C';
   }
 
   saveCoach(): void {
@@ -632,6 +795,7 @@ export class CoachesComponent implements OnInit {
 
     op$.subscribe({
       next: () => {
+        this.coachFormDirty.set(false);
         this.coachDrawerOpen.set(false);
         this.loadCoaches();
         this.notificationService?.success(editId ? 'Coach actualizado.' : 'Coach registrado.');

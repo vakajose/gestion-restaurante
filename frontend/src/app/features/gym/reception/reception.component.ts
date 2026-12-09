@@ -38,6 +38,8 @@ import {
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
+  StepSectionComponent,
+  TablePaginationComponent,
 } from '../../../shared/components/ui';
 
 @Component({
@@ -52,6 +54,8 @@ import {
     DrawerComponent,
     IconComponent,
     SearchableSelectComponent,
+    StepSectionComponent,
+    TablePaginationComponent,
   ],
   template: `
     <app-page-wrapper
@@ -183,16 +187,31 @@ import {
       </section>
 
       <!-- Tabla de Suscripciones + Bitácora diaria -->
-      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
         <section class="xl:col-span-2 tecton-card overflow-hidden">
-          <div class="p-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-link">Suscripciones de Socios</h3>
-            <div class="flex items-center gap-2">
+          <div class="p-4 border-b border-border bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="text-sm font-bold text-link shrink-0">Suscripciones de Socios</h3>
+            <div class="flex flex-wrap items-center gap-2 flex-1 sm:justify-end">
+              <div class="relative flex-1 sm:max-w-[220px]">
+                <app-icon
+                  name="magnifer"
+                  size="xs"
+                  class="text-bodytext absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                ></app-icon>
+                <input
+                  type="search"
+                  data-testid="reception-subs-search"
+                  [ngModel]="subsSearch()"
+                  (ngModelChange)="subsSearch.set($event); subsPage.set(0)"
+                  placeholder="Buscar socio o plan..."
+                  class="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md border border-border bg-surface-muted/50 text-link focus:bg-surface focus:border-primary focus:outline-none"
+                />
+              </div>
               <select
                 data-testid="subscriptions-status-filter"
                 [ngModel]="statusFilter()"
-                (ngModelChange)="statusFilter.set($event); loadSubscriptions()"
-                class="px-2.5 py-1.5 text-xs rounded border border-border bg-surface text-link"
+                (ngModelChange)="statusFilter.set($event); subsPage.set(0); loadSubscriptions()"
+                class="px-2.5 py-1.5 text-xs rounded-md border border-border bg-surface text-link"
               >
                 <option value="">Todos los estados</option>
                 <option value="ACTIVE">ACTIVE</option>
@@ -205,7 +224,7 @@ import {
                 <input
                   type="checkbox"
                   [ngModel]="expiringSoonOnly()"
-                  (ngModelChange)="expiringSoonOnly.set(!!$event); loadSubscriptions()"
+                  (ngModelChange)="expiringSoonOnly.set(!!$event); subsPage.set(0); loadSubscriptions()"
                 />
                 <span>Por vencer</span>
               </label>
@@ -215,22 +234,22 @@ import {
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs" data-testid="reception-subscriptions-table">
               <thead>
-                <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
-                  <th class="px-3 py-2.5">Socio</th>
-                  <th class="px-3 py-2.5">Plan</th>
-                  <th class="px-3 py-2.5">Vigencia</th>
-                  <th class="px-3 py-2.5">Estado</th>
-                  <th class="px-3 py-2.5 text-right">Acciones</th>
+                <tr class="border-b border-border bg-surface-muted/60 text-[11px] uppercase tracking-wider text-bodytext">
+                  <th class="px-4 py-3 font-semibold">Socio</th>
+                  <th class="px-4 py-3 font-semibold">Plan</th>
+                  <th class="px-4 py-3 font-semibold">Vigencia</th>
+                  <th class="px-4 py-3 font-semibold">Estado</th>
+                  <th class="px-4 py-3 font-semibold text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-border">
-                @for (sub of subscriptions(); track sub.id) {
-                  <tr class="hover:bg-surface-muted/60">
-                    <td class="px-3 py-2.5">
-                      <p class="font-semibold text-link">{{ sub.customerName }}</p>
+              <tbody class="divide-y divide-border/80">
+                @for (sub of paginatedSubscriptions(); track sub.id) {
+                  <tr class="hover:bg-surface-muted/60 transition-colors">
+                    <td class="px-4 py-3.5">
+                      <p class="font-bold text-link">{{ sub.customerName }}</p>
                       <p class="text-[11px] text-bodytext">{{ sub.customerDocumentNumber || 'Sin CI' }}</p>
                     </td>
-                    <td class="px-3 py-2.5">
+                    <td class="px-4 py-3.5">
                       <p class="font-semibold text-link">{{ sub.planName }}</p>
                       <p class="text-[11px] text-bodytext">
                         Usos: {{ sub.usedCount }}
@@ -239,19 +258,19 @@ import {
                         }
                       </p>
                     </td>
-                    <td class="px-3 py-2.5 text-bodytext">
+                    <td class="px-4 py-3.5 text-bodytext font-mono text-[11px]">
                       {{ sub.startDate }} → {{ sub.endDate }}
                     </td>
-                    <td class="px-3 py-2.5">
-                      <app-badge [color]="statusBadge(sub.status)">{{ sub.status }}</app-badge>
+                    <td class="px-4 py-3.5">
+                      <app-badge [color]="statusBadge(sub.status)" [dot]="true">{{ sub.status }}</app-badge>
                     </td>
-                    <td class="px-3 py-2.5 text-right">
+                    <td class="px-4 py-3.5 text-right">
                       <div class="inline-flex flex-wrap justify-end gap-1">
                         @if (sub.usedCount === 0 && (sub.status === 'ACTIVE' || sub.status === 'SCHEDULED')) {
                           <button
                             type="button"
                             (click)="promptReschedule(sub)"
-                            class="px-2 py-1 rounded border border-border hover:border-primary text-[11px] font-semibold cursor-pointer"
+                            class="px-2 py-1 rounded border border-border bg-surface hover:border-primary text-[11px] font-semibold cursor-pointer"
                           >
                             Inicio
                           </button>
@@ -261,7 +280,7 @@ import {
                             type="button"
                             [attr.data-testid]="'freeze-sub-btn-' + sub.id"
                             (click)="openFreezeDrawer(sub)"
-                            class="px-2 py-1 rounded border border-border hover:border-warning text-[11px] font-semibold cursor-pointer"
+                            class="px-2 py-1 rounded border border-border bg-surface hover:border-warning text-[11px] font-semibold cursor-pointer"
                           >
                             Freeze
                           </button>
@@ -280,7 +299,7 @@ import {
                           <button
                             type="button"
                             (click)="cancelSubscription(sub)"
-                            class="px-2 py-1 rounded border border-border text-error hover:bg-lighterror text-[11px] font-semibold cursor-pointer"
+                            class="px-2 py-1 rounded border border-border bg-surface text-error hover:bg-lighterror text-[11px] font-semibold cursor-pointer"
                           >
                             Anular
                           </button>
@@ -290,7 +309,7 @@ import {
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="5" class="px-4 py-8 text-center text-bodytext">
+                    <td colspan="5" class="px-4 py-10 text-center text-bodytext">
                       Sin suscripciones registradas para los filtros actuales.
                     </td>
                   </tr>
@@ -298,41 +317,64 @@ import {
               </tbody>
             </table>
           </div>
+
+          <app-table-pagination
+            testId="reception-subs-pagination"
+            itemLabel="suscripciones"
+            [page]="subsPage()"
+            [pageSize]="subsPageSize()"
+            [totalItems]="filteredSubscriptions().length"
+            [pageSizeOptions]="[10, 20, 50]"
+            (pageChange)="subsPage.set($event)"
+            (pageSizeChange)="subsPageSize.set($event); subsPage.set(0)"
+          ></app-table-pagination>
         </section>
 
-        <!-- Bitácora del día -->
+        <!-- Bitácora del día paginada (sin scrollbar interno) -->
         <section class="tecton-card overflow-hidden">
-          <div class="p-4 border-b border-border flex items-center justify-between">
+          <div class="p-4 border-b border-border bg-surface flex items-center justify-between">
             <h3 class="text-sm font-bold text-link">Bitácora de Ingresos</h3>
             <button
               type="button"
               (click)="loadLogs()"
-              class="text-xs font-semibold text-primary hover:underline cursor-pointer"
+              class="text-xs font-semibold text-primary hover:underline cursor-pointer inline-flex items-center gap-1"
             >
-              Refrescar
+              <app-icon name="refresh" size="xs"></app-icon>
+              <span>Refrescar</span>
             </button>
           </div>
-          <div class="divide-y divide-border max-h-[480px] overflow-y-auto" data-testid="reception-attendance-logs">
+          <div class="divide-y divide-border/80" data-testid="reception-attendance-logs">
             @for (log of logs(); track log.id) {
-              <div class="p-3 flex items-start justify-between gap-2 text-xs">
+              <div class="px-4 py-3 flex items-start justify-between gap-2 text-xs hover:bg-surface-muted/40 transition-colors">
                 <div class="min-w-0">
-                  <p class="font-semibold text-link truncate">{{ log.customerName || 'Desconocido' }}</p>
+                  <p class="font-bold text-link truncate">{{ log.customerName || 'Desconocido' }}</p>
                   <p class="text-[11px] text-bodytext truncate">
                     {{ log.planName || log.denialReason || log.credentialType }}
                   </p>
                 </div>
-                <app-badge [color]="log.decision === 'DENIED' ? 'error' : log.decision === 'GRANTED' ? 'success' : 'warning'">
+                <app-badge [color]="log.decision === 'DENIED' ? 'error' : log.decision === 'GRANTED' ? 'success' : 'warning'" [dot]="true">
                   {{ log.decision }}
                 </app-badge>
               </div>
             } @empty {
-              <div class="p-6 text-center text-xs text-bodytext">Sin ingresos registrados aún.</div>
+              <div class="p-8 text-center text-xs text-bodytext">Sin ingresos registrados aún.</div>
             }
           </div>
+
+          <app-table-pagination
+            testId="reception-logs-pagination"
+            itemLabel="ingresos"
+            [page]="logsPage()"
+            [pageSize]="logsPageSize()"
+            [totalItems]="logsTotal()"
+            [pageSizeOptions]="[8, 15, 25]"
+            (pageChange)="onLogsPageChange($event)"
+            (pageSizeChange)="onLogsPageSizeChange($event)"
+          ></app-table-pagination>
         </section>
       </div>
 
-      <!-- Drawer: Asignación de Plan / Venta POS / Autorización -->
+      <!-- Drawer: Asignación de Plan / Venta POS / Autorización con Steppers Colapsables -->
       <app-drawer
         pageDrawer
         data-testid="manual-sub-drawer"
@@ -343,183 +385,225 @@ import {
         width="md"
         (closed)="manualDrawerOpen.set(false)"
       >
-        <div class="space-y-4">
-          <div>
-            <span class="text-xs font-semibold text-link block mb-1">Socio</span>
-            <app-searchable-select
-              [options]="customerSelectOptions()"
-              [value]="manualCustomerId()"
-              (valueChange)="manualCustomerId.set($event)"
-              ariaLabel="Socio"
-              testId="manual-sub-customer-select"
-              placeholder="Buscar socio por nombre o CI..."
-            ></app-searchable-select>
-          </div>
-
-          <div>
-            <span class="text-xs font-semibold text-link block mb-1">Plan</span>
-            <app-searchable-select
-              [options]="planSelectOptions()"
-              [value]="manualPlanId()"
-              (valueChange)="onManualPlanChange($event)"
-              ariaLabel="Plan"
-              testId="manual-sub-plan-select"
-              placeholder="Buscar plan activo..."
-            ></app-searchable-select>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label for="manual-start-date" class="text-xs font-semibold text-link">
-                Fecha de inicio (opcional)
-              </label>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  data-testid="manual-sub-date-today-btn"
-                  (click)="setManualDateToday()"
-                  class="px-2 py-0.5 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer"
-                >
-                  Hoy
-                </button>
-                @if (suggestedRenewalStartDate(); as nextDate) {
-                  <button
-                    type="button"
-                    data-testid="manual-sub-date-after-active-btn"
-                    (click)="manualStartDate.set(nextDate)"
-                    class="px-2 py-0.5 rounded border border-primary/40 bg-lightprimary/40 text-[11px] font-semibold text-primary hover:bg-lightprimary cursor-pointer"
-                  >
-                    Al vencer actual ({{ nextDate }})
-                  </button>
-                }
-              </div>
-            </div>
-            @if (latestCustomerActiveSub(); as currentSub) {
-              <p class="text-[11px] text-bodytext">
-                Membresía actual: <strong>{{ currentSub.planName }}</strong> (vence el {{ currentSub.endDate }}).
-              </p>
-            }
-            <input
-              id="manual-start-date"
-              type="date"
-              [ngModel]="manualStartDate()"
-              (ngModelChange)="manualStartDate.set($event)"
-              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
-            />
-          </div>
-
-          @if (selectedPlanHasCatalogTrigger()) {
-            <div class="p-3.5 rounded-lg border border-primary/30 bg-lightprimary/20 space-y-2.5">
-              <p class="text-xs font-bold text-link">Cobro Recomendado en Punto de Venta</p>
-              <p class="text-[11px] text-bodytext">
-                Este plan se activa automáticamente al confirmar su pago en POS.
-              </p>
-              @if (!hasOpenCashShift()) {
-                <div
-                  data-testid="reception-closed-shift-warning"
-                  class="p-2.5 rounded-lg border border-warning/50 bg-lightwarning text-warning text-xs font-semibold"
-                >
-                  No hay un turno de caja abierto en esta sucursal. Abre tu caja primero para poder cobrar o enviar al carrito POS.
-                </div>
-              }
-              <div class="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  data-testid="reception-pay-pos-now-btn"
-                  [disabled]="!manualCustomerId() || !hasOpenCashShift()"
-                  (click)="sendManualSelectionToPos(true)"
-                  class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  Cobrar en POS ahora
-                </button>
-                <button
-                  type="button"
-                  data-testid="reception-park-cart-btn"
-                  [disabled]="!manualCustomerId() || !hasOpenCashShift()"
-                  (click)="sendManualSelectionToPos(false)"
-                  class="px-3 py-1.5 rounded border border-primary text-primary text-xs font-semibold hover:bg-lightprimary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  Enviar a carrito en espera
-                </button>
-              </div>
-            </div>
-          }
-
-          @if (manualPlanId() && !canAssignWithoutPayment()) {
-            <div class="p-3.5 rounded-lg border border-warning/50 bg-lightwarning/20 space-y-3" data-testid="reception-auth-required-box">
+        <div class="space-y-3">
+          <app-step-section
+            testId="reception-step-1"
+            [stepNumber]="1"
+            title="Socio, Plan y Fecha de Inicio"
+            subtitle="Selecciona al socio, el plan y la fecha desde la cual corre la vigencia."
+            [summary]="manualStep1Summary()"
+            [expanded]="activeManualStep() === 1"
+            [completed]="!!manualCustomerId() && !!manualPlanId()"
+            (headerClick)="activeManualStep.set(1)"
+          >
+            <div class="space-y-3.5">
               <div>
-                <p class="text-xs font-bold text-warning">Autorización Requerida para Asignar sin Cobro</p>
-                <p class="text-[11px] text-bodytext">
-                  No cuentas con permiso directo para otorgar membresías sin pago en POS. Valida con PIN de supervisor o envía una solicitud remota.
-                </p>
+                <span class="text-xs font-semibold text-link block mb-1">Socio</span>
+                <app-searchable-select
+                  [options]="customerSelectOptions()"
+                  [value]="manualCustomerId()"
+                  (valueChange)="manualCustomerId.set($event)"
+                  ariaLabel="Socio"
+                  testId="manual-sub-customer-select"
+                  placeholder="Buscar socio por nombre o CI..."
+                ></app-searchable-select>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                <div class="sm:col-span-7">
-                  <label for="manual-sup-pin" class="block text-[11px] font-semibold text-link mb-1">PIN Presencial de Supervisor</label>
-                  <input
-                    id="manual-sup-pin"
-                    type="password"
-                    [ngModel]="supervisorPin()"
-                    (ngModelChange)="supervisorPin.set($event)"
-                    placeholder="PIN numérico"
-                    class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-xs text-link"
-                  />
-                </div>
-                <div class="sm:col-span-5">
-                  <button
-                    type="button"
-                    data-testid="reception-submit-pin-auth-btn"
-                    [disabled]="!manualCustomerId() || !supervisorPin().trim()"
-                    (click)="createManualWithPin()"
-                    class="w-full px-2.5 py-1.5 rounded bg-warning text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-                  >
-                    Validar PIN y asignar
-                  </button>
-                </div>
+              <div>
+                <span class="text-xs font-semibold text-link block mb-1">Plan</span>
+                <app-searchable-select
+                  [options]="planSelectOptions()"
+                  [value]="manualPlanId()"
+                  (valueChange)="onManualPlanChange($event)"
+                  ariaLabel="Plan"
+                  testId="manual-sub-plan-select"
+                  placeholder="Buscar plan activo..."
+                ></app-searchable-select>
               </div>
 
-              <div class="pt-2 border-t border-warning/30 space-y-2">
-                <label for="manual-auth-justification" class="block text-[11px] font-semibold text-link">
-                  O Solicitar Autorización Remota (Gerencia / Admin)
-                </label>
-                <input
-                  id="manual-auth-justification"
-                  type="text"
-                  [ngModel]="authJustification()"
-                  (ngModelChange)="authJustification.set($event)"
-                  placeholder="Motivo: cortesía, acuerdo corporativo..."
-                  class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-xs text-link"
-                />
-                @if (!pendingAuthRequest()) {
-                  <button
-                    type="button"
-                    data-testid="reception-request-remote-auth-btn"
-                    [disabled]="!manualCustomerId() || !authJustification().trim() || isSubmittingAuth()"
-                    (click)="requestRemoteAuthorization()"
-                    class="px-3 py-1.5 rounded border border-warning text-warning text-xs font-semibold hover:bg-lightwarning disabled:opacity-50 cursor-pointer"
-                  >
-                    {{ isSubmittingAuth() ? 'Enviando...' : 'Solicitar autorización de supervisor' }}
-                  </button>
-                } @else {
-                  <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-surface border border-border text-xs">
-                    <span class="text-bodytext">
-                      Solicitud <strong>#{{ pendingAuthRequest()!.id.slice(0, 8) }}</strong> ({{ pendingAuthRequest()!.status }})
-                    </span>
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label for="manual-start-date" class="text-xs font-semibold text-link">
+                    Fecha de inicio (opcional)
+                  </label>
+                  <div class="flex items-center gap-1.5">
                     <button
                       type="button"
-                      data-testid="reception-verify-remote-auth-btn"
-                      [disabled]="!manualCustomerId()"
-                      (click)="verifyAndAssignRemoteAuthorization()"
-                      class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis cursor-pointer"
+                      data-testid="manual-sub-date-today-btn"
+                      (click)="setManualDateToday()"
+                      class="px-2 py-0.5 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer"
                     >
-                      Verificar aprobación y asignar
+                      Hoy
                     </button>
+                    @if (suggestedRenewalStartDate(); as nextDate) {
+                      <button
+                        type="button"
+                        data-testid="manual-sub-date-after-active-btn"
+                        (click)="manualStartDate.set(nextDate)"
+                        class="px-2 py-0.5 rounded border border-primary/40 bg-lightprimary/40 text-[11px] font-semibold text-primary hover:bg-lightprimary cursor-pointer"
+                      >
+                        Al vencer actual ({{ nextDate }})
+                      </button>
+                    }
                   </div>
+                </div>
+                @if (latestCustomerActiveSub(); as currentSub) {
+                  <p class="text-[11px] text-bodytext">
+                    Membresía actual: <strong>{{ currentSub.planName }}</strong> (vence el {{ currentSub.endDate }}).
+                  </p>
                 }
+                <input
+                  id="manual-start-date"
+                  type="date"
+                  [ngModel]="manualStartDate()"
+                  (ngModelChange)="manualStartDate.set($event)"
+                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
+                />
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button
+                  type="button"
+                  (click)="activeManualStep.set(2)"
+                  class="px-3 py-1.5 rounded-lg bg-lightprimary text-primary text-xs font-bold hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                >
+                  Continuar a Cobro / Asignación →
+                </button>
               </div>
             </div>
-          }
+          </app-step-section>
+
+          <app-step-section
+            testId="reception-step-2"
+            [stepNumber]="2"
+            title="Cobro POS o Asignación Especial"
+            subtitle="Envía al Punto de Venta o gestiona autorización de supervisor."
+            [summary]="manualStep2Summary()"
+            [expanded]="activeManualStep() === 2"
+            [completed]="false"
+            (headerClick)="activeManualStep.set(2)"
+          >
+            <div class="space-y-3">
+              @if (!manualPlanId()) {
+                <p class="text-xs text-bodytext italic">
+                  Selecciona primero un socio y un plan en el paso 1 para ver las opciones de cobro o asignación.
+                </p>
+              }
+
+              @if (selectedPlanHasCatalogTrigger()) {
+                <div class="p-3.5 rounded-lg border border-primary/30 bg-lightprimary/20 space-y-2.5">
+                  <p class="text-xs font-bold text-link">Cobro Recomendado en Punto de Venta</p>
+                  <p class="text-[11px] text-bodytext">
+                    Este plan se activa automáticamente al confirmar su pago en POS.
+                  </p>
+                  @if (!hasOpenCashShift()) {
+                    <div
+                      data-testid="reception-closed-shift-warning"
+                      class="p-2.5 rounded-lg border border-warning/50 bg-lightwarning text-warning text-xs font-semibold"
+                    >
+                      No hay un turno de caja abierto en esta sucursal. Abre tu caja primero para poder cobrar o enviar al carrito POS.
+                    </div>
+                  }
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      data-testid="reception-pay-pos-now-btn"
+                      [disabled]="!manualCustomerId() || !hasOpenCashShift()"
+                      (click)="sendManualSelectionToPos(true)"
+                      class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      Cobrar en POS ahora
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="reception-park-cart-btn"
+                      [disabled]="!manualCustomerId() || !hasOpenCashShift()"
+                      (click)="sendManualSelectionToPos(false)"
+                      class="px-3 py-1.5 rounded border border-primary text-primary text-xs font-semibold hover:bg-lightprimary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      Enviar a carrito en espera
+                    </button>
+                  </div>
+                </div>
+              }
+
+              @if (manualPlanId() && !canAssignWithoutPayment()) {
+                <div class="p-3.5 rounded-lg border border-warning/50 bg-lightwarning/20 space-y-3" data-testid="reception-auth-required-box">
+                  <div>
+                    <p class="text-xs font-bold text-warning">Autorización Requerida para Asignar sin Cobro</p>
+                    <p class="text-[11px] text-bodytext">
+                      No cuentas con permiso directo para otorgar membresías sin pago en POS. Valida con PIN de supervisor o envía una solicitud remota.
+                    </p>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                    <div class="sm:col-span-7">
+                      <label for="manual-sup-pin" class="block text-[11px] font-semibold text-link mb-1">PIN Presencial de Supervisor</label>
+                      <input
+                        id="manual-sup-pin"
+                        type="password"
+                        [ngModel]="supervisorPin()"
+                        (ngModelChange)="supervisorPin.set($event)"
+                        placeholder="PIN numérico"
+                        class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-xs text-link"
+                      />
+                    </div>
+                    <div class="sm:col-span-5">
+                      <button
+                        type="button"
+                        data-testid="reception-submit-pin-auth-btn"
+                        [disabled]="!manualCustomerId() || !supervisorPin().trim()"
+                        (click)="createManualWithPin()"
+                        class="w-full px-2.5 py-1.5 rounded bg-warning text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        Validar PIN y asignar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="pt-2 border-t border-warning/30 space-y-2">
+                    <label for="manual-auth-justification" class="block text-[11px] font-semibold text-link">
+                      O Solicitar Autorización Remota (Gerencia / Admin)
+                    </label>
+                    <input
+                      id="manual-auth-justification"
+                      type="text"
+                      [ngModel]="authJustification()"
+                      (ngModelChange)="authJustification.set($event)"
+                      placeholder="Motivo: cortesía, acuerdo corporativo..."
+                      class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-xs text-link"
+                    />
+                    @if (!pendingAuthRequest()) {
+                      <button
+                        type="button"
+                        data-testid="reception-request-remote-auth-btn"
+                        [disabled]="!manualCustomerId() || !authJustification().trim() || isSubmittingAuth()"
+                        (click)="requestRemoteAuthorization()"
+                        class="px-3 py-1.5 rounded border border-warning text-warning text-xs font-semibold hover:bg-lightwarning disabled:opacity-50 cursor-pointer"
+                      >
+                        {{ isSubmittingAuth() ? 'Enviando...' : 'Solicitar autorización de supervisor' }}
+                      </button>
+                    } @else {
+                      <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-surface border border-border text-xs">
+                        <span class="text-bodytext">
+                          Solicitud <strong>#{{ pendingAuthRequest()!.id.slice(0, 8) }}</strong> ({{ pendingAuthRequest()!.status }})
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="reception-verify-remote-auth-btn"
+                          [disabled]="!manualCustomerId()"
+                          (click)="verifyAndAssignRemoteAuthorization()"
+                          class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis cursor-pointer"
+                        >
+                          Verificar aprobación y asignar
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </app-step-section>
         </div>
 
         <div drawerFooter class="flex justify-end gap-2">
@@ -630,6 +714,13 @@ export class ReceptionComponent implements OnInit {
   readonly plans = signal<SubscriptionPlanDto[]>([]);
   readonly directory = signal<CustomerDirectoryItemDto[]>([]);
 
+  readonly subsSearch = signal<string>('');
+  readonly subsPage = signal<number>(0);
+  readonly subsPageSize = signal<number>(10);
+  readonly logsPage = signal<number>(0);
+  readonly logsPageSize = signal<number>(8);
+  readonly logsTotal = signal<number>(0);
+
   readonly statusFilter = signal<SubscriptionStatus | ''>('');
   readonly expiringSoonOnly = signal<boolean>(false);
 
@@ -639,9 +730,35 @@ export class ReceptionComponent implements OnInit {
   readonly lastCheckInResult = signal<CheckInResultDto | null>(null);
 
   readonly manualDrawerOpen = signal<boolean>(false);
+  readonly activeManualStep = signal<1 | 2>(1);
   readonly manualCustomerId = signal<string>('');
   readonly manualPlanId = signal<string>('');
   readonly manualStartDate = signal<string>('');
+
+  readonly filteredSubscriptions = computed<CustomerSubscriptionDto[]>(() => {
+    const q = this.subsSearch().trim().toLowerCase();
+    const list = this.subscriptions();
+    if (!q) return list;
+    return list.filter((s) =>
+      `${s.customerName} ${s.customerDocumentNumber ?? ''} ${s.planName}`.toLowerCase().includes(q)
+    );
+  });
+
+  readonly paginatedSubscriptions = computed<CustomerSubscriptionDto[]>(() => {
+    const start = this.subsPage() * this.subsPageSize();
+    return this.filteredSubscriptions().slice(start, start + this.subsPageSize());
+  });
+
+  readonly manualStep1Summary = computed<string>(() => {
+    const cust = this.directory().find((c) => c.id === this.manualCustomerId())?.fullName || 'Sin socio';
+    const plan = this.plans().find((p) => p.id === this.manualPlanId())?.name || 'Sin plan';
+    return `${cust} · ${plan}`;
+  });
+
+  readonly manualStep2Summary = computed<string>(() => {
+    if (!this.manualPlanId()) return 'Selecciona socio y plan primero';
+    return this.selectedPlanHasCatalogTrigger() ? 'Cobro POS o Autorización' : 'Asignación manual';
+  });
 
   readonly customerSelectOptions = computed<SearchableSelectOption[]>(() =>
     this.directory().map((c) => ({
@@ -777,9 +894,24 @@ export class ReceptionComponent implements OnInit {
 
   loadLogs(): void {
     const branchId = this.branchContextService.activeBranchId() || undefined;
-    this.accessService.listLogs({ branchId, page: 0, size: 25 }).subscribe({
-      next: (res) => this.logs.set(res.content ?? []),
+    this.accessService.listLogs({ branchId, page: this.logsPage(), size: this.logsPageSize() }).subscribe({
+      next: (res) => {
+        const content = res?.content ?? [];
+        this.logs.set(content);
+        this.logsTotal.set(res?.totalElements ?? content.length);
+      },
     });
+  }
+
+  onLogsPageChange(nextPage: number): void {
+    this.logsPage.set(nextPage);
+    this.loadLogs();
+  }
+
+  onLogsPageSizeChange(nextSize: number): void {
+    this.logsPageSize.set(nextSize);
+    this.logsPage.set(0);
+    this.loadLogs();
   }
 
   async performCheckIn(): Promise<void> {
@@ -817,6 +949,7 @@ export class ReceptionComponent implements OnInit {
     if (typeof this.financeService?.loadCurrentShift === 'function') {
       this.financeService.loadCurrentShift(branchId).subscribe({ error: () => undefined });
     }
+    this.activeManualStep.set(1);
     this.manualDrawerOpen.set(true);
   }
 

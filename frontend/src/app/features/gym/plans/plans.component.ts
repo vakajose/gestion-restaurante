@@ -23,6 +23,8 @@ import {
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
+  StepSectionComponent,
+  TablePaginationComponent,
 } from '../../../shared/components/ui';
 
 interface EditableTriggerRow {
@@ -46,6 +48,8 @@ interface EditableTriggerRow {
     DrawerComponent,
     IconComponent,
     SearchableSelectComponent,
+    StepSectionComponent,
+    TablePaginationComponent,
   ],
   template: `
     <app-page-wrapper
@@ -85,490 +89,601 @@ interface EditableTriggerRow {
           </app-button>
         </div>
       } @else {
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-testid="plans-grid">
-          @for (plan of plans(); track plan.id) {
-            <article
-              [attr.data-testid]="'plan-card-' + plan.id"
-              tabindex="0"
-              (click)="openEditDrawer(plan)"
-              (keydown.enter)="openEditDrawer(plan)"
-              class="tecton-card p-5 flex flex-col gap-3 cursor-pointer hover:border-primary/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
-              [class.ring-2]="selectedPlan()?.id === plan.id && drawerOpen()"
-              [class.ring-primary/30]="selectedPlan()?.id === plan.id && drawerOpen()"
-            >
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <h3 class="text-base font-bold text-link truncate">{{ plan.name }}</h3>
+        <!-- Barra de búsqueda y filtro integrada -->
+        <section class="tecton-card p-4 mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="relative flex-1">
+            <app-icon
+              name="magnifer"
+              size="sm"
+              class="text-bodytext absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            ></app-icon>
+            <input
+              type="search"
+              data-testid="plans-search-input"
+              [ngModel]="planSearch()"
+              (ngModelChange)="onPlanSearchChange($event)"
+              placeholder="Buscar plan por nombre o descripción..."
+              class="w-full pl-9 pr-3 py-2 text-sm rounded-[7px] border border-border bg-surface-muted/40 text-link focus:bg-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+          <select
+            data-testid="plans-status-filter"
+            [ngModel]="planStatusFilter()"
+            (ngModelChange)="onPlanStatusFilterChange($event)"
+            aria-label="Filtrar planes por estado"
+            class="px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+          >
+            <option value="ALL">Todos ({{ plans().length }})</option>
+            <option value="ACTIVE">Activos</option>
+            <option value="INACTIVE">Inactivos</option>
+          </select>
+        </section>
+
+        @if (filteredPlans().length === 0) {
+          <div class="tecton-card p-8 text-center text-xs text-bodytext">
+            No se encontraron planes con los filtros aplicados.
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-testid="plans-grid">
+            @for (plan of paginatedPlans(); track plan.id) {
+              <article
+                [attr.data-testid]="'plan-card-' + plan.id"
+                tabindex="0"
+                (click)="openEditDrawer(plan)"
+                (keydown.enter)="openEditDrawer(plan)"
+                class="tecton-card tecton-surface-hover p-5 flex flex-col gap-3.5 cursor-pointer border-t-4 hover:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                [class.border-t-primary]="plan.isActive"
+                [class.border-t-border]="!plan.isActive"
+                [class.ring-2]="selectedPlan()?.id === plan.id && drawerOpen()"
+                [class.ring-primary/30]="selectedPlan()?.id === plan.id && drawerOpen()"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="w-8 h-8 rounded-lg bg-lightprimary text-primary flex items-center justify-center shrink-0">
+                        <app-icon name="fitness" size="sm"></app-icon>
+                      </span>
+                      <h3 class="text-base font-bold text-link truncate">{{ plan.name }}</h3>
+                    </div>
+                    <p class="text-xs text-bodytext line-clamp-2 mt-1.5">
+                      {{ plan.description || 'Sin descripción comercial' }}
+                    </p>
                   </div>
-                  <p class="text-xs text-bodytext line-clamp-2 mt-0.5">
-                    {{ plan.description || 'Sin descripción comercial' }}
-                  </p>
+                  <app-badge [color]="plan.isActive ? 'success' : 'neutral'" [dot]="true">
+                    {{ plan.isActive ? 'Activo' : 'Inactivo' }}
+                  </app-badge>
                 </div>
-                <app-badge [color]="plan.isActive ? 'success' : 'neutral'">
-                  {{ plan.isActive ? 'Activo' : 'Inactivo' }}
-                </app-badge>
-              </div>
 
-              <div class="grid grid-cols-2 gap-2 text-xs p-3 rounded-md bg-surface-muted border border-border">
-                <div>
-                  <span class="text-bodytext block text-[10px] uppercase">Modalidad</span>
-                  <strong class="text-link">
-                    {{ plan.planMode === 'DURATION' ? (plan.durationDays + ' días') : (plan.totalSessions + ' sesiones') }}
-                  </strong>
+                <div class="grid grid-cols-2 gap-2.5 text-xs p-3.5 rounded-lg bg-surface-muted/70 border border-border">
+                  <div>
+                    <span class="text-bodytext block text-[10px] font-semibold uppercase tracking-wide">Modalidad</span>
+                    <strong class="text-link">
+                      {{ plan.planMode === 'DURATION' ? (plan.durationDays + ' días') : (plan.totalSessions + ' sesiones') }}
+                    </strong>
+                  </div>
+                  <div>
+                    <span class="text-bodytext block text-[10px] font-semibold uppercase tracking-wide">Cobertura</span>
+                    <strong class="text-link">{{ scopeLabel(plan.branchScope) }}</strong>
+                  </div>
+                  <div>
+                    <span class="text-bodytext block text-[10px] font-semibold uppercase tracking-wide">Freeze</span>
+                    <strong class="text-link">
+                      {{ plan.allowFreeze ? ('Hasta ' + plan.maxFreezeDays + ' días') : 'No permitido' }}
+                    </strong>
+                  </div>
+                  <div>
+                    <span class="text-bodytext block text-[10px] font-semibold uppercase tracking-wide">Reglas POS / Alta</span>
+                    <strong class="text-primary">{{ plan.triggers.length }} regla(s)</strong>
+                  </div>
                 </div>
-                <div>
-                  <span class="text-bodytext block text-[10px] uppercase">Cobertura</span>
-                  <strong class="text-link">{{ scopeLabel(plan.branchScope) }}</strong>
-                </div>
-                <div>
-                  <span class="text-bodytext block text-[10px] uppercase">Freeze</span>
-                  <strong class="text-link">
-                    {{ plan.allowFreeze ? ('Hasta ' + plan.maxFreezeDays + ' días') : 'No permitido' }}
-                  </strong>
-                </div>
-                <div>
-                  <span class="text-bodytext block text-[10px] uppercase">Activación POS / Alta</span>
-                  <strong class="text-primary">{{ plan.triggers.length }} regla(s)</strong>
-                </div>
-              </div>
 
-              <div class="mt-auto flex items-center justify-between pt-2 border-t border-border text-xs">
-                <button
-                  type="button"
-                  [attr.data-testid]="'plan-edit-btn-' + plan.id"
-                  (click)="$event.stopPropagation(); openEditDrawer(plan)"
-                  class="font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  Editar plan y reglas
-                </button>
-                <button
-                  type="button"
-                  (click)="$event.stopPropagation(); togglePlanStatus(plan)"
-                  class="font-semibold text-bodytext hover:text-link cursor-pointer"
-                >
-                  {{ plan.isActive ? 'Desactivar' : 'Activar' }}
-                </button>
-              </div>
-            </article>
-          }
-        </div>
+                <div class="mt-auto flex items-center justify-between pt-3 border-t border-border text-xs">
+                  <button
+                    type="button"
+                    [attr.data-testid]="'plan-edit-btn-' + plan.id"
+                    (click)="$event.stopPropagation(); openEditDrawer(plan)"
+                    class="font-semibold text-primary hover:underline cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <app-icon name="pen-new-square" size="xs"></app-icon>
+                    <span>Editar plan y reglas</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); togglePlanStatus(plan)"
+                    class="font-semibold text-bodytext hover:text-link cursor-pointer"
+                  >
+                    {{ plan.isActive ? 'Desactivar' : 'Activar' }}
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+
+          <div class="tecton-card overflow-hidden mt-4">
+            <app-table-pagination
+              testId="plans-pagination"
+              itemLabel="planes"
+              [page]="plansPage()"
+              [pageSize]="plansPageSize()"
+              [totalItems]="filteredPlans().length"
+              [pageSizeOptions]="[6, 9, 12, 24]"
+              (pageChange)="plansPage.set($event)"
+              (pageSizeChange)="plansPageSize.set($event); plansPage.set(0)"
+            ></app-table-pagination>
+          </div>
+        }
       }
 
-      <!-- Drawer relativo push-container de Plan + Triggers N:M -->
+      <!-- Drawer relativo push-container de Plan + Triggers N:M con Steppers Colapsables -->
       <app-drawer
         pageDrawer
         [isOpen]="drawerOpen()"
         [title]="selectedPlan() ? selectedPlan()!.name : 'Nuevo Plan de Membresía'"
-        subtitle="Define reglas de vigencia, horarios permitidos, congelamiento y qué ventas POS o altas activan el plan."
+        subtitle="Configura vigencia, restricciones y reglas de asignación por pasos."
         [isDirty]="isDirty()"
         [hasFooter]="true"
         width="lg"
         (closed)="drawerOpen.set(false); isDirty.set(false)"
       >
-        <div class="space-y-5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div class="sm:col-span-2">
-              <label for="plan-name-input" class="text-xs font-semibold text-link block mb-1">
-                Nombre del Plan <span class="text-error">*</span>
-              </label>
-              <input
-                id="plan-name-input"
-                type="text"
-                data-testid="plan-name-input"
-                [ngModel]="name()"
-                (ngModelChange)="name.set($event); isDirty.set(true)"
-                placeholder="Ej: Plan Mensual Full"
-                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <div class="sm:col-span-2">
-              <label for="plan-desc-input" class="text-xs font-semibold text-link block mb-1">Descripción</label>
-              <textarea
-                id="plan-desc-input"
-                rows="2"
-                [ngModel]="description()"
-                (ngModelChange)="description.set($event); isDirty.set(true)"
-                placeholder="Beneficios incluidos, horarios o restricciones..."
-                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-              ></textarea>
-            </div>
-
-            <div>
-              <label for="plan-mode-select" class="text-xs font-semibold text-link block mb-1">Modalidad</label>
-              <select
-                id="plan-mode-select"
-                data-testid="plan-mode-select"
-                [ngModel]="planMode()"
-                (ngModelChange)="planMode.set($event); isDirty.set(true)"
-                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-              >
-                <option value="DURATION">Por Duración (Días calendario)</option>
-                <option value="SESSION_PACK">Por Paquete de Sesiones (Tiquetera)</option>
-              </select>
-            </div>
-
-            <div>
-              <label for="plan-duration-input" class="text-xs font-semibold text-link block mb-1">
-                Días de Vigencia
-              </label>
-              <input
-                id="plan-duration-input"
-                type="number"
-                min="1"
-                data-testid="plan-duration-input"
-                [ngModel]="durationDays()"
-                (ngModelChange)="durationDays.set(+$event || 30); isDirty.set(true)"
-                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            @if (planMode() === 'SESSION_PACK') {
-              <div>
-                <label for="plan-sessions-input" class="text-xs font-semibold text-link block mb-1">
-                  Sesiones Incluidas
+        <div class="space-y-3">
+          <!-- PASO 1: IDENTIDAD Y MODALIDAD -->
+          <app-step-section
+            testId="plan-step-1"
+            [stepNumber]="1"
+            title="Identidad y Modalidad"
+            subtitle="Nombre comercial, descripción y tipo de vigencia."
+            [summary]="planStep1Summary()"
+            [expanded]="activePlanStep() === 1"
+            [completed]="!!name().trim()"
+            (headerClick)="activePlanStep.set(1)"
+          >
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div class="sm:col-span-2">
+                <label for="plan-name-input" class="text-xs font-semibold text-link block mb-1">
+                  Nombre del Plan <span class="text-error">*</span>
                 </label>
                 <input
-                  id="plan-sessions-input"
+                  id="plan-name-input"
+                  type="text"
+                  data-testid="plan-name-input"
+                  [ngModel]="name()"
+                  (ngModelChange)="name.set($event); isDirty.set(true)"
+                  placeholder="Ej: Plan Mensual Full"
+                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label for="plan-desc-input" class="text-xs font-semibold text-link block mb-1">Descripción</label>
+                <textarea
+                  id="plan-desc-input"
+                  rows="2"
+                  [ngModel]="description()"
+                  (ngModelChange)="description.set($event); isDirty.set(true)"
+                  placeholder="Beneficios incluidos, horarios o restricciones..."
+                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                ></textarea>
+              </div>
+
+              <div>
+                <label for="plan-mode-select" class="text-xs font-semibold text-link block mb-1">Modalidad</label>
+                <select
+                  id="plan-mode-select"
+                  data-testid="plan-mode-select"
+                  [ngModel]="planMode()"
+                  (ngModelChange)="planMode.set($event); isDirty.set(true)"
+                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                >
+                  <option value="DURATION">Por Duración (Días calendario)</option>
+                  <option value="SESSION_PACK">Por Paquete de Sesiones (Tiquetera)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="plan-duration-input" class="text-xs font-semibold text-link block mb-1">
+                  Días de Vigencia
+                </label>
+                <input
+                  id="plan-duration-input"
                   type="number"
                   min="1"
-                  data-testid="plan-sessions-input"
-                  [ngModel]="totalSessions()"
-                  (ngModelChange)="totalSessions.set(+$event || 10); isDirty.set(true)"
+                  data-testid="plan-duration-input"
+                  [ngModel]="durationDays()"
+                  (ngModelChange)="durationDays.set(+$event || 30); isDirty.set(true)"
                   class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
                 />
               </div>
-            }
 
-            <div>
-              <label for="plan-scope-select" class="text-xs font-semibold text-link block mb-1">Alcance de Sucursales</label>
-              <select
-                id="plan-scope-select"
-                [ngModel]="branchScope()"
-                (ngModelChange)="branchScope.set($event); isDirty.set(true)"
-                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+              @if (planMode() === 'SESSION_PACK') {
+                <div class="sm:col-span-2">
+                  <label for="plan-sessions-input" class="text-xs font-semibold text-link block mb-1">
+                    Sesiones Incluidas
+                  </label>
+                  <input
+                    id="plan-sessions-input"
+                    type="number"
+                    min="1"
+                    data-testid="plan-sessions-input"
+                    [ngModel]="totalSessions()"
+                    (ngModelChange)="totalSessions.set(+$event || 10); isDirty.set(true)"
+                    class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
+                </div>
+              }
+            </div>
+
+            <div class="flex justify-end pt-3">
+              <button
+                type="button"
+                data-testid="plan-step-1-next"
+                (click)="activePlanStep.set(2)"
+                class="px-3 py-1.5 rounded-lg bg-lightprimary text-primary text-xs font-bold hover:bg-primary hover:text-white transition-colors cursor-pointer"
               >
-                <option value="SINGLE_BRANCH">Sucursal Única</option>
-                <option value="MULTI_BRANCH">Multisucursal Seleccionada</option>
-                <option value="ALL_BRANCHES">Todas las Sucursales</option>
-              </select>
+                Siguiente: Cobertura y Horarios →
+              </button>
             </div>
+          </app-step-section>
 
-            <div>
-              <label for="plan-priority-input" class="text-xs font-semibold text-link block mb-1">
-                Prioridad (desempate multi-plan)
-              </label>
-              <input
-                id="plan-priority-input"
-                type="number"
-                [ngModel]="selectionPriority()"
-                (ngModelChange)="selectionPriority.set(+$event || 100); isDirty.set(true)"
-                class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <div class="flex items-center gap-2 pt-2">
-              <input
-                id="plan-allow-freeze"
-                type="checkbox"
-                [ngModel]="allowFreeze()"
-                (ngModelChange)="allowFreeze.set(!!$event); isDirty.set(true)"
-                class="rounded border-border text-primary focus:ring-primary"
-              />
-              <label for="plan-allow-freeze" class="text-xs font-semibold text-link">
-                Permitir congelamiento (Freeze)
-              </label>
-            </div>
-
-            @if (allowFreeze()) {
+          <!-- PASO 2: COBERTURA, HORARIOS Y CONGELAMIENTO -->
+          <app-step-section
+            testId="plan-step-2"
+            [stepNumber]="2"
+            title="Cobertura, Horarios y Freeze"
+            subtitle="Sucursales habilitadas, días permitidos, franja horaria y congelamiento."
+            [summary]="planStep2Summary()"
+            [expanded]="activePlanStep() === 2"
+            [completed]="activePlanStep() > 2 || !!selectedPlan()"
+            (headerClick)="activePlanStep.set(2)"
+          >
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label for="plan-max-freeze" class="text-xs font-semibold text-link block mb-1">
-                  Máximo días de freeze acumulables
+                <label for="plan-scope-select" class="text-xs font-semibold text-link block mb-1">Alcance de Sucursales</label>
+                <select
+                  id="plan-scope-select"
+                  [ngModel]="branchScope()"
+                  (ngModelChange)="branchScope.set($event); isDirty.set(true)"
+                  class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                >
+                  <option value="SINGLE_BRANCH">Sucursal Única</option>
+                  <option value="MULTI_BRANCH">Multisucursal Seleccionada</option>
+                  <option value="ALL_BRANCHES">Todas las Sucursales</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="plan-priority-input" class="text-xs font-semibold text-link block mb-1">
+                  Prioridad (desempate multi-plan)
                 </label>
                 <input
-                  id="plan-max-freeze"
+                  id="plan-priority-input"
                   type="number"
-                  min="0"
-                  [ngModel]="maxFreezeDays()"
-                  (ngModelChange)="maxFreezeDays.set(Math.max(0, +$event || 0)); isDirty.set(true)"
+                  [ngModel]="selectionPriority()"
+                  (ngModelChange)="selectionPriority.set(+$event || 100); isDirty.set(true)"
                   class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
                 />
               </div>
-            }
 
-            <!-- Restricciones de Cobertura, Horarios y Límite Diario (OBS-036) -->
-            <div class="sm:col-span-2 p-3.5 rounded-lg border border-border bg-surface-muted/40 space-y-3" data-testid="plan-restrictions-box">
-              <div class="flex items-center justify-between">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-link">Restricciones de Acceso y Cobertura</h4>
-                <span class="text-[11px] text-bodytext">Opcional (vacío = acceso libre todos los días y horarios)</span>
+              <div class="flex items-center gap-2 pt-1">
+                <input
+                  id="plan-allow-freeze"
+                  type="checkbox"
+                  [ngModel]="allowFreeze()"
+                  (ngModelChange)="allowFreeze.set(!!$event); isDirty.set(true)"
+                  class="rounded border-border text-primary focus:ring-primary"
+                />
+                <label for="plan-allow-freeze" class="text-xs font-semibold text-link">
+                  Permitir congelamiento (Freeze)
+                </label>
               </div>
 
-              @if (branchScope() === 'MULTI_BRANCH') {
+              @if (allowFreeze()) {
                 <div>
-                  <span class="text-xs font-semibold text-link block mb-1.5">Sucursales Habilitadas (Multisucursal)</span>
-                  @if (availableBranches().length === 0) {
-                    <p class="text-[11px] text-bodytext italic">No hay otras sucursales cargadas para seleccionar.</p>
-                  } @else {
-                    <div class="flex flex-wrap gap-2">
-                      @for (br of availableBranches(); track br.id) {
-                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-surface text-xs cursor-pointer">
-                          <input
-                            type="checkbox"
-                            [checked]="allowedBranchIds().includes(br.id)"
-                            (change)="toggleAllowedBranch(br.id, $any($event.target).checked)"
-                            class="rounded border-border text-primary focus:ring-primary"
-                          />
-                          <span>{{ br.name }}</span>
-                        </label>
-                      }
-                    </div>
-                  }
+                  <label for="plan-max-freeze" class="text-xs font-semibold text-link block mb-1">
+                    Máximo días de freeze acumulables
+                  </label>
+                  <input
+                    id="plan-max-freeze"
+                    type="number"
+                    min="0"
+                    [ngModel]="maxFreezeDays()"
+                    (ngModelChange)="maxFreezeDays.set(Math.max(0, +$event || 0)); isDirty.set(true)"
+                    class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
                 </div>
               }
 
-              <div>
-                <span class="text-xs font-semibold text-link block mb-1.5">Días Permitidos de la Semana</span>
-                <div class="flex flex-wrap gap-1.5">
-                  @for (day of weekDays; track day.code) {
-                    <label
-                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors"
-                      [class.bg-lightprimary]="allowedDays().includes(day.code)"
-                      [class.border-primary]="allowedDays().includes(day.code)"
-                      [class.text-primary]="allowedDays().includes(day.code)"
-                      [class.bg-surface]="!allowedDays().includes(day.code)"
-                      [class.border-border]="!allowedDays().includes(day.code)"
-                      [attr.data-testid]="'plan-day-' + day.code"
-                    >
-                      <input
-                        type="checkbox"
-                        class="sr-only"
-                        [checked]="allowedDays().includes(day.code)"
-                        (change)="toggleAllowedDay(day.code, $any($event.target).checked)"
-                      />
-                      <span>{{ day.label }}</span>
-                    </label>
-                  }
+              <!-- Restricciones de Cobertura, Horarios y Límite Diario (OBS-036) -->
+              <div class="sm:col-span-2 p-3.5 rounded-lg border border-border bg-surface-muted/40 space-y-3" data-testid="plan-restrictions-box">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-link">Restricciones de Acceso</h4>
+                  <span class="text-[11px] text-bodytext">Vacío = acceso libre</span>
                 </div>
-              </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                @if (branchScope() === 'MULTI_BRANCH') {
+                  <div>
+                    <span class="text-xs font-semibold text-link block mb-1.5">Sucursales Habilitadas (Multisucursal)</span>
+                    @if (availableBranches().length === 0) {
+                      <p class="text-[11px] text-bodytext italic">No hay otras sucursales cargadas para seleccionar.</p>
+                    } @else {
+                      <div class="flex flex-wrap gap-2">
+                        @for (br of availableBranches(); track br.id) {
+                          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-surface text-xs cursor-pointer">
+                            <input
+                              type="checkbox"
+                              [checked]="allowedBranchIds().includes(br.id)"
+                              (change)="toggleAllowedBranch(br.id, $any($event.target).checked)"
+                              class="rounded border-border text-primary focus:ring-primary"
+                            />
+                            <span>{{ br.name }}</span>
+                          </label>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
                 <div>
-                  <label for="plan-time-from" class="text-xs font-semibold text-link block mb-1">Hora Desde</label>
-                  <input
-                    id="plan-time-from"
-                    type="time"
-                    [ngModel]="allowedTimeFrom()"
-                    (ngModelChange)="allowedTimeFrom.set($event || ''); isDirty.set(true)"
-                    class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-                  />
+                  <span class="text-xs font-semibold text-link block mb-1.5">Días Permitidos de la Semana</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (day of weekDays; track day.code) {
+                      <label
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors"
+                        [class.bg-lightprimary]="allowedDays().includes(day.code)"
+                        [class.border-primary]="allowedDays().includes(day.code)"
+                        [class.text-primary]="allowedDays().includes(day.code)"
+                        [class.bg-surface]="!allowedDays().includes(day.code)"
+                        [class.border-border]="!allowedDays().includes(day.code)"
+                        [attr.data-testid]="'plan-day-' + day.code"
+                      >
+                        <input
+                          type="checkbox"
+                          class="sr-only"
+                          [checked]="allowedDays().includes(day.code)"
+                          (change)="toggleAllowedDay(day.code, $any($event.target).checked)"
+                        />
+                        <span>{{ day.label }}</span>
+                      </label>
+                    }
+                  </div>
                 </div>
-                <div>
-                  <label for="plan-time-to" class="text-xs font-semibold text-link block mb-1">Hora Hasta</label>
-                  <input
-                    id="plan-time-to"
-                    type="time"
-                    [ngModel]="allowedTimeTo()"
-                    (ngModelChange)="allowedTimeTo.set($event || ''); isDirty.set(true)"
-                    class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label for="plan-max-checkins" class="text-xs font-semibold text-link block mb-1">Máx. Ingresos / Día</label>
-                  <input
-                    id="plan-max-checkins"
-                    type="number"
-                    min="1"
-                    placeholder="Sin límite"
-                    [ngModel]="maxCheckinsPerDay()"
-                    (ngModelChange)="maxCheckinsPerDay.set($event ? Math.max(1, +$event) : null); isDirty.set(true)"
-                    class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
-                  />
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label for="plan-time-from" class="text-xs font-semibold text-link block mb-1">Hora Desde</label>
+                    <input
+                      id="plan-time-from"
+                      type="time"
+                      [ngModel]="allowedTimeFrom()"
+                      (ngModelChange)="allowedTimeFrom.set($event || ''); isDirty.set(true)"
+                      class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label for="plan-time-to" class="text-xs font-semibold text-link block mb-1">Hora Hasta</label>
+                    <input
+                      id="plan-time-to"
+                      type="time"
+                      [ngModel]="allowedTimeTo()"
+                      (ngModelChange)="allowedTimeTo.set($event || ''); isDirty.set(true)"
+                      class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label for="plan-max-checkins" class="text-xs font-semibold text-link block mb-1">Máx. Ingresos / Día</label>
+                    <input
+                      id="plan-max-checkins"
+                      type="number"
+                      min="1"
+                      placeholder="Sin límite"
+                      [ngModel]="maxCheckinsPerDay()"
+                      (ngModelChange)="maxCheckinsPerDay.set($event ? Math.max(1, +$event) : null); isDirty.set(true)"
+                      class="w-full px-3 py-1.5 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- Reglas de Asignación Automática (OBS-035) -->
-          <div class="p-4 rounded-lg border border-border bg-surface-muted/50 space-y-3">
-            <div class="space-y-2.5">
-              <div>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-link">
-                  Reglas de Asignación Automática
-                </h3>
-                <p class="text-[11px] text-bodytext mt-0.5">
-                  Define qué Producto, Servicio o Combo vendido en Punto de Venta (o el alta de un nuevo socio) activa automáticamente este plan.
-                </p>
-              </div>
+            <div class="flex justify-between items-center pt-3">
+              <button
+                type="button"
+                (click)="activePlanStep.set(1)"
+                class="text-xs font-semibold text-bodytext hover:text-link cursor-pointer"
+              >
+                ← Volver al paso 1
+              </button>
+              <button
+                type="button"
+                data-testid="plan-step-2-next"
+                (click)="activePlanStep.set(3)"
+                class="px-3 py-1.5 rounded-lg bg-lightprimary text-primary text-xs font-bold hover:bg-primary hover:text-white transition-colors cursor-pointer"
+              >
+                Siguiente: Reglas de Asignación →
+              </button>
+            </div>
+          </app-step-section>
+
+          <!-- PASO 3: REGLAS DE ASIGNACIÓN AUTOMÁTICA -->
+          <app-step-section
+            testId="plan-step-3"
+            [stepNumber]="3"
+            title="Reglas de Asignación Automática"
+            subtitle="Vincula qué Producto, Servicio o Combo en POS (o alta de socio) activa este plan."
+            [summary]="planStep3Summary()"
+            [expanded]="activePlanStep() === 3"
+            [completed]="editableTriggers().length > 0"
+            (headerClick)="activePlanStep.set(3)"
+          >
+            <div class="space-y-3">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" data-testid="plan-rules-actions-row">
                 <button
                   type="button"
                   data-testid="open-inline-service-btn"
                   (click)="openInlineServiceForm()"
-                  class="w-full px-3 py-2 rounded border border-primary/40 bg-surface text-primary text-xs font-semibold hover:bg-lightprimary transition-colors cursor-pointer text-center"
+                  class="w-full px-3 py-2 rounded-lg border border-primary/40 bg-surface text-primary text-xs font-semibold hover:bg-lightprimary transition-colors cursor-pointer text-center"
                 >
-                  + Crear Servicio equivalente y asociar
+                  Crear Servicio y Asociar
                 </button>
                 <button
                   type="button"
                   data-testid="add-plan-trigger-btn"
                   (click)="addTriggerRow()"
-                  class="w-full px-3 py-2 rounded bg-lightprimary text-primary text-xs font-semibold hover:bg-primary hover:text-white transition-colors cursor-pointer text-center"
+                  class="w-full px-3 py-2 rounded-lg bg-lightprimary text-primary text-xs font-semibold hover:bg-primary hover:text-white transition-colors cursor-pointer text-center"
                 >
-                  + Añadir Regla
+                  Añadir Servicio Existente
                 </button>
               </div>
-            </div>
 
-            @if (inlineServiceConfirmation(); as msg) {
-              <div
-                data-testid="inline-service-created-banner"
-                class="p-2.5 rounded-lg border border-success/40 bg-lightsuccess text-success text-xs font-semibold flex items-center justify-between gap-2"
-              >
-                <span>{{ msg }}</span>
-                <button
-                  type="button"
-                  (click)="inlineServiceConfirmation.set(null)"
-                  class="text-xs opacity-70 hover:opacity-100 cursor-pointer"
+              @if (inlineServiceConfirmation(); as msg) {
+                <div
+                  data-testid="inline-service-created-banner"
+                  class="p-2.5 rounded-lg border border-success/40 bg-lightsuccess text-success text-xs font-semibold flex items-center justify-between gap-2"
                 >
-                  ×
-                </button>
-              </div>
-            }
-
-            @if (creatingServiceOpen()) {
-              <div class="p-3 rounded-lg border border-primary/40 bg-surface space-y-2.5" data-testid="inline-service-form">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-primary">Nuevo Servicio en Catálogo POS (sin inventario)</span>
+                  <span>{{ msg }}</span>
                   <button
                     type="button"
-                    (click)="creatingServiceOpen.set(false)"
-                    class="text-xs text-bodytext hover:text-link cursor-pointer"
+                    (click)="inlineServiceConfirmation.set(null)"
+                    class="text-xs opacity-70 hover:opacity-100 cursor-pointer"
                   >
-                    Cerrar
+                    ×
                   </button>
                 </div>
-                @if (categories().length === 0) {
-                  <p class="text-xs text-warning">
-                    No existen categorías en el catálogo. Crea primero una categoría en Catálogo antes de generar el servicio.
-                  </p>
-                } @else {
-                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
-                    <div class="sm:col-span-5">
-                      <label for="inline-srv-name" class="block font-semibold text-link mb-1">Nombre del Servicio</label>
-                      <input
-                        id="inline-srv-name"
-                        type="text"
-                        [ngModel]="newServiceName()"
-                        (ngModelChange)="newServiceName.set($event)"
-                        class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
-                        placeholder="Ej: Mensualidad Gimnasio"
-                      />
-                    </div>
-                    <div class="sm:col-span-3">
-                      <label for="inline-srv-price" class="block font-semibold text-link mb-1">Precio Venta (Bs.)</label>
-                      <input
-                        id="inline-srv-price"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        [ngModel]="newServicePrice()"
-                        (ngModelChange)="newServicePrice.set(Math.max(0, +$event || 0))"
-                        class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
-                      />
-                    </div>
-                    <div class="sm:col-span-4">
-                      <label for="inline-srv-cat" class="block font-semibold text-link mb-1">Categoría</label>
-                      <select
-                        id="inline-srv-cat"
-                        [ngModel]="newServiceCategoryId()"
-                        (ngModelChange)="newServiceCategoryId.set($event)"
-                        class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
-                      >
-                        @for (cat of categories(); track cat.id) {
-                          <option [value]="cat.id">{{ cat.name }}</option>
-                        }
-                      </select>
-                    </div>
-                  </div>
-                  <div class="flex justify-end gap-2 pt-1">
-                    <app-button variant="neutral" size="sm" (btnClick)="creatingServiceOpen.set(false)">
-                      Cancelar
-                    </app-button>
-                    <app-button
-                      variant="primary"
-                      size="sm"
-                      data-testid="confirm-inline-service-btn"
-                      [disabled]="isCreatingService() || !newServiceName().trim() || !newServiceCategoryId()"
-                      (btnClick)="createInlineService()"
+              }
+
+              @if (creatingServiceOpen()) {
+                <div class="p-3 rounded-lg border border-primary/40 bg-surface space-y-2.5" data-testid="inline-service-form">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-primary">Nuevo Servicio en Catálogo POS (sin inventario)</span>
+                    <button
+                      type="button"
+                      (click)="creatingServiceOpen.set(false)"
+                      class="text-xs text-bodytext hover:text-link cursor-pointer"
                     >
-                      {{ isCreatingService() ? 'Creando...' : 'Crear y Asociar al Plan' }}
-                    </app-button>
+                      Cerrar
+                    </button>
                   </div>
-                }
-              </div>
-            }
-
-            @if (editableTriggers().length === 0) {
-              <p class="text-xs text-bodytext italic">Sin reglas configuradas (requiere cobro manual o autorización en Recepción).</p>
-            } @else {
-              <div class="space-y-2">
-                @for (tr of editableTriggers(); track $index; let idx = $index) {
-                  <div class="p-2.5 rounded border border-border bg-surface grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
-                    <div class="sm:col-span-4">
-                      <select
-                        [ngModel]="tr.triggerSource"
-                        (ngModelChange)="updateTriggerRow(idx, { triggerSource: $event })"
-                        class="w-full px-2 py-1.5 rounded border border-border bg-surface text-link"
-                      >
-                        <option value="CATALOG_ITEM">Venta en POS (Ítem)</option>
-                        <option value="CUSTOMER_ONBOARDING">Alta de Nuevo Socio</option>
-                      </select>
-                    </div>
-
-                    @if (tr.triggerSource === 'CATALOG_ITEM') {
+                  @if (categories().length === 0) {
+                    <p class="text-xs text-warning">
+                      No existen categorías en el catálogo. Crea primero una categoría en Catálogo antes de generar el servicio.
+                    </p>
+                  } @else {
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
                       <div class="sm:col-span-5">
-                        <app-searchable-select
-                          [options]="catalogSelectOptions()"
-                          [value]="tr.catalogItemId"
-                          (valueChange)="onTriggerCatalogItemChange(idx, $event)"
-                          [compact]="true"
-                          [testId]="'plan-trigger-select-' + idx"
-                          placeholder="Buscar producto, servicio o combo..."
-                        ></app-searchable-select>
+                        <label for="inline-srv-name" class="block font-semibold text-link mb-1">Nombre del Servicio</label>
+                        <input
+                          id="inline-srv-name"
+                          type="text"
+                          [ngModel]="newServiceName()"
+                          (ngModelChange)="newServiceName.set($event)"
+                          class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+                          placeholder="Ej: Mensualidad Gimnasio"
+                        />
                       </div>
-                    } @else {
-                      <div class="sm:col-span-5 text-[11px] text-bodytext italic px-2">
-                        Se activa 1 sola vez al crear socio
+                      <div class="sm:col-span-3">
+                        <label for="inline-srv-price" class="block font-semibold text-link mb-1">Precio Venta (Bs.)</label>
+                        <input
+                          id="inline-srv-price"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="newServicePrice()"
+                          (ngModelChange)="newServicePrice.set(Math.max(0, +$event || 0))"
+                          class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+                        />
                       </div>
-                    }
-
-                    <div class="sm:col-span-2">
-                      <input
-                        type="number"
-                        min="1"
-                        [ngModel]="tr.quantityMultiplier"
-                        (ngModelChange)="updateTriggerRow(idx, { quantityMultiplier: Math.max(1, +$event || 1) })"
-                        title="Multiplicador"
-                        class="w-full px-2 py-1.5 rounded border border-border bg-surface text-link text-center"
-                      />
+                      <div class="sm:col-span-4">
+                        <label for="inline-srv-cat" class="block font-semibold text-link mb-1">Categoría</label>
+                        <select
+                          id="inline-srv-cat"
+                          [ngModel]="newServiceCategoryId()"
+                          (ngModelChange)="newServiceCategoryId.set($event)"
+                          class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+                        >
+                          @for (cat of categories(); track cat.id) {
+                            <option [value]="cat.id">{{ cat.name }}</option>
+                          }
+                        </select>
+                      </div>
                     </div>
-
-                    <div class="sm:col-span-1 text-right">
-                      <button
-                        type="button"
-                        (click)="removeTriggerRow(idx)"
-                        class="p-1 text-error hover:bg-lighterror rounded cursor-pointer"
-                        title="Quitar regla"
+                    <div class="flex justify-end gap-2 pt-1">
+                      <app-button variant="neutral" size="sm" (btnClick)="creatingServiceOpen.set(false)">
+                        Cancelar
+                      </app-button>
+                      <app-button
+                        variant="primary"
+                        size="sm"
+                        data-testid="confirm-inline-service-btn"
+                        [disabled]="isCreatingService() || !newServiceName().trim() || !newServiceCategoryId()"
+                        (btnClick)="createInlineService()"
                       >
-                        <app-icon name="trash-bin" size="xs"></app-icon>
-                      </button>
+                        {{ isCreatingService() ? 'Creando...' : 'Crear y Asociar al Plan' }}
+                      </app-button>
                     </div>
-                  </div>
-                }
-              </div>
-            }
-          </div>
+                  }
+                </div>
+              }
+
+              @if (editableTriggers().length === 0) {
+                <p class="text-xs text-bodytext italic">Sin reglas configuradas (requiere cobro manual o autorización en Recepción).</p>
+              } @else {
+                <div class="space-y-2">
+                  @for (tr of editableTriggers(); track $index; let idx = $index) {
+                    <div class="p-2.5 rounded border border-border bg-surface grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
+                      <div class="sm:col-span-4">
+                        <select
+                          [ngModel]="tr.triggerSource"
+                          (ngModelChange)="updateTriggerRow(idx, { triggerSource: $event })"
+                          class="w-full px-2 py-1.5 rounded border border-border bg-surface text-link"
+                        >
+                          <option value="CATALOG_ITEM">Venta en POS (Ítem)</option>
+                          <option value="CUSTOMER_ONBOARDING">Alta de Nuevo Socio</option>
+                        </select>
+                      </div>
+
+                      @if (tr.triggerSource === 'CATALOG_ITEM') {
+                        <div class="sm:col-span-5">
+                          <app-searchable-select
+                            [options]="catalogSelectOptions()"
+                            [value]="tr.catalogItemId"
+                            (valueChange)="onTriggerCatalogItemChange(idx, $event)"
+                            [compact]="true"
+                            [testId]="'plan-trigger-select-' + idx"
+                            placeholder="Buscar producto, servicio o combo..."
+                          ></app-searchable-select>
+                        </div>
+                      } @else {
+                        <div class="sm:col-span-5 text-[11px] text-bodytext italic px-2">
+                          Se activa 1 sola vez al crear socio
+                        </div>
+                      }
+
+                      <div class="sm:col-span-2">
+                        <input
+                          type="number"
+                          min="1"
+                          [ngModel]="tr.quantityMultiplier"
+                          (ngModelChange)="updateTriggerRow(idx, { quantityMultiplier: Math.max(1, +$event || 1) })"
+                          title="Multiplicador"
+                          class="w-full px-2 py-1.5 rounded border border-border bg-surface text-link text-center"
+                        />
+                      </div>
+
+                      <div class="sm:col-span-1 text-right">
+                        <button
+                          type="button"
+                          (click)="removeTriggerRow(idx)"
+                          class="p-1 text-error hover:bg-lighterror rounded cursor-pointer"
+                          title="Quitar regla"
+                        >
+                          <app-icon name="trash-bin" size="xs"></app-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </app-step-section>
         </div>
 
         <div drawerFooter class="flex items-center justify-end gap-2">
@@ -606,6 +721,12 @@ export class PlansComponent implements OnInit {
   readonly drawerOpen = signal<boolean>(false);
   readonly isDirty = signal<boolean>(false);
   readonly selectedPlan = signal<SubscriptionPlanDto | null>(null);
+  readonly activePlanStep = signal<1 | 2 | 3>(1);
+
+  readonly planSearch = signal<string>('');
+  readonly planStatusFilter = signal<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  readonly plansPage = signal<number>(0);
+  readonly plansPageSize = signal<number>(9);
 
   readonly name = signal<string>('');
   readonly description = signal<string>('');
@@ -670,6 +791,44 @@ export class PlansComponent implements OnInit {
     }))
   );
 
+  readonly filteredPlans = computed<SubscriptionPlanDto[]>(() => {
+    const q = this.planSearch().trim().toLowerCase();
+    const status = this.planStatusFilter();
+    return this.plans().filter((p) => {
+      if (status === 'ACTIVE' && !p.isActive) return false;
+      if (status === 'INACTIVE' && p.isActive) return false;
+      if (!q) return true;
+      return `${p.name} ${p.description ?? ''}`.toLowerCase().includes(q);
+    });
+  });
+
+  readonly paginatedPlans = computed<SubscriptionPlanDto[]>(() => {
+    const start = this.plansPage() * this.plansPageSize();
+    return this.filteredPlans().slice(start, start + this.plansPageSize());
+  });
+
+  readonly planStep1Summary = computed<string>(() => {
+    const title = this.name().trim() || 'Sin nombre';
+    const modeLabel =
+      this.planMode() === 'DURATION' ? `${this.durationDays()} días` : `${this.totalSessions()} sesiones`;
+    return `${title} · ${modeLabel}`;
+  });
+
+  readonly planStep2Summary = computed<string>(() => {
+    const scope = this.scopeLabel(this.branchScope());
+    const freeze = this.allowFreeze() ? `Freeze ${this.maxFreezeDays()}d` : 'Sin freeze';
+    const schedule =
+      this.allowedTimeFrom() && this.allowedTimeTo()
+        ? `${this.allowedTimeFrom()}–${this.allowedTimeTo()}`
+        : 'Horario libre';
+    return `${scope} · ${freeze} · ${schedule}`;
+  });
+
+  readonly planStep3Summary = computed<string>(() => {
+    const count = this.editableTriggers().length;
+    return count === 0 ? 'Sin reglas automáticas' : `${count} regla(s) configurada(s)`;
+  });
+
   ngOnInit(): void {
     this.loadPlans();
     const branchId = this.branchContextService.activeBranchId() || undefined;
@@ -703,9 +862,20 @@ export class PlansComponent implements OnInit {
     });
   }
 
+  onPlanSearchChange(q: string): void {
+    this.planSearch.set(q);
+    this.plansPage.set(0);
+  }
+
+  onPlanStatusFilterChange(status: 'ALL' | 'ACTIVE' | 'INACTIVE'): void {
+    this.planStatusFilter.set(status);
+    this.plansPage.set(0);
+  }
+
   openCreateDrawer(): void {
     const activeBranchId = this.branchContextService.activeBranchId();
     this.selectedPlan.set(null);
+    this.activePlanStep.set(1);
     this.name.set('');
     this.description.set('');
     this.planMode.set('DURATION');
@@ -732,6 +902,7 @@ export class PlansComponent implements OnInit {
       return;
     }
     this.selectedPlan.set(plan);
+    this.activePlanStep.set(1);
     this.name.set(plan.name);
     this.description.set(plan.description ?? '');
     this.planMode.set(plan.planMode);
@@ -779,6 +950,7 @@ export class PlansComponent implements OnInit {
   }
 
   openInlineServiceForm(): void {
+    this.activePlanStep.set(3);
     this.newServiceName.set(this.name().trim() || 'Servicio de Membresía');
     if (!this.newServiceCategoryId() && this.categories().length > 0) {
       this.newServiceCategoryId.set(this.categories()[0].id);
@@ -860,6 +1032,7 @@ export class PlansComponent implements OnInit {
   }
 
   addTriggerRow(): void {
+    this.activePlanStep.set(3);
     this.editableTriggers.update((rows) => [
       ...rows,
       {

@@ -871,4 +871,169 @@ describe('Gym Feature Views Suite (N2)', () => {
     expect(memPayBtn.disabled).toBe(true);
     expect(memParkBtn.disabled).toBe(true);
   });
+
+  it('PlansComponent usa etiquetas exactas, paginación y pasos colapsables (TASK-1017)', () => {
+    const manyPlans = Array.from({ length: 11 }, (_, idx) => ({
+      id: `plan-${idx + 1}`,
+      tenantId: 't1',
+      name: `Plan Nivel ${idx + 1}`,
+      planMode: 'DURATION' as const,
+      durationDays: 30,
+      branchScope: 'ALL_BRANCHES' as const,
+      allowedBranchIds: [],
+      allowFreeze: true,
+      maxFreezeDays: 10,
+      selectionPriority: 100,
+      isActive: true,
+      triggers: [],
+    }));
+    subscriptionMock.listPlans.mockReturnValue(of(manyPlans));
+
+    const fixture = TestBed.createComponent(PlansComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="plans-pagination"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid^="plan-card-"]').length).toBe(9);
+
+    const nextPageBtn = fixture.nativeElement.querySelector('[data-testid="plans-pagination-next"]') as HTMLButtonElement;
+    nextPageBtn.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid^="plan-card-"]').length).toBe(2);
+
+    const newBtnHost = fixture.nativeElement.querySelector('[data-testid="new-plan-btn"]');
+    ((newBtnHost?.querySelector('button') ?? newBtnHost) as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const createSrvBtn = fixture.nativeElement.querySelector('[data-testid="open-inline-service-btn"]') as HTMLButtonElement;
+    const addRuleBtn = fixture.nativeElement.querySelector('[data-testid="add-plan-trigger-btn"]') as HTMLButtonElement;
+    expect(createSrvBtn.textContent?.trim()).toContain('Crear Servicio y Asociar');
+    expect(addRuleBtn.textContent?.trim()).toContain('Añadir Servicio Existente');
+
+    const step1Header = fixture.nativeElement.querySelector('[data-testid="plan-step-1-header"]') as HTMLButtonElement;
+    const step2Header = fixture.nativeElement.querySelector('[data-testid="plan-step-2-header"]') as HTMLButtonElement;
+    expect(step1Header.getAttribute('aria-expanded')).toBe('true');
+    expect(step2Header.getAttribute('aria-expanded')).toBe('false');
+
+    step2Header.click();
+    fixture.detectChanges();
+    expect(step1Header.getAttribute('aria-expanded')).toBe('false');
+    expect(step2Header.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('MembersComponent pagina en servidor y usa pasos colapsables al crear socio (TASK-1017)', () => {
+    customerMock.listCustomers.mockReturnValue(
+      of({
+        content: [
+          {
+            id: 'cust-1',
+            tenantId: 't1',
+            homeBranchId: 'b1',
+            documentType: 'CI',
+            documentNumber: '8392012',
+            fullName: 'Mateo Morales',
+            phone: '+59170000001',
+            status: 'ACTIVE',
+            fitnessProfile: { emergencyContactName: 'Elena Morales' },
+          },
+        ],
+        totalElements: 24,
+        totalPages: 3,
+        size: 10,
+        number: 0,
+      })
+    );
+
+    const fixture = TestBed.createComponent(MembersComponent);
+    fixture.detectChanges();
+
+    expect(customerMock.listCustomers).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 0, size: 10 })
+    );
+
+    const nextBtn = fixture.nativeElement.querySelector('[data-testid="members-pagination-next"]') as HTMLButtonElement;
+    expect(nextBtn).toBeTruthy();
+    nextBtn.click();
+    fixture.detectChanges();
+
+    expect(customerMock.listCustomers).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, size: 10 })
+    );
+
+    const newHost = fixture.nativeElement.querySelector('[data-testid="new-member-btn"]');
+    ((newHost?.querySelector('button') ?? newHost) as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const step1Header = fixture.nativeElement.querySelector('[data-testid="member-step-1-header"]') as HTMLButtonElement;
+    const step2Header = fixture.nativeElement.querySelector('[data-testid="member-step-2-header"]') as HTMLButtonElement;
+    expect(step1Header.getAttribute('aria-expanded')).toBe('true');
+    step2Header.click();
+    fixture.detectChanges();
+    expect(step1Header.getAttribute('aria-expanded')).toBe('false');
+    expect(step2Header.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('ReceptionComponent pagina suscripciones y bitácora y colapsa pasos del drawer manual (TASK-1017)', () => {
+    const subs = Array.from({ length: 12 }, (_, idx) => ({
+      id: `sub-${idx + 1}`,
+      tenantId: 't1',
+      branchId: 'b1',
+      customerId: `cust-${idx + 1}`,
+      customerName: `Socio ${idx + 1}`,
+      planId: 'plan-1',
+      planName: 'Plan Mensual Full',
+      planMode: 'DURATION' as const,
+      status: 'ACTIVE' as const,
+      startDate: '2026-12-01',
+      endDate: '2026-12-30',
+      usedCount: 1,
+      daysRemaining: 20,
+      expiringSoon: false,
+      freezes: [],
+    }));
+    subscriptionMock.listSubscriptions.mockReturnValue(of(subs));
+    accessMock.listLogs.mockReturnValue(
+      of({
+        content: [
+          {
+            id: 'log-1',
+            customerName: 'Socio 1',
+            planName: 'Plan Mensual Full',
+            credentialType: 'CI',
+            decision: 'GRANTED',
+            checkedInAt: '2026-12-09T10:00:00Z',
+          },
+        ],
+        totalElements: 18,
+        totalPages: 3,
+        size: 8,
+        number: 0,
+      })
+    );
+
+    const fixture = TestBed.createComponent(ReceptionComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="reception-subs-pagination"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="reception-logs-pagination"]')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="reception-subscriptions-table"] tbody')?.querySelectorAll('tr').length
+    ).toBe(10);
+
+    const logsNext = fixture.nativeElement.querySelector('[data-testid="reception-logs-pagination-next"]') as HTMLButtonElement;
+    logsNext.click();
+    fixture.detectChanges();
+    expect(accessMock.listLogs).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 8 }));
+
+    const openBtnHost = fixture.nativeElement.querySelector('[data-testid="open-manual-sub-btn"]');
+    ((openBtnHost?.querySelector('button') ?? openBtnHost) as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const step1 = fixture.nativeElement.querySelector('[data-testid="reception-step-1-header"]') as HTMLButtonElement;
+    const step2 = fixture.nativeElement.querySelector('[data-testid="reception-step-2-header"]') as HTMLButtonElement;
+    expect(step1.getAttribute('aria-expanded')).toBe('true');
+    step2.click();
+    fixture.detectChanges();
+    expect(step1.getAttribute('aria-expanded')).toBe('false');
+    expect(step2.getAttribute('aria-expanded')).toBe('true');
+  });
 });
