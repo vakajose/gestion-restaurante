@@ -61,4 +61,34 @@ describe('SearchableSelectComponent (TASK-809)', () => {
 
     expect(emitted).toEqual(['item-2']);
   });
+
+  it('debe posicionar el desplegable con position fixed y voltear hacia arriba si no hay espacio abajo', () => {
+    const trigger = fixture.nativeElement.querySelector('[data-testid="test-sel-trigger"]') as HTMLButtonElement;
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+      top: 680,
+      bottom: 720,
+      left: 120,
+      right: 420,
+      width: 300,
+      height: 40,
+      x: 120,
+      y: 680,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    const innerHeightSpy = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(750);
+    try {
+      trigger.click();
+      fixture.detectChanges();
+
+      const panel = fixture.nativeElement.querySelector('[data-testid="test-sel-panel"]') as HTMLElement;
+      expect(panel).toBeTruthy();
+      expect(panel.style.position).toBe('fixed');
+      expect(panel.style.left).toBe('120px');
+      expect(panel.style.width).toBe('300px');
+      expect(panel.style.bottom).toBe('74px');
+    } finally {
+      innerHeightSpy.mockRestore();
+    }
+  });
 });

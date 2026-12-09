@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   computed,
@@ -31,6 +32,7 @@ let nextListboxUid = 0;
   template: `
     <div class="relative w-full" [attr.data-testid]="testId() || null">
       <button
+        #triggerBtn
         type="button"
         role="combobox"
         [attr.aria-expanded]="isOpen()"
@@ -74,7 +76,8 @@ let nextListboxUid = 0;
 
       @if (isOpen()) {
         <div
-          class="absolute left-0 right-0 mt-1 rounded-lg border border-border dark:border-darkborder bg-surface dark:bg-darksurface shadow-xl z-50 overflow-hidden animate-step-enter"
+          [style]="panelStyle()"
+          class="fixed rounded-lg border border-border dark:border-darkborder bg-surface dark:bg-darksurface shadow-xl z-[80] overflow-hidden"
           [attr.data-testid]="testId() ? testId() + '-panel' : null"
         >
           <div class="p-2 border-b border-border dark:border-darkborder bg-canvas/50 dark:bg-dark/40">
@@ -142,6 +145,8 @@ let nextListboxUid = 0;
 })
 export class SearchableSelectComponent {
   private readonly hostRef = inject(ElementRef<HTMLElement>);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly triggerRef = viewChild<ElementRef<HTMLButtonElement>>('triggerBtn');
   private readonly searchInputRef = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   readonly listboxId = `searchable-select-listbox-${++nextListboxUid}`;
 
@@ -161,6 +166,24 @@ export class SearchableSelectComponent {
   readonly isOpen = signal<boolean>(false);
   readonly searchQuery = signal<string>('');
   readonly highlightedIndex = signal<number>(0);
+  readonly panelStyle = signal<Record<string, string>>({
+    position: 'fixed',
+    zIndex: '80',
+  });
+
+  private listenersAttached = false;
+  private readonly onViewportChange = (event: Event): void => {
+    if (!this.isOpen()) return;
+    const target = event.target as Node | null;
+    if (event.type === 'scroll' && target && this.hostRef.nativeElement.contains(target)) {
+      return;
+    }
+    this.updatePanelPosition();
+  };
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.detachViewportListeners());
+  }
 
   readonly selectedOption = computed<SearchableSelectOption | null>(() => {
     const val = this.value();
@@ -201,6 +224,8 @@ export class SearchableSelectComponent {
     } else {
       this.searchQuery.set('');
       this.highlightedIndex.set(0);
+      this.updatePanelPosition();
+      this.attachViewportListeners();
       this.isOpen.set(true);
       queueMicrotask(() => {
         this.searchInputRef()?.nativeElement?.focus();
@@ -211,6 +236,61 @@ export class SearchableSelectComponent {
   close(): void {
     this.isOpen.set(false);
     this.searchQuery.set('');
+    this.detachViewportListeners();
+  }
+
+  private updatePanelPosition(): void {
+    const triggerEl = this.triggerRef()?.nativeElement;
+    if (!triggerEl || typeof window === 'undefined') {
+      return;
+    }
+    const rect = triggerEl.getBoundingClientRect();
+    const viewportHeight = window.innerHeight || 768;
+    const viewportWidth = window.innerWidth || 1024;
+    const width = Math.max(rect.width || 0, 220);
+    const left = Math.max(8, Math.min(rect.left || 0, Math.max(8, viewportWidth - width - 8)));
+    const spaceBelow = viewportHeight - rect.bottom;
+    const openUpward = rect.height > 0 && spaceBelow < 260 && rect.top > spaceBelow;
+
+    if (openUpward) {
+      const bottom = Math.max(8, viewportHeight - rect.top + 4);
+      this.panelStyle.set({
+        position: 'fixed',
+        left: `${left}px`,
+        bottom: `${bottom}px`,
+        top: 'auto',
+        width: `${width}px`,
+        zIndex: '80',
+      });
+    } else {
+      const top = rect.bottom > 0 ? rect.bottom + 4 : 8;
+      this.panelStyle.set({
+        position: 'fixed',
+        left: `${left}px`,
+        top: `${top}px`,
+        bottom: 'auto',
+        width: `${width}px`,
+        zIndex: '80',
+      });
+    }
+  }
+
+  private attachViewportListeners(): void {
+    if (this.listenersAttached || typeof window === 'undefined') {
+      return;
+    }
+    window.addEventListener('scroll', this.onViewportChange, true);
+    window.addEventListener('resize', this.onViewportChange);
+    this.listenersAttached = true;
+  }
+
+  private detachViewportListeners(): void {
+    if (!this.listenersAttached || typeof window === 'undefined') {
+      return;
+    }
+    window.removeEventListener('scroll', this.onViewportChange, true);
+    window.removeEventListener('resize', this.onViewportChange);
+    this.listenersAttached = false;
   }
 
   onSearchInput(event: Event): void {
