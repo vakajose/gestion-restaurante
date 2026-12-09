@@ -39,27 +39,36 @@ describe('PosFavoritesService (TASK-1005)', () => {
     expect(service.favoriteIds()).toEqual(['prod-1', 'prod-2']);
   });
 
-  it('quita favorito al alternar por segunda vez, respeta máximo y limpia lista', () => {
+  it('quita favorito al alternar por segunda vez, limita máximo a 5 y limpia lista', () => {
+    expect(MAX_POS_FAVORITES).toBe(5);
     service.setContext('t1', 'b1', 'u1');
 
-    for (let i = 1; i <= MAX_POS_FAVORITES + 3; i += 1) {
-      service.toggleFavorite(`p-${i}`);
+    for (let i = 1; i <= 5; i += 1) {
+      expect(service.toggleFavorite(`p-${i}`)).toBe('added');
     }
-    expect(service.favoriteIds().length).toBe(MAX_POS_FAVORITES);
-    expect(service.favoriteIds()).not.toContain(`p-${MAX_POS_FAVORITES + 1}`);
+    expect(service.toggleFavorite('p-6')).toBe('limit_reached');
+    expect(service.favoriteIds().length).toBe(5);
+    expect(service.favoriteIds()).not.toContain('p-6');
 
-    service.toggleFavorite('p-1');
+    expect(service.toggleFavorite('p-1')).toBe('removed');
     expect(service.isFavorite('p-1')).toBe(false);
-    expect(service.favoriteIds().length).toBe(MAX_POS_FAVORITES - 1);
+    expect(service.favoriteIds().length).toBe(4);
 
     service.clearFavorites();
     expect(service.favoriteIds()).toEqual([]);
     expect(localStorage.getItem('tecton_pos_favorites:t1:b1:u1')).toBe('[]');
   });
 
-  it('tolera JSON corrupto en localStorage sin lanzar excepción', () => {
+  it('tolera JSON corrupto y recorta favoritos legados a 5 al leer localStorage', () => {
     localStorage.setItem('tecton_pos_favorites:t1:b1:u2', '{corrupt-json');
     service.setContext('t1', 'b1', 'u2');
     expect(service.favoriteIds()).toEqual([]);
+
+    localStorage.setItem(
+      'tecton_pos_favorites:t1:b1:u3',
+      JSON.stringify(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'])
+    );
+    service.setContext('t1', 'b1', 'u3');
+    expect(service.favoriteIds()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
   });
 });

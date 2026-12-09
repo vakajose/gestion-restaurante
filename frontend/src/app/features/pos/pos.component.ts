@@ -491,7 +491,10 @@ export class PosComponent implements OnInit {
   }
 
   toggleFavorite(productId: string): void {
-    this.posFavoritesService.toggleFavorite(productId);
+    const result = this.posFavoritesService.toggleFavorite(productId);
+    if (result === 'limit_reached') {
+      this.showNotification('warning', 'Puedes fijar un máximo de 5 productos en Favoritos.');
+    }
   }
 
   // Mapeo seguro de iconos de categoría a emojis gastronómicos

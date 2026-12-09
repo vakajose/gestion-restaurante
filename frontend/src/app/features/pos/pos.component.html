@@ -244,12 +244,12 @@
           </div>
         }
 
-        <!-- Barra Rápida de Favoritos Fijados por Cajero (TASK-1005) -->
+        <!-- Barra Rápida de Favoritos Fijados por Cajero (TASK-1005 / TASK-1018 max 5 + emoji) -->
         @if (financeService.hasOpenShift() && favoriteProducts().length > 0) {
           <div data-testid="pos-favorites-bar" class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
             <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 shrink-0 flex items-center gap-1">
               <app-icon name="star" size="xs"></app-icon>
-              <span>Favoritos</span>
+              <span>Favoritos ({{ favoriteProducts().length }}/5)</span>
             </span>
             @for (fav of favoriteProducts(); track fav.id) {
               <div class="inline-flex items-center rounded-[7px] border border-amber-400/50 bg-amber-50 dark:bg-amber-950/30 shrink-0 overflow-hidden">
@@ -260,6 +260,7 @@
                   (click)="addToCart(fav)"
                   class="px-2.5 py-1 text-xs font-semibold text-link dark:text-white hover:bg-amber-100 dark:hover:bg-amber-900/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
                 >
+                  <span data-testid="fav-dish-icon" class="text-sm leading-none shrink-0">{{ getDishThematicIcon(fav) }}</span>
                   <span>{{ fav.name }}</span>
                   <span class="text-[11px] font-bold text-primary">Bs. {{ fav.salePrice | number:'1.2-2' }}</span>
                 </button>
@@ -676,6 +677,9 @@
                   </div>
 
                   <div class="flex items-center gap-1.5">
+                    <span data-testid="compact-dish-icon" class="text-sm leading-none shrink-0">
+                      {{ getDishThematicIcon(prod) }}
+                    </span>
                     @if (prod.courseType) {
                       <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
                         {{ prod.courseType }}
@@ -791,6 +795,12 @@
               >
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
+                    <span
+                      data-testid="list-dish-icon"
+                      class="w-7 h-7 rounded-md bg-surface-muted border border-border/60 flex items-center justify-center text-sm shrink-0"
+                    >
+                      {{ getDishThematicIcon(prod) }}
+                    </span>
                     <span class="px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-[10px] font-mono font-bold text-bodytext dark:text-darklink shrink-0">
                       {{ prod.code }}
                     </span>
@@ -1295,7 +1305,7 @@
         </button>
       </div>
       } @else if (rightPanelView() === 'payment') {
-      <!-- VISTA 2: CONFIRMAR PAGO IN-PLACE (Stitch ./tmp/suscripciones/code.html) -->
+      <!-- VISTA 2: CONFIRMAR PAGO IN-PLACE (Stitch ./tmp/suscripciones/code.html + TASK-1018) -->
       <div class="p-3 sm:p-4 border-b border-border flex items-center justify-between bg-surface-muted shrink-0" data-testid="pos-payment-panel">
         <div class="flex items-center gap-2 min-w-0">
           <button
@@ -1306,9 +1316,14 @@
           >
             ← Volver
           </button>
-          <div class="min-w-0">
-            <h2 class="text-sm font-bold text-link truncate">Confirmar Pago</h2>
-            <p class="text-[11px] text-bodytext truncate">{{ posService.totalItemsCount() }} ítem(s) en pedido</p>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-lg bg-lightprimary text-primary flex items-center justify-center shrink-0">
+              <app-icon name="credit-card" size="sm"></app-icon>
+            </span>
+            <div class="min-w-0">
+              <h2 class="text-sm font-bold text-link truncate">Confirmar Pago</h2>
+              <p class="text-[11px] text-bodytext truncate">{{ posService.totalItemsCount() }} ítem(s) en pedido</p>
+            </div>
           </div>
         </div>
         <button
@@ -1323,7 +1338,11 @@
 
       <div class="p-4 overflow-y-auto flex-1 flex flex-col gap-4">
         <!-- Bloque de Total Destacado + Resumen Compacto de Ítems -->
-        <div class="p-3.5 rounded-[7px] bg-lightprimary/60 border border-primary/20 flex flex-col gap-2">
+        <div class="p-4 rounded-xl bg-lightprimary/60 border border-primary/25 flex flex-col gap-2 shadow-xs">
+          <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+            <app-icon name="receipt-list" size="xs"></app-icon>
+            <span>Resumen de Cobro</span>
+          </div>
           @if (posService.cartItems().length > 0) {
             <div
               data-testid="checkout-mini-items-summary"
@@ -1350,26 +1369,26 @@
           @if (posService.discountAmount() > 0) {
             <div class="flex items-center justify-between text-xs text-bodytext">
               <span>Subtotal bruto:</span>
-              <span>Bs. {{ posService.rawSubtotal() | number:'1.2-2' }}</span>
+              <span class="font-mono font-semibold tabular-nums">Bs. {{ posService.rawSubtotal() | number:'1.2-2' }}</span>
             </div>
             <div class="flex items-center justify-between text-xs text-success font-semibold">
               <span>Descuento aplicado ({{ posService.effectivePromotion()?.name || 'Regla' }}):</span>
-              <span>-Bs. {{ posService.discountAmount() | number:'1.2-2' }}</span>
+              <span class="font-mono font-bold tabular-nums">-Bs. {{ posService.discountAmount() | number:'1.2-2' }}</span>
             </div>
           }
           @if (isDelivery() && (deliveryFee() || 0) > 0) {
             <div class="flex items-center justify-between text-xs text-bodytext">
               <span>Subtotal ítems:</span>
-              <span>Bs. {{ posService.totalAmount() | number:'1.2-2' }}</span>
+              <span class="font-mono font-semibold tabular-nums">Bs. {{ posService.totalAmount() | number:'1.2-2' }}</span>
             </div>
             <div class="flex items-center justify-between text-xs text-link font-semibold">
               <span>Costo de Envío / Delivery:</span>
-              <span>+Bs. {{ deliveryFee() | number:'1.2-2' }}</span>
+              <span class="font-mono font-bold tabular-nums">+Bs. {{ deliveryFee() | number:'1.2-2' }}</span>
             </div>
           }
-          <div class="flex items-center justify-between pt-1" [class.border-t]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)" [class.border-primary/20]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)">
-            <span class="text-sm font-semibold text-link">Total Neto a Cobrar:</span>
-            <span class="text-2xl font-black text-primary" data-testid="checkout-net-total">
+          <div class="flex items-baseline justify-between pt-1.5" [class.border-t]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)" [class.border-primary/20]="posService.discountAmount() > 0 || (isDelivery() && (deliveryFee() || 0) > 0)">
+            <span class="text-xs font-bold uppercase tracking-wider text-link">Total Neto a Cobrar:</span>
+            <span class="text-3xl font-black font-mono tabular-nums tracking-tight text-primary" data-testid="checkout-net-total">
               Bs. {{ cartTotalWithDeliveryFee() | number:'1.2-2' }}
             </span>
           </div>
@@ -1379,8 +1398,9 @@
         <div class="space-y-3">
           @if (showOrderModeBar()) {
             <div>
-              <span class="text-xs font-semibold uppercase tracking-wider text-link mb-1.5 block">
-                Modalidad del Pedido
+              <span class="text-xs font-bold uppercase tracking-wider text-link mb-1.5 flex items-center gap-1.5">
+                <app-icon name="store" size="xs" class="text-primary"></app-icon>
+                <span>Modalidad del Pedido</span>
               </span>
               <div class="grid grid-cols-2 gap-2">
                 @if (isOrderModeEnabled('DINE_IN')) {
@@ -1448,7 +1468,11 @@
           }
 
           <!-- Datos de Cliente -->
-          <div class="space-y-2.5 p-3 rounded-[7px] bg-surface-muted border border-border">
+          <div class="space-y-2.5 p-3.5 rounded-xl bg-surface-muted/80 border border-border">
+            <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-link">
+              <app-icon name="users-group" size="xs" class="text-primary"></app-icon>
+              <span>Cliente / Socio</span>
+            </div>
             @if (directoryCustomers().length > 0) {
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
@@ -1471,7 +1495,10 @@
                     data-testid="pos-selected-customer-pill"
                     class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-lightprimary border border-primary/30 text-xs text-primary font-semibold"
                   >
-                    <span class="truncate">{{ customerName() }} (Vinculado)</span>
+                    <span class="truncate inline-flex items-center gap-1.5">
+                      <app-icon name="id-card" size="xs"></app-icon>
+                      <span class="truncate">{{ customerName() }} (Vinculado)</span>
+                    </span>
                     <button
                       type="button"
                       (click)="clearSelectedPosCustomer()"
@@ -1612,8 +1639,9 @@
         <!-- Métodos de Pago -->
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-link">
-              Método de Pago
+            <span class="text-xs font-bold uppercase tracking-wider text-link inline-flex items-center gap-1.5">
+              <app-icon name="wallet-money" size="xs" class="text-primary"></app-icon>
+              <span>Método de Pago</span>
             </span>
             @if (canUseMixedPayment()) {
               <button
@@ -1657,48 +1685,58 @@
               }
             </div>
           } @else {
-            <div class="p-3 rounded-[7px] bg-surface-muted border border-border space-y-2.5" data-testid="pos-mixed-payment-panel">
+            <div class="p-3 rounded-xl bg-surface-muted/80 border border-border space-y-2.5" data-testid="pos-mixed-payment-panel">
               @for (line of mixedPaymentLines(); track $index) {
-                <div class="flex items-center gap-2">
-                  <select
-                    [ngModel]="line.paymentMethod"
-                    (ngModelChange)="setMixedLineMethod($index, $event)"
-                    [attr.data-testid]="'mixed-method-select-' + $index"
-                    class="form-control text-xs py-1.5 px-2 rounded-[7px] border border-border bg-surface text-link flex-1"
-                  >
-                    @for (method of availablePaymentMethodsForLine($index); track method) {
-                      <option [value]="method">{{ getPaymentMethodLabel(method) }}</option>
+                <div class="p-2.5 rounded-lg bg-surface border border-border shadow-xs space-y-2">
+                  <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-md bg-lightprimary/70 text-sm flex items-center justify-center shrink-0">
+                      {{ getPaymentMethodIcon(line.paymentMethod) }}
+                    </span>
+                    <select
+                      [ngModel]="line.paymentMethod"
+                      (ngModelChange)="setMixedLineMethod($index, $event)"
+                      [attr.data-testid]="'mixed-method-select-' + $index"
+                      class="form-control text-xs font-semibold py-1.5 px-2.5 rounded-md border border-border bg-surface-muted/40 text-link flex-1 focus:border-primary"
+                    >
+                      @for (method of availablePaymentMethodsForLine($index); track method) {
+                        <option [value]="method">{{ getPaymentMethodLabel(method) }}</option>
+                      }
+                    </select>
+                    @if (mixedPaymentLines().length > 2) {
+                      <button
+                        type="button"
+                        (click)="removeMixedPaymentLine($index)"
+                        aria-label="Quitar línea de pago"
+                        class="w-7 h-7 rounded-md text-xs font-bold text-error hover:bg-error/10 cursor-pointer flex items-center justify-center shrink-0"
+                      >
+                        ×
+                      </button>
                     }
-                  </select>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    [ngModel]="line.amount"
-                    (ngModelChange)="setMixedLineAmount($index, +$event)"
-                    [attr.data-testid]="'mixed-amount-input-' + $index"
-                    class="form-control text-xs font-bold font-mono py-1.5 px-2.5 w-28 text-right rounded-[7px] border border-border bg-surface text-link"
-                  />
-                  @if (mixedRemainingAmount() > 0) {
-                    <button
-                      type="button"
-                      (click)="fillRemainingOnLine($index)"
-                      title="Completar saldo faltante aquí"
-                      class="px-2 py-1 rounded text-[10px] font-bold bg-lightprimary text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer"
-                    >
-                      Saldo
-                    </button>
-                  }
-                  @if (mixedPaymentLines().length > 2) {
-                    <button
-                      type="button"
-                      (click)="removeMixedPaymentLine($index)"
-                      aria-label="Quitar línea de pago"
-                      class="px-1.5 py-1 rounded text-xs text-error hover:bg-error/10 cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  }
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                      <span class="text-xs font-bold text-bodytext absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">Bs.</span>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        [ngModel]="line.amount"
+                        (ngModelChange)="setMixedLineAmount($index, +$event)"
+                        [attr.data-testid]="'mixed-amount-input-' + $index"
+                        class="form-control text-lg font-black font-mono tabular-nums py-1.5 pl-9 pr-3 w-full text-right rounded-md border border-border bg-surface text-link focus:border-primary"
+                      />
+                    </div>
+                    @if (mixedRemainingAmount() > 0) {
+                      <button
+                        type="button"
+                        (click)="fillRemainingOnLine($index)"
+                        title="Completar saldo faltante aquí"
+                        class="px-3 py-2 rounded-md text-[11px] font-bold bg-lightprimary text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer shrink-0"
+                      >
+                        Completar saldo
+                      </button>
+                    }
+                  </div>
                 </div>
               }
 
@@ -1708,30 +1746,30 @@
                     type="button"
                     data-testid="add-mixed-payment-line-btn"
                     (click)="addMixedPaymentLine()"
-                    class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    class="text-xs font-bold text-primary hover:underline cursor-pointer"
                   >
                     + Agregar otro método
                   </button>
                 } @else {
                   <span class="text-[11px] text-bodytext italic">Máximo de métodos activos alcanzado</span>
                 }
-                <span class="text-[11px] font-mono font-bold text-link">
+                <span class="text-sm font-mono font-black tabular-nums text-link">
                   Suma: Bs. {{ mixedTenderedTotal() | number:'1.2-2' }}
                 </span>
               </div>
 
               @if (mixedRemainingAmount() > 0) {
-                <div class="p-2 rounded bg-lightwarning text-warning border border-warning/40 flex items-center justify-between text-xs font-semibold">
-                  <span>⚠️ Falta cubrir</span>
-                  <span>Bs. {{ mixedRemainingAmount() | number:'1.2-2' }}</span>
+                <div class="p-2.5 rounded-lg bg-lightwarning text-warning border border-warning/40 flex items-center justify-between font-bold">
+                  <span class="text-xs">⚠️ Falta cubrir</span>
+                  <span class="text-lg font-black font-mono tabular-nums">Bs. {{ mixedRemainingAmount() | number:'1.2-2' }}</span>
                 </div>
               } @else if (changeAmount() > 0 && changeAmount() < mixedCashTendered()) {
-                <div class="p-2 rounded bg-lightsuccess text-success border border-success/30 flex items-center justify-between text-xs font-bold">
-                  <span>Vuelto (Efectivo):</span>
-                  <span class="font-mono">Bs. {{ changeAmount() | number:'1.2-2' }}</span>
+                <div class="p-2.5 rounded-lg bg-lightsuccess text-success border border-success/30 flex items-center justify-between font-bold">
+                  <span class="text-xs">Vuelto (Efectivo):</span>
+                  <span class="text-lg font-black font-mono tabular-nums">Bs. {{ changeAmount() | number:'1.2-2' }}</span>
                 </div>
               } @else if (changeAmount() > 0) {
-                <div class="p-2 rounded bg-error/10 text-error border border-error/30 text-[11px] font-semibold">
+                <div class="p-2.5 rounded-lg bg-error/10 text-error border border-error/30 text-[11px] font-semibold">
                   ⚠️ El excedente (Bs. {{ changeAmount() | number:'1.2-2' }}) solo puede venir de Efectivo.
                 </div>
               }
@@ -1740,10 +1778,11 @@
         </div>
 
         @if (!isMixedPaymentMode() && selectedPaymentMethod() === 'CASH') {
-          <div class="p-3 rounded-[7px] bg-surface-muted border border-border flex flex-col gap-2.5">
+          <div class="p-3.5 rounded-xl bg-surface-muted/80 border border-border flex flex-col gap-3">
             <div>
-              <label for="pos-received-amount" class="text-xs font-semibold text-link block mb-1">
-                Monto Recibido en Caja (Bs.)
+              <label for="pos-received-amount" class="text-xs font-bold text-link flex items-center gap-1.5 mb-1.5">
+                <app-icon name="banknote" size="xs" class="text-primary"></app-icon>
+                <span>Monto Recibido en Caja (Bs.)</span>
               </label>
               <input
                 id="pos-received-amount"
@@ -1752,7 +1791,7 @@
                 min="0"
                 [ngModel]="receivedAmount()"
                 (ngModelChange)="receivedAmount.set(+$event)"
-                class="form-control text-lg font-bold py-2 px-3 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                class="form-control text-2xl font-black font-mono tabular-nums py-2.5 px-3.5 w-full rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none text-right"
               />
             </div>
 
@@ -1773,22 +1812,23 @@
             </div>
 
             @if (changeAmount() >= 0) {
-              <div class="p-2.5 rounded-[7px] bg-lightsuccess text-success border border-success/30 flex items-center justify-between text-xs font-bold">
-                <span>Vuelto / Cambio a Entregar:</span>
-                <span class="text-base font-black">Bs. {{ changeAmount() | number:'1.2-2' }}</span>
+              <div class="p-3 rounded-lg bg-lightsuccess text-success border border-success/30 flex items-center justify-between font-bold">
+                <span class="text-xs">Vuelto / Cambio a Entregar:</span>
+                <span class="text-xl font-black font-mono tabular-nums">Bs. {{ changeAmount() | number:'1.2-2' }}</span>
               </div>
             } @else {
-              <div class="p-2.5 rounded-[7px] bg-lightwarning text-warning border border-warning/40 flex items-center justify-between text-xs font-semibold">
-                <span>⚠️ Monto insuficiente</span>
-                <span>Faltan: Bs. {{ (-changeAmount()) | number:'1.2-2' }}</span>
+              <div class="p-3 rounded-lg bg-lightwarning text-warning border border-warning/40 flex items-center justify-between font-semibold">
+                <span class="text-xs">⚠️ Monto insuficiente</span>
+                <span class="text-xl font-black font-mono tabular-nums">Faltan: Bs. {{ (-changeAmount()) | number:'1.2-2' }}</span>
               </div>
             }
           </div>
         }
 
         <div>
-          <label for="pos-order-notes" class="text-xs font-semibold text-link block mb-1">
-            Notas u Observaciones del Pedido (Opcional)
+          <label for="pos-order-notes" class="text-xs font-bold text-link flex items-center gap-1.5 mb-1">
+            <app-icon name="notes" size="xs" class="text-primary"></app-icon>
+            <span>Notas u Observaciones del Pedido (Opcional)</span>
           </label>
           <input
             id="pos-order-notes"

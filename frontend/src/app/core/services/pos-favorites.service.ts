@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
-export const MAX_POS_FAVORITES = 12;
+export const MAX_POS_FAVORITES = 5;
+export type FavoriteToggleResult = 'added' | 'removed' | 'limit_reached';
 const STORAGE_PREFIX = 'tecton_pos_favorites';
 
 @Injectable({
@@ -33,22 +34,26 @@ export class PosFavoritesService {
     return this.favoriteIds().includes(productId);
   }
 
-  toggleFavorite(productId: string): void {
+  toggleFavorite(productId: string): FavoriteToggleResult {
     if (!productId) {
-      return;
+      return 'removed';
     }
     const current = this.favoriteIds();
     let updated: string[];
+    let result: FavoriteToggleResult;
     if (current.includes(productId)) {
       updated = current.filter((id) => id !== productId);
+      result = 'removed';
     } else if (current.length >= MAX_POS_FAVORITES) {
-      return;
+      return 'limit_reached';
     } else {
       updated = [...current, productId];
+      result = 'added';
     }
 
     this.favoriteIds.set(updated);
     this.persistToStorage(updated);
+    return result;
   }
 
   clearFavorites(): void {

@@ -2689,5 +2689,57 @@ describe('PosComponent', () => {
       expect(drawer.textContent).toContain('LOCAL-1001');
       expect(drawer.textContent).toContain('250.00');
     });
+
+    it('muestra emoji de categoría en Compacto, Lista y barra de Favoritos, y destaca montos e iconos en Confirmar Pago (TASK-1018)', () => {
+      localStorage.clear();
+      component.toggleFavorite('p-1');
+
+      component.setCatalogViewMode('compact');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="fav-dish-icon"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="compact-dish-icon"]')).toBeTruthy();
+
+      component.setCatalogViewMode('list');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="list-dish-icon"]')).toBeTruthy();
+
+      mockPosService.cartItems.set([
+        { dishId: 'p-1', code: 'HAMB-01', name: 'Hamburguesa Doble', unitPrice: 35, quantity: 1, subtotal: 35 },
+      ]);
+      mockPosService.totalItemsCount.set(1);
+      mockPosService.totalAmount.set(35);
+      component.openCheckoutModal();
+      fixture.detectChanges();
+
+      const netTotal = fixture.nativeElement.querySelector('[data-testid="checkout-net-total"]') as HTMLElement;
+      expect(netTotal).toBeTruthy();
+      expect(netTotal.className).toContain('text-3xl');
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-payment-panel"] app-icon')).toBeTruthy();
+    });
+
+    it('limita favoritos fijados a máximo 5 y notifica cuando se intenta agregar un 6to (TASK-1018)', () => {
+      localStorage.clear();
+      component.posFavoritesService.clearFavorites();
+      const extraProducts: CachedProduct[] = [1, 2, 3, 4, 5, 6].map((n) => ({
+        id: `fav-${n}`,
+        categoryId: 'cat-1',
+        code: `FAV-${n}`,
+        name: `Favorito ${n}`,
+        salePrice: 15,
+        isAvailable: true,
+        isUnlimited: true,
+      }));
+      mockPosService.products.set(extraProducts);
+      fixture.detectChanges();
+
+      for (let n = 1; n <= 5; n += 1) {
+        component.toggleFavorite(`fav-${n}`);
+      }
+      component.toggleFavorite('fav-6');
+      fixture.detectChanges();
+
+      expect(component.posFavoritesService.favoriteIds().length).toBe(5);
+      expect(component.posFavoritesService.isFavorite('fav-6')).toBe(false);
+    });
   });
 });
