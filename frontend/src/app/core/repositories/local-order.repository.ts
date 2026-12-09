@@ -39,6 +39,38 @@ export class LocalOrderRepository {
   }
 
   /**
+   * Obtiene todas las órdenes locales no conciliadas (PENDING o FAILED) para inspección/sincronización segura.
+   */
+  async getUnreconciledOrders(tenantId?: string, branchId?: string): Promise<PendingOrderEntity[]> {
+    let all: PendingOrderEntity[];
+    if (typeof this.db.pendingOrders.toArray === 'function') {
+      all = (await this.db.pendingOrders.toArray()).filter(
+        (o) => o.syncStatus === 'PENDING' || o.syncStatus === 'FAILED'
+      );
+    } else {
+      const pending = await this.db.pendingOrders.where('syncStatus').equals('PENDING').toArray();
+      const failed = await this.db.pendingOrders.where('syncStatus').equals('FAILED').toArray();
+      all = [...pending, ...failed];
+    }
+    return all.filter(
+      (o) =>
+        (!tenantId || !o.tenantId || o.tenantId === tenantId) &&
+        (!branchId || !o.branchId || o.branchId === branchId)
+    );
+  }
+
+  /**
+   * Elimina una única orden local por su ID autoincremental (tras rechazo definitivo del servidor o descarte puntual).
+   */
+  async deleteOrder(localId: number): Promise<void> {
+    if (typeof this.db.pendingOrders.delete === 'function') {
+      await this.db.pendingOrders.delete(localId);
+    } else if (typeof this.db.pendingOrders.bulkDelete === 'function') {
+      await this.db.pendingOrders.bulkDelete([localId]);
+    }
+  }
+
+  /**
    * Obtiene el conteo reactivo de órdenes locales pendientes para un tenant y sucursal específicos.
    */
   async getPendingCount(tenantId?: string, branchId?: string): Promise<number> {

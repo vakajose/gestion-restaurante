@@ -498,4 +498,32 @@ describe('CashControlComponent', () => {
     expect(breakdownEl.textContent).toContain('120.00');
     expect(breakdownEl.textContent).toContain('25.00');
   });
+
+  it('muestra ventas locales pendientes de sincronizar en Control de Caja con estado y botón de sincronización (BUG-1010)', () => {
+    component.posService.pendingOrders.set([
+      {
+        localId: 9,
+        clientTransactionId: 'tx-local-9',
+        branchId: 'branch-1',
+        syncStatus: 'PENDING',
+        createdAt: '2026-12-09T12:10:00Z',
+        ticketNumber: 'LOCAL-9909',
+        totalAmount: 180,
+        orderData: {
+          branchId: 'branch-1',
+          paymentMethod: 'QR',
+          clientTransactionId: 'tx-local-9',
+          customerName: 'Socio Offline',
+          items: [{ dishId: 'd-1', quantity: 1, unitPrice: 180 }],
+        },
+      },
+    ]);
+    component.posService.pendingCount.set(1);
+    fixture.detectChanges();
+
+    const offlineBox = fixture.nativeElement.querySelector('[data-testid="cash-control-offline-orders"]') as HTMLElement;
+    expect(offlineBox).toBeTruthy();
+    expect(offlineBox.textContent).toContain('LOCAL-9909');
+    expect(offlineBox.textContent).toContain('Pendiente de sincronizar');
+  });
 });

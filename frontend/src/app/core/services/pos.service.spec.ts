@@ -109,6 +109,15 @@ function createMockPosDb(): RestaurantPosDb {
       async count() {
         return this.data.length;
       },
+      async toArray() {
+        return [...this.data];
+      },
+      async delete(id: number) {
+        const idx = this.data.findIndex((d: PendingOrderEntity) => d.localId === id);
+        if (idx >= 0) {
+          this.data.splice(idx, 1);
+        }
+      },
     },
   };
 
@@ -1022,6 +1031,46 @@ describe('PosService', () => {
       expect(pending.length).toBe(1);
       expect(pending[0].orderData.paymentMethod).toBe('MIXED');
       expect(pending[0].orderData.payments).toEqual(splitPayments);
+    });
+  });
+
+  describe('Manejo estricto de errores HTTP vs Offline en checkout (BUG-1009/BUG-1010)', () => {
+    it('rechaza HTTP 500 del servidor sin dejar orden fantasma en Dexie y preserva el carrito', async () => {
+      service.isOnline.set(true);
+      service.clearCart();
+      service.addToCart(mockDishes[0], 1);
+
+      const checkoutPromise = service.checkout('MIXED', 'Pago mixto rechazado', 'branch-1', 'shift-1');
+      await new Promise((r) => setTimeout(r, 0));
+
+      const req = httpTesting.expectOne('/api/v1/pos/orders');
+      req.flush(
+        { message: 'Error de integridad en servidor' },
+        { status: 500, statusText: 'Internal Server Error' }
+      );
+
+      await expect(checkoutPromise).rejects.toBeTruthy();
+      expect(service.cartItems().length).toBe(1);
+      expect(service.pendingCount()).toBe(0);
+      const pending = await service.db.pendingOrders.where('syncStatus').equals('PENDING').toArray();
+      expect(pending.length).toBe(0);
+    });
+
+    it('cae a cola offline PENDING y limpia carrito solo ante fallo real de conectividad (status 0)', async () => {
+      service.isOnline.set(true);
+      service.clearCart();
+      service.addToCart(mockDishes[0], 1);
+
+      const checkoutPromise = service.checkout('CASH', 'Corte de red al cobrar');
+      await new Promise((r) => setTimeout(r, 0));
+
+      const req = httpTesting.expectOne('/api/v1/pos/orders');
+      req.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+
+      const result = await checkoutPromise;
+      expect(result.ticketNumber).toMatch(/^LOCAL-/);
+      expect(service.cartItems().length).toBe(0);
+      expect(service.pendingCount()).toBe(1);
     });
   });
 });

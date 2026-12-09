@@ -77,6 +77,7 @@ export class PosService {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   readonly pendingCount = signal<number>(0);
+  readonly pendingOrders = signal<PendingOrderEntity[]>([]);
   readonly cartItems = signal<CartItem[]>([]);
   readonly isSyncing = signal<boolean>(false);
   readonly isLoading = signal<boolean>(false);
@@ -759,20 +760,6 @@ export class PosService {
       dishId: item.dishId,
       quantity: item.quantity,
     }));
-    try {
-      const updatedShiftMenu = await this.localCatalogRepo.decrementShiftMenuQuotas(
-        soldItemsForQuota,
-        currentTenantId,
-        effectiveBranchId,
-        effectiveCashShiftId
-      );
-      if (updatedShiftMenu) {
-        this.activeShiftMenu.set(updatedShiftMenu);
-      }
-    } catch {
-      // No bloqueante si no hay menú del turno en caché
-    }
-    this.clearCart();
 
     // Intento en línea
     if (this.isOnline()) {
@@ -792,13 +779,58 @@ export class PosService {
             // No bloqueante
           }
         }
+        try {
+          const updatedShiftMenu = await this.localCatalogRepo.decrementShiftMenuQuotas(
+            soldItemsForQuota,
+            currentTenantId,
+            effectiveBranchId,
+            effectiveCashShiftId
+          );
+          if (updatedShiftMenu) {
+            this.activeShiftMenu.set(updatedShiftMenu);
+          }
+        } catch {
+          // No bloqueante si no hay menú del turno en caché
+        }
 
+        this.clearCart();
         await this.refreshPendingCount();
         return serverOrder;
-      } catch {
-        // Fallback a ticket local offline
+      } catch (err: unknown) {
+        const status = (err as { status?: number })?.status;
+        const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        const isConnectivityFailure =
+          status === 0 || status === 502 || status === 503 || status === 504 || browserOffline;
+        if (!isConnectivityFailure) {
+          if (localId != null) {
+            try {
+              await this.localOrderRepo.deleteOrder(localId);
+            } catch {
+              // Ignorar error de limpieza
+            }
+          }
+          await this.refreshPendingCount();
+          throw err;
+        }
+        // Fallback a ticket local offline solo si falló la conectividad
       }
     }
+
+    try {
+      const updatedShiftMenu = await this.localCatalogRepo.decrementShiftMenuQuotas(
+        soldItemsForQuota,
+        currentTenantId,
+        effectiveBranchId,
+        effectiveCashShiftId
+      );
+      if (updatedShiftMenu) {
+        this.activeShiftMenu.set(updatedShiftMenu);
+      }
+    } catch {
+      // No bloqueante si no hay menú del turno en caché
+    }
+    this.clearCart();
+    await this.refreshPendingCount();
 
     // Emisión de comprobante local offline
     const localOrder: OrderDto = {
@@ -895,26 +927,56 @@ export class PosService {
 
       await this.refreshPendingCount();
       return response;
+    } catch (err: unknown) {
+      const status = (err as { status?: number })?.status;
+      if (status != null && status !== 0 && status < 502) {
+        const current = await this.localOrderRepo.getPendingOrders(currentTenantId);
+        for (const p of current) {
+          if (p.localId != null) {
+            try {
+              await this.localOrderRepo.updateSyncStatus(p.localId, 'FAILED');
+            } catch {
+              // Ignorar
+            }
+          }
+        }
+        await this.refreshPendingCount();
+      }
+      throw err;
     } finally {
       this.isSyncing.set(false);
     }
   }
 
   /**
-   * Actualiza el signal pendingCount consultando IndexedDB para el tenant actual
+   * Actualiza los signals pendingOrders y pendingCount consultando IndexedDB para el tenant actual
    */
   async refreshPendingCount(): Promise<number> {
     try {
       const currentTenantId = this.authService.currentUser()?.tenantId;
       if (!currentTenantId) {
+        this.pendingOrders.set([]);
         this.pendingCount.set(0);
         return 0;
       }
-      const count = await this.localOrderRepo.getPendingCount(currentTenantId);
-      this.pendingCount.set(count);
-      return count;
+      const list =
+        typeof this.localOrderRepo.getUnreconciledOrders === 'function'
+          ? await this.localOrderRepo.getUnreconciledOrders(currentTenantId)
+          : await this.localOrderRepo.getPendingOrders(currentTenantId);
+      this.pendingOrders.set(list);
+      this.pendingCount.set(list.length);
+      return list.length;
     } catch {
       return 0;
+    }
+  }
+
+  async deleteLocalOrder(localId: number): Promise<void> {
+    try {
+      await this.localOrderRepo.deleteOrder(localId);
+      await this.refreshPendingCount();
+    } catch {
+      // Ignorar falla puntual de borrado local
     }
   }
 

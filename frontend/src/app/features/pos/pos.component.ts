@@ -102,6 +102,10 @@ export class PosComponent implements OnInit {
   readonly failedImageIds = signal<Set<string>>(new Set());
   readonly isMobileCartOpen = signal<boolean>(false);
   readonly showHeldCartsDrawer = signal<boolean>(false);
+  readonly showOfflineQueueDrawer = signal<boolean>(false);
+  readonly localOfflineOrders = computed(() =>
+    typeof this.posService.pendingOrders === 'function' ? this.posService.pendingOrders() : []
+  );
   readonly pendingCartRestore = signal<{ mode: 'held' | 'immediate'; entry: HeldCartEntry } | null>(null);
 
   // Estados de Modales
@@ -2475,7 +2479,12 @@ export class PosComponent implements OnInit {
         }
       }
     } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : 'Error al procesar el cobro';
+      const errObj = err as { error?: { detail?: string; message?: string }; message?: string };
+      const errorMsg =
+        errObj?.error?.detail ||
+        errObj?.error?.message ||
+        errObj?.message ||
+        'Error al procesar el cobro';
       this.showNotification('error', errorMsg);
       const shiftId = this.financeService.currentShift()?.id;
       if (shiftId) {
@@ -2604,6 +2613,14 @@ export class PosComponent implements OnInit {
     } catch {
       this.showNotification('error', 'Fallo al sincronizar con el servidor central.');
     }
+  }
+
+  async discardFailedLocalOrder(localId?: number): Promise<void> {
+    if (localId == null || typeof this.posService.deleteLocalOrder !== 'function') {
+      return;
+    }
+    await this.posService.deleteLocalOrder(localId);
+    this.showNotification('info', 'Registro fallido eliminado de la cola local.');
   }
 
   async clearOfflineOrdersQueue(): Promise<void> {

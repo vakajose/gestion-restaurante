@@ -12,7 +12,7 @@ import { ReportingService } from '../../core/reporting/reporting.service';
 import { FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
-import { CachedCategory, CachedProduct, CartItem, OrderDto, PromotionDto, PricingRuleDto } from '../../core/models/pos.models';
+import { CachedCategory, CachedProduct, CartItem, OrderDto, PendingOrderEntity, PromotionDto, PricingRuleDto } from '../../core/models/pos.models';
 import { ComboDto, ShiftMenuDto } from '../../core/models/catalog.models';
 import { CashShiftDto } from '../../core/models/finance.models';
 
@@ -22,6 +22,7 @@ describe('PosComponent', () => {
   let mockPosService: {
     isOnline: ReturnType<typeof signal<boolean>>;
     pendingCount: ReturnType<typeof signal<number>>;
+    pendingOrders: ReturnType<typeof signal<PendingOrderEntity[]>>;
     cartItems: ReturnType<typeof signal<CartItem[]>>;
     isSyncing: ReturnType<typeof signal<boolean>>;
     isLoading: ReturnType<typeof signal<boolean>>;
@@ -43,6 +44,7 @@ describe('PosComponent', () => {
     clearCart: ReturnType<typeof vi.fn>;
     checkout: ReturnType<typeof vi.fn>;
     syncPendingOrders: ReturnType<typeof vi.fn>;
+    deleteLocalOrder: ReturnType<typeof vi.fn>;
     pricingRules: ReturnType<typeof signal<PricingRuleDto[]>>;
     applicablePricingRules: ReturnType<typeof signal<PricingRuleDto[]>>;
     autoAppliedRules: ReturnType<typeof signal<{ ruleId: string; ruleName: string; discountAmount: number }[]>>;
@@ -176,6 +178,7 @@ describe('PosComponent', () => {
     mockPosService = {
       isOnline: signal(true),
       pendingCount: signal(0),
+      pendingOrders: signal<PendingOrderEntity[]>([]),
       cartItems: signal<CartItem[]>([]),
       isSyncing: signal(false),
       isLoading: signal(false),
@@ -197,6 +200,7 @@ describe('PosComponent', () => {
       clearCart: vi.fn(),
       checkout: vi.fn(),
       syncPendingOrders: vi.fn(),
+      deleteLocalOrder: vi.fn(),
       pricingRules: signal<PricingRuleDto[]>([]),
       applicablePricingRules: signal<PricingRuleDto[]>([]),
       autoAppliedRules: signal([]),
@@ -2651,6 +2655,39 @@ describe('PosComponent', () => {
       expect(component.customerId()).toBe('cust-20');
       expect(component.posHeldCartsService.heldCount()).toBe(1);
       expect(component.posHeldCartsService.heldCarts()[0].items[0].dishId).toBe('p-3');
+    });
+
+    it('reemplaza Limpiar Cola ciego por inspector de cola offline (BUG-1010)', () => {
+      mockPosService.pendingCount.set(1);
+      (mockPosService as unknown as { pendingOrders?: ReturnType<typeof signal> }).pendingOrders?.set([
+        {
+          localId: 11,
+          clientTransactionId: 'tx-off-1',
+          syncStatus: 'PENDING',
+          createdAt: '2026-12-09T12:00:00Z',
+          ticketNumber: 'LOCAL-1001',
+          totalAmount: 250,
+          orderData: {
+            branchId: 'branch-100',
+            paymentMethod: 'CASH',
+            clientTransactionId: 'tx-off-1',
+            customerName: 'Dennar',
+            items: [{ dishId: 'p-1', quantity: 1, unitPrice: 250 }],
+          },
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="clear-offline-queue-btn"]')).toBeFalsy();
+      const inspectBtn = fixture.nativeElement.querySelector('[data-testid="inspect-offline-queue-btn"]') as HTMLButtonElement;
+      expect(inspectBtn).toBeTruthy();
+      inspectBtn.click();
+      fixture.detectChanges();
+
+      const drawer = fixture.nativeElement.querySelector('[data-testid="pos-offline-queue-drawer"]') as HTMLElement;
+      expect(drawer).toBeTruthy();
+      expect(drawer.textContent).toContain('LOCAL-1001');
+      expect(drawer.textContent).toContain('250.00');
     });
   });
 });

@@ -239,6 +239,10 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   readonly formatExpenseType = formatExpenseTypeLabel;
 
+  readonly localPendingOrders = computed(() =>
+    typeof this.posService.pendingOrders === 'function' ? this.posService.pendingOrders() : []
+  );
+
   // Opciones únicas de cajeros que tienen ventas o turnos
   readonly availableCashiers = computed<{ id: string; label: string }[]>(() => {
     const map = new Map<string, string>();
@@ -299,6 +303,21 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.financeService.loadActiveShifts(branchId).subscribe();
     this.financeService.loadExpenses(branchId).subscribe();
     this.financeService.loadAuthorizations(branchId).subscribe();
+    void this.posService.refreshPendingCount?.();
+  }
+
+  async syncLocalPendingOrders(): Promise<void> {
+    try {
+      const res = await this.posService.syncPendingOrders();
+      if (res && res.totalProcessed > 0) {
+        this.notifService.success(`Se sincronizaron ${res.totalProcessed} ventas locales pendientes.`);
+        this.refreshAll();
+      } else {
+        this.notifService.info('No hay ventas pendientes por sincronizar.');
+      }
+    } catch {
+      this.notifService.error('No se pudieron sincronizar las ventas locales pendientes.');
+    }
   }
 
   /**
@@ -314,6 +333,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.financeService.loadActiveShifts(branchId).subscribe();
     this.financeService.loadExpenses(branchId).subscribe();
     this.financeService.loadAuthorizations(branchId).subscribe();
+    void this.posService.refreshPendingCount?.();
   }
 
   /**
