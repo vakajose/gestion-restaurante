@@ -768,4 +768,35 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V45__allow_mixed_payment_method_on_orders.sql should allow MIXED in orders_payment_method_check")
+    void v45ScriptShouldAllowMixedPaymentMethodOnOrders() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v45 = Arrays.stream(flyway.info().all())
+                .filter(m -> "45".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v45).isNotNull();
+        assertThat(v45.getScript()).isEqualTo("V45__allow_mixed_payment_method_on_orders.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V45__allow_mixed_payment_method_on_orders.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("orders_payment_method_check");
+        assertThat(sql).contains("'MIXED'");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

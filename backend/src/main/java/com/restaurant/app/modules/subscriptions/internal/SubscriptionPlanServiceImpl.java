@@ -169,7 +169,7 @@ class SubscriptionPlanServiceImpl {
         tenPack.setSelectionPriority(50);
         SubscriptionPlan savedPack = planRepository.save(tenPack);
         if (branchId != null) {
-            planBranchRepository.save(new SubscriptionPlanBranch(tenantId, savedPack.getId(), branchId));
+            planBranchRepository.save(new SubscriptionPlanBranch(savedPack.getId(), tenantId, branchId));
         }
     }
 

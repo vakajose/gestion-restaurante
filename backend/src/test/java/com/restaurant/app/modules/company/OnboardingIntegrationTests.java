@@ -581,6 +581,28 @@ class OnboardingIntegrationTests {
                 .param("category", "POS"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.key=='pos.order_mode_visibility')].effectiveValue").value(org.hamcrest.Matchers.contains("HIDDEN")));
+
+        // Verificar que los planes semilla (GYM_STANDARD) quedaron sembrados y Paquete 10 Sesiones enlaza gymBranchId como allowedBranchIds
+        JsonNode packPlan = null;
+        for (int attempt = 0; attempt < 30; attempt++) {
+            MvcResult plansRes = mockMvc.perform(get("/api/v1/subscription-plans")
+                    .header("Authorization", gymToken))
+                .andExpect(status().isOk())
+                .andReturn();
+            JsonNode plansArr = objectMapper.readTree(plansRes.getResponse().getContentAsString());
+            for (JsonNode p : plansArr) {
+                if ("Paquete 10 Sesiones".equals(p.get("name").asText())) {
+                    packPlan = p;
+                    break;
+                }
+            }
+            if (packPlan != null) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertThat(packPlan).isNotNull();
+        assertThat(packPlan.get("allowedBranchIds").toString()).contains(gymBranchId.toString());
     }
 
     @Test
