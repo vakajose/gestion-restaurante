@@ -220,12 +220,12 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 ![Flujo de Planes y Activación desde POS](/assets/wiki-diagrams/flujo_planes_pos.svg)
 
 ## Cómo configurarlo paso a paso
-1. En **Catálogo**, registra tu membresía o pase como **Servicio / Intangible** (por ejemplo, Mensualidad Full o Pase de 10 Clases).
-2. Ingresa a **Planes de Suscripción**, crea el plan eligiendo si funciona por **días/meses calendario** o por **paquete de sesiones**, define en qué sucursales aplica y cuántos días de congelamiento permite.
-3. Enlaza el servicio del catálogo como disparador del plan (también puedes configurar días de prueba automáticos al registrar nuevos socios).
-4. Cuando cobres ese servicio en el **Punto de Venta**, selecciona al socio antes de confirmar el pago: su membresía quedará activa de inmediato y, si ya tenía una vigente, la nueva se programará automáticamente para iniciar al vencer la actual.
+1. Ingresa a **Planes de Suscripción**, crea el plan eligiendo si funciona por **días calendario** o por **paquete de sesiones**, define las sucursales habilitadas, los días de la semana, el rango horario permitido, el límite de ingresos diarios y cuántos días de congelamiento admite.
+2. En **Reglas de Asignación Automática**, busca y enlaza el servicio del catálogo que activa el plan al venderse, o usa **+ Crear Servicio equivalente y asociar** para crear el producto vendible en ese mismo momento sin cambiar de pantalla. También puedes añadir una regla de **Alta de Nuevo Socio** si deseas otorgar una prueba gratuita al registro.
+3. Cuando registres o cobres la membresía en el **Punto de Venta**, selecciona al socio antes de confirmar el pago: su vigencia se activará de inmediato o quedará programada automáticamente para iniciar al vencer su plan actual.
+4. Si necesitas pausar un cobro para atender a otra persona o recibes un alta pendiente desde **Socios** o **Recepción**, usa los botones **En espera** y **En Espera (N)** para guardar y retomar ventas locales sin perder ningún artículo.
 
-> IMPORTANTE: Si anulas una venta cuando el socio todavía no ha registrado asistencias en esa membresía, el sistema cancelará la suscripción automáticamente para mantener tu reporte limpio.
+> IMPORTANTE: Las membresías pagas no se activan sin un cobro confirmado en el Punto de Venta, salvo que cuentes con permiso especial de cortesía o con la autorización de un supervisor (por PIN presencial o solicitud remota). Si anulas una venta cuando el socio aún no registró asistencias en esa membresía, la suscripción se cancela automáticamente.
     `.trim(),
   },
   {

@@ -36,7 +36,7 @@ tags:
 - **Módulo / Ruta:** Clientes (`/customers`), Recepción (`/subscriptions/reception`), POS (`/pos`)
 - **Tipo:** `CAMBIO`
 - **Severidad:** `ALTA`
-- **Estado:** `PENDIENTE`
+- **Estado:** `RESUELTO (Bloque 2 - TASK-1011, TASK-1012, TASK-1014)`
 - **Descripción:**
   - Al crear cliente nuevo permitir asignar plan de suscripción de inmediato, enviar a venta POS o añadir a carrito/venta encolada pendiente.
   - En Suscripciones reemplazar dropdowns simples de cliente y plan por buscadores escalables, abrir asignación en sidepanel secundario con fecha de inicio dinámica según vigencia previa, y exigir cobro POS confirmado antes de confirmar la suscripción (asignar sin cobrar solo bajo privilegio y autorización de administrador).
@@ -68,7 +68,7 @@ tags:
 - **Módulo / Ruta:** Planes de Suscripción (`/subscriptions/plans`) + Catálogo (`/catalog`)
 - **Tipo:** `UI/UX` / `MEJORA`
 - **Severidad:** `ALTA`
-- **Estado:** `PENDIENTE`
+- **Estado:** `RESUELTO (Bloque 2 - TASK-1013)`
 - **Descripción:** Renombrar "Disparadores automáticos" a "Reglas de Asignación Automática", reemplazar selector simple de catálogo por buscador escalable y embeber creación inline resumida del servicio equivalente para crear ambos en conjunto.
 
 ### [OBS-036] Planes de Suscripción — Configuraciones Avanzadas de Negocio
@@ -76,7 +76,7 @@ tags:
 - **Módulo / Ruta:** Planes de Suscripción (`/subscriptions/plans`)
 - **Tipo:** `MEJORA`
 - **Severidad:** `MEDIA`
-- **Estado:** `PENDIENTE`
+- **Estado:** `RESUELTO (Bloque 2 - TASK-1013)`
 - **Descripción:** Ampliar reglas configurables por plan más allá de sesiones y duración (se desglosará en co-diseño al abordar el punto).
 
 ---

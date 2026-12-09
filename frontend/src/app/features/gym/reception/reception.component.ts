@@ -345,22 +345,24 @@ import {
       >
         <div class="space-y-4">
           <div>
-            <label class="text-xs font-semibold text-link block mb-1">Socio</label>
+            <span class="text-xs font-semibold text-link block mb-1">Socio</span>
             <app-searchable-select
               [options]="customerSelectOptions()"
               [value]="manualCustomerId()"
               (valueChange)="manualCustomerId.set($event)"
+              ariaLabel="Socio"
               testId="manual-sub-customer-select"
               placeholder="Buscar socio por nombre o CI..."
             ></app-searchable-select>
           </div>
 
           <div>
-            <label class="text-xs font-semibold text-link block mb-1">Plan</label>
+            <span class="text-xs font-semibold text-link block mb-1">Plan</span>
             <app-searchable-select
               [options]="planSelectOptions()"
               [value]="manualPlanId()"
               (valueChange)="onManualPlanChange($event)"
+              ariaLabel="Plan"
               testId="manual-sub-plan-select"
               placeholder="Buscar plan activo..."
             ></app-searchable-select>

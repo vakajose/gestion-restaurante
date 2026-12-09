@@ -506,13 +506,14 @@ import {
 
               @if (paidPosPlanOptions().length > 0) {
                 <div>
-                  <label class="text-xs font-semibold text-link block mb-1">
+                  <span class="text-xs font-semibold text-link block mb-1">
                     ¿Deseas contratar un plan adicional en POS? (Opcional)
-                  </label>
+                  </span>
                   <app-searchable-select
                     [options]="paidPosPlanOptions()"
                     [value]="selectedInitialPlanId()"
                     (valueChange)="selectedInitialPlanId.set($event)"
+                    ariaLabel="Plan inicial opcional para cobrar en POS"
                     testId="member-initial-plan-select"
                     placeholder="Opcional: seleccionar plan para cobrar en POS..."
                     [compact]="true"
