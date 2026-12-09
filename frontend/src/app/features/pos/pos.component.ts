@@ -5,6 +5,13 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { PosService } from '../../core/services/pos.service';
+import {
+  buildComboDishDemand,
+  computeCartDishDemand,
+  computeLineDishDemand,
+  resolveParameterizedQuota,
+  validateDishQuotaAddition,
+} from '../../core/services/pos-quota.utils';
 import { AuthService } from '../../core/services/auth.service';
 import { CatalogService } from '../../core/services/catalog.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
@@ -169,6 +176,7 @@ export class PosComponent implements OnInit {
   readonly receivedAmount = signal<number>(0);
   readonly isMixedPaymentMode = signal<boolean>(false);
   readonly mixedPaymentLines = signal<{ paymentMethod: PaymentMethod; amount: number }[]>([]);
+  readonly checkoutError = signal<string | null>(null);
   readonly orderNotes = signal<string>('');
   readonly selectedOrderType = signal<OrderType>('DINE_IN');
   readonly customerId = signal<string | null>(null);
@@ -610,12 +618,34 @@ export class PosComponent implements OnInit {
     return list;
   });
 
-  // Calcula la cantidad de un plato existente en la comanda
+  // Calcula la cantidad demandada de un plato en el pedido actual (incluyendo líneas con extras y combos)
   getDishQuantityInCart(dishId: string): number {
-    return this.posService
-      .cartItems()
-      .filter((item) => item.dishId === dishId)
-      .reduce((sum, item) => sum + item.quantity, 0);
+    return computeCartDishDemand(this.posService.cartItems()).get(dishId) ?? 0;
+  }
+
+  private activeShiftMenuForQuota(): ShiftMenuDto | null {
+    const serviceMenu =
+      typeof (this.posService as { activeShiftMenu?: () => ShiftMenuDto | null }).activeShiftMenu === 'function'
+        ? (this.posService as { activeShiftMenu: () => ShiftMenuDto | null }).activeShiftMenu()
+        : null;
+    return this.shiftMenu() ?? serviceMenu;
+  }
+
+  isProductQuotaReached(prod: CachedProduct): boolean {
+    if (prod.isSoldOut) return true;
+    if (prod.isUnlimited || prod.quota === undefined || prod.quota === null) return false;
+    return prod.quota <= 0 || this.getDishQuantityInCart(prod.id) >= prod.quota;
+  }
+
+  isCartItemQuotaReached(item: CartItem): boolean {
+    const deltaDemand = computeLineDishDemand(item, 1);
+    const check = validateDishQuotaAddition(
+      this.posService.cartItems(),
+      deltaDemand,
+      this.activeShiftMenuForQuota(),
+      this.effectiveProducts()
+    );
+    return !check.ok;
   }
 
   // Reduce en 1 la cantidad de un plato o lo retira de la comanda
@@ -1366,6 +1396,24 @@ export class PosComponent implements OnInit {
           (i.selectionMode === 'CHOICE' && (i.options?.length ?? 0) > 1)
       );
     if (!hasChoices) {
+      const defaultDishId =
+        combo.items.find((i) => i.defaultDishId)?.defaultDishId ||
+        combo.items[0]?.options?.[0]?.dishId ||
+        combo.id;
+      const fixedIds = combo.items
+        .map((i) => i.defaultDishId || i.options?.[0]?.dishId)
+        .filter((id): id is string => !!id);
+      const demand = buildComboDishDemand(defaultDishId, 1, undefined, fixedIds);
+      const quotaCheck = validateDishQuotaAddition(
+        this.posService.cartItems(),
+        demand,
+        this.activeShiftMenuForQuota(),
+        this.effectiveProducts()
+      );
+      if (!quotaCheck.ok) {
+        this.showNotification('error', quotaCheck.message);
+        return;
+      }
       this.posService.addComboToCart(combo);
       this.showNotification('success', `Combo "${combo.name}" agregado`);
       return;
@@ -1753,6 +1801,22 @@ export class PosComponent implements OnInit {
 
     const summaryNotes = noteParts.length > 0 ? noteParts.join(' · ') : undefined;
     const dailyMenuId = this.shiftMenu()?.menuId ?? null;
+    const defaultDishId =
+      combo.items.find((i) => i.defaultDishId)?.defaultDishId ||
+      combo.items[0]?.options?.[0]?.dishId ||
+      combo.id;
+    const comboDemand = buildComboDishDemand(defaultDishId, 1, orderSelections, componentIds);
+    const quotaCheck = validateDishQuotaAddition(
+      this.posService.cartItems(),
+      comboDemand,
+      this.activeShiftMenuForQuota(),
+      this.effectiveProducts()
+    );
+    if (!quotaCheck.ok) {
+      this.comboValidationError.set(quotaCheck.message);
+      this.showNotification('error', quotaCheck.message);
+      return;
+    }
 
     if (comboModifiers.length === 0) {
       this.posService.addComboToCart(combo, 1, componentIds, summaryNotes, orderSelections, dailyMenuId);
@@ -1881,6 +1945,16 @@ export class PosComponent implements OnInit {
       this.showNotification('warning', '🔴 Caja Cerrada — Debes abrir un turno para comenzar a vender');
       return;
     }
+    const quotaCheck = validateDishQuotaAddition(
+      this.posService.cartItems(),
+      new Map([[prod.id, 1]]),
+      this.activeShiftMenuForQuota(),
+      this.effectiveProducts()
+    );
+    if (!quotaCheck.ok) {
+      this.showNotification('error', quotaCheck.message);
+      return;
+    }
     if (prod.isSoldOut || (prod.quota !== undefined && prod.quota !== null && prod.quota <= 0)) {
       this.showNotification('error', `El ítem "${prod.name}" está AGOTADO en este turno`);
       return;
@@ -1951,6 +2025,17 @@ export class PosComponent implements OnInit {
       }
     }
 
+    const quotaCheck = validateDishQuotaAddition(
+      this.posService.cartItems(),
+      new Map([[dish.id, 1]]),
+      this.activeShiftMenuForQuota(),
+      this.effectiveProducts()
+    );
+    if (!quotaCheck.ok) {
+      this.showNotification('error', quotaCheck.message);
+      return;
+    }
+
     const kitchenNote = this.itemKitchenNotes()?.trim() || undefined;
     this.posService.addToCart(dish, 1, kitchenNote, this.selectedModifiers());
     this.closeModifierModal();
@@ -1966,6 +2051,26 @@ export class PosComponent implements OnInit {
 
   updateQuantity(dishId: string, delta: number, index?: number): void {
     if (!this.financeService.hasOpenShift()) return;
+    if (delta > 0) {
+      const items = this.posService.cartItems();
+      const targetItem =
+        index !== undefined && index >= 0 && index < items.length
+          ? items[index]
+          : items.find((i) => i.dishId === dishId);
+      const demand = targetItem
+        ? computeLineDishDemand(targetItem, delta)
+        : new Map([[dishId, delta]]);
+      const quotaCheck = validateDishQuotaAddition(
+        items,
+        demand,
+        this.activeShiftMenuForQuota(),
+        this.effectiveProducts()
+      );
+      if (!quotaCheck.ok) {
+        this.showNotification('error', quotaCheck.message);
+        return;
+      }
+    }
     this.posService.updateQuantity(dishId, delta, index);
   }
 
@@ -2096,39 +2201,77 @@ export class PosComponent implements OnInit {
     const effective = this.effectiveProducts();
     const rawProds = this.posService.products();
     const combos = this.combos();
+    const shiftMenu = this.activeShiftMenuForQuota();
+    const runningDemand = computeCartDishDemand(this.posService.cartItems());
+    let quotaAdjusted = false;
 
     for (const item of entry.items) {
       if (item.isCombo) {
         const foundCombo = combos.find((c) => c.id === (item.comboId || item.dishId));
         if (foundCombo) {
-          this.posService.addComboToCart(foundCombo, item.quantity, undefined, item.notes);
+          const defaultDishId =
+            foundCombo.items.find((i) => i.defaultDishId)?.defaultDishId ||
+            foundCombo.items[0]?.options?.[0]?.dishId ||
+            foundCombo.id;
+          const fixedIds = foundCombo.items
+            .map((i) => i.defaultDishId || i.options?.[0]?.dishId)
+            .filter((id): id is string => !!id);
+          const unitDemand = buildComboDishDemand(defaultDishId, 1, undefined, fixedIds);
+          let allowedComboQty = item.quantity;
+          for (const [dId, perUnit] of unitDemand.entries()) {
+            const quotaInfo = resolveParameterizedQuota(dId, shiftMenu, effective);
+            if (!quotaInfo) continue;
+            const used = runningDemand.get(dId) ?? 0;
+            const maxUnits = Math.floor(Math.max(0, quotaInfo.maxQuota - used) / Math.max(1, perUnit));
+            allowedComboQty = Math.min(allowedComboQty, maxUnits);
+          }
+          if (allowedComboQty < item.quantity) {
+            quotaAdjusted = true;
+          }
+          if (allowedComboQty > 0) {
+            this.posService.addComboToCart(foundCombo, allowedComboQty, undefined, item.notes);
+            for (const [dId, perUnit] of unitDemand.entries()) {
+              runningDemand.set(dId, (runningDemand.get(dId) ?? 0) + perUnit * allowedComboQty);
+            }
+          }
           continue;
         }
       }
       const foundProd =
         effective.find((p) => p.id === item.dishId) ||
         rawProds.find((p) => p.id === item.dishId);
-      if (foundProd) {
-        this.posService.addToCart(foundProd, item.quantity, item.notes);
-      } else {
-        const fallbackProd: CachedProduct = {
-          id: item.dishId,
-          categoryId: '',
-          code: item.code || 'ITEM',
-          name: item.name,
-          salePrice: item.unitPrice,
-          isAvailable: true,
-          isUnlimited: true,
-          itemType: item.itemType ?? 'SERVICE',
-        };
-        this.posService.addToCart(fallbackProd, item.quantity, item.notes);
+      const targetProd: CachedProduct = foundProd ?? {
+        id: item.dishId,
+        categoryId: '',
+        code: item.code || 'ITEM',
+        name: item.name,
+        salePrice: item.unitPrice,
+        isAvailable: true,
+        isUnlimited: true,
+        itemType: item.itemType ?? 'SERVICE',
+      };
+
+      const quotaInfo = resolveParameterizedQuota(targetProd.id, shiftMenu, effective, targetProd);
+      const used = runningDemand.get(targetProd.id) ?? 0;
+      const remaining = quotaInfo ? Math.max(0, quotaInfo.maxQuota - used) : item.quantity;
+      const allowedQty = Math.min(item.quantity, remaining);
+      if (allowedQty < item.quantity) {
+        quotaAdjusted = true;
+      }
+      if (allowedQty > 0) {
+        this.posService.addToCart(targetProd, allowedQty, item.notes);
+        runningDemand.set(targetProd.id, used + allowedQty);
       }
     }
 
     if (removeFromHeld) {
       this.posHeldCartsService.removeCart(entry.id);
     }
-    this.showNotification('success', `Pedido retomado: ${entry.customer?.fullName || entry.label}`);
+    if (quotaAdjusted) {
+      this.showNotification('warning', 'Algunos ítems fueron ajustados al cupo disponible actual del turno.');
+    } else {
+      this.showNotification('success', `Pedido retomado: ${entry.customer?.fullName || entry.label}`);
+    }
   }
 
   setOrderType(type: OrderType): void {
@@ -2173,6 +2316,7 @@ export class PosComponent implements OnInit {
     const defaultMethod: PaymentMethod = enabled.includes('CASH') ? 'CASH' : (enabled[0] || 'CASH');
     this.isMixedPaymentMode.set(false);
     this.mixedPaymentLines.set([]);
+    this.checkoutError.set(null);
     this.selectedPaymentMethod.set(defaultMethod);
     this.receivedAmount.set(this.cartTotalWithDeliveryFee());
     this.orderNotes.set('');
@@ -2443,6 +2587,7 @@ export class PosComponent implements OnInit {
       return;
     }
 
+    this.checkoutError.set(null);
     this.isSubmitting.set(true);
     const isMixed = this.isMixedPaymentMode();
     const paidBeforeCheckout = isMixed ? this.mixedTenderedTotal() : this.receivedAmount();
@@ -2532,6 +2677,7 @@ export class PosComponent implements OnInit {
         errObj?.error?.message ||
         errObj?.message ||
         'Error al procesar el cobro';
+      this.checkoutError.set(errorMsg);
       this.showNotification('error', errorMsg);
       const shiftId = this.financeService.currentShift()?.id;
       if (shiftId) {

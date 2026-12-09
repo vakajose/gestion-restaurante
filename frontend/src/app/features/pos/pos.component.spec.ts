@@ -2752,5 +2752,86 @@ describe('PosComponent', () => {
       expect(component.posFavoritesService.favoriteIds().length).toBe(5);
       expect(component.posFavoritesService.isFavorite('fav-6')).toBe(false);
     });
+
+    it('impide superar el cupo parametrizado del ítem al agregar, incrementar en carrito o combinar con extras/combos (BUG-1013)', () => {
+      const shiftWithQuota = {
+        id: 'assign-q1',
+        cashShiftId: 'shift-open-uuid-1',
+        menuId: 'menu-q1',
+        menuName: 'Menú Limitado',
+        items: [
+          {
+            id: 'smi-q1',
+            dishId: 'p-1',
+            dishName: 'Hamburguesa Doble',
+            dishCode: 'HAMB-01',
+            courseType: 'MAIN' as const,
+            initialQuota: 5,
+            currentQuota: 2,
+            soldCount: 3,
+            effectivePrice: 35,
+            isSoldOut: false,
+            version: 0,
+            allowIndividualSale: true,
+            isUnlimited: false,
+          },
+        ],
+      };
+      component.shiftMenu.set(shiftWithQuota);
+      fixture.detectChanges();
+
+      const p1 = component.effectiveProducts().find((p) => p.id === 'p-1')!;
+      expect(p1.quota).toBe(2);
+
+      // Simular que el carrito ya tiene 2 unidades (el máximo del cupo)
+      mockPosService.cartItems.set([
+        { dishId: 'p-1', code: 'HAMB-01', name: 'Hamburguesa Doble', unitPrice: 35, quantity: 2, subtotal: 70 },
+      ]);
+      fixture.detectChanges();
+
+      // Intentar agregar una 3ra unidad desde catálogo o botón + debe bloquearse
+      component.addToCart(p1);
+      expect(mockPosService.addToCart).not.toHaveBeenCalled();
+      expect(component.notification()?.type).toBe('error');
+      expect(component.notification()?.message).toContain('Cupo máximo');
+
+      // Intentar incrementar en el carrito (+1) también debe bloquearse
+      component.updateQuantity('p-1', 1, 0);
+      expect(mockPosService.updateQuantity).not.toHaveBeenCalled();
+
+      // Decrementar (-1) sí debe delegarse normalmente
+      component.updateQuantity('p-1', -1, 0);
+      expect(mockPosService.updateQuantity).toHaveBeenCalledWith('p-1', -1, 0);
+
+      // Botón + en la tarjeta del catálogo debe quedar deshabilitado al alcanzar el cupo
+      const incBtn = fixture.nativeElement.querySelector('[data-testid="inc-btn-HAMB-01"]') as HTMLButtonElement;
+      expect(incBtn).toBeTruthy();
+      expect(incBtn.disabled).toBe(true);
+
+      // Combo que incluye p-1 también debe bloquearse si p-1 ya agotó su cupo en la venta actual
+      const comboWithP1: ComboDto = {
+        id: 'combo-q1',
+        categoryId: 'cat-1',
+        code: 'CMB-Q1',
+        name: 'Pack Doble',
+        basePrice: 50,
+        isActive: true,
+        items: [
+          {
+            id: 'ci-1',
+            name: 'Principal',
+            selectionMode: 'FIXED',
+            defaultDishId: 'p-1',
+            isRequired: true,
+            quantity: 1,
+            sortOrder: 1,
+            options: [],
+          },
+        ],
+      };
+      component.onComboClicked(comboWithP1);
+      expect(mockPosService.addComboToCart).not.toHaveBeenCalled();
+      expect(component.notification()?.message).toContain('Cupo máximo');
+    });
   });
 });

@@ -32,6 +32,13 @@ import { CatalogService } from './catalog.service';
 import { AuthService } from './auth.service';
 import { DishPriceDto, ComboDto, ShiftMenuDto } from '../models/catalog.models';
 import { Observable } from 'rxjs';
+import {
+  buildComboDishDemand,
+  computeCartDishDemand,
+  computeLineDishDemand,
+  validateCartTotalQuotas,
+  validateDishQuotaAddition,
+} from './pos-quota.utils';
 
 function areModifiersIdentical(
   a?: SelectedModifierRequest[],
@@ -429,15 +436,26 @@ export class PosService {
   }
 
   /**
-   * Agrega un plato o producto al carrito reactivo con soporte opcional para modificadores/extras
+   * Agrega un plato o producto al carrito reactivo con soporte opcional para modificadores/extras.
+   * Valida contra cupo parametrizado cuando aplica y retorna false si se supera el límite.
    */
   addToCart(
     dish: DishPriceDto | CachedProduct,
     quantity = 1,
     notes?: string,
     selectedModifiers?: SelectedModifierRequest[]
-  ): void {
+  ): boolean {
     const dishId = 'dishId' in dish ? dish.dishId : dish.id;
+    const quotaCheck = validateDishQuotaAddition(
+      this.cartItems(),
+      new Map([[dishId, quantity]]),
+      this.activeShiftMenu(),
+      this.products()
+    );
+    if (!quotaCheck.ok) {
+      return false;
+    }
+
     const baseUnitPrice = 'effectivePrice' in dish ? dish.effectivePrice : dish.salePrice;
     const extraPrice = (selectedModifiers || []).reduce((sum, m) => sum + (m.additionalPrice ?? m.unitPrice ?? 0), 0);
     const unitPrice = Number((baseUnitPrice + extraPrice).toFixed(2));
@@ -480,10 +498,11 @@ export class PosService {
       return [...items, newItem];
     });
     this.evaluatePricingRulesLocal();
+    return true;
   }
 
   /**
-   * Agrega un combo gastronómico al carrito reactivo
+   * Agrega un combo gastronómico al carrito reactivo respetando cupos de sus componentes.
    */
   addComboToCart(
     combo: ComboDto,
@@ -492,7 +511,7 @@ export class PosService {
     notes?: string,
     selections?: OrderItemSelectionRequest[],
     dailyMenuId?: string | null
-  ): void {
+  ): boolean {
     const defaultDishId =
       combo.items.find((i) => i.defaultDishId)?.defaultDishId ||
       combo.items[0]?.options[0]?.dishId ||
@@ -503,13 +522,24 @@ export class PosService {
         ? selectedDishIds
         : combo.items.map((i) => i.defaultDishId).filter((id): id is string => !!id);
 
+    const cleanSelections = selections && selections.length > 0 ? selections : undefined;
+    const comboDemand = buildComboDishDemand(defaultDishId, quantity, cleanSelections, components);
+    const quotaCheck = validateDishQuotaAddition(
+      this.cartItems(),
+      comboDemand,
+      this.activeShiftMenu(),
+      this.products()
+    );
+    if (!quotaCheck.ok) {
+      return false;
+    }
+
     const extraSelectionPrice = (selections || []).reduce(
       (sum, s) => sum + (s.priceAdjustment ?? 0),
       0
     );
     const effectiveUnitPrice = Number((combo.basePrice + extraSelectionPrice).toFixed(2));
     const effectiveNotes = notes || `Pack: ${combo.name}`;
-    const cleanSelections = selections && selections.length > 0 ? selections : undefined;
 
     const comboCartItem: CartItem = {
       dishId: defaultDishId,
@@ -552,47 +582,57 @@ export class PosService {
       return [...items, comboCartItem];
     });
     this.evaluatePricingRulesLocal();
+    return true;
   }
 
   /**
    * Actualiza la cantidad de un ítem en el carrito (+1 o -1).
+   * Si delta > 0, valida cupos parametrizados antes de incrementar.
    * Si la cantidad resulta <= 0, elimina el ítem automáticamente.
    */
-  updateQuantity(dishId: string, delta: number, index?: number): void {
-    this.cartItems.update((items) => {
-      if (index !== undefined && index >= 0 && index < items.length) {
-        const item = items[index];
-        const newQty = item.quantity + delta;
-        if (newQty <= 0) {
-          return items.filter((_, idx) => idx !== index);
-        }
-        const updated = [...items];
-        updated[index] = {
-          ...item,
-          quantity: newQty,
-          subtotal: Number((newQty * item.unitPrice).toFixed(2)),
-        };
-        return updated;
-      }
+  updateQuantity(dishId: string, delta: number, index?: number): boolean {
+    const itemsSnapshot = this.cartItems();
+    const targetIndex =
+      index !== undefined && index >= 0 && index < itemsSnapshot.length
+        ? index
+        : itemsSnapshot.findIndex((i) => i.dishId === dishId);
+    if (targetIndex < 0) {
+      return false;
+    }
 
-      const existingIndex = items.findIndex((i) => i.dishId === dishId);
-      if (existingIndex < 0) {
+    if (delta > 0) {
+      const targetItem = itemsSnapshot[targetIndex];
+      const deltaDemand = computeLineDishDemand(targetItem, delta);
+      const quotaCheck = validateDishQuotaAddition(
+        itemsSnapshot,
+        deltaDemand,
+        this.activeShiftMenu(),
+        this.products()
+      );
+      if (!quotaCheck.ok) {
+        return false;
+      }
+    }
+
+    this.cartItems.update((items) => {
+      if (targetIndex >= items.length) {
         return items;
       }
-      const existing = items[existingIndex];
-      const newQty = existing.quantity + delta;
+      const item = items[targetIndex];
+      const newQty = item.quantity + delta;
       if (newQty <= 0) {
-        return items.filter((_, idx) => idx !== existingIndex);
+        return items.filter((_, idx) => idx !== targetIndex);
       }
       const updated = [...items];
-      updated[existingIndex] = {
-        ...existing,
+      updated[targetIndex] = {
+        ...item,
         quantity: newQty,
-        subtotal: Number((newQty * existing.unitPrice).toFixed(2)),
+        subtotal: Number((newQty * item.unitPrice).toFixed(2)),
       };
       return updated;
     });
     this.evaluatePricingRulesLocal();
+    return true;
   }
 
   /**
@@ -646,6 +686,15 @@ export class PosService {
     const currentCart = this.cartItems();
     if (currentCart.length === 0) {
       throw new Error('El carrito de venta está vacío');
+    }
+
+    const quotaValidation = validateCartTotalQuotas(
+      currentCart,
+      this.activeShiftMenu(),
+      this.products()
+    );
+    if (!quotaValidation.ok) {
+      throw new Error(quotaValidation.message);
     }
 
     const effectiveBranchId =
@@ -756,10 +805,9 @@ export class PosService {
     }
 
     await this.refreshPendingCount();
-    const soldItemsForQuota = orderRequest.items.map((item) => ({
-      dishId: item.dishId,
-      quantity: item.quantity,
-    }));
+    const soldItemsForQuota = Array.from(computeCartDishDemand(currentCart).entries()).map(
+      ([dishId, quantity]) => ({ dishId, quantity })
+    );
 
     // Intento en línea
     if (this.isOnline()) {

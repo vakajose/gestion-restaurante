@@ -1073,4 +1073,64 @@ describe('PosService', () => {
       expect(service.pendingCount()).toBe(1);
     });
   });
+
+  describe('Validación estricta de cupos parametrizados en la misma venta (BUG-1013)', () => {
+    it('impide agregar o incrementar por encima del cupo parametrizado y bloquea checkout offline excedido', async () => {
+      service.clearCart();
+      service.activeShiftMenu.set({
+        id: 'sm-quota-1',
+        cashShiftId: 'shift-1',
+        menuId: 'dm-1',
+        menuName: 'Menú con Cupo',
+        items: [
+          {
+            id: 'smi-q1',
+            dishId: 'dish-1',
+            dishName: 'Hamburguesa Doble',
+            dishCode: 'HAMB-01',
+            courseType: 'MAIN',
+            initialQuota: 5,
+            currentQuota: 2,
+            soldCount: 3,
+            effectivePrice: 35,
+            isSoldOut: false,
+            version: 1,
+            allowIndividualSale: true,
+            isUnlimited: false,
+          },
+        ],
+        combos: [],
+      });
+
+      expect(service.addToCart(mockDishes[0], 1)).toBe(true);
+      expect(service.addToCart(mockDishes[0], 1)).toBe(true);
+      // 3ra unidad supera cupo = 2
+      expect(service.addToCart(mockDishes[0], 1)).toBe(false);
+      expect(service.cartItems()[0].quantity).toBe(2);
+
+      // Incrementar desde carrito tampoco puede superar cupo = 2
+      expect(service.updateQuantity('dish-1', 1, 0)).toBe(false);
+      expect(service.cartItems()[0].quantity).toBe(2);
+
+      // Decrementar sí está permitido
+      expect(service.updateQuantity('dish-1', -1, 0)).toBe(true);
+      expect(service.cartItems()[0].quantity).toBe(1);
+
+      // Si se fuerza una cantidad excedida manualmente en señal, checkout offline debe rechazar sin guardar orden
+      service.cartItems.set([
+        {
+          dishId: 'dish-1',
+          code: 'HAMB-01',
+          name: 'Hamburguesa Doble',
+          unitPrice: 35,
+          quantity: 3,
+          subtotal: 105,
+        },
+      ]);
+      service.isOnline.set(false);
+      await expect(service.checkout('CASH', 'Excedido', 'branch-1', 'shift-1')).rejects.toThrow(/Cupo/i);
+      const pending = await service.db.pendingOrders.toArray();
+      expect(pending.length).toBe(0);
+    });
+  });
 });

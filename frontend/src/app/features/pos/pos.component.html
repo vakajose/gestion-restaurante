@@ -538,9 +538,9 @@
                         type="button"
                         [attr.data-testid]="'inc-btn-' + prod.code"
                         (click)="$event.stopPropagation(); addToCart(prod)"
-                        [disabled]="!prod.isAvailable || prod.isSoldOut"
+                        [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
                         class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                        title="Agregar otro"
+                        [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
                       >
                         +
                       </button>
@@ -550,7 +550,7 @@
                       type="button"
                       [attr.data-testid]="'add-btn-' + prod.code"
                       (click)="$event.stopPropagation(); addToCart(prod)"
-                      [disabled]="!prod.isAvailable || prod.isSoldOut"
+                      [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
                       class="btn btn-light-primary text-xs py-1 px-2.5 min-h-[36px] rounded-[7px] font-semibold flex items-center gap-1 group-hover:bg-primary group-hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <span>+</span>
@@ -719,9 +719,9 @@
                         type="button"
                         [attr.data-testid]="'inc-btn-' + prod.code"
                         (click)="$event.stopPropagation(); addToCart(prod)"
-                        [disabled]="!prod.isAvailable || prod.isSoldOut"
+                        [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
                         class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                        title="Agregar otro"
+                        [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
                       >
                         +
                       </button>
@@ -731,7 +731,7 @@
                       type="button"
                       [attr.data-testid]="'add-btn-' + prod.code"
                       (click)="$event.stopPropagation(); addToCart(prod)"
-                      [disabled]="!prod.isAvailable || prod.isSoldOut"
+                      [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
                       class="btn btn-light-primary text-xs py-1 px-2.5 min-h-[38px] rounded-[7px] font-semibold flex items-center gap-1 group-hover:bg-primary group-hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <span>+</span>
@@ -876,9 +876,9 @@
                         type="button"
                         [attr.data-testid]="'inc-btn-' + prod.code"
                         (click)="$event.stopPropagation(); addToCart(prod)"
-                        [disabled]="!prod.isAvailable || prod.isSoldOut"
+                        [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
                         class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-8 h-8 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                        title="Agregar otro"
+                        [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
                       >
                         +
                       </button>
@@ -888,7 +888,7 @@
                       type="button"
                       [attr.data-testid]="'add-btn-' + prod.code"
                       (click)="$event.stopPropagation(); addToCart(prod)"
-                      [disabled]="!prod.isAvailable || prod.isSoldOut"
+                      [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
                       class="min-w-[44px] min-h-[44px] rounded-[7px] bg-lightprimary text-primary hover:bg-primary hover:text-white font-bold text-base flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       +
@@ -1190,9 +1190,9 @@
                   <button
                     type="button"
                     (click)="updateQuantity(item.dishId, 1, idx)"
-                    [disabled]="!financeService.hasOpenShift()"
+                    [disabled]="!financeService.hasOpenShift() || isCartItemQuotaReached(item)"
                     class="w-7 h-7 sm:w-8 sm:h-8 rounded-[4px] bg-white dark:bg-dark text-link dark:text-white font-bold text-sm hover:bg-gray-100 dark:hover:bg-darkcard flex items-center justify-center cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Aumentar"
+                    [title]="isCartItemQuotaReached(item) ? 'Cupo máximo alcanzado' : 'Aumentar'"
                   >
                     +
                   </button>
@@ -1841,6 +1841,16 @@
         </div>
       </div>
 
+      @if (checkoutError(); as errMsg) {
+        <div
+          data-testid="checkout-error-banner"
+          role="alert"
+          class="mx-3 sm:mx-4 mb-2 px-3 py-2 rounded-[7px] bg-lighterror border border-error/40 text-error text-xs font-semibold"
+        >
+          {{ errMsg }}
+        </div>
+      }
+
       <div class="p-3 sm:p-4 border-t border-border bg-surface-muted flex items-center gap-2 shrink-0">
         <button
           type="button"
@@ -2048,7 +2058,7 @@
         </div>
 
         <div class="divide-y divide-border dark:divide-darkborder">
-          @for (item of posService.cartItems(); track item.dishId) {
+          @for (item of posService.cartItems(); track $index; let idx = $index) {
             <div class="py-3 flex items-center justify-between gap-3">
               <div class="min-w-0 flex-1">
                 <p class="font-semibold text-sm text-link dark:text-white truncate">
@@ -2062,7 +2072,7 @@
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  (click)="updateQuantity(item.dishId, -1)"
+                  (click)="updateQuantity(item.dishId, -1, idx)"
                   [disabled]="!financeService.hasOpenShift()"
                   class="min-w-[44px] min-h-[44px] rounded-md bg-lightgray dark:bg-darkborder text-link dark:text-white font-bold text-base flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -2073,8 +2083,8 @@
                 </span>
                 <button
                   type="button"
-                  (click)="updateQuantity(item.dishId, 1)"
-                  [disabled]="!financeService.hasOpenShift()"
+                  (click)="updateQuantity(item.dishId, 1, idx)"
+                  [disabled]="!financeService.hasOpenShift() || isCartItemQuotaReached(item)"
                   class="min-w-[44px] min-h-[44px] rounded-md bg-lightgray dark:bg-darkborder text-link dark:text-white font-bold text-base flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   +
