@@ -1,12 +1,19 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 import { AccessControlService } from '../../../core/services/access-control.service';
 import { CustomerService } from '../../../core/services/customer.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ConfigurationService } from '../../../core/services/configuration.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { CatalogService } from '../../../core/services/catalog.service';
+import { FinanceService } from '../../../core/services/finance.service';
+import { HeldCartPayload, PosHeldCartsService } from '../../../core/services/pos-held-carts.service';
+import { ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
+import { ShiftAuthorizationDto } from '../../../core/models/finance.models';
 import {
   AccessAudioConfig,
   AccessAudioService,
@@ -29,6 +36,8 @@ import {
   DrawerComponent,
   IconComponent,
   PageWrapperComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
 } from '../../../shared/components/ui';
 
 @Component({
@@ -42,6 +51,7 @@ import {
     BadgeComponent,
     DrawerComponent,
     IconComponent,
+    SearchableSelectComponent,
   ],
   template: `
     <app-page-wrapper
@@ -322,52 +332,71 @@ import {
         </section>
       </div>
 
-      <!-- Drawer: Asignación Manual de Plan -->
+      <!-- Drawer: Asignación de Plan / Venta POS / Autorización -->
       <app-drawer
+        pageDrawer
+        data-testid="manual-sub-drawer"
         [isOpen]="manualDrawerOpen()"
-        title="Asignar Suscripción Manual"
-        subtitle="Para acuerdos corporativos, cortesías o regularizaciones administrativas."
+        title="Asignar Suscripción a Socio"
+        subtitle="Cobra el plan en Punto de Venta o gestiona cortesías/acuerdos con control de autorización."
         [hasFooter]="true"
         width="md"
         (closed)="manualDrawerOpen.set(false)"
       >
         <div class="space-y-4">
           <div>
-            <label for="manual-customer" class="text-xs font-semibold text-link block mb-1">Socio</label>
-            <select
-              id="manual-customer"
-              data-testid="manual-sub-customer-select"
-              [ngModel]="manualCustomerId()"
-              (ngModelChange)="manualCustomerId.set($event)"
-              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
-            >
-              <option value="">Seleccionar socio...</option>
-              @for (c of directory(); track c.id) {
-                <option [value]="c.id">{{ c.fullName }} ({{ c.documentNumber || 'Sin CI' }})</option>
-              }
-            </select>
+            <label class="text-xs font-semibold text-link block mb-1">Socio</label>
+            <app-searchable-select
+              [options]="customerSelectOptions()"
+              [value]="manualCustomerId()"
+              (valueChange)="manualCustomerId.set($event)"
+              testId="manual-sub-customer-select"
+              placeholder="Buscar socio por nombre o CI..."
+            ></app-searchable-select>
           </div>
 
           <div>
-            <label for="manual-plan" class="text-xs font-semibold text-link block mb-1">Plan</label>
-            <select
-              id="manual-plan"
-              data-testid="manual-sub-plan-select"
-              [ngModel]="manualPlanId()"
-              (ngModelChange)="manualPlanId.set($event)"
-              class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
-            >
-              <option value="">Seleccionar plan activo...</option>
-              @for (p of plans(); track p.id) {
-                <option [value]="p.id">{{ p.name }}</option>
-              }
-            </select>
+            <label class="text-xs font-semibold text-link block mb-1">Plan</label>
+            <app-searchable-select
+              [options]="planSelectOptions()"
+              [value]="manualPlanId()"
+              (valueChange)="onManualPlanChange($event)"
+              testId="manual-sub-plan-select"
+              placeholder="Buscar plan activo..."
+            ></app-searchable-select>
           </div>
 
-          <div>
-            <label for="manual-start-date" class="text-xs font-semibold text-link block mb-1">
-              Fecha de inicio (opcional, vacío usa estrategia automática)
-            </label>
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="manual-start-date" class="text-xs font-semibold text-link">
+                Fecha de inicio (opcional)
+              </label>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="manual-sub-date-today-btn"
+                  (click)="setManualDateToday()"
+                  class="px-2 py-0.5 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer"
+                >
+                  Hoy
+                </button>
+                @if (suggestedRenewalStartDate(); as nextDate) {
+                  <button
+                    type="button"
+                    data-testid="manual-sub-date-after-active-btn"
+                    (click)="manualStartDate.set(nextDate)"
+                    class="px-2 py-0.5 rounded border border-primary/40 bg-lightprimary/40 text-[11px] font-semibold text-primary hover:bg-lightprimary cursor-pointer"
+                  >
+                    Al vencer actual ({{ nextDate }})
+                  </button>
+                }
+              </div>
+            </div>
+            @if (latestCustomerActiveSub(); as currentSub) {
+              <p class="text-[11px] text-bodytext">
+                Membresía actual: <strong>{{ currentSub.planName }}</strong> (vence el {{ currentSub.endDate }}).
+              </p>
+            }
             <input
               id="manual-start-date"
               type="date"
@@ -376,21 +405,128 @@ import {
               class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link"
             />
           </div>
+
+          @if (selectedPlanHasCatalogTrigger()) {
+            <div class="p-3.5 rounded-lg border border-primary/30 bg-lightprimary/20 space-y-2.5">
+              <p class="text-xs font-bold text-link">Cobro Recomendado en Punto de Venta</p>
+              <p class="text-[11px] text-bodytext">
+                Este plan se activa automáticamente al confirmar su pago en POS.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="reception-pay-pos-now-btn"
+                  [disabled]="!manualCustomerId()"
+                  (click)="sendManualSelectionToPos(true)"
+                  class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis disabled:opacity-50 cursor-pointer"
+                >
+                  Cobrar en POS ahora
+                </button>
+                <button
+                  type="button"
+                  data-testid="reception-park-cart-btn"
+                  [disabled]="!manualCustomerId()"
+                  (click)="sendManualSelectionToPos(false)"
+                  class="px-3 py-1.5 rounded border border-primary text-primary text-xs font-semibold hover:bg-lightprimary disabled:opacity-50 cursor-pointer"
+                >
+                  Enviar a carrito en espera
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (manualPlanId() && !canAssignWithoutPayment()) {
+            <div class="p-3.5 rounded-lg border border-warning/50 bg-lightwarning/20 space-y-3" data-testid="reception-auth-required-box">
+              <div>
+                <p class="text-xs font-bold text-warning">Autorización Requerida para Asignar sin Cobro</p>
+                <p class="text-[11px] text-bodytext">
+                  No cuentas con permiso directo para otorgar membresías sin pago en POS. Valida con PIN de supervisor o envía una solicitud remota.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <div class="sm:col-span-7">
+                  <label for="manual-sup-pin" class="block text-[11px] font-semibold text-link mb-1">PIN Presencial de Supervisor</label>
+                  <input
+                    id="manual-sup-pin"
+                    type="password"
+                    [ngModel]="supervisorPin()"
+                    (ngModelChange)="supervisorPin.set($event)"
+                    placeholder="PIN numérico"
+                    class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-xs text-link"
+                  />
+                </div>
+                <div class="sm:col-span-5">
+                  <button
+                    type="button"
+                    data-testid="reception-submit-pin-auth-btn"
+                    [disabled]="!manualCustomerId() || !supervisorPin().trim()"
+                    (click)="createManualWithPin()"
+                    class="w-full px-2.5 py-1.5 rounded bg-warning text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  >
+                    Validar PIN y asignar
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-warning/30 space-y-2">
+                <label for="manual-auth-justification" class="block text-[11px] font-semibold text-link">
+                  O Solicitar Autorización Remota (Gerencia / Admin)
+                </label>
+                <input
+                  id="manual-auth-justification"
+                  type="text"
+                  [ngModel]="authJustification()"
+                  (ngModelChange)="authJustification.set($event)"
+                  placeholder="Motivo: cortesía, acuerdo corporativo..."
+                  class="w-full px-2.5 py-1.5 rounded border border-border bg-surface text-xs text-link"
+                />
+                @if (!pendingAuthRequest()) {
+                  <button
+                    type="button"
+                    data-testid="reception-request-remote-auth-btn"
+                    [disabled]="!manualCustomerId() || !authJustification().trim() || isSubmittingAuth()"
+                    (click)="requestRemoteAuthorization()"
+                    class="px-3 py-1.5 rounded border border-warning text-warning text-xs font-semibold hover:bg-lightwarning disabled:opacity-50 cursor-pointer"
+                  >
+                    {{ isSubmittingAuth() ? 'Enviando...' : 'Solicitar autorización de supervisor' }}
+                  </button>
+                } @else {
+                  <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-surface border border-border text-xs">
+                    <span class="text-bodytext">
+                      Solicitud <strong>#{{ pendingAuthRequest()!.id.slice(0, 8) }}</strong> ({{ pendingAuthRequest()!.status }})
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="reception-verify-remote-auth-btn"
+                      [disabled]="!manualCustomerId()"
+                      (click)="verifyAndAssignRemoteAuthorization()"
+                      class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis cursor-pointer"
+                    >
+                      Verificar aprobación y asignar
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          }
         </div>
 
         <div drawerFooter class="flex justify-end gap-2">
           <app-button variant="neutral" size="sm" (btnClick)="manualDrawerOpen.set(false)">
             Cancelar
           </app-button>
-          <app-button
-            variant="primary"
-            size="sm"
-            data-testid="confirm-manual-sub-btn"
-            [disabled]="!manualCustomerId() || !manualPlanId()"
-            (btnClick)="createManualSubscription()"
-          >
-            Asignar Suscripción
-          </app-button>
+          @if (canAssignWithoutPayment()) {
+            <app-button
+              variant="primary"
+              size="sm"
+              data-testid="confirm-manual-sub-btn"
+              [disabled]="!manualCustomerId() || !manualPlanId()"
+              (btnClick)="createManualSubscription()"
+            >
+              Asignar sin pago
+            </app-button>
+          }
         </div>
       </app-drawer>
 
@@ -456,6 +592,18 @@ export class ReceptionComponent implements OnInit {
   private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly accessAudioService = inject(AccessAudioService);
   private readonly configurationService = inject(ConfigurationService, { optional: true });
+  private readonly authService = inject(AuthService, { optional: true });
+  private readonly catalogService = inject(CatalogService, { optional: true });
+  private readonly financeService = inject(FinanceService, { optional: true });
+  private readonly posHeldCartsService = inject(PosHeldCartsService);
+  private readonly router = inject(Router, { optional: true });
+
+  readonly dishes = signal<DishPriceDto[]>([]);
+  readonly combos = signal<ComboDto[]>([]);
+  readonly supervisorPin = signal<string>('');
+  readonly authJustification = signal<string>('');
+  readonly pendingAuthRequest = signal<ShiftAuthorizationDto | null>(null);
+  readonly isSubmittingAuth = signal<boolean>(false);
 
   readonly audioConfig = signal<AccessAudioConfig>(DEFAULT_ACCESS_AUDIO_CONFIG);
   readonly receptionAudioEnabled = signal<boolean>(false);
@@ -484,6 +632,71 @@ export class ReceptionComponent implements OnInit {
   readonly manualCustomerId = signal<string>('');
   readonly manualPlanId = signal<string>('');
   readonly manualStartDate = signal<string>('');
+
+  readonly customerSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.directory().map((c) => ({
+      value: c.id,
+      label: c.fullName,
+      code: c.documentNumber || undefined,
+      sublabel: c.phone || 'Sin teléfono',
+    }))
+  );
+
+  readonly planSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.plans().map((p) => ({
+      value: p.id,
+      label: p.name,
+      sublabel: p.planMode === 'DURATION' ? `${p.durationDays} días` : `${p.totalSessions} sesiones`,
+    }))
+  );
+
+  readonly selectedManualPlan = computed<SubscriptionPlanDto | null>(
+    () => this.plans().find((p) => p.id === this.manualPlanId()) ?? null
+  );
+
+  readonly selectedPlanHasCatalogTrigger = computed<boolean>(() =>
+    Boolean(
+      this.selectedManualPlan()?.triggers?.some(
+        (t) => t.isActive && t.triggerSource === 'CATALOG_ITEM' && !!t.catalogItemId
+      )
+    )
+  );
+
+  readonly isSelectedPlanFreeOnboardingOnly = computed<boolean>(() => {
+    const active = (this.selectedManualPlan()?.triggers ?? []).filter((t) => t.isActive);
+    return active.length > 0 && active.every((t) => t.triggerSource === 'CUSTOMER_ONBOARDING');
+  });
+
+  readonly canAssignWithoutPayment = computed<boolean>(() => {
+    const hasPerm =
+      typeof this.authService?.hasPermission === 'function'
+        ? this.authService.hasPermission('subscriptions:assign_without_payment')
+        : false;
+    const isAdmin =
+      typeof this.authService?.hasRole === 'function'
+        ? this.authService.hasRole('ADMIN_TENANT') || this.authService.hasRole('SUPERADMIN')
+        : false;
+    return hasPerm || isAdmin || this.isSelectedPlanFreeOnboardingOnly();
+  });
+
+  readonly latestCustomerActiveSub = computed<CustomerSubscriptionDto | null>(() => {
+    const custId = this.manualCustomerId();
+    if (!custId) return null;
+    const activeOrScheduled = this.subscriptions().filter(
+      (s) => s.customerId === custId && (s.status === 'ACTIVE' || s.status === 'SCHEDULED')
+    );
+    if (activeOrScheduled.length === 0) return null;
+    return activeOrScheduled.reduce((latest, cur) => (cur.endDate > latest.endDate ? cur : latest));
+  });
+
+  readonly suggestedRenewalStartDate = computed<string | null>(() => {
+    const latest = this.latestCustomerActiveSub();
+    if (!latest?.endDate) return null;
+    const parts = latest.endDate.split('-').map(Number);
+    if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+    const utcNext = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+    return utcNext.toISOString().slice(0, 10);
+  });
 
   readonly freezeDrawerOpen = signal<boolean>(false);
   readonly freezeTarget = signal<CustomerSubscriptionDto | null>(null);
@@ -515,6 +728,17 @@ export class ReceptionComponent implements OnInit {
     this.customerService.loadDirectory().subscribe({
       next: (list) => this.directory.set(list ?? []),
     });
+    const branchId = this.branchContextService.activeBranchId() || undefined;
+    if (typeof this.catalogService?.getDishes === 'function') {
+      this.catalogService.getDishes(branchId, false).subscribe({
+        next: (list) => this.dishes.set(list ?? []),
+      });
+    }
+    if (typeof this.catalogService?.getCombos === 'function') {
+      this.catalogService.getCombos(branchId).subscribe({
+        next: (list) => this.combos.set(list ?? []),
+      });
+    }
   }
 
   loadKpis(): void {
@@ -571,7 +795,100 @@ export class ReceptionComponent implements OnInit {
     this.loadLogs();
   }
 
+  onManualPlanChange(planId: string): void {
+    this.manualPlanId.set(planId);
+    this.pendingAuthRequest.set(null);
+    this.supervisorPin.set('');
+  }
+
+  setManualDateToday(): void {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    this.manualStartDate.set(`${y}-${m}-${d}`);
+  }
+
+  sendManualSelectionToPos(immediate: boolean): void {
+    const cust = this.directory().find((c) => c.id === this.manualCustomerId());
+    const plan = this.selectedManualPlan();
+    if (!cust || !plan) return;
+    const payload = this.buildPosPayloadForReception(cust, plan);
+    if (!payload) {
+      this.notificationService?.show('warning', 'El plan seleccionado no tiene un ítem POS vinculado.');
+      return;
+    }
+
+    this.manualDrawerOpen.set(false);
+    if (immediate) {
+      this.posHeldCartsService.stageImmediateCheckout(payload);
+      void this.router?.navigate(['/pos']);
+    } else {
+      this.posHeldCartsService.parkCart(payload);
+      this.notificationService?.show('success', `Plan "${plan.name}" enviado a carritos en espera del POS.`);
+    }
+  }
+
+  createManualWithPin(): void {
+    const pin = this.supervisorPin().trim();
+    if (!pin) return;
+    this.submitManualAssignment({ supervisorPin: pin });
+  }
+
+  requestRemoteAuthorization(): void {
+    const branchId = this.branchContextService.activeBranchId();
+    const planId = this.manualPlanId();
+    const justification = this.authJustification().trim();
+    if (!branchId || !planId || !justification || !this.financeService) {
+      return;
+    }
+    this.isSubmittingAuth.set(true);
+    this.financeService
+      .createAuthorization({
+        branchId,
+        requestType: 'SUBSCRIPTION_UNPAID',
+        referenceId: planId,
+        amount: 0,
+        justification,
+      })
+      .subscribe({
+        next: (created) => {
+          this.isSubmittingAuth.set(false);
+          this.pendingAuthRequest.set(created);
+          this.notificationService?.show('info', 'Solicitud enviada al supervisor para aprobación.');
+        },
+        error: () => {
+          this.isSubmittingAuth.set(false);
+        },
+      });
+  }
+
+  verifyAndAssignRemoteAuthorization(): void {
+    const pending = this.pendingAuthRequest();
+    if (!pending || !this.financeService) return;
+    this.financeService.getAuthorizationById(pending.id).subscribe({
+      next: (fresh) => {
+        this.pendingAuthRequest.set(fresh);
+        if (fresh.status === 'APPROVED') {
+          this.submitManualAssignment({ authorizationRequestId: fresh.id });
+        } else if (fresh.status === 'REJECTED') {
+          this.notificationService?.show('error', fresh.decisionNotes || 'Solicitud rechazada por el supervisor.');
+          this.pendingAuthRequest.set(null);
+        } else {
+          this.notificationService?.show('warning', 'La autorización aún está pendiente de aprobación.');
+        }
+      },
+    });
+  }
+
   createManualSubscription(): void {
+    this.submitManualAssignment();
+  }
+
+  private submitManualAssignment(authExtras?: {
+    supervisorPin?: string;
+    authorizationRequestId?: string;
+  }): void {
     if (!this.manualCustomerId() || !this.manualPlanId()) {
       return;
     }
@@ -581,6 +898,8 @@ export class ReceptionComponent implements OnInit {
         planId: this.manualPlanId(),
         branchId: this.branchContextService.activeBranchId() || null,
         startDate: this.manualStartDate() || null,
+        supervisorPin: authExtras?.supervisorPin ?? null,
+        authorizationRequestId: authExtras?.authorizationRequestId ?? null,
       })
       .subscribe({
         next: () => {
@@ -588,11 +907,32 @@ export class ReceptionComponent implements OnInit {
           this.manualCustomerId.set('');
           this.manualPlanId.set('');
           this.manualStartDate.set('');
+          this.supervisorPin.set('');
+          this.authJustification.set('');
+          this.pendingAuthRequest.set(null);
           this.loadKpis();
           this.loadSubscriptions();
           this.notificationService?.show('success', 'Suscripción manual activada.');
         },
       });
+  }
+
+  private buildPosPayloadForReception(
+    customer: CustomerDirectoryItemDto,
+    plan: SubscriptionPlanDto
+  ): HeldCartPayload | null {
+    return this.posHeldCartsService.buildSubscriptionCartPayload({
+      source: 'SUBSCRIPTIONS',
+      customer: {
+        id: customer.id,
+        fullName: customer.fullName,
+        documentNumber: customer.documentNumber ?? null,
+        phone: customer.phone ?? null,
+      },
+      plan,
+      dishes: this.dishes(),
+      combos: this.combos(),
+    });
   }
 
   promptReschedule(sub: CustomerSubscriptionDto): void {

@@ -15,6 +15,9 @@ import { AuthService } from '../../core/services/auth.service';
 import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { ConfigurationService } from '../../core/services/configuration.service';
 import { AccessAudioService } from '../../core/services/access-audio.service';
+import { FinanceService } from '../../core/services/finance.service';
+import { PosHeldCartsService } from '../../core/services/pos-held-carts.service';
+import { Router } from '@angular/router';
 
 describe('Gym Feature Views Suite (N2)', () => {
   const customerMock = {
@@ -65,7 +68,10 @@ describe('Gym Feature Views Suite (N2)', () => {
       ])
     ),
     createPlan: vi.fn(),
+    updatePlan: vi.fn(),
     replaceTriggers: vi.fn(),
+    createManual: vi.fn(),
+    createManualSubscription: vi.fn(),
     listSubscriptions: vi.fn().mockReturnValue(of([])),
     getKpis: vi.fn().mockReturnValue(
       of({
@@ -110,6 +116,8 @@ describe('Gym Feature Views Suite (N2)', () => {
     enableKioskKeepAlive: vi.fn(),
     disableKioskKeepAlive: vi.fn(),
     logout: vi.fn(),
+    hasPermission: vi.fn().mockReturnValue(true),
+    hasRole: vi.fn().mockReturnValue(true),
     currentUser: () => ({ id: 'u1', tenantId: 't1', branchId: 'b1' }),
   };
 
@@ -129,6 +137,9 @@ describe('Gym Feature Views Suite (N2)', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    localStorage.clear();
+    authMock.hasPermission.mockReturnValue(true);
+    authMock.hasRole.mockReturnValue(true);
     await TestBed.configureTestingModule({
       imports: [MembersComponent, PlansComponent, ReceptionComponent, KioskComponent],
       providers: [
@@ -169,6 +180,18 @@ describe('Gym Feature Views Suite (N2)', () => {
         { provide: BranchContextService, useValue: branchContextMock },
         { provide: AuthService, useValue: authMock },
         { provide: VerticalProfileService, useValue: verticalProfileMock },
+        {
+          provide: FinanceService,
+          useValue: {
+            createAuthorization: vi.fn().mockReturnValue(
+              of({ id: 'auth-sub-1', status: 'PENDING', requestType: 'SUBSCRIPTION_UNPAID' })
+            ),
+            getAuthorizationById: vi.fn().mockReturnValue(
+              of({ id: 'auth-sub-1', status: 'APPROVED', requestType: 'SUBSCRIPTION_UNPAID', referenceId: 'plan-paid-1' })
+            ),
+            validateSupervisorPin: vi.fn().mockReturnValue(of({ valid: true })),
+          },
+        },
         {
           provide: ConfigurationService,
           useValue: {
@@ -520,5 +543,236 @@ describe('Gym Feature Views Suite (N2)', () => {
     const nextBtn = fixture.nativeElement.querySelector('[data-testid="kiosk-reset-now-btn"]') as HTMLButtonElement;
     expect(nextBtn).toBeTruthy();
     expect(nextBtn.className).toContain('min-h-[52px]');
+  });
+
+  it('MembersComponent ofrece plan POS opcional al crear socio, muestra badge trial y abre handoff POS sin activar gratis (OBS-032)', () => {
+    const profileService = TestBed.inject(VerticalProfileService) as unknown as {
+      hasProgram?: (code: string) => boolean;
+    };
+    profileService.hasProgram = () => true;
+
+    subscriptionMock.listPlans.mockReturnValue(
+      of([
+        {
+          id: 'plan-trial-free',
+          tenantId: 't1',
+          name: 'Pase Prueba 1 Día',
+          planMode: 'DURATION',
+          durationDays: 1,
+          branchScope: 'ALL_BRANCHES',
+          allowedBranchIds: [],
+          allowFreeze: false,
+          maxFreezeDays: 0,
+          selectionPriority: 50,
+          isActive: true,
+          triggers: [{ id: 'tr-free', triggerSource: 'CUSTOMER_ONBOARDING', quantityMultiplier: 1, isActive: true }],
+        },
+        {
+          id: 'plan-paid-1',
+          tenantId: 't1',
+          name: 'Mensualidad Full',
+          planMode: 'DURATION',
+          durationDays: 30,
+          branchScope: 'ALL_BRANCHES',
+          allowedBranchIds: [],
+          allowFreeze: true,
+          maxFreezeDays: 5,
+          selectionPriority: 100,
+          isActive: true,
+          triggers: [
+            {
+              id: 'tr-pos',
+              triggerSource: 'CATALOG_ITEM',
+              catalogItemId: 'dish-1',
+              catalogItemKind: 'DISH',
+              quantityMultiplier: 1,
+              isActive: true,
+            },
+          ],
+        },
+      ])
+    );
+
+    const createdCust = {
+      id: 'cust-new-1',
+      tenantId: 't1',
+      homeBranchId: 'b1',
+      documentType: 'CI',
+      documentNumber: '99112233',
+      fullName: 'Lucía Morales',
+      status: 'ACTIVE',
+    };
+    customerMock.createCustomer.mockReturnValue(of(createdCust));
+
+    const catalogSpy = TestBed.inject(CatalogService);
+    catalogSpy.getDishes = vi.fn().mockReturnValue(
+      of([{ dishId: 'dish-1', code: 'MEM-30', name: 'Mensualidad 30 Días', effectivePrice: 250, itemType: 'SERVICE' }])
+    );
+
+    const heldService = TestBed.inject(PosHeldCartsService);
+    const stageSpy = vi.spyOn(heldService, 'stageImmediateCheckout');
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(MembersComponent);
+    fixture.detectChanges();
+
+    const newHost = fixture.nativeElement.querySelector('[data-testid="new-member-btn"]');
+    ((newHost?.querySelector('button') ?? newHost) as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="member-onboarding-free-badge"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="member-initial-plan-select"]')).toBeTruthy();
+
+    const comp = fixture.componentInstance;
+    comp.fullName.set('Lucía Morales');
+    comp.documentNumber.set('99112233');
+    comp.selectedInitialPlanId.set('plan-paid-1');
+    comp.saveMember();
+    fixture.detectChanges();
+
+    expect(customerMock.createCustomer).toHaveBeenCalled();
+    expect(subscriptionMock.createManualSubscription).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-testid="member-plan-handoff-modal"]')).toBeTruthy();
+
+    const payNowBtn = fixture.nativeElement.querySelector('[data-testid="member-handoff-pay-now-btn"]') as HTMLButtonElement;
+    payNowBtn.click();
+    fixture.detectChanges();
+
+    expect(stageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: 'CUSTOMERS',
+        customer: expect.objectContaining({ id: 'cust-new-1', fullName: 'Lucía Morales' }),
+        items: [expect.objectContaining({ dishId: 'dish-1', name: 'Mensualidad 30 Días', unitPrice: 250 })],
+      })
+    );
+    expect(navSpy).toHaveBeenCalledWith(['/pos']);
+  });
+
+  it('ReceptionComponent usa SearchableSelect, fecha sugerida post-vigencia, handoff POS y control RBAC/autorización (OBS-032)', () => {
+    authMock.hasPermission.mockImplementation((perm: string) => perm !== 'subscriptions:assign_without_payment');
+    authMock.hasRole.mockReturnValue(false);
+
+    customerMock.loadDirectory.mockReturnValue(
+      of([{ id: 'cust-1', fullName: 'Mateo Morales', documentNumber: '8392012', phone: '+59170000001' }])
+    );
+    subscriptionMock.listSubscriptions.mockReturnValue(
+      of([
+        {
+          id: 'sub-existing-1',
+          tenantId: 't1',
+          branchId: 'b1',
+          customerId: 'cust-1',
+          customerName: 'Mateo Morales',
+          planId: 'plan-paid-1',
+          planName: 'Mensualidad Full',
+          planMode: 'DURATION',
+          status: 'ACTIVE',
+          startDate: '2026-12-01',
+          endDate: '2026-12-30',
+          usedCount: 3,
+          daysRemaining: 22,
+          expiringSoon: false,
+          freezes: [],
+        },
+      ])
+    );
+    subscriptionMock.listPlans.mockReturnValue(
+      of([
+        {
+          id: 'plan-paid-1',
+          tenantId: 't1',
+          name: 'Mensualidad Full',
+          planMode: 'DURATION',
+          durationDays: 30,
+          branchScope: 'ALL_BRANCHES',
+          allowedBranchIds: [],
+          allowFreeze: true,
+          maxFreezeDays: 5,
+          selectionPriority: 100,
+          isActive: true,
+          triggers: [
+            {
+              id: 'tr-pos',
+              triggerSource: 'CATALOG_ITEM',
+              catalogItemId: 'dish-1',
+              catalogItemKind: 'DISH',
+              quantityMultiplier: 1,
+              isActive: true,
+            },
+          ],
+        },
+      ])
+    );
+    subscriptionMock.createManualSubscription.mockReturnValue(
+      of({ id: 'sub-created-auth', status: 'ACTIVE', startDate: '2026-12-31', endDate: '2027-01-29' })
+    );
+
+    const catalogSpy = TestBed.inject(CatalogService);
+    catalogSpy.getDishes = vi.fn().mockReturnValue(
+      of([{ dishId: 'dish-1', code: 'MEM-30', name: 'Mensualidad 30 Días', effectivePrice: 250, itemType: 'SERVICE' }])
+    );
+
+    const fixture = TestBed.createComponent(ReceptionComponent);
+    fixture.detectChanges();
+
+    const openBtnHost = fixture.nativeElement.querySelector('[data-testid="open-manual-sub-btn"]');
+    ((openBtnHost?.querySelector('button') ?? openBtnHost) as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const drawerEl = fixture.nativeElement.querySelector('app-drawer[data-testid="manual-sub-drawer"]');
+    expect(drawerEl?.hasAttribute('pageDrawer')).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="manual-sub-customer-select"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="manual-sub-plan-select"]')).toBeTruthy();
+
+    const comp = fixture.componentInstance;
+    comp.manualCustomerId.set('cust-1');
+    comp.manualPlanId.set('plan-paid-1');
+    fixture.detectChanges();
+
+    // Fecha rápida "Al vencer actual" sugiere endDate + 1 día (2026-12-31)
+    const afterActiveBtn = fixture.nativeElement.querySelector('[data-testid="manual-sub-date-after-active-btn"]') as HTMLButtonElement;
+    expect(afterActiveBtn).toBeTruthy();
+    afterActiveBtn.click();
+    fixture.detectChanges();
+    expect(comp.manualStartDate()).toBe('2026-12-31');
+
+    // Acciones primarias POS presentes porque el plan tiene regla CATALOG_ITEM
+    expect(fixture.nativeElement.querySelector('[data-testid="reception-pay-pos-now-btn"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="reception-park-cart-btn"]')).toBeTruthy();
+
+    // Usuario sin subscriptions:assign_without_payment NO ve botón directo sin pago; usa flujo de autorización
+    expect(fixture.nativeElement.querySelector('[data-testid="confirm-manual-sub-btn"]')).toBeFalsy();
+    const requestRemoteBtn = fixture.nativeElement.querySelector('[data-testid="reception-request-remote-auth-btn"]') as HTMLButtonElement;
+    expect(requestRemoteBtn).toBeTruthy();
+
+    comp.authJustification.set('Cortesía autorizada');
+    fixture.detectChanges();
+    requestRemoteBtn.click();
+    fixture.detectChanges();
+
+    const financeSpy = TestBed.inject(FinanceService);
+    expect(financeSpy.createAuthorization).toHaveBeenCalledWith(
+      expect.objectContaining({
+        branchId: 'b1',
+        requestType: 'SUBSCRIPTION_UNPAID',
+        referenceId: 'plan-paid-1',
+        amount: 0,
+      })
+    );
+
+    const verifyBtn = fixture.nativeElement.querySelector('[data-testid="reception-verify-remote-auth-btn"]') as HTMLButtonElement;
+    expect(verifyBtn).toBeTruthy();
+    verifyBtn.click();
+    fixture.detectChanges();
+
+    expect(subscriptionMock.createManualSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: 'cust-1',
+        planId: 'plan-paid-1',
+        startDate: '2026-12-31',
+        authorizationRequestId: 'auth-sub-1',
+      })
+    );
   });
 });

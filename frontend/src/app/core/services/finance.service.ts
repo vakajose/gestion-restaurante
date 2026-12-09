@@ -449,6 +449,13 @@ export class FinanceService {
   }
 
   /**
+   * Consulta el estado actualizado de una solicitud de autorización por ID.
+   */
+  getAuthorizationById(id: string): Observable<ShiftAuthorizationDto> {
+    return this.http.get<ShiftAuthorizationDto>(`${this.baseUrl}/authorizations/${id}`);
+  }
+
+  /**
    * Valida in-situ el PIN numérico de un supervisor/admin.
    */
   validateSupervisorPin(request: ValidatePinRequest): Observable<ValidatePinResponse> {

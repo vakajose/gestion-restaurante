@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import QRCode from 'qrcode';
 import { CustomerService } from '../../../core/services/customer.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
@@ -8,6 +9,9 @@ import { AccessControlService } from '../../../core/services/access-control.serv
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
+import { CatalogService } from '../../../core/services/catalog.service';
+import { HeldCartPayload, PosHeldCartsService } from '../../../core/services/pos-held-carts.service';
+import { ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
 import {
   AccessCredentialDto,
@@ -16,6 +20,7 @@ import {
   CustomerDto,
   CustomerStatus,
   CustomerSubscriptionDto,
+  SubscriptionPlanDto,
 } from '../../../core/models/gym.models';
 import {
   BadgeComponent,
@@ -23,6 +28,8 @@ import {
   DrawerComponent,
   IconComponent,
   PageWrapperComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
 } from '../../../shared/components/ui';
 
 @Component({
@@ -36,6 +43,7 @@ import {
     BadgeComponent,
     DrawerComponent,
     IconComponent,
+    SearchableSelectComponent,
   ],
   template: `
     <app-page-wrapper
@@ -480,6 +488,42 @@ import {
               </div>
             </div>
           }
+          @if (!selectedMember() && hasSubscriptionsModule()) {
+            <div class="p-4 rounded-lg border border-primary/30 bg-lightprimary/20 space-y-3" data-testid="member-onboarding-plan-box">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-link">
+                  Plan Inicial al Registrar Socio
+                </h3>
+                @if (freeOnboardingPlans().length > 0) {
+                  <span
+                    data-testid="member-onboarding-free-badge"
+                    class="px-2 py-0.5 rounded-full bg-lightsuccess text-success text-[11px] font-semibold"
+                  >
+                    Incluye prueba automática: {{ freeOnboardingPlanNames() }}
+                  </span>
+                }
+              </div>
+
+              @if (paidPosPlanOptions().length > 0) {
+                <div>
+                  <label class="text-xs font-semibold text-link block mb-1">
+                    ¿Deseas contratar un plan adicional en POS? (Opcional)
+                  </label>
+                  <app-searchable-select
+                    [options]="paidPosPlanOptions()"
+                    [value]="selectedInitialPlanId()"
+                    (valueChange)="selectedInitialPlanId.set($event)"
+                    testId="member-initial-plan-select"
+                    placeholder="Opcional: seleccionar plan para cobrar en POS..."
+                    [compact]="true"
+                  ></app-searchable-select>
+                  <p class="text-[11px] text-bodytext mt-1">
+                    La membresía se activará automáticamente solo después de confirmar su cobro en Punto de Venta.
+                  </p>
+                </div>
+              }
+            </div>
+          }
         </form>
 
         <div drawerFooter class="flex items-center justify-end gap-2">
@@ -497,6 +541,53 @@ import {
           </app-button>
         </div>
       </app-drawer>
+
+      <!-- Modal Handoff a POS al crear socio con plan pago (OBS-032) -->
+      @if (handoffPendingMember(); as handoff) {
+        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" data-testid="member-plan-handoff-modal">
+          <div class="w-full max-w-md bg-surface border border-border rounded-xl shadow-2xl p-5 space-y-4">
+            <div class="space-y-1">
+              <h3 class="text-base font-bold text-link">Socio registrado correctamente</h3>
+              <p class="text-xs text-bodytext">
+                Para activar <strong>{{ handoff.plan.name }}</strong> para <strong>{{ handoff.customer.fullName }}</strong>, registra el cobro en Punto de Venta:
+              </p>
+            </div>
+
+            <div class="p-3 rounded-lg border border-border bg-surface-muted/50 text-xs space-y-1">
+              <div class="font-semibold text-link">{{ handoff.cartPayload.items[0]?.name || handoff.plan.name }}</div>
+              <div class="text-primary font-bold">
+                Precio: Bs. {{ (handoff.cartPayload.items[0]?.unitPrice ?? 0) | number:'1.2-2' }}
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                data-testid="member-handoff-pay-now-btn"
+                (click)="goToPosNowFromHandoff()"
+                class="w-full py-2.5 px-3 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primaryemphasis cursor-pointer"
+              >
+                Ir a pagar ahora en POS
+              </button>
+              <button
+                type="button"
+                data-testid="member-handoff-park-btn"
+                (click)="parkToCartFromHandoff()"
+                class="w-full py-2 px-3 rounded-lg border border-primary text-primary text-xs font-semibold hover:bg-lightprimary cursor-pointer"
+              >
+                Guardar en carrito (en espera)
+              </button>
+              <button
+                type="button"
+                (click)="handoffPendingMember.set(null)"
+                class="w-full py-2 px-3 rounded-lg border border-border text-bodytext text-xs font-semibold hover:bg-surface-muted cursor-pointer"
+              >
+                Seguir en Socios sin enviar a POS
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </app-page-wrapper>
   `,
 })
@@ -507,6 +598,55 @@ export class MembersComponent implements OnInit {
   private readonly branchContextService = inject(BranchContextService);
   private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
+  private readonly catalogService = inject(CatalogService, { optional: true });
+  private readonly posHeldCartsService = inject(PosHeldCartsService);
+  private readonly router = inject(Router, { optional: true });
+
+  readonly plans = signal<SubscriptionPlanDto[]>([]);
+  readonly dishes = signal<DishPriceDto[]>([]);
+  readonly combos = signal<ComboDto[]>([]);
+  readonly selectedInitialPlanId = signal<string>('');
+  readonly handoffPendingMember = signal<{
+    customer: CustomerDto;
+    plan: SubscriptionPlanDto;
+    cartPayload: HeldCartPayload;
+  } | null>(null);
+
+  readonly freeOnboardingPlans = computed(() =>
+    this.plans().filter(
+      (p) =>
+        p.isActive &&
+        (p.triggers ?? []).some((t) => t.isActive && t.triggerSource === 'CUSTOMER_ONBOARDING')
+    )
+  );
+
+  readonly freeOnboardingPlanNames = computed(() =>
+    this.freeOnboardingPlans()
+      .map((p) => p.name)
+      .join(', ')
+  );
+
+  readonly paidPosPlanOptions = computed<SearchableSelectOption[]>(() =>
+    this.plans()
+      .filter(
+        (p) =>
+          p.isActive &&
+          (p.triggers ?? []).some((t) => t.isActive && t.triggerSource === 'CATALOG_ITEM' && !!t.catalogItemId)
+      )
+      .map((p) => {
+        const resolved = this.resolveCatalogTriggerItem(p);
+        return {
+          value: p.id,
+          label: p.name,
+          code: resolved?.code,
+          sublabel: resolved
+            ? `${resolved.name} · Bs. ${resolved.unitPrice.toFixed(2)}`
+            : p.planMode === 'DURATION'
+              ? `${p.durationDays} días`
+              : `${p.totalSessions} sesiones`,
+        };
+      })
+  );
 
   readonly hasSubscriptionsModule = computed<boolean>(() => {
     const svc = this.verticalProfileService;
@@ -562,6 +702,24 @@ export class MembersComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCustomers();
+    if (this.hasSubscriptionsModule()) {
+      const branchId = this.branchContextService.activeBranchId() || undefined;
+      if (typeof this.subscriptionService.listPlans === 'function') {
+        this.subscriptionService.listPlans(true).subscribe({
+          next: (list) => this.plans.set(list ?? []),
+        });
+      }
+      if (typeof this.catalogService?.getDishes === 'function') {
+        this.catalogService.getDishes(branchId, false).subscribe({
+          next: (list) => this.dishes.set(list ?? []),
+        });
+      }
+      if (typeof this.catalogService?.getCombos === 'function') {
+        this.catalogService.getCombos(branchId).subscribe({
+          next: (list) => this.combos.set(list ?? []),
+        });
+      }
+    }
   }
 
   loadCustomers(): void {
@@ -599,6 +757,7 @@ export class MembersComponent implements OnInit {
     this.memberSubscriptions.set([]);
     this.activeQrCredential.set(null);
     this.qrDataUrl.set(null);
+    this.selectedInitialPlanId.set('');
     this.resetForm();
     this.isDirty.set(false);
     this.drawerOpen.set(true);
@@ -653,6 +812,10 @@ export class MembersComponent implements OnInit {
     };
 
     const current = this.selectedMember();
+    const chosenPlan =
+      !current && this.selectedInitialPlanId()
+        ? (this.plans().find((p) => p.id === this.selectedInitialPlanId()) ?? null)
+        : null;
     const request$ = current
       ? this.customerService.updateCustomer(current.id, payload)
       : this.customerService.createCustomer(payload);
@@ -666,10 +829,94 @@ export class MembersComponent implements OnInit {
         this.loadMemberDetails(saved.id);
         this.loadCustomers();
         this.notify('success', current ? 'Socio actualizado correctamente.' : 'Socio creado y pase QR emitido.');
+
+        if (!current && chosenPlan) {
+          const cartPayload = this.buildPosPayloadForCustomerPlan(saved, chosenPlan);
+          this.selectedInitialPlanId.set('');
+          if (cartPayload) {
+            this.handoffPendingMember.set({
+              customer: saved,
+              plan: chosenPlan,
+              cartPayload,
+            });
+          }
+        }
       },
       error: () => {
         this.isSaving.set(false);
       },
+    });
+  }
+
+  goToPosNowFromHandoff(): void {
+    const handoff = this.handoffPendingMember();
+    if (!handoff) return;
+    this.posHeldCartsService.stageImmediateCheckout(handoff.cartPayload);
+    this.handoffPendingMember.set(null);
+    this.drawerOpen.set(false);
+    void this.router?.navigate(['/pos']);
+  }
+
+  parkToCartFromHandoff(): void {
+    const handoff = this.handoffPendingMember();
+    if (!handoff) return;
+    this.posHeldCartsService.parkCart(handoff.cartPayload);
+    this.handoffPendingMember.set(null);
+    this.notify('success', `Plan "${handoff.plan.name}" enviado a carritos en espera del POS.`);
+  }
+
+  private resolveCatalogTriggerItem(plan: SubscriptionPlanDto): {
+    dishId: string;
+    code?: string;
+    name: string;
+    unitPrice: number;
+    quantity: number;
+    isCombo?: boolean;
+    comboId?: string | null;
+  } | null {
+    const tr = (plan.triggers ?? []).find(
+      (t) => t.isActive && t.triggerSource === 'CATALOG_ITEM' && !!t.catalogItemId
+    );
+    if (!tr || !tr.catalogItemId) {
+      return null;
+    }
+    if (tr.catalogItemKind === 'COMBO') {
+      const combo = this.combos().find((c) => c.id === tr.catalogItemId);
+      return {
+        dishId: tr.catalogItemId,
+        code: combo?.code,
+        name: combo?.name || plan.name,
+        unitPrice: combo?.basePrice ?? 0,
+        quantity: tr.quantityMultiplier || 1,
+        isCombo: true,
+        comboId: combo?.id || tr.catalogItemId,
+      };
+    }
+    const dish = this.dishes().find((d) => d.dishId === tr.catalogItemId);
+    return {
+      dishId: tr.catalogItemId,
+      code: dish?.code,
+      name: dish?.name || plan.name,
+      unitPrice: dish?.effectivePrice ?? dish?.basePrice ?? 0,
+      quantity: tr.quantityMultiplier || 1,
+    };
+  }
+
+  private buildPosPayloadForCustomerPlan(
+    customer: CustomerDto,
+    plan: SubscriptionPlanDto
+  ): HeldCartPayload | null {
+    return this.posHeldCartsService.buildSubscriptionCartPayload({
+      source: 'CUSTOMERS',
+      customer: {
+        id: customer.id,
+        fullName: customer.fullName,
+        documentNumber: customer.documentNumber ?? null,
+        phone: customer.phone ?? null,
+      },
+      plan,
+      dishes: this.dishes(),
+      combos: this.combos(),
     });
   }
 

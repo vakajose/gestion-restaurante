@@ -149,6 +149,68 @@ export class PosHeldCartsService {
     return staged;
   }
 
+  buildSubscriptionCartPayload(params: {
+    source: 'CUSTOMERS' | 'SUBSCRIPTIONS';
+    customer: HeldCartCustomer;
+    plan: {
+      id: string;
+      name: string;
+      triggers?: {
+        isActive: boolean;
+        triggerSource: string;
+        catalogItemId?: string | null;
+        catalogItemKind?: 'DISH' | 'COMBO' | null;
+        quantityMultiplier?: number | null;
+      }[];
+    };
+    dishes: { dishId: string; code?: string; name: string; effectivePrice?: number; basePrice?: number }[];
+    combos: { id: string; code?: string; name: string; basePrice?: number }[];
+  }): HeldCartPayload | null {
+    const tr = (params.plan.triggers ?? []).find(
+      (t) => t.isActive && t.triggerSource === 'CATALOG_ITEM' && !!t.catalogItemId
+    );
+    if (!tr || !tr.catalogItemId) {
+      return null;
+    }
+
+    const quantity = tr.quantityMultiplier || 1;
+    let item: HeldCartItem;
+    if (tr.catalogItemKind === 'COMBO') {
+      const combo = params.combos.find((c) => c.id === tr.catalogItemId);
+      item = {
+        dishId: tr.catalogItemId,
+        code: combo?.code,
+        name: combo?.name || params.plan.name,
+        unitPrice: combo?.basePrice ?? 0,
+        quantity,
+        isCombo: true,
+        comboId: combo?.id || tr.catalogItemId,
+        itemType: 'SERVICE',
+      };
+    } else {
+      const dish = params.dishes.find((d) => d.dishId === tr.catalogItemId);
+      item = {
+        dishId: tr.catalogItemId,
+        code: dish?.code,
+        name: dish?.name || params.plan.name,
+        unitPrice: dish?.effectivePrice ?? dish?.basePrice ?? 0,
+        quantity,
+        itemType: 'SERVICE',
+      };
+    }
+
+    return {
+      label: `${params.customer.fullName} · ${params.plan.name}`,
+      source: params.source,
+      customer: params.customer,
+      items: [item],
+      pendingSubscriptionHint: {
+        planId: params.plan.id,
+        planName: params.plan.name,
+      },
+    };
+  }
+
   private resolveActiveKey(prefix: string): string | null {
     if (this.explicitScope) {
       return `${prefix}:${this.explicitScope.tenantId}:${this.explicitScope.branchId}:${this.explicitScope.userId}`;
