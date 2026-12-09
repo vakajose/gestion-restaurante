@@ -16,6 +16,13 @@ public record CreateManualSubscriptionRequest(
 
     UUID branchId,
 
-    LocalDate startDate
+    LocalDate startDate,
+
+    UUID authorizationRequestId,
+
+    String supervisorPin
 ) {
+    public CreateManualSubscriptionRequest(UUID customerId, UUID planId, UUID branchId, LocalDate startDate) {
+        this(customerId, planId, branchId, startDate, null, null);
+    }
 }

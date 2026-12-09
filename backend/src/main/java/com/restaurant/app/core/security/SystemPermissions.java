@@ -63,6 +63,7 @@ public final class SystemPermissions {
     public static final String SUBSCRIPTIONS_MANAGE = "subscriptions:manage";
     public static final String SUBSCRIPTIONS_FREEZE = "subscriptions:freeze";
     public static final String SUBSCRIPTIONS_CANCEL_USED = "subscriptions:cancel_used";
+    public static final String SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT = "subscriptions:assign_without_payment";
     public static final String ACCESS_CHECKIN = "access:checkin";
     public static final String ACCESS_CHECKIN_KIOSK = "access:checkin_kiosk";
     public static final String ACCESS_LIVE_FEED = "access:live_feed";
@@ -83,7 +84,7 @@ public final class SystemPermissions {
         FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, FINANCE_REPORTS, REPORTS_VIEW,
         CUSTOMERS_READ, CUSTOMERS_WRITE,
         SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
-        SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED,
+        SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED, SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT,
         ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
         COACHES_READ, COACHES_WRITE
     )));
@@ -135,6 +136,7 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(SUBSCRIPTIONS_MANAGE, "Gestionar Suscripciones", "Permite alta manual, modificación de inicio sin consumo y renovación", "SUBSCRIPTIONS"),
         new PermissionCatalogItemDto(SUBSCRIPTIONS_FREEZE, "Congelar y Descongelar Planes", "Permite pausar suscripciones activas extendiendo su vigencia", "SUBSCRIPTIONS"),
         new PermissionCatalogItemDto(SUBSCRIPTIONS_CANCEL_USED, "Anular Suscripciones Consumidas", "Autoriza cancelar suscripciones que ya tienen ingresos registrados", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT, "Asignar Suscripciones sin Pago en POS", "Permite activar suscripciones pagas manualmente sin registrar una venta ni solicitar autorización de supervisor", "SUBSCRIPTIONS"),
         new PermissionCatalogItemDto(ACCESS_CHECKIN, "Registrar Asistencia en Recepción", "Permite validar accesos por QR/CI desde la recepción", "ACCESS"),
         new PermissionCatalogItemDto(ACCESS_CHECKIN_KIOSK, "Operar Kiosco de Auto-Check-In", "Autoriza el modo pantalla dedicada /gym/kiosk exento de timeout", "ACCESS"),
         new PermissionCatalogItemDto(ACCESS_LIVE_FEED, "Ver Feed de Ingresos en Vivo", "Permite abrir la barra lateral SSE de ingresos en tiempo real", "ACCESS"),

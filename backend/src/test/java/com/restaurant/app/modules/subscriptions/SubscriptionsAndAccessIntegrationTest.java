@@ -386,6 +386,127 @@ class SubscriptionsAndAccessIntegrationTest {
             .andExpect(status().isOk());
     }
 
+    @Test
+    @DisplayName("Bloque 2 (OBS-032): Cajero sin subscriptions:assign_without_payment NO puede asignar plan manual sin autorización, y SÍ con autorización SUBSCRIPTION_UNPAID aprobada")
+    void cashierRequiresAuthorizationToAssignManualPaidSubscription() throws Exception {
+        // 1. Crear cajero sin permiso subscriptions:assign_without_payment
+        String cashierUsername = "cashier_sub_" + UUID.randomUUID().toString().substring(0, 6);
+        AppUser cashier = new AppUser(
+            tenantId,
+            branchId,
+            cashierUsername,
+            cashierUsername + "@demo.com",
+            passwordEncoder.encode("Cashier123!"),
+            "CASHIER"
+        );
+        cashier.setFullName("Cajero Recepción");
+        cashier.setEmailVerified(true);
+        appUserRepository.save(cashier);
+
+        MvcResult cashierLogin = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "login": "%s",
+                      "password": "Cashier123!"
+                    }
+                    """.formatted(cashierUsername)))
+            .andExpect(status().isOk())
+            .andReturn();
+        String cashierToken = objectMapper.readTree(cashierLogin.getResponse().getContentAsString()).get("token").asText();
+
+        // 2. Crear socio y plan pago sin onboarding gratuito
+        MvcResult custRes = mockMvc.perform(post("/api/v1/customers")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "fullName": "Socio Prueba Auth",
+                      "documentType": "CI",
+                      "documentNumber": "77889911",
+                      "homeBranchId": "%s"
+                    }
+                    """.formatted(branchId)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID customerId = UUID.fromString(objectMapper.readTree(custRes.getResponse().getContentAsString()).get("id").asText());
+
+        MvcResult planRes = mockMvc.perform(post("/api/v1/subscription-plans")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "name": "Plan Mensual Controlado",
+                      "planMode": "DURATION",
+                      "durationDays": 30,
+                      "branchScope": "ALL_BRANCHES",
+                      "allowFreeze": false,
+                      "maxFreezeDays": 0
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID planId = UUID.fromString(objectMapper.readTree(planRes.getResponse().getContentAsString()).get("id").asText());
+
+        // 3. Intento directo del cajero sin autorización -> rechazado (4xx)
+        mockMvc.perform(post("/api/v1/subscriptions/manual")
+                .header("Authorization", "Bearer " + cashierToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "customerId": "%s",
+                      "planId": "%s",
+                      "branchId": "%s"
+                    }
+                    """.formatted(customerId, planId, branchId)))
+            .andExpect(status().is4xxClientError());
+
+        // 4. Cajero crea solicitud SUBSCRIPTION_UNPAID y Admin la aprueba
+        MvcResult authCreateRes = mockMvc.perform(post("/api/v1/finance/authorizations")
+                .header("Authorization", "Bearer " + cashierToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "branchId": "%s",
+                      "requestType": "SUBSCRIPTION_UNPAID",
+                      "referenceId": "%s",
+                      "amount": 0,
+                      "justification": "Cortesía autorizada por gerencia"
+                    }
+                    """.formatted(branchId, planId)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID authId = UUID.fromString(objectMapper.readTree(authCreateRes.getResponse().getContentAsString()).get("id").asText());
+
+        mockMvc.perform(post("/api/v1/finance/authorizations/{id}/approve", authId)
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"notes\":\"Aprobado en prueba\"}"))
+            .andExpect(status().isOk());
+
+        // 5. Reintento del cajero con authorizationRequestId aprobado -> 201 Created
+        mockMvc.perform(post("/api/v1/subscriptions/manual")
+                .header("Authorization", "Bearer " + cashierToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "customerId": "%s",
+                      "planId": "%s",
+                      "branchId": "%s",
+                      "authorizationRequestId": "%s"
+                    }
+                    """.formatted(customerId, planId, branchId, authId)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        // Limpiar plan
+        mockMvc.perform(patch("/api/v1/subscription-plans/{id}/status", planId)
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"isActive\":false}"))
+            .andExpect(status().isOk());
+    }
+
     private <T> List<T> awaitListMatch(Supplier<List<T>> supplier, java.util.function.Predicate<List<T>> predicate)
         throws InterruptedException {
         List<T> current = supplier.get();

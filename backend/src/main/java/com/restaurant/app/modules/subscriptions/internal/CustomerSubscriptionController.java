@@ -54,9 +54,14 @@ class CustomerSubscriptionController {
     @PostMapping("/manual")
     @PreAuthorize("hasAuthority('subscriptions:manage') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<CustomerSubscriptionDto> createManual(
-        @Valid @RequestBody CreateManualSubscriptionRequest req
+        @Valid @RequestBody CreateManualSubscriptionRequest req,
+        org.springframework.security.core.Authentication authentication
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(subscriptionService.createManual(req));
+        boolean hasAssignWithoutPayment = authentication != null && authentication.getAuthorities().stream()
+            .anyMatch(a -> "subscriptions:assign_without_payment".equals(a.getAuthority())
+                || "ROLE_ADMIN_TENANT".equals(a.getAuthority())
+                || "ROLE_SUPERADMIN".equals(a.getAuthority()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(subscriptionService.createManual(req, hasAssignWithoutPayment));
     }
 
     @PatchMapping("/{subscriptionId}/start-date")

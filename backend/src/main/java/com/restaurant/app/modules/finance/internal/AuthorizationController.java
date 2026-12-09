@@ -33,7 +33,7 @@ class AuthorizationController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('pos:access', 'finance:shifts', 'finance:expenses_create') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAnyAuthority('pos:access', 'finance:shifts', 'finance:expenses_create', 'subscriptions:manage') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
     public ResponseEntity<ShiftAuthorizationDto> createRequest(@Valid @RequestBody CreateShiftAuthorizationRequest request) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         UUID userId = TenantContextHolder.getUserId();
@@ -42,7 +42,7 @@ class AuthorizationController {
     }
 
     @PostMapping("/validate-pin")
-    @PreAuthorize("hasAnyAuthority('pos:access', 'finance:shifts') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAnyAuthority('pos:access', 'finance:shifts', 'subscriptions:manage') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
     public ResponseEntity<ValidatePinResponse> validatePin(@Valid @RequestBody ValidatePinRequest request) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         ValidatePinResponse response = shiftAuthorizationService.validateSupervisorPin(tenantId, request.branchId(), request.pin());
@@ -50,7 +50,7 @@ class AuthorizationController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor', 'pos:access') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor', 'pos:access', 'subscriptions:manage') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
     public ResponseEntity<List<ShiftAuthorizationDto>> listAuthorizations(
         @RequestParam(required = false) UUID branchId,
         @RequestParam(required = false) String status
@@ -61,7 +61,7 @@ class AuthorizationController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor', 'pos:access') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor', 'pos:access', 'subscriptions:manage') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
     public ResponseEntity<ShiftAuthorizationDto> getById(@PathVariable UUID id) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return shiftAuthorizationService.getById(tenantId, id)

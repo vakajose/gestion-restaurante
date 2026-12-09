@@ -737,4 +737,35 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V44__subscription_unpaid_authorization_and_permission.sql should allow SUBSCRIPTION_UNPAID and seed permission")
+    void v44ScriptShouldSupportSubscriptionUnpaidAuthorizationAndPermission() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v44 = Arrays.stream(flyway.info().all())
+                .filter(m -> "44".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v44).isNotNull();
+        assertThat(v44.getScript()).isEqualTo("V44__subscription_unpaid_authorization_and_permission.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V44__subscription_unpaid_authorization_and_permission.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("SUBSCRIPTION_UNPAID");
+        assertThat(sql).contains("subscriptions:assign_without_payment");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

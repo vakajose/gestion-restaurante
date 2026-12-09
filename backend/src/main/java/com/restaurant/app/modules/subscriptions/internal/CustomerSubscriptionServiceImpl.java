@@ -1,6 +1,10 @@
 package com.restaurant.app.modules.subscriptions.internal;
 
+import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.modules.finance.api.FinancePublicApi;
+import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
+import com.restaurant.app.modules.finance.api.ValidatePinResponse;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
@@ -47,6 +51,7 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
     private final BranchPublicApi branchPublicApi;
     private final ConfigurationPublicApi configurationPublicApi;
     private final AccessControlServiceImpl accessControlService;
+    private final FinancePublicApi financePublicApi;
 
     CustomerSubscriptionServiceImpl(
         CustomerSubscriptionRepository subscriptionRepository,
@@ -56,7 +61,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         CustomerPublicApi customerPublicApi,
         BranchPublicApi branchPublicApi,
         ConfigurationPublicApi configurationPublicApi,
-        AccessControlServiceImpl accessControlService
+        AccessControlServiceImpl accessControlService,
+        FinancePublicApi financePublicApi
     ) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
@@ -66,6 +72,7 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         this.branchPublicApi = branchPublicApi;
         this.configurationPublicApi = configurationPublicApi;
         this.accessControlService = accessControlService;
+        this.financePublicApi = financePublicApi;
     }
 
     @Override
@@ -121,6 +128,11 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
 
     @Transactional
     public CustomerSubscriptionDto createManual(CreateManualSubscriptionRequest request) {
+        return createManual(request, false);
+    }
+
+    @Transactional
+    public CustomerSubscriptionDto createManual(CreateManualSubscriptionRequest request, boolean hasAssignWithoutPayment) {
         UUID tenantId = TenantContextHolder.getTenantId();
         UUID effectiveBranchId = request.branchId() != null ? request.branchId() : TenantContextHolder.getBranchId();
 
@@ -128,6 +140,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
             .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
         SubscriptionPlan plan = planRepository.findByIdAndTenantId(request.planId(), tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
+
+        validateManualAssignmentAuthorization(tenantId, effectiveBranchId, plan.getId(), request, hasAssignWithoutPayment);
 
         LocalDate branchToday = BranchDateSupport.nowInBranch(branchPublicApi, effectiveBranchId).toLocalDate();
         List<CustomerSubscription> existing = subscriptionRepository
@@ -472,5 +486,72 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
             return SubscriptionStatus.EXPIRED;
         }
         return s.getStatus();
+    }
+
+    private void validateManualAssignmentAuthorization(
+        UUID tenantId,
+        UUID branchId,
+        UUID planId,
+        CreateManualSubscriptionRequest request,
+        boolean hasAssignWithoutPayment
+    ) {
+        if (hasAssignWithoutPayment) {
+            return;
+        }
+
+        List<SubscriptionPlanTrigger> activeTriggers = triggerRepository.findByPlanIdAndTenantId(planId, tenantId)
+            .stream()
+            .filter(SubscriptionPlanTrigger::isActive)
+            .toList();
+        boolean isOnboardingFreeOnly = !activeTriggers.isEmpty()
+            && activeTriggers.stream().allMatch(t -> t.getTriggerSource() == TriggerSource.CUSTOMER_ONBOARDING);
+        if (isOnboardingFreeOnly) {
+            return;
+        }
+
+        if (request.supervisorPin() != null && !request.supervisorPin().isBlank()) {
+            ValidatePinResponse pinValidation = financePublicApi.validateSupervisorPin(
+                tenantId, branchId, request.supervisorPin().trim()
+            );
+            if (pinValidation == null || !pinValidation.valid()) {
+                throw new BusinessRuleException(
+                    "SUBSCRIPTION_AUTH_INVALID",
+                    "PIN de supervisor inválido o sin permisos para autorizar suscripciones"
+                );
+            }
+            return;
+        }
+
+        if (request.authorizationRequestId() != null) {
+            ShiftAuthorizationDto auth = financePublicApi.getAuthorization(tenantId, request.authorizationRequestId())
+                .orElseThrow(() -> new BusinessRuleException(
+                    "SUBSCRIPTION_AUTH_NOT_FOUND",
+                    "Solicitud de autorización no encontrada"
+                ));
+            if (!"SUBSCRIPTION_UNPAID".equalsIgnoreCase(auth.requestType())) {
+                throw new BusinessRuleException(
+                    "SUBSCRIPTION_AUTH_INVALID_TYPE",
+                    "La solicitud de autorización no corresponde a una suscripción sin cobro"
+                );
+            }
+            if (!"APPROVED".equalsIgnoreCase(auth.status())) {
+                throw new BusinessRuleException(
+                    "SUBSCRIPTION_AUTH_NOT_APPROVED",
+                    "La autorización de supervisor aún está pendiente o fue rechazada"
+                );
+            }
+            if (auth.referenceId() != null && !auth.referenceId().equals(planId)) {
+                throw new BusinessRuleException(
+                    "SUBSCRIPTION_AUTH_PLAN_MISMATCH",
+                    "La autorización aprobada corresponde a otro plan de suscripción"
+                );
+            }
+            return;
+        }
+
+        throw new BusinessRuleException(
+            "SUBSCRIPTION_PAYMENT_REQUIRED",
+            "Se requiere cobrar este plan en POS o contar con autorización de supervisor para asignarlo sin pago"
+        );
     }
 }

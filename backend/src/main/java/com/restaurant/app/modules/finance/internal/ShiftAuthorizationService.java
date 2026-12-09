@@ -56,11 +56,16 @@ class ShiftAuthorizationService {
     }
 
     private BigDecimal resolveAmount(UUID tenantId, String requestType, CreateShiftAuthorizationRequest request) {
-        if (!"EXPENSE".equals(requestType) && !"ORDER_CANCELLATION".equals(requestType)) {
+        if (!"EXPENSE".equals(requestType)
+            && !"ORDER_CANCELLATION".equals(requestType)
+            && !"SUBSCRIPTION_UNPAID".equals(requestType)) {
             throw new ValidationException("Tipo de solicitud inválido: " + request.requestType());
         }
 
         BigDecimal requestedAmount = request.amount();
+        if ("SUBSCRIPTION_UNPAID".equals(requestType) && requestedAmount == null) {
+            return BigDecimal.ZERO;
+        }
         if (requestedAmount != null) {
             if ("EXPENSE".equals(requestType) && requestedAmount.compareTo(new BigDecimal("0.01")) < 0) {
                 throw new ValidationException("El monto debe ser mayor a 0");
