@@ -4,6 +4,7 @@ import { ShiftSalesDetailViewComponent } from './shift-sales-detail-view.compone
 import { FinanceService } from '../../../../core/services/finance.service';
 import { ReportingService } from '../../../../core/reporting/reporting.service';
 import { ReportPrintService } from '../../../../core/reporting/report-print.service';
+import { PosService } from '../../../../core/services/pos.service';
 import { ShiftAuditDetailDto } from '../../../../core/models/finance.models';
 import { ReportTemplate } from '../../../../core/reporting/reporting.models';
 
@@ -19,6 +20,9 @@ describe('ShiftSalesDetailViewComponent', () => {
   };
   let mockReportPrintService: {
     printReceipt: ReturnType<typeof vi.fn>;
+  };
+  let mockPosService: {
+    recordOrderPrint: ReturnType<typeof vi.fn>;
   };
 
   const mockDetail: ShiftAuditDetailDto = {
@@ -103,12 +107,17 @@ describe('ShiftSalesDetailViewComponent', () => {
       printReceipt: vi.fn().mockReturnValue(Promise.resolve()),
     };
 
+    mockPosService = {
+      recordOrderPrint: vi.fn().mockReturnValue(of({ id: 'order-1', receiptPrintCount: 2 })),
+    };
+
     await TestBed.configureTestingModule({
       imports: [ShiftSalesDetailViewComponent],
       providers: [
         { provide: FinanceService, useValue: mockFinanceService },
         { provide: ReportingService, useValue: mockReportingService },
         { provide: ReportPrintService, useValue: mockReportPrintService },
+        { provide: PosService, useValue: mockPosService },
       ],
     }).compileComponents();
 
@@ -155,5 +164,25 @@ describe('ShiftSalesDetailViewComponent', () => {
     expect(rootText).toContain('30.00');
     expect(rootText).toContain('QR');
     expect(rootText).toContain('50.00');
+  });
+
+  it('debe registrar impresiones vía PosService.recordOrderPrint y resaltar en ámbar cuando el contador >= 2 (TASK-1019)', async () => {
+    const orderToPrint = { ...mockDetail.orders[0], receiptPrintCount: 1 };
+    component.detail.set({
+      ...mockDetail,
+      orders: [orderToPrint, mockDetail.orders[1]],
+    });
+    fixture.detectChanges();
+
+    component.reprintOrder(orderToPrint);
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(mockPosService.recordOrderPrint).toHaveBeenCalledWith('order-1');
+    const badge = fixture.nativeElement.querySelector('[data-testid="finance-order-print-count"]') as HTMLElement;
+    expect(badge).toBeTruthy();
+    expect(badge.textContent).toContain('2');
+    expect(badge.className).toContain('bg-amber-100');
   });
 });

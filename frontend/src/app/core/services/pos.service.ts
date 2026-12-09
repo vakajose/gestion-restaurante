@@ -1031,6 +1031,13 @@ export class PosService {
     return this.http.post<OrderDto>(`/api/v1/pos/orders/${orderId}/cancel`, request);
   }
 
+  /**
+   * Registra una impresión/reimpresión física o digital del comprobante para auditoría y seguridad.
+   */
+  recordOrderPrint(orderId: string): Observable<OrderDto> {
+    return this.http.post<OrderDto>(`/api/v1/pos/orders/${orderId}/prints`, {});
+  }
+
   // --------------------------------------------------------------------------
   // PB-073 (TASK-714) y PB-074 (TASK-715): Precios Condicionales y Precio Libre
   // --------------------------------------------------------------------------

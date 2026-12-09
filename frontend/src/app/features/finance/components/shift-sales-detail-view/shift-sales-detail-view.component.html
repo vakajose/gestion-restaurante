@@ -309,17 +309,27 @@
                     </span>
                   </td>
                   <td class="py-2.5 px-3 text-center">
-                    <button
-                      type="button"
-                      data-testid="btn-reprint-order"
-                      [attr.data-testid]="'btn-reprint-' + (order.ticketNumber || order.id)"
-                      (click)="reprintOrder(order)"
-                      class="px-2.5 py-1 rounded bg-primary/10 text-primary hover:bg-primary hover:text-white border border-primary/20 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
-                      title="Reimprimir ticket con la plantilla seleccionada"
-                    >
-                      <span>🖨️</span>
-                      <span>Reimprimir</span>
-                    </button>
+                    <div class="inline-flex items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="btn-reprint-order"
+                        [attr.data-testid]="'btn-reprint-' + (order.ticketNumber || order.id)"
+                        (click)="reprintOrder(order)"
+                        class="px-2.5 py-1 rounded bg-primary/10 text-primary hover:bg-primary hover:text-white border border-primary/20 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+                        title="Reimprimir ticket con la plantilla seleccionada"
+                      >
+                        <span>🖨️</span>
+                        <span>Reimprimir</span>
+                      </button>
+                      <span
+                        data-testid="finance-order-print-count"
+                        class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold"
+                        [class]="getEffectivePrintCount(order) >= 2 ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-surface-alt text-text-muted'"
+                        [title]="'Total de impresiones registradas: ' + getEffectivePrintCount(order)"
+                      >
+                        🖨️ {{ getEffectivePrintCount(order) }}
+                      </span>
+                    </div>
                   </td>
                 </tr>
               } @empty {

@@ -189,6 +189,8 @@ export interface OrderDto {
   priceOverrideBy?: string;
   priceOverridden?: boolean;
   customerId?: string | null;
+  receiptPrintCount?: number;
+  lastPrintedAt?: string | null;
 }
 
 export interface SyncOrdersRequest {

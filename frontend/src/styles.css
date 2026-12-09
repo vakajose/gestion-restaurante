@@ -722,6 +722,30 @@ html, body {
   50% { opacity: 0.45; transform: scale(0.88); }
 }
 
+@keyframes tectonCardFlipIn {
+  from {
+    opacity: 0.15;
+    transform: perspective(1100px) rotateY(-82deg) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tectonReceiptSlideOut {
+  from {
+    opacity: 0.25;
+    transform: translateY(-14px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
 .animate-auth-enter {
   animation: tectonFadeSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
@@ -752,6 +776,15 @@ html, body {
 
 .live-dot-pulse {
   animation: tectonLivePulse 2s ease-in-out infinite;
+}
+
+.animate-card-flip-in {
+  transform-origin: center center;
+  animation: tectonCardFlipIn 580ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-receipt-slide-out {
+  animation: tectonReceiptSlideOut 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms backwards;
 }
 
 .tecton-expandable {
@@ -796,8 +829,11 @@ html, body {
   .animate-backdrop-in,
   .animate-backdrop-out,
   .tecton-tab-enter,
+  .animate-card-flip-in,
+  .animate-receipt-slide-out,
   .live-dot-pulse {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
   }
 

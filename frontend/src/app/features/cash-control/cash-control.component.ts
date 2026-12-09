@@ -514,11 +514,44 @@ export class CashControlComponent implements OnInit, OnDestroy {
       });
 
       await this.reportPrintService.printReceipt(template, printData);
+
+      let updatedCount = (order.receiptPrintCount ?? 0) + 1;
+      let updatedLastPrintedAt = new Date().toISOString();
+      if (order.id) {
+        try {
+          const updatedOrder = await firstValueFrom(this.posService.recordOrderPrint(order.id));
+          updatedCount = updatedOrder.receiptPrintCount ?? updatedCount;
+          updatedLastPrintedAt = updatedOrder.lastPrintedAt ?? updatedLastPrintedAt;
+        } catch {
+          // Registro no bloqueante si falla red u offline
+        }
+      }
+      this.applyOrderPrintMetadata(order.id, updatedCount, updatedLastPrintedAt);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al imprimir ticket.';
       this.notifService.error(msg);
     } finally {
       this.isPrintingReceipt.set(false);
+    }
+  }
+
+  private applyOrderPrintMetadata(
+    orderId: string,
+    receiptPrintCount: number,
+    lastPrintedAt: string
+  ): void {
+    this.financeService.shiftOrders.update((orders) =>
+      orders.map((item) =>
+        item.id === orderId ? { ...item, receiptPrintCount, lastPrintedAt } : item
+      )
+    );
+    const currentSelected = this.selectedOrder();
+    if (currentSelected && currentSelected.id === orderId) {
+      this.selectedOrder.set({
+        ...currentSelected,
+        receiptPrintCount,
+        lastPrintedAt,
+      });
     }
   }
 

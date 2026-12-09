@@ -1,0 +1,4 @@
+ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS receipt_print_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS last_printed_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS last_printed_by UUID;

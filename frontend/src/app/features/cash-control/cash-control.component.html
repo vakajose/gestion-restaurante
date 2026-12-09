@@ -395,9 +395,19 @@
                     {{ order.createdAt | date:'HH:mm:ss' }}
                   </td>
                   <td class="py-3.5 px-4">
-                    <app-badge color="primary" [pill]="true" size="sm">
-                      #{{ order.ticketNumber }}
-                    </app-badge>
+                    <div class="inline-flex items-center gap-1.5">
+                      <app-badge color="primary" [pill]="true" size="sm">
+                        #{{ order.ticketNumber }}
+                      </app-badge>
+                      <span
+                        data-testid="cash-order-print-count"
+                        class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                        [class]="(order.receiptPrintCount ?? 0) >= 2 ? 'bg-lightwarning text-warning border border-warning/30' : 'bg-muted/20 text-text-muted'"
+                        [title]="'Veces impreso: ' + (order.receiptPrintCount ?? 0)"
+                      >
+                        🖨️ {{ order.receiptPrintCount ?? 0 }}
+                      </span>
+                    </div>
                   </td>
                   <td class="py-3.5 px-4">
                     <div class="flex flex-col gap-0.5">
@@ -865,8 +875,15 @@
     <div class="space-y-4">
       <!-- Badges de Estado, Modalidad y Medio de Pago -->
       <div class="flex items-center justify-between pb-3 border-b border-border flex-wrap gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <app-badge color="primary">Ticket #{{ ord.ticketNumber }}</app-badge>
+          <span
+            data-testid="cash-modal-print-count"
+            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
+            [class]="(ord.receiptPrintCount ?? 0) >= 2 ? 'bg-lightwarning text-warning border border-warning/30' : 'bg-muted/20 text-text-muted'"
+          >
+            🖨️ {{ ord.receiptPrintCount ?? 0 }}
+          </span>
           <app-badge [color]="ord.orderType === 'DELIVERY' ? 'success' : (ord.orderType === 'TAKEOUT' ? 'warning' : (ord.orderType === 'SCHEDULED_PICKUP' ? 'secondary' : 'neutral'))">
             @switch (ord.orderType) {
               @case ('TAKEOUT') { 🥡 Para Llevar }

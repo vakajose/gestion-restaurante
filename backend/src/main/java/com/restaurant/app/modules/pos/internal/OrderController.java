@@ -94,6 +94,14 @@ class OrderController {
         return ResponseEntity.ok(order);
     }
 
+    @PostMapping("/{orderId}/prints")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('pos:access', 'finance:read', 'finance:manage_shifts') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    public ResponseEntity<OrderDto> recordOrderPrint(@PathVariable("orderId") UUID orderId) {
+        UUID tenantId = com.restaurant.app.core.security.TenantContextHolder.getRequiredTenantId();
+        UUID userId = com.restaurant.app.core.security.TenantContextHolder.getUserId();
+        return ResponseEntity.ok(orderService.recordReceiptPrint(tenantId, orderId, userId));
+    }
+
     // -------------------------------------------------------------------------
     // Exception Handlers (RFC 7807 ProblemDetail)
     // -------------------------------------------------------------------------

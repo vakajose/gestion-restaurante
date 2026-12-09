@@ -43,6 +43,7 @@ describe('PosComponent', () => {
     removeFromCart: ReturnType<typeof vi.fn>;
     clearCart: ReturnType<typeof vi.fn>;
     checkout: ReturnType<typeof vi.fn>;
+    recordOrderPrint: ReturnType<typeof vi.fn>;
     syncPendingOrders: ReturnType<typeof vi.fn>;
     deleteLocalOrder: ReturnType<typeof vi.fn>;
     pricingRules: ReturnType<typeof signal<PricingRuleDto[]>>;
@@ -199,6 +200,20 @@ describe('PosComponent', () => {
       removeFromCart: vi.fn(),
       clearCart: vi.fn(),
       checkout: vi.fn(),
+      recordOrderPrint: vi.fn().mockImplementation((id: string) =>
+        of({
+          id,
+          branchId: 'branch-100',
+          ticketNumber: 'T-REC-1',
+          orderStatus: 'PAID',
+          paymentMethod: 'CASH',
+          totalAmount: 35,
+          createdAt: new Date().toISOString(),
+          items: [],
+          receiptPrintCount: 1,
+          lastPrintedAt: new Date().toISOString(),
+        } as OrderDto)
+      ),
       syncPendingOrders: vi.fn(),
       deleteLocalOrder: vi.fn(),
       pricingRules: signal<PricingRuleDto[]>([]),
@@ -1082,8 +1097,8 @@ describe('PosComponent', () => {
     });
   });
 
-  describe('Ticket Visual de Comanda con Identificación de Cajero (ADR-0013)', () => {
-    it('debe mostrar el nombre del cajero en sesión activa en el ticket visual de venta', () => {
+  describe('Ticket In-Place con Animación Flip 3D y Motor de Reportes (TASK-1019)', () => {
+    it('debe renderizar el comprobante in-place desde el motor de reportes sin modal invasivo ni selector en POS', () => {
       component.lastOrder.set({
         id: 'order-ticket-1',
         branchId: 'branch-100',
@@ -1107,17 +1122,25 @@ describe('PosComponent', () => {
       component.showTicketModal.set(true);
       fixture.detectChanges();
 
-      const ticketModal = fixture.nativeElement.querySelector('[data-testid="ticket-modal"]');
-      expect(ticketModal).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="ticket-modal"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="pos-select-receipt-template"]')).toBeNull();
 
-      const cashierElem = fixture.nativeElement.querySelector('[data-testid="ticket-cashier-name"]');
-      expect(cashierElem).toBeTruthy();
-      expect(cashierElem.textContent).toContain('Juan Cajero');
+      const confirmView = fixture.nativeElement.querySelector('[data-testid="pos-confirmation-view"]') as HTMLElement;
+      expect(confirmView).toBeTruthy();
+      expect(confirmView.className).toContain('animate-card-flip-in');
+
+      const previewIframe = fixture.nativeElement.querySelector('[data-testid="pos-receipt-preview-iframe"]') as HTMLIFrameElement;
+      expect(previewIframe).toBeTruthy();
+      expect(previewIframe.getAttribute('sandbox')).toBe('');
+
+      const html = component.receiptPreviewRawHtml();
+      expect(html).toContain('TKT-9999');
+      expect(html).toContain('Hamburguesa Doble');
     });
 
-    it('debe mostrar etiquetas cortas en mm en el selector de comprobante y exponer botones de salida explícitos (BUG-901)', () => {
+    it('permite agregar ítems en segundo plano, muestra contador en Nueva Venta y cierra con botón o Escape', () => {
       component.lastOrder.set({
-        id: 'ord-bug-901',
+        id: 'ord-bg-1',
         branchId: 'branch-100',
         cashShiftId: 'shift-open-uuid-1',
         cashierId: 'usr-1',
@@ -1126,79 +1149,30 @@ describe('PosComponent', () => {
         paymentMethod: 'CASH',
         totalAmount: 210.0,
         createdAt: '2026-11-27T11:41:01Z',
-        items: [
-          {
-            dishId: 'p-1',
-            dishName: 'Casuales 80',
-            quantity: 1,
-            unitPrice: 80.0,
-            subtotal: 80.0,
-          },
-        ],
+        items: [{ dishId: 'p-1', dishName: 'Hamburguesa Doble', quantity: 1, unitPrice: 35.0, subtotal: 35.0 }],
       });
-      component.availableReceiptTemplates.set([
-        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-58', name: 'Ticket POS 58mm Ultra Compacto', paperFormat: 'ROLL_58MM', stylePreset: 'MINIMALIST' },
-        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-80-min', name: 'Ticket POS 80mm Compacto (Ahorrador)', paperFormat: 'ROLL_80MM', stylePreset: 'MINIMALIST' },
-        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-80-det', name: 'Ticket POS 80mm Detallado (Completo)', paperFormat: 'ROLL_80MM', stylePreset: 'DETAILED' },
-        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-letter', name: 'Comprobante Carta', paperFormat: 'LETTER', stylePreset: 'DETAILED' },
-      ]);
-      component.selectedReceiptTemplateId.set('tpl-58');
       component.showTicketModal.set(true);
       fixture.detectChanges();
 
-      const selectEl: HTMLSelectElement | null = fixture.nativeElement.querySelector('[data-testid="pos-select-receipt-template"]');
-      expect(selectEl).toBeTruthy();
-      const options = Array.from(selectEl!.querySelectorAll('option'));
-      expect(options.map((opt) => opt.textContent?.trim())).toEqual(['58mm', '80mm Comp.', '80mm Det.', 'Carta']);
-      expect(options.map((opt) => opt.title)).toEqual([
-        'Ticket POS 58mm Ultra Compacto',
-        'Ticket POS 80mm Compacto (Ahorrador)',
-        'Ticket POS 80mm Detallado (Completo)',
-        'Comprobante Carta',
-      ]);
+      // Mientras el comprobante está abierto, agregar producto en segundo plano actualiza totalItemsCount
+      mockPosService.totalItemsCount.set(2);
+      fixture.detectChanges();
 
-      const closeXBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="close-ticket-x-btn"]');
-      const closeFooterBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('[data-testid="close-ticket-btn"]');
-      expect(closeXBtn).toBeTruthy();
+      const closeFooterBtn = fixture.nativeElement.querySelector('[data-testid="close-ticket-btn"]') as HTMLButtonElement;
       expect(closeFooterBtn).toBeTruthy();
-
-      closeXBtn!.click();
-      fixture.detectChanges();
-      expect(component.showTicketModal()).toBe(false);
-      expect(component.lastOrder()).toBeNull();
-    });
-
-    it('debe cerrar el modal de comprobante al hacer click en el backdrop o presionar Escape, pero no al clickear la tarjeta (BUG-901)', () => {
-      component.lastOrder.set({
-        id: 'ord-bug-901-esc',
-        branchId: 'branch-100',
-        cashShiftId: 'shift-open-uuid-1',
-        cashierId: 'usr-1',
-        ticketNumber: 'T-1002',
-        orderStatus: 'PAID',
-        paymentMethod: 'CASH',
-        totalAmount: 50.0,
-        createdAt: '2026-11-27T11:45:00Z',
-        items: [{ dishId: 'p-1', dishName: 'Sopa', quantity: 1, unitPrice: 50.0, subtotal: 50.0 }],
-      });
-      component.showTicketModal.set(true);
-      fixture.detectChanges();
-
-      const cardEl: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="ticket-modal-card"]');
-      expect(cardEl).toBeTruthy();
-      cardEl!.click();
-      fixture.detectChanges();
+      expect(closeFooterBtn.textContent).toContain('Nueva Venta (2 en carrito)');
       expect(component.showTicketModal()).toBe(true);
 
-      const backdropEl: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="ticket-modal-backdrop"]');
-      expect(backdropEl).toBeTruthy();
-      backdropEl!.click();
+      const closeXBtn = fixture.nativeElement.querySelector('[data-testid="close-ticket-x-btn"]') as HTMLButtonElement;
+      closeXBtn.click();
       fixture.detectChanges();
       expect(component.showTicketModal()).toBe(false);
       expect(component.lastOrder()).toBeNull();
+      expect(mockPosService.clearCart).not.toHaveBeenCalled();
 
+      // Reabrir y probar Escape
       component.lastOrder.set({
-        id: 'ord-bug-901-esc-2',
+        id: 'ord-bg-2',
         branchId: 'branch-100',
         cashShiftId: 'shift-open-uuid-1',
         cashierId: 'usr-1',
@@ -1216,6 +1190,44 @@ describe('PosComponent', () => {
       fixture.detectChanges();
       expect(component.showTicketModal()).toBe(false);
       expect(component.lastOrder()).toBeNull();
+    });
+
+    it('ofrece Ampliar vista previa solo para formato LETTER y registra printCount al imprimir', async () => {
+      component.lastOrder.set({
+        id: 'ord-letter-1',
+        branchId: 'branch-100',
+        cashShiftId: 'shift-open-uuid-1',
+        cashierId: 'usr-1',
+        ticketNumber: 'T-9001',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 120.0,
+        receiptPrintCount: 0,
+        createdAt: '2026-12-09T10:00:00Z',
+        items: [{ dishId: 'p-1', dishName: 'Membresía Full', quantity: 1, unitPrice: 120.0, subtotal: 120.0 }],
+      });
+      component.availableReceiptTemplates.set([
+        { ...FALLBACK_POS_RECEIPT_TEMPLATE, id: 'tpl-letter', name: 'Carta Formal', paperFormat: 'LETTER', stylePreset: 'DETAILED' },
+      ]);
+      component.selectedReceiptTemplateId.set('tpl-letter');
+      component.showTicketModal.set(true);
+      fixture.detectChanges();
+
+      const expandBtn = fixture.nativeElement.querySelector('[data-testid="expand-letter-receipt-btn"]') as HTMLButtonElement;
+      expect(expandBtn).toBeTruthy();
+      expandBtn.click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="letter-receipt-preview-modal"]')).toBeTruthy();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="letter-receipt-preview-modal"]')).toBeNull();
+      expect(component.showTicketModal()).toBe(true);
+
+      await component.printTicket();
+      fixture.detectChanges();
+      expect(mockPosService.recordOrderPrint).toHaveBeenCalledWith('ord-letter-1');
+      expect(component.lastOrder()?.receiptPrintCount).toBe(1);
     });
   });
 
@@ -2382,10 +2394,9 @@ describe('PosComponent', () => {
         ]
       );
       expect(component.ticketChangeAmount()).toBe(10);
-      const breakdown = fixture.nativeElement.querySelector('[data-testid="ticket-mixed-payments-breakdown"]');
-      expect(breakdown).toBeTruthy();
-      expect(breakdown.textContent).toContain('QR');
-      expect(breakdown.textContent).toContain('60.00');
+      const html = component.receiptPreviewRawHtml();
+      expect(html).toContain('QR');
+      expect(html).toContain('60.00');
     });
 
     it('debe excluir métodos ya elegidos en otras filas de Pago Mixto y limitar líneas al máximo configurado', () => {

@@ -2,6 +2,7 @@ import { Component, OnInit, effect, inject, input, output, signal, computed } fr
 import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FinanceService } from '../../../../core/services/finance.service';
+import { PosService } from '../../../../core/services/pos.service';
 import { ReportingService } from '../../../../core/reporting/reporting.service';
 import { ReportPrintService } from '../../../../core/reporting/report-print.service';
 import { ShiftAuditDetailDto, OrderAuditSummaryDto, formatExpenseTypeLabel } from '../../../../core/models/finance.models';
@@ -29,6 +30,7 @@ export class ShiftSalesDetailViewComponent implements OnInit {
   private readonly financeService = inject(FinanceService);
   private readonly reportingService = inject(ReportingService);
   private readonly reportPrintService = inject(ReportPrintService);
+  private readonly posService = inject(PosService, { optional: true });
 
   readonly shiftId = input.required<string>();
   readonly goBack = output<void>();
@@ -50,6 +52,11 @@ export class ShiftSalesDetailViewComponent implements OnInit {
   readonly availableTemplates = signal<ReportTemplate[]>([]);
   readonly selectedPrintTemplateId = signal<string>('DEFAULT');
   readonly isPrinting = signal<boolean>(false);
+  readonly localPrintCounts = signal<Record<string, number>>({});
+
+  getEffectivePrintCount(order: OrderAuditSummaryDto): number {
+    return this.localPrintCounts()[order.id] ?? order.receiptPrintCount ?? 0;
+  }
 
   getCompactReceiptTemplateLabel(tpl: ReportTemplate): string {
     return formatCompactReceiptTemplateLabel(tpl, this.availableTemplates());
@@ -159,6 +166,21 @@ export class ShiftSalesDetailViewComponent implements OnInit {
         .printReceipt(tpl, printData)
         .then(() => {
           this.isPrinting.set(false);
+          const optimisticCount = this.getEffectivePrintCount(order) + 1;
+          this.localPrintCounts.update((map) => ({ ...map, [order.id]: optimisticCount }));
+          this.posService?.recordOrderPrint?.(order.id).subscribe({
+            next: (updated) => {
+              if (updated && typeof updated.receiptPrintCount === 'number') {
+                this.localPrintCounts.update((map) => ({
+                  ...map,
+                  [order.id]: updated.receiptPrintCount!,
+                }));
+              }
+            },
+            error: () => {
+              // Registro no bloqueante
+            },
+          });
           this.feedbackMessage.set({
             type: 'success',
             text: `Ticket #${order.ticketNumber} enviado a impresión (${tpl.name}).`,

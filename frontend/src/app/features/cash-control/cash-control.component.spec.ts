@@ -526,4 +526,45 @@ describe('CashControlComponent', () => {
     expect(offlineBox.textContent).toContain('LOCAL-9909');
     expect(offlineBox.textContent).toContain('Pendiente de sincronizar');
   });
+
+  it('debe registrar impresiones vía PosService.recordOrderPrint y resaltar en ámbar cuando receiptPrintCount >= 2 (TASK-1019)', async () => {
+    const order = { ...mockOrders[0], receiptPrintCount: 1 };
+    component.financeService.shiftOrders.set([order, ...mockOrders.slice(1)]);
+    component.availableReceiptTemplates.set([
+      {
+        id: 'tpl-1',
+        code: 'POS_80MM_MIN',
+        name: 'Ticket Estándar Térmico',
+        paperFormat: 'ROLL_80MM',
+        stylePreset: 'MINIMALIST',
+        moduleCode: 'POS',
+        reportType: 'SALES_RECEIPT',
+        htmlTemplate: '<div/>',
+        cssStyles: '',
+        isSystemPreset: true,
+        isActive: true,
+      },
+    ]);
+    component.selectedReceiptTemplateId.set('tpl-1');
+    component.viewOrderDetail(order);
+    fixture.detectChanges();
+
+    const recordSpy = vi
+      .spyOn(component.posService, 'recordOrderPrint')
+      .mockReturnValue(of({ ...order, receiptPrintCount: 2, lastPrintedAt: '2026-12-09T18:00:00Z' }));
+    const printSpy = vi.spyOn(component.reportPrintService, 'printReceipt').mockResolvedValue();
+
+    await component.printOrder(order);
+    fixture.detectChanges();
+
+    expect(printSpy).toHaveBeenCalled();
+    expect(recordSpy).toHaveBeenCalledWith('ord-1');
+    expect(component.financeService.shiftOrders()[0].receiptPrintCount).toBe(2);
+    expect(component.selectedOrder()?.receiptPrintCount).toBe(2);
+
+    const badge = fixture.nativeElement.querySelector('[data-testid="cash-order-print-count"]') as HTMLElement;
+    expect(badge).toBeTruthy();
+    expect(badge.textContent).toContain('2');
+    expect(badge.className).toContain('bg-lightwarning');
+  });
 });

@@ -909,9 +909,9 @@
     <aside
       data-testid="pos-cart"
       [class.hidden]="!showCheckoutModal() && rightPanelView() !== 'confirmation'"
-      [class.fixed]="showCheckoutModal()"
-      [class.inset-0]="showCheckoutModal()"
-      [class.z-50]="showCheckoutModal()"
+      [class.fixed]="showCheckoutModal() || rightPanelView() === 'confirmation'"
+      [class.inset-0]="showCheckoutModal() || rightPanelView() === 'confirmation'"
+      [class.z-50]="showCheckoutModal() || rightPanelView() === 'confirmation'"
       [class.flex]="showCheckoutModal() || rightPanelView() === 'confirmation'"
       class="card lg:static lg:z-auto lg:flex w-full lg:w-[390px] xl:w-[420px] flex-col shrink-0 bg-surface border border-border rounded-[7px] shadow-md overflow-hidden"
     >
@@ -1866,26 +1866,129 @@
         </button>
       </div>
       } @else {
-      <!-- VISTA 3: CONFIRMACIÓN DE PAGO IN-PLACE (Stitch ./tmp/suscripciones/code.html) -->
-      <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-4" data-testid="pos-confirmation-view">
-        <div class="w-14 h-14 rounded-full bg-lightsuccess text-success flex items-center justify-center text-2xl font-bold shadow-xs">
-          ✓
-        </div>
-        <div>
-          <h3 class="text-base font-bold text-link">¡Venta Registrada!</h3>
-          @if (lastOrder(); as ord) {
-            <p class="text-xs text-bodytext mt-1 font-mono">Ticket {{ ord.ticketNumber }} · Bs. {{ ord.totalAmount | number:'1.2-2' }}</p>
-          }
-        </div>
-        <button
-          type="button"
-          data-testid="pos-new-sale-btn"
-          (click)="closeTicketModal()"
-          class="btn w-full py-2.5 bg-primary hover:bg-primaryemphasis text-white font-bold text-xs rounded-[7px] cursor-pointer"
+      <!-- VISTA 3: CONFIRMACIÓN Y TICKET IN-PLACE CON FLIP 3D + MOTOR DE REPORTES (TASK-1019) -->
+      @if (lastOrder(); as order) {
+        <div
+          class="flex-1 flex flex-col min-h-0 animate-card-flip-in"
+          data-testid="pos-confirmation-view"
         >
-          Nueva Venta
-        </button>
-      </div>
+          <!-- Cabecera compacta fija -->
+          <div class="px-4 py-3 border-b border-success/30 bg-lightsuccess/70 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-full bg-success text-white flex items-center justify-center text-base font-bold shadow-xs shrink-0">
+                ✓
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h3 class="text-sm font-bold text-link truncate">¡Venta Registrada!</h3>
+                  <span class="px-1.5 py-0.5 rounded bg-surface border border-border text-[10px] font-mono font-bold text-primary">
+                    #{{ order.ticketNumber }}
+                  </span>
+                </div>
+                <p class="text-xs font-mono text-link/90 truncate mt-0.5">
+                  <strong class="text-primary">Bs. {{ order.totalAmount | number:'1.2-2' }}</strong>
+                  @if ((order.paymentMethod === 'CASH' || order.paymentMethod === 'MIXED') && ticketChangeAmount() > 0) {
+                    <span class="text-success font-bold ml-1.5">· Vuelto: Bs. {{ ticketChangeAmount() | number:'1.2-2' }}</span>
+                  }
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              (click)="closeTicketModal()"
+              data-testid="close-ticket-x-btn"
+              aria-label="Cerrar comprobante"
+              title="Cerrar (Esc)"
+              class="w-7 h-7 rounded-md flex items-center justify-center text-base font-bold text-bodytext hover:text-link hover:bg-surface/80 cursor-pointer transition-colors shrink-0"
+            >
+              &times;
+            </button>
+          </div>
+
+          <!-- Ranura animada tipo impresora desplegando la plantilla real del Motor de Reportes -->
+          <div class="flex-1 overflow-y-auto p-3.5 bg-surface-muted/60 flex flex-col items-center gap-2.5">
+            @if (order.ticketNumber.startsWith('LOCAL-')) {
+              <div class="w-full px-2.5 py-1.5 rounded-md text-[11px] font-semibold bg-lightwarning text-warning border border-warning/40 text-center">
+                🟠 Guardado localmente (pendiente de sincronizar)
+              </div>
+            }
+
+            <div class="w-full flex flex-col items-center animate-receipt-slide-out">
+              <div class="w-3/4 max-w-[290px] h-1.5 rounded-full bg-border/80 mb-0.5 shadow-inner"></div>
+
+              @if (isLetterReceiptPreview()) {
+                <div class="w-full rounded-lg border border-border bg-white shadow-md overflow-hidden">
+                  <div class="relative h-[300px] overflow-hidden bg-white">
+                    <iframe
+                      data-testid="pos-receipt-preview-iframe"
+                      sandbox=""
+                      title="Vista previa del comprobante Carta"
+                      [srcdoc]="receiptPreviewSafeHtml()"
+                      class="w-[780px] h-[620px] border-0 origin-top-left scale-[0.45] pointer-events-none bg-white"
+                    ></iframe>
+                  </div>
+                  <div class="px-3 py-2 border-t border-border bg-surface-muted/50 flex items-center justify-between gap-2">
+                    <span class="text-[11px] text-bodytext truncate">{{ activeReceiptTemplate().name }}</span>
+                    <button
+                      type="button"
+                      data-testid="expand-letter-receipt-btn"
+                      (click)="showExpandedReceiptModal.set(true)"
+                      class="px-2.5 py-1 rounded-md bg-lightprimary text-primary hover:bg-primary hover:text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    >
+                      <app-icon name="external-link" size="xs"></app-icon>
+                      <span>Ampliar vista previa</span>
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div
+                  class="rounded-b-md border border-border bg-white shadow-md overflow-hidden"
+                  [class.w-[240px]]="activeReceiptTemplate().paperFormat === 'ROLL_58MM'"
+                  [class.w-[318px]]="activeReceiptTemplate().paperFormat !== 'ROLL_58MM'"
+                  [class.max-w-full]="true"
+                >
+                  <iframe
+                    data-testid="pos-receipt-preview-iframe"
+                    sandbox=""
+                    title="Vista previa del comprobante térmico"
+                    [srcdoc]="receiptPreviewSafeHtml()"
+                    class="w-full min-h-[360px] border-0 bg-white block"
+                  ></iframe>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Pie fijo: únicamente Imprimir (+ contador) y Nueva Venta (+ ítems en segundo plano) -->
+          <div class="p-3 border-t border-border bg-surface flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              (click)="printTicket()"
+              [disabled]="isPrintingReceipt()"
+              data-testid="print-ticket-btn"
+              class="btn btn-light-primary text-xs py-2.5 px-3.5 rounded-[7px] font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <span>🖨️</span>
+              <span>
+                {{ isPrintingReceipt() ? 'Imprimiendo...' : ((order.receiptPrintCount ?? 0) > 0 ? 'Imprimir (' + order.receiptPrintCount + ')' : 'Imprimir') }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="closeTicketModal()"
+              data-testid="close-ticket-btn"
+              class="btn flex-1 bg-primary hover:bg-primaryemphasis text-white text-xs py-2.5 px-3.5 rounded-[7px] font-bold shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>✅</span>
+              <span>
+                {{ posService.totalItemsCount() > 0 ? 'Nueva Venta (' + posService.totalItemsCount() + ' en carrito)' : 'Nueva Venta' }}
+              </span>
+            </button>
+          </div>
+        </div>
+      }
       }
     </aside>
 
@@ -2006,268 +2109,42 @@
     </div>
   </app-bottom-sheet>
 
-  <!-- Modales de Comprobante (Ticket) -->
-
-  <!-- ========================================================================= -->
-  <!-- MODAL DE TICKET / COMPROBANTE DE VENTA (IMPRIMIBLE)                       -->
-  <!-- ========================================================================= -->
-  @if (showTicketModal() && lastOrder(); as order) {
+  <!-- Vista previa ampliada bajo demanda solo para comprobantes Carta (LETTER) -->
+  @if (showTicketModal() && showExpandedReceiptModal() && isLetterReceiptPreview() && lastOrder(); as order) {
     <div
-      data-testid="ticket-modal"
+      data-testid="letter-receipt-preview-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="Comprobante de venta"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4"
+      aria-label="Vista previa ampliada de comprobante Carta"
+      class="fixed inset-0 z-[100] flex items-center justify-center p-4"
     >
       <div
-        data-testid="ticket-modal-backdrop"
         aria-hidden="true"
-        (click)="closeTicketModal()"
+        (click)="showExpandedReceiptModal.set(false)"
         class="fixed inset-0 bg-black/60 backdrop-blur-xs"
       ></div>
-      <div
-        data-testid="ticket-modal-card"
-        class="relative z-10 card w-full max-w-sm bg-white dark:bg-dark rounded-[7px] shadow-2xl border border-border dark:border-darkborder flex flex-col max-h-[92vh] overflow-hidden"
-      >
-        <!-- Barra superior no imprimible para cierre rápido -->
-        <div class="px-4 py-2.5 border-b border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-between gap-2 shrink-0">
-          <span class="text-xs font-bold uppercase tracking-wide text-bodytext dark:text-darklink">
-            Comprobante {{ order.ticketNumber }}
+      <div class="relative z-10 card w-full max-w-3xl h-[86vh] bg-surface border border-border rounded-xl shadow-2xl flex flex-col overflow-hidden animate-modal-in">
+        <div class="px-4 py-3 border-b border-border bg-surface-muted flex items-center justify-between gap-2 shrink-0">
+          <span class="text-xs font-bold uppercase tracking-wide text-link">
+            Vista Previa Carta · #{{ order.ticketNumber }}
           </span>
           <button
             type="button"
-            (click)="closeTicketModal()"
-            data-testid="close-ticket-x-btn"
-            aria-label="Cerrar comprobante"
-            title="Cerrar (Esc)"
-            class="w-7 h-7 rounded-[6px] flex items-center justify-center text-base font-bold text-bodytext hover:text-link hover:bg-border/40 dark:text-darklink dark:hover:text-white cursor-pointer transition-colors"
+            (click)="showExpandedReceiptModal.set(false)"
+            class="w-7 h-7 rounded-md flex items-center justify-center text-base font-bold text-bodytext hover:text-link hover:bg-border/40 cursor-pointer"
+            aria-label="Cerrar vista previa ampliada"
           >
             &times;
           </button>
         </div>
-
-        <!-- Contenido Imprimible del Ticket -->
-        <div id="printable-ticket" class="p-5 overflow-y-auto flex flex-col font-mono text-xs text-link dark:text-white">
-          
-          <!-- Encabezado del Ticket -->
-          <div class="text-center pb-3 border-b border-dashed border-border dark:border-darkborder">
-            <h3 class="text-base font-bold tracking-wider uppercase">RESTAURANTE</h3>
-            <p class="text-[11px] text-bodytext dark:text-darklink mt-0.5">Terminal Punto de Venta</p>
-            <p class="text-[10px] text-bodytext dark:text-darklink">NIT: 12345678</p>
-            
-            <!-- Badge de Estado de Sincronización del Pedido (solo visible si quedó pendiente offline) -->
-            @if (order.ticketNumber.startsWith('LOCAL-')) {
-              <div class="mt-2 flex justify-center">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-bold bg-lightwarning text-warning border border-warning/30">
-                  🟠 Guardado localmente (pendiente de sincronizar)
-                </span>
-              </div>
-            }
-
-            <!-- Distintivo Prominente de Modalidad de Servicio (ADR-0020 / TASK-505) -->
-            <div
-              data-testid="ticket-modality-banner"
-              class="mt-2.5 py-1 px-2 border-2 border-dashed text-center font-bold text-xs uppercase tracking-wider"
-              [class.border-amber-500]="order.orderType === 'TAKEOUT'"
-              [class.bg-amber-50]="order.orderType === 'TAKEOUT'"
-              [class.text-amber-800]="order.orderType === 'TAKEOUT'"
-              [class.border-purple-500]="order.orderType === 'SCHEDULED_PICKUP'"
-              [class.bg-purple-50]="order.orderType === 'SCHEDULED_PICKUP'"
-              [class.text-purple-800]="order.orderType === 'SCHEDULED_PICKUP'"
-              [class.border-emerald-500]="order.orderType === 'DELIVERY'"
-              [class.bg-emerald-50]="order.orderType === 'DELIVERY'"
-              [class.text-emerald-800]="order.orderType === 'DELIVERY'"
-              [class.border-border]="order.orderType === 'DINE_IN'"
-              [class.text-link]="order.orderType === 'DINE_IN'"
-            >
-              @switch (order.orderType) {
-                @case ('TAKEOUT') {
-                  *** PARA LLEVAR ***
-                }
-                @case ('SCHEDULED_PICKUP') {
-                  *** ENCARGO PARA RECOGER ***
-                }
-                @case ('DELIVERY') {
-                  *** DELIVERY / A DOMICILIO ***
-                }
-                @default {
-                  CONSUMO EN SALÓN
-                }
-              }
-            </div>
-          </div>
-
-          <!-- Metadatos de la Orden -->
-          <div class="py-2.5 border-b border-dashed border-border dark:border-darkborder space-y-1">
-            <div class="flex justify-between">
-              <span class="text-bodytext dark:text-darklink">N° TICKET:</span>
-              <span class="font-bold">{{ order.ticketNumber }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-bodytext dark:text-darklink">FECHA/HORA:</span>
-              <span>{{ (order.createdAt || fallbackTicketDate()) | date:'dd/MM/yyyy HH:mm:ss':'America/La_Paz' }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-bodytext dark:text-darklink">CAJERO:</span>
-              <span class="font-bold" data-testid="ticket-cashier-name">{{ cashierName() }}</span>
-            </div>
-            @if (order.customerName) {
-              <div class="flex justify-between">
-                <span class="text-bodytext dark:text-darklink">CLIENTE:</span>
-                <span class="font-bold" data-testid="ticket-customer-name">{{ order.customerName }}</span>
-              </div>
-            }
-            @if (order.customerPhone) {
-              <div class="flex justify-between">
-                <span class="text-bodytext dark:text-darklink">TEL / WHATSAPP:</span>
-                <span class="font-bold" data-testid="ticket-customer-phone">{{ order.customerPhone }}</span>
-              </div>
-            }
-            @if (order.deliveryAddress) {
-              <div class="pt-1 text-[10px] text-bodytext dark:text-darklink" data-testid="ticket-delivery-address">
-                <span class="font-bold">DIRECCIÓN:</span> {{ order.deliveryAddress }}
-              </div>
-            }
-            @if (order.deliveryNotes) {
-              <div class="pt-0.5 text-[10px] text-bodytext dark:text-darklink" data-testid="ticket-delivery-notes">
-                <span class="font-bold">DESPACHO / NOTAS:</span> {{ order.deliveryNotes }}
-              </div>
-            }
-            <div class="flex justify-between">
-              <span class="text-bodytext dark:text-darklink">MÉTODO:</span>
-              <span class="font-bold">{{ getPaymentMethodLabel(order.paymentMethod) }}</span>
-            </div>
-            @if (order.payments && order.payments.length > 1) {
-              <div class="pt-1 pl-2 space-y-0.5 text-[10px] text-bodytext dark:text-darklink" data-testid="ticket-mixed-payments-breakdown">
-                @for (p of order.payments; track p.paymentMethod) {
-                  <div class="flex justify-between">
-                    <span>• {{ getPaymentMethodShortLabel(p.paymentMethod) }}</span>
-                    <span class="font-mono font-semibold">Bs. {{ p.amount | number:'1.2-2' }}</span>
-                  </div>
-                }
-              </div>
-            }
-            @if (order.notes) {
-              <div class="pt-1 text-[10px] text-bodytext dark:text-darklink">
-                <span class="font-bold">NOTAS:</span> {{ order.notes }}
-              </div>
-            }
-          </div>
-
-          <!-- Tabla de Ítems del Pedido -->
-          <div class="py-2.5 border-b border-dashed border-border dark:border-darkborder space-y-2">
-            <div class="flex justify-between font-bold text-[11px] text-bodytext dark:text-darklink pb-1 border-b border-border/40">
-              <span class="w-1/2">CAN &times; PLATO</span>
-              <span class="w-1/4 text-right">P.U.</span>
-              <span class="w-1/4 text-right">SUBTOTAL</span>
-            </div>
-
-            @for (item of order.items; track item.dishId || $index) {
-              <div class="flex justify-between items-baseline">
-                <div class="w-1/2">
-                  <div class="font-semibold">{{ item.quantity }} &times; {{ item.dishName }}</div>
-                  @if (item.selections && item.selections.length > 0) {
-                    <div class="text-[9px] text-bodytext dark:text-darklink pl-1.5 space-y-0.5">
-                      @for (sel of item.selections; track sel.id || $index) {
-                        <div>• {{ sel.slotLabel }}: {{ sel.selectedDishName }}</div>
-                      }
-                    </div>
-                  }
-                  @if (item.modifiers && item.modifiers.length > 0) {
-                    <div class="text-[9px] text-bodytext dark:text-darklink pl-1.5 space-y-0.5">
-                      @for (mod of item.modifiers; track mod.modifierId || $index) {
-                        <div>+ {{ mod.modifierName || mod.name }} (+Bs. {{ mod.additionalPrice | number:'1.2-2' }})</div>
-                      }
-                    </div>
-                  }
-                  @if (item.notes) {
-                    <div class="text-[9px] text-bodytext dark:text-darklink italic">📝 Nota: {{ item.notes }}</div>
-                  }
-                </div>
-                <div class="w-1/4 text-right text-bodytext dark:text-darklink">
-                  {{ item.unitPrice | number:'1.2-2' }}
-                </div>
-                <div class="w-1/4 text-right font-bold">
-                  {{ item.subtotal | number:'1.2-2' }}
-                </div>
-              </div>
-            }
-          </div>
-
-          <!-- Resumen de Pago -->
-          <div class="pt-3 pb-2 space-y-1.5">
-            @if (order.deliveryFee && order.deliveryFee > 0) {
-              <div class="flex justify-between text-[11px] text-bodytext dark:text-darklink font-semibold" data-testid="ticket-delivery-fee-row">
-                <span>COSTO DE ENVÍO:</span>
-                <span>Bs. {{ order.deliveryFee | number:'1.2-2' }}</span>
-              </div>
-            }
-            <div class="flex justify-between text-sm font-black">
-              <span>TOTAL PAGADO:</span>
-              <span class="text-primary">Bs. {{ order.totalAmount | number:'1.2-2' }}</span>
-            </div>
-
-            @if ((order.paymentMethod === 'CASH' || order.paymentMethod === 'MIXED') && ticketReceivedAmount() >= order.totalAmount && (order.paymentMethod === 'CASH' || ticketChangeAmount() > 0)) {
-              <div class="flex justify-between text-[11px] text-bodytext dark:text-darklink">
-                <span>{{ order.paymentMethod === 'MIXED' ? 'Total Entregado:' : 'Efectivo Recibido:' }}</span>
-                <span>Bs. {{ ticketReceivedAmount() | number:'1.2-2' }}</span>
-              </div>
-              <div class="flex justify-between text-[11px] text-success font-bold">
-                <span>Cambio / Vuelto:</span>
-                <span>Bs. {{ ticketChangeAmount() | number:'1.2-2' }}</span>
-              </div>
-            }
-          </div>
-
-          <!-- Mensaje Final del Ticket -->
-          <div class="text-center pt-3 mt-1 border-t border-dashed border-border dark:border-darkborder text-[10px] text-bodytext dark:text-darklink">
-            <p>¡Gracias por su preferencia!</p>
-            <p class="mt-0.5">Conserve este comprobante para cualquier reclamo.</p>
-          </div>
-
+        <div class="flex-1 overflow-auto bg-surface-muted/40 p-4">
+          <iframe
+            sandbox=""
+            title="Comprobante Carta completo"
+            [srcdoc]="receiptPreviewSafeHtml()"
+            class="w-full h-full min-h-[600px] bg-white rounded border border-border shadow-sm"
+          ></iframe>
         </div>
-
-        <!-- Botones de Acción del Modal de Ticket -->
-        <div class="p-3 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <button
-              type="button"
-              (click)="printTicket()"
-              [disabled]="isPrintingReceipt()"
-              data-testid="print-ticket-btn"
-              class="btn btn-light-primary text-xs py-2 px-2.5 rounded-[7px] font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
-            >
-              <span>🖨️</span>
-              <span>{{ isPrintingReceipt() ? 'Imprimiendo...' : 'Imprimir' }}</span>
-            </button>
-
-            @if (availableReceiptTemplates().length > 1) {
-              <select
-                [ngModel]="selectedReceiptTemplateId()"
-                (ngModelChange)="selectedReceiptTemplateId.set($event)"
-                class="form-select text-xs py-1.5 px-2 w-auto max-w-[116px] shrink-0 rounded border border-border dark:border-darkborder bg-surface text-link dark:text-white"
-                data-testid="pos-select-receipt-template"
-                aria-label="Formato de papel"
-                [title]="selectedReceiptTemplateTitle()"
-              >
-                @for (tpl of availableReceiptTemplates(); track tpl.id) {
-                  <option [value]="tpl.id" [title]="tpl.name">{{ getCompactReceiptTemplateLabel(tpl) }}</option>
-                }
-              </select>
-            }
-          </div>
-
-          <button
-            type="button"
-            (click)="closeTicketModal()"
-            data-testid="close-ticket-btn"
-            class="btn bg-primary hover:bg-primaryemphasis text-white text-xs py-2 px-3.5 rounded-[7px] font-bold shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <span>✅</span>
-            <span>Nueva Venta</span>
-          </button>
-        </div>
-
       </div>
     </div>
   }

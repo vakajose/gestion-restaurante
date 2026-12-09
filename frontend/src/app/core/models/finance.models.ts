@@ -161,6 +161,8 @@ export interface OrderAuditSummaryDto {
   orderType: string;
   cancellationReason?: string;
   payments?: OrderPaymentSummaryDto[];
+  receiptPrintCount?: number;
+  lastPrintedAt?: string | null;
 }
 
 export interface ShiftAuditDetailDto {

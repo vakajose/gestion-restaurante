@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { PosService } from '../../core/services/pos.service';
@@ -17,10 +18,7 @@ import { HeldCartEntry, PosHeldCartsService } from '../../core/services/pos-held
 import { CustomerDirectoryItemDto } from '../../core/models/gym.models';
 import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
-import {
-  ReportTemplate,
-  formatCompactReceiptTemplateLabel,
-} from '../../core/reporting/reporting.models';
+import { ReportTemplate } from '../../core/reporting/reporting.models';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   CachedProduct,
@@ -74,23 +72,56 @@ export class PosComponent implements OnInit {
   readonly posHeldCartsService = inject(PosHeldCartsService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
+  private readonly sanitizer = inject(DomSanitizer);
   readonly resolveMediaUrl = resolveMediaUrl;
 
   getProductImageUrl(prod: { imageUrl?: string | null }): string | null {
     return resolveMediaUrl(prod.imageUrl);
   }
 
-  // Plantillas de Impresión de Comprobantes (PB-075 / TASK-716)
+  // Plantillas de Impresión de Comprobantes (PB-075 / TASK-716 / TASK-1019)
   readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
   readonly selectedReceiptTemplateId = signal<string>('');
   readonly isPrintingReceipt = signal<boolean>(false);
-  readonly selectedReceiptTemplateTitle = computed<string>(() => {
+  readonly showExpandedReceiptModal = signal<boolean>(false);
+  readonly activeReceiptTemplate = computed<ReportTemplate>(() => {
+    const templates = this.availableReceiptTemplates();
     const selectedId = this.selectedReceiptTemplateId();
-    return (
-      this.availableReceiptTemplates().find((t) => t.id === selectedId)?.name ||
-      'Seleccionar formato de papel'
-    );
+    if (selectedId) {
+      const match = templates.find((t) => t.id === selectedId);
+      if (match) return match;
+    }
+    return templates[0] || FALLBACK_POS_RECEIPT_TEMPLATE;
   });
+  readonly isLetterReceiptPreview = computed<boolean>(
+    () => this.activeReceiptTemplate().paperFormat === 'LETTER'
+  );
+  readonly receiptPreviewRawHtml = computed<string>(() => {
+    const order = this.lastOrder();
+    if (!order) return '';
+    const template = this.activeReceiptTemplate();
+    const brandName = this.platformBrandingService?.brandName() || 'Tecton';
+    const companyName = this.authService.currentUser()?.tenantSlug || undefined;
+    const branchName =
+      typeof this.branchContextService.activeBranch === 'function'
+        ? this.branchContextService.activeBranch()?.name
+        : undefined;
+    const cashier =
+      this.authService.currentUser()?.fullName ||
+      this.authService.currentUser()?.username ||
+      order.cashierName;
+
+    const printData = this.reportPrintService.buildSalesReceiptData(order, {
+      brandName,
+      companyName,
+      branchName,
+      cashierName: cashier,
+    });
+    return this.reportPrintService.buildFullHtmlDocument(template, printData);
+  });
+  readonly receiptPreviewSafeHtml = computed<SafeHtml>(() =>
+    this.sanitizer.bypassSecurityTrustHtml(this.receiptPreviewRawHtml())
+  );
 
   // Filtros y Búsqueda
   readonly searchQuery = signal<string>('');
@@ -2466,6 +2497,11 @@ export class PosComponent implements OnInit {
       this.lastOrder.set(order);
       this.showCheckoutModal.set(false);
       this.showTicketModal.set(true);
+      this.showExpandedReceiptModal.set(false);
+      this.customerId.set(null);
+      this.customerName.set('');
+      this.customerPhone.set('');
+      this.orderNotes.set('');
 
       if (order.ticketNumber.startsWith('LOCAL-')) {
         this.showNotification('warning', `Pedido guardado localmente (${order.ticketNumber}). Se sincronizará al volver la conexión.`);
@@ -2499,19 +2535,20 @@ export class PosComponent implements OnInit {
   }
 
   closeTicketModal(): void {
+    this.showExpandedReceiptModal.set(false);
     this.showTicketModal.set(false);
     this.lastOrder.set(null);
     this.customerId.set(null);
   }
 
   onEscapeKey(): void {
+    if (this.showExpandedReceiptModal()) {
+      this.showExpandedReceiptModal.set(false);
+      return;
+    }
     if (this.showTicketModal()) {
       this.closeTicketModal();
     }
-  }
-
-  getCompactReceiptTemplateLabel(template: ReportTemplate): string {
-    return formatCompactReceiptTemplateLabel(template, this.availableReceiptTemplates());
   }
 
   loadReceiptTemplates(): void {
@@ -2582,7 +2619,10 @@ export class PosComponent implements OnInit {
 
       const brandName = this.platformBrandingService?.brandName() || 'Tecton';
       const companyName = this.authService.currentUser()?.tenantSlug || undefined;
-      const branchName = this.branchContextService.activeBranch()?.name;
+      const branchName =
+        typeof this.branchContextService.activeBranch === 'function'
+          ? this.branchContextService.activeBranch()?.name
+          : undefined;
       const cashierName = this.authService.currentUser()?.fullName || this.authService.currentUser()?.username || order.cashierName;
 
       const printData = this.reportPrintService.buildSalesReceiptData(order, {
@@ -2593,6 +2633,26 @@ export class PosComponent implements OnInit {
       });
 
       await this.reportPrintService.printReceipt(template, printData);
+
+      if (order.id && !order.ticketNumber.startsWith('LOCAL-')) {
+        if (typeof this.posService.recordOrderPrint === 'function') {
+          try {
+            const updated = await firstValueFrom(this.posService.recordOrderPrint(order.id));
+            this.lastOrder.update((curr) =>
+              curr && curr.id === order.id
+                ? {
+                    ...curr,
+                    receiptPrintCount:
+                      updated?.receiptPrintCount ?? (curr.receiptPrintCount ?? 0) + 1,
+                    lastPrintedAt: updated?.lastPrintedAt ?? curr.lastPrintedAt ?? null,
+                  }
+                : curr
+            );
+          } catch {
+            // Ignorar error de auditoría si se interrumpe conectividad durante la impresión
+          }
+        }
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al imprimir comprobante.';
       this.showNotification('error', msg);

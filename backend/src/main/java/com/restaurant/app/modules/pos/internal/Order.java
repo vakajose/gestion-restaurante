@@ -119,6 +119,15 @@ class Order {
     @Column(name = "price_override_by")
     private UUID priceOverrideBy;
 
+    @Column(name = "receipt_print_count", nullable = false)
+    private int receiptPrintCount = 0;
+
+    @Column(name = "last_printed_at")
+    private Instant lastPrintedAt;
+
+    @Column(name = "last_printed_by")
+    private UUID lastPrintedBy;
+
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
@@ -507,5 +516,23 @@ class Order {
 
     public void setPriceOverrideBy(UUID priceOverrideBy) {
         this.priceOverrideBy = priceOverrideBy;
+    }
+
+    public int getReceiptPrintCount() {
+        return receiptPrintCount;
+    }
+
+    public Instant getLastPrintedAt() {
+        return lastPrintedAt;
+    }
+
+    public UUID getLastPrintedBy() {
+        return lastPrintedBy;
+    }
+
+    public void recordReceiptPrint(UUID printedBy, Instant printedAt) {
+        this.receiptPrintCount += 1;
+        this.lastPrintedAt = printedAt != null ? printedAt : Instant.now();
+        this.lastPrintedBy = printedBy;
     }
 }

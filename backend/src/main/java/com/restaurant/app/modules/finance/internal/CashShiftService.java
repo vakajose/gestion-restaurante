@@ -422,7 +422,9 @@ class CashShiftService {
         BigDecimal totalAmount,
         String orderStatus,
         String orderType,
-        String cancellationReason
+        String cancellationReason,
+        Integer receiptPrintCount,
+        Instant lastPrintedAt
     ) {}
 
     private record OrderPaymentRow(
@@ -447,7 +449,7 @@ class CashShiftService {
             : toDto(shift, shift.getExpectedCash());
 
         List<OrderAuditRow> rawOrders = jdbcClient.sql("""
-            SELECT id, ticket_number, created_at, customer_name, payment_method, total_amount, order_status, order_type, cancellation_reason
+            SELECT id, ticket_number, created_at, customer_name, payment_method, total_amount, order_status, order_type, cancellation_reason, receipt_print_count, last_printed_at
             FROM orders
             WHERE tenant_id = :tenantId AND cash_shift_id = :shiftId
             ORDER BY created_at DESC
@@ -502,7 +504,9 @@ class CashShiftService {
                 order.orderStatus(),
                 order.orderType(),
                 order.cancellationReason(),
-                orderPayments
+                orderPayments,
+                order.receiptPrintCount() != null ? order.receiptPrintCount() : 0,
+                order.lastPrintedAt()
             ));
 
             if ("PAID".equalsIgnoreCase(order.orderStatus())) {

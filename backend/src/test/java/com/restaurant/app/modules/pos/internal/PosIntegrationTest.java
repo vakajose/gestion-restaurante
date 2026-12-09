@@ -435,4 +435,53 @@ class PosIntegrationTest {
                 .content(blockedMixedJson))
             .andExpect(status().isUnprocessableEntity());
     }
+
+    @Test
+    @DisplayName("Debe registrar contador de impresiones de comprobante, fecha y exponerlo en auditoría de turno (TASK-1019)")
+    void shouldTrackReceiptPrintCountAndExposeInFinanceAudit() throws Exception {
+        UUID clientTxId = UUID.randomUUID();
+        String createJson = String.format("""
+            {
+                "clientTransactionId": "%s",
+                "branchId": "%s",
+                "paymentMethod": "CASH",
+                "items": [
+                    {
+                        "dishId": "%s",
+                        "quantity": 1,
+                        "unitPrice": 35.00
+                    }
+                ]
+            }
+            """, clientTxId, branchId, demoDishId);
+
+        MvcResult createRes = mockMvc.perform(post("/api/v1/pos/orders")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createJson))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.receiptPrintCount").value(0))
+            .andReturn();
+
+        JsonNode createdNode = objectMapper.readTree(createRes.getResponse().getContentAsString());
+        String orderId = createdNode.get("id").asText();
+        String cashShiftId = createdNode.get("cashShiftId").asText();
+
+        mockMvc.perform(post("/api/v1/pos/orders/" + orderId + "/prints")
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(orderId))
+            .andExpect(jsonPath("$.receiptPrintCount").value(1))
+            .andExpect(jsonPath("$.lastPrintedAt").isNotEmpty());
+
+        mockMvc.perform(post("/api/v1/pos/orders/" + orderId + "/prints")
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.receiptPrintCount").value(2));
+
+        mockMvc.perform(get("/api/v1/finance/shifts/" + cashShiftId + "/audit-detail")
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.orders[?(@.id == '" + orderId + "')].receiptPrintCount").value(org.hamcrest.Matchers.contains(2)));
+    }
 }

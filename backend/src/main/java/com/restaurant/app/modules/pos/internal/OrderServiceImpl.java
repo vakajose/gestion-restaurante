@@ -919,7 +919,9 @@ class OrderServiceImpl implements PosPublicApi {
             order.getAppliedRuleIds(),
             order.getPriceOverrideBy(),
             order.getCustomerId(),
-            toPaymentDtos(order)
+            toPaymentDtos(order),
+            order.getReceiptPrintCount(),
+            order.getLastPrintedAt()
         );
     }
 
@@ -1072,6 +1074,38 @@ class OrderServiceImpl implements PosPublicApi {
             "ORDER_CANCELLED",
             AuditCategory.POS,
             AuditSeverity.WARN,
+            "ORDER",
+            saved.getId().toString(),
+            auditDetails,
+            null,
+            null
+        ));
+
+        return toOrderDto(saved);
+    }
+
+    @Transactional
+    public OrderDto recordReceiptPrint(UUID tenantId, UUID orderId, UUID printedBy) {
+        Order order = orderRepository.findByIdAndTenantId(orderId, tenantId)
+            .orElseThrow(() -> new NoSuchElementException("Orden no encontrada: " + orderId));
+
+        order.recordReceiptPrint(printedBy, Instant.now());
+        Order saved = orderRepository.saveAndFlush(order);
+
+        Map<String, Object> auditDetails = new HashMap<>();
+        auditDetails.put("ticketNumber", saved.getTicketNumber());
+        auditDetails.put("receiptPrintCount", saved.getReceiptPrintCount());
+        auditDetails.put("totalAmount", saved.getTotalAmount());
+
+        boolean isReprint = saved.getReceiptPrintCount() > 1;
+        eventPublisher.publishEvent(TenantAuditEvent.normal(
+            saved.getTenantId(),
+            saved.getBranchId(),
+            printedBy,
+            null,
+            isReprint ? "RECEIPT_REPRINTED" : "RECEIPT_PRINTED",
+            AuditCategory.POS,
+            isReprint ? AuditSeverity.WARN : AuditSeverity.INFO,
             "ORDER",
             saved.getId().toString(),
             auditDetails,

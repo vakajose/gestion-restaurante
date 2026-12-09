@@ -42,7 +42,9 @@ public record OrderDto(
     String appliedRuleIds,
     UUID priceOverrideBy,
     UUID customerId,
-    List<OrderPaymentDto> payments
+    List<OrderPaymentDto> payments,
+    int receiptPrintCount,
+    Instant lastPrintedAt
 ) {
     public OrderDto {
         items = items != null ? List.copyOf(items) : List.of();
@@ -53,6 +55,32 @@ public record OrderDto(
         orderDiscountType = (orderDiscountType != null && !orderDiscountType.isBlank()) ? orderDiscountType : "NONE";
         orderDiscountValue = orderDiscountValue != null ? orderDiscountValue : BigDecimal.ZERO;
         orderDiscountAmount = orderDiscountAmount != null ? orderDiscountAmount : BigDecimal.ZERO;
+        receiptPrintCount = Math.max(0, receiptPrintCount);
+    }
+
+    public OrderDto(
+        UUID id, UUID tenantId, UUID branchId, UUID cashShiftId,
+        UUID cashierId, String cashierName, String ticketNumber, String orderStatus,
+        String paymentMethod, BigDecimal totalAmount, UUID clientTransactionId, String notes,
+        Instant createdAt, Instant closedAt, List<OrderItemDto> items, String orderType,
+        String customerName, String customerPhone, String deliveryAddress,
+        BigDecimal deliveryFee, String deliveryNotes, String cancellationReason,
+        String cancellationNotes, Instant cancelledAt, UUID cancelledBy,
+        UUID cancellationAuthorizedBy, String refundMethod, String wastePolicyApplied,
+        BigDecimal subtotalBeforeDiscounts, BigDecimal itemDiscountsTotal,
+        String orderDiscountType, BigDecimal orderDiscountValue,
+        BigDecimal orderDiscountAmount, String appliedRuleIds, UUID priceOverrideBy,
+        UUID customerId, List<OrderPaymentDto> payments
+    ) {
+        this(
+            id, tenantId, branchId, cashShiftId, cashierId, cashierName, ticketNumber, orderStatus,
+            paymentMethod, totalAmount, clientTransactionId, notes, createdAt, closedAt, items,
+            orderType, customerName, customerPhone, deliveryAddress, deliveryFee, deliveryNotes,
+            cancellationReason, cancellationNotes, cancelledAt, cancelledBy, cancellationAuthorizedBy,
+            refundMethod, wastePolicyApplied, subtotalBeforeDiscounts, itemDiscountsTotal,
+            orderDiscountType, orderDiscountValue, orderDiscountAmount, appliedRuleIds, priceOverrideBy,
+            customerId, payments, 0, null
+        );
     }
 
     public OrderDto(

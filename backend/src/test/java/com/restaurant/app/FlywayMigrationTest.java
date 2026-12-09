@@ -799,4 +799,37 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V46__add_order_receipt_print_tracking.sql should add print counter and audit columns on orders")
+    void v46ScriptShouldAddOrderReceiptPrintTrackingColumns() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v46 = Arrays.stream(flyway.info().all())
+                .filter(m -> "46".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v46).isNotNull();
+        assertThat(v46.getScript()).isEqualTo("V46__add_order_receipt_print_tracking.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V46__add_order_receipt_print_tracking.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE orders");
+        assertThat(sql).contains("receipt_print_count INTEGER NOT NULL DEFAULT 0");
+        assertThat(sql).contains("last_printed_at TIMESTAMPTZ");
+        assertThat(sql).contains("last_printed_by UUID");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }
