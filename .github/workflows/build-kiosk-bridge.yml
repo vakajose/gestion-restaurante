@@ -1,13 +1,13 @@
 name: Build Kiosk Bridge (.exe Windows)
 
-# Regla TASK-1006: Se dispara exclusivamente cuando cambian archivos dentro de
-# tools/kiosk-input-bridge/ (o este mismo workflow), por tags kiosk-bridge-v* o manual.
+# Regla TASK-1006 / TASK-1022: Desactivado disparo automático temporalmente hasta configurar storage en nube.
+# Ejecutar manualmente con workflow_dispatch cuando se requiera.
 on:
-  push:
-    branches: [develop, main]
-    paths:
-      - 'tools/kiosk-input-bridge/**'
-      - '.github/workflows/build-kiosk-bridge.yml'
+  # push:
+  #   branches: [develop, main]
+  #   paths:
+  #     - 'tools/kiosk-input-bridge/**'
+  #     - '.github/workflows/build-kiosk-bridge.yml'
   workflow_dispatch:
 
 concurrency:
@@ -97,13 +97,14 @@ jobs:
             dist/tecton-kiosk-bridge-win-x64.zip
           retention-days: 30
 
-      - name: Upload to OCI Object Storage Bucket (Optional via PAR URL)
-        if: ${{ vars.KIOSK_BRIDGE_PAR_URL != '' }}
-        shell: pwsh
-        env:
-          PAR_BASE_URL: ${{ vars.KIOSK_BRIDGE_PAR_URL }}
-        run: |
-          $base = $env:PAR_BASE_URL.TrimEnd('/')
-          Invoke-RestMethod -Method Put -Uri "$base/tecton-kiosk-bridge.exe" -InFile "dist/kiosk-bridge/tecton-kiosk-bridge.exe" -ContentType "application/octet-stream"
-          Invoke-RestMethod -Method Put -Uri "$base/tecton-kiosk-bridge-win-x64.zip" -InFile "dist/tecton-kiosk-bridge-win-x64.zip" -ContentType "application/zip"
-          Invoke-RestMethod -Method Put -Uri "$base/SHA256SUMS.txt" -InFile "dist/kiosk-bridge/SHA256SUMS.txt" -ContentType "text/plain"
+      # TODO (TASK-1022): Reactivar cuando se configure el bucket/PAR URL en el backend y CI.
+      # - name: Upload to OCI Object Storage Bucket (Optional via PAR URL)
+      #   if: ${{ vars.KIOSK_BRIDGE_PAR_URL != '' }}
+      #   shell: pwsh
+      #   env:
+      #     PAR_BASE_URL: ${{ vars.KIOSK_BRIDGE_PAR_URL }}
+      #   run: |
+      #     $base = $env:PAR_BASE_URL.TrimEnd('/')
+      #     Invoke-RestMethod -Method Put -Uri "$base/tecton-kiosk-bridge.exe" -InFile "dist/kiosk-bridge/tecton-kiosk-bridge.exe" -ContentType "application/octet-stream"
+      #     Invoke-RestMethod -Method Put -Uri "$base/tecton-kiosk-bridge-win-x64.zip" -InFile "dist/tecton-kiosk-bridge-win-x64.zip" -ContentType "application/zip"
+      #     Invoke-RestMethod -Method Put -Uri "$base/SHA256SUMS.txt" -InFile "dist/kiosk-bridge/SHA256SUMS.txt" -ContentType "text/plain"
