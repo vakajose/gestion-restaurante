@@ -18,8 +18,13 @@ import {
 import { AuthService } from '../services/auth.service';
 import { BranchContextService } from '../services/branch-context.service';
 
+interface RefreshQueueResult {
+  token: string | null;
+  error?: unknown;
+}
+
 let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<string | null>(null);
+const refreshTokenSubject = new BehaviorSubject<RefreshQueueResult | null>(null);
 
 /**
  * Reinicia el estado interno de la cola de renovación silenciosa para pruebas unitarias.
@@ -40,12 +45,25 @@ function isPublicAuthUrl(url: string): boolean {
   );
 }
 
+function isPublicEndpoint(url: string): boolean {
+  return isPublicAuthUrl(url) || url.includes('/api/v1/public/');
+}
+
+function isApiRequest(url: string): boolean {
+  return url.includes('/api/');
+}
+
+function isBrowserOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
 /**
  * Interceptor funcional que adjunta:
  * - Authorization: Bearer <token> (desde RAM)
  * - X-Branch-Id: <activeBranchId> (si existe contexto de sucursal activa)
  * - withCredentials: true para transporte de cookie HttpOnly
- * y gestiona Silent Refresh con cola RxJS ante respuestas 401 preservando operación POS offline (TASK-903).
+ * Adquiere el Access Token de forma proactiva tras recargar página (F5) para evitar
+ * ráfagas 401 en consola y gestiona Silent Refresh reactivo ante 401 preservando operación POS offline (TASK-903).
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (isPublicAuthUrl(req.url)) {
@@ -77,6 +95,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     ...(Object.keys(setHeaders).length > 0 ? { setHeaders } : {}),
   });
 
+  if (
+    !token &&
+    authService.isAuthenticated() &&
+    isApiRequest(req.url) &&
+    !isPublicEndpoint(req.url) &&
+    isBrowserOnline()
+  ) {
+    return refreshAndRetry(authReq, next, authService);
+  }
+
   return next(authReq).pipe(
     catchError((error: unknown) => {
       if (
@@ -84,14 +112,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         error.status === 401 &&
         !isPublicAuthUrl(req.url)
       ) {
-        return handle401Error(authReq, next, authService);
+        return refreshAndRetry(authReq, next, authService);
       }
       return throwError(() => error);
     })
   );
 };
 
-function handle401Error(
+function refreshAndRetry(
   req: HttpRequest<unknown>,
   next: HttpHandlerFn,
   authService: AuthService
@@ -104,7 +132,7 @@ function handle401Error(
       switchMap((response) => {
         isRefreshing = false;
         const newToken = response.accessToken || response.token;
-        refreshTokenSubject.next(newToken);
+        refreshTokenSubject.next({ token: newToken });
         return next(
           req.clone({
             withCredentials: true,
@@ -116,6 +144,7 @@ function handle401Error(
       }),
       catchError((err: unknown) => {
         isRefreshing = false;
+        refreshTokenSubject.next({ token: null, error: err });
         // Salvaguarda POS Offline (ADR-0003): ante caída de red (status === 0) tras F5,
         // no cerrar sesión ni limpiar estado para permitir persistencia local en Dexie.
         if (err instanceof HttpErrorResponse && err.status === 0 && authService.hasOfflineSessionMarker()) {
@@ -127,19 +156,22 @@ function handle401Error(
     );
   }
 
-  // Encolar peticiones concurrentes hasta que el nuevo token esté listo
+  // Encolar peticiones concurrentes hasta que el nuevo token o error esté listo
   return refreshTokenSubject.pipe(
-    filter((token): token is string => token !== null),
+    filter((result): result is RefreshQueueResult => result !== null),
     take(1),
-    switchMap((newToken) =>
-      next(
+    switchMap((result) => {
+      if (!result.token) {
+        return throwError(() => result.error ?? new Error('Refresh de sesión fallido'));
+      }
+      return next(
         req.clone({
           withCredentials: true,
           setHeaders: {
-            Authorization: `Bearer ${newToken}`,
+            Authorization: `Bearer ${result.token}`,
           },
         })
-      )
-    )
+      );
+    })
   );
 }

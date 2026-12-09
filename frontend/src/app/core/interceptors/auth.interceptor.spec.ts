@@ -148,7 +148,86 @@ describe('authInterceptor (Cookie HttpOnly Silent Refresh & POS Offline Safeguar
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/auth/login']);
   });
 
-  it('debe preservar sesión POS offline (sin logout) si refresh falla por falta de red (status 0) tras F5', () => {
+  it('debe adquirir token proactivamente en una sola llamada /refresh tras F5 si hay usuario sin token en RAM (0 errores 401)', () => {
+    const restoredUser = {
+      id: 'u-f5',
+      username: 'admin1',
+      email: 'admin@test.com',
+      role: 'ADMIN_TENANT',
+      tenantId: 't-1',
+      branchId: 'b-1',
+    };
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(restoredUser));
+    authService.currentUser.set(restoredUser);
+    authService.token.set(null);
+
+    let branchesRes: unknown;
+    let companyRes: unknown;
+    let shiftRes: unknown;
+
+    httpClient.get('/api/v1/branches').subscribe((r) => (branchesRes = r));
+    httpClient.get('/api/v1/company').subscribe((r) => (companyRes = r));
+    httpClient.get('/api/v1/finance/shifts/current').subscribe((r) => (shiftRes = r));
+
+    // No debe dispararse ninguna petición de negocio antes de renovar el access token
+    expect(httpTesting.match('/api/v1/branches').length).toBe(0);
+    expect(httpTesting.match('/api/v1/company').length).toBe(0);
+    expect(httpTesting.match('/api/v1/finance/shifts/current').length).toBe(0);
+
+    const refreshReqs = httpTesting.match('/api/v1/auth/refresh');
+    expect(refreshReqs.length).toBe(1);
+    refreshReqs[0].flush({
+      token: 'proactive-jwt-after-f5',
+      refreshToken: 'rotated-in-cookie',
+    });
+
+    const branchesReq = httpTesting.expectOne('/api/v1/branches');
+    const companyReq = httpTesting.expectOne('/api/v1/company');
+    const shiftReq = httpTesting.expectOne('/api/v1/finance/shifts/current');
+
+    expect(branchesReq.request.headers.get('Authorization')).toBe('Bearer proactive-jwt-after-f5');
+    expect(companyReq.request.headers.get('Authorization')).toBe('Bearer proactive-jwt-after-f5');
+    expect(shiftReq.request.headers.get('Authorization')).toBe('Bearer proactive-jwt-after-f5');
+
+    branchesReq.flush([{ id: 'b-1' }]);
+    companyReq.flush({ id: 't-1' });
+    shiftReq.flush({ id: 'shift-1' });
+
+    expect(branchesRes).toEqual([{ id: 'b-1' }]);
+    expect(companyRes).toEqual({ id: 't-1' });
+    expect(shiftRes).toEqual({ id: 'shift-1' });
+    expect(authService.getToken()).toBe('proactive-jwt-after-f5');
+  });
+
+  it('no debe bloquear peticiones con refresh proactivo cuando navigator.onLine es false', () => {
+    const restoredUser = {
+      id: 'u-offline',
+      username: 'cajero1',
+      email: null,
+      role: 'CASHIER',
+      tenantId: 't-1',
+      branchId: 'b-1',
+    };
+    authService.currentUser.set(restoredUser);
+    authService.token.set(null);
+
+    const onLineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      let caughtError: unknown;
+      httpClient.get('/api/v1/pos/orders').subscribe({
+        error: (err) => (caughtError = err),
+      });
+
+      expect(httpTesting.match('/api/v1/auth/refresh').length).toBe(0);
+      const req = httpTesting.expectOne('/api/v1/pos/orders');
+      req.error(new ProgressEvent('error'), { status: 0, statusText: 'Offline' });
+      expect(caughtError).toBeTruthy();
+    } finally {
+      onLineSpy.mockRestore();
+    }
+  });
+
+  it('debe preservar sesión POS offline (sin logout) si refresh proactivo falla por falta de red (status 0) tras F5', () => {
     const offlineUser = {
       id: 'u-pos',
       username: 'cajero1',
@@ -165,9 +244,6 @@ describe('authInterceptor (Cookie HttpOnly Silent Refresh & POS Offline Safeguar
     httpClient.get('/api/v1/pos/orders').subscribe({
       error: (err) => (caughtError = err),
     });
-
-    const initialReq = httpTesting.expectOne('/api/v1/pos/orders');
-    initialReq.flush({}, { status: 401, statusText: 'Unauthorized' });
 
     const refreshReq = httpTesting.expectOne('/api/v1/auth/refresh');
     refreshReq.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
