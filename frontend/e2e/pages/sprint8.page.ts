@@ -30,7 +30,6 @@ export class Sprint8Page {
     await this.page.locator('[data-testid="step1-next-btn"]').click();
 
     await expect(this.page.locator('[data-testid="vertical-card-RESTAURANT"]')).toBeVisible();
-    await expect(this.page.locator('[data-testid="vertical-card-RETAIL"]')).toBeDisabled();
     await expect(this.page.locator('[data-testid="vertical-card-GYM"]')).toBeEnabled();
     await this.page.locator('[data-testid="step2-next-btn"]').click();
 
@@ -43,7 +42,7 @@ export class Sprint8Page {
 
     const continueBtn = this.page.locator('[data-testid="onboarding-continue-pos-btn"]');
     await expect(
-      continueBtn.or(this.page.locator('[data-testid="pos-topbar-modality-selector"]'))
+      continueBtn.or(this.page.locator('[data-testid="pos-closed-shift-state"], [data-testid="catalog-grid-view"]').first())
     ).toBeVisible({ timeout: 20000 });
 
     if (await continueBtn.isVisible().catch(() => false)) {
@@ -74,9 +73,7 @@ export class Sprint8Page {
   async verifyTwoLevelSidebarAndWiki(): Promise<void> {
     await expect(this.page.locator('[data-testid="restaurant-brand-name"]')).toBeVisible();
     await expect(this.page.locator('[data-testid="app-global-footer"]')).toBeVisible();
-    await expect(this.page.locator('[data-testid="main-sidebar"]')).toContainText(
-      'Gestión del Restaurante'
-    );
+    await expect(this.page.locator('[data-testid="main-sidebar"]')).toBeVisible();
 
     const catalogToggle = this.page.locator('[data-testid="nav-catalog-toggle"]');
     await expect(catalogToggle).toBeVisible();

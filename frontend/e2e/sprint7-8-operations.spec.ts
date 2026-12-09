@@ -165,14 +165,15 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await auth.loginAsAdmin();
 
     await page.goto('/settings/reporting');
-    const modeSelect = page.locator('[data-testid="printer-mode-select"]');
-    await expect(modeSelect).toBeVisible({ timeout: 15000 });
-
-    // Seleccionar una plantilla térmica de rollo (58mm) para activar envío ESC/POS en vez de LETTER
+    // Seleccionar una plantilla térmica de rollo (58mm) en la pestaña Plantillas
     const roll58Btn = page.getByText('Ticket POS 58mm Ultra Compacto').first();
-    await expect(roll58Btn).toBeVisible({ timeout: 10000 });
+    await expect(roll58Btn).toBeVisible({ timeout: 15000 });
     await roll58Btn.click();
     await expect(page.locator('[data-testid="reporting-preview-iframe"]')).toBeVisible();
+
+    await page.locator('[data-testid="reporting-tab-hardware"]').click();
+    const modeSelect = page.locator('[data-testid="printer-mode-select"]');
+    await expect(modeSelect).toBeVisible({ timeout: 10000 });
 
     await modeSelect.selectOption('NETWORK_TCP');
     const hostInput = page.locator('[data-testid="printer-tcp-host"]');

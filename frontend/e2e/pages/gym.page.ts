@@ -35,6 +35,11 @@ export class GymPage {
       await continueBtn.click();
     }
     await this.page.waitForURL('**/pos', { timeout: 15000 });
+
+    const tourSkipBtn = this.page.locator('[data-testid="tour-skip-btn"]');
+    if (await tourSkipBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await tourSkipBtn.click();
+    }
   }
 
   async createMember(fullName: string, ci: string): Promise<void> {

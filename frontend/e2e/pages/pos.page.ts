@@ -28,7 +28,7 @@ export class PosPage {
     this.openCheckoutBtn = this.page.locator('[data-testid="open-checkout-btn"]');
     this.checkoutModal = this.page.locator('[data-testid="pos-payment-panel"]');
     this.confirmCheckoutBtn = this.page.locator('[data-testid="confirm-checkout-btn"]');
-    this.ticketModal = this.page.locator('[data-testid="ticket-modal"]');
+    this.ticketModal = this.page.locator('[data-testid="pos-confirmation-view"], [data-testid="ticket-modal"]').first();
     this.closeTicketBtn = this.page.locator('[data-testid="close-ticket-btn"]');
     this.ticketCashierName = this.page.locator('[data-testid="ticket-cashier-name"]');
     this.orderTypeDineIn = this.page.locator('[data-testid="order-type-dine-in"]');
