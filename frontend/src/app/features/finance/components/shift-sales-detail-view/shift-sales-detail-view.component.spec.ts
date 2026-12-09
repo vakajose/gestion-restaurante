@@ -20,6 +20,8 @@ describe('ShiftSalesDetailViewComponent', () => {
   };
   let mockReportPrintService: {
     printReceipt: ReturnType<typeof vi.fn>;
+    buildShiftSummaryData: ReturnType<typeof vi.fn>;
+    printDocument: ReturnType<typeof vi.fn>;
   };
   let mockPosService: {
     recordOrderPrint: ReturnType<typeof vi.fn>;
@@ -105,6 +107,11 @@ describe('ShiftSalesDetailViewComponent', () => {
 
     mockReportPrintService = {
       printReceipt: vi.fn().mockReturnValue(Promise.resolve()),
+      buildShiftSummaryData: vi.fn().mockReturnValue({
+        shiftCode: 'SHIFT-12',
+        expectedCashFormatted: '650.00',
+      }),
+      printDocument: vi.fn().mockReturnValue(Promise.resolve()),
     };
 
     mockPosService = {
@@ -184,5 +191,16 @@ describe('ShiftSalesDetailViewComponent', () => {
     expect(badge).toBeTruthy();
     expect(badge.textContent).toContain('2');
     expect(badge.className).toContain('bg-amber-100');
+  });
+
+  it('debe imprimir el Acta de Turno usando FINANCE / SHIFT_SUMMARY y ReportPrintService.printDocument (TASK-1020)', async () => {
+    const printBtn = fixture.nativeElement.querySelector('[data-testid="btn-print-shift-summary"]') as HTMLButtonElement | null;
+    expect(printBtn).toBeTruthy();
+
+    component.printShiftSummary();
+    await Promise.resolve();
+
+    expect(mockReportingService.resolveTemplate).toHaveBeenCalledWith('FINANCE', 'SHIFT_SUMMARY', 'branch-1');
+    expect(mockReportPrintService.printDocument).toHaveBeenCalled();
   });
 });

@@ -191,6 +191,8 @@ export interface OrderDto {
   customerId?: string | null;
   receiptPrintCount?: number;
   lastPrintedAt?: string | null;
+  amountTendered?: number;
+  changeAmount?: number;
 }
 
 export interface SyncOrdersRequest {

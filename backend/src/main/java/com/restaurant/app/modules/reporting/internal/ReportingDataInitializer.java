@@ -81,13 +81,52 @@ class ReportingDataInitializer implements CommandLineRunner {
         seedPreset(
             UUID.fromString("a0000000-0000-0000-0000-000000000004"),
             "POS_RECEIPT_LETTER",
-            "Nota de Venta Tamaño Carta",
+            "Nota de Venta Carta Corporativa",
             "POS",
             "SALES_RECEIPT",
             PaperFormat.LETTER,
             StylePreset.DETAILED,
-            "<div class=\"formal-receipt\"><div class=\"header\"><div><div class=\"brand-title\">{{brandName}}</div><div class=\"company-sub\">{{companyName}}</div><div><strong>Sucursal:</strong> {{branchName}}</div></div><div class=\"header-right\"><div class=\"doc-title\">NOTA DE VENTA</div><div><strong>Nº:</strong> #{{ticketNumber}}</div><div><strong>Emisión:</strong> {{issuedAt}}</div></div></div><div class=\"meta-grid\"><div><strong>Cliente:</strong> {{customerName}}</div><div><strong>Modalidad:</strong> {{modalityLabel}}</div><div><strong>Atendido por:</strong> {{cashierName}}</div><div><strong>Forma de Pago:</strong> {{paymentMethod}}</div></div><table class=\"data-table\"><thead><tr><th align=\"left\">Detalle / Producto</th><th align=\"center\" style=\"width: 80px;\">Cantidad</th><th align=\"right\" style=\"width: 100px;\">P. Unitario</th><th align=\"right\" style=\"width: 110px;\">Importe</th></tr></thead><tbody>{{itemsRows}}</tbody></table><div class=\"totals-box\"><div class=\"totals-row\"><span>Subtotal:</span><span>Bs. {{subtotal}}</span></div>{{discountsRows}}<div class=\"totals-row total-final\"><span>TOTAL A PAGAR:</span><span>Bs. {{total}}</span></div></div>{{notes}}<div class=\"footer\">Documento emitido para control y constancia interna de venta. ¡Gracias por preferirnos!</div></div>",
-            "@page { size: letter; margin: 12mm; } body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.4; margin: 0; padding: 12mm; color: #222; background: #fff; } .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 16px; } .brand-title { font-size: 20px; font-weight: bold; color: #1e3a8a; } .company-sub { font-size: 12px; color: #475569; margin-bottom: 4px; } .header-right { text-align: right; } .doc-title { font-size: 16px; font-weight: bold; color: #374151; margin-bottom: 4px; } .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; font-size: 12px; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; } table.data-table { width: 100%; border-collapse: collapse; margin-top: 12px; margin-bottom: 16px; } table.data-table th { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; font-size: 11px; text-transform: uppercase; font-weight: 600; } table.data-table td { border: 1px solid #cbd5e1; padding: 8px; font-size: 12px; } .totals-box { width: 45%; margin-left: auto; border: 1px solid #cbd5e1; border-radius: 4px; padding: 10px; background-color: #f8fafc; } .totals-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; } .total-final { font-size: 14px; font-weight: bold; border-top: 2px solid #cbd5e1; margin-top: 6px; padding-top: 6px; color: #0f172a; } .notes-container { margin-top: 16px; padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 11px; border-radius: 0 4px 4px 0; } .footer { margin-top: 30px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }"
+            "<div class=\"formal-receipt\"><div class=\"header\"><div><div class=\"brand-title\">{{company.legalName}}</div><div class=\"company-sub\">{{branch.name}}</div></div><div class=\"header-right\"><div class=\"doc-title\">NOTA DE VENTA</div><div><strong>Nº:</strong> #{{ticketNumber}}</div><div><strong>Emisión:</strong> {{issuedAt}}</div></div></div><table class=\"data-table\"><thead><tr><th align=\"left\">Detalle / Producto</th><th align=\"center\">Cantidad</th><th align=\"right\">P. Unitario</th><th align=\"right\">Importe</th></tr></thead><tbody>{{#each items}}<tr><td>{{name}}</td><td align=\"center\">{{quantity}}</td><td align=\"right\">{{currency}} {{unitPriceFormatted}}</td><td align=\"right\">{{currency}} {{totalFormatted}}</td></tr>{{/each}}</tbody></table><div class=\"totals-box\"><div class=\"totals-row total-final\"><span>TOTAL A PAGAR:</span><span>{{currency}} {{totalFormatted}}</span></div></div><div class=\"footer\">{{footerMessage}}</div></div>",
+            "@page { size: letter; margin: 12mm; } body { font-family: sans-serif; font-size: 12px; color: #0f172a; background: #fff; }"
+        );
+
+        // Preset 5: Finance Shift Summary 80mm
+        seedPreset(
+            UUID.fromString("a0000000-0000-0000-0000-000000000005"),
+            "FINANCE_SHIFT_80MM",
+            "Resumen Térmico de Cierre de Caja 80mm",
+            "FINANCE",
+            "SHIFT_SUMMARY",
+            PaperFormat.ROLL_80MM,
+            StylePreset.DETAILED,
+            "<div class=\"receipt\"><div class=\"center bold\">{{company.legalName}}</div><div class=\"center\">{{branch.name}}</div><div class=\"center bold\">{{docTitle}}</div><div>Turno: #{{shiftCode}}</div><div>Cajero: {{cashierName}}</div><div>Esperado: {{currency}} {{expectedCashFormatted}}</div></div>",
+            "@page { size: 80mm auto; margin: 2mm; } body { font-family: monospace; font-size: 11px; width: 76mm; color: #000; background: #fff; }"
+        );
+
+        // Preset 6: Finance Shift Summary Letter
+        seedPreset(
+            UUID.fromString("a0000000-0000-0000-0000-000000000006"),
+            "FINANCE_SHIFT_LETTER",
+            "Acta Formal de Arqueo y Cierre de Turno (Carta)",
+            "FINANCE",
+            "SHIFT_SUMMARY",
+            PaperFormat.LETTER,
+            StylePreset.DETAILED,
+            "<div class=\"shift-report\"><h2>{{company.legalName}} - {{docTitle}}</h2><p>Turno #{{shiftCode}} | Cajero: {{cashierName}}</p><p>Efectivo esperado: {{currency}} {{expectedCashFormatted}}</p></div>",
+            "@page { size: letter; margin: 14mm; } body { font-family: sans-serif; font-size: 12px; color: #0f172a; background: #fff; }"
+        );
+
+        // Preset 7: Reports Analytics Table Letter
+        seedPreset(
+            UUID.fromString("a0000000-0000-0000-0000-000000000007"),
+            "REPORTS_ANALYTICS_LETTER",
+            "Reporte Ejecutivo Corporativo (Carta)",
+            "REPORTS",
+            "ANALYTICS_TABLE",
+            PaperFormat.LETTER,
+            StylePreset.DETAILED,
+            "<div class=\"analytics-report\"><h2>{{company.legalName}} - {{reportTitle}}</h2><p>{{reportSubtitle}}</p><table><thead><tr>{{#each columns}}<th>{{this}}</th>{{/each}}</tr></thead><tbody>{{#each rows}}<tr>{{#each this}}<td>{{this}}</td>{{/each}}</tr>{{/each}}</tbody></table></div>",
+            "@page { size: letter; margin: 12mm; } body { font-family: sans-serif; font-size: 11px; color: #0f172a; background: #fff; }"
         );
     }
 

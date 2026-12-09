@@ -212,5 +212,79 @@ describe('ReportPrintService', () => {
       expect(result.paymentMethod).toContain('Efectivo Bs. 40.00');
       expect(result.paymentMethod).toContain('QR Bs. 60.00');
     });
+
+    it('hidrata empresa, sucursal, NIT, vuelto y sello de reimpresión y construye ShiftSummary / AnalyticsTable (TASK-1020)', () => {
+      const order = {
+        id: 'ord-real',
+        branchId: 'b-1',
+        ticketNumber: 'T-555',
+        orderStatus: 'PAID',
+        paymentMethod: 'CASH',
+        totalAmount: 100,
+        amountTendered: 120,
+        changeAmount: 20,
+        receiptPrintCount: 2,
+        createdAt: '2026-12-09T15:00:00Z',
+        items: [{ dishName: 'Mensualidad Gym', quantity: 1, unitPrice: 100, subtotal: 100 }],
+      } as unknown as OrderDto;
+
+      const receiptData = service.buildSalesReceiptData(order, {
+        company: {
+          id: 't-1',
+          legalName: 'PowerFit Bolivia S.R.L.',
+          nitOrTaxId: '458963021',
+          slug: 'powerfit',
+          logoUrl: '/uploads/logo-gym.png',
+          isActive: true,
+          createdAt: '',
+          updatedAt: '',
+        },
+        branch: {
+          id: 'b-1',
+          tenantId: 't-1',
+          name: 'Sede Norte',
+          address: 'Av. América #1200',
+          phone: '+591 4 4401234',
+          currency: 'BOB',
+          timezone: 'America/La_Paz',
+          isActive: true,
+          createdAt: '',
+        },
+      });
+
+      expect(receiptData.company?.nit).toBe('458963021');
+      expect(receiptData.branch?.phone).toBe('+591 4 4401234');
+      expect(receiptData.isReprint).toBe(true);
+      expect(receiptData.changeAmount).toBe(20);
+
+      const shiftData = service.buildShiftSummaryData({
+        id: 'shift-abc12345',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        openedBy: 'u-1',
+        openedByName: 'Cajero Mario',
+        openedAt: '2026-12-09T08:00:00Z',
+        initialCash: 200,
+        totalCashSales: 500,
+        totalCardSales: 100,
+        totalOtherSales: 150,
+        totalCashExpenses: 50,
+        expectedCash: 650,
+        status: 'OPEN',
+        salesByPaymentMethod: { CASH: 500, QR: 150, CARD: 100, TRANSFER: 0 },
+      });
+      expect(shiftData.shiftCode).toBe('SHIFT-AB');
+      expect(shiftData.expectedCashFormatted).toBe('650.00');
+
+      const analyticsData = service.buildAnalyticsTableData({
+        reportTitle: 'Reporte de Accesos',
+        reportSubtitle: 'Hoy',
+        columns: ['Socio', 'Estado'],
+        rows: [['Carlos', 'GRANTED']],
+        kpis: [{ label: 'Total', value: '1' }],
+      });
+      expect(analyticsData.columns).toEqual(['Socio', 'Estado']);
+      expect(analyticsData.kpis?.[0].value).toBe('1');
+    });
   });
 });

@@ -22,4 +22,9 @@ public interface ReportingPublicApi {
      * Obtiene una plantilla por su ID validando acceso del tenant (o si es preset global).
      */
     ReportTemplateDto getTemplateById(UUID tenantId, UUID templateId);
+
+    /**
+     * Lista el catálogo cerrado de tipos de documentos y sus variables disponibles.
+     */
+    List<ReportDocumentDefinitionDto> getDocumentCatalog();
 }

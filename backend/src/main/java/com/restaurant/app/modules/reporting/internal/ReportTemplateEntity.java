@@ -54,6 +54,9 @@ class ReportTemplateEntity {
     @Column(name = "css_styles", nullable = false, columnDefinition = "TEXT")
     private String cssStyles;
 
+    @Column(name = "visual_config", columnDefinition = "TEXT")
+    private String visualConfig;
+
     @Column(name = "is_system_preset", nullable = false)
     private boolean isSystemPreset;
 
@@ -152,6 +155,14 @@ class ReportTemplateEntity {
 
     public void setCssStyles(String cssStyles) {
         this.cssStyles = cssStyles;
+    }
+
+    public String getVisualConfig() {
+        return visualConfig;
+    }
+
+    public void setVisualConfig(String visualConfig) {
+        this.visualConfig = visualConfig;
     }
 
     public boolean isSystemPreset() {

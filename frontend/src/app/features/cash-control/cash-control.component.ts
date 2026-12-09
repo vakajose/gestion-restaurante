@@ -11,8 +11,13 @@ import { FinanceService } from '../../core/services/finance.service';
 import { PosService } from '../../core/services/pos.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { CompanyService } from '../../core/services/company.service';
 import { VerticalProfileService } from '../../core/services/vertical-profile.service';
-import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/reporting/report-print.service';
+import {
+  ReportPrintService,
+  FALLBACK_POS_RECEIPT_TEMPLATE,
+  FALLBACK_SHIFT_SUMMARY_TEMPLATE,
+} from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
 import { ReportTemplate, formatCompactReceiptTemplateLabel } from '../../core/reporting/reporting.models';
 import { CashShiftDto, ExpenseDto, ExpenseType, formatExpenseTypeLabel } from '../../core/models/finance.models';
@@ -59,6 +64,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly cancelStockDisposition = signal<'RESTOCK' | 'WASTE'>('RESTOCK');
   readonly reportingService = inject(ReportingService, { optional: true });
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
+  readonly companyService = inject(CompanyService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   // Plantillas de Impresión y Reimpresión (PB-075 / TASK-716)
@@ -501,9 +507,14 @@ export class CashControlComponent implements OnInit, OnDestroy {
         template = FALLBACK_POS_RECEIPT_TEMPLATE;
       }
 
-      const brandName = this.platformBrandingService?.brandName() || 'Tecton';
-      const companyName = this.currentUser()?.tenantSlug || undefined;
-      const branchName = this.branchContextService.activeBranch()?.name;
+      const company = this.companyService?.currentCompany?.() ?? null;
+      const branch =
+        typeof this.branchContextService.activeBranch === 'function'
+          ? this.branchContextService.activeBranch()
+          : null;
+      const brandName = company?.legalName || this.platformBrandingService?.brandName() || 'Tecton';
+      const companyName = company?.legalName || this.currentUser()?.tenantSlug || undefined;
+      const branchName = branch?.name;
       const cashierName = order.cashierName || this.currentUser()?.fullName || this.currentUser()?.username;
 
       const printData = this.reportPrintService.buildSalesReceiptData(order, {
@@ -511,6 +522,8 @@ export class CashControlComponent implements OnInit, OnDestroy {
         companyName,
         branchName,
         cashierName,
+        company,
+        branch,
       });
 
       await this.reportPrintService.printReceipt(template, printData);
@@ -529,6 +542,50 @@ export class CashControlComponent implements OnInit, OnDestroy {
       this.applyOrderPrintMetadata(order.id, updatedCount, updatedLastPrintedAt);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al imprimir ticket.';
+      this.notifService.error(msg);
+    } finally {
+      this.isPrintingReceipt.set(false);
+    }
+  }
+
+  async printShiftSummary(): Promise<void> {
+    const shift = this.activeShift();
+    if (!shift) return;
+
+    try {
+      this.isPrintingReceipt.set(true);
+      const branchId = this.currentBranchId();
+      let template: ReportTemplate = FALLBACK_SHIFT_SUMMARY_TEMPLATE;
+
+      if (this.reportingService) {
+        try {
+          template = await firstValueFrom(
+            this.reportingService.resolveTemplate('FINANCE', 'SHIFT_SUMMARY', branchId)
+          );
+        } catch {
+          template = FALLBACK_SHIFT_SUMMARY_TEMPLATE;
+        }
+      }
+
+      const company = this.companyService?.currentCompany?.() ?? null;
+      const branch =
+        typeof this.branchContextService.activeBranch === 'function'
+          ? this.branchContextService.activeBranch()
+          : null;
+      const data = this.reportPrintService.buildShiftSummaryData(shift, {
+        company,
+        branch,
+        cashierName: this.currentUser()?.fullName || this.currentUser()?.username,
+      });
+
+      await this.reportPrintService.printDocument(
+        template,
+        data as unknown as Record<string, unknown>,
+        `Resumen Turno #${data.shiftCode}`
+      );
+      this.notifService.success(`Resumen del turno #${data.shiftCode} enviado a impresión.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al imprimir resumen de turno.';
       this.notifService.error(msg);
     } finally {
       this.isPrintingReceipt.set(false);

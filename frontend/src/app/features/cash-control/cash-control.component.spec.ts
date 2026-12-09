@@ -567,4 +567,39 @@ describe('CashControlComponent', () => {
     expect(badge.textContent).toContain('2');
     expect(badge.className).toContain('bg-lightwarning');
   });
+
+  it('debe imprimir el Resumen de Turno usando FINANCE / SHIFT_SUMMARY y ReportPrintService.printDocument (TASK-1020)', async () => {
+    const shiftTpl = {
+      id: 'tpl-shift-80',
+      code: 'FINANCE_SHIFT_80MM',
+      name: 'Resumen Cierre 80mm',
+      moduleCode: 'FINANCE',
+      reportType: 'SHIFT_SUMMARY',
+      paperFormat: 'ROLL_80MM' as const,
+      stylePreset: 'DETAILED' as const,
+      htmlTemplate: '<div>{{shiftCode}}</div>',
+      cssStyles: '',
+      isSystemPreset: true,
+      isActive: true,
+    };
+
+    const resolveSpy = vi
+      .spyOn(component.reportingService!, 'resolveTemplate')
+      .mockReturnValue(of(shiftTpl));
+    const printDocSpy = vi
+      .spyOn(component.reportPrintService, 'printDocument')
+      .mockResolvedValue();
+
+    await component.printShiftSummary();
+
+    expect(resolveSpy).toHaveBeenCalledWith('FINANCE', 'SHIFT_SUMMARY', 'branch-1');
+    expect(printDocSpy).toHaveBeenCalledWith(
+      shiftTpl,
+      expect.objectContaining({
+        shiftCode: 'SHIFT-10',
+        expectedCashFormatted: '500.00',
+      }),
+      expect.stringContaining('SHIFT-10')
+    );
+  });
 });

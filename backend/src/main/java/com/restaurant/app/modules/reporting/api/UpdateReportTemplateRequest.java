@@ -20,5 +20,18 @@ public record UpdateReportTemplateRequest(
     @NotNull
     String cssStyles,
 
-    Boolean isActive
-) {}
+    Boolean isActive,
+
+    String visualConfig
+) {
+    public UpdateReportTemplateRequest(
+        String name,
+        PaperFormat paperFormat,
+        StylePreset stylePreset,
+        String htmlTemplate,
+        String cssStyles,
+        Boolean isActive
+    ) {
+        this(name, paperFormat, stylePreset, htmlTemplate, cssStyles, isActive, null);
+    }
+}

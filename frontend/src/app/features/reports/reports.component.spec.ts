@@ -6,6 +6,8 @@ import { ReportsComponent, buildPrintableReportHtml } from './reports.component'
 import { ReportsService } from '../../core/services/reports.service';
 import { CoachesService } from '../../core/services/coaches.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { ReportingService } from '../../core/reporting/reporting.service';
+import { ReportPrintService, FALLBACK_ANALYTICS_TABLE_TEMPLATE } from '../../core/reporting/report-print.service';
 
 describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
   const reportsMock = {
@@ -85,6 +87,23 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
     ),
   };
 
+  const reportingMock = {
+    resolveTemplate: vi.fn().mockReturnValue(of(FALLBACK_ANALYTICS_TABLE_TEMPLATE)),
+  };
+
+  const reportPrintMock = {
+    buildAnalyticsTableData: vi.fn().mockReturnValue({
+      company: { legalName: 'Empresa Test' },
+      branch: { name: 'Sucursal Norte' },
+      reportTitle: 'Reporte',
+      reportSubtitle: 'Hoy',
+      generatedAt: '09/12/2026',
+      columns: ['Col'],
+      rows: [['Val']],
+    }),
+    printDocument: vi.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     await TestBed.configureTestingModule({
@@ -100,6 +119,8 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
             activeBranch: () => ({ id: 'b1', name: 'Sucursal Norte', timezone: 'America/La_Paz' }),
           },
         },
+        { provide: ReportingService, useValue: reportingMock },
+        { provide: ReportPrintService, useValue: reportPrintMock },
       ],
     }).compileComponents();
   });
@@ -134,5 +155,21 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
     expect(html).toContain('Reporte de &lt;Accesos&gt;');
     expect(html).toContain('Ana &lt;Test&gt;');
     expect(html).not.toContain('<script>');
+  });
+
+  it('printActiveReport resuelve REPORTS / ANALYTICS_TABLE y despacha ReportPrintService.printDocument (TASK-1020)', async () => {
+    const fixture = TestBed.createComponent(ReportsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.printActiveReport();
+    await Promise.resolve();
+
+    expect(reportingMock.resolveTemplate).toHaveBeenCalledWith('REPORTS', 'ANALYTICS_TABLE', 'b1');
+    expect(reportPrintMock.buildAnalyticsTableData).toHaveBeenCalled();
+    expect(reportPrintMock.printDocument).toHaveBeenCalledWith(
+      FALLBACK_ANALYTICS_TABLE_TEMPLATE,
+      expect.anything(),
+      expect.stringContaining('Accesos')
+    );
   });
 });

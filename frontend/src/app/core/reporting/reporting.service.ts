@@ -2,6 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap, catchError, throwError, of } from 'rxjs';
 import {
+  DEFAULT_REPORT_DOCUMENT_CATALOG,
+  ReportDocumentDefinition,
   ReportTemplate,
   CreateReportTemplateRequest,
   UpdateReportTemplateRequest,
@@ -18,8 +20,20 @@ export class ReportingService {
 
   readonly templates = signal<ReportTemplate[]>([]);
   readonly assignments = signal<ReportTemplateAssignment[]>([]);
+  readonly catalog = signal<ReportDocumentDefinition[]>(DEFAULT_REPORT_DOCUMENT_CATALOG);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+
+  getCatalog(): Observable<ReportDocumentDefinition[]> {
+    return this.http.get<ReportDocumentDefinition[]>(`${this.baseUrl}/catalog`).pipe(
+      tap((items) => {
+        if (items && items.length > 0) {
+          this.catalog.set(items);
+        }
+      }),
+      catchError(() => of(this.catalog()))
+    );
+  }
 
   // Caché reactivo de resolución clave = `${moduleCode}_${reportType}_${branchId || 'TENANT'}`
   private readonly resolvedCache = new Map<string, ReportTemplate>();

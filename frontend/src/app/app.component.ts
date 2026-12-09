@@ -209,6 +209,7 @@ export class AppComponent implements OnInit {
       } else if (!user) {
         this.lastLoadedCompanyTenantId = null;
         this.companyInfo.set(null);
+        this.companyService?.clearCompany?.();
       }
 
       const activeBranchId =

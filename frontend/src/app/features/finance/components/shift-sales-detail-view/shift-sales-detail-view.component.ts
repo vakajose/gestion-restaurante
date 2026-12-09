@@ -3,8 +3,14 @@ import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FinanceService } from '../../../../core/services/finance.service';
 import { PosService } from '../../../../core/services/pos.service';
+import { CompanyService } from '../../../../core/services/company.service';
+import { BranchContextService } from '../../../../core/services/branch-context.service';
 import { ReportingService } from '../../../../core/reporting/reporting.service';
-import { ReportPrintService } from '../../../../core/reporting/report-print.service';
+import {
+  FALLBACK_SHIFT_SUMMARY_TEMPLATE,
+  ReportPrintService,
+  resolveCurrencySymbol,
+} from '../../../../core/reporting/report-print.service';
 import { ShiftAuditDetailDto, OrderAuditSummaryDto, formatExpenseTypeLabel } from '../../../../core/models/finance.models';
 import {
   ReportTemplate,
@@ -31,6 +37,8 @@ export class ShiftSalesDetailViewComponent implements OnInit {
   private readonly reportingService = inject(ReportingService);
   private readonly reportPrintService = inject(ReportPrintService);
   private readonly posService = inject(PosService, { optional: true });
+  private readonly companyService = inject(CompanyService, { optional: true });
+  private readonly branchContextService = inject(BranchContextService, { optional: true });
 
   readonly shiftId = input.required<string>();
   readonly goBack = output<void>();
@@ -141,13 +149,36 @@ export class ShiftSalesDetailViewComponent implements OnInit {
     const branchId = this.detail()?.shift.branchId;
 
     const prepareAndPrint = (tpl: ReportTemplate) => {
+      const company = this.companyService?.currentCompany?.() ?? null;
+      const activeBranch =
+        typeof this.branchContextService?.activeBranch === 'function'
+          ? this.branchContextService.activeBranch()
+          : null;
+      const branchMeta =
+        activeBranch && activeBranch.id === branchId
+          ? activeBranch
+          : activeBranch || null;
+
       const printData: SalesReceiptPrintData = {
-        brandName: 'RESTAURANTE',
-        branchName: 'Sucursal ' + (branchId ? branchId.substring(0, 8) : ''),
+        brandName: company?.legalName || 'Tecton',
+        companyName: company?.legalName,
+        branchName: branchMeta?.name || ('Sucursal ' + (branchId ? branchId.substring(0, 8) : '')),
+        company: {
+          legalName: company?.legalName || 'Empresa',
+          nit: company?.nitOrTaxId ?? null,
+          logoUrl: company?.logoUrl ?? null,
+        },
+        branch: {
+          name: branchMeta?.name || ('Sucursal ' + (branchId ? branchId.substring(0, 8) : '')),
+          address: branchMeta?.address ?? null,
+          phone: branchMeta?.phone ?? null,
+          currency: branchMeta?.currency ?? 'BOB',
+        },
+        currency: resolveCurrencySymbol(branchMeta?.currency),
         ticketNumber: order.ticketNumber || order.id.substring(0, 8),
         issuedAt: order.createdAt ? new Date(order.createdAt).toLocaleString('es-BO') : '',
         cashierName: this.detail()?.shift.openedByName || 'Cajero',
-        modalityLabel: order.orderType === 'TAKEOUT' ? '🥡 Para Llevar' : order.orderType === 'DELIVERY' ? '🛵 Delivery' : '🍽️ Consumo en Mesa',
+        modalityLabel: order.orderType === 'TAKEOUT' ? 'Para Llevar' : order.orderType === 'DELIVERY' ? 'Delivery' : 'En Mesa',
         customerName: order.customerName || 'Consumidor Final',
         items: [
           {
@@ -160,6 +191,8 @@ export class ShiftSalesDetailViewComponent implements OnInit {
         subtotal: order.totalAmount,
         total: order.totalAmount,
         paymentMethod: order.paymentMethod,
+        receiptPrintCount: this.getEffectivePrintCount(order),
+        isReprint: true,
       };
 
       this.reportPrintService
@@ -213,6 +246,55 @@ export class ShiftSalesDetailViewComponent implements OnInit {
           text: 'No se pudo resolver la plantilla de impresión.',
         });
       },
+    });
+  }
+
+  printShiftSummary(): void {
+    const data = this.detail();
+    if (!data) return;
+
+    this.isPrinting.set(true);
+    this.feedbackMessage.set(null);
+    const branchId = data.shift.branchId;
+
+    const executePrint = (tpl: ReportTemplate) => {
+      const company = this.companyService?.currentCompany?.() ?? null;
+      const activeBranch =
+        typeof this.branchContextService?.activeBranch === 'function'
+          ? this.branchContextService.activeBranch()
+          : null;
+      const printData = this.reportPrintService.buildShiftSummaryData(data.shift, {
+        auditDetail: data,
+        company,
+        branch: activeBranch,
+        cashierName: data.shift.openedByName,
+      });
+
+      this.reportPrintService
+        .printDocument(
+          tpl,
+          printData as unknown as Record<string, unknown>,
+          `Acta Turno #${printData.shiftCode}`
+        )
+        .then(() => {
+          this.isPrinting.set(false);
+          this.feedbackMessage.set({
+            type: 'success',
+            text: `Acta del turno #${printData.shiftCode} enviada a impresión (${tpl.name}).`,
+          });
+        })
+        .catch(() => {
+          this.isPrinting.set(false);
+          this.feedbackMessage.set({
+            type: 'error',
+            text: 'Error al imprimir el acta de turno.',
+          });
+        });
+    };
+
+    this.reportingService.resolveTemplate('FINANCE', 'SHIFT_SUMMARY', branchId).subscribe({
+      next: (tpl) => executePrint(tpl || FALLBACK_SHIFT_SUMMARY_TEMPLATE),
+      error: () => executePrint(FALLBACK_SHIFT_SUMMARY_TEMPLATE),
     });
   }
 

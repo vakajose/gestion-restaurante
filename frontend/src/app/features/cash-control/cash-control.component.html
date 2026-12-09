@@ -52,6 +52,17 @@
 
       @if (hasActiveShift()) {
         <app-button
+          data-testid="cash-print-shift-summary-btn"
+          variant="neutral"
+          size="md"
+          iconLeft="file-text"
+          [disabled]="isPrintingReceipt()"
+          (btnClick)="printShiftSummary()"
+        >
+          Imprimir Resumen
+        </app-button>
+
+        <app-button
           data-testid="btn-new-expense"
           variant="neutral"
           size="md"

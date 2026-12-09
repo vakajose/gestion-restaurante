@@ -4,6 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ReportsService } from '../../core/services/reports.service';
 import { CoachesService } from '../../core/services/coaches.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { CompanyService } from '../../core/services/company.service';
+import { ReportingService } from '../../core/reporting/reporting.service';
+import {
+  FALLBACK_ANALYTICS_TABLE_TEMPLATE,
+  ReportPrintService,
+} from '../../core/reporting/report-print.service';
+import { ReportTemplate } from '../../core/reporting/reporting.models';
 import {
   AccessReportDto,
   CoachCommissionsReportDto,
@@ -418,6 +425,9 @@ export class ReportsComponent implements OnInit {
   private readonly reportsService = inject(ReportsService);
   private readonly coachesService = inject(CoachesService);
   private readonly branchContextService = inject(BranchContextService);
+  private readonly companyService = inject(CompanyService, { optional: true });
+  private readonly reportingService = inject(ReportingService, { optional: true });
+  private readonly reportPrintService = inject(ReportPrintService, { optional: true });
 
   readonly activeTab = signal<'access' | 'coaches' | 'stock'>('access');
   readonly fromDate = signal<string>(new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10));
@@ -506,12 +516,24 @@ export class ReportsComponent implements OnInit {
 
   printActiveReport(): void {
     if (typeof window === 'undefined') return;
-    const branchName = this.branchContextService.activeBranch()?.name || 'Sucursal activa';
+    const branch =
+      typeof this.branchContextService.activeBranch === 'function'
+        ? this.branchContextService.activeBranch()
+        : null;
+    const branchId = this.branchContextService.activeBranchId?.() || branch?.id || undefined;
+    const branchName = branch?.name || 'Sucursal activa';
     const tab = this.activeTab();
     let payload: PrintableReportPayload;
+    let kpis: { label: string; value: string }[] = [];
 
     if (tab === 'access') {
       const r = this.accessReport();
+      kpis = [
+        { label: 'Check-Ins', value: String(r?.totalCheckIns ?? 0) },
+        { label: 'Permitidos', value: String(r?.grantedCount ?? 0) },
+        { label: 'En Gracia', value: String(r?.graceCount ?? 0) },
+        { label: 'Denegados', value: String(r?.deniedCount ?? 0) },
+      ];
       payload = {
         title: 'Reporte de Accesos y Afluencia',
         subtitle: `${branchName} · Rango ${this.fromDate()} a ${this.toDate()}`,
@@ -526,6 +548,12 @@ export class ReportsComponent implements OnInit {
       };
     } else if (tab === 'coaches') {
       const c = this.coachReport();
+      kpis = [
+        { label: 'Registros', value: String(c?.totalEntries ?? 0) },
+        { label: 'Venta Bruta', value: `Bs. ${(c?.totalGrossAmount ?? 0).toFixed(2)}` },
+        { label: 'Comisión Total', value: `Bs. ${(c?.totalCommissionAmount ?? 0).toFixed(2)}` },
+        { label: 'Pendiente Pago', value: `Bs. ${(c?.pendingCommissionAmount ?? 0).toFixed(2)}` },
+      ];
       payload = {
         title: 'Liquidación de Comisiones por Coach',
         subtitle: `${branchName} · Rango ${this.fromDate()} a ${this.toDate()}`,
@@ -541,6 +569,12 @@ export class ReportsComponent implements OnInit {
       };
     } else {
       const s = this.stockReport();
+      kpis = [
+        { label: 'Total Ítems', value: String(s?.totalItems ?? 0) },
+        { label: 'Saludable', value: String(s?.healthyCount ?? 0) },
+        { label: 'Stock Bajo', value: String(s?.lowStockCount ?? 0) },
+        { label: 'Valorizado', value: `Bs. ${(s?.totalInventoryValue ?? 0).toFixed(2)}` },
+      ];
       payload = {
         title: 'Reporte de Stock de Productos',
         subtitle: `${branchName}${this.lowStockOnly() ? ' · Solo stock bajo/agotado' : ''}`,
@@ -553,6 +587,40 @@ export class ReportsComponent implements OnInit {
           i.totalValue.toFixed(2),
         ]),
       };
+    }
+
+    if (
+      this.reportPrintService &&
+      typeof this.reportPrintService.printDocument === 'function' &&
+      typeof this.reportPrintService.buildAnalyticsTableData === 'function'
+    ) {
+      const runPrint = (tpl: ReportTemplate) => {
+        const company = this.companyService?.currentCompany?.() ?? null;
+        const data = this.reportPrintService!.buildAnalyticsTableData({
+          reportTitle: payload.title,
+          reportSubtitle: payload.subtitle,
+          columns: payload.columns,
+          rows: payload.rows,
+          kpis,
+          company,
+          branch,
+        });
+        void this.reportPrintService!.printDocument(
+          tpl,
+          data as unknown as Record<string, unknown>,
+          payload.title
+        );
+      };
+
+      if (this.reportingService && typeof this.reportingService.resolveTemplate === 'function') {
+        this.reportingService.resolveTemplate('REPORTS', 'ANALYTICS_TABLE', branchId).subscribe({
+          next: (tpl) => runPrint(tpl || FALLBACK_ANALYTICS_TABLE_TEMPLATE),
+          error: () => runPrint(FALLBACK_ANALYTICS_TABLE_TEMPLATE),
+        });
+      } else {
+        runPrint(FALLBACK_ANALYTICS_TABLE_TEMPLATE);
+      }
+      return;
     }
 
     const html = buildPrintableReportHtml(payload);

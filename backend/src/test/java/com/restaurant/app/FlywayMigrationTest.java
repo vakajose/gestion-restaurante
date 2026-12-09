@@ -832,4 +832,40 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V47__upgrade_production_report_templates.sql should add visual_config and production presets for POS, FINANCE and REPORTS")
+    void v47ScriptShouldUpgradeReportTemplatesAndSeedFinanceReports() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v47 = Arrays.stream(flyway.info().all())
+                .filter(m -> "47".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v47).isNotNull();
+        assertThat(v47.getScript()).isEqualTo("V47__upgrade_production_report_templates.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V47__upgrade_production_report_templates.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE report_templates");
+        assertThat(sql).containsIgnoringCase("ADD COLUMN IF NOT EXISTS visual_config");
+        assertThat(sql).contains("company.nit");
+        assertThat(sql).contains("isReprint");
+        assertThat(sql).contains("FINANCE_SHIFT_80MM");
+        assertThat(sql).contains("FINANCE_SHIFT_LETTER");
+        assertThat(sql).contains("REPORTS_ANALYTICS_LETTER");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

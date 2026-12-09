@@ -2,6 +2,7 @@ package com.restaurant.app.modules.reporting.internal;
 
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.reporting.api.CreateReportTemplateRequest;
+import com.restaurant.app.modules.reporting.api.ReportDocumentDefinitionDto;
 import com.restaurant.app.modules.reporting.api.ReportTemplateAssignmentDto;
 import com.restaurant.app.modules.reporting.api.ReportTemplateDto;
 import com.restaurant.app.modules.reporting.api.SetTemplateAssignmentRequest;
@@ -45,6 +46,11 @@ class ReportingController {
     ) {
         this.reportingService = reportingService;
         this.tcpPrinterClientServiceProvider = tcpPrinterClientServiceProvider;
+    }
+
+    @GetMapping("/catalog")
+    public ResponseEntity<List<ReportDocumentDefinitionDto>> getDocumentCatalog() {
+        return ResponseEntity.ok(reportingService.getDocumentCatalog());
     }
 
     @GetMapping("/templates")

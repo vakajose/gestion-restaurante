@@ -93,6 +93,7 @@ export interface BranchDto {
   name: string;
   address?: string | null;
   phone?: string | null;
+  currency?: string;
   timezone: string;
   isActive: boolean;
   createdAt: string;

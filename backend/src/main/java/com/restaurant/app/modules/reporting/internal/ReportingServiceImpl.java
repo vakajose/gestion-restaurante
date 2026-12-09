@@ -4,6 +4,7 @@ import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.modules.reporting.api.CreateReportTemplateRequest;
+import com.restaurant.app.modules.reporting.api.ReportDocumentDefinitionDto;
 import com.restaurant.app.modules.reporting.api.ReportTemplateAssignmentDto;
 import com.restaurant.app.modules.reporting.api.ReportTemplateDto;
 import com.restaurant.app.modules.reporting.api.SetTemplateAssignmentRequest;
@@ -116,6 +117,7 @@ class ReportingServiceImpl implements ReportingService {
         entity.setStylePreset(request.stylePreset());
         entity.setHtmlTemplate(sanitizedHtml);
         entity.setCssStyles(sanitizedCss);
+        entity.setVisualConfig(trimOrNull(request.visualConfig()));
         entity.setSystemPreset(false);
         entity.setActive(true);
 
@@ -141,6 +143,9 @@ class ReportingServiceImpl implements ReportingService {
         entity.setStylePreset(request.stylePreset());
         entity.setHtmlTemplate(TemplateSanitizer.sanitizeHtml(request.htmlTemplate()));
         entity.setCssStyles(TemplateSanitizer.sanitizeCss(request.cssStyles()));
+        if (request.visualConfig() != null) {
+            entity.setVisualConfig(trimOrNull(request.visualConfig()));
+        }
         if (request.isActive() != null) {
             entity.setActive(request.isActive());
         }
@@ -218,6 +223,18 @@ class ReportingServiceImpl implements ReportingService {
         return toAssignmentDto(saved);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReportDocumentDefinitionDto> getDocumentCatalog() {
+        return ReportDocumentCatalog.all();
+    }
+
+    private String trimOrNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     private ReportTemplateDto toDto(ReportTemplateEntity entity) {
         return new ReportTemplateDto(
             entity.getId(),
@@ -230,6 +247,7 @@ class ReportingServiceImpl implements ReportingService {
             entity.getStylePreset(),
             entity.getHtmlTemplate(),
             entity.getCssStyles(),
+            entity.getVisualConfig(),
             entity.isSystemPreset(),
             entity.isActive(),
             entity.getCreatedAt(),

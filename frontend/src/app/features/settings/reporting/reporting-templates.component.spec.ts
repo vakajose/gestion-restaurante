@@ -180,4 +180,42 @@ describe('ReportingTemplatesComponent', () => {
     expect(hostEl.querySelectorAll('style').length).toBe(0);
     expect(iframe?.getAttribute('srcdoc') || '').toContain('width: 55mm');
   });
+
+  it('debe mostrar pestañas Plantillas vs Hardware y filtrar tipos de reporte al cambiar de módulo (TASK-1020)', () => {
+    const hostEl = fixture.nativeElement as HTMLElement;
+    expect(hostEl.querySelector('[data-testid="reporting-tab-templates"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-testid="reporting-tab-hardware"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-testid="printer-mode-select"]')).toBeFalsy();
+
+    component.switchModule('FINANCE');
+    fixture.detectChanges();
+    expect(component.activeModuleFilter()).toBe('FINANCE');
+    expect(component.activeTypeFilter()).toBe('SHIFT_SUMMARY');
+    expect(mockReportingService.getTemplates).toHaveBeenCalledWith('FINANCE', 'SHIFT_SUMMARY');
+
+    component.setMainTab('hardware');
+    fixture.detectChanges();
+    expect(component.mainTab()).toBe('hardware');
+  });
+
+  it('debe soportar Editor Visual + reordenamiento + vista previa en vivo al clonar (TASK-1020)', () => {
+    component.openCloneModal(mockTemplates[0]);
+    fixture.detectChanges();
+
+    expect(component.editorMode()).toBe('visual');
+    component.updateVisualField('title', 'RECIBO POWERFIT');
+    component.moveVisualSection(1, 1); // Mueve 'meta' hacia abajo
+    fixture.detectChanges();
+
+    expect(component.formHtmlTemplate()).toContain('RECIBO POWERFIT');
+    const previewIframe = document.body.querySelector(
+      'iframe[data-testid="reporting-editor-preview-iframe"]'
+    ) as HTMLIFrameElement | null;
+    expect(previewIframe).toBeTruthy();
+
+    component.setEditorMode('wysiwyg');
+    fixture.detectChanges();
+    const wysiwygCanvas = document.body.querySelector('[data-testid="reporting-wysiwyg-editor"]') as HTMLElement | null;
+    expect(wysiwygCanvas).toBeTruthy();
+  });
 });

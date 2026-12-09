@@ -27,5 +27,20 @@ public record CreateReportTemplateRequest(
     String htmlTemplate,
 
     @NotNull
-    String cssStyles
-) {}
+    String cssStyles,
+
+    String visualConfig
+) {
+    public CreateReportTemplateRequest(
+        String code,
+        String name,
+        String moduleCode,
+        String reportType,
+        PaperFormat paperFormat,
+        StylePreset stylePreset,
+        String htmlTemplate,
+        String cssStyles
+    ) {
+        this(code, name, moduleCode, reportType, paperFormat, stylePreset, htmlTemplate, cssStyles, null);
+    }
+}

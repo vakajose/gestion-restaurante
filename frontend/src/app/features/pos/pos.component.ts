@@ -13,6 +13,7 @@ import { ConfigurationService } from '../../core/services/configuration.service'
 import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
 import { CustomerService } from '../../core/services/customer.service';
+import { CompanyService } from '../../core/services/company.service';
 import { PosFavoritesService } from '../../core/services/pos-favorites.service';
 import { HeldCartEntry, PosHeldCartsService } from '../../core/services/pos-held-carts.service';
 import { CustomerDirectoryItemDto } from '../../core/models/gym.models';
@@ -67,6 +68,7 @@ export class PosComponent implements OnInit {
   readonly reportPrintService = inject(ReportPrintService);
   readonly reportingService = inject(ReportingService, { optional: true });
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
+  readonly companyService = inject(CompanyService, { optional: true });
   readonly customerService = inject(CustomerService, { optional: true });
   readonly posFavoritesService = inject(PosFavoritesService);
   readonly posHeldCartsService = inject(PosHeldCartsService);
@@ -100,12 +102,14 @@ export class PosComponent implements OnInit {
     const order = this.lastOrder();
     if (!order) return '';
     const template = this.activeReceiptTemplate();
-    const brandName = this.platformBrandingService?.brandName() || 'Tecton';
-    const companyName = this.authService.currentUser()?.tenantSlug || undefined;
-    const branchName =
+    const company = this.companyService?.currentCompany?.() ?? null;
+    const branch =
       typeof this.branchContextService.activeBranch === 'function'
-        ? this.branchContextService.activeBranch()?.name
-        : undefined;
+        ? this.branchContextService.activeBranch()
+        : null;
+    const brandName = company?.legalName || this.platformBrandingService?.brandName() || 'Tecton';
+    const companyName = company?.legalName || this.authService.currentUser()?.tenantSlug || undefined;
+    const branchName = branch?.name;
     const cashier =
       this.authService.currentUser()?.fullName ||
       this.authService.currentUser()?.username ||
@@ -116,6 +120,10 @@ export class PosComponent implements OnInit {
       companyName,
       branchName,
       cashierName: cashier,
+      company,
+      branch,
+      amountTendered: this.ticketReceivedAmount() || undefined,
+      changeAmount: this.ticketChangeAmount() || undefined,
     });
     return this.reportPrintService.buildFullHtmlDocument(template, printData);
   });
@@ -2617,12 +2625,14 @@ export class PosComponent implements OnInit {
         template = FALLBACK_POS_RECEIPT_TEMPLATE;
       }
 
-      const brandName = this.platformBrandingService?.brandName() || 'Tecton';
-      const companyName = this.authService.currentUser()?.tenantSlug || undefined;
-      const branchName =
+      const company = this.companyService?.currentCompany?.() ?? null;
+      const branch =
         typeof this.branchContextService.activeBranch === 'function'
-          ? this.branchContextService.activeBranch()?.name
-          : undefined;
+          ? this.branchContextService.activeBranch()
+          : null;
+      const brandName = company?.legalName || this.platformBrandingService?.brandName() || 'Tecton';
+      const companyName = company?.legalName || this.authService.currentUser()?.tenantSlug || undefined;
+      const branchName = branch?.name;
       const cashierName = this.authService.currentUser()?.fullName || this.authService.currentUser()?.username || order.cashierName;
 
       const printData = this.reportPrintService.buildSalesReceiptData(order, {
@@ -2630,6 +2640,10 @@ export class PosComponent implements OnInit {
         companyName,
         branchName,
         cashierName,
+        company,
+        branch,
+        amountTendered: this.ticketReceivedAmount() || undefined,
+        changeAmount: this.ticketChangeAmount() || undefined,
       });
 
       await this.reportPrintService.printReceipt(template, printData);
