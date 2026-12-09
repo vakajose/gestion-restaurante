@@ -95,3 +95,13 @@ override.tf.json
 .terraformrc
 terraform.rc
 
+# 11. .NET / Windows Kiosk Bridge (tools/kiosk-input-bridge)
+tools/kiosk-input-bridge/bin/
+tools/kiosk-input-bridge/obj/
+tools/kiosk-input-bridge/dist/
+**/bin/
+**/obj/
+*.pdb
+*.user
+*.nupkg
+

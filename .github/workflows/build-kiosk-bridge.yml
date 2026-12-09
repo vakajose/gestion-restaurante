@@ -32,7 +32,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Publish Single-File tecton-kiosk-bridge.exe
+      - name: Publish Single-File tecton-kiosk-bridge.exe & Bundle Interception
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/kiosk-bridge | Out-Null
@@ -42,15 +42,59 @@ jobs:
             --self-contained true `
             -p:PublishSingleFile=true `
             -o dist/kiosk-bridge
-          $exe = Get-Item dist/kiosk-bridge/tecton-kiosk-bridge.exe
-          $hash = (Get-FileHash -Path $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          "$hash  tecton-kiosk-bridge.exe" | Out-File -FilePath dist/kiosk-bridge/SHA256SUMS.txt -Encoding utf8
 
-      - name: Upload Windows Binary Artifact
+          # Descargar e incluir Interception v1.0.1 (interception.dll + install-interception.exe)
+          $interceptionZip = Join-Path $env:TEMP "Interception.zip"
+          $interceptionExtract = Join-Path $env:TEMP "InterceptionExtract"
+          Invoke-WebRequest -Uri "https://github.com/oblitum/Interception/releases/download/v1.0.1/Interception.zip" -OutFile $interceptionZip
+          Expand-Archive -Path $interceptionZip -DestinationPath $interceptionExtract -Force
+
+          $dll = Get-ChildItem -Path $interceptionExtract -Recurse -Filter "interception.dll" | Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
+          $installer = Get-ChildItem -Path $interceptionExtract -Recurse -Filter "install-interception.exe" | Select-Object -First 1
+          if ($dll) { Copy-Item $dll.FullName -Destination "dist/kiosk-bridge/interception.dll" -Force }
+          if ($installer) { Copy-Item $installer.FullName -Destination "dist/kiosk-bridge/install-interception.exe" -Force }
+
+          @'
+          @echo off
+          echo ========================================================================
+          echo   Instalador de Driver Kernel Interception (Modo 2 - Tecton Kiosk Bridge)
+          echo ========================================================================
+          echo Este script requiere ejecutarse como Administrador.
+          echo.
+          "%~dp0install-interception.exe" /install
+          echo.
+          echo Si la instalacion fue exitosa, REINICIA Windows para activar el Modo 2.
+          pause
+          '@ | Out-File -FilePath dist/kiosk-bridge/instalar-modo2-interception.bat -Encoding ascii
+
+          @'
+          Tecton Kiosk Bridge (Win-x64) - Guia Rapida
+          ==========================================
+          1. Modo 1 (sin instalar driver): ejecuta directamente tecton-kiosk-bridge.exe.
+          2. Modo 2 (aislamiento kernel deterministico):
+             - Ejecuta instalar-modo2-interception.bat como Administrador (o install-interception.exe /install).
+             - Reinicia Windows.
+             - Abre tecton-kiosk-bridge.exe (icono "T" en bandeja) y selecciona "Modo 2: Driver Kernel (Interception)".
+          Nota: manten interception.dll en la misma carpeta que tecton-kiosk-bridge.exe.
+          '@ | Out-File -FilePath dist/kiosk-bridge/LEEME_INSTALACION.txt -Encoding utf8
+
+          Compress-Archive -Path "dist/kiosk-bridge/*" -DestinationPath "dist/tecton-kiosk-bridge-win-x64.zip" -Force
+
+          $exeHash = (Get-FileHash -Path "dist/kiosk-bridge/tecton-kiosk-bridge.exe" -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash -Path "dist/tecton-kiosk-bridge-win-x64.zip" -Algorithm SHA256).Hash.ToLower()
+          @(
+            "$exeHash  tecton-kiosk-bridge.exe"
+            "$zipHash  tecton-kiosk-bridge-win-x64.zip"
+          ) | Out-File -FilePath dist/kiosk-bridge/SHA256SUMS.txt -Encoding utf8
+          Copy-Item dist/kiosk-bridge/SHA256SUMS.txt -Destination dist/SHA256SUMS.txt -Force
+
+      - name: Upload Windows Binary & Bundle Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: tecton-kiosk-bridge-win-x64
-          path: dist/kiosk-bridge/
+          path: |
+            dist/kiosk-bridge/
+            dist/tecton-kiosk-bridge-win-x64.zip
           retention-days: 30
 
       - name: Upload to OCI Object Storage Bucket (Optional via PAR URL)
@@ -61,4 +105,5 @@ jobs:
         run: |
           $base = $env:PAR_BASE_URL.TrimEnd('/')
           Invoke-RestMethod -Method Put -Uri "$base/tecton-kiosk-bridge.exe" -InFile "dist/kiosk-bridge/tecton-kiosk-bridge.exe" -ContentType "application/octet-stream"
+          Invoke-RestMethod -Method Put -Uri "$base/tecton-kiosk-bridge-win-x64.zip" -InFile "dist/tecton-kiosk-bridge-win-x64.zip" -ContentType "application/zip"
           Invoke-RestMethod -Method Put -Uri "$base/SHA256SUMS.txt" -InFile "dist/kiosk-bridge/SHA256SUMS.txt" -ContentType "text/plain"
