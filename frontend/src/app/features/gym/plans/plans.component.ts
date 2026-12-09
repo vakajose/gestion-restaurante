@@ -391,21 +391,21 @@ interface EditableTriggerRow {
 
           <!-- Reglas de Asignación Automática (OBS-035) -->
           <div class="p-4 rounded-lg border border-border bg-surface-muted/50 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">
+            <div class="space-y-2.5">
+              <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-link">
                   Reglas de Asignación Automática
                 </h3>
-                <p class="text-[11px] text-bodytext">
+                <p class="text-[11px] text-bodytext mt-0.5">
                   Define qué Producto, Servicio o Combo vendido en Punto de Venta (o el alta de un nuevo socio) activa automáticamente este plan.
                 </p>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" data-testid="plan-rules-actions-row">
                 <button
                   type="button"
                   data-testid="open-inline-service-btn"
                   (click)="openInlineServiceForm()"
-                  class="px-2.5 py-1.5 rounded border border-primary/40 bg-surface text-primary text-xs font-semibold hover:bg-lightprimary transition-colors cursor-pointer"
+                  class="w-full px-3 py-2 rounded border border-primary/40 bg-surface text-primary text-xs font-semibold hover:bg-lightprimary transition-colors cursor-pointer text-center"
                 >
                   + Crear Servicio equivalente y asociar
                 </button>
@@ -413,12 +413,28 @@ interface EditableTriggerRow {
                   type="button"
                   data-testid="add-plan-trigger-btn"
                   (click)="addTriggerRow()"
-                  class="px-2.5 py-1.5 rounded bg-lightprimary text-primary text-xs font-semibold hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                  class="w-full px-3 py-2 rounded bg-lightprimary text-primary text-xs font-semibold hover:bg-primary hover:text-white transition-colors cursor-pointer text-center"
                 >
                   + Añadir Regla
                 </button>
               </div>
             </div>
+
+            @if (inlineServiceConfirmation(); as msg) {
+              <div
+                data-testid="inline-service-created-banner"
+                class="p-2.5 rounded-lg border border-success/40 bg-lightsuccess text-success text-xs font-semibold flex items-center justify-between gap-2"
+              >
+                <span>{{ msg }}</span>
+                <button
+                  type="button"
+                  (click)="inlineServiceConfirmation.set(null)"
+                  class="text-xs opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            }
 
             @if (creatingServiceOpen()) {
               <div class="p-3 rounded-lg border border-primary/40 bg-surface space-y-2.5" data-testid="inline-service-form">
@@ -612,6 +628,7 @@ export class PlansComponent implements OnInit {
   readonly newServicePrice = signal<number>(0);
   readonly newServiceCategoryId = signal<string>('');
   readonly isCreatingService = signal<boolean>(false);
+  readonly inlineServiceConfirmation = signal<string | null>(null);
 
   readonly weekDays = [
     { code: 'MON', label: 'Lun' },
@@ -705,6 +722,7 @@ export class PlansComponent implements OnInit {
     this.maxFreezeDays.set(15);
     this.editableTriggers.set([]);
     this.creatingServiceOpen.set(false);
+    this.inlineServiceConfirmation.set(null);
     this.isDirty.set(false);
     this.drawerOpen.set(true);
   }
@@ -765,6 +783,7 @@ export class PlansComponent implements OnInit {
     if (!this.newServiceCategoryId() && this.categories().length > 0) {
       this.newServiceCategoryId.set(this.categories()[0].id);
     }
+    this.inlineServiceConfirmation.set(null);
     this.creatingServiceOpen.set(true);
   }
 
@@ -787,7 +806,7 @@ export class PlansComponent implements OnInit {
           salePrice: Math.max(0, Number(this.newServicePrice() || 0)),
           isActive: true,
           itemType: 'SERVICE',
-          inventoryStrategy: 'NONE',
+          inventoryStrategy: 'COMMERCIAL_NO_INVENTORY',
         })
         .subscribe({
           next: (created) => {
@@ -818,6 +837,9 @@ export class PlansComponent implements OnInit {
             ]);
             this.isCreatingService.set(false);
             this.creatingServiceOpen.set(false);
+            this.inlineServiceConfirmation.set(
+              `Servicio "${created.name}" creado en Catálogo y seleccionado abajo. Revisa la configuración y pulsa Guardar/Crear Plan.`
+            );
             this.isDirty.set(true);
             this.notificationService?.show('success', `Servicio "${created.name}" creado y asociado al plan.`);
           },

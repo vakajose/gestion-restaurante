@@ -10,6 +10,7 @@ import { BranchContextService } from '../../../core/services/branch-context.serv
 import { NotificationService } from '../../../core/services/notification.service';
 import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
 import { CatalogService } from '../../../core/services/catalog.service';
+import { FinanceService } from '../../../core/services/finance.service';
 import { HeldCartPayload, PosHeldCartsService } from '../../../core/services/pos-held-carts.service';
 import { ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
@@ -206,6 +207,63 @@ import {
         (closed)="handleDrawerClosed()"
       >
         <form class="space-y-5" (ngSubmit)="saveMember()">
+          <!-- Tarjeta Inline Handoff a POS al crear socio con plan pago (OBS-032 / BUG-1008) -->
+          @if (handoffPendingMember(); as handoff) {
+            <div
+              class="p-4 rounded-xl border border-primary/40 bg-lightprimary/20 space-y-3"
+              data-testid="member-plan-handoff-card"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-link">Socio registrado: cobra su plan en POS</h3>
+                  <p class="text-xs text-bodytext">
+                    Para activar <strong>{{ handoff.plan.name }}</strong> para <strong>{{ handoff.customer.fullName }}</strong>, registra el cobro en Punto de Venta:
+                  </p>
+                </div>
+                <span class="text-xs font-bold text-primary shrink-0">
+                  Bs. {{ (handoff.cartPayload.items[0]?.unitPrice ?? 0) | number:'1.2-2' }}
+                </span>
+              </div>
+
+              @if (!hasOpenCashShift()) {
+                <div
+                  data-testid="member-closed-shift-warning"
+                  class="p-2.5 rounded-lg border border-warning/50 bg-lightwarning text-warning text-xs font-semibold"
+                >
+                  No hay un turno de caja abierto en esta sucursal. Abre tu caja primero para poder cobrar o enviar al carrito POS.
+                </div>
+              }
+
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="member-handoff-pay-now-btn"
+                  [disabled]="!hasOpenCashShift()"
+                  (click)="goToPosNowFromHandoff()"
+                  class="px-3 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Ir a pagar ahora en POS
+                </button>
+                <button
+                  type="button"
+                  data-testid="member-handoff-park-btn"
+                  [disabled]="!hasOpenCashShift()"
+                  (click)="parkToCartFromHandoff()"
+                  class="px-3 py-2 rounded-lg border border-primary text-primary text-xs font-semibold hover:bg-lightprimary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Guardar en carrito (en espera)
+                </button>
+                <button
+                  type="button"
+                  (click)="handoffPendingMember.set(null)"
+                  class="px-3 py-2 rounded-lg border border-border text-bodytext text-xs font-semibold hover:bg-surface-muted cursor-pointer"
+                >
+                  Seguir en Socios sin enviar a POS
+                </button>
+              </div>
+            </div>
+          }
+
           <!-- Foto + QR cuando el socio ya existe -->
           @if (selectedMember(); as member) {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg bg-surface-muted border border-border">
@@ -521,6 +579,11 @@ import {
                   <p class="text-[11px] text-bodytext mt-1">
                     La membresía se activará automáticamente solo después de confirmar su cobro en Punto de Venta.
                   </p>
+                  @if (!hasOpenCashShift()) {
+                    <p class="text-[11px] text-warning font-semibold mt-1">
+                      Nota: Actualmente no hay turno de caja abierto; deberás abrir caja antes de cobrar en POS.
+                    </p>
+                  }
                 </div>
               }
             </div>
@@ -542,53 +605,6 @@ import {
           </app-button>
         </div>
       </app-drawer>
-
-      <!-- Modal Handoff a POS al crear socio con plan pago (OBS-032) -->
-      @if (handoffPendingMember(); as handoff) {
-        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" data-testid="member-plan-handoff-modal">
-          <div class="w-full max-w-md bg-surface border border-border rounded-xl shadow-2xl p-5 space-y-4">
-            <div class="space-y-1">
-              <h3 class="text-base font-bold text-link">Socio registrado correctamente</h3>
-              <p class="text-xs text-bodytext">
-                Para activar <strong>{{ handoff.plan.name }}</strong> para <strong>{{ handoff.customer.fullName }}</strong>, registra el cobro en Punto de Venta:
-              </p>
-            </div>
-
-            <div class="p-3 rounded-lg border border-border bg-surface-muted/50 text-xs space-y-1">
-              <div class="font-semibold text-link">{{ handoff.cartPayload.items[0]?.name || handoff.plan.name }}</div>
-              <div class="text-primary font-bold">
-                Precio: Bs. {{ (handoff.cartPayload.items[0]?.unitPrice ?? 0) | number:'1.2-2' }}
-              </div>
-            </div>
-
-            <div class="flex flex-col gap-2">
-              <button
-                type="button"
-                data-testid="member-handoff-pay-now-btn"
-                (click)="goToPosNowFromHandoff()"
-                class="w-full py-2.5 px-3 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primaryemphasis cursor-pointer"
-              >
-                Ir a pagar ahora en POS
-              </button>
-              <button
-                type="button"
-                data-testid="member-handoff-park-btn"
-                (click)="parkToCartFromHandoff()"
-                class="w-full py-2 px-3 rounded-lg border border-primary text-primary text-xs font-semibold hover:bg-lightprimary cursor-pointer"
-              >
-                Guardar en carrito (en espera)
-              </button>
-              <button
-                type="button"
-                (click)="handoffPendingMember.set(null)"
-                class="w-full py-2 px-3 rounded-lg border border-border text-bodytext text-xs font-semibold hover:bg-surface-muted cursor-pointer"
-              >
-                Seguir en Socios sin enviar a POS
-              </button>
-            </div>
-          </div>
-        </div>
-      }
     </app-page-wrapper>
   `,
 })
@@ -600,8 +616,13 @@ export class MembersComponent implements OnInit {
   private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
   private readonly catalogService = inject(CatalogService, { optional: true });
+  private readonly financeService = inject(FinanceService, { optional: true });
   private readonly posHeldCartsService = inject(PosHeldCartsService);
   private readonly router = inject(Router, { optional: true });
+
+  readonly hasOpenCashShift = computed<boolean>(() =>
+    typeof this.financeService?.hasOpenShift === 'function' ? this.financeService.hasOpenShift() : true
+  );
 
   readonly plans = signal<SubscriptionPlanDto[]>([]);
   readonly dishes = signal<DishPriceDto[]>([]);
@@ -705,6 +726,9 @@ export class MembersComponent implements OnInit {
     this.loadCustomers();
     if (this.hasSubscriptionsModule()) {
       const branchId = this.branchContextService.activeBranchId() || undefined;
+      if (typeof this.financeService?.loadCurrentShift === 'function') {
+        this.financeService.loadCurrentShift(branchId).subscribe({ error: () => undefined });
+      }
       if (typeof this.subscriptionService.listPlans === 'function') {
         this.subscriptionService.listPlans(true).subscribe({
           next: (list) => this.plans.set(list ?? []),

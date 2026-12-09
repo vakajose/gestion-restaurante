@@ -73,7 +73,7 @@ import {
           variant="primary"
           size="md"
           data-testid="open-manual-sub-btn"
-          (btnClick)="manualDrawerOpen.set(true)"
+          (btnClick)="openManualDrawer()"
         >
           <app-icon name="plus" size="sm" class="mr-1"></app-icon>
           Asignar Plan Manual
@@ -414,22 +414,30 @@ import {
               <p class="text-[11px] text-bodytext">
                 Este plan se activa automáticamente al confirmar su pago en POS.
               </p>
+              @if (!hasOpenCashShift()) {
+                <div
+                  data-testid="reception-closed-shift-warning"
+                  class="p-2.5 rounded-lg border border-warning/50 bg-lightwarning text-warning text-xs font-semibold"
+                >
+                  No hay un turno de caja abierto en esta sucursal. Abre tu caja primero para poder cobrar o enviar al carrito POS.
+                </div>
+              }
               <div class="flex flex-wrap gap-2">
                 <button
                   type="button"
                   data-testid="reception-pay-pos-now-btn"
-                  [disabled]="!manualCustomerId()"
+                  [disabled]="!manualCustomerId() || !hasOpenCashShift()"
                   (click)="sendManualSelectionToPos(true)"
-                  class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis disabled:opacity-50 cursor-pointer"
+                  class="px-3 py-1.5 rounded bg-primary text-white text-xs font-bold hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Cobrar en POS ahora
                 </button>
                 <button
                   type="button"
                   data-testid="reception-park-cart-btn"
-                  [disabled]="!manualCustomerId()"
+                  [disabled]="!manualCustomerId() || !hasOpenCashShift()"
                   (click)="sendManualSelectionToPos(false)"
-                  class="px-3 py-1.5 rounded border border-primary text-primary text-xs font-semibold hover:bg-lightprimary disabled:opacity-50 cursor-pointer"
+                  class="px-3 py-1.5 rounded border border-primary text-primary text-xs font-semibold hover:bg-lightprimary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Enviar a carrito en espera
                 </button>
@@ -669,6 +677,10 @@ export class ReceptionComponent implements OnInit {
     return active.length > 0 && active.every((t) => t.triggerSource === 'CUSTOMER_ONBOARDING');
   });
 
+  readonly hasOpenCashShift = computed<boolean>(() =>
+    typeof this.financeService?.hasOpenShift === 'function' ? this.financeService.hasOpenShift() : true
+  );
+
   readonly canAssignWithoutPayment = computed<boolean>(() => {
     const hasPerm =
       typeof this.authService?.hasPermission === 'function'
@@ -710,6 +722,9 @@ export class ReceptionComponent implements OnInit {
     this.loadAll();
     void this.accessService.refreshPendingCount();
     const branchId = this.branchContextService.activeBranchId() || null;
+    if (typeof this.financeService?.loadCurrentShift === 'function') {
+      this.financeService.loadCurrentShift(branchId || undefined).subscribe({ error: () => undefined });
+    }
     this.configurationService?.loadParameters?.('BRANCH', 'GYM', branchId).subscribe({
       next: (params) => {
         const parsed = parseAccessAudioConfig(params);
@@ -795,6 +810,14 @@ export class ReceptionComponent implements OnInit {
       `Se conciliaron ${res.totalProcessed} marcación(es) offline.`
     );
     this.loadLogs();
+  }
+
+  openManualDrawer(): void {
+    const branchId = this.branchContextService.activeBranchId() || undefined;
+    if (typeof this.financeService?.loadCurrentShift === 'function') {
+      this.financeService.loadCurrentShift(branchId).subscribe({ error: () => undefined });
+    }
+    this.manualDrawerOpen.set(true);
   }
 
   onManualPlanChange(planId: string): void {

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -183,6 +184,8 @@ describe('Gym Feature Views Suite (N2)', () => {
         {
           provide: FinanceService,
           useValue: {
+            hasOpenShift: signal<boolean>(true),
+            loadCurrentShift: vi.fn().mockReturnValue(of(null)),
             createAuthorization: vi.fn().mockReturnValue(
               of({ id: 'auth-sub-1', status: 'PENDING', requestType: 'SUBSCRIPTION_UNPAID' })
             ),
@@ -309,11 +312,13 @@ describe('Gym Feature Views Suite (N2)', () => {
     expect(catalogSpy.createDish).toHaveBeenCalledWith(
       expect.objectContaining({
         itemType: 'SERVICE',
-        inventoryStrategy: 'NONE',
+        inventoryStrategy: 'COMMERCIAL_NO_INVENTORY',
         salePrice: 220,
         categoryId: 'cat-srv',
       })
     );
+    expect(fixture.nativeElement.querySelector('[data-testid="inline-service-created-banner"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="plan-rules-actions-row"]')).toBeTruthy();
     expect(comp.editableTriggers().some((t) => t.catalogItemId === 'dish-created-1')).toBe(true);
 
     comp.savePlan();
@@ -633,7 +638,8 @@ describe('Gym Feature Views Suite (N2)', () => {
 
     expect(customerMock.createCustomer).toHaveBeenCalled();
     expect(subscriptionMock.createManualSubscription).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('[data-testid="member-plan-handoff-modal"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="member-plan-handoff-modal"]')).toBeFalsy();
+    expect(fixture.nativeElement.querySelector('[data-testid="member-plan-handoff-card"]')).toBeTruthy();
 
     const payNowBtn = fixture.nativeElement.querySelector('[data-testid="member-handoff-pay-now-btn"]') as HTMLButtonElement;
     payNowBtn.click();
@@ -774,5 +780,95 @@ describe('Gym Feature Views Suite (N2)', () => {
         authorizationRequestId: 'auth-sub-1',
       })
     );
+  });
+
+  it('MembersComponent y ReceptionComponent validan turno de caja abierto y deshabilitan acciones POS sin turno (BUG-1008)', () => {
+    const profileService = TestBed.inject(VerticalProfileService) as unknown as {
+      hasProgram?: (code: string) => boolean;
+    };
+    profileService.hasProgram = () => true;
+
+    const financeSpy = TestBed.inject(FinanceService) as unknown as {
+      hasOpenShift: ReturnType<typeof signal<boolean>>;
+    };
+    financeSpy.hasOpenShift.set(false);
+
+    subscriptionMock.listPlans.mockReturnValue(
+      of([
+        {
+          id: 'plan-paid-1',
+          tenantId: 't1',
+          name: 'Mensualidad Full',
+          planMode: 'DURATION',
+          durationDays: 30,
+          branchScope: 'ALL_BRANCHES',
+          allowedBranchIds: [],
+          allowFreeze: true,
+          maxFreezeDays: 5,
+          selectionPriority: 100,
+          isActive: true,
+          triggers: [
+            {
+              id: 'tr-pos',
+              triggerSource: 'CATALOG_ITEM',
+              catalogItemId: 'dish-1',
+              catalogItemKind: 'DISH',
+              quantityMultiplier: 1,
+              isActive: true,
+            },
+          ],
+        },
+      ])
+    );
+    customerMock.loadDirectory.mockReturnValue(
+      of([{ id: 'cust-1', fullName: 'Mateo Morales', documentNumber: '8392012', phone: '+59170000001' }])
+    );
+    customerMock.createCustomer.mockReturnValue(
+      of({
+        id: 'cust-new-2',
+        tenantId: 't1',
+        homeBranchId: 'b1',
+        documentType: 'CI',
+        documentNumber: '554433',
+        fullName: 'Sofía Vaca',
+        status: 'ACTIVE',
+      })
+    );
+
+    // 1. ReceptionComponent con turno cerrado: alerta en la misma card + botones POS deshabilitados
+    const recFixture = TestBed.createComponent(ReceptionComponent);
+    recFixture.detectChanges();
+    const openRecHost = recFixture.nativeElement.querySelector('[data-testid="open-manual-sub-btn"]');
+    ((openRecHost?.querySelector('button') ?? openRecHost) as HTMLButtonElement).click();
+    recFixture.detectChanges();
+
+    recFixture.componentInstance.manualCustomerId.set('cust-1');
+    recFixture.componentInstance.manualPlanId.set('plan-paid-1');
+    recFixture.detectChanges();
+
+    expect(recFixture.nativeElement.querySelector('[data-testid="reception-closed-shift-warning"]')).toBeTruthy();
+    const recPayBtn = recFixture.nativeElement.querySelector('[data-testid="reception-pay-pos-now-btn"]') as HTMLButtonElement;
+    const recParkBtn = recFixture.nativeElement.querySelector('[data-testid="reception-park-cart-btn"]') as HTMLButtonElement;
+    expect(recPayBtn.disabled).toBe(true);
+    expect(recParkBtn.disabled).toBe(true);
+
+    // 2. MembersComponent con turno cerrado: tarjeta inline + alerta + botones POS deshabilitados
+    const memFixture = TestBed.createComponent(MembersComponent);
+    memFixture.detectChanges();
+    const openMemHost = memFixture.nativeElement.querySelector('[data-testid="new-member-btn"]');
+    ((openMemHost?.querySelector('button') ?? openMemHost) as HTMLButtonElement).click();
+    memFixture.detectChanges();
+
+    memFixture.componentInstance.fullName.set('Sofía Vaca');
+    memFixture.componentInstance.selectedInitialPlanId.set('plan-paid-1');
+    memFixture.componentInstance.saveMember();
+    memFixture.detectChanges();
+
+    expect(memFixture.nativeElement.querySelector('[data-testid="member-plan-handoff-card"]')).toBeTruthy();
+    expect(memFixture.nativeElement.querySelector('[data-testid="member-closed-shift-warning"]')).toBeTruthy();
+    const memPayBtn = memFixture.nativeElement.querySelector('[data-testid="member-handoff-pay-now-btn"]') as HTMLButtonElement;
+    const memParkBtn = memFixture.nativeElement.querySelector('[data-testid="member-handoff-park-btn"]') as HTMLButtonElement;
+    expect(memPayBtn.disabled).toBe(true);
+    expect(memParkBtn.disabled).toBe(true);
   });
 });
