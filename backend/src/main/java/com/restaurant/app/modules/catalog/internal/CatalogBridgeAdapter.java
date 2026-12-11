@@ -92,6 +92,9 @@ class CatalogBridgeAdapter implements CatalogBridgePort {
         Optional<Dish> existingOpt = dishRepository.findFirstByTenantIdAndCodeIgnoreCase(tenantId, cleanCode);
         if (existingOpt.isPresent()) {
             Dish existing = existingOpt.get();
+            if (existing.isDeleted()) {
+                return Optional.empty();
+            }
             if (existing.getItemType() == CatalogItemType.PHYSICAL_PRODUCT
                 && existing.getInventoryStrategy() != InventoryStrategy.DISH_AS_INVENTORY_UNIT) {
                 existing.setInventoryStrategy(InventoryStrategy.DISH_AS_INVENTORY_UNIT);

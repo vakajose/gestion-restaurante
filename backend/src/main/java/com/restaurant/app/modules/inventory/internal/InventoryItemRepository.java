@@ -24,4 +24,6 @@ interface InventoryItemRepository extends JpaRepository<InventoryItem, UUID>, Jp
 
     @Query("SELECT i.code FROM InventoryItem i WHERE i.tenantId = :tenantId AND UPPER(i.code) LIKE UPPER(:prefixPattern)")
     List<String> findCodesByTenantIdAndPrefixPattern(@Param("tenantId") UUID tenantId, @Param("prefixPattern") String prefixPattern);
+
+    List<InventoryItem> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
 }

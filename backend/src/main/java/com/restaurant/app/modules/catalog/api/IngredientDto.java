@@ -17,8 +17,27 @@ public record IngredientDto(
     BigDecimal currentStock,
     BigDecimal inventoryMinStock,
     BigDecimal baseUnitCost,
-    Boolean lowStock
+    Boolean lowStock,
+    boolean isActive
 ) {
+    public IngredientDto(
+        UUID id,
+        UUID tenantId,
+        String name,
+        String unitOfMeasure,
+        BigDecimal minStockAlert,
+        UUID inventoryItemId,
+        boolean linkedToInventory,
+        Instant createdAt,
+        String inventoryCode,
+        BigDecimal currentStock,
+        BigDecimal inventoryMinStock,
+        BigDecimal baseUnitCost,
+        Boolean lowStock
+    ) {
+        this(id, tenantId, name, unitOfMeasure, minStockAlert, inventoryItemId, linkedToInventory, createdAt, inventoryCode, currentStock, inventoryMinStock, baseUnitCost, lowStock, true);
+    }
+
     public IngredientDto(
         UUID id,
         UUID tenantId,

@@ -43,7 +43,8 @@ final class CatalogMapper {
             mg.getMinSelectable(),
             mg.getMaxSelectable(),
             mg.isRequired(),
-            modifierDtos
+            modifierDtos,
+            mg.isActive()
         );
     }
 

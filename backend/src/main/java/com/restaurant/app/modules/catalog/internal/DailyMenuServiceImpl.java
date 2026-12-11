@@ -1312,9 +1312,24 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
                         syncOpenSessionsUsingMenu(menu);
                     }
                 }
+                boolean availableInManualSession = dish.isActive() && !dish.isDeleted()
+                    && !isDishDisabledInBranch(session.getBranchId(), dish.getId());
+                if (!availableInManualSession) {
+                    shiftMenuAssignmentRepository.findByServiceSessionId(session.getId()).ifPresent(assignment -> {
+                        assignment.getItems().stream()
+                            .filter(i -> i.getDish().getId().equals(dish.getId()))
+                            .findFirst()
+                            .ifPresent(item -> {
+                                item.setUnlimited(false);
+                                item.setCurrentQuota(0);
+                                item.setSoldOut(true);
+                                shiftMenuAssignmentRepository.save(assignment);
+                            });
+                    });
+                }
                 continue;
             }
-            boolean available = dish.isActive() && !isDishDisabledInBranch(session.getBranchId(), dish.getId());
+            boolean available = dish.isActive() && !dish.isDeleted() && !isDishDisabledInBranch(session.getBranchId(), dish.getId());
             shiftMenuAssignmentRepository.findByServiceSessionId(session.getId()).ifPresent(assignment -> {
                 Optional<ShiftMenuItem> existingOpt = assignment.getItems().stream()
                     .filter(i -> i.getDish().getId().equals(dish.getId()))

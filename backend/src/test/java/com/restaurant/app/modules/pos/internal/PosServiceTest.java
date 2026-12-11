@@ -480,4 +480,48 @@ class PosServiceTest {
             .isInstanceOf(BusinessRuleException.class)
             .hasMessageContaining("horario pactado");
     }
+
+    @Test
+    @DisplayName("TASK-1025: Debe rechazar orden de ítem individual cuando el vendible está inactivo")
+    void shouldRejectOrderForInactiveIndividualDish() {
+        List<String> existingCats = jdbcTemplate.queryForList(
+            "SELECT id FROM categories WHERE tenant_id = ? LIMIT 1",
+            String.class,
+            testTenant.getId()
+        );
+        UUID catId = !existingCats.isEmpty() ? UUID.fromString(existingCats.getFirst()) : null;
+        if (catId == null) {
+            catId = UUID.randomUUID();
+            jdbcTemplate.update(
+                "INSERT INTO categories (id, tenant_id, name, icon, sort_order, code_prefix, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                catId, testTenant.getId(), "Cat POS", "tag", 1, "CAT", true, java.time.Instant.now()
+            );
+        }
+
+        UUID inactiveDishId = UUID.randomUUID();
+        jdbcTemplate.update(
+            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, sale_price, is_active, inventory_strategy, item_type, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            inactiveDishId, testTenant.getId(), testBranch.getId(), catId, "INACT-1", "Plato Pausado", new BigDecimal("25.00"), false, "COMMERCIAL_NO_INVENTORY", "PHYSICAL_PRODUCT", java.time.Instant.now(), 0L
+        );
+
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "CASH",
+            null,
+            List.of(new CreateOrderItemRequest(inactiveDishId, 1, new BigDecimal("25.00"), null)),
+            null,
+            "DINE_IN",
+            null,
+            null,
+            null,
+            BigDecimal.ZERO,
+            null
+        );
+
+        assertThatThrownBy(() -> orderService.placeOrder(request))
+            .isInstanceOf(BusinessRuleException.class)
+            .hasMessageContaining("no está activo");
+    }
 }

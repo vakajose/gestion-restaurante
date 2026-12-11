@@ -231,8 +231,11 @@ class CatalogController {
     // -------------------------------------------------------------------------
 
     @GetMapping("/combos")
-    public ResponseEntity<List<ComboDto>> getCombos(@RequestParam(value = "branchId", required = false) UUID branchId) {
-        return ResponseEntity.ok(catalogService.getCombos(branchId));
+    public ResponseEntity<List<ComboDto>> getCombos(
+        @RequestParam(value = "branchId", required = false) UUID branchId,
+        @RequestParam(value = "includeInactive", defaultValue = "false") boolean includeInactive
+    ) {
+        return ResponseEntity.ok(catalogService.getCombos(branchId, includeInactive));
     }
 
     @GetMapping("/combos/next-code")

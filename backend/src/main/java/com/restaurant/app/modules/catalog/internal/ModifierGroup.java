@@ -40,6 +40,15 @@ public class ModifierGroup {
     @Column(name = "is_required", nullable = false)
     private boolean isRequired = false;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean isActive = true;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deleted_by")
+    private UUID deletedBy;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -118,5 +127,45 @@ public class ModifierGroup {
 
     public void setModifiers(Set<Modifier> modifiers) {
         this.modifiers = modifiers;
+    }
+
+    public boolean isActive() {
+        return isActive;
+    }
+
+    public void setActive(boolean active) {
+        isActive = active;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(Instant deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public UUID getDeletedBy() {
+        return deletedBy;
+    }
+
+    public void setDeletedBy(UUID deletedBy) {
+        this.deletedBy = deletedBy;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    public void markDeleted(UUID actorId) {
+        this.deletedAt = Instant.now();
+        this.deletedBy = actorId;
+        this.isActive = false;
+    }
+
+    public void restorePaused() {
+        this.deletedAt = null;
+        this.deletedBy = null;
+        this.isActive = false;
     }
 }

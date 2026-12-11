@@ -264,6 +264,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public CategoryDto updateCategory(UUID categoryId, CreateCategoryRequest request) {
         UUID tenantId = currentTenantId();
         Category category = categoryRepository.findByIdAndTenantId(categoryId, tenantId)
+            .filter(c -> !c.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Categoría", categoryId));
 
         String trimmedName = request.name().trim();
@@ -294,6 +295,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public void deleteCategory(UUID categoryId) {
         UUID tenantId = currentTenantId();
         Category category = categoryRepository.findByIdAndTenantId(categoryId, tenantId)
+            .filter(c -> !c.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Categoría", categoryId));
 
         if (categoryRepository.countByTenantId(tenantId) <= 1) {
@@ -459,6 +461,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public IngredientDto updateIngredient(UUID ingredientId, CreateIngredientRequest request) {
         UUID tenantId = currentTenantId();
         Ingredient ingredient = ingredientRepository.findByIdAndTenantId(ingredientId, tenantId)
+            .filter(i -> !i.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Insumo no encontrado con ID: " + ingredientId));
 
         String newName = request.name().trim();
@@ -479,6 +482,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public void deleteIngredient(UUID ingredientId) {
         UUID tenantId = currentTenantId();
         Ingredient ingredient = ingredientRepository.findByIdAndTenantId(ingredientId, tenantId)
+            .filter(i -> !i.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Insumo no encontrado con ID: " + ingredientId));
 
         if (dishRecipeRepository.existsByIngredientId(ingredientId)) {
@@ -508,6 +512,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public DishDto getDishById(UUID dishId) {
         UUID tenantId = currentTenantId();
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .filter(d -> !d.isDeleted())
             .orElseThrow(() -> new NoSuchElementException("Plato no encontrado con ID: " + dishId));
 
         Category category = categoryRepository.findByIdAndTenantId(dish.getCategoryId(), tenantId).orElse(null);
@@ -617,6 +622,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         UUID tenantId = currentTenantId();
 
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .filter(d -> !d.isDeleted())
             .orElseThrow(() -> new NoSuchElementException("Plato no encontrado con ID: " + dishId));
 
         Category category = categoryRepository.findByIdAndTenantId(request.categoryId(), tenantId)
@@ -699,6 +705,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public DishDto uploadDishImage(UUID dishId, org.springframework.web.multipart.MultipartFile file) {
         UUID tenantId = currentTenantId();
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .filter(d -> !d.isDeleted())
             .orElseThrow(() -> new NoSuchElementException("Plato no encontrado con ID: " + dishId));
 
         String previousImageUrl = dish.getImageUrl();
@@ -724,6 +731,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public DishRecipeDto getDishRecipe(UUID dishId) {
         UUID tenantId = currentTenantId();
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .filter(d -> !d.isDeleted())
             .orElseThrow(() -> new NoSuchElementException("Plato no encontrado con ID: " + dishId));
 
         return buildDishRecipeDto(dish);
@@ -732,6 +740,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public DishRecipeDto setDishRecipe(UUID dishId, List<DishRecipeItemRequest> items) {
         UUID tenantId = currentTenantId();
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .filter(d -> !d.isDeleted())
             .orElseThrow(() -> new NoSuchElementException("Plato no encontrado con ID: " + dishId));
 
         setDishRecipeInternal(dishId, tenantId, items);
@@ -772,6 +781,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public DishPriceDto setBranchOverride(UUID dishId, BranchOverrideRequest request) {
         UUID tenantId = currentTenantId();
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .filter(d -> !d.isDeleted())
             .orElseThrow(() -> new NoSuchElementException("Plato no encontrado con ID: " + dishId));
 
         BranchDish branchDish = branchDishRepository.findByBranchIdAndDishId(request.branchId(), dishId)
@@ -961,7 +971,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                             dish.getImageUrl(),
                             dish.getBranchId(),
                             dish.getInventoryStrategy(),
-                            dish.getItemType()
+                            dish.getItemType(),
+                            dish.isActive()
                         );
                     })
                     .toList();
@@ -1022,7 +1033,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                     dish.getImageUrl(),
                     dish.getBranchId(),
                     dish.getInventoryStrategy(),
-                    dish.getItemType()
+                    dish.getItemType(),
+                    dish.isActive()
                 );
             })
             .toList();
@@ -1135,7 +1147,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             category.getIcon(),
             category.getSortOrder(),
             category.getCodePrefix(),
-            category.getCreatedAt()
+            category.getCreatedAt(),
+            category.isActive()
         );
     }
 
@@ -1157,7 +1170,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             snapshot != null ? snapshot.currentStock() : null,
             snapshot != null ? snapshot.minStock() : null,
             snapshot != null ? snapshot.baseUnitCost() : null,
-            snapshot != null ? snapshot.lowStock() : null
+            snapshot != null ? snapshot.lowStock() : null,
+            ingredient.isActive()
         );
     }
 
@@ -1254,7 +1268,26 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     @Transactional(readOnly = true)
     public List<ComboDto> getCombos(UUID branchId) {
-        return getActiveCombosForBranch(currentTenantId(), branchId);
+        return getCombos(branchId, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ComboDto> getCombos(UUID branchId, boolean includeInactive) {
+        if (!includeInactive) {
+            return getActiveCombosForBranch(currentTenantId(), branchId);
+        }
+        UUID tenantId = currentTenantId();
+        List<Combo> combos = comboRepository.findAllNonDeletedForBranch(tenantId, branchId);
+        if (combos.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> comboIds = combos.stream().map(Combo::getId).toList();
+        comboRepository.findWithModifierGroupsByIdIn(comboIds);
+        Map<UUID, String> dishNames = getDishNameMap(tenantId);
+        Map<UUID, String> categoryNames = getCategoryMap(tenantId);
+        return combos.stream()
+            .map(c -> CatalogMapper.toComboDto(c, dishNames, categoryNames))
+            .toList();
     }
 
     public ComboDto createCombo(CreateComboRequest request) {
@@ -1295,6 +1328,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public ComboDto updateCombo(UUID comboId, CreateComboRequest request) {
         UUID tenantId = currentTenantId();
         Combo combo = comboRepository.findByIdAndTenantId(comboId, tenantId)
+            .filter(c -> !c.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Combo no encontrado con ID: " + comboId));
 
         if (!combo.getCode().equals(request.code())) {
@@ -1337,6 +1371,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     public void deleteCombo(UUID comboId) {
         UUID tenantId = currentTenantId();
         Combo combo = comboRepository.findByIdAndTenantId(comboId, tenantId)
+            .filter(c -> !c.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Combo no encontrado con ID: " + comboId));
         combo.setActive(false);
         Combo saved = comboRepository.save(combo);
@@ -1494,6 +1529,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     public ModifierGroupDto updateModifierGroup(UUID tenantId, UUID groupId, CreateModifierGroupRequest request) {
         ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(groupId, tenantId)
+            .filter(mg -> !mg.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Grupo de modificadores no encontrado con ID: " + groupId));
 
         group.setName(request.name());
@@ -1572,6 +1608,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
     public void deleteModifierGroup(UUID tenantId, UUID groupId) {
         ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(groupId, tenantId)
+            .filter(mg -> !mg.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Grupo de modificadores no encontrado con ID: " + groupId));
         dishRepository.findByTenantId(tenantId)
             .forEach(d -> d.getModifierGroups().removeIf(mg -> mg.getId().equals(groupId)));
@@ -1585,6 +1622,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
     @Override
     public void assignModifierGroupsToDish(UUID tenantId, UUID dishId, List<UUID> groupIds) {
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .filter(d -> !d.isDeleted())
             .orElseThrow(() -> new NoSuchElementException("Plato no encontrado con ID: " + dishId));
 
         dish.getModifierGroups().clear();

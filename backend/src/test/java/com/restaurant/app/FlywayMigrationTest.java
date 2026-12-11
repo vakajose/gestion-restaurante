@@ -868,4 +868,42 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V48__wave1_catalog_inventory_soft_delete.sql should add soft-delete and lifecycle columns on Wave 1 tables")
+    void v48ScriptShouldAddSoftDeleteAndLifecycleColumns() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v48 = Arrays.stream(flyway.info().all())
+                .filter(m -> "48".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v48).isNotNull();
+        assertThat(v48.getScript()).isEqualTo("V48__wave1_catalog_inventory_soft_delete.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V48__wave1_catalog_inventory_soft_delete.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("ALTER TABLE dishes");
+        assertThat(sql).contains("ALTER TABLE combos");
+        assertThat(sql).contains("ALTER TABLE categories");
+        assertThat(sql).contains("ALTER TABLE ingredients");
+        assertThat(sql).contains("ALTER TABLE modifier_groups");
+        assertThat(sql).contains("ALTER TABLE daily_menus");
+        assertThat(sql).contains("ALTER TABLE inventory_items");
+        assertThat(sql).contains("deleted_at TIMESTAMPTZ");
+        assertThat(sql).contains("deleted_by UUID");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

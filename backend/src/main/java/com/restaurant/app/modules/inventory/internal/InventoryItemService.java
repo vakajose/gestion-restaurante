@@ -96,6 +96,7 @@ class InventoryItemService implements InventoryBridgePort {
         Specification<InventoryItem> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("tenantId"), tenantId));
+            predicates.add(cb.isNull(root.get("deletedAt")));
 
             if (branchId != null) {
                 predicates.add(cb.or(
@@ -129,6 +130,7 @@ class InventoryItemService implements InventoryBridgePort {
     @Transactional(readOnly = true)
     public InventoryItemDto getItemById(UUID tenantId, UUID id) {
         InventoryItem item = inventoryItemRepository.findByIdAndTenantId(id, tenantId)
+            .filter(i -> !i.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Ítem de inventario", id));
         return toDto(item);
     }
@@ -275,6 +277,7 @@ class InventoryItemService implements InventoryBridgePort {
         }
 
         InventoryItem item = inventoryItemRepository.findByIdAndTenantId(id, tenantId)
+            .filter(i -> !i.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Ítem de inventario", id));
 
         if (request.branchId() != null) {

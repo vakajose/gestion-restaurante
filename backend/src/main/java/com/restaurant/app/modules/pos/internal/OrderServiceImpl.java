@@ -280,6 +280,12 @@ class OrderServiceImpl implements PosPublicApi {
 
             if (itemReq.comboId() != null) {
                 validateComboOrderItem(tenantId, request.branchId(), itemReq, restrictedMenuDishIds, comboCache);
+            } else if (itemReq.dishId() != null) {
+                catalogPublicApi.findDishById(itemReq.dishId()).ifPresent(dish -> {
+                    if (!dish.isActive()) {
+                        throw new BusinessRuleException("El producto o servicio '" + dish.name() + "' no está activo.");
+                    }
+                });
             }
 
             BigDecimal resolvedUnitPrice = itemReq.unitPrice();
