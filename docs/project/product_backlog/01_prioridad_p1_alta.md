@@ -30,7 +30,7 @@ status: "active"
 | **PB-101** | `INI-03` | Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Seguridad | `En Análisis` | **Sprint 10 (Hilo A)** |
 | **PB-102** | `INI-03` | Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | `En Backlog` | **Sprint 10 (Hilo A)** |
 | **PB-100** | `INI-02` | Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS) | `En Análisis` | **Sprint 10 (Hilo C: Spec) → Sprint 11 (Build)** |
-| **PB-105** | `INI-03` | Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados *(absorbe `PB-056`)* | `En Especificación / Sprint 10` | **Sprint 10 (Hilo D: Oleada 1 + Spec Oleadas 2–3)** |
+| **PB-105** | `INI-03` | Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Papelera Centralizada *(absorbe `PB-056`)* | `Oleada 1 Cerrada · Oleadas 2–3 Especificadas` | **Sprint 10 (Hilo D: Oleada 1 + Papelera/RBAC + Oleadas 2–3)** |
 | **PB-107** | `INI-05` | Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado para Alertas y Dueños) | `En Análisis` | **Sprint 10 (Hilo E: Fase 1–2; implementación según evaluación)** |
 | **PB-004** | `INI-02` | Transferencias de Stock entre Sucursales (`StockTransfer`) | `En Backlog` | Post-`PB-100` |
 | **PB-033** | `INI-02` | Modelo de Inventario Parametrizable (Almacén General Centralizado vs Sucursal) | `En Backlog` | Post-`PB-100` |
@@ -124,16 +124,16 @@ status: "active"
 ---
 
 <a id="pb-105"></a>
-### PB-105 [`INI-03`] [CORE/CATALOG/INVENTORY/GYM/ARQ]: Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados
+### PB-105 [`INI-03`] [CORE/CATALOG/INVENTORY/GYM/ARQ]: Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Papelera Centralizada
 - **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
 - **Prioridad:** `P1 - Alta (Sprint 10 — Hilo D; absorbe `PB-056`)`
-- **Estado:** `Oleada 1 Especificada (ADR-0039) · Oleadas 2 y 3 Pendientes de Análisis/Spec`
+- **Estado:** `Oleada 1 Implementada (V48) · Ajuste Papelera/RBAC + Oleadas 2 y 3 Especificadas y Aprobadas`
 - **ADR Vinculado:** [`ADR-0039`](../../adr/0039_entity_lifecycle_soft_delete_and_dependency_impact.md)
-- **Contexto:** Separar formalmente en todas las entidades maestras los 3 estados del ciclo de vida (**Disponibilidad operativa**, **Deshabilitación/Pausa temporal visible `is_active`** y **Eliminación suave `deleted_at`/`deleted_by`**), con SKU inmutable (sin colisiones al restaurar), evaluación pre-vuelo de dependencias en cascada (🔴 estrictas vs 🟡 compatibles con resoluciones guiadas en un modal reutilizable) y vista de **Archivados** con restauración en estado pausado.
+- **Contexto:** Separar formalmente en todas las entidades maestras los 3 estados del ciclo de vida (**Disponibilidad operativa**, **Deshabilitación/Pausa temporal visible `is_active`** y **Eliminación suave `deleted_at`/`deleted_by`**), con SKU inmutable, evaluación pre-vuelo de dependencias en cascada en un modal bloqueante reutilizable, permisos granulares `*:delete` solo Admin por defecto y una **Papelera Centralizada en Empresa** (`/company`) con restauración en estado pausado y bloqueo ante colisión de dato único externo.
 - **Desglose Modular por Oleadas:**
-  1. **Oleada 1 — Catálogo, POS e Inventario *(especificada en `ADR-0039`)*:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus` e `inventory_items`; puentes `InventoryBridgePort`/`CatalogBridgePort`; cierre de fugas de inactivos en POS/Turnos; `<app-lifecycle-impact-modal>` y vista sencilla de **Archivados & Restauración**.
-  2. **Oleada 2 — Gimnasio, CRM y Motor Comercial *(pendiente análisis y spec detallada)*:** `membership_plans`, `customers`, `coaches`, `pricing_rules` y `promotions`.
-  3. **Oleada 3 — Estructura, Seguridad y Reportería *(pendiente análisis y spec detallada)*:** `branches`, `app_users`, `roles` y `report_templates`.
+  1. **Oleada 1 — Catálogo, POS e Inventario *(implementada en `TASK-1025`–`TASK-1028`, `V48`)*:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus` e `inventory_items`; puentes `InventoryBridgePort`/`CatalogBridgePort`; cierre de fugas de inactivos y `<app-lifecycle-impact-modal>`.
+  2. **Ajuste Transversal (`TASK-1044`) + Oleada 2 — Gimnasio, CRM y Motor Comercial (`TASK-1045`, `V49`):** Papelera única en Empresa, RBAC `*:delete`/`company:recycle_bin`, `membership_plans`, `customers`, `coaches`, `pricing_rules` y `promotions` + cierre fuga `CUSTOMER_INACTIVE`.
+  3. **Oleada 3 — Estructura, Seguridad y Reportería (`TASK-1046`, `V50`):** `branches` *(exclusivamente deshabilitación tras auditoría)*, `app_users` *(bloqueo ante turno `OPEN` para pausa y archivo)*, `roles` y `report_templates`. *(Nota: consolidación visual de Empresa por pestañas en [`PB-108`](./02_prioridad_p2_media.md#pb-108) para Sprint 11).*
 
 ---
 

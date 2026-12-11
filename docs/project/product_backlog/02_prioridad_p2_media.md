@@ -8,7 +8,7 @@ tags:
   - medium-priority
   - architecture
   - ux
-last_updated: "2026-12-04"
+last_updated: "2026-12-11"
 status: "active"
 ---
 
@@ -27,6 +27,7 @@ status: "active"
 | :--- | :---: | :--- | :--- |
 | **PB-097** | `INI-01` | Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | `En Backlog` |
 | **PB-098** | `INI-01` | Evolución a PWA Completa (Service Worker, App-Shell y Sync Offline Alto Volumen) | `En Backlog` |
+| **PB-108** | `INI-01` | Reestructuración de Menú Lateral y Consolidación de Empresa por Pestañas en un Solo Viewport | `En Backlog (Sprint 11)` |
 | **PB-082** | `INI-01` | Acceso Multi-Tenant Avanzado sin Slug (Subdominios Wildcard / Discovery Email) *(bajado desde P0)* | `En Backlog` |
 | **PB-014** | `INI-02` | Polimorfismo e Inyección Dinámica del Strategy Pattern en Kardex | `En Backlog` |
 | **PB-090** | `INI-03` | Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | `En Backlog` |
@@ -147,3 +148,14 @@ status: "active"
 - **Iniciativa:** `INI-04` — Inteligencia Financiera, Cumplimiento Fiscal y Presencia Digital SaaS
 - **Prioridad:** `P2 - Media` | **Estado:** `En Backlog`
 - **Alcance:** Carga estrictamente diferida tras consentimiento explícito con botones simétricos Aceptar/Rechazar (o exención documentada si se usa analítica *cookieless*).
+
+---
+
+<a id="pb-108"></a>
+### PB-108 [`INI-01`] [NAV/COMPANY/UX]: Reestructuración de Menú Lateral y Consolidación de Empresa por Pestañas en un Solo Viewport
+- **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
+- **Prioridad:** `P2 - Media (Planificado para Sprint 11)` | **Estado:** `En Backlog`
+- **Contexto:** Ante el crecimiento del menú lateral de navegación, se simplificará la arquitectura visual agrupando vistas administrativas de baja frecuencia bajo un solo nivel.
+- **Alcance Acordado:**
+  1. Reestructuración integral del menú lateral reduciendo niveles anidados.
+  2. Consolidar **Empresa** (`/company`) en una vista única con pestañas dentro del mismo viewport: **Empresa**, **Sucursales**, **Usuarios y Permisos** y **Papelera** (eliminando el segundo nivel de navegación actual de Empresa sin reformular la lógica de negocio subyacente).

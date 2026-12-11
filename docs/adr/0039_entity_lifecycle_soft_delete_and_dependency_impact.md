@@ -10,7 +10,7 @@ tags:
   - gym
   - modulith
   - sdd
-last_updated: "2026-12-10"
+last_updated: "2026-12-11"
 status: "accepted"
 ---
 
@@ -18,7 +18,7 @@ status: "accepted"
 
 > **Hito de Backlog:** [`PB-105`](../project/product_backlog/01_prioridad_p1_alta.md#pb-105) *(absorbe `PB-056`)*  
 > **Iniciativa:** `INI-03` — Rendimiento, Capacidad, Seguridad, Resiliencia e Integridad de Datos  
-> **Alcance:** Transversal por oleadas modulares (Oleada 1 especificada: Catálogo/POS/Inventario; Oleadas 2 y 3 pendientes de análisis y especificación por módulo).
+> **Alcance:** Transversal por oleadas modulares (Oleada 1 implementada y verificada con `V48`; Oleadas 2 y 3 + Papelera Centralizada en Empresa y RBAC granular especificadas y aprobadas para construcción).
 
 ---
 
@@ -130,23 +130,79 @@ Respetando estrictamente los límites de Spring Modulith mediante los puertos ex
 
 ---
 
-### 5. Vista de Archivados y Restauración
+### 5. Papelera Centralizada en Empresa, RBAC Granular y Restauración Segura
 
-- Pantalla liviana de consulta directa (**Archivados / Eliminados**), accesible desde administración sin sobrecargar el flujo diario.
-- Muestra registros con `deleted_at IS NOT NULL` filtrables por tipo de entidad y búsqueda, con fecha y usuario que archivó.
-- **Acción Restaurar (`POST .../restore`):** limpia `deleted_at` / `deleted_by` y deja el registro en estado **`is_active = false` (pausado)** por defecto para que el operador verifique precios, recetas o stock antes de reactivarlo al POS (momento en que se re-valida cuota del plan SaaS).
+1. **Papelera Centralizada en Empresa (`/company`):**
+   - Para el usuario operativo el *soft delete* equivale a una eliminación definitiva; por ello **no** debe contaminar la UX diaria de cada módulo. Toda recuperación de registros eliminados se centraliza en una única sección **Papelera** dentro de **Empresa** *(consolidada además con pestañas de Empresa, Sucursales y Usuarios/Permisos en `PB-108`)*, organizada por **Módulo** y **Tipo de elemento**, con búsqueda, fecha/autor del archivo y acción **Restaurar**.
+   - *(Ajuste transversal `TASK-1044`)* Retira los botones/modales locales de *Archivados* de Catálogo/Inventario (entregados inicialmente en `TASK-1028`) en favor de la Papelera única en Empresa.
+2. **Gobernanza RBAC Granular (`*:delete` y `company:recycle_bin`):**
+   - Toda operación de *soft delete* exige un permiso explícito por recurso (`catalog:delete`, `inventory:delete`, `customers:delete`, `subscriptions:delete`, `coaches:delete`, `pricing:delete`, `users:delete`, `roles:delete`, `reporting:delete`) más `company:recycle_bin` para ver/restaurar en Papelera.
+   - Asignados **por defecto únicamente a `ADMIN_TENANT` / `SUPERADMIN`**, quedando disponibles en la matriz de roles para delegación explícita.
+3. **Regla de Restauración (`POST .../restore`):**
+   - Limpia `deleted_at` / `deleted_by` y devuelve el registro en estado **pausado (`is_active = false` / `status = INACTIVE`)** para que el administrador valide precios, recetas, stock o límites de suscripción SaaS antes de reactivarlo.
+   - **Validación obligatoria de colisión de claves únicas externas:** Si tras archivar se registró un nuevo elemento activo con el mismo dato único externo (ej. `barcode`, `CI`/`NIT`, `email`/`username`, `role.code`, `report_template.code`), **se bloquea la restauración** informando el conflicto existente. Los **SKUs internos (`code`)** nunca se reciclan y quedan reservados permanentemente.
 
 ---
 
-### 6. Hoja de Ruta Modular (Adopción Progresiva por Oleadas)
+### 6. Reglas de Evaluación — Oleada 2 (Gimnasio, CRM y Motor Comercial)
 
-Para evitar un cambio monolítico de alto riesgo, la implementación se divide en 3 oleadas independientes:
+#### 6.1. Planes de Membresía (`membership_plans`)
+- **Pausar (`is_active = false`):** Visible en administración (con filtro Activos/Pausados), excluido de nuevas suscripciones manuales y activadores POS. Las suscripciones ya vigentes (`ACTIVE`, `FROZEN`, `SCHEDULED`) **respetan los derechos adquiridos y siguen funcionando** hasta su vencimiento natural.
+  - *Modal pre-vuelo:* muestra la **lista individual con checkboxes** de todos los vendibles/combos asociados en `membership_plan_triggers` (aplique 1 a 1 o 1 a N) para que el usuario decida cuáles pausar junto con el plan y cuáles mantener activos.
+- **Archivar (`deleted_at`):**
+  - **Bloqueador estricto (`canProceed = false`)** si existen **al menos 1 suscripción vigente** (`ACTIVE`, `FROZEN` o `SCHEDULED`) asignada a clientes. El modal informa el bloqueo y ofrece **atajo directo para Pausar el plan** y detener nuevas ventas hasta que venzan todas las membresías activas.
+  - Cuando ya no existan suscripciones vigentes, al archivar desactiva automáticamente sus `membership_plan_triggers` (`is_active = false`) y permite elegir cuáles vendibles disparadores pausar.
+- **Restaurar:** regresa pausado (`is_active = false`) con sus triggers desactivados para revisión manual.
 
-| Oleada | Módulos / Entidades | Estado de Especificación |
+#### 6.2. Socios / Clientes (`customers`)
+- **Pausar / Inactivar (`status = INACTIVE`):**
+  - Sigue visible en directorio con filtro Activos/Inactivos, pero **corta toda interacción del sistema** con el socio: fuera de selectores POS/nuevas suscripciones y **el Control de Acceso (Kiosco y Recepción) deniega el ingreso (`CUSTOMER_INACTIVE`)**, cerrando la brecha detectada en `AccessControlServiceImpl`.
+  - **Sin `FREEZE` de negocio ni revocación de credenciales:** las tarjetas RFID/QR se conservan vinculadas mientras permanezca inactivo para que una eventual reactivación sea transparente.
+- **Archivar (`deleted_at`):**
+  - **Modal bloqueante de confirmación** (sin prohibición dura, reservado a roles con `customers:delete`): lista explícitamente todas las suscripciones vigentes del socio (`ACTIVE`, `FROZEN`, `SCHEDULED`) indicando que serán canceladas.
+  - **Efectos ACID al confirmar:** (a) marca `deleted_at` / `deleted_by` en `customers`; (b) **cancela (`CANCELLED`)** sus suscripciones vigentes con motivo auditable *"Socio archivado"* y actor; (c) **revoca automáticamente todas sus `access_credentials`** (`is_active = false`, `revoked_at = NOW()`), liberando tarjetas RFID físicas para otro socio; (d) mantiene intactos `orders` y `attendance_logs`.
+- **Unicidad de `CI` / `NIT` (`uq_customers_tenant_document`):** índice único parcial **`WHERE deleted_at IS NULL`**. Permite reutilizar un documento tras archivar, pero **bloquea la restauración** desde Papelera si ya existe otro cliente activo con el mismo documento.
+- **Restaurar:** regresa en estado `INACTIVE` sin credenciales activas.
+
+#### 6.3. Coaches (`coaches`)
+- Alcance mínimo seguro (en espera de reestructuración futura del módulo): separa pausa (`INACTIVE`) de *soft delete* (`deleted_at`), y **bloquea el archivo** si tiene comisiones pendientes de liquidar (`coach_commission_entries.settlement_status = 'PENDING'`), preservando todas las comisiones liquidadas/anuladas (`SETTLED`/`VOIDED`) sin destruir por `CASCADE`.
+
+#### 6.4. Motor Comercial (`pricing_rules` y `promotions`)
+- Reemplaza borrado físico en `pricing_rules` e introduce ciclo de vida completo en `promotions` (`deleted_at`, `deleted_by`, `PATCH /status`, `DELETE`).
+- El modal advierte si la regla o promoción está **vigente actualmente** (`auto_apply` o dentro de rango fecha/hora); no posee bloqueadores aguas abajo pues las órdenes pasadas preservan snapshot contable. Restauran pausadas (`is_active = false`).
+
+---
+
+### 7. Reglas de Evaluación — Oleada 3 (Estructura, Seguridad y Reportería)
+
+#### 7.1. Sucursales (`branches`) — **Exclusivamente Deshabilitación (Sin Borrado Físico ni Soft Delete)**
+- Por el impacto estructural masivo de sus relaciones (`orders`, `cash_shifts`, `branch_stock`, `kardex_movements`, `attendance_logs`), una sucursal **NUNCA admite borrado físico ni `deleted_at`**: solo puede **deshabilitarse (`is_active = false`)**, manteniéndose siempre visible como desactivada en administración y auditoría.
+- **Bloqueadores estrictos para deshabilitar:** (1) última sucursal activa del tenant; (2) existencia de turnos de caja `OPEN` o jornadas de servicio abiertas; (3) existencia de suscripciones vigentes exclusivas (`SINGLE_BRANCH`) en esa sucursal.
+- **Auditoría en modal:** informa stock físico remanente y lista de usuarios con esa sucursal asignada antes de confirmar; la reactivación re-valida cuota `maxBranches` del plan SaaS.
+
+#### 7.2. Usuarios (`app_users`)
+- **Bloqueadores estrictos tanto para Pausar (`DISABLE`) como para Archivar (`DELETE`):**
+  1. Auto-pausa o auto-archivo sobre la propia sesión.
+  2. Último usuario activo con rol `ADMIN_TENANT`.
+  3. Existencia de cualquier **turno de caja abierto (`OPEN`)** a nombre del usuario (**no puede ni desactivarse ni archivarse** hasta cerrar/entregar caja).
+- Al confirmar pausa o archivo, revoca automáticamente sesiones y *refresh tokens* activos (`session_refresh_tokens`). Índice único parcial `WHERE deleted_at IS NULL` en `username`/`email`, bloqueando restaurar ante colisión y validando cuota `maxUsers` al reactivar.
+
+#### 7.3. Roles (`roles`) y Plantillas de Impresión (`report_templates`)
+- **Roles:** reemplaza borrado físico protegiendo roles de sistema (`is_system = true`) y exigiendo reasignación (`REASSIGN_TO`) hacia otro rol activo cuando existan usuarios asignados. Índice único parcial `WHERE deleted_at IS NULL` en `(tenant_id, code)`.
+- **Plantillas de Impresión:** protege plantillas base (`tenant_id IS NULL`) y, si tienen asignaciones en `report_template_assignments`, ofrece revertir al preset base o reasignar a otra plantilla antes de archivar. Índice único parcial `WHERE deleted_at IS NULL` en `(tenant_id, code)`.
+
+---
+
+### 8. Hoja de Ruta Modular (Adopción Progresiva por Oleadas)
+
+Para evitar un cambio monolítico de alto riesgo, la implementación se divide en fases acumulativas:
+
+| Fase / Oleada | Módulos / Entidades | Estado |
 | :---: | :--- | :--- |
-| **Oleada 1** | **Catálogo, POS e Inventario:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus`, `inventory_items` + `<app-lifecycle-impact-modal>` + vista **Archivados** | **Implementada y verificada** (Sprint 10: `TASK-1025`–`TASK-1028`, migración `V48`, `363` `@Test` Backend / `655` tests ERP Frontend) |
-| **Oleada 2** | **Gimnasio, CRM y Motor Comercial:** `membership_plans`, `customers`, `coaches`, `pricing_rules`, `promotions` | **Pendiente de análisis y especificación detallada** (`TASK-1029`) |
-| **Oleada 3** | **Estructura, Seguridad y Reportería:** `branches`, `app_users`, `roles`, `report_templates` | **Pendiente de análisis y especificación detallada** (`TASK-1030`) |
+| **Oleada 1** | **Catálogo, POS e Inventario:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus`, `inventory_items` + `<app-lifecycle-impact-modal>` + vista temporal Archivados | **Implementada y verificada** (Sprint 10: `TASK-1025`–`TASK-1028`, migración `V48`, `363` `@Test` Backend / `655` tests ERP Frontend) |
+| **Transversal 1** | **Papelera Centralizada en Empresa (`/company`) + RBAC granular (`*:delete`, `company:recycle_bin`)** + validación de colisión al restaurar | **Especificada y aprobada** (`TASK-1044`) |
+| **Oleada 2** | **Gimnasio, CRM y Motor Comercial:** `membership_plans`, `customers`, `coaches`, `pricing_rules`, `promotions` + cierre de fuga Kiosco | **Especificada y aprobada** (`TASK-1029` cerrado; construcción en `TASK-1045`, migración `V49`) |
+| **Oleada 3** | **Estructura, Seguridad y Reportería:** `branches` *(solo deshabilitación auditada)*, `app_users`, `roles`, `report_templates` | **Especificada y aprobada** (`TASK-1030` cerrado; construcción en `TASK-1046`, migración `V50`) |
 
 ---
 

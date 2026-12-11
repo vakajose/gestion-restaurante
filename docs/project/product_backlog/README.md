@@ -42,6 +42,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-099** | Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente) | **P1** | `En Análisis` | Sprint 10 *(Hilo B)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-099) |
 | **PB-104** | Gestión de Coaches / Colaboradores y Políticas de Comisiones | **P1** | `En Análisis` | Sprint 10 *(Hilo B)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-104) |
+| **PB-108** — Reestructuración de Menú Lateral y Consolidación de Empresa por Pestañas | **P2** | `En Backlog` | Sprint 11 | [Ver en P2](./02_prioridad_p2_media.md#pb-108) |
 | **PB-097** — Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
 | **PB-098** — Evolución a PWA Completa (Service Worker, App-Shell y Sync Alto Volumen) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-098) |
 | **PB-082** — Acceso Multi-Tenant Avanzado sin Slug (Subdominios Wildcard / Discovery Email) | **P2** | `En Backlog` *(bajado desde P0)* | Backlog *(MVP `/t/:slug` cubierto)* | [Ver en P2](./02_prioridad_p2_media.md#pb-082) |
@@ -73,7 +74,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-101** — Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad en Infraestructura Actual | **P1** | `En Análisis` | Sprint 10 *(Hilo A)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-101) |
 | **PB-102** — Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | **P1** | `En Backlog` | Sprint 10 *(Hilo A, con `PB-101`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-102) |
-| **PB-105** — Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados *(absorbe `PB-056`)* | **P1** | `En Especificación / Sprint 10` | Sprint 10 *(Hilo D: Oleada 1 Catálogo/Inv. + Spec Oleadas 2–3)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-105) |
+| **PB-105** — Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Papelera Centralizada *(absorbe `PB-056`)* | **P1** | `Oleada 1 Cerrada · Oleadas 2–3 Especificadas` | Sprint 10 *(Hilo D: Papelera/RBAC + Oleadas 2–3)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-105) |
 | **PB-090** — Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
 | **PB-006** — Desacoplamiento y Compatibilidad Multi-Motor SQL | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-006) |
 | **PB-013** — Evolución a Modelo de Dominio Rico (`Rich Domain Model`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-013) |
