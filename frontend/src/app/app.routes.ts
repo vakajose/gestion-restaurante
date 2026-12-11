@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { authGuard, entryRedirectGuard, guestGuard, permissionGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
@@ -41,6 +42,12 @@ export const routes: Routes = [
     path: 'auth',
     pathMatch: 'full',
     redirectTo: 'auth/login',
+  },
+  {
+    path: 'apps',
+    loadComponent: () =>
+      import('./features/apps/apps-launcher.component').then((m) => m.AppsLauncherComponent),
+    canActivate: [authGuard],
   },
   {
     path: 'pos',
@@ -89,33 +96,27 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/company/company.component').then((m) => m.CompanyComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { permissions: ['company:read'] },
+    data: { anyPermissions: ['company:read', 'users:read', 'roles:manage', 'company:recycle_bin'] },
   },
   {
     path: 'roles',
-    redirectTo: 'users/roles',
+    redirectTo: () => inject(Router).createUrlTree(['/company'], { queryParams: { tab: 'roles' } }),
     pathMatch: 'full',
   },
   {
     path: 'users/roles',
-    loadComponent: () =>
-      import('./features/users/roles/roles.component').then((m) => m.RolesComponent),
-    canActivate: [authGuard, permissionGuard],
-    data: { anyPermissions: ['users:read', 'roles:read', 'roles:manage'] },
+    redirectTo: () => inject(Router).createUrlTree(['/company'], { queryParams: { tab: 'roles' } }),
+    pathMatch: 'full',
   },
   {
     path: 'settings/roles',
-    loadComponent: () =>
-      import('./features/users/roles/roles.component').then((m) => m.RolesComponent),
-    canActivate: [authGuard, permissionGuard],
-    data: { anyPermissions: ['users:read', 'roles:read', 'roles:manage'] },
+    redirectTo: () => inject(Router).createUrlTree(['/company'], { queryParams: { tab: 'roles' } }),
+    pathMatch: 'full',
   },
   {
     path: 'users',
-    loadComponent: () =>
-      import('./features/users/users.component').then((m) => m.UsersComponent),
-    canActivate: [authGuard, permissionGuard],
-    data: { permissions: ['users:read'] },
+    redirectTo: () => inject(Router).createUrlTree(['/company'], { queryParams: { tab: 'users' } }),
+    pathMatch: 'full',
   },
   {
     path: 'settings/parameters',
@@ -196,6 +197,6 @@ export const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: 'pos',
+    redirectTo: 'apps',
   },
 ];

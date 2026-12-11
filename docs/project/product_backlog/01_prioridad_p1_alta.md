@@ -113,7 +113,7 @@ status: "active"
 ### PB-108 [`INI-01`] [NAV/COMPANY/UX]: Rediseño de Navegación — Hub `⊞ Aplicaciones`, Sidebar Configurable de 1 Nivel y Empresa por Pestañas
 - **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
 - **Prioridad:** `P1 - Alta (Elevado a Sprint 10 antes de PB-102)`
-- **Estado:** `Especificado y Aprobado (Listo para Construcción — TASK-1049, TASK-1050)`
+- **Estado:** `Completado en Sprint 10 (TASK-1049 + TASK-1050)`
 - **ADR Vinculado:** [`ADR-0040`](../../adr/0040_app_launcher_configurable_sidebar_and_company_tabs.md)
 - **Alcance Aprobado:**
   1. **Hub `⊞ Aplicaciones` (`/apps`)** estilo Odoo/Android como pantalla de inicio cuando el usuario tiene `> 1` aplicación (y entrada directa si tiene exactamente `1`), con buscador instantáneo de apps y sub-pestañas, tarjetas independientes por app y pines `📌` por usuario/tenant/rubro.

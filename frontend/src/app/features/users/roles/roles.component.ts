@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, input, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -31,6 +31,7 @@ export class RolesComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly companyService = inject(CompanyService);
   readonly authService = inject(AuthService);
+  readonly embedded = input<boolean>(false);
 
   readonly roles = signal<RoleDto[]>([]);
   readonly permissionsCatalog = signal<PermissionCatalogItemDto[]>([]);

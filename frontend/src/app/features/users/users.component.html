@@ -1,4 +1,4 @@
-<div class="p-6 max-w-7xl mx-auto space-y-6">
+<div [class]="embedded() ? 'space-y-6' : 'p-6 max-w-7xl mx-auto space-y-6'">
   <!-- Cabecera de Página -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
@@ -14,14 +14,16 @@
     </div>
 
     <div class="flex items-center gap-2.5">
-      <a
-        routerLink="/users/roles"
-        data-testid="go-to-roles-btn"
-        class="px-3.5 py-2 rounded-md border border-border dark:border-darkborder bg-white dark:bg-darkcard text-link dark:text-white hover:bg-lightgray dark:hover:bg-dark text-sm font-semibold transition-colors flex items-center gap-1.5"
-      >
-        <span>🛡️</span>
-        <span>Roles y Privilegios</span>
-      </a>
+      @if (!embedded()) {
+        <a
+          routerLink="/users/roles"
+          data-testid="go-to-roles-btn"
+          class="px-3.5 py-2 rounded-md border border-border dark:border-darkborder bg-white dark:bg-darkcard text-link dark:text-white hover:bg-lightgray dark:hover:bg-dark text-sm font-semibold transition-colors flex items-center gap-1.5"
+        >
+          <span>🛡️</span>
+          <span>Roles y Privilegios</span>
+        </a>
+      }
 
       @if (authService.hasPermission('users:write')) {
         <button

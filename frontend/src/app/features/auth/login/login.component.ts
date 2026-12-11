@@ -4,9 +4,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, forkJoin, of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
+import { NavigationRegistryService } from '../../../core/services/navigation-registry.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
 import { ProblemDetail } from '../../../core/models/auth.models';
 import { BoundTenantInfo, TenantBindingService } from '../tenant-binding.service';
@@ -24,6 +27,8 @@ export class LoginComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly branchContextService = inject(BranchContextService);
   private readonly tenantBindingService = inject(TenantBindingService);
+  private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
+  private readonly navigationRegistry = inject(NavigationRegistryService, { optional: true });
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -156,14 +161,19 @@ export class LoginComponent implements OnInit {
             });
           }
         }
-        this.branchContextService.loadBranches().subscribe({
+        forkJoin({
+          branches: this.branchContextService.loadBranches().pipe(catchError(() => of([]))),
+          profile: this.verticalProfileService
+            ? this.verticalProfileService.loadProfile().pipe(catchError(() => of(null)))
+            : of(null),
+        }).subscribe({
           next: () => {
             this.isLoading.set(false);
-            this.navigatePostLogin(response.user.role, response.user.mustChangePassword);
+            this.navigatePostLogin(response.user.mustChangePassword);
           },
           error: () => {
             this.isLoading.set(false);
-            this.navigatePostLogin(response.user.role, response.user.mustChangePassword);
+            this.navigatePostLogin(response.user.mustChangePassword);
           },
         });
       },
@@ -189,16 +199,13 @@ export class LoginComponent implements OnInit {
     });
   }
 
-  private navigatePostLogin(role: string, mustChangePassword?: boolean): void {
+  private navigatePostLogin(mustChangePassword?: boolean): void {
     if (mustChangePassword) {
       this.router.navigate(['/profile']);
       return;
     }
-    if (role === 'ADMIN_TENANT' || role === 'SUPERADMIN') {
-      this.router.navigate(['/company']);
-    } else {
-      this.router.navigate(['/pos']);
-    }
+    const targetRoute = this.navigationRegistry?.resolvePostLoginRoute() ?? '/apps';
+    this.router.navigate([targetRoute]);
   }
 
   fillDemoAdmin(): void {

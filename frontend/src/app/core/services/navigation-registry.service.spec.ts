@@ -34,6 +34,7 @@ describe('NavigationRegistryService (Menú Dinámico por Rubro)', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -217,5 +218,241 @@ describe('NavigationRegistryService (Menú Dinámico por Rubro)', () => {
     const kioskItem = groups.flatMap((g) => g.items).find((i) => i.route === '/subscriptions/kiosk');
     expect(kioskItem).toBeTruthy();
     expect(kioskItem?.openInNewTab).toBe(true);
+  });
+
+  describe('Hub de Aplicaciones, Anclaje Personalizado y Post-Login Inteligente (TASK-1050 / ADR-0040)', () => {
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    it('aplana grupos legacy sin route en appSections/allApps y conserva subTabs en apps con route', () => {
+      verticalProfileService.profile.set({
+        ...baseProfile,
+        menuSections: [
+          {
+            id: 'admin',
+            caption: 'Administración',
+            items: [
+              {
+                id: 'company',
+                label: 'Empresa y Sucursales',
+                icon: 'buildings-2',
+                route: '/company',
+                visible: true,
+                children: [
+                  { id: 'company-profile', label: 'Empresa', route: '/company', queryParams: { tab: 'company' }, visible: true },
+                  { id: 'roles', label: 'Roles y Privilegios', route: '/company', queryParams: { tab: 'roles' }, visible: true },
+                ],
+              },
+              {
+                id: 'system-config',
+                label: 'Configuración',
+                icon: 'settings',
+                visible: true,
+                children: [
+                  { id: 'parameters', label: 'Parámetros', route: '/settings/parameters', visible: true },
+                  { id: 'reporting', label: 'Plantillas', route: '/settings/reporting', visible: true },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+
+      const allApps = service.allApps();
+      expect(allApps.map((a) => a.id)).toEqual(['company', 'parameters', 'reporting']);
+      const companyApp = allApps.find((a) => a.id === 'company');
+      expect(companyApp?.subTabs.map((t) => t.queryParams?.['tab'])).toEqual(['company', 'roles']);
+      expect(service.appSections()[0].items.map((a) => a.id)).toEqual(['company', 'parameters', 'reporting']);
+    });
+
+    it('selecciona pinnedApps predeterminados por rubro (GYM/RESTAURANT/RETAIL) y hace fallback a 6 si ninguno coincide', () => {
+      verticalProfileService.profile.set({
+        code: 'GYM',
+        displayName: 'Gimnasio',
+        description: 'Gym',
+        enabled: true,
+        comingSoon: false,
+        capabilities: {
+          hasRecipes: false,
+          hasDailyMenus: false,
+          hasModifiers: false,
+          hasServiceModalities: false,
+          hasKitchenComanda: false,
+          hasDirectInventory: true,
+          hasCustomers: true,
+          hasSubscriptions: true,
+          hasAccessControl: true,
+        },
+        labels: {},
+        defaultCancellationPolicy: 'NO_PHYSICAL_IMPACT',
+        availableTemplates: [],
+      });
+      authService.currentUser.set({
+        id: 'u-1',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'admin',
+        role: 'ADMIN_TENANT',
+        permissions: ['*'],
+      } as never);
+
+      expect(service.pinnedApps().map((a) => a.id)).toEqual([
+        'gym-reception',
+        'gym-kiosk',
+        'customers',
+        'pos',
+        'cash-control',
+        'gym-plans',
+      ]);
+
+      verticalProfileService.profile.set({
+        ...baseProfile,
+        code: 'CUSTOM_VERTICAL' as never,
+        menuSections: [
+          {
+            id: 'custom',
+            caption: 'Custom',
+            items: Array.from({ length: 8 }, (_, idx) => ({
+              id: `custom-${idx + 1}`,
+              label: `App ${idx + 1}`,
+              icon: 'grid',
+              route: `/custom-${idx + 1}`,
+              visible: true,
+            })),
+          },
+        ],
+      });
+
+      expect(service.pinnedApps().map((a) => a.id)).toEqual([
+        'custom-1',
+        'custom-2',
+        'custom-3',
+        'custom-4',
+        'custom-5',
+        'custom-6',
+      ]);
+    });
+
+    it('persiste anclajes en localStorage aislados por tenant/usuario/rubro, permite vaciarlos y restaurar predeterminados', () => {
+      authService.currentUser.set({
+        id: 'u-1',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'admin',
+        role: 'ADMIN_TENANT',
+        permissions: ['*'],
+      } as never);
+      verticalProfileService.profile.set({ ...baseProfile, code: 'RESTAURANT', menuSections: undefined });
+
+      expect(service.isPinned('pos')).toBe(true);
+      expect(service.hasCustomPins()).toBe(false);
+
+      service.togglePin('pos');
+      expect(service.isPinned('pos')).toBe(false);
+      expect(service.hasCustomPins()).toBe(true);
+      const storageKey = 'tecton_pinned_nav_v1:t-1:u-1:RESTAURANT';
+      expect(localStorage.getItem(storageKey)).toBeTruthy();
+
+      for (const app of [...service.pinnedApps()]) {
+        service.togglePin(app.id);
+      }
+      expect(service.pinnedApps()).toEqual([]);
+
+      // Otro usuario/rubro conserva sus predeterminados
+      authService.currentUser.set({
+        id: 'u-2',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'gerente',
+        role: 'ADMIN_TENANT',
+        permissions: ['*'],
+      } as never);
+      expect(service.isPinned('pos')).toBe(true);
+
+      // Volver a u-1 y restaurar barra predeterminada
+      authService.currentUser.set({
+        id: 'u-1',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'admin',
+        role: 'ADMIN_TENANT',
+        permissions: ['*'],
+      } as never);
+      expect(service.pinnedApps()).toEqual([]);
+      service.resetPinsToDefault();
+      expect(localStorage.getItem(storageKey)).toBeNull();
+      expect(service.hasCustomPins()).toBe(false);
+      expect(service.isPinned('pos')).toBe(true);
+    });
+
+    it('indexa sub-pestañas y palabras clave sin distinguir acentos en searchAppsAndTabs', () => {
+      verticalProfileService.profile.set({ ...baseProfile, code: 'RESTAURANT', menuSections: undefined });
+
+      const trashResults = service.searchAppsAndTabs('papelera');
+      expect(trashResults.some((r) => r.route === '/company' && r.queryParams?.['tab'] === 'trash')).toBe(true);
+
+      const rolesResults = service.searchAppsAndTabs('Roles');
+      expect(rolesResults.some((r) => r.route === '/company' && r.queryParams?.['tab'] === 'roles')).toBe(true);
+
+      const kardexResults = service.searchAppsAndTabs('kardex');
+      expect(kardexResults.some((r) => r.route === '/inventory' && r.queryParams?.['tab'] === 'kardex')).toBe(true);
+    });
+
+    it('resuelve la app activa correcta en resolveActiveAppForUrl y excluye /apps, /profile y /auth/login', () => {
+      verticalProfileService.profile.set({ ...baseProfile, code: 'RESTAURANT', menuSections: undefined });
+
+      expect(service.resolveActiveAppForUrl('/apps')).toBeNull();
+      expect(service.resolveActiveAppForUrl('/profile')).toBeNull();
+      expect(service.resolveActiveAppForUrl('/auth/login')).toBeNull();
+      expect(service.resolveActiveAppForUrl('/settings/parameters')?.id).toBe('parameters');
+      expect(service.resolveActiveAppForUrl('/company?tab=roles')?.id).toBe('company');
+      expect(service.resolveActiveAppForUrl('/users')?.id).toBe('company');
+      expect(service.resolveActiveAppForUrl('/users/roles')?.id).toBe('company');
+    });
+
+    it('calcula ruta post-login inteligente excluyendo help-wiki del conteo operativo', () => {
+      verticalProfileService.profile.set({ ...baseProfile, code: 'GYM', menuSections: undefined });
+
+      authService.currentUser.set({
+        id: 'u-cashier',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'cajero',
+        role: 'CASHIER',
+        permissions: ['pos:access'],
+      } as never);
+      expect(service.resolvePostLoginRoute()).toBe('/pos');
+
+      authService.currentUser.set({
+        id: 'u-kiosk',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'kiosco',
+        role: 'CASHIER',
+        permissions: ['access:checkin_kiosk'],
+      } as never);
+      expect(service.resolvePostLoginRoute()).toBe('/subscriptions/kiosk');
+
+      authService.currentUser.set({
+        id: 'u-multi',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'supervisor',
+        role: 'CASHIER',
+        permissions: ['pos:access', 'finance:shifts'],
+      } as never);
+      expect(service.resolvePostLoginRoute()).toBe('/apps');
+
+      authService.currentUser.set({
+        id: 'u-empty',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'guest',
+        role: 'CASHIER',
+        permissions: [],
+      } as never);
+      expect(service.resolvePostLoginRoute()).toBe('/apps');
+    });
   });
 });

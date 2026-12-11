@@ -1,16 +1,18 @@
 import { CanActivateFn, Router, ActivatedRouteSnapshot } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
+import { NavigationRegistryService } from '../services/navigation-registry.service';
 import { TenantBindingService } from '../../features/auth/tenant-binding.service';
 
 /**
  * Guard inteligente para la ruta raíz ('').
- * - Si está autenticado: /pos (o /profile si mustChangePassword).
+ * - Si está autenticado: ruta post-login según apps autorizadas (o /profile si mustChangePassword).
  * - Si existe slug en query params (?empresa= / ?tenant=) o empresa vinculada en localStorage: /auth/login.
  * - Si no existe contexto de empresa en dispositivo nuevo: /onboarding.
  */
 export const entryRedirectGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const authService = inject(AuthService);
+  const navigationRegistry = inject(NavigationRegistryService);
   const router = inject(Router);
   const tenantBindingService = inject(TenantBindingService);
 
@@ -18,7 +20,7 @@ export const entryRedirectGuard: CanActivateFn = (route: ActivatedRouteSnapshot)
     if (authService.currentUser()?.mustChangePassword) {
       return router.parseUrl('/profile');
     }
-    return router.parseUrl('/pos');
+    return router.parseUrl(navigationRegistry.resolvePostLoginRoute());
   }
 
   const queryEmpresa = (route.queryParamMap.get('empresa') || '').trim();
@@ -56,17 +58,18 @@ export const authGuard: CanActivateFn = (_route, state) => {
 
 /**
  * Guard funcional para rutas públicas/invitados (/auth/login).
- * Si el usuario ya está autenticado, redirige automáticamente a /profile (si debe cambiar clave) o a /pos.
+ * Si el usuario ya está autenticado, redirige automáticamente a /profile (si debe cambiar clave) o según apps autorizadas.
  */
 export const guestGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
+  const navigationRegistry = inject(NavigationRegistryService);
   const router = inject(Router);
 
   if (authService.isAuthenticated()) {
     if (authService.currentUser()?.mustChangePassword) {
       return router.parseUrl('/profile');
     }
-    return router.parseUrl('/pos');
+    return router.parseUrl(navigationRegistry.resolvePostLoginRoute());
   }
 
   return true;
@@ -78,6 +81,7 @@ export const guestGuard: CanActivateFn = () => {
  */
 export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const authService = inject(AuthService);
+  const navigationRegistry = inject(NavigationRegistryService);
   const router = inject(Router);
 
   if (!authService.isAuthenticated()) {
@@ -93,7 +97,7 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
     return true;
   }
 
-  return router.parseUrl('/pos');
+  return router.parseUrl(navigationRegistry.resolvePostLoginRoute());
 };
 
 /**
@@ -102,6 +106,7 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
  */
 export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const authService = inject(AuthService);
+  const navigationRegistry = inject(NavigationRegistryService);
   const router = inject(Router);
 
   if (!authService.isAuthenticated()) {
@@ -124,5 +129,5 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
     return true;
   }
 
-  return router.parseUrl('/pos');
+  return router.parseUrl(navigationRegistry.resolvePostLoginRoute());
 };

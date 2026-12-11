@@ -31,7 +31,7 @@ import { VerticalProfileService } from './core/services/vertical-profile.service
 import { RightSidebarService } from './core/services/right-sidebar.service';
 import { TenantBindingService } from './features/auth/tenant-binding.service';
 import {
-  NavItem,
+  AppLauncherItem,
   NavigationRegistryService,
 } from './core/services/navigation-registry.service';
 import { ProductTourComponent } from './core/components/product-tour/product-tour.component';
@@ -112,9 +112,20 @@ export class AppComponent implements OnInit {
     }
     return !this.isPublicShellUrl(this.currentUrl());
   });
-  readonly expandedGroupIds = signal<Set<string>>(new Set(['team-security', 'system-config']));
-  readonly activeFlyoutGroupId = signal<string | null>(null);
-  private readonly appliedDefaultExpandedIds = new Set<string>(['team-security', 'system-config']);
+  readonly activeRouteApp = computed<AppLauncherItem | null>(() =>
+    this.navigationRegistry.resolveActiveAppForUrl(this.currentUrl())
+  );
+  readonly temporaryActiveApp = computed<AppLauncherItem | null>(() => {
+    const active = this.activeRouteApp();
+    if (!active || this.navigationRegistry.isPinned(active.id)) {
+      return null;
+    }
+    return active;
+  });
+  readonly isAppsHubActive = computed<boolean>(() => {
+    const clean = (this.currentUrl() || '').split('?')[0].split('#')[0];
+    return clean === '/apps' || clean.startsWith('/apps/');
+  });
   private lastLoadedVerticalTenantId: string | null = null;
   private lastLoadedCompanyTenantId: string | null = null;
   private lastLoadedShiftBranchKey: string | null = null;
@@ -179,8 +190,6 @@ export class AppComponent implements OnInit {
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects || event.url);
         this.isFullscreenShell.set(this.resolveFullscreenShell());
-        this.autoExpandForUrl(this.currentUrl());
-        this.activeFlyoutGroupId.set(null);
         this.closeSidebar();
       });
 
@@ -222,28 +231,6 @@ export class AppComponent implements OnInit {
         this.lastLoadedShiftBranchKey = null;
       }
     });
-
-    effect(() => {
-      const sections = this.navigationRegistry.sections();
-      const newlyExpanded: string[] = [];
-      for (const section of sections) {
-        for (const item of section.items) {
-          if (item.defaultExpanded && !this.appliedDefaultExpandedIds.has(item.id)) {
-            this.appliedDefaultExpandedIds.add(item.id);
-            newlyExpanded.push(item.id);
-          }
-        }
-      }
-      if (newlyExpanded.length > 0) {
-        this.expandedGroupIds.update((prev) => {
-          const next = new Set(prev);
-          for (const id of newlyExpanded) {
-            next.add(id);
-          }
-          return next;
-        });
-      }
-    });
   }
 
   ngOnInit(): void {
@@ -254,45 +241,14 @@ export class AppComponent implements OnInit {
     }
   }
 
-  isGroupExpanded(groupId: string): boolean {
-    return this.expandedGroupIds().has(groupId);
+  isAppRouteActive(app: AppLauncherItem): boolean {
+    return this.activeRouteApp()?.id === app.id;
   }
 
-  isGroupRouteActive(item: NavItem): boolean {
-    const url = this.currentUrl();
-    if (item.route && url.startsWith(item.route)) {
-      return true;
-    }
-    if (item.children) {
-      return item.children.some((c) => url.startsWith(c.route));
-    }
-    return false;
-  }
-
-  toggleGroup(item: NavItem): void {
-    if (this.isMiniRailActive()) {
-      this.activeFlyoutGroupId.update((current) => (current === item.id ? null : item.id));
-      return;
-    }
-    this.expandedGroupIds.update((prev) => {
-      const next = new Set(prev);
-      if (next.has(item.id)) {
-        next.delete(item.id);
-      } else {
-        next.add(item.id);
-      }
-      return next;
-    });
-  }
-
-  openMiniRailFlyout(groupId: string): void {
-    if (this.isMiniRailActive()) {
-      this.activeFlyoutGroupId.set(groupId);
-    }
-  }
-
-  closeMiniRailFlyout(): void {
-    this.activeFlyoutGroupId.set(null);
+  pinTemporaryApp(appId: string, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.navigationRegistry.togglePin(appId);
   }
 
   private resolveFullscreenShell(): boolean {
@@ -318,36 +274,13 @@ export class AppComponent implements OnInit {
     );
   }
 
-  private autoExpandForUrl(url: string): void {
-    const sections = this.navigationRegistry.sections();
-    const matchedIds: string[] = [];
-    for (const section of sections) {
-      for (const item of section.items) {
-        if (item.children && item.children.some((c) => url.startsWith(c.route))) {
-          matchedIds.push(item.id);
-        }
-      }
-    }
-    if (matchedIds.length > 0) {
-      this.expandedGroupIds.update((prev) => {
-        const next = new Set(prev);
-        for (const id of matchedIds) {
-          next.add(id);
-        }
-        return next;
-      });
-    }
-  }
-
   toggleSidebar(): void {
     this.isSidebarOpen.update((open) => !open);
     this.themeService.toggleDesktopSidebar();
-    this.activeFlyoutGroupId.set(null);
   }
 
   closeSidebar(): void {
     this.isSidebarOpen.set(false);
-    this.activeFlyoutGroupId.set(null);
   }
 
   openSidebar(): void {
@@ -356,9 +289,6 @@ export class AppComponent implements OnInit {
 
   @HostListener('window:keydown.escape')
   handleEscape(): void {
-    if (this.activeFlyoutGroupId()) {
-      this.closeMiniRailFlyout();
-    }
     if (this.isSidebarOpen()) {
       this.closeSidebar();
     }

@@ -10,13 +10,12 @@
       ></div>
     }
 
-    <!-- Sidebar TailwindAdmin v3.0: Declarativo 2 Niveles por RBAC + Plantilla Vertical -->
+    <!-- Sidebar Ultra-Limpio 1-Nivel + Hub /apps + Slot Temporal (ADR-0040) -->
     <aside
       data-testid="main-sidebar"
       [class]="sidebarClasses()"
-      (mouseleave)="closeMiniRailFlyout()"
     >
-      <!-- Brand / Header del Sidebar: Nombre del Restaurante / Negocio -->
+      <!-- Brand / Header del Sidebar: Nombre del Negocio y Rubro -->
       <div
         class="min-h-[64px] py-2.5 flex items-center justify-between px-4 border-b border-sidebar-border shrink-0"
         [class.lg:justify-center]="isMiniRailActive()"
@@ -26,14 +25,18 @@
           <div class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-white font-bold text-lg shadow-xs shrink-0">
             {{ restaurantInitial() }}
           </div>
-          <span
-            data-testid="restaurant-brand-name"
-            class="font-bold text-sidebar-heading text-sm leading-snug tracking-tight line-clamp-2 break-words"
-            [class.lg:hidden]="isMiniRailActive()"
-            [title]="restaurantDisplayName()"
-          >
-            {{ restaurantDisplayName() }}
-          </span>
+          <div class="min-w-0" [class.lg:hidden]="isMiniRailActive()">
+            <span
+              data-testid="restaurant-brand-name"
+              class="block font-bold text-sidebar-heading text-sm leading-snug tracking-tight truncate"
+              [title]="restaurantDisplayName()"
+            >
+              {{ restaurantDisplayName() }}
+            </span>
+            <span class="block text-[11px] text-sidebar-text opacity-80 truncate">
+              {{ verticalProfileService.profile().displayName }}
+            </span>
+          </div>
         </div>
         <button
           type="button"
@@ -47,267 +50,204 @@
         </button>
       </div>
 
-      <!-- Navigation Menu Declarativo (Máximo 2 Niveles) -->
+      <!-- Navigation Menu 1-Nivel (Hub Aplicaciones + En uso ahora + Accesos fijados) -->
       <nav
-        class="flex-1 py-4 px-3 space-y-3 overflow-y-auto overflow-x-visible"
-        [class.lg:overflow-visible]="isMiniRailActive()"
+        class="flex-1 py-4 px-3 space-y-3 overflow-y-auto overflow-x-hidden"
         aria-label="Menú principal"
       >
-        @for (section of navigationRegistry.sections(); track section.id) {
-          <div class="space-y-1">
-            <div class="caption" [class.lg:hidden]="isMiniRailActive()">
-              {{ section.caption }}
+        <!-- Botón protagonista Hub Aplicaciones -->
+        <a
+          routerLink="/apps"
+          routerLinkActive="activemenu"
+          [routerLinkActiveOptions]="{ exact: false }"
+          (click)="closeSidebar()"
+          data-testid="nav-apps"
+          class="sidebar-apps-trigger"
+          [class.lg:justify-center]="isMiniRailActive()"
+          [class.lg:flex-col]="isMiniRailActive()"
+          [class.lg:gap-1]="isMiniRailActive()"
+          [class.lg:py-2]="isMiniRailActive()"
+          [class.lg:px-1]="isMiniRailActive()"
+          title="Explorar todas las aplicaciones"
+        >
+          <app-icon name="grid" size="md"></app-icon>
+          <span class="truncate flex-1" [class.lg:hidden]="isMiniRailActive()">Aplicaciones</span>
+          <span
+            data-testid="mini-rail-label"
+            class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
+            [class.lg:block]="isMiniRailActive()"
+          >
+            Apps
+          </span>
+        </a>
+
+        <!-- Slot Temporal Animado: Aplicación activa no fijada -->
+        @if (temporaryActiveApp(); as tempApp) {
+          <div
+            data-testid="sidebar-temp-slot"
+            class="sidebar-temp-slot animate-temp-slot-in"
+            [class.lg:p-1]="isMiniRailActive()"
+          >
+            <div
+              class="flex items-center justify-between px-1.5 text-[10px] font-bold uppercase tracking-wider text-sidebar-text opacity-85"
+              [class.lg:hidden]="isMiniRailActive()"
+            >
+              <span>EN USO AHORA</span>
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
             </div>
 
-            @for (item of section.items; track item.id) {
-              @if (item.children && item.children.length > 0) {
-                <!-- Grupo Desplegable de 2 Niveles -->
-                <div
-                  class="relative"
-                  (mouseenter)="openMiniRailFlyout(item.id)"
+            <div class="flex items-center gap-1">
+              @if (tempApp.openInNewTab) {
+                <a
+                  [href]="tempApp.route"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  (click)="closeSidebar()"
+                  data-testid="sidebar-temp-link"
+                  class="sidebar-link activemenu flex-1 min-w-0"
+                  [class.lg:justify-center]="isMiniRailActive()"
+                  [class.lg:flex-col]="isMiniRailActive()"
+                  [class.lg:gap-1]="isMiniRailActive()"
+                  [class.lg:py-2]="isMiniRailActive()"
+                  [class.lg:px-1]="isMiniRailActive()"
+                  [title]="tempApp.label"
                 >
-                  <div class="flex items-center gap-1">
-                    @if (item.route) {
-                      <a
-                        [routerLink]="item.route"
-                        [queryParams]="item.queryParams ?? null"
-                        routerLinkActive="activemenu"
-                        [routerLinkActiveOptions]="{ exact: false }"
-                        (click)="closeSidebar()"
-                        class="sidebar-link flex-1 min-w-0"
-                        [class.lg:justify-center]="isMiniRailActive()"
-                        [class.lg:flex-col]="isMiniRailActive()"
-                        [class.lg:gap-1]="isMiniRailActive()"
-                        [class.lg:py-2]="isMiniRailActive()"
-                        [class.lg:px-1]="isMiniRailActive()"
-                        [title]="item.label"
-                        [attr.data-testid]="item.testId"
-                      >
-                        <app-icon [name]="item.icon" size="md"></app-icon>
-                        <span class="truncate flex-1" [class.lg:hidden]="isMiniRailActive()">
-                          {{ item.label }}
-                        </span>
-                        <span
-                          data-testid="mini-rail-label"
-                          class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
-                          [class.lg:block]="isMiniRailActive()"
-                        >
-                          {{ item.shortLabel || item.label }}
-                        </span>
-                      </a>
-                      <button
-                        type="button"
-                        (click)="toggleGroup(item)"
-                        class="p-2 rounded-md text-sidebar-text hover:text-primary hover:bg-canvas/50 transition-colors cursor-pointer shrink-0"
-                        [class.lg:hidden]="isMiniRailActive()"
-                        [attr.aria-expanded]="isGroupExpanded(item.id)"
-                        [attr.aria-label]="'Desplegar submenú de ' + item.label"
-                        [attr.data-testid]="item.testId + '-toggle'"
-                      >
-                        <app-icon
-                          name="alt-arrow-down"
-                          size="xs"
-                          class="transition-transform duration-200"
-                          [class.rotate-180]="isGroupExpanded(item.id)"
-                        ></app-icon>
-                      </button>
-                    } @else {
-                      <button
-                        type="button"
-                        (click)="toggleGroup(item)"
-                        class="sidebar-link justify-between cursor-pointer"
-                        [class.lg:justify-center]="isMiniRailActive()"
-                        [class.lg:flex-col]="isMiniRailActive()"
-                        [class.lg:gap-1]="isMiniRailActive()"
-                        [class.lg:py-2]="isMiniRailActive()"
-                        [class.lg:px-1]="isMiniRailActive()"
-                        [class.sidebar-group-active]="isGroupRouteActive(item)"
-                        [title]="item.label"
-                        [attr.aria-expanded]="isGroupExpanded(item.id)"
-                        [attr.data-testid]="item.testId"
-                      >
-                        <span
-                          class="flex items-center gap-3 min-w-0"
-                          [class.lg:flex-col]="isMiniRailActive()"
-                          [class.lg:gap-1]="isMiniRailActive()"
-                          [class.lg:w-full]="isMiniRailActive()"
-                        >
-                          <app-icon [name]="item.icon" size="md"></app-icon>
-                          <span class="truncate" [class.lg:hidden]="isMiniRailActive()">
-                            {{ item.label }}
-                          </span>
-                          <span
-                            data-testid="mini-rail-label"
-                            class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
-                            [class.lg:block]="isMiniRailActive()"
-                          >
-                            {{ item.shortLabel || item.label }}
-                          </span>
-                        </span>
-                        <app-icon
-                          name="alt-arrow-down"
-                          size="xs"
-                          class="transition-transform duration-200 shrink-0"
-                          [class.lg:hidden]="isMiniRailActive()"
-                          [class.rotate-180]="isGroupExpanded(item.id)"
-                        ></app-icon>
-                      </button>
-                    }
-                  </div>
-
-                  <!-- Subnivel en Modo Expandido (Acordeón CSS suave) -->
-                  <div
-                    class="grid transition-[grid-template-rows,opacity] duration-200 ease-out"
-                    [class.lg:hidden]="isMiniRailActive()"
-                    [class.grid-rows-[1fr]]="isGroupExpanded(item.id)"
-                    [class.opacity-100]="isGroupExpanded(item.id)"
-                    [class.grid-rows-[0fr]]="!isGroupExpanded(item.id)"
-                    [class.opacity-0]="!isGroupExpanded(item.id)"
-                    [attr.aria-hidden]="!isGroupExpanded(item.id)"
+                  <app-icon [name]="tempApp.icon" size="md"></app-icon>
+                  <span class="truncate flex-1" [class.lg:hidden]="isMiniRailActive()">
+                    {{ tempApp.shortLabel || tempApp.label }}
+                  </span>
+                  <span
+                    data-testid="mini-rail-label"
+                    class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
+                    [class.lg:block]="isMiniRailActive()"
                   >
-                    <div class="overflow-hidden">
-                      <div class="mt-0.5 ml-4 pl-3 border-l border-sidebar-border space-y-0.5 py-0.5">
-                        @for (child of item.children; track child.id) {
-                          @if (child.openInNewTab) {
-                            <a
-                              [href]="child.route"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              (click)="closeSidebar()"
-                              [attr.tabindex]="isGroupExpanded(item.id) ? 0 : -1"
-                              [attr.data-testid]="child.testId"
-                              class="sidebar-child-link"
-                              [title]="child.label + ' (abre en nueva ventana)'"
-                            >
-                              <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
-                              <span class="truncate flex-1">{{ child.label }}</span>
-                              <app-icon name="external-link" size="xs" class="opacity-70 shrink-0"></app-icon>
-                            </a>
-                          } @else {
-                            <a
-                              [routerLink]="child.route"
-                              [queryParams]="child.queryParams ?? null"
-                              routerLinkActive="sidebar-child-active"
-                              [routerLinkActiveOptions]="{ exact: child.exactRoute ?? false, queryParams: child.queryParams ? 'exact' : 'ignored' }"
-                              (click)="closeSidebar()"
-                              [attr.tabindex]="isGroupExpanded(item.id) ? 0 : -1"
-                              [attr.data-testid]="child.testId"
-                              class="sidebar-child-link"
-                            >
-                              <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
-                              <span class="truncate">{{ child.label }}</span>
-                            </a>
-                          }
-                        }
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Popover Lateral en Modo Mini-Rail (76px) -->
-                  @if (isMiniRailActive() && activeFlyoutGroupId() === item.id) {
-                    <div
-                      [attr.data-testid]="'sidebar-flyout-' + item.id"
-                      class="hidden lg:block absolute left-full top-0 ml-2 z-50 w-56 rounded-xl bg-surface border border-border shadow-xl py-2 px-1.5 animate-modal-in"
-                    >
-                      <div class="px-3 py-1.5 text-xs font-bold text-link dark:text-white border-b border-border mb-1">
-                        {{ item.label }}
-                      </div>
-                      @for (child of item.children; track child.id) {
-                        @if (child.openInNewTab) {
-                          <a
-                            [href]="child.route"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            (click)="closeMiniRailFlyout()"
-                            class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-bodytext dark:text-darklink hover:bg-lightprimary hover:text-primary transition-colors"
-                          >
-                            <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
-                            <span class="truncate flex-1">{{ child.label }}</span>
-                            <app-icon name="external-link" size="xs" class="opacity-70 shrink-0"></app-icon>
-                          </a>
-                        } @else {
-                          <a
-                            [routerLink]="child.route"
-                            [queryParams]="child.queryParams ?? null"
-                            (click)="closeMiniRailFlyout()"
-                            class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-bodytext dark:text-darklink hover:bg-lightprimary hover:text-primary transition-colors"
-                          >
-                            <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"></span>
-                            <span class="truncate">{{ child.label }}</span>
-                          </a>
-                        }
-                      }
-                    </div>
-                  }
-                </div>
-              } @else if (item.route) {
-                <!-- Enlace Directo de Nivel 1 -->
-                @if (item.openInNewTab) {
-                  <a
-                    [href]="item.route"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    (click)="closeSidebar()"
-                    class="sidebar-link"
-                    [class.lg:justify-center]="isMiniRailActive()"
-                    [class.lg:flex-col]="isMiniRailActive()"
-                    [class.lg:gap-1]="isMiniRailActive()"
-                    [class.lg:py-2]="isMiniRailActive()"
-                    [class.lg:px-1]="isMiniRailActive()"
-                    [title]="item.label + ' (abre en nueva ventana)'"
-                    [attr.data-testid]="item.testId"
+                    {{ tempApp.shortLabel || tempApp.label }}
+                  </span>
+                </a>
+              } @else {
+                <a
+                  [routerLink]="tempApp.route"
+                  [queryParams]="tempApp.queryParams ?? null"
+                  (click)="closeSidebar()"
+                  data-testid="sidebar-temp-link"
+                  class="sidebar-link activemenu flex-1 min-w-0"
+                  [class.lg:justify-center]="isMiniRailActive()"
+                  [class.lg:flex-col]="isMiniRailActive()"
+                  [class.lg:gap-1]="isMiniRailActive()"
+                  [class.lg:py-2]="isMiniRailActive()"
+                  [class.lg:px-1]="isMiniRailActive()"
+                  [title]="tempApp.label"
+                >
+                  <app-icon [name]="tempApp.icon" size="md"></app-icon>
+                  <span class="truncate flex-1" [class.lg:hidden]="isMiniRailActive()">
+                    {{ tempApp.shortLabel || tempApp.label }}
+                  </span>
+                  <span
+                    data-testid="mini-rail-label"
+                    class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
+                    [class.lg:block]="isMiniRailActive()"
                   >
-                    <app-icon [name]="item.icon" size="md"></app-icon>
-                    <span class="truncate flex-1" [class.lg:hidden]="isMiniRailActive()">
-                      {{ item.label }}
-                    </span>
-                    <app-icon
-                      name="external-link"
-                      size="xs"
-                      class="opacity-70 shrink-0"
-                      [class.lg:hidden]="isMiniRailActive()"
-                    ></app-icon>
-                    <span
-                      data-testid="mini-rail-label"
-                      class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
-                      [class.lg:block]="isMiniRailActive()"
-                    >
-                      {{ item.shortLabel || item.label }}
-                    </span>
-                  </a>
-                } @else {
-                  <a
-                    [routerLink]="item.route"
-                    [queryParams]="item.queryParams ?? null"
-                    routerLinkActive="activemenu"
-                    [routerLinkActiveOptions]="{ exact: item.exactRoute ?? false }"
-                    (click)="closeSidebar()"
-                    class="sidebar-link"
-                    [class.lg:justify-center]="isMiniRailActive()"
-                    [class.lg:flex-col]="isMiniRailActive()"
-                    [class.lg:gap-1]="isMiniRailActive()"
-                    [class.lg:py-2]="isMiniRailActive()"
-                    [class.lg:px-1]="isMiniRailActive()"
-                    [title]="item.label"
-                    [attr.data-testid]="item.testId"
-                  >
-                    <app-icon [name]="item.icon" size="md"></app-icon>
-                    <span class="truncate" [class.lg:hidden]="isMiniRailActive()">
-                      {{ item.label }}
-                    </span>
-                    <span
-                      data-testid="mini-rail-label"
-                      class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
-                      [class.lg:block]="isMiniRailActive()"
-                    >
-                      {{ item.shortLabel || item.label }}
-                    </span>
-                  </a>
-                }
+                    {{ tempApp.shortLabel || tempApp.label }}
+                  </span>
+                </a>
               }
-            }
+
+              <button
+                type="button"
+                data-testid="sidebar-temp-pin-btn"
+                (click)="pinTemporaryApp(tempApp.id, $event)"
+                [class.lg:hidden]="isMiniRailActive()"
+                class="p-2 rounded-md text-sidebar-text hover:text-sidebar-heading hover:bg-canvas/20 transition-colors cursor-pointer shrink-0"
+                title="Fijar esta aplicación en Accesos Fijados"
+                aria-label="Fijar esta aplicación en Accesos Fijados"
+              >
+                <app-icon name="pin" size="sm"></app-icon>
+              </button>
+            </div>
+
+            <p class="sidebar-temp-slot-meta" [class.lg:hidden]="isMiniRailActive()">
+              Acceso temporal. Fíjalo con la chincheta o desaparecerá al salir.
+            </p>
           </div>
         }
+
+        <!-- Bloque de Accesos Fijados (1 solo nivel, personalizable en /apps) -->
+        <div class="space-y-1">
+          <div class="caption" [class.lg:hidden]="isMiniRailActive()">
+            ACCESOS FIJADOS
+          </div>
+
+          @for (app of navigationRegistry.pinnedApps(); track app.id) {
+            @if (app.openInNewTab) {
+              <a
+                [href]="app.route"
+                target="_blank"
+                rel="noopener noreferrer"
+                (click)="closeSidebar()"
+                class="sidebar-link"
+                [class.lg:justify-center]="isMiniRailActive()"
+                [class.lg:flex-col]="isMiniRailActive()"
+                [class.lg:gap-1]="isMiniRailActive()"
+                [class.lg:py-2]="isMiniRailActive()"
+                [class.lg:px-1]="isMiniRailActive()"
+                [title]="app.label + ' (abre en nueva ventana)'"
+                [attr.data-testid]="app.testId"
+              >
+                <app-icon [name]="app.icon" size="md"></app-icon>
+                <span class="truncate flex-1" [class.lg:hidden]="isMiniRailActive()">
+                  {{ app.shortLabel || app.label }}
+                </span>
+                <app-icon
+                  name="external-link"
+                  size="xs"
+                  class="opacity-70 shrink-0"
+                  [class.lg:hidden]="isMiniRailActive()"
+                ></app-icon>
+                <span
+                  data-testid="mini-rail-label"
+                  class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
+                  [class.lg:block]="isMiniRailActive()"
+                >
+                  {{ app.shortLabel || app.label }}
+                </span>
+              </a>
+            } @else {
+              <a
+                [routerLink]="app.route"
+                [queryParams]="app.queryParams ?? null"
+                (click)="closeSidebar()"
+                class="sidebar-link"
+                [class.activemenu]="isAppRouteActive(app)"
+                [class.lg:justify-center]="isMiniRailActive()"
+                [class.lg:flex-col]="isMiniRailActive()"
+                [class.lg:gap-1]="isMiniRailActive()"
+                [class.lg:py-2]="isMiniRailActive()"
+                [class.lg:px-1]="isMiniRailActive()"
+                [title]="app.label"
+                [attr.data-testid]="app.testId"
+              >
+                <app-icon [name]="app.icon" size="md"></app-icon>
+                <span class="truncate" [class.lg:hidden]="isMiniRailActive()">
+                  {{ app.shortLabel || app.label }}
+                </span>
+                <span
+                  data-testid="mini-rail-label"
+                  class="hidden text-[10px] font-semibold leading-tight text-center truncate w-full"
+                  [class.lg:block]="isMiniRailActive()"
+                >
+                  {{ app.shortLabel || app.label }}
+                </span>
+              </a>
+            }
+          } @empty {
+            <p
+              class="px-3.5 py-2 text-[11px] text-sidebar-text opacity-75 leading-relaxed"
+              [class.lg:hidden]="isMiniRailActive()"
+            >
+              Sin accesos fijados. Usa la chincheta en Aplicaciones para añadir los tuyos.
+            </p>
+          }
+        </div>
       </nav>
 
       <!-- Sidebar Footer / Status & User Profile -->
@@ -384,6 +324,18 @@
             >
               <app-icon name="hamburger-menu" size="md"></app-icon>
             </button>
+
+            @if (!isAppsHubActive()) {
+              <a
+                routerLink="/apps"
+                data-testid="topbar-apps-back-btn"
+                class="pointer-events-auto hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-surface shadow-sm hover:border-primary text-link hover:text-primary text-xs font-semibold transition-all shrink-0"
+                title="Volver al hub de Aplicaciones"
+              >
+                <app-icon name="arrow-left" size="xs"></app-icon>
+                <span>Aplicaciones</span>
+              </a>
+            }
 
             @if (branchContextService.branches().length > 1) {
               <div class="relative pointer-events-auto shrink-0">

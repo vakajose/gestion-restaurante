@@ -1,4 +1,5 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { AuthService } from './auth.service';
 import { VerticalProfileService } from './vertical-profile.service';
 import {
@@ -8,6 +9,109 @@ import {
   VerticalMenuSectionDto,
 } from '../models/company.models';
 import { SOLAR_ICON_REGISTRY, SolarIconName } from '../../shared/components/ui';
+
+export const PINNED_NAV_STORAGE_PREFIX = 'tecton_pinned_nav_v1';
+
+export interface AppLauncherItem {
+  id: string;
+  label: string;
+  shortLabel?: string;
+  description: string;
+  icon: SolarIconName;
+  route: string;
+  queryParams?: Record<string, string>;
+  testId: string;
+  exactRoute?: boolean;
+  openInNewTab?: boolean;
+  sectionId: string;
+  sectionCaption: string;
+  programCode?: string;
+  subTabs: NavChildItem[];
+}
+
+export interface AppLauncherSection {
+  id: string;
+  caption: string;
+  items: AppLauncherItem[];
+}
+
+export interface AppSearchResult {
+  kind: 'app' | 'tab';
+  id: string;
+  label: string;
+  contextLabel: string;
+  icon: SolarIconName;
+  route: string;
+  queryParams?: Record<string, string>;
+  openInNewTab?: boolean;
+  appId: string;
+}
+
+const DEFAULT_PINNED_BY_VERTICAL: Record<string, string[]> = {
+  GYM: ['gym-reception', 'gym-kiosk', 'customers', 'pos', 'cash-control', 'gym-plans'],
+  RESTAURANT: ['pos', 'cash-control', 'catalog', 'inventory', 'finance', 'company'],
+  RETAIL: ['pos', 'cash-control', 'catalog', 'inventory', 'customers', 'finance'],
+};
+
+const APP_DESCRIPTIONS_BY_ID: Record<string, string> = {
+  pos: 'Cobro ágil de servicios, platos y productos en mostrador.',
+  'cash-control': 'Apertura, movimientos de efectivo y arqueo de turno.',
+  'gym-reception': 'Registro de asistencias y validación de acceso en vivo.',
+  'gym-kiosk': 'Terminal de autogestión QR y CI para la entrada del local.',
+  customers: 'Directorio de clientes, membresías activas y estado de cuenta.',
+  'gym-plans': 'Modalidades de suscripción, horarios y congelamientos.',
+  'gym-coaches': 'Directorio de instructores, horarios y cálculo de comisiones.',
+  catalog: 'Platos, productos, categorías, combos, complementos y precios.',
+  inventory: 'Control de stock, compras por lotes, materias primas y kardex.',
+  finance: 'Conciliación de ingresos, egresos y flujo de caja.',
+  'reports-center': 'Indicadores de ventas, asistencia y rendimiento operativo.',
+  company: 'Empresa, sucursales, personal, roles y papelera por pestañas.',
+  parameters: 'Reglas globales, moneda, impuestos y modo sin conexión.',
+  reporting: 'Diseño de comprobantes, comandas y formatos de impresión.',
+  'help-wiki': 'Guías rápidas, atajos de uso y soporte operativo.',
+  users: 'Administración de usuarios y cuentas del personal.',
+  roles: 'Perfiles de acceso y permisos detallados del equipo.',
+};
+
+const SUBTAB_KEYWORDS: Record<string, string> = {
+  dishes: 'platos productos servicios vendibles carta precios',
+  menus: 'menus listas venta diarios vigencia horarios',
+  combos: 'combos paquetes agrupados promociones',
+  modifiers: 'complementos extras modificadores opciones',
+  categories: 'categorias familias clasificacion orden',
+  ingredients: 'insumos ingredientes materias primas recetas',
+  rules: 'reglas precios tarifas listas descuentos',
+  stock: 'stock existencias inventario actual minimo',
+  'batch-load': 'cargar compra lotes ingreso mercaderia vencimiento',
+  'batch-history': 'bitacora historial lotes compras vencimientos',
+  kardex: 'kardex movimientos ajustes entradas salidas auditoria',
+  company: 'empresa datos fiscales nit razon social slug enlace',
+  branches: 'sucursales locales sedes direccion huso horario',
+  users: 'personal usuarios colaboradores equipo cuentas',
+  roles: 'roles privilegios permisos seguridad rbac',
+  trash: 'papelera eliminados archivados restaurar borrar',
+};
+
+const FALLBACK_ICON_BY_ID: Record<string, SolarIconName> = {
+  parameters: 'tune',
+  reporting: 'receipt-list',
+  users: 'users-group',
+  roles: 'shield-user',
+  'help-wiki': 'book-open',
+  company: 'buildings-2',
+};
+
+const LEGACY_ROUTE_ALIAS_MAP: Record<string, { targetAppId?: string; targetRoute: string }> = {
+  '/users': { targetAppId: 'company', targetRoute: '/company' },
+  '/users/roles': { targetAppId: 'company', targetRoute: '/company' },
+  '/settings/roles': { targetAppId: 'company', targetRoute: '/company' },
+  '/roles': { targetAppId: 'company', targetRoute: '/company' },
+  '/gym/members': { targetRoute: '/customers' },
+  '/gym/plans': { targetRoute: '/subscriptions/plans' },
+  '/gym/reception': { targetRoute: '/subscriptions/reception' },
+  '/gym/kiosk': { targetRoute: '/subscriptions/kiosk' },
+  '/catalog/menus': { targetRoute: '/catalog' },
+};
 
 export interface NavChildItem {
   id: string;
@@ -62,6 +166,8 @@ export interface NavSection {
 export class NavigationRegistryService {
   private readonly authService = inject(AuthService);
   private readonly verticalProfileService = inject(VerticalProfileService);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly pinStorageVersion = signal<number>(0);
 
   readonly sections = computed<NavSection[]>(() => {
     const profile = this.verticalProfileService.profile();
@@ -134,6 +240,280 @@ export class NavigationRegistryService {
       }
     }
     return tabs;
+  }
+
+  readonly appSections = computed<AppLauncherSection[]>(() => {
+    const sections = this.sections();
+    const mappedSections: AppLauncherSection[] = [];
+
+    for (const section of sections) {
+      const items: AppLauncherItem[] = [];
+      const seenIds = new Set<string>();
+
+      for (const item of section.items) {
+        if (item.route) {
+          if (seenIds.has(item.id)) {
+            continue;
+          }
+          seenIds.add(item.id);
+          items.push({
+            id: item.id,
+            label: item.label,
+            shortLabel: item.shortLabel,
+            description: APP_DESCRIPTIONS_BY_ID[item.id] || `Acceder a ${item.label}.`,
+            icon: item.icon,
+            route: item.route,
+            queryParams: item.queryParams,
+            testId: item.testId,
+            exactRoute: item.exactRoute,
+            openInNewTab: item.openInNewTab,
+            sectionId: section.id,
+            sectionCaption: section.caption,
+            programCode: item.programCode,
+            subTabs: item.children ?? [],
+          });
+        } else if (item.children && item.children.length > 0) {
+          for (const child of item.children) {
+            if (!child.route || seenIds.has(child.id)) {
+              continue;
+            }
+            seenIds.add(child.id);
+            items.push({
+              id: child.id,
+              label: child.label,
+              description: APP_DESCRIPTIONS_BY_ID[child.id] || `${item.label} · ${child.label}.`,
+              icon: FALLBACK_ICON_BY_ID[child.id] || item.icon,
+              route: child.route,
+              queryParams: child.queryParams,
+              testId: child.testId,
+              exactRoute: child.exactRoute,
+              openInNewTab: child.openInNewTab,
+              sectionId: section.id,
+              sectionCaption: section.caption,
+              programCode: child.programCode,
+              subTabs: [],
+            });
+          }
+        }
+      }
+
+      if (items.length > 0) {
+        mappedSections.push({
+          id: section.id,
+          caption: section.caption,
+          items,
+        });
+      }
+    }
+
+    return mappedSections;
+  });
+
+  readonly allApps = computed<AppLauncherItem[]>(() =>
+    this.appSections().flatMap((section) => section.items)
+  );
+
+  readonly hasCustomPins = computed<boolean>(() => {
+    this.pinStorageVersion();
+    return this.readStoredPinIds(this.buildPinStorageKey()) !== null;
+  });
+
+  readonly pinnedApps = computed<AppLauncherItem[]>(() => {
+    this.pinStorageVersion();
+    const apps = this.allApps();
+    if (apps.length === 0) {
+      return [];
+    }
+
+    const appsById = new Map(apps.map((app) => [app.id, app]));
+    const storedIds = this.readStoredPinIds(this.buildPinStorageKey());
+
+    if (storedIds !== null) {
+      return storedIds
+        .map((id) => appsById.get(id))
+        .filter((app): app is AppLauncherItem => !!app);
+    }
+
+    const verticalCode = this.verticalProfileService.verticalCode() || 'RESTAURANT';
+    const defaultIds = DEFAULT_PINNED_BY_VERTICAL[verticalCode] ?? DEFAULT_PINNED_BY_VERTICAL['RESTAURANT'];
+    const matchedDefaults = defaultIds
+      .map((id) => appsById.get(id))
+      .filter((app): app is AppLauncherItem => !!app);
+
+    if (matchedDefaults.length > 0) {
+      return matchedDefaults;
+    }
+
+    return apps.slice(0, 6);
+  });
+
+  readonly pinnedAppIds = computed<string[]>(() => this.pinnedApps().map((app) => app.id));
+
+  isPinned(appId: string): boolean {
+    return this.pinnedAppIds().includes(appId);
+  }
+
+  togglePin(appId: string): void {
+    if (!this.isBrowser()) {
+      return;
+    }
+    const currentIds = this.pinnedApps().map((app) => app.id);
+    const nextIds = currentIds.includes(appId)
+      ? currentIds.filter((id) => id !== appId)
+      : [...currentIds, appId];
+
+    localStorage.setItem(this.buildPinStorageKey(), JSON.stringify(nextIds));
+    this.pinStorageVersion.update((v) => v + 1);
+  }
+
+  resetPinsToDefault(): void {
+    if (!this.isBrowser()) {
+      return;
+    }
+    localStorage.removeItem(this.buildPinStorageKey());
+    this.pinStorageVersion.update((v) => v + 1);
+  }
+
+  searchAppsAndTabs(query: string): AppSearchResult[] {
+    const normalizedQuery = this.normalizeSearchText(query);
+    if (!normalizedQuery) {
+      return [];
+    }
+
+    const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+    const results: AppSearchResult[] = [];
+    const seen = new Set<string>();
+
+    for (const app of this.allApps()) {
+      const appHaystack = this.normalizeSearchText(
+        `${app.label} ${app.shortLabel || ''} ${app.description} ${app.sectionCaption}`
+      );
+      if (tokens.every((t) => appHaystack.includes(t))) {
+        const key = `app:${app.id}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          results.push({
+            kind: 'app',
+            id: app.id,
+            label: app.label,
+            contextLabel: app.sectionCaption,
+            icon: app.icon,
+            route: app.route,
+            queryParams: app.queryParams,
+            openInNewTab: app.openInNewTab,
+            appId: app.id,
+          });
+        }
+      }
+
+      for (const tab of app.subTabs) {
+        const tabKey = tab.queryParams?.['tab'] || tab.id;
+        const extraKeywords = SUBTAB_KEYWORDS[tabKey] || '';
+        const tabHaystack = this.normalizeSearchText(`${tab.label} ${app.label} ${extraKeywords}`);
+        if (tokens.every((t) => tabHaystack.includes(t))) {
+          const uniqueKey = `tab:${app.id}:${tabKey}`;
+          if (!seen.has(uniqueKey)) {
+            seen.add(uniqueKey);
+            results.push({
+              kind: 'tab',
+              id: tab.id,
+              label: tab.label,
+              contextLabel: `${app.label} → Pestaña`,
+              icon: app.icon,
+              route: tab.route,
+              queryParams: tab.queryParams,
+              openInNewTab: tab.openInNewTab,
+              appId: app.id,
+            });
+          }
+        }
+      }
+    }
+
+    return results;
+  }
+
+  resolveActiveAppForUrl(url: string): AppLauncherItem | null {
+    const cleanPath = (url || '').split('?')[0].split('#')[0].trim() || '/';
+    if (
+      cleanPath === '/' ||
+      cleanPath === '/apps' ||
+      cleanPath.startsWith('/apps/') ||
+      cleanPath === '/profile' ||
+      cleanPath.startsWith('/profile/') ||
+      cleanPath === '/auth' ||
+      cleanPath.startsWith('/auth/') ||
+      cleanPath === '/login' ||
+      cleanPath === '/onboarding' ||
+      cleanPath.startsWith('/t/')
+    ) {
+      return null;
+    }
+
+    const apps = this.allApps();
+    const alias = LEGACY_ROUTE_ALIAS_MAP[cleanPath];
+    if (alias) {
+      const aliased = apps.find(
+        (app) =>
+          (alias.targetAppId && app.id === alias.targetAppId) || app.route === alias.targetRoute
+      );
+      if (aliased) {
+        return aliased;
+      }
+    }
+
+    const candidates = apps
+      .filter((app) => cleanPath === app.route || cleanPath.startsWith(`${app.route}/`))
+      .sort((a, b) => b.route.length - a.route.length);
+
+    return candidates[0] ?? null;
+  }
+
+  resolvePostLoginRoute(): string {
+    const operationalApps = this.allApps().filter((app) => app.id !== 'help-wiki');
+    if (operationalApps.length === 1) {
+      return operationalApps[0].route;
+    }
+    return '/apps';
+  }
+
+  private buildPinStorageKey(): string {
+    const user = this.authService.currentUser();
+    const tenantId = user?.tenantId || 'anon';
+    const userId = user?.id || user?.username || 'anon';
+    const verticalCode = this.verticalProfileService.verticalCode() || 'RESTAURANT';
+    return `${PINNED_NAV_STORAGE_PREFIX}:${tenantId}:${userId}:${verticalCode}`;
+  }
+
+  private readStoredPinIds(key: string): string[] | null {
+    if (!this.isBrowser()) {
+      return null;
+    }
+    const raw = localStorage.getItem(key);
+    if (raw === null) {
+      return null;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) {
+        return parsed;
+      }
+    } catch {
+      localStorage.removeItem(key);
+    }
+    return null;
+  }
+
+  private normalizeSearchText(value: string): string {
+    return (value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  private isBrowser(): boolean {
+    return isPlatformBrowser(this.platformId);
   }
 
   private mapDynamicSections(dynamicSections: VerticalMenuSectionDto[]): NavSection[] {
@@ -465,66 +845,74 @@ export class NavigationRegistryService {
             icon: 'buildings-2',
             route: '/company',
             testId: 'nav-company',
-            permissions: ['company:read'],
-          },
-          {
-            id: 'team-security',
-            label: 'Equipo y Seguridad',
-            shortLabel: 'Equipo',
-            icon: 'users-group',
-            testId: 'nav-team-group',
-            defaultExpanded: true,
-            anyPermissions: ['users:read', 'roles:manage'],
+            anyPermissions: ['company:read', 'users:read', 'roles:manage', 'company:recycle_bin'],
             roles: ['ADMIN_TENANT', 'SUPERADMIN'],
             children: [
               {
+                id: 'company-profile',
+                label: 'Empresa',
+                route: '/company',
+                queryParams: { tab: 'company' },
+                testId: 'nav-company-profile',
+                permissions: ['company:read'],
+              },
+              {
+                id: 'branches',
+                label: 'Sucursales',
+                route: '/company',
+                queryParams: { tab: 'branches' },
+                testId: 'nav-branches',
+                permissions: ['company:read'],
+              },
+              {
                 id: 'users',
-                label: 'Gestión de Personal',
-                route: '/users',
-                exactRoute: true,
+                label: 'Personal',
+                route: '/company',
+                queryParams: { tab: 'users' },
                 testId: 'nav-users',
                 permissions: ['users:read'],
               },
               {
                 id: 'roles',
                 label: 'Roles y Privilegios',
-                route: '/users/roles',
+                route: '/company',
+                queryParams: { tab: 'roles' },
                 testId: 'nav-roles',
                 anyPermissions: ['users:read', 'roles:manage'],
+                roles: ['ADMIN_TENANT', 'SUPERADMIN'],
+              },
+              {
+                id: 'company-recycle-bin',
+                label: 'Papelera',
+                route: '/company',
+                queryParams: { tab: 'trash' },
+                testId: 'nav-company-trash',
+                programCode: 'COMPANY_RECYCLE_BIN',
+                permissions: ['company:recycle_bin'],
                 roles: ['ADMIN_TENANT', 'SUPERADMIN'],
               },
             ],
           },
           {
-            id: 'system-config',
-            label: 'Configuración',
-            shortLabel: 'Config.',
-            icon: 'settings',
-            testId: 'nav-config-group',
-            defaultExpanded: true,
+            id: 'parameters',
+            label: 'Parámetros del Sistema',
+            shortLabel: 'Parámetros',
+            icon: 'tune',
+            route: '/settings/parameters',
+            testId: 'nav-parameters',
             permissions: ['settings:read'],
             roles: ['ADMIN_TENANT', 'BRANCH_MANAGER', 'SUPERADMIN'],
-            children: [
-              {
-                id: 'parameters',
-                label: 'Parámetros del Sistema',
-                route: '/settings/parameters',
-                testId: 'nav-parameters',
-              },
-              {
-                id: 'reporting',
-                label: 'Reportería y Comprobantes',
-                route: '/settings/reporting',
-                testId: 'nav-reporting',
-              },
-            ],
           },
-        ],
-      },
-      {
-        id: 'help-support',
-        caption: 'Ayuda y Documentación',
-        items: [
+          {
+            id: 'reporting',
+            label: 'Plantillas y Tickets',
+            shortLabel: 'Plantillas',
+            icon: 'receipt-list',
+            route: '/settings/reporting',
+            testId: 'nav-reporting',
+            permissions: ['settings:read'],
+            roles: ['ADMIN_TENANT', 'BRANCH_MANAGER', 'SUPERADMIN'],
+          },
           {
             id: 'help-wiki',
             label: 'Centro de Ayuda / Wiki',

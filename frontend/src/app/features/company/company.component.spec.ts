@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { CompanyComponent } from './company.component';
 import { CompanyService } from '../../core/services/company.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { AuthService } from '../../core/services/auth.service';
+import { UserService } from '../../core/services/user.service';
 import { TenantDto, BranchDto } from '../../core/models/company.models';
 
 describe('CompanyComponent', () => {
@@ -23,6 +25,14 @@ describe('CompanyComponent', () => {
   let branchContextServiceSpy: {
     loadBranches: ReturnType<typeof vi.fn>;
   };
+  let userServiceSpy: {
+    getUsers: ReturnType<typeof vi.fn>;
+    getRoles: ReturnType<typeof vi.fn>;
+    getPermissionsCatalog: ReturnType<typeof vi.fn>;
+  };
+  let queryParamSubject: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let authService: AuthService;
+  let router: Router;
 
   const mockTenant: TenantDto = {
     id: 'tenant-1',
@@ -59,6 +69,12 @@ describe('CompanyComponent', () => {
     branchContextServiceSpy = {
       loadBranches: vi.fn().mockReturnValue(of(mockBranches)),
     };
+    userServiceSpy = {
+      getUsers: vi.fn().mockReturnValue(of([])),
+      getRoles: vi.fn().mockReturnValue(of([])),
+      getPermissionsCatalog: vi.fn().mockReturnValue(of([])),
+    };
+    queryParamSubject = new BehaviorSubject(convertToParamMap({}));
 
     await TestBed.configureTestingModule({
       imports: [CompanyComponent],
@@ -67,11 +83,23 @@ describe('CompanyComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         ThemeService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: queryParamSubject.asObservable(),
+            get snapshot() {
+              return { queryParamMap: queryParamSubject.value };
+            },
+          },
+        },
         { provide: CompanyService, useValue: companyServiceSpy },
         { provide: BranchContextService, useValue: branchContextServiceSpy },
+        { provide: UserService, useValue: userServiceSpy },
       ],
     }).compileComponents();
 
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
     fixture = TestBed.createComponent(CompanyComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -190,5 +218,78 @@ describe('CompanyComponent', () => {
     expect(urlBox?.textContent).toContain('/t/don-pollo');
     expect(qrSvg).toBeTruthy();
     expect(backupSlug?.textContent).toContain('don-pollo');
+  });
+
+  describe('Consolidación por Pestañas y RBAC en /company (TASK-1050 / ADR-0040)', () => {
+    it('expone las 5 pestañas para administrador y oculta pestañas sin permiso para roles delegados', () => {
+      authService.currentUser.set({
+        id: 'u-admin',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        username: 'admin',
+        role: 'ADMIN_TENANT',
+        permissions: ['*'],
+      } as never);
+      fixture.detectChanges();
+
+      expect(component.visibleTabs().map((t) => t.tabKey)).toEqual([
+        'company',
+        'branches',
+        'users',
+        'roles',
+        'trash',
+      ]);
+      expect(fixture.nativeElement.querySelector('[data-testid="company-tab-users"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="company-tab-roles"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="company-tab-trash"]')).toBeTruthy();
+
+      authService.currentUser.set({
+        id: 'u-hr',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        username: 'rrhh',
+        role: 'CUSTOM_HR',
+        permissions: ['users:read'],
+      } as never);
+      fixture.detectChanges();
+
+      expect(component.visibleTabs().map((t) => t.tabKey)).toEqual(['users', 'roles']);
+      expect(fixture.nativeElement.querySelector('[data-testid="company-tab-company"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="company-tab-trash"]')).toBeFalsy();
+    });
+
+    it('sincroniza ?tab=roles, ?tab=users y ?tab=trash con el componente activo y actualiza URL al cambiar pestaña', () => {
+      authService.currentUser.set({
+        id: 'u-admin',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        username: 'admin',
+        role: 'ADMIN_TENANT',
+        permissions: ['*'],
+      } as never);
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      queryParamSubject.next(convertToParamMap({ tab: 'roles' }));
+      fixture.detectChanges();
+      expect(component.activeTab()).toBe('roles');
+      expect(fixture.nativeElement.querySelector('app-roles')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-users')).toBeFalsy();
+
+      queryParamSubject.next(convertToParamMap({ tab: 'users' }));
+      fixture.detectChanges();
+      expect(component.activeTab()).toBe('users');
+      expect(fixture.nativeElement.querySelector('app-users')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="go-to-roles-btn"]')).toBeFalsy();
+
+      component.selectTab('trash');
+      fixture.detectChanges();
+      expect(component.activeTab()).toBe('trash');
+      expect(fixture.nativeElement.querySelector('[data-testid="company-trash-panel"]')).toBeTruthy();
+      expect(navSpy).toHaveBeenCalledWith([], expect.objectContaining({
+        queryParams: { tab: 'trash' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }));
+    });
   });
 });

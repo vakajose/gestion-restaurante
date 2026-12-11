@@ -635,6 +635,51 @@ html, body {
     @apply text-[11px] opacity-75 font-bold uppercase tracking-wider px-3.5 pt-3 pb-1 truncate;
   }
 
+  .sidebar-apps-trigger {
+    color: var(--sidebar-heading);
+    background-color: var(--color-lightprimary);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 24%, transparent);
+    @apply rounded-xl w-full flex items-center text-sm py-2.5 px-3.5 transition-all gap-3 font-semibold shadow-xs;
+  }
+
+  .sidebar-apps-trigger:hover:not(.activemenu) {
+    background-color: var(--sidebar-hover-bg);
+    color: var(--color-primary);
+    border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+
+  html[data-theme="forest-light"] .sidebar-apps-trigger:not(.activemenu) {
+    background-color: rgba(244, 234, 213, 0.14);
+    border-color: rgba(244, 234, 213, 0.24);
+    color: #fff8ea;
+  }
+
+  html[data-theme="forest-light"] .sidebar-apps-trigger:hover:not(.activemenu) {
+    background-color: rgba(244, 234, 213, 0.22);
+    border-color: rgba(244, 234, 213, 0.42);
+    color: #fff8ea;
+  }
+
+  .sidebar-temp-slot {
+    background-color: var(--sidebar-hover-bg);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--sidebar-border));
+    @apply rounded-xl p-2 space-y-1.5;
+  }
+
+  html[data-theme="forest-light"] .sidebar-temp-slot {
+    background-color: rgba(244, 234, 213, 0.12);
+    border-color: rgba(244, 234, 213, 0.28);
+  }
+
+  .sidebar-temp-slot-meta {
+    color: var(--sidebar-text);
+    @apply text-[10px] leading-snug opacity-80 px-1;
+  }
+
+  html[data-theme="forest-light"] .sidebar-temp-slot-meta {
+    color: #eae0ca;
+  }
+
   /* Badges de Alto Contraste WCAG AA */
   .badge-md {
     @apply rounded-sm text-xs px-2.5 py-1 font-semibold text-primary-soft-text bg-lightprimary inline-flex items-center gap-1;
@@ -746,6 +791,17 @@ html, body {
   }
 }
 
+@keyframes tectonTempSlotIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .animate-auth-enter {
   animation: tectonFadeSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
@@ -810,6 +866,19 @@ html, body {
 
 .tecton-tab-enter {
   animation: tectonFadeSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-temp-slot-in {
+  animation: tectonTempSlotIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-temp-slot-in,
+  .animate-step-enter,
+  .tecton-tab-enter {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .tecton-surface-hover {

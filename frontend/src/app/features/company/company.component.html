@@ -3,44 +3,43 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <nav class="flex text-xs text-bodytext dark:text-darklink mb-1 gap-1" aria-label="Breadcrumb">
-        <a routerLink="/pos" class="hover:text-primary">Inicio</a>
+        <a routerLink="/apps" class="hover:text-primary">Aplicaciones</a>
         <span>/</span>
         <span class="text-link dark:text-white font-medium">Administración</span>
         <span>/</span>
-        <span class="text-primary font-medium">Empresa y Sucursales</span>
+        <span class="text-primary font-medium">Empresa</span>
       </nav>
       <h1 class="text-2xl font-bold text-link dark:text-white tracking-tight">
-        Empresa y Red de Sucursales
+        Empresa, Sucursales y Equipo
       </h1>
       <p class="text-sm text-bodytext dark:text-darklink">
-        Administra los datos fiscales, identificador slug y locales comerciales de tu restaurante.
+        Administra los datos fiscales, locales comerciales, colaboradores, roles y papelera en un mismo lugar.
       </p>
     </div>
 
-    <!-- Pestañas de Navegación Rápida -->
-    <div class="flex bg-lightprimary dark:bg-dark p-1 rounded-md border border-border dark:border-darkborder self-start">
-      <button
-        type="button"
-        (click)="activeTab.set('company')"
-        [class.bg-white]="activeTab() === 'company'"
-        [class.dark:bg-darkcard]="activeTab() === 'company'"
-        [class.text-primary]="activeTab() === 'company'"
-        [class.shadow-sm]="activeTab() === 'company'"
-        class="px-4 py-2 text-xs font-semibold rounded-md transition-all text-bodytext dark:text-darklink hover:text-link"
-      >
-        🏢 Datos de Empresa
-      </button>
-      <button
-        type="button"
-        (click)="activeTab.set('branches')"
-        [class.bg-white]="activeTab() === 'branches'"
-        [class.dark:bg-darkcard]="activeTab() === 'branches'"
-        [class.text-primary]="activeTab() === 'branches'"
-        [class.shadow-sm]="activeTab() === 'branches'"
-        class="px-4 py-2 text-xs font-semibold rounded-md transition-all text-bodytext dark:text-darklink hover:text-link"
-      >
-        📍 Sucursales ({{ branches().length }})
-      </button>
+    <!-- Pestañas Consolidadas de Empresa (ADR-0040) -->
+    <div
+      role="tablist"
+      aria-label="Secciones de Empresa"
+      class="flex flex-wrap bg-lightprimary dark:bg-dark p-1 rounded-xl border border-border dark:border-darkborder self-start gap-1"
+    >
+      @for (tab of visibleTabs(); track tab.tabKey) {
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === tab.tabKey"
+          [attr.data-testid]="tab.testId"
+          (click)="selectTab(tab.tabKey)"
+          [class.bg-white]="activeTab() === tab.tabKey"
+          [class.dark:bg-darkcard]="activeTab() === tab.tabKey"
+          [class.text-primary]="activeTab() === tab.tabKey"
+          [class.shadow-sm]="activeTab() === tab.tabKey"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all text-bodytext dark:text-darklink hover:text-link cursor-pointer"
+        >
+          <app-icon [name]="tab.icon" size="xs"></app-icon>
+          <span>{{ tab.label }}</span>
+        </button>
+      }
     </div>
   </div>
 
@@ -247,6 +246,38 @@
         }
       </div>
     </div>
+  }
+
+  <!-- PESTAÑA 3: PERSONAL -->
+  @if (activeTab() === 'users') {
+    <section class="tecton-tab-enter" aria-label="Personal y colaboradores">
+      <app-users [embedded]="true"></app-users>
+    </section>
+  }
+
+  <!-- PESTAÑA 4: ROLES Y PRIVILEGIOS -->
+  @if (activeTab() === 'roles') {
+    <section class="tecton-tab-enter" aria-label="Roles y privilegios">
+      <app-roles [embedded]="true"></app-roles>
+    </section>
+  }
+
+  <!-- PESTAÑA 5: PAPELERA CENTRALIZADA (preparada para TASK-1044) -->
+  @if (activeTab() === 'trash') {
+    <section
+      data-testid="company-trash-panel"
+      class="tecton-tab-enter card bg-white dark:bg-darkcard p-8 rounded-2xl shadow-sm border border-border dark:border-darkborder text-center space-y-3"
+    >
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-lightprimary text-primary flex items-center justify-center">
+        <app-icon name="trash-bin" size="lg"></app-icon>
+      </div>
+      <div class="space-y-1 max-w-md mx-auto">
+        <h2 class="text-lg font-bold text-link dark:text-white">Papelera Centralizada de Empresa</h2>
+        <p class="text-xs text-bodytext dark:text-darklink leading-relaxed">
+          Aquí podrás consultar y restaurar elementos eliminados de Catálogo, Inventario, Socios y Seguridad en un solo lugar (habilitado en la siguiente etapa de Papelera Centralizada).
+        </p>
+      </div>
+    </section>
   }
 
   <!-- MODAL: CREAR / EDITAR SUCURSAL -->

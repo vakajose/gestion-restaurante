@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -8,14 +9,29 @@ import { LoginComponent } from './login.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import {
+  DEFAULT_RESTAURANT_VERTICAL_PROFILE,
+  VerticalProfileService,
+} from '../../../core/services/vertical-profile.service';
 import { LoginResponse, UserDto } from '../../../core/models/auth.models';
 import { BOUND_TENANT_STORAGE_KEY } from '../tenant-binding.service';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
   let fixture: ComponentFixture<LoginComponent>;
-  let authServiceSpy: { login: ReturnType<typeof vi.fn> };
+  let authServiceSpy: {
+    login: ReturnType<typeof vi.fn>;
+    currentUser: ReturnType<typeof signal<UserDto | null>>;
+    hasPermission: (p: string) => boolean;
+    hasPrivilege: (p: string[]) => boolean;
+    hasRole: (r: string) => boolean;
+  };
   let branchContextServiceSpy: { loadBranches: ReturnType<typeof vi.fn> };
+  let verticalProfileServiceSpy: {
+    loadProfile: ReturnType<typeof vi.fn>;
+    profile: ReturnType<typeof signal>;
+    verticalCode: () => string;
+  };
   let router: Router;
   let httpMock: HttpTestingController;
   let queryParamSubject: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -36,6 +52,7 @@ describe('LoginComponent', () => {
     role: 'CASHIER',
     tenantId: 'tenant-uuid-1',
     branchId: 'branch-uuid-1',
+    permissions: ['pos:access'],
   };
 
   const mockLoginResponse: LoginResponse = {
@@ -47,11 +64,27 @@ describe('LoginComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     queryParamSubject = new BehaviorSubject(convertToParamMap({}));
+    const currentUserSignal = signal<UserDto | null>(null);
     authServiceSpy = {
       login: vi.fn(),
+      currentUser: currentUserSignal,
+      hasPermission: (perm: string) => {
+        const u = currentUserSignal();
+        if (!u) return false;
+        if (u.role === 'ADMIN_TENANT' || u.role === 'SUPERADMIN') return true;
+        return u.permissions?.includes(perm) ?? false;
+      },
+      hasPrivilege: (privs: string[]) => privs.some((p) => authServiceSpy.hasPermission(p)),
+      hasRole: (role: string) => currentUserSignal()?.role === role,
     };
     branchContextServiceSpy = {
       loadBranches: vi.fn().mockReturnValue(of([])),
+    };
+    const profileSignal = signal(DEFAULT_RESTAURANT_VERTICAL_PROFILE);
+    verticalProfileServiceSpy = {
+      loadProfile: vi.fn().mockReturnValue(of(DEFAULT_RESTAURANT_VERTICAL_PROFILE)),
+      profile: profileSignal,
+      verticalCode: () => profileSignal().code,
     };
 
     await TestBed.configureTestingModule({
@@ -72,6 +105,7 @@ describe('LoginComponent', () => {
         },
         { provide: AuthService, useValue: authServiceSpy },
         { provide: BranchContextService, useValue: branchContextServiceSpy },
+        { provide: VerticalProfileService, useValue: verticalProfileServiceSpy },
       ],
     }).compileComponents();
 
@@ -197,7 +231,8 @@ describe('LoginComponent', () => {
     expect(component.loginForm.valid).toBe(true);
   });
 
-  it('debe invocar authService.login, cargar sucursales y redirigir a /company si es ADMIN_TENANT', () => {
+  it('debe invocar authService.login, cargar sucursales + perfil y redirigir a /apps si tiene múltiples aplicaciones (ADMIN_TENANT)', () => {
+    authServiceSpy.currentUser.set(mockAdminUser);
     authServiceSpy.login.mockReturnValue(of(mockLoginResponse));
 
     component.fillDemoAdmin();
@@ -205,15 +240,17 @@ describe('LoginComponent', () => {
 
     expect(authServiceSpy.login).toHaveBeenCalledWith('admin', 'admin123', 'demo-restaurant');
     expect(branchContextServiceSpy.loadBranches).toHaveBeenCalled();
+    expect(verticalProfileServiceSpy.loadProfile).toHaveBeenCalled();
     expect(component.isLoading()).toBe(false);
-    expect(router.navigate).toHaveBeenCalledWith(['/company']);
+    expect(router.navigate).toHaveBeenCalledWith(['/apps']);
 
     // Debe persistir el slug en localStorage tras login manual sin vinculación previa (PB-083)
     const bound = JSON.parse(localStorage.getItem(BOUND_TENANT_STORAGE_KEY) || '{}');
     expect(bound.slug).toBe('demo-restaurant');
   });
 
-  it('debe invocar authService.login y redirigir a /pos si es CASHIER', () => {
+  it('debe redirigir directo a /pos si es CASHIER con una sola aplicación autorizada (pos:access)', () => {
+    authServiceSpy.currentUser.set(mockCashierUser);
     authServiceSpy.login.mockReturnValue(of({
       token: 'fake-cashier-token',
       tokenType: 'Bearer',
@@ -225,8 +262,27 @@ describe('LoginComponent', () => {
 
     expect(authServiceSpy.login).toHaveBeenCalledWith('cajero1', 'cajero123', 'demo-restaurant');
     expect(branchContextServiceSpy.loadBranches).toHaveBeenCalled();
+    expect(verticalProfileServiceSpy.loadProfile).toHaveBeenCalled();
     expect(component.isLoading()).toBe(false);
     expect(router.navigate).toHaveBeenCalledWith(['/pos']);
+  });
+
+  it('debe redirigir a /apps si es CASHIER con 2 o más aplicaciones (ej. POS + Control de Caja)', () => {
+    const multiCashier: UserDto = {
+      ...mockCashierUser,
+      permissions: ['pos:access', 'finance:shifts'],
+    };
+    authServiceSpy.currentUser.set(multiCashier);
+    authServiceSpy.login.mockReturnValue(of({
+      token: 'fake-cashier-token',
+      tokenType: 'Bearer',
+      user: multiCashier,
+    }));
+
+    component.fillDemoCashier();
+    component.onSubmit();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/apps']);
   });
 
   it('debe mostrar mensaje amigable cuando las credenciales son incorrectas (401)', () => {

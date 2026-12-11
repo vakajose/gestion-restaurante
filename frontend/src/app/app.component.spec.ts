@@ -50,7 +50,10 @@ describe('AppComponent', () => {
       providers: [
         provideRouter([
           { path: 'auth/login', component: AppComponent },
+          { path: 'apps', component: AppComponent },
           { path: 'pos', component: AppComponent },
+          { path: 'company', component: AppComponent },
+          { path: 'settings/parameters', component: AppComponent },
           { path: '**', component: AppComponent },
         ]),
         provideHttpClient(),
@@ -173,12 +176,12 @@ describe('AppComponent', () => {
     const cashControlNavAdmin = fixture.nativeElement.querySelector('[data-testid="nav-cash-control"]');
     const companyNavAdmin = fixture.nativeElement.querySelector('[data-testid="nav-company"]');
     const financeNavAdmin = fixture.nativeElement.querySelector('[data-testid="nav-finance"]');
-    const usersNavAdmin = fixture.nativeElement.querySelector('[data-testid="nav-users"]');
+    const appsNavAdmin = fixture.nativeElement.querySelector('[data-testid="nav-apps"]');
+    expect(appsNavAdmin).toBeTruthy();
     expect(posNavAdmin).toBeTruthy();
     expect(cashControlNavAdmin).toBeTruthy();
     expect(companyNavAdmin).toBeTruthy();
     expect(financeNavAdmin).toBeTruthy();
-    expect(usersNavAdmin).toBeTruthy();
   });
 
   it('debe renderizar la sucursal fija sin dropdown cuando solo hay una sucursal autorizada', () => {
@@ -337,63 +340,60 @@ describe('AppComponent', () => {
     });
   });
 
-  describe('Menú Lateral Declarativo de 2 Niveles (TASK-801 / PB-072)', () => {
-    it('debe desplegar y colapsar sub-ítems de Catálogo e Inventario al pulsar el toggle', () => {
+  describe('Sidebar Ultra-Limpio 1-Nivel y Slot "En uso ahora" (TASK-1050 / ADR-0040)', () => {
+    it('muestra botón protagonista Aplicaciones y accesos fijados de 1 solo nivel sin acordeones', () => {
       const fixture = TestBed.createComponent(AppComponent);
       const authService = TestBed.inject(AuthService);
       authService.currentUser.set(mockUser);
       fixture.detectChanges();
 
-      const app = fixture.componentInstance;
-      expect(app.isGroupExpanded('catalog')).toBe(false);
-
-      const catalogToggle = fixture.nativeElement.querySelector('[data-testid="nav-catalog-toggle"]') as HTMLButtonElement;
-      expect(catalogToggle).toBeTruthy();
-      catalogToggle.click();
-      fixture.detectChanges();
-
-      expect(app.isGroupExpanded('catalog')).toBe(true);
-      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-menus"]')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('[data-testid="nav-inventory-batch-load"]')).toBeTruthy();
-
-      catalogToggle.click();
-      fixture.detectChanges();
-      expect(app.isGroupExpanded('catalog')).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-apps"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-pos"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-toggle"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-config-group"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-parameters"]')).toBeFalsy();
     });
 
-    it('debe ocultar sub-ítems específicos de restaurante cuando la plantilla vertical deshabilita esas capacidades', () => {
+    it('muestra el slot temporal "EN USO AHORA" para un módulo no fijado y permite fijarlo in-situ', async () => {
       const fixture = TestBed.createComponent(AppComponent);
       const authService = TestBed.inject(AuthService);
+      const router = TestBed.inject(Router);
       authService.currentUser.set(mockUser);
 
-      const app = fixture.componentInstance;
-      app.verticalProfileService.profile.set({
-        code: 'RETAIL',
-        displayName: 'Tienda / Retail',
-        description: 'Retail',
-        enabled: true,
-        comingSoon: false,
-        capabilities: {
-          hasRecipes: false,
-          hasDailyMenus: false,
-          hasModifiers: false,
-          hasServiceModalities: false,
-          hasKitchenComanda: false,
-          hasDirectInventory: true,
-        },
-        labels: {
-          sellableSingular: 'Producto',
-          sellablePlural: 'Productos',
-        },
-        defaultCancellationPolicy: 'RESTOCK_OR_DAMAGE',
-        availableTemplates: [],
-      });
+      await router.navigateByUrl('/settings/parameters');
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-dishes"]')?.textContent).toContain('Productos');
-      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-menus"]')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-modifiers"]')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('[data-testid="nav-catalog-ingredients"]')).toBeFalsy();
+      const tempSlot = fixture.nativeElement.querySelector('[data-testid="sidebar-temp-slot"]') as HTMLElement;
+      const tempLink = fixture.nativeElement.querySelector('[data-testid="sidebar-temp-link"]') as HTMLAnchorElement;
+      expect(tempSlot).toBeTruthy();
+      expect(tempSlot.textContent).toContain('EN USO AHORA');
+      expect(tempSlot.textContent).toContain('Parámetros');
+      expect(tempLink.getAttribute('title')).toBe('Parámetros del Sistema');
+
+      const pinBtn = fixture.nativeElement.querySelector('[data-testid="sidebar-temp-pin-btn"]') as HTMLButtonElement;
+      expect(pinBtn).toBeTruthy();
+      pinBtn.click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="sidebar-temp-slot"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-parameters"]')).toBeTruthy();
+    });
+
+    it('oculta el slot temporal cuando se visita /apps o una app ya fijada como /pos', async () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      const router = TestBed.inject(Router);
+      authService.currentUser.set(mockUser);
+
+      await router.navigateByUrl('/apps');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="sidebar-temp-slot"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-apps-back-btn"]')).toBeFalsy();
+
+      await router.navigateByUrl('/pos');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="sidebar-temp-slot"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-apps-back-btn"]')).toBeTruthy();
     });
   });
 
@@ -553,7 +553,7 @@ describe('AppComponent', () => {
       expect(footer.className).toContain('shrink-0');
     });
 
-    it('debe marcar el grupo padre activo con sidebar-group-active (sin text-primary invisible en forest-light) al navegar a un submenú', async () => {
+    it('debe marcar la aplicación temporal activa con activemenu (sin text-primary invisible en forest-light)', async () => {
       const fixture = TestBed.createComponent(AppComponent);
       const authService = TestBed.inject(AuthService);
       const themeService = TestBed.inject(ThemeService);
@@ -564,16 +564,22 @@ describe('AppComponent', () => {
       await router.navigateByUrl('/settings/parameters');
       fixture.detectChanges();
 
-      const configBtn = fixture.nativeElement.querySelector('[data-testid="nav-config-group"]') as HTMLButtonElement;
-      expect(configBtn).toBeTruthy();
-      expect(configBtn.classList.contains('sidebar-group-active')).toBe(true);
-      expect(configBtn.classList.contains('text-primary')).toBe(false);
+      const tempLink = fixture.nativeElement.querySelector('[data-testid="sidebar-temp-link"]') as HTMLAnchorElement;
+      expect(tempLink).toBeTruthy();
+      expect(tempLink.classList.contains('activemenu')).toBe(true);
+      expect(tempLink.classList.contains('text-primary')).toBe(false);
     });
 
-    it('debe mantener el alias /roles apuntando a users/roles en lugar de caer en el wildcard /pos', () => {
+    it('debe redirigir /roles a /company?tab=roles en lugar de caer en el wildcard', () => {
       const rolesAlias = routes.find((r) => r.path === 'roles');
       expect(rolesAlias).toBeTruthy();
-      expect(rolesAlias?.redirectTo).toBe('users/roles');
+      expect(typeof rolesAlias?.redirectTo).toBe('function');
+
+      const router = TestBed.inject(Router);
+      const urlTree = TestBed.runInInjectionContext(() =>
+        (rolesAlias!.redirectTo as () => unknown)()
+      );
+      expect(router.serializeUrl(urlTree as never)).toBe('/company?tab=roles');
     });
   });
 });

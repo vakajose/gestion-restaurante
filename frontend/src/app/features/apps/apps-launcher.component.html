@@ -1,0 +1,263 @@
+<div class="py-4 sm:py-6 space-y-6 animate-auth-enter">
+  <!-- Cabecera de Bienvenida y Controles del Lanzador -->
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div class="space-y-1">
+      <h1
+        data-testid="apps-greeting-heading"
+        class="text-2xl sm:text-3xl font-bold text-link dark:text-white tracking-tight"
+      >
+        Hola, {{ displayFirstName() }}@if (tenantDisplayName(); as tName) {
+          <span class="text-bodytext dark:text-darklink font-medium"> · {{ tName }}</span>
+        }
+      </h1>
+      <p class="text-sm text-bodytext dark:text-darklink">
+        Elige una aplicación para trabajar o fija tus accesos frecuentes en la barra lateral.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <button
+        type="button"
+        data-testid="apps-customize-btn"
+        (click)="toggleCustomizeMode()"
+        [attr.aria-pressed]="isCustomizeMode()"
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer shadow-xs"
+        [class.bg-primary]="isCustomizeMode()"
+        [class.text-white]="isCustomizeMode()"
+        [class.border-primary]="isCustomizeMode()"
+        [class.bg-surface]="!isCustomizeMode()"
+        [class.text-link]="!isCustomizeMode()"
+        [class.border-border]="!isCustomizeMode()"
+        [class.hover:border-primary]="!isCustomizeMode()"
+      >
+        <app-icon name="pin" size="sm"></app-icon>
+        <span>{{ isCustomizeMode() ? 'Listo, personalizar' : 'Personalizar accesos' }}</span>
+      </button>
+
+      <button
+        type="button"
+        data-testid="apps-reset-pins-btn"
+        (click)="resetPins()"
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border bg-surface text-bodytext hover:text-primary hover:border-primary text-xs font-semibold transition-all cursor-pointer shadow-xs"
+        title="Restaurar accesos predeterminados según el rubro"
+      >
+        <app-icon name="refresh" size="sm"></app-icon>
+        <span>Restaurar barra predeterminada</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Buscador Instantáneo de Aplicaciones y Pestañas -->
+  <div class="relative">
+    <span class="absolute inset-y-0 left-4 flex items-center text-bodytext dark:text-darklink pointer-events-none">
+      <app-icon name="magnifer" size="md"></app-icon>
+    </span>
+    <input
+      type="search"
+      data-testid="apps-search-input"
+      [value]="searchQuery()"
+      (input)="onSearchInput($event)"
+      placeholder="Buscar módulo o función: ej. ventas, roles, kardex, parámetros, papelera..."
+      aria-label="Buscar módulo o función"
+      class="w-full pl-11 pr-11 py-3.5 rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder text-sm text-link dark:text-white placeholder:text-bodytext/70 focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary shadow-xs transition-all"
+    />
+    @if (isSearching()) {
+      <button
+        type="button"
+        (click)="clearSearch()"
+        class="absolute inset-y-0 right-3 flex items-center justify-center w-8 my-auto h-8 rounded-lg text-bodytext hover:text-link hover:bg-canvas transition-colors cursor-pointer"
+        aria-label="Limpiar búsqueda"
+      >
+        <app-icon name="close" size="sm"></app-icon>
+      </button>
+    }
+  </div>
+
+  <!-- Resultados de Búsqueda Instantánea vs Catálogo por Categorías -->
+  @if (isSearching()) {
+    <section class="space-y-3" aria-label="Resultados de búsqueda">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-bodytext dark:text-darklink">
+          Resultados directos ({{ searchResults().length }})
+        </h2>
+      </div>
+
+      @if (searchResults().length > 0) {
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
+          @for (res of searchResults(); track res.kind + '-' + res.id) {
+            @if (res.openInNewTab) {
+              <a
+                [href]="res.route"
+                target="_blank"
+                rel="noopener noreferrer"
+                [attr.data-testid]="'search-result-' + res.kind + '-' + res.id"
+                class="group rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder p-4 flex items-center gap-3.5 hover:border-primary hover:shadow-md transition-all"
+              >
+                <div class="w-11 h-11 rounded-xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
+                  <app-icon [name]="res.icon" size="md"></app-icon>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-sm text-link dark:text-white truncate group-hover:text-primary transition-colors">
+                      {{ res.label }}
+                    </span>
+                    <app-icon name="external-link" size="xs" class="text-bodytext shrink-0"></app-icon>
+                  </div>
+                  <p class="text-xs text-bodytext dark:text-darklink truncate">
+                    {{ res.contextLabel }}
+                  </p>
+                </div>
+              </a>
+            } @else {
+              <a
+                [routerLink]="res.route"
+                [queryParams]="res.queryParams ?? null"
+                [attr.data-testid]="'search-result-' + res.kind + '-' + res.id"
+                class="group rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder p-4 flex items-center gap-3.5 hover:border-primary hover:shadow-md transition-all"
+              >
+                <div class="w-11 h-11 rounded-xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
+                  <app-icon [name]="res.icon" size="md"></app-icon>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="block font-bold text-sm text-link dark:text-white truncate group-hover:text-primary transition-colors">
+                    {{ res.label }}
+                  </span>
+                  <p class="text-xs text-bodytext dark:text-darklink truncate">
+                    {{ res.contextLabel }}
+                  </p>
+                </div>
+              </a>
+            }
+          }
+        </div>
+      } @else {
+        <div
+          data-testid="apps-search-empty"
+          class="rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder p-8 text-center space-y-3"
+        >
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-lightprimary text-primary flex items-center justify-center">
+            <app-icon name="magnifer" size="lg"></app-icon>
+          </div>
+          <div class="space-y-1">
+            <p class="text-sm font-bold text-link dark:text-white">
+              No encontramos aplicaciones ni funciones para “{{ searchQuery() }}”
+            </p>
+            <p class="text-xs text-bodytext dark:text-darklink">
+              Prueba con términos como ventas, caja, socios, inventario, roles o papelera.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="apps-search-clear-btn"
+            (click)="clearSearch()"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+          >
+            Limpiar búsqueda
+          </button>
+        </div>
+      }
+    </section>
+  } @else {
+    <div class="space-y-6">
+      @for (section of navigationRegistry.appSections(); track section.id) {
+        <section class="space-y-3" [attr.aria-label]="section.caption">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-bodytext dark:text-darklink px-0.5">
+            {{ section.caption }}
+          </h2>
+
+          <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
+            @for (app of section.items; track app.id) {
+              @if (app.openInNewTab) {
+                <a
+                  [href]="app.route"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  [attr.data-testid]="'app-card-' + app.id"
+                  class="group relative rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder p-4 flex flex-col justify-between gap-3 hover:border-primary hover:shadow-md transition-all"
+                  [class.ring-2]="isCustomizeMode()"
+                  [class.ring-primary/25]="isCustomizeMode()"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="w-11 h-11 rounded-xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
+                      <app-icon [name]="app.icon" size="md"></app-icon>
+                    </div>
+                    <button
+                      type="button"
+                      [attr.data-testid]="'app-pin-btn-' + app.id"
+                      [attr.aria-pressed]="navigationRegistry.isPinned(app.id)"
+                      [title]="navigationRegistry.isPinned(app.id) ? 'Quitar acceso de la barra lateral' : 'Fijar acceso en la barra lateral'"
+                      (click)="onTogglePin(app.id, $event)"
+                      class="w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      [class.bg-lightprimary]="navigationRegistry.isPinned(app.id)"
+                      [class.text-primary]="navigationRegistry.isPinned(app.id)"
+                      [class.border-primary/30]="navigationRegistry.isPinned(app.id)"
+                      [class.bg-canvas]="!navigationRegistry.isPinned(app.id)"
+                      [class.text-bodytext]="!navigationRegistry.isPinned(app.id)"
+                      [class.border-border]="!navigationRegistry.isPinned(app.id)"
+                      [class.hover:text-primary]="!navigationRegistry.isPinned(app.id)"
+                    >
+                      <app-icon name="pin" size="sm"></app-icon>
+                    </button>
+                  </div>
+
+                  <div class="space-y-1">
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="font-bold text-sm text-link dark:text-white group-hover:text-primary transition-colors truncate">
+                        {{ app.label }}
+                      </h3>
+                      <app-icon name="external-link" size="xs" class="text-bodytext shrink-0"></app-icon>
+                    </div>
+                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
+                      {{ app.description }}
+                    </p>
+                  </div>
+                </a>
+              } @else {
+                <a
+                  [routerLink]="app.route"
+                  [queryParams]="app.queryParams ?? null"
+                  [attr.data-testid]="'app-card-' + app.id"
+                  class="group relative rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder p-4 flex flex-col justify-between gap-3 hover:border-primary hover:shadow-md transition-all"
+                  [class.ring-2]="isCustomizeMode()"
+                  [class.ring-primary/25]="isCustomizeMode()"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="w-11 h-11 rounded-xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
+                      <app-icon [name]="app.icon" size="md"></app-icon>
+                    </div>
+                    <button
+                      type="button"
+                      [attr.data-testid]="'app-pin-btn-' + app.id"
+                      [attr.aria-pressed]="navigationRegistry.isPinned(app.id)"
+                      [title]="navigationRegistry.isPinned(app.id) ? 'Quitar acceso de la barra lateral' : 'Fijar acceso en la barra lateral'"
+                      (click)="onTogglePin(app.id, $event)"
+                      class="w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      [class.bg-lightprimary]="navigationRegistry.isPinned(app.id)"
+                      [class.text-primary]="navigationRegistry.isPinned(app.id)"
+                      [class.border-primary/30]="navigationRegistry.isPinned(app.id)"
+                      [class.bg-canvas]="!navigationRegistry.isPinned(app.id)"
+                      [class.text-bodytext]="!navigationRegistry.isPinned(app.id)"
+                      [class.border-border]="!navigationRegistry.isPinned(app.id)"
+                      [class.hover:text-primary]="!navigationRegistry.isPinned(app.id)"
+                    >
+                      <app-icon name="pin" size="sm"></app-icon>
+                    </button>
+                  </div>
+
+                  <div class="space-y-1">
+                    <h3 class="font-bold text-sm text-link dark:text-white group-hover:text-primary transition-colors truncate">
+                      {{ app.label }}
+                    </h3>
+                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
+                      {{ app.description }}
+                    </p>
+                  </div>
+                </a>
+              }
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

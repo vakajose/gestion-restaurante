@@ -94,8 +94,20 @@ describe('Auth Guards', () => {
       expect(result).toBe(true);
     });
 
-    it('debe redirigir a /pos si el usuario ya está autenticado', () => {
+    it('debe redirigir a /apps si el usuario multi-app ya está autenticado', () => {
       authService.currentUser.set(mockUser);
+
+      const result = TestBed.runInInjectionContext(() => guestGuard(mockRoute, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/apps');
+      expect(result).toBe('/apps' as unknown as UrlTree);
+    });
+
+    it('debe redirigir directo a /pos si el usuario autenticado solo tiene 1 app operativa', () => {
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access'],
+      });
 
       const result = TestBed.runInInjectionContext(() => guestGuard(mockRoute, mockState));
       expect(router.parseUrl).toHaveBeenCalledWith('/pos');
@@ -115,16 +127,30 @@ describe('Auth Guards', () => {
       expect(result).toBe(true);
     });
 
-    it('debe denegar y redirigir a /pos si el rol no coincide', () => {
-      authService.currentUser.set({ ...mockUser, role: 'CASHIER' });
+    it('debe denegar y redirigir a la ruta post-login (/pos si 1 app o /apps si múltiples) cuando el rol no coincide', () => {
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access'],
+      });
 
       const route = {
         data: { roles: ['ADMIN_TENANT', 'BRANCH_MANAGER'] },
       } as unknown as ActivatedRouteSnapshot;
 
-      const result = TestBed.runInInjectionContext(() => roleGuard(route, mockState));
+      const singleAppResult = TestBed.runInInjectionContext(() => roleGuard(route, mockState));
       expect(router.parseUrl).toHaveBeenCalledWith('/pos');
-      expect(result).toBe('/pos' as unknown as UrlTree);
+      expect(singleAppResult).toBe('/pos' as unknown as UrlTree);
+
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access', 'company:read'],
+      });
+
+      const multiAppResult = TestBed.runInInjectionContext(() => roleGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/apps');
+      expect(multiAppResult).toBe('/apps' as unknown as UrlTree);
     });
 
     it('debe redirigir a /auth/login si no está autenticado', () => {
@@ -231,8 +257,24 @@ describe('Auth Guards', () => {
       expect(result).toBe('/auth/login' as unknown as UrlTree);
     });
 
-    it('debe redirigir a /pos si el usuario ya está autenticado', () => {
+    it('debe redirigir a /apps si el usuario multi-app ya está autenticado', () => {
       authService.currentUser.set(mockUser);
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/apps');
+      expect(result).toBe('/apps' as unknown as UrlTree);
+    });
+
+    it('debe redirigir directo a /pos en entryRedirectGuard si solo posee 1 app operativa', () => {
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access'],
+      });
       const route = {
         queryParamMap: convertToParamMap({}),
         queryParams: {},

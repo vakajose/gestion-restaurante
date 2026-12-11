@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, input, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -21,6 +21,7 @@ export class UsersComponent implements OnInit {
   private readonly companyService = inject(CompanyService);
   readonly authService = inject(AuthService);
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
+  readonly embedded = input<boolean>(false);
 
   readonly users = signal<UserSummaryDto[]>([]);
   readonly branches = signal<BranchDto[]>([]);
