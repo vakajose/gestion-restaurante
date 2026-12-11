@@ -7,6 +7,7 @@ import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
 import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
 import com.restaurant.app.core.lifecycle.api.LifecycleResolutionStrategy;
 import com.restaurant.app.modules.catalog.api.InventoryStrategy;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -19,18 +20,21 @@ class CatalogInventoryLifecycleContributor implements LifecycleDependencyContrib
     private final IngredientRepository ingredientRepository;
     private final DishRecipeRepository dishRecipeRepository;
     private final DishRepository dishRepository;
-    private final ModifierRepository modifierRepository;
+    private final CatalogCacheSupport catalogCacheSupport;
+    private final ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider;
 
     CatalogInventoryLifecycleContributor(
         IngredientRepository ingredientRepository,
         DishRecipeRepository dishRecipeRepository,
         DishRepository dishRepository,
-        ModifierRepository modifierRepository
+        CatalogCacheSupport catalogCacheSupport,
+        ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider
     ) {
         this.ingredientRepository = ingredientRepository;
         this.dishRecipeRepository = dishRecipeRepository;
         this.dishRepository = dishRepository;
-        this.modifierRepository = modifierRepository;
+        this.catalogCacheSupport = catalogCacheSupport;
+        this.dailyMenuServiceProvider = dailyMenuServiceProvider;
     }
 
     @Override
@@ -112,12 +116,19 @@ class CatalogInventoryLifecycleContributor implements LifecycleDependencyContrib
         Ingredient ing = linkedOpt.get();
         if (request.resolution() == LifecycleResolutionStrategy.PAUSE_STRICT_DEPENDENTS
             || request.resolution() == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS) {
+            DailyMenuServiceImpl dm = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
             for (Dish dish : dishRepository.findByTenantId(tenantId)) {
                 if (dishRecipeRepository.existsByDishIdAndIngredientId(dish.getId(), ing.getId())
                     && (dish.getInventoryStrategy() == InventoryStrategy.RECIPE_BOM_STRICT
                         || request.resolution() == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS)) {
                     dish.setActive(false);
-                    dishRepository.save(dish);
+                    Dish saved = dishRepository.save(dish);
+                    if (dm != null) {
+                        dm.onDishUpdated(saved);
+                    }
+                    if (catalogCacheSupport != null) {
+                        catalogCacheSupport.evictTenantOrBranch(tenantId, saved.getBranchId());
+                    }
                 }
             }
         } else if (request.resolution() == LifecycleResolutionStrategy.DETACH_AND_CONTINUE) {

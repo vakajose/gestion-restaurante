@@ -4,7 +4,9 @@ import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.lifecycle.api.LifecycleAction;
 import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
 import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleStatusUpdateRequest;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.AdjustQuotaRequest;
 import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
@@ -21,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -105,8 +108,45 @@ class DailyMenuController {
 
     @DeleteMapping("/menus/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteMenu(@PathVariable UUID id) {
-        dailyMenuService.deleteMenu(currentTenantId(), id);
+    public void deleteMenu(
+        @PathVariable UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            currentTenantId(),
+            currentUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DAILY_MENU,
+            id,
+            request
+        );
+    }
+
+    @PatchMapping("/menus/{id}/status")
+    public ResponseEntity<Object> updateMenuStatus(
+        @PathVariable UUID id,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            currentTenantId(),
+            currentUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DAILY_MENU,
+            id,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/menus/{id}/restore")
+    public ResponseEntity<Object> restoreMenu(@PathVariable UUID id) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            currentTenantId(),
+            currentUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DAILY_MENU,
+            id
+        ));
     }
 
     public record CloneDailyMenuRequest(UUID targetBranchId, String newName, String name) {

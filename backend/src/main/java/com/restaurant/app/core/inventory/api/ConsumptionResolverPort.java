@@ -18,4 +18,8 @@ public interface ConsumptionResolverPort {
     Optional<CatalogItemRef> findCatalogItemById(UUID ingredientId);
 
     Optional<CatalogItemRef> findCatalogItemByInventoryItemId(UUID tenantId, UUID inventoryItemId);
+
+    default Optional<String> findSellableCode(UUID sellableId) {
+        return Optional.empty();
+    }
 }

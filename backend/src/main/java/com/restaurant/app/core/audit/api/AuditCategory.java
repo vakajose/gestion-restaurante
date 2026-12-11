@@ -5,5 +5,7 @@ public enum AuditCategory {
     SESSION,
     RBAC,
     POS,
-    CONFIG
+    CONFIG,
+    CATALOG,
+    INVENTORY
 }

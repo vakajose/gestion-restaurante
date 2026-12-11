@@ -1,8 +1,11 @@
 package com.restaurant.app.modules.catalog.internal;
 
+import com.restaurant.app.core.lifecycle.api.ArchivedEntityDto;
 import com.restaurant.app.core.lifecycle.api.LifecycleAction;
 import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
 import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleStatusUpdateRequest;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.BranchOverrideRequest;
 import com.restaurant.app.modules.catalog.api.CategoryDto;
@@ -89,9 +92,46 @@ class CatalogController {
     }
 
     @DeleteMapping("/categories/{categoryId}")
-    public ResponseEntity<Void> deleteCategory(@PathVariable UUID categoryId) {
-        catalogService.deleteCategory(categoryId);
+    public ResponseEntity<Void> deleteCategory(
+        @PathVariable UUID categoryId,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.CATEGORY,
+            categoryId,
+            request
+        );
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/categories/{categoryId}/status")
+    public ResponseEntity<Object> updateCategoryStatus(
+        @PathVariable UUID categoryId,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.CATEGORY,
+            categoryId,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/categories/{categoryId}/restore")
+    public ResponseEntity<Object> restoreCategory(@PathVariable UUID categoryId) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.CATEGORY,
+            categoryId
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -127,9 +167,46 @@ class CatalogController {
     }
 
     @DeleteMapping("/ingredients/{ingredientId}")
-    public ResponseEntity<Void> deleteIngredient(@PathVariable UUID ingredientId) {
-        catalogService.deleteIngredient(ingredientId);
+    public ResponseEntity<Void> deleteIngredient(
+        @PathVariable UUID ingredientId,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.INGREDIENT,
+            ingredientId,
+            request
+        );
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/ingredients/{ingredientId}/status")
+    public ResponseEntity<Object> updateIngredientStatus(
+        @PathVariable UUID ingredientId,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.INGREDIENT,
+            ingredientId,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/ingredients/{ingredientId}/restore")
+    public ResponseEntity<Object> restoreIngredient(@PathVariable UUID ingredientId) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.INGREDIENT,
+            ingredientId
+        ));
     }
 
     @PostMapping("/ingredients/{ingredientId}/link-inventory")
@@ -185,6 +262,49 @@ class CatalogController {
     @GetMapping("/dishes/{dishId}")
     public ResponseEntity<DishDto> getDishById(@PathVariable UUID dishId) {
         return ResponseEntity.ok(catalogService.getDishById(dishId));
+    }
+
+    @DeleteMapping("/dishes/{dishId}")
+    public ResponseEntity<Void> deleteDish(
+        @PathVariable UUID dishId,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DISH,
+            dishId,
+            request
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/dishes/{dishId}/status")
+    public ResponseEntity<Object> updateDishStatus(
+        @PathVariable UUID dishId,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DISH,
+            dishId,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/dishes/{dishId}/restore")
+    public ResponseEntity<Object> restoreDish(@PathVariable UUID dishId) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DISH,
+            dishId
+        ));
     }
 
     @PutMapping("/dishes/{dishId}")
@@ -306,9 +426,46 @@ class CatalogController {
     }
 
     @DeleteMapping("/combos/{id}")
-    public ResponseEntity<Void> deleteCombo(@PathVariable UUID id) {
-        catalogService.deleteCombo(id);
+    public ResponseEntity<Void> deleteCombo(
+        @PathVariable UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.COMBO,
+            id,
+            request
+        );
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/combos/{id}/status")
+    public ResponseEntity<Object> updateComboStatus(
+        @PathVariable UUID id,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.COMBO,
+            id,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/combos/{id}/restore")
+    public ResponseEntity<Object> restoreCombo(@PathVariable UUID id) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.COMBO,
+            id
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -347,10 +504,59 @@ class CatalogController {
     }
 
     @DeleteMapping("/modifier-groups/{id}")
-    public ResponseEntity<Void> deleteModifierGroup(@PathVariable UUID id) {
-        UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        catalogService.deleteModifierGroup(tenantId, id);
+    public ResponseEntity<Void> deleteModifierGroup(
+        @PathVariable UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.MODIFIER_GROUP,
+            id,
+            request
+        );
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/modifier-groups/{id}/status")
+    public ResponseEntity<Object> updateModifierGroupStatus(
+        @PathVariable UUID id,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.MODIFIER_GROUP,
+            id,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/modifier-groups/{id}/restore")
+    public ResponseEntity<Object> restoreModifierGroup(@PathVariable UUID id) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.MODIFIER_GROUP,
+            id
+        ));
+    }
+
+    // -------------------------------------------------------------------------
+    // Archived & Restore (TASK-1027 / ADR-0039)
+    // -------------------------------------------------------------------------
+
+    @GetMapping("/archived")
+    public ResponseEntity<List<ArchivedEntityDto>> listArchived(
+        @RequestParam(required = false) LifecycleEntityType type,
+        @RequestParam(required = false) String q
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.listArchived(tenantId, type, q));
     }
 
     @GetMapping("/dishes/{dishId}/modifier-groups")

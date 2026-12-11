@@ -40,7 +40,7 @@ public class ModifierGroup {
     @Column(name = "is_required", nullable = false)
     private boolean isRequired = false;
 
-    @Column(name = "is_active", nullable = false)
+    @Column(name = "is_active", nullable = false, columnDefinition = "boolean default true")
     private boolean isActive = true;
 
     @Column(name = "deleted_at")

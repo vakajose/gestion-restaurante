@@ -1,27 +1,42 @@
 package com.restaurant.app.modules.catalog.internal;
 
+import com.restaurant.app.core.audit.api.AuditCategory;
+import com.restaurant.app.core.audit.api.AuditSeverity;
+import com.restaurant.app.core.audit.api.TenantAuditEvent;
+import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.core.common.exception.ResourceConflictException;
+import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.entitlements.api.QuotaResource;
+import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.lifecycle.api.ArchivedEntityDto;
 import com.restaurant.app.core.lifecycle.api.LifecycleAction;
 import com.restaurant.app.core.lifecycle.api.LifecycleDependencyContributor;
+import com.restaurant.app.core.lifecycle.api.LifecycleDependencyDto;
 import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
 import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
 import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.lifecycle.api.LifecycleResolutionOptionDto;
 import com.restaurant.app.core.lifecycle.api.LifecycleResolutionStrategy;
 import com.restaurant.app.modules.catalog.api.InventoryStrategy;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
-@Transactional(readOnly = true)
+@Transactional
 class CatalogLifecycleService {
 
     private final DishRepository dishRepository;
@@ -32,7 +47,11 @@ class CatalogLifecycleService {
     private final ModifierGroupRepository modifierGroupRepository;
     private final DailyMenuRepository dailyMenuRepository;
     private final BranchServiceSessionRepository branchServiceSessionRepository;
+    private final CatalogServiceImpl catalogService;
+    private final ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider;
+    private final TenantEntitlementService tenantEntitlementService;
     private final ObjectProvider<List<LifecycleDependencyContributor>> contributorsProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
 
     CatalogLifecycleService(
         DishRepository dishRepository,
@@ -43,7 +62,11 @@ class CatalogLifecycleService {
         ModifierGroupRepository modifierGroupRepository,
         DailyMenuRepository dailyMenuRepository,
         BranchServiceSessionRepository branchServiceSessionRepository,
-        ObjectProvider<List<LifecycleDependencyContributor>> contributorsProvider
+        CatalogServiceImpl catalogService,
+        ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider,
+        TenantEntitlementService tenantEntitlementService,
+        ObjectProvider<List<LifecycleDependencyContributor>> contributorsProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
     ) {
         this.dishRepository = dishRepository;
         this.comboRepository = comboRepository;
@@ -53,9 +76,14 @@ class CatalogLifecycleService {
         this.modifierGroupRepository = modifierGroupRepository;
         this.dailyMenuRepository = dailyMenuRepository;
         this.branchServiceSessionRepository = branchServiceSessionRepository;
+        this.catalogService = catalogService;
+        this.dailyMenuServiceProvider = dailyMenuServiceProvider;
+        this.tenantEntitlementService = tenantEntitlementService;
         this.contributorsProvider = contributorsProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
     }
 
+    @Transactional(readOnly = true)
     LifecycleImpactDto evaluateImpact(
         UUID tenantId,
         LifecycleEntityType entityType,
@@ -72,6 +100,627 @@ class CatalogLifecycleService {
             default -> throw new IllegalArgumentException("Tipo de entidad no soportado en Catálogo: " + entityType);
         };
     }
+
+    void executeDelete(
+        UUID tenantId,
+        UUID actorId,
+        String actorUsername,
+        LifecycleEntityType entityType,
+        UUID entityId,
+        LifecycleExecutionRequest rawRequest
+    ) {
+        LifecycleExecutionRequest request = rawRequest != null ? rawRequest : LifecycleExecutionRequest.empty();
+        LifecycleImpactDto impact = evaluateImpact(tenantId, entityType, entityId, LifecycleAction.DELETE);
+        assertCanProceed(impact);
+
+        LifecycleResolutionStrategy effectiveResolution = resolveEffectiveStrategy(entityType, LifecycleAction.DELETE, impact, request);
+        LifecycleExecutionRequest effectiveRequest = new LifecycleExecutionRequest(
+            effectiveResolution,
+            request.targetCategoryId(),
+            request.targetIngredientId(),
+            request.applyToLinkedInventory()
+        );
+
+        applyLocalResolution(tenantId, entityType, entityId, LifecycleAction.DELETE, impact, effectiveRequest);
+        applyContributorResolutions(tenantId, entityType, entityId, LifecycleAction.DELETE, effectiveRequest);
+        markEntityDeleted(tenantId, actorId, entityType, entityId);
+        publishAudit(tenantId, actorId, actorUsername, "LIFECYCLE_DELETED", AuditSeverity.WARN, entityType, entityId);
+    }
+
+    Object updateStatus(
+        UUID tenantId,
+        UUID actorId,
+        String actorUsername,
+        LifecycleEntityType entityType,
+        UUID entityId,
+        boolean isActive,
+        LifecycleExecutionRequest rawRequest
+    ) {
+        if (!isActive) {
+            LifecycleExecutionRequest request = rawRequest != null ? rawRequest : LifecycleExecutionRequest.empty();
+            LifecycleImpactDto impact = evaluateImpact(tenantId, entityType, entityId, LifecycleAction.DISABLE);
+            assertCanProceed(impact);
+
+            LifecycleResolutionStrategy effectiveResolution = resolveEffectiveStrategy(entityType, LifecycleAction.DISABLE, impact, request);
+            LifecycleExecutionRequest effectiveRequest = new LifecycleExecutionRequest(
+                effectiveResolution,
+                request.targetCategoryId(),
+                request.targetIngredientId(),
+                request.applyToLinkedInventory()
+            );
+
+            applyLocalResolution(tenantId, entityType, entityId, LifecycleAction.DISABLE, impact, effectiveRequest);
+            applyContributorResolutions(tenantId, entityType, entityId, LifecycleAction.DISABLE, effectiveRequest);
+        }
+
+        Object result = applyEntityActiveState(tenantId, entityType, entityId, isActive);
+        publishAudit(
+            tenantId,
+            actorId,
+            actorUsername,
+            isActive ? "LIFECYCLE_ENABLED" : "LIFECYCLE_DISABLED",
+            AuditSeverity.INFO,
+            entityType,
+            entityId
+        );
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    List<ArchivedEntityDto> listArchived(UUID tenantId, LifecycleEntityType typeFilter, String query) {
+        List<ArchivedEntityDto> items = new ArrayList<>();
+        Map<UUID, String> categoryMap = catalogService.getCategoryMap(tenantId);
+
+        if (typeFilter == null || typeFilter == LifecycleEntityType.DISH) {
+            dishRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
+                .forEach(d -> items.add(new ArchivedEntityDto(
+                    LifecycleEntityType.DISH, d.getId(), d.getCode(), d.getName(),
+                    categoryMap.getOrDefault(d.getCategoryId(), ""), d.getDeletedAt(), d.getDeletedBy()
+                )));
+        }
+        if (typeFilter == null || typeFilter == LifecycleEntityType.COMBO) {
+            comboRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
+                .forEach(c -> items.add(new ArchivedEntityDto(
+                    LifecycleEntityType.COMBO, c.getId(), c.getCode(), c.getName(),
+                    categoryMap.getOrDefault(c.getCategoryId(), ""), c.getDeletedAt(), c.getDeletedBy()
+                )));
+        }
+        if (typeFilter == null || typeFilter == LifecycleEntityType.CATEGORY) {
+            categoryRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
+                .forEach(c -> items.add(new ArchivedEntityDto(
+                    LifecycleEntityType.CATEGORY, c.getId(), c.getCodePrefix(), c.getName(),
+                    null, c.getDeletedAt(), c.getDeletedBy()
+                )));
+        }
+        if (typeFilter == null || typeFilter == LifecycleEntityType.INGREDIENT) {
+            ingredientRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
+                .forEach(i -> items.add(new ArchivedEntityDto(
+                    LifecycleEntityType.INGREDIENT, i.getId(), i.getUnitOfMeasure(), i.getName(),
+                    null, i.getDeletedAt(), i.getDeletedBy()
+                )));
+        }
+        if (typeFilter == null || typeFilter == LifecycleEntityType.MODIFIER_GROUP) {
+            modifierGroupRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
+                .forEach(mg -> items.add(new ArchivedEntityDto(
+                    LifecycleEntityType.MODIFIER_GROUP, mg.getId(), null, mg.getName(),
+                    null, mg.getDeletedAt(), mg.getDeletedBy()
+                )));
+        }
+        if (typeFilter == null || typeFilter == LifecycleEntityType.DAILY_MENU) {
+            dailyMenuRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
+                .forEach(m -> items.add(new ArchivedEntityDto(
+                    LifecycleEntityType.DAILY_MENU, m.getId(), null, m.getName(),
+                    null, m.getDeletedAt(), m.getDeletedBy()
+                )));
+        }
+
+        String normalizedQ = query != null ? query.trim().toLowerCase(Locale.ROOT) : "";
+        return items.stream()
+            .filter(item -> normalizedQ.isEmpty()
+                || (item.name() != null && item.name().toLowerCase(Locale.ROOT).contains(normalizedQ))
+                || (item.code() != null && item.code().toLowerCase(Locale.ROOT).contains(normalizedQ)))
+            .sorted(Comparator.comparing(ArchivedEntityDto::deletedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+            .toList();
+    }
+
+    Object restore(
+        UUID tenantId,
+        UUID actorId,
+        String actorUsername,
+        LifecycleEntityType entityType,
+        UUID entityId
+    ) {
+        Object result = switch (entityType) {
+            case DISH -> restoreDish(tenantId, entityId);
+            case COMBO -> restoreCombo(tenantId, entityId);
+            case CATEGORY -> restoreCategory(tenantId, entityId);
+            case INGREDIENT -> restoreIngredient(tenantId, entityId);
+            case MODIFIER_GROUP -> restoreModifierGroup(tenantId, entityId);
+            case DAILY_MENU -> restoreDailyMenu(tenantId, entityId);
+            default -> throw new IllegalArgumentException("Tipo de entidad no soportado para restaurar: " + entityType);
+        };
+        publishAudit(tenantId, actorId, actorUsername, "LIFECYCLE_RESTORED", AuditSeverity.INFO, entityType, entityId);
+        return result;
+    }
+
+    private Object restoreDish(UUID tenantId, UUID dishId) {
+        Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Vendible", dishId));
+        if (!dish.isDeleted()) {
+            throw new BusinessRuleException("El vendible no se encuentra archivado.");
+        }
+        dish.restorePaused();
+        Dish saved = dishRepository.save(dish);
+        catalogService.invalidateCatalogCache(tenantId, saved.getBranchId());
+        String catName = categoryRepository.findByIdAndTenantId(saved.getCategoryId(), tenantId)
+            .map(Category::getName).orElse("");
+        return catalogService.toDishDto(saved, catName);
+    }
+
+    private Object restoreCombo(UUID tenantId, UUID comboId) {
+        Combo combo = comboRepository.findByIdAndTenantId(comboId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Combo", comboId));
+        if (!combo.isDeleted()) {
+            throw new BusinessRuleException("El combo no se encuentra archivado.");
+        }
+        combo.restorePaused();
+        Combo saved = comboRepository.save(combo);
+        catalogService.invalidateCatalogCache(tenantId, saved.getBranchId());
+        return CatalogMapper.toComboDto(saved, catalogService.getDishNameMap(tenantId), catalogService.getCategoryMap(tenantId));
+    }
+
+    private Object restoreCategory(UUID tenantId, UUID categoryId) {
+        Category cat = categoryRepository.findByIdAndTenantId(categoryId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Categoría", categoryId));
+        if (!cat.isDeleted()) {
+            throw new BusinessRuleException("La categoría no se encuentra archivada.");
+        }
+        cat.restorePaused();
+        Category saved = categoryRepository.save(cat);
+        catalogService.invalidateCatalogCache(tenantId, null);
+        return catalogService.toCategoryDto(saved);
+    }
+
+    private Object restoreIngredient(UUID tenantId, UUID ingredientId) {
+        Ingredient ing = ingredientRepository.findByIdAndTenantId(ingredientId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Materia prima", ingredientId));
+        if (!ing.isDeleted()) {
+            throw new BusinessRuleException("La materia prima no se encuentra archivada.");
+        }
+        ing.restorePaused();
+        Ingredient saved = ingredientRepository.save(ing);
+        catalogService.invalidateCatalogCache(tenantId, null);
+        return catalogService.toIngredientDto(saved);
+    }
+
+    private Object restoreModifierGroup(UUID tenantId, UUID groupId) {
+        ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(groupId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Grupo de complementos", groupId));
+        if (!group.isDeleted()) {
+            throw new BusinessRuleException("El grupo de complementos no se encuentra archivado.");
+        }
+        group.restorePaused();
+        ModifierGroup saved = modifierGroupRepository.save(group);
+        catalogService.invalidateCatalogCache(tenantId, null);
+        return CatalogMapper.toModifierGroupDto(saved);
+    }
+
+    private Object restoreDailyMenu(UUID tenantId, UUID menuId) {
+        DailyMenu menu = dailyMenuRepository.findByIdAndTenantId(menuId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Lista de ventas", menuId));
+        if (!menu.isDeleted()) {
+            throw new BusinessRuleException("La lista de ventas no se encuentra archivada.");
+        }
+        menu.restorePaused();
+        DailyMenu saved = dailyMenuRepository.save(menu);
+        DailyMenuServiceImpl dailyMenuService = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
+        return dailyMenuService != null ? dailyMenuService.toDailyMenuDto(saved) : Map.of("id", saved.getId(), "isActive", saved.isActive());
+    }
+
+    private void assertCanProceed(LifecycleImpactDto impact) {
+        if (!impact.canProceed()) {
+            String message = impact.blockers().isEmpty()
+                ? "La operación está bloqueada por reglas de negocio."
+                : impact.blockers().getFirst().message();
+            throw new BusinessRuleException(message);
+        }
+    }
+
+    private LifecycleResolutionStrategy resolveEffectiveStrategy(
+        LifecycleEntityType entityType,
+        LifecycleAction action,
+        LifecycleImpactDto impact,
+        LifecycleExecutionRequest request
+    ) {
+        if (request.resolution() != null) {
+            return request.resolution();
+        }
+        if (impact.strictDependents().isEmpty()) {
+            return action == LifecycleAction.DELETE
+                ? LifecycleResolutionStrategy.DETACH_AND_CONTINUE
+                : LifecycleResolutionStrategy.KEEP_DEPENDENTS;
+        }
+        // Compatibilidad heredada: DELETE /modifier-groups/{id} sin cuerpo desvincula automáticamente
+        if (entityType == LifecycleEntityType.MODIFIER_GROUP && action == LifecycleAction.DELETE) {
+            return LifecycleResolutionStrategy.DETACH_AND_CONTINUE;
+        }
+        if (entityType == LifecycleEntityType.CATEGORY) {
+            throw new ResourceConflictException("No se puede eliminar la categoría porque tiene vendibles o combos asociados. Reasígnalos primero.");
+        }
+        throw new BusinessRuleException(
+            "Existen dependencias estrictas (" + impact.strictDependents().size() + "). Selecciona una estrategia de resolución antes de continuar."
+        );
+    }
+
+    private void applyLocalResolution(
+        UUID tenantId,
+        LifecycleEntityType entityType,
+        UUID entityId,
+        LifecycleAction action,
+        LifecycleImpactDto impact,
+        LifecycleExecutionRequest request
+    ) {
+        LifecycleResolutionStrategy strategy = request.resolution();
+        switch (entityType) {
+            case DISH -> applyDishResolution(tenantId, entityId, action, impact, strategy);
+            case COMBO -> applyComboResolution(tenantId, entityId, action);
+            case CATEGORY -> applyCategoryResolution(tenantId, entityId, impact, request);
+            case INGREDIENT -> applyIngredientResolution(tenantId, entityId, action, impact, request);
+            case MODIFIER_GROUP -> applyModifierGroupResolution(tenantId, entityId, impact, strategy);
+            case DAILY_MENU -> { /* limpieza en markEntityDeleted */ }
+            default -> { /* sin acción local */ }
+        }
+    }
+
+    private void applyDishResolution(
+        UUID tenantId,
+        UUID dishId,
+        LifecycleAction action,
+        LifecycleImpactDto impact,
+        LifecycleResolutionStrategy strategy
+    ) {
+        if (strategy == LifecycleResolutionStrategy.PAUSE_STRICT_DEPENDENTS
+            || strategy == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS) {
+            for (LifecycleDependencyDto dep : impact.strictDependents()) {
+                if ("COMBO".equals(dep.entityType())) {
+                    pauseComboAndNotify(tenantId, dep.entityId());
+                }
+            }
+        }
+        if (action == LifecycleAction.DELETE || strategy == LifecycleResolutionStrategy.DETACH_AND_CONTINUE) {
+            for (DailyMenu menu : dailyMenuRepository.findByTenantIdAndDeletedAtIsNull(tenantId)) {
+                boolean removed = menu.getItems().removeIf(i -> i.getDish() != null && dishId.equals(i.getDish().getId()));
+                if (removed) {
+                    dailyMenuRepository.save(menu);
+                }
+            }
+        }
+    }
+
+    private void applyComboResolution(UUID tenantId, UUID comboId, LifecycleAction action) {
+        if (action == LifecycleAction.DELETE) {
+            for (DailyMenu menu : dailyMenuRepository.findByTenantIdAndDeletedAtIsNull(tenantId)) {
+                boolean removed = menu.getCombos().removeIf(c -> comboId.equals(c.getComboId()));
+                if (removed) {
+                    dailyMenuRepository.save(menu);
+                }
+            }
+        }
+    }
+
+    private void applyCategoryResolution(
+        UUID tenantId,
+        UUID categoryId,
+        LifecycleImpactDto impact,
+        LifecycleExecutionRequest request
+    ) {
+        if (impact.strictDependents().isEmpty()) {
+            return;
+        }
+        if (request.resolution() != LifecycleResolutionStrategy.REASSIGN_TO || request.targetCategoryId() == null) {
+            throw new ValidationException("Debe seleccionar una categoría destino para reasignar los elementos.");
+        }
+        if (categoryId.equals(request.targetCategoryId())) {
+            throw new ValidationException("La categoría destino debe ser distinta a la categoría actual.");
+        }
+        if (!categoryRepository.existsByIdAndTenantId(request.targetCategoryId(), tenantId)) {
+            throw new EntityNotFoundException("Categoría destino", request.targetCategoryId());
+        }
+
+        for (Dish d : dishRepository.findByTenantIdAndCategoryIdAndDeletedAtIsNull(tenantId, categoryId)) {
+            d.setCategoryId(request.targetCategoryId());
+            dishRepository.save(d);
+        }
+        for (Combo c : comboRepository.findByTenantIdAndCategoryIdAndDeletedAtIsNull(tenantId, categoryId)) {
+            c.setCategoryId(request.targetCategoryId());
+            comboRepository.save(c);
+        }
+    }
+
+    private void applyIngredientResolution(
+        UUID tenantId,
+        UUID ingredientId,
+        LifecycleAction action,
+        LifecycleImpactDto impact,
+        LifecycleExecutionRequest request
+    ) {
+        LifecycleResolutionStrategy strategy = request.resolution();
+        if (strategy == LifecycleResolutionStrategy.PAUSE_STRICT_DEPENDENTS
+            || strategy == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS) {
+            for (LifecycleDependencyDto dep : impact.strictDependents()) {
+                if ("DISH".equals(dep.entityType())) {
+                    pauseDishAndNotify(tenantId, dep.entityId());
+                }
+            }
+        }
+        if (action == LifecycleAction.DELETE || strategy == LifecycleResolutionStrategy.DETACH_AND_CONTINUE) {
+            for (Dish d : dishRepository.findByTenantId(tenantId)) {
+                if (dishRecipeRepository.existsByDishIdAndIngredientId(d.getId(), ingredientId)) {
+                    List<DishRecipe> kept = dishRecipeRepository.findByDishId(d.getId()).stream()
+                        .filter(r -> !ingredientId.equals(r.getIngredientId()))
+                        .toList();
+                    dishRecipeRepository.deleteByDishId(d.getId());
+                    dishRecipeRepository.saveAll(kept);
+                }
+            }
+            for (ModifierGroup group : modifierGroupRepository.findAllWithModifiersByTenantId(tenantId)) {
+                boolean changed = false;
+                for (Modifier mod : group.getModifiers()) {
+                    if (ingredientId.equals(mod.getIngredientId())) {
+                        mod.setIngredientId(null);
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    modifierGroupRepository.save(group);
+                }
+            }
+        }
+    }
+
+    private void applyModifierGroupResolution(
+        UUID tenantId,
+        UUID groupId,
+        LifecycleImpactDto impact,
+        LifecycleResolutionStrategy strategy
+    ) {
+        if (strategy == LifecycleResolutionStrategy.PAUSE_STRICT_DEPENDENTS
+            || strategy == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS) {
+            for (LifecycleDependencyDto dep : impact.strictDependents()) {
+                if ("DISH".equals(dep.entityType())) {
+                    pauseDishAndNotify(tenantId, dep.entityId());
+                } else if ("COMBO".equals(dep.entityType())) {
+                    pauseComboAndNotify(tenantId, dep.entityId());
+                }
+            }
+        }
+        if (strategy == LifecycleResolutionStrategy.DETACH_AND_CONTINUE) {
+            for (Dish d : dishRepository.findByTenantId(tenantId)) {
+                if (d.getModifierGroups().removeIf(mg -> groupId.equals(mg.getId()))) {
+                    dishRepository.save(d);
+                }
+            }
+            for (Combo c : comboRepository.findByTenantId(tenantId)) {
+                if (c.getModifierGroups().removeIf(cmg -> groupId.equals(cmg.getModifierGroup().getId()))) {
+                    comboRepository.save(c);
+                }
+            }
+        }
+    }
+
+    private void pauseDishAndNotify(UUID tenantId, UUID dishId) {
+        dishRepository.findByIdAndTenantId(dishId, tenantId).filter(d -> !d.isDeleted()).ifPresent(d -> {
+            d.setActive(false);
+            Dish saved = dishRepository.save(d);
+            DailyMenuServiceImpl dailyMenuService = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
+            if (dailyMenuService != null) {
+                dailyMenuService.onDishUpdated(saved);
+            }
+        });
+    }
+
+    private void pauseComboAndNotify(UUID tenantId, UUID comboId) {
+        comboRepository.findByIdAndTenantId(comboId, tenantId).filter(c -> !c.isDeleted()).ifPresent(c -> {
+            c.setActive(false);
+            Combo saved = comboRepository.save(c);
+            DailyMenuServiceImpl dailyMenuService = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
+            if (dailyMenuService != null) {
+                dailyMenuService.onComboDeactivated(saved);
+            }
+        });
+    }
+
+    private void markEntityDeleted(UUID tenantId, UUID actorId, LifecycleEntityType entityType, UUID entityId) {
+        switch (entityType) {
+            case DISH -> {
+                Dish d = dishRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Vendible", entityId));
+                d.markDeleted(actorId);
+                Dish saved = dishRepository.save(d);
+                DailyMenuServiceImpl dm = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
+                if (dm != null) {
+                    dm.onDishUpdated(saved);
+                }
+                catalogService.invalidateCatalogCache(tenantId, saved.getBranchId());
+            }
+            case COMBO -> {
+                Combo c = comboRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Combo", entityId));
+                c.markDeleted(actorId);
+                Combo saved = comboRepository.save(c);
+                DailyMenuServiceImpl dm = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
+                if (dm != null) {
+                    dm.onComboDeactivated(saved);
+                }
+                catalogService.invalidateCatalogCache(tenantId, saved.getBranchId());
+            }
+            case CATEGORY -> {
+                Category cat = categoryRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Categoría", entityId));
+                cat.markDeleted(actorId);
+                categoryRepository.save(cat);
+                catalogService.invalidateCatalogCache(tenantId, null);
+            }
+            case INGREDIENT -> {
+                Ingredient ing = ingredientRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Materia prima", entityId));
+                ing.markDeleted(actorId);
+                ingredientRepository.save(ing);
+                catalogService.invalidateCatalogCache(tenantId, null);
+            }
+            case MODIFIER_GROUP -> {
+                ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Grupo de complementos", entityId));
+                group.markDeleted(actorId);
+                modifierGroupRepository.saveAndFlush(group);
+                catalogService.invalidateCatalogCache(tenantId, null);
+            }
+            case DAILY_MENU -> {
+                DailyMenu menu = dailyMenuRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Lista de ventas", entityId));
+                menu.markDeleted(actorId);
+                DailyMenuServiceImpl dm = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
+                if (dm != null) {
+                    dm.archiveMenuCleanup(menu);
+                }
+                dailyMenuRepository.save(menu);
+            }
+            default -> throw new IllegalArgumentException("Tipo no soportado: " + entityType);
+        }
+    }
+
+    private Object applyEntityActiveState(UUID tenantId, LifecycleEntityType entityType, UUID entityId, boolean isActive) {
+        DailyMenuServiceImpl dm = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
+        return switch (entityType) {
+            case DISH -> {
+                Dish d = dishRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Vendible", entityId));
+                if (!d.isActive() && isActive) {
+                    long activeDishes = dishRepository.countByTenantIdAndIsActiveTrue(tenantId);
+                    tenantEntitlementService.assertQuotaAvailable(tenantId, QuotaResource.DISHES, activeDishes + 1);
+                }
+                d.setActive(isActive);
+                Dish saved = dishRepository.save(d);
+                if (dm != null) {
+                    dm.onDishUpdated(saved);
+                }
+                catalogService.invalidateCatalogCache(tenantId, saved.getBranchId());
+                String catName = categoryRepository.findByIdAndTenantId(saved.getCategoryId(), tenantId)
+                    .map(Category::getName).orElse("");
+                yield catalogService.toDishDto(saved, catName);
+            }
+            case COMBO -> {
+                Combo c = comboRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Combo", entityId));
+                c.setActive(isActive);
+                Combo saved = comboRepository.save(c);
+                if (dm != null) {
+                    if (isActive) {
+                        dm.onComboCreatedOrActivated(saved);
+                    } else {
+                        dm.onComboDeactivated(saved);
+                    }
+                }
+                catalogService.invalidateCatalogCache(tenantId, saved.getBranchId());
+                yield CatalogMapper.toComboDto(saved, catalogService.getDishNameMap(tenantId), catalogService.getCategoryMap(tenantId));
+            }
+            case CATEGORY -> {
+                Category cat = categoryRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Categoría", entityId));
+                cat.setActive(isActive);
+                Category saved = categoryRepository.save(cat);
+                catalogService.invalidateCatalogCache(tenantId, null);
+                yield catalogService.toCategoryDto(saved);
+            }
+            case INGREDIENT -> {
+                Ingredient ing = ingredientRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Materia prima", entityId));
+                ing.setActive(isActive);
+                Ingredient saved = ingredientRepository.save(ing);
+                catalogService.invalidateCatalogCache(tenantId, null);
+                yield catalogService.toIngredientDto(saved);
+            }
+            case MODIFIER_GROUP -> {
+                ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Grupo de complementos", entityId));
+                group.setActive(isActive);
+                ModifierGroup saved = modifierGroupRepository.save(group);
+                catalogService.invalidateCatalogCache(tenantId, null);
+                yield CatalogMapper.toModifierGroupDto(saved);
+            }
+            case DAILY_MENU -> {
+                DailyMenu menu = dailyMenuRepository.findByIdAndTenantId(entityId, tenantId)
+                    .filter(item -> !item.isDeleted())
+                    .orElseThrow(() -> new EntityNotFoundException("Lista de ventas", entityId));
+                if (!isActive && menu.isFullCatalog()) {
+                    throw new BusinessRuleException("No se puede deshabilitar la lista predeterminada 'Catálogo Completo'.");
+                }
+                menu.setActive(isActive);
+                DailyMenu saved = dailyMenuRepository.save(menu);
+                yield dm != null ? dm.toDailyMenuDto(saved) : Map.of("id", saved.getId(), "isActive", saved.isActive());
+            }
+            default -> throw new IllegalArgumentException("Tipo no soportado: " + entityType);
+        };
+    }
+
+    private void applyContributorResolutions(
+        UUID tenantId,
+        LifecycleEntityType entityType,
+        UUID entityId,
+        LifecycleAction action,
+        LifecycleExecutionRequest request
+    ) {
+        List<LifecycleDependencyContributor> contributors = contributorsProvider != null
+            ? contributorsProvider.getIfAvailable(List::of)
+            : List.of();
+        for (LifecycleDependencyContributor contributor : contributors) {
+            contributor.applyResolution(tenantId, entityType, entityId, action, request);
+        }
+    }
+
+    private void publishAudit(
+        UUID tenantId,
+        UUID actorId,
+        String actorUsername,
+        String action,
+        AuditSeverity severity,
+        LifecycleEntityType entityType,
+        UUID entityId
+    ) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher == null) {
+            return;
+        }
+        publisher.publishEvent(TenantAuditEvent.normal(
+            tenantId,
+            null,
+            actorId,
+            actorUsername,
+            action,
+            AuditCategory.CATALOG,
+            severity,
+            entityType.name(),
+            entityId != null ? entityId.toString() : null,
+            Map.of("entityType", entityType.name()),
+            null,
+            null
+        ));
+    }
+
+    // -------------------------------------------------------------------------
+    // Evaluación de impacto pre-vuelo (reutilizada desde TASK-1026)
+    // -------------------------------------------------------------------------
 
     private LifecycleImpactDto evaluateDishImpact(UUID tenantId, UUID dishId, LifecycleAction action) {
         Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)

@@ -1,10 +1,13 @@
 package com.restaurant.app.modules.inventory.internal;
 
+import com.restaurant.app.core.inventory.api.CatalogItemRef;
+import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.core.lifecycle.api.LifecycleAction;
 import com.restaurant.app.core.lifecycle.api.LifecycleDependencyContributor;
 import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
 import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
 import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import org.springframework.beans.factory.ObjectProvider;
@@ -24,15 +27,18 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
     private final BranchStockRepository branchStockRepository;
     private final InventoryItemRepository inventoryItemRepository;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
+    private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
 
     InventoryLifecycleContributor(
         BranchStockRepository branchStockRepository,
         InventoryItemRepository inventoryItemRepository,
-        ObjectProvider<BranchPublicApi> branchPublicApiProvider
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider
     ) {
         this.branchStockRepository = branchStockRepository;
         this.inventoryItemRepository = inventoryItemRepository;
         this.branchPublicApiProvider = branchPublicApiProvider;
+        this.consumptionResolverProvider = consumptionResolverProvider;
     }
 
     @Override
@@ -108,17 +114,26 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
         if (tenantId == null || entityId == null || request == null || !Boolean.TRUE.equals(request.applyToLinkedInventory())) {
             return;
         }
+        ConsumptionResolverPort resolver = consumptionResolverProvider != null
+            ? consumptionResolverProvider.getIfAvailable()
+            : null;
+        if (resolver == null) {
+            return;
+        }
+
         Optional<InventoryItem> targetOpt = Optional.empty();
         if (entityType == LifecycleEntityType.INGREDIENT) {
-            UUID invItemId = request.targetIngredientId();
-            if (invItemId != null) {
-                targetOpt = inventoryItemRepository.findByIdAndTenantId(invItemId, tenantId);
-            }
+            targetOpt = resolver.findCatalogItemById(entityId)
+                .map(CatalogItemRef::inventoryItemId)
+                .flatMap(invId -> inventoryItemRepository.findByIdAndTenantId(invId, tenantId));
+        } else if (entityType == LifecycleEntityType.DISH) {
+            targetOpt = resolver.findSellableCode(entityId)
+                .flatMap(code -> inventoryItemRepository.findByTenantIdAndCodeIgnoreCase(tenantId, code.trim()));
         }
-        // Para DISH o INGREDIENT resolvemos vía código o inventoryItemId si aplica en TASK-1027
+
         targetOpt.filter(i -> !i.isDeleted()).ifPresent(item -> {
             if (action == LifecycleAction.DELETE) {
-                item.markDeleted(null);
+                item.markDeleted(TenantContextHolder.getUserId());
             } else {
                 item.setActive(false);
             }

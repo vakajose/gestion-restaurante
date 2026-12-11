@@ -34,7 +34,7 @@ class Category {
     @Column(name = "code_prefix", nullable = false, length = 10)
     private String codePrefix;
 
-    @Column(name = "is_active", nullable = false)
+    @Column(name = "is_active", nullable = false, columnDefinition = "boolean default true")
     private boolean isActive = true;
 
     @Column(name = "deleted_at")

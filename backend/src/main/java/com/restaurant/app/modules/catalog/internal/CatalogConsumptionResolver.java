@@ -115,6 +115,14 @@ class CatalogConsumptionResolver implements ConsumptionResolverPort {
             .map(this::toRef);
     }
 
+    @Override
+    public Optional<String> findSellableCode(UUID sellableId) {
+        if (sellableId == null) {
+            return Optional.empty();
+        }
+        return dishRepository.findById(sellableId).map(Dish::getCode);
+    }
+
     private CatalogItemRef toRef(Ingredient ing) {
         return new CatalogItemRef(
             ing.getId(),

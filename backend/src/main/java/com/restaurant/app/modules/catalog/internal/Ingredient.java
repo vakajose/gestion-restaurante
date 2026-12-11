@@ -35,7 +35,7 @@ class Ingredient {
     @Column(name = "inventory_item_id")
     private UUID inventoryItemId;
 
-    @Column(name = "is_active", nullable = false)
+    @Column(name = "is_active", nullable = false, columnDefinition = "boolean default true")
     private boolean isActive = true;
 
     @Column(name = "deleted_at")

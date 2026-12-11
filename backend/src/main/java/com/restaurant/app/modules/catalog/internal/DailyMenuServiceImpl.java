@@ -236,14 +236,24 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     @Override
     public void deleteMenu(UUID tenantId, UUID menuId) {
         DailyMenu menu = dailyMenuRepository.findByIdAndTenantId(menuId, tenantId)
+            .filter(m -> !m.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Menú Diario", menuId));
         if (menu.isFullCatalog()) {
             throw new BusinessRuleException("No se puede eliminar la lista predeterminada 'Catálogo Completo'.");
         }
-        menu.setActive(false);
+        menu.markDeleted(TenantContextHolder.getUserId());
         menu.setDefaultDayOfWeek(null);
         deleteDefaultDaysForMenu(menu.getId());
         dailyMenuRepository.save(menu);
+    }
+
+    DailyMenuDto toDailyMenuDto(DailyMenu menu) {
+        return toDailyMenuDto(menu, resolveBranchZoneId(menu.getBranchId()));
+    }
+
+    void archiveMenuCleanup(DailyMenu menu) {
+        menu.setDefaultDayOfWeek(null);
+        deleteDefaultDaysForMenu(menu.getId());
     }
 
     @Override

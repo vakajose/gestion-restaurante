@@ -164,7 +164,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         this.eventPublisherProvider = eventPublisherProvider;
     }
 
-    private void invalidateCatalogCache(UUID tenantId, UUID branchId) {
+    void invalidateCatalogCache(UUID tenantId, UUID branchId) {
         if (tenantId == null) {
             return;
         }
@@ -306,7 +306,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             throw new ResourceConflictException("No se puede eliminar la categoría porque tiene platos asociados.");
         }
 
-        categoryRepository.delete(category);
+        category.markDeleted(TenantContextHolder.getUserId());
+        categoryRepository.save(category);
         invalidateCatalogCache(tenantId, null);
     }
 
@@ -489,7 +490,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             throw new BusinessRuleException("No se puede eliminar un insumo que ya forma parte de recetas de platos.");
         }
 
-        ingredientRepository.delete(ingredient);
+        ingredient.markDeleted(TenantContextHolder.getUserId());
+        ingredientRepository.save(ingredient);
         invalidateCatalogCache(tenantId, null);
     }
 
@@ -1133,13 +1135,13 @@ class CatalogServiceImpl implements CatalogPublicApi {
         return new DishRecipeDto(dish.getId(), dish.getName(), items);
     }
 
-    private Map<UUID, String> getCategoryMap(UUID tenantId) {
+    Map<UUID, String> getCategoryMap(UUID tenantId) {
         return categoryRepository.findByTenantIdOrderBySortOrderAscNameAsc(tenantId)
             .stream()
             .collect(Collectors.toMap(Category::getId, Category::getName, (a, b) -> a));
     }
 
-    private CategoryDto toCategoryDto(Category category) {
+    CategoryDto toCategoryDto(Category category) {
         return new CategoryDto(
             category.getId(),
             category.getTenantId(),
@@ -1152,7 +1154,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         );
     }
 
-    private IngredientDto toIngredientDto(Ingredient ingredient) {
+    IngredientDto toIngredientDto(Ingredient ingredient) {
         return toIngredientDto(ingredient, null);
     }
 
@@ -1199,7 +1201,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
             .toList();
     }
 
-    private DishDto toDishDto(Dish dish, String categoryName) {
+    DishDto toDishDto(Dish dish, String categoryName) {
         return new DishDto(
             dish.getId(),
             dish.getTenantId(),
@@ -1373,7 +1375,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         Combo combo = comboRepository.findByIdAndTenantId(comboId, tenantId)
             .filter(c -> !c.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Combo no encontrado con ID: " + comboId));
-        combo.setActive(false);
+        combo.markDeleted(TenantContextHolder.getUserId());
         Combo saved = comboRepository.save(combo);
         DailyMenuServiceImpl dailyMenuService = getDailyMenuService();
         if (dailyMenuService != null) {
@@ -1464,7 +1466,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
     }
 
-    private Map<UUID, String> getDishNameMap(UUID tenantId) {
+    Map<UUID, String> getDishNameMap(UUID tenantId) {
         return dishRepository.findByTenantId(tenantId).stream()
             .collect(Collectors.toMap(Dish::getId, Dish::getName, (a, b) -> a));
     }
@@ -1614,8 +1616,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             .forEach(d -> d.getModifierGroups().removeIf(mg -> mg.getId().equals(groupId)));
         comboRepository.findByTenantId(tenantId)
             .forEach(c -> c.getModifierGroups().removeIf(cmg -> cmg.getModifierGroup().getId().equals(groupId)));
-        modifierGroupRepository.delete(group);
-        modifierGroupRepository.flush();
+        group.markDeleted(TenantContextHolder.getUserId());
+        modifierGroupRepository.saveAndFlush(group);
         invalidateCatalogCache(tenantId, null);
     }
 
