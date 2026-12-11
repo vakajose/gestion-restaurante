@@ -31,6 +31,7 @@ status: "active"
 | **PB-102** | `INI-03` | Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | `En Backlog` | **Sprint 10 (Hilo A)** |
 | **PB-100** | `INI-02` | Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS) | `En Análisis` | **Sprint 10 (Hilo C: Spec) → Sprint 11 (Build)** |
 | **PB-105** | `INI-03` | Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados *(absorbe `PB-056`)* | `En Especificación / Sprint 10` | **Sprint 10 (Hilo D: Oleada 1 + Spec Oleadas 2–3)** |
+| **PB-107** | `INI-05` | Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado para Alertas y Dueños) | `En Análisis` | **Sprint 10 (Hilo E: Fase 1–2; implementación según evaluación)** |
 | **PB-004** | `INI-02` | Transferencias de Stock entre Sucursales (`StockTransfer`) | `En Backlog` | Post-`PB-100` |
 | **PB-033** | `INI-02` | Modelo de Inventario Parametrizable (Almacén General Centralizado vs Sucursal) | `En Backlog` | Post-`PB-100` |
 | **PB-024** | `INI-04` | Panel de Analítica, Métricas de Negocio y Rentabilidad Neta (`modules.analytics`) | `En Backlog` | Post-`PB-100` |
@@ -169,3 +170,16 @@ status: "active"
 - **Prioridad:** `P1 - Alta`
 - **Estado:** `En Backlog`
 - **Alcance:** Vista ejecutiva consolidada para el propietario con múltiples locales: rentabilidad neta agregada, comparativas de ventas entre sucursales y análisis consolidado de gastos y mermas.
+
+---
+
+<a id="pb-107"></a>
+### PB-107 [`INI-05`] [NOTIFICATIONS/TELEGRAM]: Integración de Mensajería Operativa con Telegram Bot API
+- **Iniciativa:** `INI-05` — Salida a Producción (`Go-Live v1.0.0`) y Comunicaciones Agnósticas
+- **Prioridad:** `P1 - Alta`
+- **Estado:** `En Análisis y Diseño (Fase 1–2 SDD en Sprint 10)`
+- **Contexto:** Complementar el motor agnóstico de correo transaccional (`PB-106`, administrado en Backoffice y reservado para autenticación y validaciones críticas con Brevo) mediante un canal gratuito e instantáneo vía **Telegram Bot API** para alertas operativas y avisos a dueños/administradores sin consumir cuota de correo.
+- **Alcance Inicial (por definir en Fase 1–2 `TASK-1035`):**
+  1. Diseño de puerto multi-canal agnóstico y administración centralizada en Backoffice (bot token, activación por canal/evento, backoff HTTP 429).
+  2. Flujo de vinculación segura de `chat_id` por usuario/sucursal (`t.me/<Bot>?start=<token_firmado>`), manteniendo `email` como identificador principal.
+  3. Decisión tras validar Fase 2 sobre si se construye dentro de Sprint 10 o se programa para la versión posterior a `v1.0.0`.

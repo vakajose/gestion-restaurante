@@ -1,5 +1,5 @@
 ---
-title: "Sprint 10 Planning — Gimnasio v2 + Reportería/Coaches, Rendimiento/Estrés/Caché y Spec de Inventario Genérico"
+title: "Sprint 10 Planning — Gimnasio v2 + Reportería/Coaches, Rendimiento/Caché, Soft Delete, Spec Inventario y Go-Live v1.0.0"
 category: "sprints"
 sprint: 10
 status: "planning"
@@ -27,7 +27,7 @@ last_updated: "2026-12-10"
 
 ## 🧭 Estrategia de Ejecución: Hilos Paralelos Supervisados
 
-Para equilibrar la capacidad de ejecución paralela con IA frente al foco de supervisión humana en el co-diseño, el Sprint 10 se organiza en **3 Hilos independientes** (sin bloquearse entre sí a nivel de análisis), respetando la regla SDD inviolable: **ningún hilo pasa a implementación sin especificación y diseño validados por el usuario**.
+Para equilibrar la capacidad de ejecución paralela con IA frente al foco de supervisión humana en el co-diseño, el Sprint 10 se organiza en **5 Hilos independientes** (sin bloquearse entre sí a nivel de análisis), respetando la regla SDD inviolable: **ningún hilo pasa a implementación sin especificación y diseño validados por el usuario**.
 
 | Hilo | Iniciativa | Hitos (`PB`) | Alcance en Sprint 10 | Fases en Sprint 10 |
 | :---: | :---: | :--- | :--- | :---: |
@@ -35,6 +35,7 @@ Para equilibrar la capacidad de ejecución paralela con IA frente al foco de sup
 | **Hilo B** *(Producto / Gimnasio & Transversal)* | **`INI-01`** / **`INI-04`** | 1. [`PB-099`](../product_backlog/01_prioridad_p1_alta.md#pb-099)<br>2. [`PB-104`](../product_backlog/01_prioridad_p1_alta.md#pb-104)<br>3. [`PB-103`](../product_backlog/01_prioridad_p1_alta.md#pb-103) | **Secuencia interna recomendada:**<br>1. **POS & Acceso (`PB-099`):** Pago Mixto (genérico), Voz parametrizable en Kiosco, UX Pase Diario sin registro, y Marcado independiente (`KioskInputStrategy` sin robar foco al cajero).<br>2. **Coaches (`PB-104`):** Directorio de coaches/colaboradores, modalidad con/sin horario y motor de políticas de comisiones.<br>3. **Reportería Interactiva (`PB-103`):** Centro `/reports` screen-first (gráficos + tablas + impresión bajo demanda) conectado a **Accesos (`PB-095`)** y **Coaches (`PB-104`)**. | **Co-Diseño + Ejecución completa** |
 | **Hilo C** *(Arquitectura / Estudio)* | **`INI-02`** | [`PB-100`](../product_backlog/01_prioridad_p1_alta.md#pb-100) | **Redefinición Integral del Módulo de Inventario Independiente:** estudio profundo, modelo ER (costos, lotes, compras, materias primas, productos directos, integración POS y base para activos fijos), ADR y contratos `.api`. *(La construcción + Reporte de Stock queda planificada para **Sprint 11**).* | **Solo Fases 1 y 2 (Análisis y Spec Congelada)** |
 | **Hilo D** *(Integridad / Ciclo de Vida)* | **`INI-03`** | [`PB-105`](../product_backlog/01_prioridad_p1_alta.md#pb-105) *(absorbe `PB-056`)* | **Gobernanza de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados (`ADR-0039`):** ataque modular progresivo por oleadas — **Oleada 1** (Catálogo/POS/Inventario especificada y lista para ejecución `TASK-1025`–`TASK-1028`, `V48`), más **Análisis y Especificación** de **Oleada 2** (Gimnasio/CRM/Precios: `TASK-1029`) y **Oleada 3** (Estructura/Seguridad/Reportería: `TASK-1030`). | **Oleada 1 (Spec + Build) · Oleadas 2–3 (Análisis + Spec)** |
+| **Hilo E** *(Release / Go-Live `v1.0.0`)* | **`INI-05`** | [`PB-106`](../product_backlog/00_prioridad_p0_critica.md#pb-106) + [`PB-107`](../product_backlog/01_prioridad_p1_alta.md#pb-107) | **Salida a Producción (`tecton.work`):** DNS Spaceship + Brevo transaccional mediante motor de correo **agnóstico e independiente administrado en Backoffice**, flujos de auth/recuperación, estudio SDD de **Telegram Bot API (`PB-107`)**, hardening same-origin/Caddy/Docker/housekeeping/CI-CD, pulido multi-vertical, auditoría de seguridad delta, certificación Staging OCI + *Restore Drill*, monitoreo externo y corte `v1.0.0`. *(Bloqueantes antes del corte: Hilo D Oleada 1 + Hilo A `PB-101`/`PB-102`. Excluido para la siguiente versión: `TASK-1022` Kiosk Bridge).* | **Go-Live completo (`PB-106`) · Análisis y Diseño (`PB-107`)** |
 
 ---
 

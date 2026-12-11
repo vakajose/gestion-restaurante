@@ -22,11 +22,11 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 9** (incluyendo `PB-068` resuelto en Sprint 7 y `PB-085`–`PB-096` en Sprint 9) residen archivados en [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-106`** (`PB-001`–`PB-105` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-108`** (`PB-001`–`PB-107` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
-| 🔴 **P0 (Crítica)** | Bloqueantes de operación comercial, seguridad o infraestructura *(actualmente 0 pendientes)* | [**`00_prioridad_p0_critica.md`**](./00_prioridad_p0_critica.md) |
+| 🔴 **P0 (Crítica)** | Bloqueantes de salida a producción comercial (`PB-106` — `Go-Live v1.0.0` en `tecton.work`) | [**`00_prioridad_p0_critica.md`**](./00_prioridad_p0_critica.md) |
 | 🟠 **P1 (Alta)** | Hitos estratégicos activos (Gimnasio v2, Rendimiento/Capacidad, Inventario Genérico, Caché y BI) | [**`01_prioridad_p1_alta.md`**](./01_prioridad_p1_alta.md) |
 | 🟡 **P2 (Media)** | Seguimiento Fitness, PWA, Idempotencia, Fiscal, Web/SEO y Deuda Arquitectónica | [**`02_prioridad_p2_media.md`**](./02_prioridad_p2_media.md) |
 | 🟢 **P3 (Baja / Futuro)** | Salón Interactivo, KDS Cocina, Reservas de Mesas y Gobernanza Avanzada | [**`03_prioridad_p3_baja_futuro.md`**](./03_prioridad_p3_baja_futuro.md) |
@@ -95,3 +95,13 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | **PB-065** — SEO Técnico (`sitemap.xml`, `robots.txt`) e Imagen `og:image` | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-065) |
 | **PB-066** — Analítica de Producto para Embudo de Onboarding | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-066) |
 | **PB-067** — Gobernanza de Cookies, Banner Simétrico y Carga Diferida | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-067) |
+
+---
+
+### `INI-05` — Salida a Producción (`Go-Live v1.0.0` — `tecton.work`) y Comunicaciones Agnósticas
+> Línea de trabajo integral de lanzamiento comercial de `v1.0.0` sobre OCI (`tecton.work`): motor agnóstico de correo transaccional administrado desde Backoffice (adaptador inicial Brevo), estudio de mensajería operativa Telegram Bot API, hardening same-origin/CI-CD/housekeeping, seguridad delta, certificación Staging + Restore Drill, monitoreo externo y corte final.
+
+| Hito / Feature | Prioridad | Estado | Planificación | Archivo |
+| :--- | :---: | :--- | :--- | :--- |
+| **PB-106** — Salida a Producción (`Go-Live v1.0.0` — `tecton.work`, Motor Agnóstico de Correo en Backoffice, Hardening, Staging QA, Monitoreo y Corte) | **P0** | `En Ejecución` | Sprint 10 *(Hilo E)* | [Ver en P0](./00_prioridad_p0_critica.md#pb-106) |
+| **PB-107** — Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado de Alertas) | **P1** | `En Análisis` | Sprint 10 *(Hilo E: Fase 1–2; build según evaluación)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-107) |
