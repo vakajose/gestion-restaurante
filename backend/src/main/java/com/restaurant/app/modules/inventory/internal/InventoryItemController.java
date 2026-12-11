@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.inventory.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.inventory.api.CreateInventoryItemRequest;
 import com.restaurant.app.modules.inventory.api.InventoryItemDto;
@@ -26,9 +28,14 @@ import java.util.UUID;
 class InventoryItemController {
 
     private final InventoryItemService inventoryItemService;
+    private final InventoryLifecycleService inventoryLifecycleService;
 
-    InventoryItemController(InventoryItemService inventoryItemService) {
+    InventoryItemController(
+        InventoryItemService inventoryItemService,
+        InventoryLifecycleService inventoryLifecycleService
+    ) {
         this.inventoryItemService = inventoryItemService;
+        this.inventoryLifecycleService = inventoryLifecycleService;
     }
 
     @GetMapping
@@ -54,6 +61,16 @@ class InventoryItemController {
     public ResponseEntity<InventoryItemDto> getItemById(@PathVariable UUID id) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(inventoryItemService.getItemById(tenantId, id));
+    }
+
+    @GetMapping("/{id}/lifecycle-impact")
+    @PreAuthorize("hasAuthority('inventory:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER')")
+    public ResponseEntity<LifecycleImpactDto> getItemLifecycleImpact(
+        @PathVariable UUID id,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(inventoryLifecycleService.evaluateImpact(tenantId, id, action));
     }
 
     @PostMapping

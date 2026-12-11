@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.catalog.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.BranchOverrideRequest;
 import com.restaurant.app.modules.catalog.api.CategoryDto;
@@ -46,9 +49,11 @@ import java.util.UUID;
 class CatalogController {
 
     private final CatalogServiceImpl catalogService;
+    private final CatalogLifecycleService catalogLifecycleService;
 
-    CatalogController(CatalogServiceImpl catalogService) {
+    CatalogController(CatalogServiceImpl catalogService, CatalogLifecycleService catalogLifecycleService) {
         this.catalogService = catalogService;
+        this.catalogLifecycleService = catalogLifecycleService;
     }
 
     // -------------------------------------------------------------------------
@@ -72,6 +77,15 @@ class CatalogController {
         @Valid @RequestBody CreateCategoryRequest request
     ) {
         return ResponseEntity.ok(catalogService.updateCategory(categoryId, request));
+    }
+
+    @GetMapping("/categories/{categoryId}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getCategoryLifecycleImpact(
+        @PathVariable UUID categoryId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.CATEGORY, categoryId, action));
     }
 
     @DeleteMapping("/categories/{categoryId}")
@@ -101,6 +115,15 @@ class CatalogController {
         @Valid @RequestBody CreateIngredientRequest request
     ) {
         return ResponseEntity.ok(catalogService.updateIngredient(ingredientId, request));
+    }
+
+    @GetMapping("/ingredients/{ingredientId}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getIngredientLifecycleImpact(
+        @PathVariable UUID ingredientId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.INGREDIENT, ingredientId, action));
     }
 
     @DeleteMapping("/ingredients/{ingredientId}")
@@ -148,6 +171,15 @@ class CatalogController {
     public ResponseEntity<NextDishCodeResponse> suggestNextDishCode(@RequestParam UUID categoryId) {
         NextDishCodeResponse response = catalogService.suggestNextDishCode(categoryId);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/dishes/{dishId}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getDishLifecycleImpact(
+        @PathVariable UUID dishId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.DISH, dishId, action));
     }
 
     @GetMapping("/dishes/{dishId}")
@@ -264,6 +296,15 @@ class CatalogController {
         return ResponseEntity.ok(catalogService.updateCombo(id, request));
     }
 
+    @GetMapping("/combos/{id}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getComboLifecycleImpact(
+        @PathVariable UUID id,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.COMBO, id, action));
+    }
+
     @DeleteMapping("/combos/{id}")
     public ResponseEntity<Void> deleteCombo(@PathVariable UUID id) {
         catalogService.deleteCombo(id);
@@ -294,6 +335,15 @@ class CatalogController {
     ) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(catalogService.updateModifierGroup(tenantId, id, request));
+    }
+
+    @GetMapping("/modifier-groups/{id}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getModifierGroupLifecycleImpact(
+        @PathVariable UUID id,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.MODIFIER_GROUP, id, action));
     }
 
     @DeleteMapping("/modifier-groups/{id}")

@@ -21,6 +21,10 @@ interface BranchStockRepository extends JpaRepository<BranchStock, UUID> {
 
     List<BranchStock> findByTenantIdAndIngredientId(UUID tenantId, UUID ingredientId);
 
+    List<BranchStock> findByTenantIdAndDishId(UUID tenantId, UUID dishId);
+
+    List<BranchStock> findByTenantIdAndInventoryItemId(UUID tenantId, UUID inventoryItemId);
+
     List<BranchStock> findByTenantIdAndBranchId(UUID tenantId, UUID branchId);
 
     List<BranchStock> findByTenantId(UUID tenantId);

@@ -2,6 +2,9 @@ package com.restaurant.app.modules.catalog.internal;
 
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.AdjustQuotaRequest;
 import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
@@ -36,9 +39,11 @@ import java.util.UUID;
 class DailyMenuController {
 
     private final DailyMenuPublicApi dailyMenuService;
+    private final CatalogLifecycleService catalogLifecycleService;
 
-    DailyMenuController(DailyMenuPublicApi dailyMenuService) {
+    DailyMenuController(DailyMenuPublicApi dailyMenuService, CatalogLifecycleService catalogLifecycleService) {
         this.dailyMenuService = dailyMenuService;
+        this.catalogLifecycleService = catalogLifecycleService;
     }
 
     private UUID currentTenantId() {
@@ -88,6 +93,14 @@ class DailyMenuController {
     @PutMapping("/menus/{id}")
     public DailyMenuDto updateMenu(@PathVariable UUID id, @Valid @RequestBody CreateDailyMenuRequest request) {
         return dailyMenuService.updateMenu(currentTenantId(), id, request);
+    }
+
+    @GetMapping("/menus/{id}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getMenuLifecycleImpact(
+        @PathVariable UUID id,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(currentTenantId(), LifecycleEntityType.DAILY_MENU, id, action));
     }
 
     @DeleteMapping("/menus/{id}")
