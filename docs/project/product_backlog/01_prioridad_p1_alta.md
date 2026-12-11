@@ -145,8 +145,8 @@ status: "active"
 - **Contexto:** Separar formalmente en todas las entidades maestras los 3 estados del ciclo de vida (**Disponibilidad operativa**, **Deshabilitación/Pausa temporal visible `is_active`** y **Eliminación suave `deleted_at`/`deleted_by`**), con SKU inmutable, evaluación pre-vuelo de dependencias en cascada en un modal bloqueante reutilizable, permisos granulares `*:delete` solo Admin por defecto y una **Papelera Centralizada en Empresa** (`/company`) con restauración en estado pausado y bloqueo ante colisión de dato único externo.
 - **Desglose Modular por Oleadas:**
   1. **Oleada 1 — Catálogo, POS e Inventario *(implementada en `TASK-1025`–`TASK-1028`, `V48`)*:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus` e `inventory_items`; puentes `InventoryBridgePort`/`CatalogBridgePort`; cierre de fugas de inactivos y `<app-lifecycle-impact-modal>`.
-  2. **Ajuste Transversal (`TASK-1044`) + Oleada 2 — Gimnasio, CRM y Motor Comercial (`TASK-1045`, `V49`):** Papelera única en Empresa, RBAC `*:delete`/`company:recycle_bin`, `membership_plans`, `customers`, `coaches`, `pricing_rules` y `promotions` + cierre fuga `CUSTOMER_INACTIVE`.
-  3. **Oleada 3 — Estructura, Seguridad y Reportería (`TASK-1046`, `V50`):** `branches` *(exclusivamente deshabilitación tras auditoría)*, `app_users` *(bloqueo ante turno `OPEN` para pausa y archivo)*, `roles` y `report_templates`. *(Consolidación visual de `/company` por pestañas promovida a [`PB-108`](#pb-108) en Sprint 10).*
+  2. **Ajuste Transversal (`TASK-1044`) + Oleada 2 — Gimnasio, CRM y Motor Comercial (`TASK-1045`, `V50`):** Papelera única en Empresa, RBAC `*:delete`/`company:recycle_bin`, `membership_plans`, `customers`, `coaches`, `pricing_rules` y `promotions` + cierre fuga `CUSTOMER_INACTIVE`.
+  3. **Oleada 3 — Estructura, Seguridad y Reportería (`TASK-1046`, `V51`):** `branches` *(exclusivamente deshabilitación tras auditoría)*, `app_users` *(bloqueo ante turno `OPEN` para pausa y archivo)*, `roles` y `report_templates`. *(Consolidación visual de `/company` por pestañas promovida a [`PB-108`](#pb-108) en Sprint 10).*
 
 ---
 

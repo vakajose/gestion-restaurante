@@ -20,6 +20,7 @@ public final class SystemPermissions {
     public static final String COMPANY_WRITE = "company:write";
     public static final String BRANCHES_READ = "branches:read";
     public static final String BRANCHES_WRITE = "branches:write";
+    public static final String COMPANY_RECYCLE_BIN = "company:recycle_bin";
     public static final String SETTINGS_READ = "settings:read";
     public static final String SETTINGS_WRITE = "settings:write";
 
@@ -76,6 +77,7 @@ public final class SystemPermissions {
     public static final Set<String> ALL_PERMISSIONS = Collections.unmodifiableSet(new LinkedHashSet<>(Set.of(
         COMPANY_READ, COMPANY_WRITE,
         BRANCHES_READ, BRANCHES_WRITE,
+        COMPANY_RECYCLE_BIN,
         SETTINGS_READ, SETTINGS_WRITE,
         USERS_READ, USERS_WRITE, ROLES_MANAGE,
         CATALOG_READ, CATALOG_WRITE,
@@ -121,6 +123,7 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(COMPANY_WRITE, "Editar Datos de Empresa", "Permite modificar razón social, NIT, slug y logotipo", "ADMIN"),
         new PermissionCatalogItemDto(BRANCHES_READ, "Ver Sucursales", "Permite listar sucursales de la empresa", "ADMIN"),
         new PermissionCatalogItemDto(BRANCHES_WRITE, "Administrar Sucursales", "Permite crear, editar o activar/desactivar sucursales", "ADMIN"),
+        new PermissionCatalogItemDto(COMPANY_RECYCLE_BIN, "Acceder a la Papelera y Restaurar", "Permite consultar registros archivados y restaurarlos desde Empresa", "ADMIN"),
         new PermissionCatalogItemDto(USERS_READ, "Ver Personal y Colaboradores", "Permite consultar el listado de usuarios de la empresa", "ADMIN"),
         new PermissionCatalogItemDto(USERS_WRITE, "Administrar Personal y Contraseñas", "Permite crear usuarios, asignar sucursales y resetear claves", "ADMIN"),
         new PermissionCatalogItemDto(ROLES_MANAGE, "Administrar Roles y Permisos", "Permite crear y configurar roles personalizados RBAC", "ADMIN"),

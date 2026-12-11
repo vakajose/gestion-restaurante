@@ -76,13 +76,15 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             List.of("finance:reports", "finance:shifts_supervisor", "finance:expenses_approve", "reports:view")),
         seed("REPORTS_CENTER", null, "/reports", Map.of(), "Centro de Reportes", "Reportes", "pie-chart", "nav-reports", false, "REPORTS", 82,
             List.of("reports:view")),
-        seed("COMPANY_BRANCHES", null, "/company", Map.of(), "Empresa y Sucursales", "Empresa", "buildings-2", "nav-company", false, "ADMIN", 90,
+        seed("COMPANY_BRANCHES", null, "/company", Map.of("tab", "company"), "Empresa y Sucursales", "Empresa", "buildings-2", "nav-company", false, "ADMIN", 90,
             List.of("company:read", "company:write", "branches:read", "branches:write")),
-        seed("USERS_MANAGEMENT", null, "/users", Map.of(), "Gestión de Personal", "Personal", "users-group", "nav-users", true, "ADMIN", 100,
+        seed("USERS_MANAGEMENT", "COMPANY_BRANCHES", "/company", Map.of("tab", "users"), "Gestión de Personal", "Personal", "users-group", "nav-users", false, "ADMIN", 100,
             List.of("users:read", "users:write")),
-        seed("ROLES_PRIVILEGES", null, "/users/roles", Map.of(), "Roles y Privilegios", "Roles", "shield-user", "nav-roles", false, "ADMIN", 105,
+        seed("ROLES_PRIVILEGES", "COMPANY_BRANCHES", "/company", Map.of("tab", "roles"), "Roles y Privilegios", "Roles", "shield-user", "nav-roles", false, "ADMIN", 105,
             List.of("roles:manage", "users:read")),
-        seed("SETTINGS_PARAMETERS", null, "/settings/parameters", Map.of(), "Parámetros del Sistema", "Parám.", "settings", "nav-parameters", false, "CONFIG", 110,
+        seed("COMPANY_RECYCLE_BIN", "COMPANY_BRANCHES", "/company", Map.of("tab", "trash"), "Papelera", "Papelera", "trash-bin", "nav-company-trash", false, "ADMIN", 108,
+            List.of("company:recycle_bin")),
+        seed("SETTINGS_PARAMETERS", null, "/settings/parameters", Map.of(), "Parámetros del Sistema", "Parám.", "tune", "nav-parameters", false, "CONFIG", 110,
             List.of("settings:read", "settings:write")),
         seed("SETTINGS_REPORTING", null, "/settings/reporting", Map.of(), "Reportería y Comprobantes", "Tickets", "receipt-list", "nav-reporting", false, "CONFIG", 115,
             List.of("settings:read", "settings:write")),
@@ -94,7 +96,7 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         "POS_TERMINAL", "CASH_CONTROL", "CRM_CUSTOMERS",
         "CATALOG_ITEMS", "CATALOG_COMBOS", "CATALOG_CATEGORIES", "CATALOG_RULES",
         "INVENTORY_STOCK", "INVENTORY_BATCH_LOAD", "INVENTORY_BATCH_HISTORY", "INVENTORY_KARDEX",
-        "FINANCE_REPORTS", "REPORTS_CENTER", "COMPANY_BRANCHES", "USERS_MANAGEMENT", "ROLES_PRIVILEGES",
+        "FINANCE_REPORTS", "REPORTS_CENTER", "COMPANY_BRANCHES", "USERS_MANAGEMENT", "ROLES_PRIVILEGES", "COMPANY_RECYCLE_BIN",
         "SETTINGS_PARAMETERS", "SETTINGS_REPORTING", "HELP_WIKI"
     );
 

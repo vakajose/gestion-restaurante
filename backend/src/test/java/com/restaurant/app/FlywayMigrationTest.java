@@ -906,4 +906,39 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V49__menu_redesign_icons_permissions_and_company_tabs.sql should sanitize icons, permissions and register COMPANY_RECYCLE_BIN")
+    void v49ScriptShouldSanitizeMenuAndAddCompanyRecycleBinProgram() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v49 = Arrays.stream(flyway.info().all())
+                .filter(m -> "49".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v49).isNotNull();
+        assertThat(v49.getScript()).isEqualTo("V49__menu_redesign_icons_permissions_and_company_tabs.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V49__menu_redesign_icons_permissions_and_company_tabs.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("COMPANY_RECYCLE_BIN");
+        assertThat(sql).contains("company:recycle_bin");
+        assertThat(sql).contains("chart-square");
+        assertThat(sql).contains("box-minimalistic");
+        assertThat(sql).contains("buildings-2");
+        assertThat(sql).contains("users-group");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

@@ -33,6 +33,22 @@ class VerticalProfileCatalog {
     private static final int MAX_ITEMS_PER_SECTION = 30;
     private static final int MAX_CHILDREN_PER_ITEM = 30;
 
+    static final Set<String> VALID_SOLAR_ICONS = Set.of(
+        "hamburger-menu", "sidebar-minimalistic", "pos-terminal", "box-minimalistic",
+        "wallet-money", "chef-hat", "buildings-2", "users-group", "shield-user",
+        "settings", "sun", "moon", "palette", "check-circle", "danger-triangle",
+        "info-circle", "close-circle", "close", "plus", "trash-bin", "pen-new-square",
+        "refresh", "magnifer", "alt-arrow-down", "alt-arrow-right", "logout-2",
+        "academic-cap", "lock", "unlock", "chart-square", "receipt-list", "book-open",
+        "qr-code", "fitness", "dialpad", "volume-up", "volume-off", "tune", "link",
+        "bolt", "user-plus", "id-card", "clock", "download", "share", "credit-card",
+        "arrow-left", "minus", "snowflake", "calendar", "camera", "how-to-reg",
+        "store", "tag", "grid", "list", "external-link", "utensils", "cup-hot",
+        "shopping-bag", "shopping-cart", "truck", "clipboard-list", "pie-chart",
+        "percent", "ticket", "bell", "star", "layers", "banknote", "dollar-circle",
+        "notes", "file-text", "chart-line", "rocket", "pin"
+    );
+
     private static final Map<String, String> RESTAURANT_LABELS = Map.of(
         "sellableSingular", "Plato",
         "sellablePlural", "Platos",
@@ -660,7 +676,7 @@ class VerticalProfileCatalog {
                         "catalog",
                         "Catálogo",
                         "Catálogo",
-                        "chef-hat",
+                        "store",
                         "/catalog",
                         Map.of(),
                         "nav-catalog",
@@ -850,150 +866,7 @@ class VerticalProfileCatalog {
                     )
                 )
             ),
-            new VerticalMenuSectionDto(
-                "admin",
-                "Administración",
-                true,
-                List.of(
-                    new VerticalMenuItemDto(
-                        "company",
-                        "Empresa y Sucursales",
-                        "Empresa",
-                        "buildings-2",
-                        "/company",
-                        Map.of(),
-                        "nav-company",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of("company:read"),
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        "COMPANY_BRANCHES"
-                    ),
-                    new VerticalMenuItemDto(
-                        "team-security",
-                        "Equipo y Seguridad",
-                        "Equipo",
-                        "users-group",
-                        null,
-                        Map.of(),
-                        "nav-team-group",
-                        false,
-                        true,
-                        true,
-                        null,
-                        List.of(),
-                        List.of("users:read", "roles:manage"),
-                        List.of("ADMIN_TENANT", "SUPERADMIN"),
-                        List.of(
-                            new VerticalMenuChildDto(
-                                "users",
-                                "Gestión de Personal",
-                                "/users",
-                                Map.of(),
-                                "nav-users",
-                                true,
-                                true,
-                                null,
-                                List.of("users:read"),
-                                List.of(),
-                                List.of(),
-                                "USERS_MANAGEMENT"
-                            ),
-                            new VerticalMenuChildDto(
-                                "roles",
-                                "Roles y Privilegios",
-                                "/users/roles",
-                                Map.of(),
-                                "nav-roles",
-                                false,
-                                true,
-                                null,
-                                List.of(),
-                                List.of("users:read", "roles:manage"),
-                                List.of("ADMIN_TENANT", "SUPERADMIN"),
-                                "ROLES_PRIVILEGES"
-                            )
-                        ),
-                        "USERS_MANAGEMENT"
-                    ),
-                    new VerticalMenuItemDto(
-                        "system-config",
-                        "Configuración",
-                        "Config.",
-                        "settings",
-                        null,
-                        Map.of(),
-                        "nav-config-group",
-                        false,
-                        true,
-                        true,
-                        null,
-                        List.of("settings:read"),
-                        List.of(),
-                        List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
-                        List.of(
-                            new VerticalMenuChildDto(
-                                "parameters",
-                                "Parámetros del Sistema",
-                                "/settings/parameters",
-                                Map.of(),
-                                "nav-parameters",
-                                false,
-                                true,
-                                null,
-                                List.of(),
-                                List.of(),
-                                List.of(),
-                                "SETTINGS_PARAMETERS"
-                            ),
-                            new VerticalMenuChildDto(
-                                "reporting",
-                                "Reportería y Comprobantes",
-                                "/settings/reporting",
-                                Map.of(),
-                                "nav-reporting",
-                                false,
-                                true,
-                                null,
-                                List.of(),
-                                List.of(),
-                                List.of(),
-                                "SETTINGS_REPORTING"
-                            )
-                        ),
-                        "SETTINGS_PARAMETERS"
-                    )
-                )
-            ),
-            new VerticalMenuSectionDto(
-                "help-support",
-                "Ayuda y Documentación",
-                true,
-                List.of(
-                    new VerticalMenuItemDto(
-                        "help-wiki",
-                        "Centro de Ayuda / Wiki",
-                        "Wiki",
-                        "book-open",
-                        "/help/wiki",
-                        Map.of(),
-                        "nav-help-wiki",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        "HELP_WIKI"
-                    )
-                )
-            )
+            buildConsolidatedAdminSection("Administración y Sistema")
         );
     }
 
@@ -1146,7 +1019,7 @@ class VerticalProfileCatalog {
                         "catalog",
                         "Catálogo",
                         "Catálogo",
-                        "chef-hat",
+                        "store",
                         "/catalog",
                         Map.of(),
                         "nav-catalog",
@@ -1377,150 +1250,7 @@ class VerticalProfileCatalog {
                     )
                 )
             ),
-            new VerticalMenuSectionDto(
-                "admin",
-                "Administración",
-                true,
-                List.of(
-                    new VerticalMenuItemDto(
-                        "company",
-                        "Empresa y Sucursales",
-                        "Empresa",
-                        "buildings-2",
-                        "/company",
-                        Map.of(),
-                        "nav-company",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of("company:read"),
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        "COMPANY_BRANCHES"
-                    ),
-                    new VerticalMenuItemDto(
-                        "team-security",
-                        "Equipo y Seguridad",
-                        "Equipo",
-                        "users-group",
-                        null,
-                        Map.of(),
-                        "nav-team-group",
-                        false,
-                        true,
-                        true,
-                        null,
-                        List.of(),
-                        List.of("users:read", "roles:manage"),
-                        List.of("ADMIN_TENANT", "SUPERADMIN"),
-                        List.of(
-                            new VerticalMenuChildDto(
-                                "users",
-                                "Gestión de Personal",
-                                "/users",
-                                Map.of(),
-                                "nav-users",
-                                true,
-                                true,
-                                null,
-                                List.of("users:read"),
-                                List.of(),
-                                List.of(),
-                                "USERS_MANAGEMENT"
-                            ),
-                            new VerticalMenuChildDto(
-                                "roles",
-                                "Roles y Privilegios",
-                                "/users/roles",
-                                Map.of(),
-                                "nav-roles",
-                                false,
-                                true,
-                                null,
-                                List.of(),
-                                List.of("users:read", "roles:manage"),
-                                List.of("ADMIN_TENANT", "SUPERADMIN"),
-                                "ROLES_PRIVILEGES"
-                            )
-                        ),
-                        "USERS_MANAGEMENT"
-                    ),
-                    new VerticalMenuItemDto(
-                        "system-config",
-                        "Configuración",
-                        "Config.",
-                        "settings",
-                        null,
-                        Map.of(),
-                        "nav-config-group",
-                        false,
-                        true,
-                        true,
-                        null,
-                        List.of("settings:read"),
-                        List.of(),
-                        List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
-                        List.of(
-                            new VerticalMenuChildDto(
-                                "parameters",
-                                "Parámetros del Sistema",
-                                "/settings/parameters",
-                                Map.of(),
-                                "nav-parameters",
-                                false,
-                                true,
-                                null,
-                                List.of(),
-                                List.of(),
-                                List.of(),
-                                "SETTINGS_PARAMETERS"
-                            ),
-                            new VerticalMenuChildDto(
-                                "reporting",
-                                "Reportería y Comprobantes",
-                                "/settings/reporting",
-                                Map.of(),
-                                "nav-reporting",
-                                false,
-                                true,
-                                null,
-                                List.of(),
-                                List.of(),
-                                List.of(),
-                                "SETTINGS_REPORTING"
-                            )
-                        ),
-                        "SETTINGS_PARAMETERS"
-                    )
-                )
-            ),
-            new VerticalMenuSectionDto(
-                "help-support",
-                "Ayuda y Documentación",
-                true,
-                List.of(
-                    new VerticalMenuItemDto(
-                        "help-wiki",
-                        "Centro de Ayuda / Wiki",
-                        "Wiki",
-                        "book-open",
-                        "/help/wiki",
-                        Map.of(),
-                        "nav-help-wiki",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        "HELP_WIKI"
-                    )
-                )
-            )
+            buildConsolidatedAdminSection("Administración y Sistema")
         );
     }
 
@@ -1571,7 +1301,7 @@ class VerticalProfileCatalog {
                         "finance",
                         "Finanzas y Arqueos",
                         "Finanzas",
-                        "chart-bar",
+                        "chart-square",
                         "/finance",
                         Map.of(),
                         "nav-finance",
@@ -1579,8 +1309,8 @@ class VerticalProfileCatalog {
                         false,
                         true,
                         null,
-                        List.of("finance:read"),
                         List.of(),
+                        List.of("finance:reports", "finance:shifts_supervisor", "finance:expenses_approve", "reports:view"),
                         List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
                         List.of(),
                         "FINANCE_REPORTS"
@@ -1614,7 +1344,7 @@ class VerticalProfileCatalog {
                         "catalog",
                         "Catálogo",
                         "Catálogo",
-                        "chef-hat",
+                        "store",
                         "/catalog",
                         Map.of(),
                         "nav-catalog",
@@ -1640,7 +1370,7 @@ class VerticalProfileCatalog {
                         "inventory",
                         "Inventario y Kardex",
                         "Inventario",
-                        "box-archive",
+                        "box-minimalistic",
                         "/inventory",
                         Map.of(),
                         "nav-inventory",
@@ -1649,7 +1379,7 @@ class VerticalProfileCatalog {
                         true,
                         null,
                         List.of(),
-                        List.of("inventory:read", "inventory:write"),
+                        List.of("inventory:read", "inventory:stock_initial", "inventory:purchase", "inventory:adjust"),
                         List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
                         List.of(
                             new VerticalMenuChildDto("inventory-stock", "Stock Actual", "/inventory", Map.of("tab", "stock"), "nav-inventory-stock", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_STOCK"),
@@ -1758,96 +1488,93 @@ class VerticalProfileCatalog {
                     )
                 )
             ),
-            new VerticalMenuSectionDto(
-                "admin",
-                "ADMINISTRACIÓN",
-                true,
-                List.of(
-                    new VerticalMenuItemDto(
-                        "company",
-                        "Empresa y Sucursales",
-                        "Empresa",
-                        "building",
-                        "/company",
-                        Map.of(),
-                        "nav-company",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of(),
-                        List.of("company:read", "company:write", "branches:read"),
-                        List.of("ADMIN_TENANT", "SUPERADMIN"),
-                        List.of(),
-                        "COMPANY_BRANCHES"
+            buildConsolidatedAdminSection("ADMINISTRACIÓN Y SISTEMA")
+        );
+    }
+
+    private static VerticalMenuSectionDto buildConsolidatedAdminSection(String caption) {
+        return new VerticalMenuSectionDto(
+            "admin",
+            caption,
+            true,
+            List.of(
+                new VerticalMenuItemDto(
+                    "company",
+                    "Empresa",
+                    "Empresa",
+                    "buildings-2",
+                    "/company",
+                    Map.of("tab", "company"),
+                    "nav-company",
+                    false,
+                    false,
+                    true,
+                    null,
+                    List.of(),
+                    List.of("company:read", "branches:read", "users:read", "roles:manage", "company:recycle_bin"),
+                    List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
+                    List.of(
+                        new VerticalMenuChildDto("company-profile", "Empresa", "/company", Map.of("tab", "company"), "nav-company-profile", false, true, null, List.of("company:read"), List.of(), List.of(), "COMPANY_BRANCHES"),
+                        new VerticalMenuChildDto("company-branches", "Sucursales", "/company", Map.of("tab", "branches"), "nav-company-branches", false, true, null, List.of("branches:read"), List.of(), List.of(), "COMPANY_BRANCHES"),
+                        new VerticalMenuChildDto("users", "Personal", "/company", Map.of("tab", "users"), "nav-users", false, true, null, List.of("users:read"), List.of(), List.of(), "USERS_MANAGEMENT"),
+                        new VerticalMenuChildDto("roles", "Roles y Privilegios", "/company", Map.of("tab", "roles"), "nav-roles", false, true, null, List.of(), List.of("users:read", "roles:manage"), List.of("ADMIN_TENANT", "SUPERADMIN"), "ROLES_PRIVILEGES"),
+                        new VerticalMenuChildDto("company-trash", "Papelera", "/company", Map.of("tab", "trash"), "nav-company-trash", false, true, null, List.of("company:recycle_bin"), List.of(), List.of("ADMIN_TENANT", "SUPERADMIN"), "COMPANY_RECYCLE_BIN")
                     ),
-                    new VerticalMenuItemDto(
-                        "team-security",
-                        "Equipo y Seguridad",
-                        "Equipo",
-                        "users",
-                        null,
-                        Map.of(),
-                        "nav-team-security",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of(),
-                        List.of("users:read", "roles:read"),
-                        List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
-                        List.of(
-                            new VerticalMenuChildDto("users", "Gestión de Personal", "/users", Map.of(), "nav-users", false, true, null, List.of("users:read"), List.of(), List.of(), "USERS_MANAGEMENT"),
-                            new VerticalMenuChildDto("roles", "Roles y Privilegios", "/users/roles", Map.of(), "nav-roles", false, true, null, List.of(), List.of("users:read", "roles:read", "roles:manage"), List.of(), "ROLES_PRIVILEGES")
-                        ),
-                        null
-                    ),
-                    new VerticalMenuItemDto(
-                        "system-config",
-                        "Configuración",
-                        "Config.",
-                        "settings",
-                        null,
-                        Map.of(),
-                        "nav-system-config",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of(),
-                        List.of("parameters:read", "parameters:write", "reporting:read", "reporting:write"),
-                        List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
-                        List.of(
-                            new VerticalMenuChildDto("settings-parameters", "Parámetros del Sistema", "/settings/parameters", Map.of(), "nav-settings-parameters", false, true, null, List.of(), List.of("parameters:read", "parameters:write"), List.of(), "SETTINGS_PARAMETERS"),
-                            new VerticalMenuChildDto("settings-reporting", "Reportería y Comprobantes", "/settings/reporting", Map.of(), "nav-settings-reporting", false, true, null, List.of(), List.of("reporting:read", "reporting:write"), List.of(), "SETTINGS_REPORTING")
-                        ),
-                        null
-                    )
-                )
-            ),
-            new VerticalMenuSectionDto(
-                "help",
-                "AYUDA Y DOCUMENTACIÓN",
-                true,
-                List.of(
-                    new VerticalMenuItemDto(
-                        "help-wiki",
-                        "Centro de Ayuda / Wiki",
-                        "Wiki",
-                        "book-open",
-                        "/help/wiki",
-                        Map.of(),
-                        "nav-help-wiki",
-                        false,
-                        false,
-                        true,
-                        null,
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        "HELP_WIKI"
-                    )
+                    "COMPANY_BRANCHES"
+                ),
+                new VerticalMenuItemDto(
+                    "parameters",
+                    "Parámetros del Sistema",
+                    "Parámetros",
+                    "tune",
+                    "/settings/parameters",
+                    Map.of(),
+                    "nav-parameters",
+                    false,
+                    false,
+                    true,
+                    null,
+                    List.of("settings:read"),
+                    List.of(),
+                    List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
+                    List.of(),
+                    "SETTINGS_PARAMETERS"
+                ),
+                new VerticalMenuItemDto(
+                    "reporting",
+                    "Plantillas y Tickets",
+                    "Tickets",
+                    "receipt-list",
+                    "/settings/reporting",
+                    Map.of(),
+                    "nav-reporting",
+                    false,
+                    false,
+                    true,
+                    null,
+                    List.of("settings:read"),
+                    List.of(),
+                    List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
+                    List.of(),
+                    "SETTINGS_REPORTING"
+                ),
+                new VerticalMenuItemDto(
+                    "help-wiki",
+                    "Centro de Ayuda / Wiki",
+                    "Wiki",
+                    "book-open",
+                    "/help/wiki",
+                    Map.of(),
+                    "nav-help-wiki",
+                    false,
+                    false,
+                    true,
+                    null,
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    "HELP_WIKI"
                 )
             )
         );

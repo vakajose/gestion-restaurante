@@ -15,10 +15,30 @@ describe('menuBuilder presets (Sprint 10)', () => {
     expect(reports?.programCode).toBe('REPORTS_CENTER');
   });
 
-  it('incluye pie-chart en MENU_ICON_OPTIONS y permiso roles:read en el preset de roles', () => {
+  it('incluye pie-chart, tune y trash-bin en MENU_ICON_OPTIONS y consolida empresa/roles/papelera bajo /company', () => {
     expect(MENU_ICON_OPTIONS.some((o) => o.value === 'pie-chart')).toBe(true);
+    expect(MENU_ICON_OPTIONS.some((o) => o.value === 'tune')).toBe(true);
+    expect(MENU_ICON_OPTIONS.some((o) => o.value === 'trash-bin')).toBe(true);
+
+    const companyPreset = ERP_SCREEN_PRESETS.find((p) => p.id === 'company');
+    const branchesPreset = ERP_SCREEN_PRESETS.find((p) => p.id === 'company-branches');
+    const usersPreset = ERP_SCREEN_PRESETS.find((p) => p.id === 'users');
     const rolesPreset = ERP_SCREEN_PRESETS.find((p) => p.id === 'roles');
-    expect(rolesPreset?.route).toBe('/users/roles');
-    expect(rolesPreset?.anyPermissions).toContain('roles:read');
+    const trashPreset = ERP_SCREEN_PRESETS.find((p) => p.id === 'company-trash');
+    const paramsPreset = ERP_SCREEN_PRESETS.find((p) => p.id === 'parameters');
+
+    expect(companyPreset?.route).toBe('/company');
+    expect(companyPreset?.queryParams).toEqual({ tab: 'company' });
+    expect(branchesPreset?.route).toBe('/company');
+    expect(branchesPreset?.queryParams).toEqual({ tab: 'branches' });
+    expect(usersPreset?.route).toBe('/company');
+    expect(usersPreset?.queryParams).toEqual({ tab: 'users' });
+    expect(rolesPreset?.route).toBe('/company');
+    expect(rolesPreset?.queryParams).toEqual({ tab: 'roles' });
+    expect(rolesPreset?.anyPermissions).toContain('roles:manage');
+    expect(trashPreset?.route).toBe('/company');
+    expect(trashPreset?.queryParams).toEqual({ tab: 'trash' });
+    expect(trashPreset?.programCode).toBe('COMPANY_RECYCLE_BIN');
+    expect(paramsPreset?.icon).toBe('tune');
   });
 });
