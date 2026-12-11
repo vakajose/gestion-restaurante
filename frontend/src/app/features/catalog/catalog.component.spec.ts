@@ -63,6 +63,11 @@ describe('CatalogComponent', () => {
     cloneDailyMenu: ReturnType<typeof vi.fn>;
     configureServiceSession: ReturnType<typeof vi.fn>;
     closeServiceSession: ReturnType<typeof vi.fn>;
+    getLifecycleImpact: ReturnType<typeof vi.fn>;
+    updateEntityStatus: ReturnType<typeof vi.fn>;
+    deleteDish: ReturnType<typeof vi.fn>;
+    getArchivedItems: ReturnType<typeof vi.fn>;
+    restoreArchivedItem: ReturnType<typeof vi.fn>;
   };
   let authServiceSpy: {
     currentUser: ReturnType<typeof vi.fn>;
@@ -187,6 +192,25 @@ describe('CatalogComponent', () => {
       cloneDailyMenu: vi.fn(),
       configureServiceSession: vi.fn(),
       closeServiceSession: vi.fn(),
+      getLifecycleImpact: vi.fn().mockReturnValue(
+        of({
+          entityType: 'DISH',
+          entityId: 'dish-1',
+          entityName: 'Hamburguesa Doble',
+          action: 'DELETE',
+          canProceed: true,
+          blockers: [],
+          strictDependents: [],
+          compatibleDependents: [],
+          warnings: [],
+          availableResolutions: [],
+          hasLinkedInventory: false,
+        })
+      ),
+      updateEntityStatus: vi.fn().mockReturnValue(of({ id: 'dish-1', isActive: false })),
+      deleteDish: vi.fn().mockReturnValue(of(void 0)),
+      getArchivedItems: vi.fn().mockReturnValue(of([])),
+      restoreArchivedItem: vi.fn().mockReturnValue(of({ id: 'dish-1', isActive: false })),
     };
 
     authServiceSpy = {
@@ -1056,6 +1080,92 @@ describe('CatalogComponent', () => {
       expect(modReq.inventoryItemId).toBe('inv-item-99');
       expect(modReq.ingredientId).toBeNull();
       expect(modReq.quantityConsumed).toBe(1);
+    });
+  });
+
+  describe('Wave 1 Lifecycle: Pausado, Eliminación Suave con Impacto y Archivados (TASK-1028)', () => {
+    it('filtra vendibles activos vs pausados y excluye pausados de activeDishes()', () => {
+      component.dishes.set([
+        {
+          dishId: 'dish-active',
+          code: 'PLA-1',
+          name: 'Salchipapa',
+          categoryId: 'cat-1',
+          categoryName: 'Platos Fuertes',
+          basePrice: 25,
+          effectivePrice: 25,
+          hasOverride: false,
+          isAvailable: true,
+          isActive: true,
+        },
+        {
+          dishId: 'dish-paused',
+          code: 'PLA-2',
+          name: 'Silpancho Pausado',
+          categoryId: 'cat-1',
+          categoryName: 'Platos Fuertes',
+          basePrice: 30,
+          effectivePrice: 30,
+          hasOverride: false,
+          isAvailable: false,
+          isActive: false,
+        },
+      ]);
+
+      expect(component.activeDishes().map((d) => d.dishId)).toEqual(['dish-active']);
+
+      component.selectedStatusFilter.set('PAUSED');
+      expect(component.filteredDishes().map((d) => d.dishId)).toEqual(['dish-paused']);
+
+      component.selectedStatusFilter.set('ACTIVE');
+      expect(component.filteredDishes().map((d) => d.dishId)).toEqual(['dish-active']);
+    });
+
+    it('evalúa impacto previo antes de archivar un vendible y ejecuta deleteDish con la resolución elegida', () => {
+      component.openLifecycleAction('DISH', 'dish-1', 'Hamburguesa Doble', 'DELETE');
+      expect(catalogServiceSpy.getLifecycleImpact).toHaveBeenCalledWith('DISH', 'dish-1', 'DELETE');
+      expect(component.showLifecycleModal()).toBe(true);
+
+      component.onLifecycleConfirm({
+        resolution: 'PAUSE_STRICT_DEPENDENTS',
+        applyToLinkedInventory: true,
+      });
+
+      expect(catalogServiceSpy.deleteDish).toHaveBeenCalledWith('dish-1', {
+        resolution: 'PAUSE_STRICT_DEPENDENTS',
+        applyToLinkedInventory: true,
+      });
+      expect(component.showLifecycleModal()).toBe(false);
+    });
+
+    it('pausa mediante updateEntityStatus y restaura desde la vista de Archivados', () => {
+      component.openLifecycleAction('DISH', 'dish-1', 'Hamburguesa Doble', 'DISABLE');
+      component.onLifecycleConfirm({ resolution: 'PAUSE_STRICT_DEPENDENTS' });
+
+      expect(catalogServiceSpy.updateEntityStatus).toHaveBeenCalledWith('DISH', 'dish-1', {
+        isActive: false,
+        execution: { resolution: 'PAUSE_STRICT_DEPENDENTS' },
+      });
+
+      catalogServiceSpy.getArchivedItems.mockReturnValue(
+        of([
+          {
+            entityType: 'DISH',
+            id: 'dish-arch-1',
+            code: 'PLA-99',
+            name: 'Plato Archivado',
+            categoryName: 'Platos Fuertes',
+            deletedAt: '2026-12-10T12:00:00Z',
+          },
+        ])
+      );
+
+      component.openArchivedModal();
+      expect(catalogServiceSpy.getArchivedItems).toHaveBeenCalled();
+      expect(component.archivedItems().length).toBe(1);
+
+      component.restoreArchivedEntity(component.archivedItems()[0]);
+      expect(catalogServiceSpy.restoreArchivedItem).toHaveBeenCalledWith('DISH', 'dish-arch-1');
     });
   });
 });

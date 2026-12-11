@@ -16,11 +16,20 @@ import {
   ButtonComponent,
   EmojiPickerComponent,
   ImageCropperModalComponent,
+  LifecycleImpactModalComponent,
+  ModalComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
   SellableFilterArchetype,
   SellableFilterComponent,
 } from '../../shared/components/ui';
+import {
+  ArchivedEntityDto,
+  LifecycleAction,
+  LifecycleEntityType,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../core/models/lifecycle.models';
 import { InventoryItemDto } from '../../core/models/inventory.models';
 import { DailyMenusComponent } from './menus/daily-menus.component';
 import {
@@ -63,6 +72,8 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
     DailyMenusComponent,
     BadgeComponent,
     ButtonComponent,
+    ModalComponent,
+    LifecycleImpactModalComponent,
     PricingRulesPanelComponent,
     SearchableSelectComponent,
     SellableFilterComponent,
@@ -168,7 +179,9 @@ export class CatalogComponent implements OnInit {
   readonly searchDishQuery = signal<string>('');
   readonly selectedCategoryFilter = signal<string>('');
   readonly selectedArchetypeFilter = signal<SellableFilterArchetype>('ALL');
+  readonly selectedStatusFilter = signal<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
   readonly selectedDishIds = signal<Set<string>>(new Set());
+  readonly activeDishes = computed(() => this.dishes().filter((d) => d.isActive !== false));
   readonly searchComboQuery = signal<string>('');
   readonly searchModifierQuery = signal<string>('');
   readonly searchIngredientQuery = signal<string>('');
@@ -190,6 +203,23 @@ export class CatalogComponent implements OnInit {
   readonly showCreateIngredientModal = signal<boolean>(false);
   readonly showCreateCategoryModal = signal<boolean>(false);
 
+  // Ciclo de vida, pre-flight de impacto y Archivados (TASK-1028 / ADR-0039)
+  readonly showLifecycleModal = signal<boolean>(false);
+  readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly isLoadingLifecycleImpact = signal<boolean>(false);
+  readonly pendingLifecycleTarget = signal<{
+    entityType: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'>;
+    entityId: string;
+    entityName: string;
+    action: LifecycleAction;
+  } | null>(null);
+  readonly showArchivedModal = signal<boolean>(false);
+  readonly isLoadingArchived = signal<boolean>(false);
+  readonly archivedItems = signal<ArchivedEntityDto[]>([]);
+  readonly archivedTypeFilter = signal<Exclude<LifecycleEntityType, 'INVENTORY_ITEM'> | ''>('');
+  readonly archivedSearchQuery = signal<string>('');
+  readonly restoringArchivedId = signal<string | null>(null);
+
   // Asistente SKU y auto-precio para Combos (PB-078 / TASK-808)
   readonly isComboCodeManuallyEdited = signal<boolean>(false);
   readonly isSuggestingComboCode = signal<boolean>(false);
@@ -206,7 +236,7 @@ export class CatalogComponent implements OnInit {
   );
 
   readonly dishSelectOptions = computed<SearchableSelectOption[]>(() =>
-    this.dishes().map((d) => ({
+    this.activeDishes().map((d) => ({
       value: d.dishId,
       label: d.name,
       code: d.code,
@@ -461,6 +491,7 @@ export class CatalogComponent implements OnInit {
     const query = this.searchDishQuery().toLowerCase().trim();
     const catFilter = this.selectedCategoryFilter();
     const archetypeFilter = this.selectedArchetypeFilter();
+    const statusFilter = this.selectedStatusFilter();
 
     return this.dishes().filter((dish) => {
       const matchesQuery =
@@ -470,7 +501,12 @@ export class CatalogComponent implements OnInit {
       const matchesCategory = !catFilter || dish.categoryId === catFilter;
       const matchesArchetype =
         archetypeFilter === 'ALL' || this.resolveDishArchetype(dish) === archetypeFilter;
-      return matchesQuery && matchesCategory && matchesArchetype;
+      const isPaused = dish.isActive === false;
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && !isPaused) ||
+        (statusFilter === 'PAUSED' && isPaused);
+      return matchesQuery && matchesCategory && matchesArchetype && matchesStatus;
     });
   });
 
@@ -622,7 +658,7 @@ export class CatalogComponent implements OnInit {
 
   refreshCombos(): void {
     const branchId = this.activeBranchId() || undefined;
-    this.catalogService.getCombos(branchId).subscribe({
+    this.catalogService.getCombos(branchId, true).subscribe({
       next: (list) => this.combos.set(list || []),
       error: () => this.combos.set([]),
     });
@@ -1373,8 +1409,12 @@ export class CatalogComponent implements OnInit {
     });
   }
 
+  requestDeleteDish(dish: DishPriceDto): void {
+    this.openLifecycleAction('DISH', dish.dishId, dish.name, 'DELETE');
+  }
+
   requestDeleteIngredient(ing: IngredientDto): void {
-    this.ingredientPendingDelete.set(ing);
+    this.openLifecycleAction('INGREDIENT', ing.id, ing.name, 'DELETE');
   }
 
   cancelDeleteIngredient(): void {
@@ -1382,6 +1422,10 @@ export class CatalogComponent implements OnInit {
   }
 
   confirmDeleteIngredient(): void {
+    if (this.pendingLifecycleTarget()?.entityType === 'INGREDIENT') {
+      this.onLifecycleConfirm({});
+      return;
+    }
     const ing = this.ingredientPendingDelete();
     if (!ing) return;
 
@@ -1526,7 +1570,7 @@ export class CatalogComponent implements OnInit {
   }
 
   requestDeleteCategory(cat: CategoryDto): void {
-    this.categoryPendingDelete.set(cat);
+    this.openLifecycleAction('CATEGORY', cat.id, cat.name, 'DELETE');
   }
 
   cancelDeleteCategory(): void {
@@ -1534,6 +1578,10 @@ export class CatalogComponent implements OnInit {
   }
 
   confirmDeleteCategory(): void {
+    if (this.pendingLifecycleTarget()?.entityType === 'CATEGORY') {
+      this.onLifecycleConfirm({});
+      return;
+    }
     const cat = this.categoryPendingDelete();
     if (!cat) return;
 
@@ -1885,7 +1933,7 @@ export class CatalogComponent implements OnInit {
   }
 
   requestDeleteCombo(combo: ComboDto): void {
-    this.comboPendingDelete.set(combo);
+    this.openLifecycleAction('COMBO', combo.id, combo.name, 'DELETE');
   }
 
   cancelDeleteCombo(): void {
@@ -1893,6 +1941,10 @@ export class CatalogComponent implements OnInit {
   }
 
   confirmDeleteCombo(): void {
+    if (this.pendingLifecycleTarget()?.entityType === 'COMBO') {
+      this.onLifecycleConfirm({});
+      return;
+    }
     const combo = this.comboPendingDelete();
     if (!combo) return;
     this.isActionLoading.set(true);
@@ -2082,7 +2134,7 @@ export class CatalogComponent implements OnInit {
   }
 
   requestDeleteModifierGroup(group: ModifierGroupDto): void {
-    this.modifierGroupPendingDelete.set(group);
+    this.openLifecycleAction('MODIFIER_GROUP', group.id, group.name, 'DELETE');
   }
 
   cancelDeleteModifierGroup(): void {
@@ -2090,6 +2142,10 @@ export class CatalogComponent implements OnInit {
   }
 
   confirmDeleteModifierGroup(): void {
+    if (this.pendingLifecycleTarget()?.entityType === 'MODIFIER_GROUP') {
+      this.onLifecycleConfirm({});
+      return;
+    }
     const group = this.modifierGroupPendingDelete();
     if (!group) return;
     this.isActionLoading.set(true);
@@ -2106,6 +2162,245 @@ export class CatalogComponent implements OnInit {
         this.showError(err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar el grupo.', err);
       },
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ciclo de vida: Pre-flight Impact, Pausa/Reactivación, Archivados (TASK-1028)
+  // ---------------------------------------------------------------------------
+  openLifecycleAction(
+    entityType: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'>,
+    entityId: string,
+    entityName: string,
+    action: LifecycleAction
+  ): void {
+    this.clearAlerts();
+    this.pendingLifecycleTarget.set({ entityType, entityId, entityName, action });
+    this.lifecycleImpact.set(null);
+    this.showLifecycleModal.set(true);
+
+    if (typeof this.catalogService.getLifecycleImpact !== 'function') {
+      this.isLoadingLifecycleImpact.set(false);
+      this.lifecycleImpact.set({
+        entityType,
+        entityId,
+        entityName,
+        action,
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: [],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      });
+      return;
+    }
+
+    this.isLoadingLifecycleImpact.set(true);
+    this.catalogService.getLifecycleImpact(entityType, entityId, action).subscribe({
+      next: (impact) => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.lifecycleImpact.set(impact);
+      },
+      error: (err) => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.closeLifecycleModal();
+        this.showError(
+          err?.problemDetail?.detail || err?.error?.detail || 'No se pudo evaluar el impacto previo.',
+          err
+        );
+      },
+    });
+  }
+
+  closeLifecycleModal(): void {
+    this.showLifecycleModal.set(false);
+    this.lifecycleImpact.set(null);
+    this.pendingLifecycleTarget.set(null);
+    this.isLoadingLifecycleImpact.set(false);
+  }
+
+  onLifecycleConfirm(request: LifecycleExecutionRequest): void {
+    const target = this.pendingLifecycleTarget();
+    if (!target) return;
+
+    this.isActionLoading.set(true);
+    if (target.action === 'DISABLE') {
+      this.catalogService
+        .updateEntityStatus(target.entityType, target.entityId, {
+          isActive: false,
+          execution: request,
+        })
+        .subscribe({
+          next: () => {
+            this.isActionLoading.set(false);
+            this.closeLifecycleModal();
+            this.showSuccess(`"${target.entityName}" pausado correctamente.`);
+            this.refreshAllCatalogLists();
+          },
+          error: (err) => {
+            this.isActionLoading.set(false);
+            this.showError(
+              err?.problemDetail?.detail || err?.error?.detail || 'No se pudo pausar el elemento.',
+              err
+            );
+          },
+        });
+      return;
+    }
+
+    const hasOptions = Boolean(
+      request.resolution ||
+        request.targetCategoryId ||
+        request.targetIngredientId ||
+        request.applyToLinkedInventory
+    );
+    const reqArg = hasOptions ? request : undefined;
+
+    const delete$ = (() => {
+      switch (target.entityType) {
+        case 'DISH':
+          return reqArg
+            ? this.catalogService.deleteDish(target.entityId, reqArg)
+            : this.catalogService.deleteDish(target.entityId);
+        case 'COMBO':
+          return reqArg
+            ? this.catalogService.deleteCombo(target.entityId, reqArg)
+            : this.catalogService.deleteCombo(target.entityId);
+        case 'CATEGORY':
+          return reqArg
+            ? this.catalogService.deleteCategory(target.entityId, reqArg)
+            : this.catalogService.deleteCategory(target.entityId);
+        case 'INGREDIENT':
+          return reqArg
+            ? this.catalogService.deleteIngredient(target.entityId, reqArg)
+            : this.catalogService.deleteIngredient(target.entityId);
+        case 'MODIFIER_GROUP':
+          return reqArg
+            ? this.catalogService.deleteModifierGroup(target.entityId, reqArg)
+            : this.catalogService.deleteModifierGroup(target.entityId);
+        case 'DAILY_MENU':
+          return reqArg
+            ? this.catalogService.deleteDailyMenu(target.entityId, reqArg)
+            : this.catalogService.deleteDailyMenu(target.entityId);
+      }
+    })();
+
+    delete$.subscribe({
+      next: () => {
+        this.isActionLoading.set(false);
+        this.closeLifecycleModal();
+        this.showSuccess(`"${target.entityName}" archivado correctamente.`);
+        this.refreshAllCatalogLists();
+      },
+      error: (err) => {
+        this.isActionLoading.set(false);
+        this.showError(
+          err?.problemDetail?.detail || err?.error?.detail || 'No se pudo archivar el elemento.',
+          err
+        );
+      },
+    });
+  }
+
+  reactivateEntity(
+    entityType: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'>,
+    entityId: string,
+    entityName: string
+  ): void {
+    this.isActionLoading.set(true);
+    this.catalogService
+      .updateEntityStatus(entityType, entityId, { isActive: true })
+      .subscribe({
+        next: () => {
+          this.isActionLoading.set(false);
+          this.showSuccess(`"${entityName}" reactivado correctamente.`);
+          this.refreshAllCatalogLists();
+        },
+        error: (err) => {
+          this.isActionLoading.set(false);
+          this.showError(
+            err?.problemDetail?.detail || err?.error?.detail || 'No se pudo reactivar el elemento.',
+            err
+          );
+        },
+      });
+  }
+
+  openArchivedModal(): void {
+    this.showArchivedModal.set(true);
+    this.loadArchivedItems();
+  }
+
+  closeArchivedModal(): void {
+    this.showArchivedModal.set(false);
+  }
+
+  loadArchivedItems(): void {
+    if (typeof this.catalogService.getArchivedItems !== 'function') {
+      this.archivedItems.set([]);
+      return;
+    }
+    this.isLoadingArchived.set(true);
+    this.catalogService
+      .getArchivedItems(this.archivedTypeFilter() || undefined, this.archivedSearchQuery() || undefined)
+      .subscribe({
+        next: (items) => {
+          this.archivedItems.set(items ?? []);
+          this.isLoadingArchived.set(false);
+        },
+        error: () => {
+          this.archivedItems.set([]);
+          this.isLoadingArchived.set(false);
+        },
+      });
+  }
+
+  restoreArchivedEntity(item: ArchivedEntityDto): void {
+    if (item.entityType === 'INVENTORY_ITEM') return;
+    this.restoringArchivedId.set(item.id);
+    this.catalogService.restoreArchivedItem(item.entityType, item.id).subscribe({
+      next: () => {
+        this.restoringArchivedId.set(null);
+        this.archivedItems.update((list) => list.filter((a) => a.id !== item.id));
+        this.showSuccess(`"${item.name}" restaurado en estado pausado. Puedes reactivarlo cuando gustes.`);
+        this.refreshAllCatalogLists();
+      },
+      error: (err) => {
+        this.restoringArchivedId.set(null);
+        this.showError(
+          err?.problemDetail?.detail || err?.error?.detail || 'No se pudo restaurar el registro.',
+          err
+        );
+      },
+    });
+  }
+
+  private refreshAllCatalogLists(): void {
+    this.refreshDishes();
+    this.refreshCombos();
+    this.refreshCategories();
+    this.refreshIngredients();
+    this.refreshModifierGroups();
+  }
+
+  archivedEntityTypeLabel(type: LifecycleEntityType): string {
+    switch (type) {
+      case 'DISH':
+        return 'Producto / Servicio';
+      case 'COMBO':
+        return 'Combo';
+      case 'CATEGORY':
+        return 'Categoría';
+      case 'INGREDIENT':
+        return 'Materia Prima';
+      case 'MODIFIER_GROUP':
+        return 'Complementos';
+      case 'DAILY_MENU':
+        return 'Lista / Menú';
+      case 'INVENTORY_ITEM':
+        return 'Inventario';
+    }
   }
 
   // Helpers de búsqueda y formato

@@ -11,7 +11,7 @@ tags:
   - modulith
   - sdd
 last_updated: "2026-12-10"
-status: "proposed"
+status: "accepted"
 ---
 
 # ADR-0039: Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`) y Evaluación Pre-Vuelo de Impacto en Dependencias
@@ -144,7 +144,7 @@ Para evitar un cambio monolítico de alto riesgo, la implementación se divide e
 
 | Oleada | Módulos / Entidades | Estado de Especificación |
 | :---: | :--- | :--- |
-| **Oleada 1** | **Catálogo, POS e Inventario:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus`, `inventory_items` + `<app-lifecycle-impact-modal>` + vista **Archivados** | **Especificada** (lista para construcción en Sprint 10: `TASK-1025`–`TASK-1028`, migración preasignada `V48`) |
+| **Oleada 1** | **Catálogo, POS e Inventario:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus`, `inventory_items` + `<app-lifecycle-impact-modal>` + vista **Archivados** | **Implementada y verificada** (Sprint 10: `TASK-1025`–`TASK-1028`, migración `V48`, `363` `@Test` Backend / `655` tests ERP Frontend) |
 | **Oleada 2** | **Gimnasio, CRM y Motor Comercial:** `membership_plans`, `customers`, `coaches`, `pricing_rules`, `promotions` | **Pendiente de análisis y especificación detallada** (`TASK-1029`) |
 | **Oleada 3** | **Estructura, Seguridad y Reportería:** `branches`, `app_users`, `roles`, `report_templates` | **Pendiente de análisis y especificación detallada** (`TASK-1030`) |
 

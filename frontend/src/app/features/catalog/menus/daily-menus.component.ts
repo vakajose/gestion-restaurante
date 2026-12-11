@@ -23,6 +23,7 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
+  LifecycleImpactModalComponent,
   ModalComponent,
   PageWrapperComponent,
   SearchableSelectComponent,
@@ -30,6 +31,11 @@ import {
   SellableFilterArchetype,
   UiBadgeColor,
 } from '../../../shared/components/ui';
+import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../../core/models/lifecycle.models';
 
 @Component({
   selector: 'app-daily-menus',
@@ -43,6 +49,7 @@ import {
     ButtonComponent,
     BadgeComponent,
     ModalComponent,
+    LifecycleImpactModalComponent,
     SearchableSelectComponent,
   ],
   templateUrl: './daily-menus.component.html',
@@ -130,6 +137,10 @@ export class DailyMenusComponent implements OnInit {
   readonly cloneNewName = signal<string>('');
   readonly cloneTargetBranchId = signal<string>('');
   readonly menuPendingDelete = signal<DailyMenuDto | null>(null);
+  readonly showLifecycleModal = signal<boolean>(false);
+  readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly isLoadingLifecycleImpact = signal<boolean>(false);
+  readonly pendingLifecycleMenu = signal<{ menu: DailyMenuDto; action: LifecycleAction } | null>(null);
 
   readonly weekDays = [
     { value: 'LUNES', short: 'Lun' },
@@ -833,8 +844,127 @@ export class DailyMenusComponent implements OnInit {
       this.notifyError('No se puede eliminar la lista predeterminada "Catálogo Completo".');
       return;
     }
+    this.openMenuLifecycleAction(menu, 'DELETE');
+  }
+
+  openMenuLifecycleAction(menu: DailyMenuDto, action: LifecycleAction): void {
+    if (menu.isFullCatalog && action === 'DELETE') {
+      this.notifyError('No se puede eliminar la lista predeterminada "Catálogo Completo".');
+      return;
+    }
     this.errorMessage.set(null);
-    this.menuPendingDelete.set(menu);
+    this.pendingLifecycleMenu.set({ menu, action });
+    this.lifecycleImpact.set(null);
+    this.showLifecycleModal.set(true);
+
+    if (typeof this.catalogService.getLifecycleImpact !== 'function') {
+      this.isLoadingLifecycleImpact.set(false);
+      this.lifecycleImpact.set({
+        entityType: 'DAILY_MENU',
+        entityId: menu.id,
+        entityName: menu.name,
+        action,
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: [],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      });
+      return;
+    }
+
+    this.isLoadingLifecycleImpact.set(true);
+    this.catalogService.getLifecycleImpact('DAILY_MENU', menu.id, action).subscribe({
+      next: (impact) => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.lifecycleImpact.set(impact);
+      },
+      error: (err) => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.closeLifecycleModal();
+        const msg = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo evaluar el impacto previo.';
+        this.notifyError(msg, err);
+      },
+    });
+  }
+
+  closeLifecycleModal(): void {
+    this.showLifecycleModal.set(false);
+    this.lifecycleImpact.set(null);
+    this.pendingLifecycleMenu.set(null);
+    this.isLoadingLifecycleImpact.set(false);
+  }
+
+  onLifecycleConfirm(request: LifecycleExecutionRequest): void {
+    const target = this.pendingLifecycleMenu();
+    if (!target) return;
+
+    this.isSaving.set(true);
+    if (target.action === 'DISABLE') {
+      this.catalogService
+        .updateEntityStatus('DAILY_MENU', target.menu.id, {
+          isActive: false,
+          execution: request,
+        })
+        .subscribe({
+          next: () => {
+            this.isSaving.set(false);
+            this.closeLifecycleModal();
+            this.notifySuccess(`Menú "${target.menu.name}" pausado correctamente.`);
+            this.loadData();
+          },
+          error: (err) => {
+            this.isSaving.set(false);
+            const msg = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo pausar el menú.';
+            this.notifyError(msg, err);
+          },
+        });
+      return;
+    }
+
+    const hasOptions = Boolean(
+      request.resolution ||
+        request.targetCategoryId ||
+        request.targetIngredientId ||
+        request.applyToLinkedInventory
+    );
+    const delete$ = hasOptions
+      ? this.catalogService.deleteDailyMenu(target.menu.id, request)
+      : this.catalogService.deleteDailyMenu(target.menu.id);
+
+    delete$.subscribe({
+      next: () => {
+        this.isSaving.set(false);
+        this.closeLifecycleModal();
+        this.notifySuccess(`Menú "${target.menu.name}" archivado exitosamente.`);
+        this.loadData();
+      },
+      error: (err) => {
+        this.isSaving.set(false);
+        const msg = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar el menú.';
+        this.notifyError(msg, err);
+      },
+    });
+  }
+
+  reactivateMenu(menu: DailyMenuDto): void {
+    this.isSaving.set(true);
+    this.catalogService
+      .updateEntityStatus('DAILY_MENU', menu.id, { isActive: true })
+      .subscribe({
+        next: () => {
+          this.isSaving.set(false);
+          this.notifySuccess(`Menú "${menu.name}" reactivado correctamente.`);
+          this.loadData();
+        },
+        error: (err) => {
+          this.isSaving.set(false);
+          const msg = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo reactivar el menú.';
+          this.notifyError(msg, err);
+        },
+      });
   }
 
   cancelDeleteMenu(): void {
@@ -843,6 +973,10 @@ export class DailyMenusComponent implements OnInit {
   }
 
   confirmDeleteMenu(): void {
+    if (this.pendingLifecycleMenu()) {
+      this.onLifecycleConfirm({});
+      return;
+    }
     const menu = this.menuPendingDelete();
     if (!menu) return;
     this.isSaving.set(true);

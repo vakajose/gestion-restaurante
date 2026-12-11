@@ -31,6 +31,14 @@ import {
   ShiftMenuItemDto,
   SuggestedMenuResponse,
 } from '../models/catalog.models';
+import {
+  ArchivedEntityDto,
+  LifecycleAction,
+  LifecycleEntityType,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+  LifecycleStatusUpdateRequest,
+} from '../models/lifecycle.models';
 
 @Injectable({
   providedIn: 'root',
@@ -61,10 +69,13 @@ export class CatalogService {
   }
 
   /**
-   * Elimina una categoría sin platos asociados
+   * Elimina suavemente una categoría (opcionalmente reasignando o resolviendo dependencias)
    */
-  deleteCategory(categoryId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/categories/${categoryId}`);
+  deleteCategory(categoryId: string, request?: LifecycleExecutionRequest): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/categories/${categoryId}`,
+      request ? { body: request } : undefined
+    );
   }
 
   /**
@@ -89,10 +100,13 @@ export class CatalogService {
   }
 
   /**
-   * Elimina un ingrediente si no forma parte de recetas de platos
+   * Elimina suavemente un ingrediente con resolución opcional de dependencias
    */
-  deleteIngredient(ingredientId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/ingredients/${ingredientId}`);
+  deleteIngredient(ingredientId: string, request?: LifecycleExecutionRequest): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/ingredients/${ingredientId}`,
+      request ? { body: request } : undefined
+    );
   }
 
   /**
@@ -141,6 +155,16 @@ export class CatalogService {
    */
   updateDish(dishId: string, req: CreateDishRequest): Observable<DishDto> {
     return this.http.put<DishDto>(`${this.baseUrl}/dishes/${dishId}`, req);
+  }
+
+  /**
+   * Elimina suavemente un vendible/plato maestro con resolución opcional de dependencias
+   */
+  deleteDish(dishId: string, request?: LifecycleExecutionRequest): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/dishes/${dishId}`,
+      request ? { body: request } : undefined
+    );
   }
 
   /**
@@ -203,10 +227,13 @@ export class CatalogService {
   /**
    * Obtiene los combos disponibles para la sucursal indicada
    */
-  getCombos(branchId?: string | null): Observable<ComboDto[]> {
+  getCombos(branchId?: string | null, includeInactive = false): Observable<ComboDto[]> {
     let params = new HttpParams();
     if (branchId) {
       params = params.set('branchId', branchId);
+    }
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
     }
     return this.http.get<ComboDto[]>(`${this.baseUrl}/combos`, { params });
   }
@@ -234,10 +261,13 @@ export class CatalogService {
   }
 
   /**
-   * Desactiva o elimina un combo
+   * Elimina suavemente un combo con resolución opcional de dependencias
    */
-  deleteCombo(comboId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/combos/${comboId}`);
+  deleteCombo(comboId: string, request?: LifecycleExecutionRequest): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/combos/${comboId}`,
+      request ? { body: request } : undefined
+    );
   }
 
   /**
@@ -262,10 +292,13 @@ export class CatalogService {
   }
 
   /**
-   * Elimina un grupo de modificadores
+   * Elimina suavemente un grupo de modificadores con resolución opcional de dependencias
    */
-  deleteModifierGroup(groupId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/modifier-groups/${groupId}`);
+  deleteModifierGroup(groupId: string, request?: LifecycleExecutionRequest): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/modifier-groups/${groupId}`,
+      request ? { body: request } : undefined
+    );
   }
 
   /**
@@ -320,8 +353,11 @@ export class CatalogService {
   /**
    * Desactiva o elimina una plantilla de Menú del Día
    */
-  deleteDailyMenu(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/menus/${id}`);
+  deleteDailyMenu(id: string, request?: LifecycleExecutionRequest): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/menus/${id}`,
+      request ? { body: request } : undefined
+    );
   }
 
   /**
@@ -402,5 +438,79 @@ export class CatalogService {
    */
   adjustShiftQuota(shiftId: string, itemId: string, req: AdjustQuotaRequest): Observable<ShiftMenuItemDto> {
     return this.http.post<ShiftMenuItemDto>(`${this.baseUrl}/shifts/${shiftId}/menu-items/${itemId}/adjust-quota`, req);
+  }
+
+  /**
+   * Evalúa el impacto previo (bloqueadores, dependencias estrictas/compatibles y avisos) antes de pausar o archivar
+   */
+  getLifecycleImpact(
+    entityType: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'>,
+    entityId: string,
+    action: LifecycleAction
+  ): Observable<LifecycleImpactDto> {
+    const segment = this.getLifecycleResourceSegment(entityType);
+    const params = new HttpParams().set('action', action);
+    return this.http.get<LifecycleImpactDto>(`${this.baseUrl}/${segment}/${entityId}/lifecycle-impact`, {
+      params,
+    });
+  }
+
+  /**
+   * Pausa o reactiva una entidad de catálogo, aplicando resolución a dependientes si corresponde
+   */
+  updateEntityStatus<T = unknown>(
+    entityType: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'>,
+    entityId: string,
+    request: LifecycleStatusUpdateRequest
+  ): Observable<T> {
+    const segment = this.getLifecycleResourceSegment(entityType);
+    return this.http.patch<T>(`${this.baseUrl}/${segment}/${entityId}/status`, request);
+  }
+
+  /**
+   * Consulta el archivo de entidades eliminadas suavemente (Archivados)
+   */
+  getArchivedItems(
+    type?: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'> | '',
+    q?: string
+  ): Observable<ArchivedEntityDto[]> {
+    let params = new HttpParams();
+    if (type) {
+      params = params.set('type', type);
+    }
+    if (q?.trim()) {
+      params = params.set('q', q.trim());
+    }
+    return this.http.get<ArchivedEntityDto[]>(`${this.baseUrl}/archived`, { params });
+  }
+
+  /**
+   * Restaura una entidad archivada devolviéndola pausada (isActive = false)
+   */
+  restoreArchivedItem<T = unknown>(
+    entityType: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'>,
+    entityId: string
+  ): Observable<T> {
+    const segment = this.getLifecycleResourceSegment(entityType);
+    return this.http.post<T>(`${this.baseUrl}/${segment}/${entityId}/restore`, {});
+  }
+
+  private getLifecycleResourceSegment(
+    entityType: Exclude<LifecycleEntityType, 'INVENTORY_ITEM'>
+  ): string {
+    switch (entityType) {
+      case 'DISH':
+        return 'dishes';
+      case 'COMBO':
+        return 'combos';
+      case 'CATEGORY':
+        return 'categories';
+      case 'INGREDIENT':
+        return 'ingredients';
+      case 'MODIFIER_GROUP':
+        return 'modifier-groups';
+      case 'DAILY_MENU':
+        return 'menus';
+    }
   }
 }

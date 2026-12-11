@@ -1,0 +1,164 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { LifecycleImpactModalComponent } from './lifecycle-impact-modal.component';
+import {
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../../../core/models/lifecycle.models';
+import { CategoryDto } from '../../../../core/models/catalog.models';
+
+describe('LifecycleImpactModalComponent', () => {
+  let fixture: ComponentFixture<LifecycleImpactModalComponent>;
+  let component: LifecycleImpactModalComponent;
+
+  const sampleImpactWithStrictAndOptions: LifecycleImpactDto = {
+    entityType: 'DISH',
+    entityId: 'dish-1',
+    entityName: 'Pollo a la Brasa',
+    action: 'DELETE',
+    canProceed: true,
+    blockers: [],
+    strictDependents: [
+      {
+        entityType: 'COMBO',
+        entityId: 'combo-1',
+        entityName: 'Combo Familiar',
+        severity: 'STRICT',
+        reason: 'Es componente obligatorio del combo.',
+        suggestedResolution: 'PAUSE_STRICT_DEPENDENTS',
+      },
+    ],
+    compatibleDependents: [
+      {
+        entityType: 'DAILY_MENU',
+        entityId: 'menu-1',
+        entityName: 'Menú Lunes',
+        severity: 'COMPATIBLE',
+        reason: 'El menú puede continuar sin este plato.',
+        suggestedResolution: 'DETACH_AND_CONTINUE',
+      },
+    ],
+    warnings: ['Tiene stock remanente de 12 unidades en inventario vinculado.'],
+    availableResolutions: [
+      {
+        strategy: 'PAUSE_STRICT_DEPENDENTS',
+        label: 'Pausar dependientes estrictos',
+        description: 'Pausa Combo Familiar y desvincula del menú compatible.',
+        requiresTargetSelection: false,
+      },
+      {
+        strategy: 'PAUSE_ALL_DEPENDENTS',
+        label: 'Pausar todos los dependientes',
+        description: 'Pausa tanto estrictos como compatibles.',
+        requiresTargetSelection: false,
+      },
+    ],
+    hasLinkedInventory: true,
+    linkedInventoryName: 'Pollo Brasa Insumo',
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [LifecycleImpactModalComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(LifecycleImpactModalComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('muestra bloqueadores y deshabilita confirmación cuando canProceed es false', () => {
+    const blockedImpact: LifecycleImpactDto = {
+      entityType: 'DAILY_MENU',
+      entityId: 'menu-2',
+      entityName: 'Menú Especial',
+      action: 'DELETE',
+      canProceed: false,
+      blockers: [{ code: 'ACTIVE_SHIFT', message: 'Está asignado al turno de caja abierto.' }],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    };
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('impact', blockedImpact);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Está asignado al turno de caja abierto.');
+    expect(component.isConfirmDisabled()).toBe(true);
+  });
+
+  it('renderiza dependientes estrictos, compatibles, advertencias, resoluciones y checkbox de inventario vinculado', () => {
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('impact', sampleImpactWithStrictAndOptions);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Combo Familiar');
+    expect(text).toContain('Menú Lunes');
+    expect(text).toContain('Tiene stock remanente');
+    expect(text).toContain('Pausar dependientes estrictos');
+    expect(text).toContain('Pollo Brasa Insumo');
+
+    const emitted: LifecycleExecutionRequest[] = [];
+    component.confirmExecution.subscribe((req) => emitted.push(req));
+
+    component.selectedResolution.set('PAUSE_ALL_DEPENDENTS');
+    component.applyToLinkedInventory.set(true);
+    fixture.detectChanges();
+
+    component.submitExecution();
+
+    expect(emitted).toEqual([
+      {
+        resolution: 'PAUSE_ALL_DEPENDENTS',
+        targetCategoryId: null,
+        targetIngredientId: null,
+        applyToLinkedInventory: true,
+      },
+    ]);
+  });
+
+  it('exige selección de categoría destino cuando la resolución seleccionada es REASSIGN_TO', () => {
+    const categoryImpact: LifecycleImpactDto = {
+      entityType: 'CATEGORY',
+      entityId: 'cat-old',
+      entityName: 'Entradas',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [
+        {
+          strategy: 'REASSIGN_TO',
+          label: 'Reasignar platos a otra categoría',
+          description: 'Mueve los vendibles activos antes de archivar.',
+          requiresTargetSelection: true,
+          targetEntityType: 'CATEGORY',
+        },
+      ],
+      hasLinkedInventory: false,
+    };
+    const otherCategories: CategoryDto[] = [
+      { id: 'cat-old', name: 'Entradas', sortOrder: 1 },
+      { id: 'cat-new', name: 'Platos Fuertes', sortOrder: 2 },
+    ];
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('impact', categoryImpact);
+    fixture.componentRef.setInput('reassignCategories', otherCategories);
+    fixture.detectChanges();
+
+    // Auto-selects the first category different from entityId
+    expect(component.targetCategoryId()).toBe('cat-new');
+    expect(component.isConfirmDisabled()).toBe(false);
+
+    // Clearing target disables confirm
+    component.targetCategoryId.set('');
+    fixture.detectChanges();
+    expect(component.isConfirmDisabled()).toBe(true);
+  });
+});

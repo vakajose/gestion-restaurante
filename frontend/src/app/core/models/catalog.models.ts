@@ -9,6 +9,7 @@ export interface CategoryDto {
   icon?: string | null;
   sortOrder: number;
   codePrefix?: string;
+  isActive?: boolean;
   createdAt?: string;
 }
 
@@ -39,6 +40,7 @@ export interface IngredientDto {
   inventoryMinStock?: number | null;
   baseUnitCost?: number | null;
   lowStock?: boolean | null;
+  isActive?: boolean;
 }
 
 export interface CreateIngredientRequest {
@@ -109,6 +111,7 @@ export interface DishPriceDto {
   effectivePrice: number;
   hasOverride: boolean;
   isAvailable: boolean;
+  isActive?: boolean;
   modifierGroups?: ModifierGroupDto[];
   inventoryStrategy?: InventoryStrategy | string;
   allowNegativeStockOverride?: boolean | null;
@@ -133,6 +136,7 @@ export interface ModifierGroupDto {
   minSelectable: number;
   maxSelectable: number;
   isRequired: boolean;
+  isActive?: boolean;
   modifiers: ModifierDto[];
 }
 

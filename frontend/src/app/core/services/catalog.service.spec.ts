@@ -522,4 +522,74 @@ describe('CatalogService', () => {
       linkedToInventory: true,
     });
   });
+
+  it('debe consultar impacto lifecycle, actualizar status, eliminar suavemente, listar archivados y restaurar entidades', () => {
+    service.getCombos('branch-1', true).subscribe((res) => {
+      expect(res.length).toBe(0);
+    });
+    const combosReq = httpTesting.expectOne('/api/v1/catalog/combos?branchId=branch-1&includeInactive=true');
+    expect(combosReq.request.method).toBe('GET');
+    combosReq.flush([]);
+
+    service.getLifecycleImpact('DISH', 'dish-10', 'DELETE').subscribe((impact) => {
+      expect(impact.entityId).toBe('dish-10');
+      expect(impact.canProceed).toBe(true);
+    });
+    const impactReq = httpTesting.expectOne('/api/v1/catalog/dishes/dish-10/lifecycle-impact?action=DELETE');
+    expect(impactReq.request.method).toBe('GET');
+    impactReq.flush({
+      entityType: 'DISH',
+      entityId: 'dish-10',
+      entityName: 'Sopa',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    });
+
+    service
+      .updateEntityStatus('DISH', 'dish-10', {
+        isActive: false,
+        execution: { resolution: 'PAUSE_STRICT_DEPENDENTS' },
+      })
+      .subscribe();
+    const statusReq = httpTesting.expectOne('/api/v1/catalog/dishes/dish-10/status');
+    expect(statusReq.request.method).toBe('PATCH');
+    expect(statusReq.request.body).toEqual({
+      isActive: false,
+      execution: { resolution: 'PAUSE_STRICT_DEPENDENTS' },
+    });
+    statusReq.flush({ id: 'dish-10', isActive: false });
+
+    service.deleteDish('dish-10', { resolution: 'DETACH_AND_CONTINUE', applyToLinkedInventory: true }).subscribe();
+    const delDishReq = httpTesting.expectOne('/api/v1/catalog/dishes/dish-10');
+    expect(delDishReq.request.method).toBe('DELETE');
+    expect(delDishReq.request.body).toEqual({ resolution: 'DETACH_AND_CONTINUE', applyToLinkedInventory: true });
+    delDishReq.flush(null);
+
+    service.getArchivedItems('DISH', 'Sopa').subscribe((archived) => {
+      expect(archived.length).toBe(1);
+    });
+    const archReq = httpTesting.expectOne('/api/v1/catalog/archived?type=DISH&q=Sopa');
+    expect(archReq.request.method).toBe('GET');
+    archReq.flush([
+      {
+        entityType: 'DISH',
+        id: 'dish-10',
+        code: 'SOP-1',
+        name: 'Sopa',
+        deletedAt: '2026-12-10T10:00:00Z',
+      },
+    ]);
+
+    service.restoreArchivedItem('DISH', 'dish-10').subscribe();
+    const resReq = httpTesting.expectOne('/api/v1/catalog/dishes/dish-10/restore');
+    expect(resReq.request.method).toBe('POST');
+    expect(resReq.request.body).toEqual({});
+    resReq.flush({ id: 'dish-10', isActive: false });
+  });
 });

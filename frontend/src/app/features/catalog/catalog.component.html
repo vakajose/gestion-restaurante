@@ -11,7 +11,17 @@
     </div>
 
     <!-- Botón de acción dinámico según pestaña activa -->
-    <div class="flex items-center gap-2" data-tour="catalog-section">
+    <div class="flex items-center gap-2 flex-wrap" data-tour="catalog-section">
+      <button
+        type="button"
+        data-testid="open-archived-catalog-btn"
+        (click)="openArchivedModal()"
+        class="btn bg-surface dark:bg-darksurface hover:bg-lightgray dark:hover:bg-darkborder text-link dark:text-white border border-border dark:border-darkborder text-xs"
+        title="Consultar registros archivados y restaurar"
+      >
+        <span>🗂️</span>
+        <span>Archivados</span>
+      </button>
       @if (activeTab() === 'dishes') {
         <button
           type="button"
@@ -134,10 +144,23 @@
             />
           </div>
 
-          <!-- Indicador de Sucursal Activa -->
-          <div class="flex items-center gap-2 text-xs font-medium text-primary bg-lightprimary/60 dark:bg-darkborder px-3 py-2 rounded-md shrink-0 self-start">
-            <span>📍</span>
-            <span data-testid="catalog-active-branch-badge">Sucursal: {{ activeBranchName() }}</span>
+          <!-- Indicador de Sucursal Activa + Filtro de Estado (TASK-1028) -->
+          <div class="flex items-center gap-2 shrink-0 self-start flex-wrap">
+            <select
+              data-testid="dish-status-filter"
+              [ngModel]="selectedStatusFilter()"
+              (ngModelChange)="selectedStatusFilter.set($event)"
+              class="form-control !py-1.5 !px-2.5 text-xs w-auto"
+              aria-label="Filtrar por estado de ciclo de vida"
+            >
+              <option value="ALL">Estado: Todos</option>
+              <option value="ACTIVE">Solo Activos</option>
+              <option value="PAUSED">Solo Pausados</option>
+            </select>
+            <div class="flex items-center gap-2 text-xs font-medium text-primary bg-lightprimary/60 dark:bg-darkborder px-3 py-2 rounded-md">
+              <span>📍</span>
+              <span data-testid="catalog-active-branch-badge">Sucursal: {{ activeBranchName() }}</span>
+            </div>
           </div>
         </div>
 
@@ -269,15 +292,19 @@
                       }
                     </td>
 
-                    <!-- Disponibilidad -->
+                    <!-- Disponibilidad y Estado (3 estados ortogonales ADR-0039) -->
                     <td class="py-2.5 px-2 whitespace-nowrap">
-                      @if (dish.isAvailable) {
+                      @if (dish.isActive === false) {
+                        <span class="badge bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-xs font-medium px-2 py-0.5 rounded" data-testid="dish-paused-badge">
+                          ⏸️ Pausado
+                        </span>
+                      } @else if (dish.isAvailable) {
                         <span class="badge bg-lightsuccess text-success text-xs font-medium px-2 py-0.5 rounded">
                           Disponible
                         </span>
                       } @else {
-                        <span class="badge bg-lighterror text-error text-xs font-medium px-2 py-0.5 rounded">
-                          Agotado / No disp.
+                        <span class="badge bg-lightwarning text-warning text-xs font-medium px-2 py-0.5 rounded">
+                          Agotado en sucursal
                         </span>
                       }
                     </td>
@@ -347,6 +374,40 @@
                           [title]="isMultiBranchUser() ? 'Clonar ítem hacia otra sucursal o duplicar en esta' : 'Duplicar ítem en esta sucursal'"
                         >
                           <span>📑</span><span>{{ isMultiBranchUser() ? 'Clonar' : 'Duplicar' }}</span>
+                        </button>
+
+                        <!-- Pausar / Reactivar -->
+                        @if (dish.isActive === false) {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'reactivate-dish-' + dish.code"
+                            (click)="reactivateEntity('DISH', dish.dishId, dish.name)"
+                            class="btn-light-primary !text-[11px] !py-1 !px-2 rounded inline-flex items-center gap-1"
+                            title="Reactivar producto/servicio"
+                          >
+                            <span>▶️</span><span>Reactivar</span>
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'pause-dish-' + dish.code"
+                            (click)="openLifecycleAction('DISH', dish.dishId, dish.name, 'DISABLE')"
+                            class="px-2 py-1 text-[11px] rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer inline-flex items-center gap-1"
+                            title="Pausar producto/servicio (evaluando impacto en combos y menús)"
+                          >
+                            <span>⏸️</span><span>Pausar</span>
+                          </button>
+                        }
+
+                        <!-- Archivar (Soft Delete) -->
+                        <button
+                          type="button"
+                          [attr.data-testid]="'delete-dish-' + dish.code"
+                          (click)="requestDeleteDish(dish)"
+                          class="px-2 py-1 text-[11px] rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center gap-1"
+                          title="Archivar (eliminación suave)"
+                        >
+                          <span>🗑️</span>
                         </button>
                       </div>
                     </td>
@@ -421,7 +482,14 @@
                 @for (ing of filteredIngredients(); track ing.id) {
                   <tr class="hover:bg-lightgray/50 dark:hover:bg-dark/40 transition-colors" [attr.data-testid]="'ingredient-row-' + ing.id">
                     <td class="py-3 px-3 font-semibold text-link dark:text-white">
-                      <div>{{ ing.name }}</div>
+                      <div class="flex items-center gap-1.5">
+                        <span>{{ ing.name }}</span>
+                        @if (ing.isActive === false) {
+                          <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-[10px] font-medium">
+                            ⏸️ Pausado
+                          </span>
+                        }
+                      </div>
                       @if (ing.inventoryCode) {
                         <span class="text-[11px] font-mono text-primary">{{ ing.inventoryCode }}</span>
                       }
@@ -494,12 +562,31 @@
                         >
                           ✏️ Editar
                         </button>
+                        @if (ing.isActive === false) {
+                          <button
+                            type="button"
+                            (click)="reactivateEntity('INGREDIENT', ing.id, ing.name)"
+                            class="btn-light-primary px-2 py-1 text-xs cursor-pointer"
+                            title="Reactivar materia prima"
+                          >
+                            ▶️
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            (click)="openLifecycleAction('INGREDIENT', ing.id, ing.name, 'DISABLE')"
+                            class="px-2 py-1 text-xs rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                            title="Pausar materia prima"
+                          >
+                            ⏸️
+                          </button>
+                        }
                         <button
                           type="button"
                           data-testid="delete-ingredient-btn"
                           (click)="requestDeleteIngredient(ing)"
                           class="px-2 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                          title="Eliminar materia prima"
+                          title="Archivar materia prima"
                         >
                           🗑️
                         </button>
@@ -519,7 +606,7 @@
   <!-- TAB: Reglas de Precios (TASK-813) -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'rules') {
-    <app-pricing-rules-panel [dishes]="dishes()" />
+    <app-pricing-rules-panel [dishes]="activeDishes()" />
   }
 
   <!-- ========================================================================= -->
@@ -550,6 +637,11 @@
                           {{ cat.codePrefix }}
                         </span>
                       }
+                      @if (cat.isActive === false) {
+                        <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-[10px] font-medium">
+                          ⏸️ Pausada
+                        </span>
+                      }
                     </div>
                     <p class="text-xs text-bodytext/70 dark:text-darklink/70">Orden: {{ cat.sortOrder }}</p>
                   </div>
@@ -564,13 +656,32 @@
                   >
                     ✏️
                   </button>
+                  @if (cat.isActive === false) {
+                    <button
+                      type="button"
+                      (click)="reactivateEntity('CATEGORY', cat.id, cat.name)"
+                      class="p-1.5 rounded hover:bg-emerald-500/10 text-xs text-emerald-600 cursor-pointer"
+                      title="Reactivar categoría"
+                    >
+                      ▶️
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="openLifecycleAction('CATEGORY', cat.id, cat.name, 'DISABLE')"
+                      class="p-1.5 rounded hover:bg-amber-500/10 text-xs text-amber-600 cursor-pointer"
+                      title="Pausar categoría"
+                    >
+                      ⏸️
+                    </button>
+                  }
                   <button
                     type="button"
                     data-testid="delete-category-btn"
                     [disabled]="categories().length <= 1"
                     (click)="requestDeleteCategory(cat)"
                     class="p-1.5 rounded hover:bg-error/10 text-xs text-bodytext hover:text-error transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                    [title]="categories().length <= 1 ? 'Debe existir al menos una categoría activa' : 'Eliminar categoría'"
+                    [title]="categories().length <= 1 ? 'Debe existir al menos una categoría activa' : 'Archivar categoría'"
                   >
                     🗑️
                   </button>
@@ -937,7 +1048,14 @@
                   <div class="space-y-2">
                     <div class="flex items-start justify-between gap-2">
                       <div>
-                        <span class="badge-pill bg-lightprimary text-primary font-mono text-[11px]">{{ combo.code }}</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="badge-pill bg-lightprimary text-primary font-mono text-[11px]">{{ combo.code }}</span>
+                          @if (combo.isActive === false) {
+                            <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-[10px] font-medium">
+                              ⏸️ Pausado
+                            </span>
+                          }
+                        </div>
                         <h4 class="font-bold text-sm text-link dark:text-white mt-1">{{ combo.name }}</h4>
                         @if (combo.description) {
                           <p class="text-xs text-bodytext dark:text-darklink line-clamp-2">{{ combo.description }}</p>
@@ -979,13 +1097,30 @@
                     >
                       ✏️ Editar
                     </button>
+                    @if (combo.isActive === false) {
+                      <button
+                        type="button"
+                        (click)="reactivateEntity('COMBO', combo.id, combo.name)"
+                        class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer"
+                      >
+                        ▶️ Reactivar
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        (click)="openLifecycleAction('COMBO', combo.id, combo.name, 'DISABLE')"
+                        class="px-2.5 py-1 text-xs rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                      >
+                        ⏸️ Pausar
+                      </button>
+                    }
                     <button
                       type="button"
                       (click)="requestDeleteCombo(combo)"
                       class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
                       [attr.data-testid]="'delete-combo-' + combo.code"
                     >
-                      🗑️ Eliminar
+                      🗑️ Archivar
                     </button>
                   </div>
                 </div>
@@ -1074,7 +1209,14 @@
                 <div class="space-y-2">
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <h4 class="font-bold text-sm text-link dark:text-white">{{ group.name }}</h4>
+                      <div class="flex items-center gap-1.5">
+                        <h4 class="font-bold text-sm text-link dark:text-white">{{ group.name }}</h4>
+                        @if (group.isActive === false) {
+                          <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-[10px] font-medium">
+                            ⏸️ Pausado
+                          </span>
+                        }
+                      </div>
                       <span class="text-[11px] text-bodytext dark:text-darklink">
                         {{ group.isRequired ? 'Obligatorio' : 'Opcional' }} • Mín {{ group.minSelectable }} / Máx {{ group.maxSelectable }}
                       </span>
@@ -1100,12 +1242,29 @@
                   >
                     ✏️ Editar
                   </button>
+                  @if (group.isActive === false) {
+                    <button
+                      type="button"
+                      (click)="reactivateEntity('MODIFIER_GROUP', group.id, group.name)"
+                      class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer"
+                    >
+                      ▶️ Reactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="openLifecycleAction('MODIFIER_GROUP', group.id, group.name, 'DISABLE')"
+                      class="px-2.5 py-1 text-xs rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                    >
+                      ⏸️ Pausar
+                    </button>
+                  }
                   <button
                     type="button"
                     (click)="requestDeleteModifierGroup(group)"
                     class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
                   >
-                    🗑️ Eliminar
+                    🗑️ Archivar
                   </button>
                 </div>
               </div>
@@ -2191,3 +2350,95 @@
     </div>
   </div>
 }
+
+<!-- MODAL PRE-FLIGHT CICLO DE VIDA (TASK-1028 / ADR-0039) -->
+<app-lifecycle-impact-modal
+  [isOpen]="showLifecycleModal()"
+  [impact]="lifecycleImpact()"
+  [isLoadingImpact]="isLoadingLifecycleImpact()"
+  [isSubmitting]="isActionLoading()"
+  [reassignCategories]="categories()"
+  [reassignIngredients]="ingredients()"
+  (confirmExecution)="onLifecycleConfirm($event)"
+  (cancelModal)="closeLifecycleModal()"
+/>
+
+<!-- MODAL ARCHIVADOS Y RESTAURACIÓN DE CATÁLOGO -->
+<app-modal
+  [isOpen]="showArchivedModal()"
+  title="🗂️ Archivo de Catálogo"
+  subtitle="Registros eliminados suavemente. Al restaurar un elemento regresa en estado Pausado para revisión segura."
+  [showFooter]="false"
+  size="lg"
+  (closeModal)="closeArchivedModal()"
+>
+  <div class="space-y-4">
+    <div class="flex flex-col sm:flex-row gap-2">
+      <select
+        class="form-control !py-1.5 text-xs sm:w-48"
+        [ngModel]="archivedTypeFilter()"
+        (ngModelChange)="archivedTypeFilter.set($event); loadArchivedItems()"
+        data-testid="archived-type-filter"
+      >
+        <option value="">Todos los tipos</option>
+        <option value="DISH">Productos / Servicios</option>
+        <option value="COMBO">Combos</option>
+        <option value="CATEGORY">Categorías</option>
+        <option value="INGREDIENT">Materias Primas</option>
+        <option value="MODIFIER_GROUP">Complementos</option>
+        <option value="DAILY_MENU">Menús del Día</option>
+      </select>
+      <input
+        type="text"
+        class="form-control !py-1.5 text-xs flex-1"
+        placeholder="Buscar por nombre o código/SKU..."
+        [ngModel]="archivedSearchQuery()"
+        (ngModelChange)="archivedSearchQuery.set($event); loadArchivedItems()"
+        data-testid="archived-search-input"
+      />
+    </div>
+
+    @if (isLoadingArchived()) {
+      <div class="py-8 text-center text-xs text-bodytext dark:text-darklink">Cargando archivados...</div>
+    } @else if (archivedItems().length === 0) {
+      <div class="py-8 text-center text-xs text-bodytext dark:text-darklink border border-dashed border-border dark:border-darkborder rounded-lg">
+        No hay elementos archivados en el catálogo.
+      </div>
+    } @else {
+      <div class="overflow-x-auto max-h-80 overflow-y-auto border border-border dark:border-darkborder rounded-lg">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-lightgray/60 dark:bg-darkborder/40 text-bodytext/70 uppercase text-[11px]">
+            <tr>
+              <th class="py-2 px-3">Tipo</th>
+              <th class="py-2 px-3">Código</th>
+              <th class="py-2 px-3">Nombre</th>
+              <th class="py-2 px-3">Archivado</th>
+              <th class="py-2 px-3 text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border dark:divide-darkborder">
+            @for (arch of archivedItems(); track arch.id + arch.entityType) {
+              <tr>
+                <td class="py-2 px-3 font-medium">{{ archivedEntityTypeLabel(arch.entityType) }}</td>
+                <td class="py-2 px-3 font-mono text-primary">{{ arch.code || '—' }}</td>
+                <td class="py-2 px-3 font-semibold text-link dark:text-white">{{ arch.name }}</td>
+                <td class="py-2 px-3 text-bodytext/70">{{ arch.deletedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td class="py-2 px-3 text-right">
+                  <button
+                    type="button"
+                    [disabled]="restoringArchivedId() === arch.id"
+                    (click)="restoreArchivedEntity(arch)"
+                    class="btn-light-primary px-2.5 py-1 text-[11px] cursor-pointer"
+                    [attr.data-testid]="'restore-archived-' + arch.id"
+                  >
+                    {{ restoringArchivedId() === arch.id ? 'Restaurando...' : '♻️ Restaurar' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</app-modal>

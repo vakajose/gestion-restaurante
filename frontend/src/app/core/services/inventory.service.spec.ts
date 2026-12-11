@@ -327,4 +327,75 @@ describe('InventoryService', () => {
     expect(getOneReq.request.method).toBe('GET');
     getOneReq.flush(batchDto);
   });
+
+  it('debe consultar impacto, pausar/reactivar, eliminar suavemente, listar archivados y restaurar ítems', () => {
+    const mockItem: InventoryItemDto = {
+      id: 'item-9',
+      code: 'INS-9',
+      name: 'Queso Mozzarella',
+      unit: 'KG',
+      itemType: 'RAW',
+      minStock: 2,
+      baseUnitCost: 30,
+      isActive: true,
+      currentStock: 0,
+    };
+
+    service.getItemLifecycleImpact('item-9', 'DELETE').subscribe((impact) => {
+      expect(impact.entityId).toBe('item-9');
+      expect(impact.canProceed).toBe(true);
+    });
+    const impactReq = httpMock.expectOne('/api/v1/inventory/items/item-9/lifecycle-impact?action=DELETE');
+    expect(impactReq.request.method).toBe('GET');
+    impactReq.flush({
+      entityType: 'INVENTORY_ITEM',
+      entityId: 'item-9',
+      entityName: 'Queso Mozzarella',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    });
+
+    service.updateItemStatus('item-9', { isActive: false }).subscribe((updated) => {
+      expect(updated.isActive).toBe(false);
+    });
+    const patchReq = httpMock.expectOne('/api/v1/inventory/items/item-9/status');
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body).toEqual({ isActive: false });
+    patchReq.flush({ ...mockItem, isActive: false });
+
+    service.deleteItem('item-9', { resolution: 'KEEP_DEPENDENTS' }).subscribe();
+    const delReq = httpMock.expectOne('/api/v1/inventory/items/item-9');
+    expect(delReq.request.method).toBe('DELETE');
+    expect(delReq.request.body).toEqual({ resolution: 'KEEP_DEPENDENTS' });
+    delReq.flush(null);
+
+    service.getArchivedItems('Queso').subscribe((items) => {
+      expect(items.length).toBe(1);
+    });
+    const archReq = httpMock.expectOne('/api/v1/inventory/items/archived?q=Queso');
+    expect(archReq.request.method).toBe('GET');
+    archReq.flush([
+      {
+        entityType: 'INVENTORY_ITEM',
+        id: 'item-9',
+        code: 'INS-9',
+        name: 'Queso Mozzarella',
+        deletedAt: '2026-12-10T10:00:00Z',
+      },
+    ]);
+
+    service.restoreItem('item-9').subscribe((restored) => {
+      expect(restored.isActive).toBe(false);
+      expect(service.inventoryItems().some((i) => i.id === 'item-9')).toBe(true);
+    });
+    const restoreReq = httpMock.expectOne('/api/v1/inventory/items/item-9/restore');
+    expect(restoreReq.request.method).toBe('POST');
+    restoreReq.flush({ ...mockItem, isActive: false });
+  });
 });

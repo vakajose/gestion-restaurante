@@ -125,6 +125,8 @@ describe('DailyMenusComponent', () => {
     deleteDailyMenu: ReturnType<typeof vi.fn>;
     cloneDailyMenu: ReturnType<typeof vi.fn>;
     duplicateDailyMenu: ReturnType<typeof vi.fn>;
+    getLifecycleImpact: ReturnType<typeof vi.fn>;
+    updateEntityStatus: ReturnType<typeof vi.fn>;
   };
 
   let authServiceSpy: {
@@ -143,6 +145,22 @@ describe('DailyMenusComponent', () => {
       deleteDailyMenu: vi.fn(),
       cloneDailyMenu: vi.fn(),
       duplicateDailyMenu: vi.fn(),
+      getLifecycleImpact: vi.fn().mockReturnValue(
+        of({
+          entityType: 'DAILY_MENU',
+          entityId: 'menu-2',
+          entityName: 'Menú Especial Fin de Semana',
+          action: 'DELETE',
+          canProceed: true,
+          blockers: [],
+          strictDependents: [],
+          compatibleDependents: [],
+          warnings: [],
+          availableResolutions: [],
+          hasLinkedInventory: false,
+        })
+      ),
+      updateEntityStatus: vi.fn().mockReturnValue(of({ ...mockMenus[1], isActive: false })),
     };
 
     authServiceSpy = {
@@ -471,5 +489,26 @@ describe('DailyMenusComponent', () => {
         rules: [{ ruleType: 'CATEGORY', targetValue: 'cat-1' }],
       })
     );
+  });
+
+  it('evalúa impacto previo antes de pausar o archivar una lista/menú (TASK-1028)', () => {
+    component.openMenuLifecycleAction(mockMenus[1], 'DISABLE');
+    expect(catalogServiceSpy.getLifecycleImpact).toHaveBeenCalledWith('DAILY_MENU', 'menu-2', 'DISABLE');
+    expect(component.showLifecycleModal()).toBe(true);
+
+    component.onLifecycleConfirm({ resolution: 'KEEP_DEPENDENTS' });
+    expect(catalogServiceSpy.updateEntityStatus).toHaveBeenCalledWith('DAILY_MENU', 'menu-2', {
+      isActive: false,
+      execution: { resolution: 'KEEP_DEPENDENTS' },
+    });
+    expect(component.showLifecycleModal()).toBe(false);
+
+    catalogServiceSpy.deleteDailyMenu.mockReturnValue(of(void 0));
+    component.requestDeleteMenu(mockMenus[1]);
+    expect(catalogServiceSpy.getLifecycleImpact).toHaveBeenCalledWith('DAILY_MENU', 'menu-2', 'DELETE');
+    component.onLifecycleConfirm({ resolution: 'KEEP_DEPENDENTS' });
+    expect(catalogServiceSpy.deleteDailyMenu).toHaveBeenCalledWith('menu-2', {
+      resolution: 'KEEP_DEPENDENTS',
+    });
   });
 });

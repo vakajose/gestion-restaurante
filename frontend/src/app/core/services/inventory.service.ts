@@ -14,6 +14,13 @@ import {
   StockBalanceDto,
   UpdateInventoryItemRequest,
 } from '../models/inventory.models';
+import {
+  ArchivedEntityDto,
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+  LifecycleStatusUpdateRequest,
+} from '../models/lifecycle.models';
 
 @Injectable({
   providedIn: 'root',
@@ -99,6 +106,105 @@ export class InventoryService {
 
   getItemById(id: string): Observable<InventoryItemDto> {
     return this.http.get<InventoryItemDto>(`${this.baseUrl}/items/${id}`);
+  }
+
+  getItemLifecycleImpact(itemId: string, action: LifecycleAction): Observable<LifecycleImpactDto> {
+    const params = new HttpParams().set('action', action);
+    return this.http.get<LifecycleImpactDto>(`${this.baseUrl}/items/${itemId}/lifecycle-impact`, {
+      params,
+    });
+  }
+
+  updateItemStatus(
+    itemId: string,
+    request: LifecycleStatusUpdateRequest
+  ): Observable<InventoryItemDto> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    return this.http
+      .patch<InventoryItemDto>(`${this.baseUrl}/items/${itemId}/status`, request)
+      .pipe(
+        tap({
+          next: (updated) => {
+            this.inventoryItems.update((list) =>
+              list.map((item) => (item.id === updated.id ? updated : item))
+            );
+            this.successMessage.set(
+              updated.isActive
+                ? `Ítem "${updated.name}" reactivado correctamente`
+                : `Ítem "${updated.name}" pausado correctamente`
+            );
+            this.isLoading.set(false);
+          },
+          error: (err) => {
+            this.isLoading.set(false);
+            this.errorMessage.set(
+              this.extractErrorDetail(err, 'Error al actualizar el estado del ítem de inventario')
+            );
+          },
+        })
+      );
+  }
+
+  deleteItem(itemId: string, request?: LifecycleExecutionRequest): Observable<void> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    return this.http
+      .delete<void>(`${this.baseUrl}/items/${itemId}`, request ? { body: request } : undefined)
+      .pipe(
+        tap({
+          next: () => {
+            this.inventoryItems.update((list) => list.filter((item) => item.id !== itemId));
+            this.successMessage.set('Ítem archivado correctamente');
+            this.isLoading.set(false);
+          },
+          error: (err) => {
+            this.isLoading.set(false);
+            this.errorMessage.set(
+              this.extractErrorDetail(err, 'Error al archivar el ítem de inventario')
+            );
+          },
+        })
+      );
+  }
+
+  getArchivedItems(q?: string): Observable<ArchivedEntityDto[]> {
+    let params = new HttpParams();
+    if (q?.trim()) {
+      params = params.set('q', q.trim());
+    }
+    return this.http.get<ArchivedEntityDto[]>(`${this.baseUrl}/items/archived`, { params });
+  }
+
+  restoreItem(itemId: string): Observable<InventoryItemDto> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    return this.http.post<InventoryItemDto>(`${this.baseUrl}/items/${itemId}/restore`, {}).pipe(
+      tap({
+        next: (restored) => {
+          this.inventoryItems.update((list) => {
+            const exists = list.some((i) => i.id === restored.id);
+            const next = exists
+              ? list.map((i) => (i.id === restored.id ? restored : i))
+              : [...list, restored];
+            return next.sort((a, b) => a.name.localeCompare(b.name));
+          });
+          this.successMessage.set(
+            `Ítem "${restored.name}" restaurado en estado pausado`
+          );
+          this.isLoading.set(false);
+        },
+        error: (err) => {
+          this.isLoading.set(false);
+          this.errorMessage.set(
+            this.extractErrorDetail(err, 'Error al restaurar el ítem de inventario')
+          );
+        },
+      })
+    );
   }
 
   createItem(request: CreateInventoryItemRequest): Observable<InventoryItemDto> {

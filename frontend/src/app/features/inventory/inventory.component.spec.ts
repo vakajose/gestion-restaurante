@@ -545,4 +545,95 @@ describe('InventoryComponent', () => {
       );
     });
   });
+
+  describe('Wave 1 Lifecycle: Pausa, Soft Delete con Impacto y Archivados en Inventario (TASK-1028)', () => {
+    const sampleItem: InventoryItemDto = {
+      id: 'inv-life-1',
+      code: 'INS-50',
+      name: 'Tomate Fresco',
+      unit: 'KG',
+      itemType: 'RAW',
+      baseUnitCost: 8,
+      currentStock: 5,
+      minStock: 2,
+      isActive: true,
+    };
+
+    it('evalúa impacto previo y ejecuta pausa o eliminación suave del ítem de inventario', () => {
+      const impactSpy = vi.spyOn(inventoryService, 'getItemLifecycleImpact').mockReturnValue(
+        of({
+          entityType: 'INVENTORY_ITEM',
+          entityId: 'inv-life-1',
+          entityName: 'Tomate Fresco',
+          action: 'DELETE',
+          canProceed: true,
+          blockers: [],
+          strictDependents: [],
+          compatibleDependents: [],
+          warnings: ['Tiene 5.0000 KG en almacén.'],
+          availableResolutions: [],
+          hasLinkedInventory: false,
+        })
+      );
+      const deleteSpy = vi.spyOn(inventoryService, 'deleteItem').mockReturnValue(of(void 0));
+
+      component.openItemLifecycleAction(sampleItem, 'DELETE');
+      expect(impactSpy).toHaveBeenCalledWith('inv-life-1', 'DELETE');
+      expect(component.showLifecycleModal()).toBe(true);
+
+      component.onLifecycleConfirm({ resolution: 'KEEP_DEPENDENTS' });
+      expect(deleteSpy).toHaveBeenCalledWith('inv-life-1', { resolution: 'KEEP_DEPENDENTS' });
+      expect(component.showLifecycleModal()).toBe(false);
+    });
+
+    it('pausa/reactiva y consulta/restaura ítems desde Archivados de inventario', () => {
+      vi.spyOn(inventoryService, 'getItemLifecycleImpact').mockReturnValue(
+        of({
+          entityType: 'INVENTORY_ITEM',
+          entityId: 'inv-life-1',
+          entityName: 'Tomate Fresco',
+          action: 'DISABLE',
+          canProceed: true,
+          blockers: [],
+          strictDependents: [],
+          compatibleDependents: [],
+          warnings: [],
+          availableResolutions: [],
+          hasLinkedInventory: false,
+        })
+      );
+      const statusSpy = vi
+        .spyOn(inventoryService, 'updateItemStatus')
+        .mockReturnValue(of({ ...sampleItem, isActive: false }));
+
+      component.openItemLifecycleAction(sampleItem, 'DISABLE');
+      component.onLifecycleConfirm({ resolution: 'PAUSE_STRICT_DEPENDENTS' });
+      expect(statusSpy).toHaveBeenCalledWith('inv-life-1', {
+        isActive: false,
+        execution: { resolution: 'PAUSE_STRICT_DEPENDENTS' },
+      });
+
+      const archSpy = vi.spyOn(inventoryService, 'getArchivedItems').mockReturnValue(
+        of([
+          {
+            entityType: 'INVENTORY_ITEM',
+            id: 'inv-life-1',
+            code: 'INS-50',
+            name: 'Tomate Fresco',
+            deletedAt: '2026-12-10T10:00:00Z',
+          },
+        ])
+      );
+      const restoreSpy = vi
+        .spyOn(inventoryService, 'restoreItem')
+        .mockReturnValue(of({ ...sampleItem, isActive: false }));
+
+      component.openArchivedModal();
+      expect(archSpy).toHaveBeenCalled();
+      expect(component.archivedItems().length).toBe(1);
+
+      component.restoreArchivedItem(component.archivedItems()[0]);
+      expect(restoreSpy).toHaveBeenCalledWith('inv-life-1');
+    });
+  });
 });

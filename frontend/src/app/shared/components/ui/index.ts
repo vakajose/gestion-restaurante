@@ -19,3 +19,4 @@ export * from './multi-select-chips/multi-select-chips.component';
 export * from './bar-chart/interactive-bar-chart.component';
 export * from './step-section/step-section.component';
 export * from './table-pagination/table-pagination.component';
+export * from './lifecycle-impact-modal/lifecycle-impact-modal.component';
