@@ -57,3 +57,20 @@ Se adopta **`spring-boot-starter-cache` con Caffeine** como proveedor único en 
 - [ADR-0001: Arquitectura Spring Modulith](./0001_spring_modulith_monolith.md)
 - [ADR-0030: Aislamiento de Catálogo por Sucursal](./0030_catalog_branch_isolation_by_default.md)
 - [02. Especificación Técnica de Backend](../sdd/02_backend_spec.md)
+
+---
+
+## Extensión Sprint 10 (`PB-102` — Caché de Menús Dinámicos, Programas y Permisos Efectivos)
+
+> **Estado:** Especificada y aprobada para construcción (`TASK-1047`) tras [`PB-108`](./0040_app_launcher_configurable_sidebar_and_company_tabs.md).
+
+1. **Retiro de `ensureSeeded()` del hot-path:** `ProgramRegistryService.ensureSeeded()` pasa a ejecutarse una única vez al arranque (`ApplicationReadyEvent` + bandera en memoria); las lecturas quedan estrictamente `@Transactional(readOnly = true)`.
+2. **5 Nuevas Cachés Acotadas en `CacheConfig` (`recordStats()`, DTOs/Sets inmutables, cero `allEntries = true` por tenant):**
+   - `systemPrograms` (`"ALL"`, máx. `10`, TTL `30m`)
+   - `verticalPrograms` (`verticalCode`, máx. `20`, TTL `15m`)
+   - `verticalProfiles` (`verticalCode`, máx. `20`, TTL `15m`)
+   - `tenantVerticalProfile` (`tenantId`, máx. `2_000`, TTL `5m` — árbol de menú, capacidades y programas efectivos)
+   - `tenantEffectivePermissions` (`tenantId`, máx. `2_000`, TTL `5m` — respaldo de `TenantEffectivePermissionsPort`)
+3. **Invalidación Estricta `AFTER_COMMIT`:** Al guardar `tenant_program_overrides` / `tenant_menu_overrides` (Backoffice) se evictan puntualmente las claves de `tenantId` + publica `RolePermissionsChangedEvent(tenantId, null)`. Al guardar plantilla o programas de rubro (`vertical_profiles`, `vertical_programs`), se evicta el rubro afectado y los `tenantId` pertenecientes a ese rubro.
+4. **Intersección RBAC ante `REVOKE` de Programas (`AuthService`):** Al autenticar (`login`) o renovar (`refresh`), los permisos de rol (`RolePermissionService`) se intersecan con `TenantEffectivePermissionsPort.resolveAllowedPermissionsForTenant(tenantId)` para impedir permisos huérfanos tras revocar un programa en Backoffice.
+5. **Validación Condicional HTTP (`ETag` / `304 Not Modified`):** `GET /api/v1/company/vertical-profile` expone `ETag` derivado del `VerticalProfileDto` cacheado para devolver `304` en recargas sin cambios.

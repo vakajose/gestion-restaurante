@@ -27,8 +27,9 @@ status: "active"
 | **PB-099** | `INI-01` | Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente) | `En Análisis` | **Sprint 10 (Hilo B)** |
 | **PB-104** | `INI-01` | Gestión de Coaches / Colaboradores y Políticas de Comisiones | `En Análisis` | **Sprint 10 (Hilo B)** |
 | **PB-103** | `INI-04` | Centro de Reportería Interactiva Screen-First (Gráficos, Tablas e Impresión bajo Demanda) | `En Análisis` | **Sprint 10 (Hilo B)** |
-| **PB-101** | `INI-03` | Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Seguridad | `En Análisis` | **Sprint 10 (Hilo A)** |
-| **PB-102** | `INI-03` | Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | `En Backlog` | **Sprint 10 (Hilo A)** |
+| **PB-108** | `INI-01` | Rediseño de Navegación: Hub `⊞ Aplicaciones`, Sidebar Configurable de 1 Nivel y Empresa por Pestañas | `Especificado y Aprobado` | **Sprint 10 (Hilo B — previo a `PB-102`)** |
+| **PB-101** | `INI-03` | Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad | `Especificado y Aprobado` | **Sprint 10 (Hilo A)** |
+| **PB-102** | `INI-03` | Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | `Especificado y Aprobado` | **Sprint 10 (Hilo A — tras `PB-108`)** |
 | **PB-100** | `INI-02` | Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS) | `En Análisis` | **Sprint 10 (Hilo C: Spec) → Sprint 11 (Build)** |
 | **PB-105** | `INI-03` | Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Papelera Centralizada *(absorbe `PB-056`)* | `Oleada 1 Cerrada · Oleadas 2–3 Especificadas` | **Sprint 10 (Hilo D: Oleada 1 + Papelera/RBAC + Oleadas 2–3)** |
 | **PB-107** | `INI-05` | Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado para Alertas y Dueños) | `En Análisis` | **Sprint 10 (Hilo E: Fase 1–2; implementación según evaluación)** |
@@ -86,13 +87,12 @@ status: "active"
 ### PB-101 [`INI-03`] [PERF/INFRA/SEC]: Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad
 - **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
 - **Prioridad:** `P1 - Alta (Prioridad #2 de Sprint 10)`
-- **Estado:** `En Análisis y Co-Diseño`
-- **Contexto:** Antes de escalar comercialmente, es crítico conocer con evidencia empírica cuántos **tenants y usuarios concurrentes** soporta la infraestructura actual (`OCI` / Docker Compose / PostgreSQL / Spring Boot / Caddy) sin degradación de latencia, saturación de memoria o bloqueos de BD, y validar los vectores de seguridad asociados bajo carga.
-- **Alcance Inicial (por definir en sesión de análisis):**
-  1. Investigar y definir la estrategia y herramientas estándar reproducibles (ej. `k6` / `Gatling` / profilers JVM & Postgres, automatizables y asistidas vía Antigravity) sobre escenarios representativos (Login, carga inicial Menú/RBAC, Checkout POS, Check-in SSE/Kiosko, Consultas).
-  2. Ejecutar pruebas controladas (en ambiente aislado/local o staging acordado) para medir p95/p99, saturación de pool HikariCP, CPU/RAM y bloqueos en BD.
-  3. Revisar hallazgos de seguridad bajo estrés (rate limiting, timeouts, tamaños de payload, fugas en logs/errores).
-  4. Entregar un **informe de capacidad** (techo de clientes/usuarios sin cambios) y la **ruta recomendada de escalamiento** cuando se supere ese umbral.
+- **Estado:** `Especificado y Aprobado (Listo para Construcción — TASK-1048)`
+- **Contexto:** Antes de escalar comercialmente, es crítico conocer con evidencia empírica cuántos **tenants y usuarios concurrentes** soporta la infraestructura actual (`VM 1: 1 OCPU / 8 GB`, `VM 2 Postgres: 1 OCPU / 4 GB`, `HikariCP = 15`, Java 25 Virtual Threads) y validar seguridad bajo carga.
+- **Alcance Aprobado:**
+  1. **Herramienta y telemetría cero-intrusiva:** Grafana `k6` vía contenedor Docker efímero externo (`scripts/perf/`) + `/actuator/metrics` restringido a localhost/red Docker interna (bloqueado en `Caddyfile.cloud`).
+  2. **Escenarios:** `E1` Login/Refresh (`AuthRateLimitFilter` `429`), `E2` Arranque Menú/RBAC (**comparativa Antes vs Después de `PB-102`**), `E3` POS Catalog + Checkout, `E4` Gym Check-in + SSE Kiosco.
+  3. **Gate `v1.0.0`:** **`60–100 VUs` realistas con think-time humano** ($\approx 10\text{–}15$ negocios en hora pico) con `p95 < 300 ms`, `0% 5xx` y `hikaricp.connections.pending ≈ 0`, más **rampa de estrés (`50 → 300 VUs`)** para medir el techo real de `1 OCPU` y entregar Informe de Capacidad Base (`docs/testing/`).
 
 ---
 
@@ -100,12 +100,25 @@ status: "active"
 ### PB-102 [`INI-03`] [PERF/RBAC/NAV]: Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro
 - **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `En Backlog (Candidato Sprint 10 — ligado a PB-101)`
-- **Origen:** Recordatorio `SPRINT-10-CACHE` de Sprint 9.
-- **Alcance Técnico:**
-  1. Cachear en backend (Spring Cache + Caffeine / estrategia alineada con `ADR-0034`) los menús dinámicos resueltos y programas/permisos efectivos por `tenantId` y `verticalCode`.
-  2. Garantizar invalidación explícita e inmediata al guardar plantillas de rubro, `tenant_menu_overrides`, `tenant_program_overrides` (`GRANT`/`REVOKE`) o roles en Backoffice/ERP.
-  3. Evaluar revalidación ligera en ERP (ETag / versión de configuración) para acelerar carga inicial y navegación sin stale permissions.
+- **Estado:** `Especificado y Aprobado (Listo para Construcción — TASK-1047)`
+- **ADR Vinculado:** [`ADR-0034`](../../adr/0034_selective_caffeine_cache_and_invalidation.md#extensión-sprint-10-pb-102--caché-de-menús-dinámicos-programas-y-permisos-efectivos)
+- **Alcance Aprobado:**
+  1. Retirar `ensureSeeded()` del hot-path hacia arranque (`ApplicationReadyEvent`) y cachear en Caffeine (`systemPrograms`, `verticalPrograms`, `verticalProfiles`, `tenantVerticalProfile`, `tenantEffectivePermissions`) con claves compuestas multi-tenant.
+  2. Invalidación `AFTER_COMMIT` en todas las escrituras de Backoffice/Empresa y publicación de `RolePermissionsChangedEvent(tenantId, null)`.
+  3. Intersección automática de permisos en `AuthService` (login/refresh) contra `TenantEffectivePermissionsPort` cuando existan programas `REVOKE`, más `ETag` (`304 Not Modified`) en `GET /api/v1/company/vertical-profile`.
+
+---
+
+<a id="pb-108"></a>
+### PB-108 [`INI-01`] [NAV/COMPANY/UX]: Rediseño de Navegación — Hub `⊞ Aplicaciones`, Sidebar Configurable de 1 Nivel y Empresa por Pestañas
+- **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
+- **Prioridad:** `P1 - Alta (Elevado a Sprint 10 antes de PB-102)`
+- **Estado:** `Especificado y Aprobado (Listo para Construcción — TASK-1049, TASK-1050)`
+- **ADR Vinculado:** [`ADR-0040`](../../adr/0040_app_launcher_configurable_sidebar_and_company_tabs.md)
+- **Alcance Aprobado:**
+  1. **Hub `⊞ Aplicaciones` (`/apps`)** estilo Odoo/Android como pantalla de inicio cuando el usuario tiene `> 1` aplicación (y entrada directa si tiene exactamente `1`), con buscador instantáneo de apps y sub-pestañas, tarjetas independientes por app y pines `📌` por usuario/tenant/rubro.
+  2. **Sidebar ultra-limpio de 1 nivel** (cero acordeones) + slot animado **`"En uso ahora"`** para apps abiertas no fijadas, conservando `[☰]` Mini-Rail (`76px`).
+  3. **Consolidación `/company`** por pestañas (`Empresa · Sucursales · Personal · Roles · Papelera`) y saneamiento completo de iconos SVG (`SOLAR_ICON_REGISTRY`), permisos de Gimnasio y migración Flyway sobre `system_programs`/`vertical_profiles`.
 
 ---
 
@@ -133,7 +146,7 @@ status: "active"
 - **Desglose Modular por Oleadas:**
   1. **Oleada 1 — Catálogo, POS e Inventario *(implementada en `TASK-1025`–`TASK-1028`, `V48`)*:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus` e `inventory_items`; puentes `InventoryBridgePort`/`CatalogBridgePort`; cierre de fugas de inactivos y `<app-lifecycle-impact-modal>`.
   2. **Ajuste Transversal (`TASK-1044`) + Oleada 2 — Gimnasio, CRM y Motor Comercial (`TASK-1045`, `V49`):** Papelera única en Empresa, RBAC `*:delete`/`company:recycle_bin`, `membership_plans`, `customers`, `coaches`, `pricing_rules` y `promotions` + cierre fuga `CUSTOMER_INACTIVE`.
-  3. **Oleada 3 — Estructura, Seguridad y Reportería (`TASK-1046`, `V50`):** `branches` *(exclusivamente deshabilitación tras auditoría)*, `app_users` *(bloqueo ante turno `OPEN` para pausa y archivo)*, `roles` y `report_templates`. *(Nota: consolidación visual de Empresa por pestañas en [`PB-108`](./02_prioridad_p2_media.md#pb-108) para Sprint 11).*
+  3. **Oleada 3 — Estructura, Seguridad y Reportería (`TASK-1046`, `V50`):** `branches` *(exclusivamente deshabilitación tras auditoría)*, `app_users` *(bloqueo ante turno `OPEN` para pausa y archivo)*, `roles` y `report_templates`. *(Consolidación visual de `/company` por pestañas promovida a [`PB-108`](#pb-108) en Sprint 10).*
 
 ---
 
