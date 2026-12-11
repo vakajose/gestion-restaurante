@@ -13,7 +13,7 @@ tags:
   - performance
   - stress-testing
   - inventory
-last_updated: "2026-12-04"
+last_updated: "2026-12-10"
 ---
 
 # 🚀 Sprint 10 Planning — Hilos Transversales de Trabajo
@@ -34,6 +34,7 @@ Para equilibrar la capacidad de ejecución paralela con IA frente al foco de sup
 | **Hilo A** *(Técnico / Infra)* | **`INI-03`** | [`PB-101`](../product_backlog/01_prioridad_p1_alta.md#pb-101) + [`PB-102`](../product_backlog/01_prioridad_p1_alta.md#pb-102) | **Rendimiento, Estrés, Capacidad, Seguridad y Caché:** definir suite estándar reproducible de carga/estrés, medir techo real de tenants/usuarios en la infra actual (`v0.9.0-rc.4`), auditar postura de seguridad bajo carga, implementar **Caché de Menús y Permisos (`PB-102`)** y trazar plan de escalamiento. | **Análisis + Ejecución completa** |
 | **Hilo B** *(Producto / Gimnasio & Transversal)* | **`INI-01`** / **`INI-04`** | 1. [`PB-099`](../product_backlog/01_prioridad_p1_alta.md#pb-099)<br>2. [`PB-104`](../product_backlog/01_prioridad_p1_alta.md#pb-104)<br>3. [`PB-103`](../product_backlog/01_prioridad_p1_alta.md#pb-103) | **Secuencia interna recomendada:**<br>1. **POS & Acceso (`PB-099`):** Pago Mixto (genérico), Voz parametrizable en Kiosco, UX Pase Diario sin registro, y Marcado independiente (`KioskInputStrategy` sin robar foco al cajero).<br>2. **Coaches (`PB-104`):** Directorio de coaches/colaboradores, modalidad con/sin horario y motor de políticas de comisiones.<br>3. **Reportería Interactiva (`PB-103`):** Centro `/reports` screen-first (gráficos + tablas + impresión bajo demanda) conectado a **Accesos (`PB-095`)** y **Coaches (`PB-104`)**. | **Co-Diseño + Ejecución completa** |
 | **Hilo C** *(Arquitectura / Estudio)* | **`INI-02`** | [`PB-100`](../product_backlog/01_prioridad_p1_alta.md#pb-100) | **Redefinición Integral del Módulo de Inventario Independiente:** estudio profundo, modelo ER (costos, lotes, compras, materias primas, productos directos, integración POS y base para activos fijos), ADR y contratos `.api`. *(La construcción + Reporte de Stock queda planificada para **Sprint 11**).* | **Solo Fases 1 y 2 (Análisis y Spec Congelada)** |
+| **Hilo D** *(Integridad / Ciclo de Vida)* | **`INI-03`** | [`PB-105`](../product_backlog/01_prioridad_p1_alta.md#pb-105) *(absorbe `PB-056`)* | **Gobernanza de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados (`ADR-0039`):** ataque modular progresivo por oleadas — **Oleada 1** (Catálogo/POS/Inventario especificada y lista para ejecución `TASK-1025`–`TASK-1028`, `V48`), más **Análisis y Especificación** de **Oleada 2** (Gimnasio/CRM/Precios: `TASK-1029`) y **Oleada 3** (Estructura/Seguridad/Reportería: `TASK-1030`). | **Oleada 1 (Spec + Build) · Oleadas 2–3 (Análisis + Spec)** |
 
 ---
 

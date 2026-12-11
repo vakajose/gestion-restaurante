@@ -9,7 +9,7 @@ tags:
   - future
   - salon
   - kds
-last_updated: "2026-12-04"
+last_updated: "2026-12-10"
 status: "active"
 ---
 
@@ -17,7 +17,7 @@ status: "active"
 
 > [!NOTE]
 > **Definición de Prioridad P3:** Funcionalidades avanzadas, módulos complementarios y extensiones futuras que se abordarán en etapas maduras del producto o ante demanda específica de mercado.  
-> **Nota de Absorción:** `PB-055` (*Parametrización de Métodos de Pago Habilitados por Sucursal*) fue absorbido dentro de [`PB-099`](./01_prioridad_p1_alta.md#pb-099) (`TASK-1001`) en Sprint 10.  
+> **Nota de Absorción:** `PB-055` (*Parametrización de Métodos de Pago Habilitados por Sucursal*) fue absorbido dentro de [`PB-099`](./01_prioridad_p1_alta.md#pb-099) (`TASK-1001`) y `PB-056` (*Gobernanza de Eliminación Lógica*) fue promovido y absorbido por [`PB-105`](./01_prioridad_p1_alta.md#pb-105) (`ADR-0039`) en Sprint 10.  
 > ⬅️ **Navegación:** [Índice por Iniciativas](./README.md) | [Prioridad P0](./00_prioridad_p0_critica.md) | [Prioridad P1](./01_prioridad_p1_alta.md) | [Prioridad P2](./02_prioridad_p2_media.md)
 
 ---
@@ -90,5 +90,4 @@ status: "active"
 
 <a id="pb-056"></a>
 ### PB-056 [`INI-03`] [CORE/DATOS]: Gobernanza de Eliminación Lógica (`Soft Deletes`) y Trazabilidad Histórica
-- **Iniciativa:** `INI-03` | **Prioridad:** `P3 - Baja` | **Estado:** `En Backlog`
-- **Alcance:** Estandarizar columnas `deleted_at` / `deleted_by` y filtros JPA `@SQLRestriction("deleted_at IS NULL")` en entidades maestras.
+- **Estado:** `Promovido y absorbido por PB-105 (P1 — Sprint 10)` → Ver [`01_prioridad_p1_alta.md#pb-105`](./01_prioridad_p1_alta.md#pb-105) y [`ADR-0039`](../../adr/0039_entity_lifecycle_soft_delete_and_dependency_impact.md).

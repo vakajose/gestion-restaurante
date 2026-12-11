@@ -7,7 +7,7 @@ tags:
   - p1
   - high-priority
   - sprint-10
-last_updated: "2026-12-04"
+last_updated: "2026-12-10"
 status: "active"
 ---
 
@@ -30,6 +30,7 @@ status: "active"
 | **PB-101** | `INI-03` | Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Seguridad | `En Análisis` | **Sprint 10 (Hilo A)** |
 | **PB-102** | `INI-03` | Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | `En Backlog` | **Sprint 10 (Hilo A)** |
 | **PB-100** | `INI-02` | Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS) | `En Análisis` | **Sprint 10 (Hilo C: Spec) → Sprint 11 (Build)** |
+| **PB-105** | `INI-03` | Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados *(absorbe `PB-056`)* | `En Especificación / Sprint 10` | **Sprint 10 (Hilo D: Oleada 1 + Spec Oleadas 2–3)** |
 | **PB-004** | `INI-02` | Transferencias de Stock entre Sucursales (`StockTransfer`) | `En Backlog` | Post-`PB-100` |
 | **PB-033** | `INI-02` | Modelo de Inventario Parametrizable (Almacén General Centralizado vs Sucursal) | `En Backlog` | Post-`PB-100` |
 | **PB-024** | `INI-04` | Panel de Analítica, Métricas de Negocio y Rentabilidad Neta (`modules.analytics`) | `En Backlog` | Post-`PB-100` |
@@ -118,6 +119,20 @@ status: "active"
   1. Modelo unificado de inventario: **productos directos vendibles**, **materias primas/insumos**, **lotes y vencimientos**, **costos** (promedio ponderado / historial), **compras/recepción** y **mermas/ajustes**.
   2. Integración opcional y fluida con Catálogo y POS (stock en tiempo real, descuentos por venta, reversión en cancelaciones/devoluciones).
   3. Diseño estructural limpio que deje sentada la base extensible para **futuros activos fijos** (sin mezclar consumo operativo con depreciación/asignación).
+
+---
+
+<a id="pb-105"></a>
+### PB-105 [`INI-03`] [CORE/CATALOG/INVENTORY/GYM/ARQ]: Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados
+- **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
+- **Prioridad:** `P1 - Alta (Sprint 10 — Hilo D; absorbe `PB-056`)`
+- **Estado:** `Oleada 1 Especificada (ADR-0039) · Oleadas 2 y 3 Pendientes de Análisis/Spec`
+- **ADR Vinculado:** [`ADR-0039`](../../adr/0039_entity_lifecycle_soft_delete_and_dependency_impact.md)
+- **Contexto:** Separar formalmente en todas las entidades maestras los 3 estados del ciclo de vida (**Disponibilidad operativa**, **Deshabilitación/Pausa temporal visible `is_active`** y **Eliminación suave `deleted_at`/`deleted_by`**), con SKU inmutable (sin colisiones al restaurar), evaluación pre-vuelo de dependencias en cascada (🔴 estrictas vs 🟡 compatibles con resoluciones guiadas en un modal reutilizable) y vista de **Archivados** con restauración en estado pausado.
+- **Desglose Modular por Oleadas:**
+  1. **Oleada 1 — Catálogo, POS e Inventario *(especificada en `ADR-0039`)*:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus` e `inventory_items`; puentes `InventoryBridgePort`/`CatalogBridgePort`; cierre de fugas de inactivos en POS/Turnos; `<app-lifecycle-impact-modal>` y vista sencilla de **Archivados & Restauración**.
+  2. **Oleada 2 — Gimnasio, CRM y Motor Comercial *(pendiente análisis y spec detallada)*:** `membership_plans`, `customers`, `coaches`, `pricing_rules` y `promotions`.
+  3. **Oleada 3 — Estructura, Seguridad y Reportería *(pendiente análisis y spec detallada)*:** `branches`, `app_users`, `roles` y `report_templates`.
 
 ---
 

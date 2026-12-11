@@ -8,7 +8,7 @@ tags:
   - features
   - roadmap
   - sdd
-last_updated: "2026-12-04"
+last_updated: "2026-12-10"
 status: "active"
 ---
 
@@ -22,7 +22,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 9** (incluyendo `PB-068` resuelto en Sprint 7 y `PB-085`–`PB-096` en Sprint 9) residen archivados en [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-105`** (`PB-001`–`PB-104` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-106`** (`PB-001`–`PB-105` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -73,12 +73,12 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-101** — Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad en Infraestructura Actual | **P1** | `En Análisis` | Sprint 10 *(Hilo A)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-101) |
 | **PB-102** — Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | **P1** | `En Backlog` | Sprint 10 *(Hilo A, con `PB-101`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-102) |
+| **PB-105** — Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Archivados *(absorbe `PB-056`)* | **P1** | `En Especificación / Sprint 10` | Sprint 10 *(Hilo D: Oleada 1 Catálogo/Inv. + Spec Oleadas 2–3)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-105) |
 | **PB-090** — Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
 | **PB-006** — Desacoplamiento y Compatibilidad Multi-Motor SQL | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-006) |
 | **PB-013** — Evolución a Modelo de Dominio Rico (`Rich Domain Model`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-013) |
 | **PB-015** — Extracción de Generador de Secuencia Diaria de Órdenes (`SRP`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-015) |
 | **PB-053** — Extracción del Motor Transversal de Autorizaciones (`core.authorization`) | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-053) |
-| **PB-056** — Gobernanza de Eliminación Lógica (`Soft Deletes`) y Trazabilidad | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-056) |
 
 ---
 
