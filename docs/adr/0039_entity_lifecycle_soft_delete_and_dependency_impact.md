@@ -201,7 +201,7 @@ Para evitar un cambio monolítico de alto riesgo, la implementación se divide e
 | :---: | :--- | :--- |
 | **Oleada 1** | **Catálogo, POS e Inventario:** `dishes`, `combos`, `categories`, `ingredients`, `modifier_groups`, `daily_menus`, `inventory_items` + `<app-lifecycle-impact-modal>` + vista temporal Archivados | **Implementada y verificada** (Sprint 10: `TASK-1025`–`TASK-1028`, migración `V48`, `363` `@Test` Backend / `655` tests ERP Frontend) |
 | **Transversal 1** | **Papelera Centralizada en Empresa (`/company`) + RBAC granular (`*:delete`, `company:recycle_bin`)** + validación de colisión al restaurar | **Implementada y verificada** (`TASK-1044`, migración `V50`, `371` `@Test` Backend / `676` tests ERP Frontend) |
-| **Oleada 2** | **Gimnasio, CRM y Motor Comercial:** `membership_plans`, `customers`, `coaches`, `pricing_rules`, `promotions` + cierre de fuga Kiosco | **Especificada y aprobada** (`TASK-1029` cerrado; construcción en `TASK-1045`, migración `V51`) |
+| **Oleada 2** | **Gimnasio, CRM y Motor Comercial:** `membership_plans`, `customers`, `coaches`, `pricing_rules`, `promotions` + cierre de fuga Kiosco | **Implementada y verificada** (`TASK-1045`, migración `V51`, `382` `@Test` Backend / `679` tests ERP Frontend) |
 | **Oleada 3** | **Estructura, Seguridad y Reportería:** `branches` *(solo deshabilitación auditada)*, `app_users`, `roles`, `report_templates` | **Especificada y aprobada** (`TASK-1030` cerrado; construcción en `TASK-1046`, migración `V52`) |
 
 ---

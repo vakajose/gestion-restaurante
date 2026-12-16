@@ -1,5 +1,10 @@
 package com.restaurant.app.modules.pos.internal;
 
+import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.pos.api.CreatePromotionRequest;
 import com.restaurant.app.modules.pos.api.PromotionDto;
@@ -8,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -56,9 +60,66 @@ public class PromotionService {
 
     @Transactional(readOnly = true)
     public PromotionDto findPromotionById(UUID tenantId, UUID id) {
-        return promotionRepository.findByIdAndTenantId(id, tenantId)
+        return promotionRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
                 .map(this::toDto)
-                .orElseThrow(() -> new NoSuchElementException("Promoción no encontrada: " + id));
+                .orElseThrow(() -> new EntityNotFoundException("Promoción", id));
+    }
+
+    @Transactional(readOnly = true)
+    public LifecycleImpactDto evaluateImpact(UUID tenantId, UUID id, LifecycleAction action) {
+        Promotion promo = promotionRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Promoción", id));
+        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
+                LifecycleEntityType.PROMOTION,
+                promo.getId(),
+                promo.getName(),
+                action
+        );
+        if (promo.isActive()) {
+            boolean currentlyActive = promotionEngine.isPromotionActiveNow(
+                    promo,
+                    Instant.now(),
+                    PromotionEngine.DEFAULT_TIMEZONE,
+                    null
+            );
+            if (currentlyActive) {
+                acc.addWarning(
+                        "La promoción está vigente en este momento; "
+                                + (action == LifecycleAction.DELETE ? "al archivarla" : "al pausarla")
+                                + " dejará de aplicarse en el POS (las ventas anteriores conservan sus descuentos registrados)."
+                );
+            }
+        }
+        return acc.build();
+    }
+
+    public PromotionDto updateStatus(UUID tenantId, UUID id, boolean active) {
+        Promotion promo = promotionRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Promoción", id));
+        promo.setActive(active);
+        return toDto(promotionRepository.save(promo));
+    }
+
+    public void deletePromotion(UUID tenantId, UUID id, UUID actorUserId) {
+        Promotion promo = promotionRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Promoción", id));
+        promo.markDeleted(actorUserId);
+        promotionRepository.save(promo);
+    }
+
+    @Transactional(readOnly = true)
+    List<Promotion> listArchived(UUID tenantId) {
+        return promotionRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId);
+    }
+
+    public void restorePromotion(UUID tenantId, UUID id) {
+        Promotion promo = promotionRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Promoción", id));
+        if (!promo.isDeleted()) {
+            return;
+        }
+        promo.restorePaused();
+        promotionRepository.save(promo);
     }
 
     public PromotionDto createPromotion(UUID tenantId, CreatePromotionRequest req) {

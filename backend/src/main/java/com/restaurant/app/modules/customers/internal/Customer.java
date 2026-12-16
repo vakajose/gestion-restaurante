@@ -61,6 +61,12 @@ class Customer {
     @Column(nullable = false, length = 20)
     private CustomerStatus status = CustomerStatus.ACTIVE;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deleted_by")
+    private UUID deletedBy;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -189,6 +195,30 @@ class Customer {
 
     void setStatus(CustomerStatus status) {
         this.status = status != null ? status : CustomerStatus.ACTIVE;
+    }
+
+    Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    UUID getDeletedBy() {
+        return deletedBy;
+    }
+
+    boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    void markDeleted(UUID actorUserId) {
+        this.deletedAt = Instant.now();
+        this.deletedBy = actorUserId;
+        this.status = CustomerStatus.INACTIVE;
+    }
+
+    void restoreInactive() {
+        this.deletedAt = null;
+        this.deletedBy = null;
+        this.status = CustomerStatus.INACTIVE;
     }
 
     Instant getCreatedAt() {

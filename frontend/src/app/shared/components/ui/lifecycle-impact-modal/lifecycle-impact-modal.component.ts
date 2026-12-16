@@ -48,6 +48,18 @@ import { UiButtonVariant } from '../button/button.component';
                   <li>{{ blocker.message }}</li>
                 }
               </ul>
+              @if (allowPauseFallback() && imp.action === 'DELETE') {
+                <div class="mt-3 pt-2.5 border-t border-rose-200/80 dark:border-rose-500/20 flex justify-end">
+                  <button
+                    type="button"
+                    data-testid="lifecycle-pause-instead-btn"
+                    class="rounded-md border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200"
+                    (click)="onPauseInstead()"
+                  >
+                    Pausar en su lugar
+                  </button>
+                </div>
+              }
             </div>
           }
 
@@ -85,13 +97,29 @@ import { UiButtonVariant } from '../button/button.component';
                 <span>Dependientes compatibles ({{ imp.compatibleDependents.length }})</span>
               </div>
               <p class="text-xs text-amber-800 dark:text-amber-300 mb-2">
-                Pueden continuar funcionando con el ajuste seleccionado:
+                @if (allowDependentSelection()) {
+                  Selecciona cuáles dependientes deseas pausar junto con este elemento:
+                } @else {
+                  Pueden continuar funcionando con el ajuste seleccionado:
+                }
               </p>
-              <ul class="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+              <ul class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                 @for (dep of imp.compatibleDependents; track dep.entityId + dep.entityType) {
                   <li class="rounded-md bg-white/80 dark:bg-slate-900/60 border border-amber-200/80 dark:border-amber-500/20 px-3 py-2 text-xs">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="font-semibold text-slate-900 dark:text-slate-100">{{ dep.entityName }}</span>
+                      @if (allowDependentSelection()) {
+                        <label class="flex items-center gap-2 cursor-pointer flex-1">
+                          <input
+                            type="checkbox"
+                            class="rounded border-slate-300 text-primary focus:ring-primary"
+                            [checked]="isDependentSelected(dep.entityId)"
+                            (change)="toggleDependentSelection(dep.entityId, $any($event.target).checked)"
+                          />
+                          <span class="font-semibold text-slate-900 dark:text-slate-100">{{ dep.entityName }}</span>
+                        </label>
+                      } @else {
+                        <span class="font-semibold text-slate-900 dark:text-slate-100">{{ dep.entityName }}</span>
+                      }
                       <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                         {{ entityTypeLabel(dep.entityType) }}
                       </span>
@@ -253,14 +281,18 @@ export class LifecycleImpactModalComponent {
   readonly isSubmitting = input<boolean>(false);
   readonly reassignCategories = input<CategoryDto[]>([]);
   readonly reassignIngredients = input<IngredientDto[]>([]);
+  readonly allowDependentSelection = input<boolean>(false);
+  readonly allowPauseFallback = input<boolean>(false);
 
   readonly confirmExecution = output<LifecycleExecutionRequest>();
   readonly cancelModal = output<void>();
+  readonly pauseInstead = output<void>();
 
   readonly selectedResolution = signal<LifecycleResolutionStrategy | null>(null);
   readonly targetCategoryId = signal<string>('');
   readonly targetIngredientId = signal<string>('');
   readonly applyToLinkedInventory = signal<boolean>(false);
+  readonly selectedDependentIds = signal<string[]>([]);
 
   readonly eligibleCategories = computed(() => {
     const currentId = this.impact()?.entityId;
@@ -329,6 +361,7 @@ export class LifecycleImpactModalComponent {
         this.targetCategoryId.set('');
         this.targetIngredientId.set('');
         this.applyToLinkedInventory.set(false);
+        this.selectedDependentIds.set([]);
         return;
       }
       const firstResolution = imp.availableResolutions?.[0]?.strategy ?? null;
@@ -338,11 +371,29 @@ export class LifecycleImpactModalComponent {
       const ings = this.reassignIngredients().filter((i) => i.id !== imp.entityId);
       this.targetIngredientId.set(ings[0]?.id ?? '');
       this.applyToLinkedInventory.set(false);
+      this.selectedDependentIds.set([]);
     });
   }
 
   onResolutionSelected(strategy: LifecycleResolutionStrategy): void {
     this.selectedResolution.set(strategy);
+  }
+
+  isDependentSelected(entityId: string): boolean {
+    return this.selectedDependentIds().includes(entityId);
+  }
+
+  toggleDependentSelection(entityId: string, checked: boolean): void {
+    this.selectedDependentIds.update((list) => {
+      if (checked) {
+        return list.includes(entityId) ? list : [...list, entityId];
+      }
+      return list.filter((id) => id !== entityId);
+    });
+  }
+
+  onPauseInstead(): void {
+    this.pauseInstead.emit();
   }
 
   submitExecution(): void {
@@ -359,6 +410,9 @@ export class LifecycleImpactModalComponent {
           ? this.targetIngredientId() || null
           : null,
       applyToLinkedInventory: this.applyToLinkedInventory(),
+      ...(this.allowDependentSelection()
+        ? { selectedDependentIds: this.selectedDependentIds() }
+        : {}),
     });
   }
 
@@ -382,6 +436,16 @@ export class LifecycleImpactModalComponent {
         return 'Menú';
       case 'INVENTORY_ITEM':
         return 'Inventario';
+      case 'MEMBERSHIP_PLAN':
+        return 'Plan';
+      case 'CUSTOMER':
+        return 'Socio';
+      case 'COACH':
+        return 'Coach';
+      case 'PRICING_RULE':
+        return 'Regla';
+      case 'PROMOTION':
+        return 'Promoción';
     }
   }
 }

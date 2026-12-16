@@ -1,10 +1,11 @@
 import { Injectable, inject, signal, computed, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { RestaurantPosDb } from '../db/app.database';
 import { LocalOrderRepository } from '../repositories/local-order.repository';
 import { LocalCatalogRepository } from '../repositories/local-catalog.repository';
+import { LifecycleAction, LifecycleImpactDto } from '../models/lifecycle.models';
 import { LocalShiftRepository } from '../repositories/local-shift.repository';
 import {
   CartItem,
@@ -1367,6 +1368,15 @@ export class PosService {
 
   updatePricingRule(id: string, request: UpdatePricingRuleRequest): Observable<PricingRuleDto> {
     return this.http.put<PricingRuleDto>(`/api/v1/pos/pricing-rules/${id}`, request);
+  }
+
+  getPricingRuleLifecycleImpact(id: string, action: LifecycleAction): Observable<LifecycleImpactDto> {
+    const params = new HttpParams().set('action', action);
+    return this.http.get<LifecycleImpactDto>(`/api/v1/pos/pricing-rules/${id}/lifecycle-impact`, { params });
+  }
+
+  updatePricingRuleStatus(id: string, isActive: boolean): Observable<PricingRuleDto> {
+    return this.http.patch<PricingRuleDto>(`/api/v1/pos/pricing-rules/${id}/status`, { isActive });
   }
 
   deletePricingRule(id: string): Observable<void> {

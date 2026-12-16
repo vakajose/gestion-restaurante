@@ -10,13 +10,18 @@ import java.util.UUID;
 
 interface PricingRuleRepository extends JpaRepository<PricingRule, UUID> {
 
-    List<PricingRule> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+    List<PricingRule> findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(UUID tenantId);
 
     Optional<PricingRule> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    Optional<PricingRule> findByIdAndTenantIdAndDeletedAtIsNull(UUID id, UUID tenantId);
+
+    List<PricingRule> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
 
     @Query("""
         SELECT r FROM PricingRule r
         WHERE r.tenantId = :tenantId
+          AND r.deletedAt IS NULL
           AND r.isActive = true
           AND (r.branchId IS NULL OR r.branchId = :branchId)
         ORDER BY r.createdAt DESC
@@ -29,6 +34,7 @@ interface PricingRuleRepository extends JpaRepository<PricingRule, UUID> {
     @Query("""
         SELECT r FROM PricingRule r
         WHERE r.tenantId = :tenantId
+          AND r.deletedAt IS NULL
           AND (:branchId IS NULL OR r.branchId IS NULL OR r.branchId = :branchId)
         ORDER BY r.createdAt DESC
     """)

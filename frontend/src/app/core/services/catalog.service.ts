@@ -511,6 +511,8 @@ export class CatalogService {
         return 'modifier-groups';
       case 'DAILY_MENU':
         return 'menus';
+      default:
+        throw new Error(`Tipo de entidad de catálogo no soportado: ${entityType}`);
     }
   }
 }

@@ -2,6 +2,10 @@ package com.restaurant.app.modules.pos.internal;
 
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.pos.api.CreatePricingRuleRequest;
 import com.restaurant.app.modules.pos.api.EvaluatePricingRequest;
@@ -85,7 +89,7 @@ public class PricingRuleService {
     public PricingRuleDto updateRule(UUID tenantId, UUID ruleId, UpdatePricingRuleRequest request) {
         validateRuleRequest(request.ruleType(), request.discountType(), request.targetScope(), request.conditionsJson(), request.discountValue());
 
-        PricingRule rule = pricingRuleRepository.findByIdAndTenantId(ruleId, tenantId)
+        PricingRule rule = pricingRuleRepository.findByIdAndTenantIdAndDeletedAtIsNull(ruleId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Regla de Precios", ruleId));
 
         rule.setBranchId(request.branchId());
@@ -117,22 +121,72 @@ public class PricingRuleService {
 
     @Transactional(readOnly = true)
     public PricingRuleDto getRuleById(UUID tenantId, UUID ruleId) {
-        return pricingRuleRepository.findByIdAndTenantId(ruleId, tenantId)
+        return pricingRuleRepository.findByIdAndTenantIdAndDeletedAtIsNull(ruleId, tenantId)
             .map(this::toDto)
             .orElseThrow(() -> new EntityNotFoundException("Regla de Precios", ruleId));
     }
 
-    public void deleteRule(UUID tenantId, UUID ruleId) {
-        PricingRule rule = pricingRuleRepository.findByIdAndTenantId(ruleId, tenantId)
+    @Transactional(readOnly = true)
+    public LifecycleImpactDto evaluateImpact(UUID tenantId, UUID ruleId, LifecycleAction action) {
+        PricingRule rule = pricingRuleRepository.findByIdAndTenantIdAndDeletedAtIsNull(ruleId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Regla de Precios", ruleId));
-        pricingRuleRepository.delete(rule);
+        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
+            LifecycleEntityType.PRICING_RULE,
+            rule.getId(),
+            rule.getName(),
+            action
+        );
+        if (rule.isActive()) {
+            String timezone = getBranchTimezone(tenantId, rule.getBranchId());
+            if (isRuleActiveNow(rule, Instant.now(), timezone)) {
+                acc.addWarning(
+                    "Esta regla de precios está vigente y aplicándose actualmente en POS; "
+                        + (action == LifecycleAction.DELETE ? "al archivarla" : "al pausarla")
+                        + " dejará de aplicarse en nuevos pedidos (los pedidos históricos conservan su snapshot)."
+                );
+            }
+        }
+        return acc.build();
+    }
+
+    public void deleteRule(UUID tenantId, UUID ruleId) {
+        deleteRule(tenantId, ruleId, null);
+    }
+
+    public void deleteRule(UUID tenantId, UUID ruleId, UUID actorUserId) {
+        PricingRule rule = pricingRuleRepository.findByIdAndTenantIdAndDeletedAtIsNull(ruleId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Regla de Precios", ruleId));
+        rule.markDeleted(actorUserId);
+        pricingRuleRepository.save(rule);
     }
 
     public PricingRuleDto toggleActive(UUID tenantId, UUID ruleId) {
-        PricingRule rule = pricingRuleRepository.findByIdAndTenantId(ruleId, tenantId)
+        PricingRule rule = pricingRuleRepository.findByIdAndTenantIdAndDeletedAtIsNull(ruleId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Regla de Precios", ruleId));
         rule.setActive(!rule.isActive());
         return toDto(pricingRuleRepository.save(rule));
+    }
+
+    public PricingRuleDto updateStatus(UUID tenantId, UUID ruleId, boolean active) {
+        PricingRule rule = pricingRuleRepository.findByIdAndTenantIdAndDeletedAtIsNull(ruleId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Regla de Precios", ruleId));
+        rule.setActive(active);
+        return toDto(pricingRuleRepository.save(rule));
+    }
+
+    @Transactional(readOnly = true)
+    List<PricingRule> listArchived(UUID tenantId) {
+        return pricingRuleRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId);
+    }
+
+    public void restoreRule(UUID tenantId, UUID ruleId) {
+        PricingRule rule = pricingRuleRepository.findByIdAndTenantId(ruleId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Regla de Precios", ruleId));
+        if (!rule.isDeleted()) {
+            return;
+        }
+        rule.restorePaused();
+        pricingRuleRepository.save(rule);
     }
 
     @Transactional(readOnly = true)

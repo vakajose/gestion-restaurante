@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.subscriptions.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.modules.subscriptions.api.CreateSubscriptionPlanRequest;
 import com.restaurant.app.modules.subscriptions.api.ReplacePlanTriggersRequest;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionPlanDto;
@@ -9,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,7 +36,7 @@ class SubscriptionPlanController {
         this.planService = planService;
     }
 
-    record UpdatePlanStatusRequest(@NotNull Boolean isActive) {
+    record UpdatePlanStatusRequest(@NotNull Boolean isActive, LifecycleExecutionRequest execution) {
     }
 
     @GetMapping
@@ -56,13 +60,32 @@ class SubscriptionPlanController {
         return ResponseEntity.ok(planService.updatePlan(planId, req));
     }
 
+    @GetMapping("/{planId}/lifecycle-impact")
+    @PreAuthorize("hasAuthority('subscription_plans:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getLifecycleImpact(
+        @PathVariable UUID planId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        return ResponseEntity.ok(planService.evaluateImpact(planId, action));
+    }
+
     @PatchMapping("/{planId}/status")
     @PreAuthorize("hasAuthority('subscription_plans:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<SubscriptionPlanDto> updateStatus(
         @PathVariable UUID planId,
         @Valid @RequestBody UpdatePlanStatusRequest req
     ) {
-        return ResponseEntity.ok(planService.updateStatus(planId, Boolean.TRUE.equals(req.isActive())));
+        return ResponseEntity.ok(planService.updateStatus(planId, Boolean.TRUE.equals(req.isActive()), req.execution()));
+    }
+
+    @DeleteMapping("/{planId}")
+    @PreAuthorize("hasAuthority('subscriptions:delete') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<Void> deletePlan(
+        @PathVariable UUID planId,
+        @RequestBody(required = false) LifecycleExecutionRequest execution
+    ) {
+        planService.deletePlan(planId, execution);
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{planId}/triggers")

@@ -68,6 +68,12 @@ class Coach {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deleted_by")
+    private UUID deletedBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -237,6 +243,30 @@ class Coach {
 
     void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    UUID getDeletedBy() {
+        return deletedBy;
+    }
+
+    boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    void markDeleted(UUID actorUserId) {
+        this.deletedAt = Instant.now();
+        this.deletedBy = actorUserId;
+        this.status = CoachStatus.INACTIVE;
+    }
+
+    void restoreInactive() {
+        this.deletedAt = null;
+        this.deletedBy = null;
+        this.status = CoachStatus.INACTIVE;
     }
 
     Instant getCreatedAt() {

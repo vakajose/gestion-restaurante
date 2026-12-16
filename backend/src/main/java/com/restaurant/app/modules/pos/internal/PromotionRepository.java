@@ -10,13 +10,17 @@ import java.util.UUID;
 
 interface PromotionRepository extends JpaRepository<Promotion, UUID> {
 
-    List<Promotion> findByTenantId(UUID tenantId);
+    List<Promotion> findByTenantIdAndDeletedAtIsNull(UUID tenantId);
 
     Optional<Promotion> findByIdAndTenantId(UUID id, UUID tenantId);
 
-    @Query("SELECT DISTINCT p FROM Promotion p LEFT JOIN FETCH p.branches WHERE p.tenantId = :tenantId AND p.isActive = true")
+    Optional<Promotion> findByIdAndTenantIdAndDeletedAtIsNull(UUID id, UUID tenantId);
+
+    List<Promotion> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
+
+    @Query("SELECT DISTINCT p FROM Promotion p LEFT JOIN FETCH p.branches WHERE p.tenantId = :tenantId AND p.deletedAt IS NULL AND p.isActive = true")
     List<Promotion> findActiveWithBranchesByTenantId(@Param("tenantId") UUID tenantId);
 
-    @Query("SELECT DISTINCT p FROM Promotion p LEFT JOIN FETCH p.branches WHERE p.tenantId = :tenantId")
+    @Query("SELECT DISTINCT p FROM Promotion p LEFT JOIN FETCH p.branches WHERE p.tenantId = :tenantId AND p.deletedAt IS NULL")
     List<Promotion> findAllWithBranchesByTenantId(@Param("tenantId") UUID tenantId);
 }

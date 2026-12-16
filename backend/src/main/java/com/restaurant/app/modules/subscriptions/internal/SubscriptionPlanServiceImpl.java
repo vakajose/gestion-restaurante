@@ -1,32 +1,52 @@
 package com.restaurant.app.modules.subscriptions.internal;
 
+import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.subscriptions.api.BranchScope;
+import com.restaurant.app.modules.subscriptions.api.CatalogItemKind;
 import com.restaurant.app.modules.subscriptions.api.CreateSubscriptionPlanRequest;
 import com.restaurant.app.modules.subscriptions.api.PlanMode;
 import com.restaurant.app.modules.subscriptions.api.PlanTriggerDto;
 import com.restaurant.app.modules.subscriptions.api.ReplacePlanTriggersRequest;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionPlanDto;
+import com.restaurant.app.modules.subscriptions.api.SubscriptionStatus;
 import com.restaurant.app.modules.subscriptions.api.TriggerSource;
 import com.restaurant.app.modules.subscriptions.api.UpdateSubscriptionPlanRequest;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 class SubscriptionPlanServiceImpl {
 
+    private static final List<SubscriptionStatus> ACTIVE_PLAN_STATUSES = List.of(
+        SubscriptionStatus.ACTIVE,
+        SubscriptionStatus.FROZEN,
+        SubscriptionStatus.SCHEDULED
+    );
+
     private final SubscriptionPlanRepository planRepository;
     private final SubscriptionPlanBranchRepository planBranchRepository;
     private final SubscriptionPlanTriggerRepository planTriggerRepository;
     private final BranchPublicApi branchPublicApi;
+    private final CustomerSubscriptionRepository customerSubscriptionRepository;
+    private final ObjectProvider<CatalogPublicApi> catalogPublicApiProvider;
 
     SubscriptionPlanServiceImpl(
         SubscriptionPlanRepository planRepository,
@@ -34,18 +54,34 @@ class SubscriptionPlanServiceImpl {
         SubscriptionPlanTriggerRepository planTriggerRepository,
         BranchPublicApi branchPublicApi
     ) {
+        this(planRepository, planBranchRepository, planTriggerRepository, branchPublicApi, null, null);
+    }
+
+    @Autowired
+    SubscriptionPlanServiceImpl(
+        SubscriptionPlanRepository planRepository,
+        SubscriptionPlanBranchRepository planBranchRepository,
+        SubscriptionPlanTriggerRepository planTriggerRepository,
+        BranchPublicApi branchPublicApi,
+        ObjectProvider<CustomerSubscriptionRepository> customerSubscriptionRepositoryProvider,
+        ObjectProvider<CatalogPublicApi> catalogPublicApiProvider
+    ) {
         this.planRepository = planRepository;
         this.planBranchRepository = planBranchRepository;
         this.planTriggerRepository = planTriggerRepository;
         this.branchPublicApi = branchPublicApi;
+        this.customerSubscriptionRepository = customerSubscriptionRepositoryProvider != null
+            ? customerSubscriptionRepositoryProvider.getIfAvailable()
+            : null;
+        this.catalogPublicApiProvider = catalogPublicApiProvider;
     }
 
     @Transactional(readOnly = true)
     public List<SubscriptionPlanDto> listPlans(Boolean activeOnly) {
         UUID tenantId = TenantContextHolder.getTenantId();
         List<SubscriptionPlan> plans = Boolean.TRUE.equals(activeOnly)
-            ? planRepository.findByTenantIdAndIsActiveOrderBySelectionPriorityAscNameAsc(tenantId, true)
-            : planRepository.findByTenantIdOrderBySelectionPriorityAscNameAsc(tenantId);
+            ? planRepository.findByTenantIdAndIsActiveAndDeletedAtIsNullOrderBySelectionPriorityAscNameAsc(tenantId, true)
+            : planRepository.findByTenantIdAndDeletedAtIsNullOrderBySelectionPriorityAscNameAsc(tenantId);
 
         if (plans.isEmpty()) {
             return List.of();
@@ -97,7 +133,7 @@ class SubscriptionPlanServiceImpl {
     @Transactional
     public SubscriptionPlanDto updatePlan(UUID planId, UpdateSubscriptionPlanRequest req) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        SubscriptionPlan plan = planRepository.findByIdAndTenantId(planId, tenantId)
+        SubscriptionPlan plan = planRepository.findByIdAndTenantIdAndDeletedAtIsNull(planId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
 
         validatePlanSpec(req.planMode(), req.durationDays(), req.totalSessions(), req.branchScope(), req.defaultBranchId(), req.allowedBranchIds(), tenantId);
@@ -127,25 +163,191 @@ class SubscriptionPlanServiceImpl {
         return toDto(saved, savedBranches, triggers);
     }
 
+    @Transactional(readOnly = true)
+    public LifecycleImpactDto evaluateImpact(UUID planId, LifecycleAction action) {
+        UUID tenantId = TenantContextHolder.getTenantId();
+        SubscriptionPlan plan = planRepository.findByIdAndTenantIdAndDeletedAtIsNull(planId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
+
+        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
+            com.restaurant.app.core.lifecycle.api.LifecycleEntityType.MEMBERSHIP_PLAN,
+            plan.getId(),
+            plan.getName(),
+            action
+        );
+
+        List<SubscriptionPlanTrigger> triggers = planTriggerRepository.findByPlanIdAndTenantId(planId, tenantId);
+        CatalogPublicApi catalogApi = catalogPublicApiProvider != null ? catalogPublicApiProvider.getIfAvailable() : null;
+        if (catalogApi != null) {
+            for (SubscriptionPlanTrigger trigger : triggers) {
+                if (!trigger.isActive() || trigger.getTriggerSource() != TriggerSource.CATALOG_ITEM || trigger.getCatalogItemId() == null) {
+                    continue;
+                }
+                addSellableTriggerDependent(catalogApi, trigger, acc);
+            }
+        }
+
+        long activeSubs = customerSubscriptionRepository != null
+            ? customerSubscriptionRepository.countByTenantIdAndPlanIdAndStatusIn(tenantId, planId, ACTIVE_PLAN_STATUSES)
+            : 0L;
+
+        if (action == LifecycleAction.DISABLE && activeSubs > 0) {
+            acc.addWarning("Existen " + activeSubs + " suscripción(es) vigente(s) asociadas a este plan; conservarán su vigencia hasta expirar.");
+        } else if (action == LifecycleAction.DELETE) {
+            if (activeSubs > 0) {
+                acc.addBlocker(
+                    "ACTIVE_SUBSCRIPTIONS",
+                    "No se puede archivar porque existen " + activeSubs
+                        + " suscripción(es) vigente(s) (ACTIVE/FROZEN/SCHEDULED). Pausa el plan para detener nuevas ventas hasta que venzan."
+                );
+            }
+            if (!triggers.isEmpty()) {
+                acc.addWarning("Al archivar se desactivarán automáticamente las reglas/disparadores de este plan.");
+            }
+        }
+
+        return acc.build();
+    }
+
     @Transactional
     public SubscriptionPlanDto updateStatus(UUID planId, boolean active) {
+        return updateStatus(planId, active, LifecycleExecutionRequest.empty());
+    }
+
+    @Transactional
+    public SubscriptionPlanDto updateStatus(UUID planId, boolean active, LifecycleExecutionRequest execution) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        SubscriptionPlan plan = planRepository.findByIdAndTenantId(planId, tenantId)
+        SubscriptionPlan plan = planRepository.findByIdAndTenantIdAndDeletedAtIsNull(planId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
         plan.setActive(active);
         SubscriptionPlan saved = planRepository.save(plan);
+
+        List<SubscriptionPlanTrigger> triggers = planTriggerRepository.findByPlanIdAndTenantId(planId, tenantId);
+        if (!active && execution != null && !execution.selectedDependentIds().isEmpty()) {
+            pauseSelectedTriggerSellables(tenantId, triggers, execution.selectedDependentIds());
+        }
+
         List<UUID> branchIds = planBranchRepository.findByPlanIdAndTenantId(planId, tenantId).stream()
             .map(SubscriptionPlanBranch::getBranchId)
             .toList();
-        List<PlanTriggerDto> triggers = planTriggerRepository.findByPlanIdAndTenantId(planId, tenantId).stream()
+        List<PlanTriggerDto> triggerDtos = triggers.stream()
             .map(this::toTriggerDto)
             .toList();
-        return toDto(saved, branchIds, triggers);
+        return toDto(saved, branchIds, triggerDtos);
+    }
+
+    @Transactional
+    public void deletePlan(UUID planId, LifecycleExecutionRequest execution) {
+        UUID tenantId = TenantContextHolder.getTenantId();
+        SubscriptionPlan plan = planRepository.findByIdAndTenantIdAndDeletedAtIsNull(planId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
+
+        long activeSubs = customerSubscriptionRepository != null
+            ? customerSubscriptionRepository.countByTenantIdAndPlanIdAndStatusIn(tenantId, planId, ACTIVE_PLAN_STATUSES)
+            : 0L;
+        if (activeSubs > 0) {
+            throw new BusinessRuleException(
+                "No se puede archivar el plan porque tiene " + activeSubs + " suscripción(es) vigente(s). Pausa el plan primero."
+            );
+        }
+
+        plan.markDeleted(TenantContextHolder.getUserId());
+        planRepository.save(plan);
+
+        List<SubscriptionPlanTrigger> triggers = planTriggerRepository.findByPlanIdAndTenantId(planId, tenantId);
+        for (SubscriptionPlanTrigger trigger : triggers) {
+            if (trigger.isActive()) {
+                trigger.setActive(false);
+            }
+        }
+        planTriggerRepository.saveAll(triggers);
+
+        if (execution != null && !execution.selectedDependentIds().isEmpty()) {
+            pauseSelectedTriggerSellables(tenantId, triggers, execution.selectedDependentIds());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    List<SubscriptionPlan> listArchived(UUID tenantId) {
+        return planRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId);
+    }
+
+    @Transactional
+    void restorePlan(UUID tenantId, UUID planId) {
+        SubscriptionPlan plan = planRepository.findByIdAndTenantId(planId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
+        if (!plan.isDeleted()) {
+            return;
+        }
+        plan.restorePaused();
+        planRepository.save(plan);
+    }
+
+    private void addSellableTriggerDependent(
+        CatalogPublicApi catalogApi,
+        SubscriptionPlanTrigger trigger,
+        LifecycleImpactAccumulator acc
+    ) {
+        UUID itemId = trigger.getCatalogItemId();
+        if (trigger.getCatalogItemKind() == CatalogItemKind.COMBO) {
+            var comboOpt = catalogApi.findComboById(itemId);
+            if (comboOpt.isPresent() && comboOpt.get().isActive()) {
+                acc.addCompatibleDependent(
+                    "COMBO",
+                    itemId,
+                    comboOpt.get().name(),
+                    "Combo POS que activa este plan al venderse.",
+                    "KEEP_DEPENDENTS"
+                );
+                return;
+            }
+        }
+        var dishOpt = catalogApi.findDishById(itemId);
+        if (dishOpt.isPresent() && dishOpt.get().isActive()) {
+            acc.addCompatibleDependent(
+                "DISH",
+                itemId,
+                dishOpt.get().name(),
+                "Vendible POS que activa este plan al venderse.",
+                "KEEP_DEPENDENTS"
+            );
+        } else {
+            var comboFallback = catalogApi.findComboById(itemId);
+            if (comboFallback.isPresent() && comboFallback.get().isActive()) {
+                acc.addCompatibleDependent(
+                    "COMBO",
+                    itemId,
+                    comboFallback.get().name(),
+                    "Combo POS que activa este plan al venderse.",
+                    "KEEP_DEPENDENTS"
+                );
+            }
+        }
+    }
+
+    private void pauseSelectedTriggerSellables(
+        UUID tenantId,
+        List<SubscriptionPlanTrigger> triggers,
+        List<UUID> selectedIds
+    ) {
+        CatalogPublicApi catalogApi = catalogPublicApiProvider != null ? catalogPublicApiProvider.getIfAvailable() : null;
+        if (catalogApi == null) {
+            return;
+        }
+        Set<UUID> planSellableIds = triggers.stream()
+            .filter(t -> t.getTriggerSource() == TriggerSource.CATALOG_ITEM && t.getCatalogItemId() != null)
+            .map(SubscriptionPlanTrigger::getCatalogItemId)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+        for (UUID selectedId : selectedIds) {
+            if (selectedId != null && planSellableIds.contains(selectedId)) {
+                catalogApi.deactivateSellableIfActive(tenantId, selectedId);
+            }
+        }
     }
 
     @Transactional
     public void seedStarterPlansForGymOnboarding(UUID tenantId, UUID branchId) {
-        if (tenantId == null || !planRepository.findByTenantIdOrderBySelectionPriorityAscNameAsc(tenantId).isEmpty()) {
+        if (tenantId == null || !planRepository.findByTenantIdAndDeletedAtIsNullOrderBySelectionPriorityAscNameAsc(tenantId).isEmpty()) {
             return;
         }
         SubscriptionPlan monthly = new SubscriptionPlan(tenantId, "Plan Mensual Full", PlanMode.DURATION);
@@ -176,7 +378,7 @@ class SubscriptionPlanServiceImpl {
     @Transactional
     public SubscriptionPlanDto replaceTriggers(UUID planId, ReplacePlanTriggersRequest req) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        SubscriptionPlan plan = planRepository.findByIdAndTenantId(planId, tenantId)
+        SubscriptionPlan plan = planRepository.findByIdAndTenantIdAndDeletedAtIsNull(planId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
 
         for (ReplacePlanTriggersRequest.TriggerItem item : req.triggers()) {

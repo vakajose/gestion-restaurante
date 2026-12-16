@@ -20,4 +20,8 @@ interface AccessCredentialRepository extends JpaRepository<AccessCredential, UUI
     Optional<AccessCredential> findByTenantIdAndCredentialValueAndIsActiveTrue(UUID tenantId, String credentialValue);
 
     boolean existsByTenantIdAndCredentialValueAndIsActiveTrue(UUID tenantId, String credentialValue);
+
+    List<AccessCredential> findByTenantIdAndCustomerIdAndIsActiveTrue(UUID tenantId, UUID customerId);
+
+    long countByTenantIdAndCustomerIdAndIsActiveTrue(UUID tenantId, UUID customerId);
 }

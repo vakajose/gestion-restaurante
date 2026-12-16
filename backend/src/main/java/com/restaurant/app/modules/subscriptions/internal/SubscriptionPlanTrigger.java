@@ -83,5 +83,6 @@ class SubscriptionPlanTrigger {
     CatalogItemKind getCatalogItemKind() { return catalogItemKind; }
     int getQuantityMultiplier() { return quantityMultiplier; }
     boolean isActive() { return isActive; }
+    void setActive(boolean active) { isActive = active; }
     Instant getCreatedAt() { return createdAt; }
 }

@@ -23,13 +23,18 @@ interface CustomerRepository extends JpaRepository<Customer, UUID>, JpaSpecifica
 
     Optional<Customer> findByIdAndTenantId(UUID id, UUID tenantId);
 
+    Optional<Customer> findByIdAndTenantIdAndDeletedAtIsNull(UUID id, UUID tenantId);
+
     List<Customer> findByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);
 
-    List<Customer> findByTenantIdAndStatusOrderByFullNameAsc(UUID tenantId, CustomerStatus status);
+    List<Customer> findByTenantIdAndStatusAndDeletedAtIsNullOrderByFullNameAsc(UUID tenantId, CustomerStatus status);
+
+    List<Customer> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
 
     @Query("""
         SELECT c FROM Customer c
         WHERE c.tenantId = :tenantId
+          AND c.deletedAt IS NULL
           AND c.documentNumber IS NOT NULL
           AND UPPER(TRIM(c.documentNumber)) = :normalizedDoc
         """)
@@ -48,6 +53,7 @@ interface CustomerRepository extends JpaRepository<Customer, UUID>, JpaSpecifica
         Specification<Customer> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("tenantId"), tenantId));
+            predicates.add(cb.isNull(root.get("deletedAt")));
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }

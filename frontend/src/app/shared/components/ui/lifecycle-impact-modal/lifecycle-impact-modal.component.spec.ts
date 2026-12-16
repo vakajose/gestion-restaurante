@@ -161,4 +161,49 @@ describe('LifecycleImpactModalComponent', () => {
     fixture.detectChanges();
     expect(component.isConfirmDisabled()).toBe(true);
   });
+
+  it('permite seleccionar dependientes compatibles con checkboxes y botón Pausar en su lugar ante bloqueo', () => {
+    const blockedPlanImpact: LifecycleImpactDto = {
+      entityType: 'MEMBERSHIP_PLAN',
+      entityId: 'plan-1',
+      entityName: 'Plan VIP',
+      action: 'DELETE',
+      canProceed: false,
+      blockers: [{ code: 'ACTIVE_SUBSCRIPTIONS', message: 'Existen 2 suscripciones vigentes.' }],
+      strictDependents: [],
+      compatibleDependents: [
+        {
+          entityType: 'DISH',
+          entityId: 'sellable-1',
+          entityName: 'Pase VIP Mensual',
+          severity: 'COMPATIBLE',
+          reason: 'Vendible POS que activa este plan al venderse.',
+        },
+      ],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    };
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('impact', blockedPlanImpact);
+    fixture.componentRef.setInput('allowDependentSelection', true);
+    fixture.componentRef.setInput('allowPauseFallback', true);
+    fixture.detectChanges();
+
+    const pauseInsteadSpy = vi.fn();
+    component.pauseInstead.subscribe(pauseInsteadSpy);
+
+    const checkbox = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox).toBeTruthy();
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.selectedDependentIds()).toEqual(['sellable-1']);
+
+    const pauseBtn = fixture.nativeElement.querySelector('[data-testid="lifecycle-pause-instead-btn"]') as HTMLButtonElement;
+    expect(pauseBtn).toBeTruthy();
+    pauseBtn.click();
+    expect(pauseInsteadSpy).toHaveBeenCalledOnce();
+  });
 });

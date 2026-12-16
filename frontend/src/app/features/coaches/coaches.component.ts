@@ -1,14 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { CoachesService } from '../../core/services/coaches.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { AuthService } from '../../core/services/auth.service';
+import { LifecycleAction, LifecycleImpactDto } from '../../core/models/lifecycle.models';
 import {
   CoachCommissionEntryDto,
   CoachDto,
   CoachScheduleMode,
-  CoachStatus,
   CommissionSettlementStatus,
   CommissionSourceType,
   CommissionType,
@@ -18,6 +20,7 @@ import {
   ButtonComponent,
   DrawerComponent,
   IconComponent,
+  LifecycleImpactModalComponent,
   PageWrapperComponent,
   StepSectionComponent,
   TablePaginationComponent,
@@ -36,6 +39,7 @@ import {
     IconComponent,
     StepSectionComponent,
     TablePaginationComponent,
+    LifecycleImpactModalComponent,
   ],
   template: `
     <app-page-wrapper
@@ -189,11 +193,22 @@ import {
                         </button>
                         <button
                           type="button"
+                          [attr.data-testid]="'toggle-coach-btn-' + coach.id"
                           (click)="toggleCoachStatus(coach)"
                           class="px-2.5 py-1.5 rounded-md border border-border bg-surface hover:border-warning text-[11px] font-semibold cursor-pointer"
                         >
                           {{ coach.status === 'ACTIVE' ? 'Inactivar' : 'Activar' }}
                         </button>
+                        @if (canDeleteCoaches()) {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'archive-coach-btn-' + coach.id"
+                            (click)="openCoachLifecycle(coach, 'DELETE')"
+                            class="px-2.5 py-1.5 rounded-md border border-error/30 bg-surface text-error hover:bg-error/10 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Archivar
+                          </button>
+                        }
                       </div>
                     </td>
                   </tr>
@@ -594,6 +609,15 @@ import {
           </app-button>
         </div>
       </app-drawer>
+
+      <app-lifecycle-impact-modal
+        [isOpen]="lifecycleModalOpen()"
+        [impact]="lifecycleImpact()"
+        [isLoadingImpact]="isLoadingLifecycleImpact()"
+        [isSubmitting]="isSubmittingLifecycle()"
+        (confirmExecution)="confirmCoachLifecycle()"
+        (cancelModal)="closeCoachLifecycle()"
+      ></app-lifecycle-impact-modal>
     </app-page-wrapper>
   `,
 })
@@ -601,6 +625,21 @@ export class CoachesComponent implements OnInit {
   private readonly coachesService = inject(CoachesService);
   private readonly branchContextService = inject(BranchContextService);
   private readonly notificationService = inject(NotificationService, { optional: true });
+  private readonly authService = inject(AuthService, { optional: true });
+
+  readonly canDeleteCoaches = computed<boolean>(() => {
+    const user = this.authService?.currentUser?.();
+    if (!user) return true;
+    return typeof this.authService?.hasPermission === 'function'
+      ? this.authService.hasPermission('coaches:delete')
+      : true;
+  });
+
+  readonly lifecycleModalOpen = signal<boolean>(false);
+  readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly isLoadingLifecycleImpact = signal<boolean>(false);
+  readonly isSubmittingLifecycle = signal<boolean>(false);
+  readonly pendingLifecycleCoach = signal<CoachDto | null>(null);
 
   readonly activeTab = signal<'directory' | 'commissions'>('directory');
   readonly coaches = signal<CoachDto[]>([]);
@@ -804,13 +843,69 @@ export class CoachesComponent implements OnInit {
   }
 
   toggleCoachStatus(coach: CoachDto): void {
-    const next: CoachStatus = coach.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    this.coachesService.updateStatus(coach.id, next).subscribe({
+    if (coach.status === 'ACTIVE') {
+      this.openCoachLifecycle(coach, 'DISABLE');
+      return;
+    }
+    this.coachesService.updateStatus(coach.id, 'ACTIVE').subscribe({
       next: () => {
         this.loadCoaches();
         this.notificationService?.success('Estado del coach actualizado.');
       },
     });
+  }
+
+  openCoachLifecycle(coach: CoachDto, action: LifecycleAction): void {
+    this.pendingLifecycleCoach.set(coach);
+    this.lifecycleImpact.set(null);
+    this.lifecycleModalOpen.set(true);
+    this.isLoadingLifecycleImpact.set(true);
+    this.coachesService.getCoachLifecycleImpact(coach.id, action).subscribe({
+      next: (impact) => {
+        this.lifecycleImpact.set(impact);
+        this.isLoadingLifecycleImpact.set(false);
+      },
+      error: () => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.closeCoachLifecycle();
+        this.notificationService?.error('No se pudo evaluar el impacto del coach.');
+      },
+    });
+  }
+
+  confirmCoachLifecycle(): void {
+    const coach = this.pendingLifecycleCoach();
+    const impact = this.lifecycleImpact();
+    if (!coach || !impact) return;
+    this.isSubmittingLifecycle.set(true);
+    const req$: Observable<unknown> =
+      impact.action === 'DELETE'
+        ? this.coachesService.deleteCoach(coach.id)
+        : this.coachesService.updateStatus(coach.id, 'INACTIVE');
+
+    req$.subscribe({
+      next: () => {
+        this.isSubmittingLifecycle.set(false);
+        this.closeCoachLifecycle();
+        this.loadCoaches();
+        this.notificationService?.success(
+          impact.action === 'DELETE'
+            ? `Coach "${coach.fullName}" enviado a Papelera.`
+            : 'Estado del coach actualizado.'
+        );
+      },
+      error: () => {
+        this.isSubmittingLifecycle.set(false);
+      },
+    });
+  }
+
+  closeCoachLifecycle(): void {
+    this.lifecycleModalOpen.set(false);
+    this.lifecycleImpact.set(null);
+    this.pendingLifecycleCoach.set(null);
+    this.isLoadingLifecycleImpact.set(false);
+    this.isSubmittingLifecycle.set(false);
   }
 
   submitCommission(): void {

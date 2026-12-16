@@ -982,4 +982,44 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V51__wave2_soft_delete_and_delete_program_permissions.sql should add Wave 2 soft delete columns, partial document index and program delete permissions")
+    void v51ScriptShouldAddWave2SoftDeleteColumnsAndPartialCustomerDocumentIndex() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v51 = Arrays.stream(flyway.info().all())
+                .filter(m -> "51".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v51).isNotNull();
+        assertThat(v51.getScript()).isEqualTo("V51__wave2_soft_delete_and_delete_program_permissions.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V51__wave2_soft_delete_and_delete_program_permissions.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("ALTER TABLE membership_plans");
+        assertThat(sql).contains("ALTER TABLE customers");
+        assertThat(sql).contains("ALTER TABLE coaches");
+        assertThat(sql).contains("ALTER TABLE pricing_rules");
+        assertThat(sql).contains("ALTER TABLE promotions");
+        assertThat(sql).contains("uq_customers_tenant_document");
+        assertThat(sql).contains("AND deleted_at IS NULL");
+        assertThat(sql).contains("('CATALOG_ITEMS', 'catalog:delete')");
+        assertThat(sql).contains("('CRM_CUSTOMERS', 'customers:delete')");
+        assertThat(sql).contains("('SUBSCRIPTIONS_PLANS', 'subscriptions:delete')");
+        assertThat(sql).contains("('COACHES_MANAGEMENT', 'coaches:delete')");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

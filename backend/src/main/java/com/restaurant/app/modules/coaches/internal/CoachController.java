@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.coaches.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.coaches.api.CoachCommissionEntryDto;
 import com.restaurant.app.modules.coaches.api.CoachDto;
@@ -16,6 +18,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -67,6 +70,15 @@ class CoachController {
         return ResponseEntity.ok(coachService.updateCoach(coachId, req));
     }
 
+    @GetMapping("/{coachId}/lifecycle-impact")
+    @PreAuthorize("hasAuthority('coaches:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getLifecycleImpact(
+        @PathVariable UUID coachId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        return ResponseEntity.ok(coachService.evaluateImpact(coachId, action));
+    }
+
     @PatchMapping("/{coachId}/status")
     @PreAuthorize("hasAuthority('coaches:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<CoachDto> updateStatus(
@@ -74,6 +86,13 @@ class CoachController {
         @Valid @RequestBody UpdateCoachStatusRequest req
     ) {
         return ResponseEntity.ok(coachService.updateCoachStatus(coachId, req.status()));
+    }
+
+    @DeleteMapping("/{coachId}")
+    @PreAuthorize("hasAuthority('coaches:delete') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<Void> deleteCoach(@PathVariable UUID coachId) {
+        coachService.deleteCoach(coachId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/commissions")

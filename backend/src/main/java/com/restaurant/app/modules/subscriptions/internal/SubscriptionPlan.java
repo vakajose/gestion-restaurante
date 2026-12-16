@@ -76,6 +76,12 @@ class SubscriptionPlan {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deleted_by")
+    private UUID deletedBy;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -141,6 +147,22 @@ class SubscriptionPlan {
     void setSelectionPriority(int selectionPriority) { this.selectionPriority = selectionPriority; }
     boolean isActive() { return isActive; }
     void setActive(boolean active) { isActive = active; }
+    Instant getDeletedAt() { return deletedAt; }
+    UUID getDeletedBy() { return deletedBy; }
+    boolean isDeleted() { return deletedAt != null; }
+
+    void markDeleted(UUID actorUserId) {
+        this.deletedAt = Instant.now();
+        this.deletedBy = actorUserId;
+        this.isActive = false;
+    }
+
+    void restorePaused() {
+        this.deletedAt = null;
+        this.deletedBy = null;
+        this.isActive = false;
+    }
+
     Instant getCreatedAt() { return createdAt; }
     Instant getUpdatedAt() { return updatedAt; }
 }

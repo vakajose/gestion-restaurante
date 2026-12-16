@@ -27,4 +27,6 @@ interface CustomerSubscriptionRepository extends JpaRepository<CustomerSubscript
     List<CustomerSubscription> findByTenantIdAndSourceOrderId(UUID tenantId, UUID sourceOrderId);
 
     boolean existsByTenantIdAndCustomerIdAndPlanId(UUID tenantId, UUID customerId, UUID planId);
+
+    long countByTenantIdAndPlanIdAndStatusIn(UUID tenantId, UUID planId, Collection<SubscriptionStatus> statuses);
 }

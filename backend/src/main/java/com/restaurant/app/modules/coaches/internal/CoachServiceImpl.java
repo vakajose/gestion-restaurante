@@ -3,6 +3,10 @@ package com.restaurant.app.modules.coaches.internal;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.coaches.api.CoachCommissionEntryDto;
 import com.restaurant.app.modules.coaches.api.CoachCommissionReportSnapshotDto;
@@ -88,7 +92,7 @@ class CoachServiceImpl implements CoachPublicApi {
     public CoachDto updateCoach(UUID coachId, UpdateCoachRequest req) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         validatePolicyValue(req.commissionType(), req.commissionValue());
-        Coach coach = coachRepository.findByIdAndTenantId(coachId, tenantId)
+        Coach coach = coachRepository.findByIdAndTenantIdAndDeletedAtIsNull(coachId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Coach", coachId));
 
         if (req.branchId() != null) {
@@ -118,10 +122,72 @@ class CoachServiceImpl implements CoachPublicApi {
     @Transactional
     public CoachDto updateCoachStatus(UUID coachId, CoachStatus status) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        Coach coach = coachRepository.findByIdAndTenantId(coachId, tenantId)
+        Coach coach = coachRepository.findByIdAndTenantIdAndDeletedAtIsNull(coachId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Coach", coachId));
         coach.setStatus(status);
         return toCoachDto(coachRepository.save(coach));
+    }
+
+    @Transactional(readOnly = true)
+    public LifecycleImpactDto evaluateImpact(UUID coachId, LifecycleAction action) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        Coach coach = coachRepository.findByIdAndTenantIdAndDeletedAtIsNull(coachId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Coach", coachId));
+        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
+            LifecycleEntityType.COACH,
+            coach.getId(),
+            coach.getFullName(),
+            action
+        );
+        long pendingCommissions = entryRepository.countByTenantIdAndCoachIdAndSettlementStatus(
+            tenantId, coachId, CommissionSettlementStatus.PENDING
+        );
+        if (action == LifecycleAction.DISABLE && pendingCommissions > 0) {
+            acc.addWarning("El coach tiene " + pendingCommissions + " comisión(es) pendientes de liquidar; podrá regularizarlas mientras permanece inactivo.");
+        } else if (action == LifecycleAction.DELETE) {
+            if (pendingCommissions > 0) {
+                acc.addBlocker(
+                    "PENDING_COMMISSIONS",
+                    "No se puede archivar el coach porque tiene " + pendingCommissions
+                        + " comisión(es) en estado PENDING. Liquídalas o anúlalas antes de archivar."
+                );
+            }
+            acc.addWarning("Las comisiones históricas liquidadas (PAID) o anuladas (VOIDED) se conservarán intactas para auditoría.");
+        }
+        return acc.build();
+    }
+
+    @Transactional
+    public void deleteCoach(UUID coachId) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        Coach coach = coachRepository.findByIdAndTenantIdAndDeletedAtIsNull(coachId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Coach", coachId));
+        long pendingCommissions = entryRepository.countByTenantIdAndCoachIdAndSettlementStatus(
+            tenantId, coachId, CommissionSettlementStatus.PENDING
+        );
+        if (pendingCommissions > 0) {
+            throw new BusinessRuleException(
+                "No se puede archivar el coach porque tiene " + pendingCommissions + " comisión(es) pendientes de liquidar."
+            );
+        }
+        coach.markDeleted(TenantContextHolder.getUserId());
+        coachRepository.save(coach);
+    }
+
+    @Transactional(readOnly = true)
+    List<Coach> listArchived(UUID tenantId) {
+        return coachRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId);
+    }
+
+    @Transactional
+    void restoreCoach(UUID tenantId, UUID coachId) {
+        Coach coach = coachRepository.findByIdAndTenantId(coachId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Coach", coachId));
+        if (!coach.isDeleted()) {
+            return;
+        }
+        coach.restoreInactive();
+        coachRepository.save(coach);
     }
 
     @Transactional(readOnly = true)
@@ -142,7 +208,7 @@ class CoachServiceImpl implements CoachPublicApi {
     @Transactional
     public CoachCommissionEntryDto recordCommission(RecordCoachCommissionRequest req) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        Coach coach = coachRepository.findByIdAndTenantId(req.coachId(), tenantId)
+        Coach coach = coachRepository.findByIdAndTenantIdAndDeletedAtIsNull(req.coachId(), tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Coach", req.coachId()));
 
         if (coach.getStatus() != CoachStatus.ACTIVE) {

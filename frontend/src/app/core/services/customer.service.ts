@@ -2,6 +2,11 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../models/lifecycle.models';
+import {
   CreateCustomerRequest,
   CustomerDirectoryItemDto,
   CustomerDto,
@@ -84,6 +89,21 @@ export class CustomerService {
     return this.http
       .patch<CustomerDto>(`/api/v1/customers/${customerId}/status`, { status })
       .pipe(tap((updated) => this.upsertCachedItem(updated)));
+  }
+
+  getCustomerLifecycleImpact(customerId: string, action: LifecycleAction): Observable<LifecycleImpactDto> {
+    const params = new HttpParams().set('action', action);
+    return this.http.get<LifecycleImpactDto>(`/api/v1/customers/${customerId}/lifecycle-impact`, { params });
+  }
+
+  deleteCustomer(customerId: string, execution?: LifecycleExecutionRequest | null): Observable<void> {
+    return this.http
+      .delete<void>(`/api/v1/customers/${customerId}`, execution ? { body: execution } : undefined)
+      .pipe(
+        tap(() => {
+          this.directory.update((list) => list.filter((c) => c.id !== customerId));
+        })
+      );
   }
 
   uploadPhoto(customerId: string, file: File): Observable<CustomerDto> {

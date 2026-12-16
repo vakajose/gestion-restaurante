@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { LifecycleAction, LifecycleImpactDto } from '../models/lifecycle.models';
 import {
   CoachCommissionEntryDto,
   CoachDto,
@@ -41,6 +42,15 @@ export class CoachesService {
 
   updateStatus(coachId: string, status: CoachStatus): Observable<CoachDto> {
     return this.http.patch<CoachDto>(`${this.baseUrl}/${coachId}/status`, { status });
+  }
+
+  getCoachLifecycleImpact(coachId: string, action: LifecycleAction): Observable<LifecycleImpactDto> {
+    const params = new HttpParams().set('action', action);
+    return this.http.get<LifecycleImpactDto>(`${this.baseUrl}/${coachId}/lifecycle-impact`, { params });
+  }
+
+  deleteCoach(coachId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${coachId}`);
   }
 
   listCommissions(filters?: {

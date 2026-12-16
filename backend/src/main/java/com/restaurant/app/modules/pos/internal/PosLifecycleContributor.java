@@ -59,7 +59,7 @@ class PosLifecycleContributor implements LifecycleDependencyContributor {
         }
 
         String idToken = entityId.toString();
-        List<PricingRule> activeRules = pricingRuleRepository.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        List<PricingRule> activeRules = pricingRuleRepository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenantId);
         for (PricingRule rule : activeRules) {
             if (rule.isActive() && rule.getConditionsJson() != null && rule.getConditionsJson().contains(idToken)) {
                 accumulator.addCompatibleDependent(
@@ -131,7 +131,7 @@ class PosLifecycleContributor implements LifecycleDependencyContributor {
 
         if (pauseAll) {
             String idToken = entityId.toString();
-            for (PricingRule rule : pricingRuleRepository.findByTenantIdOrderByCreatedAtDesc(tenantId)) {
+            for (PricingRule rule : pricingRuleRepository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenantId)) {
                 if (rule.isActive() && rule.getConditionsJson() != null && rule.getConditionsJson().contains(idToken)) {
                     rule.setActive(false);
                     pricingRuleRepository.save(rule);

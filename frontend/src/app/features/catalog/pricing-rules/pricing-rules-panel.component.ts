@@ -7,6 +7,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { AuthService } from '../../../core/services/auth.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { DishPriceDto } from '../../../core/models/catalog.models';
+import { LifecycleAction, LifecycleImpactDto } from '../../../core/models/lifecycle.models';
 import {
   PricingRuleConditions,
   PricingRuleDiscountType,
@@ -14,12 +15,16 @@ import {
   PricingRuleTargetScope,
   PricingRuleType,
 } from '../../../core/models/pos.models';
-import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
+import {
+  BadgeComponent,
+  ButtonComponent,
+  LifecycleImpactModalComponent,
+} from '../../../shared/components/ui';
 
 @Component({
   selector: 'app-pricing-rules-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, BadgeComponent, ButtonComponent],
+  imports: [CommonModule, FormsModule, BadgeComponent, ButtonComponent, LifecycleImpactModalComponent],
   template: `
     <div class="space-y-5 tecton-tab-enter" data-testid="pricing-rules-panel">
       <div class="card">
@@ -426,15 +431,17 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
                       >
                         ✏️ Editar
                       </button>
-                      <button
-                        type="button"
-                        [attr.data-testid]="'delete-rule-btn-' + rule.id"
-                        (click)="deleteRule(rule)"
-                        class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                        title="Eliminar regla"
-                      >
-                        🗑️
-                      </button>
+                      @if (canDeletePricing()) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'delete-rule-btn-' + rule.id"
+                          (click)="deleteRule(rule)"
+                          class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                          title="Archivar regla"
+                        >
+                          🗑️
+                        </button>
+                      }
                     </div>
                   }
                 </div>
@@ -443,6 +450,15 @@ import { BadgeComponent, ButtonComponent } from '../../../shared/components/ui';
           }
         </div>
       </div>
+
+      <app-lifecycle-impact-modal
+        [isOpen]="lifecycleModalOpen()"
+        [impact]="lifecycleImpact()"
+        [isLoadingImpact]="isLoadingLifecycleImpact()"
+        [isSubmitting]="isSubmittingLifecycle()"
+        (confirmExecution)="confirmRuleLifecycle()"
+        (cancelModal)="closeRuleLifecycle()"
+      ></app-lifecycle-impact-modal>
     </div>
   `,
 })
@@ -454,6 +470,20 @@ export class PricingRulesPanelComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
 
   readonly dishes = input<DishPriceDto[]>([]);
+
+  readonly canDeletePricing = computed<boolean>(() => {
+    const user = this.authService.currentUser();
+    if (!user) return true;
+    return typeof this.authService.hasPermission === 'function'
+      ? this.authService.hasPermission('pricing:delete')
+      : true;
+  });
+
+  readonly lifecycleModalOpen = signal<boolean>(false);
+  readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly isLoadingLifecycleImpact = signal<boolean>(false);
+  readonly isSubmittingLifecycle = signal<boolean>(false);
+  readonly pendingLifecycleRule = signal<PricingRuleDto | null>(null);
 
   readonly rules = computed(() =>
     typeof this.posService.pricingRules === 'function' ? this.posService.pricingRules() : []
@@ -676,12 +706,14 @@ export class PricingRulesPanelComponent implements OnInit {
   }
 
   toggleRule(rule: PricingRuleDto): void {
+    if (rule.isActive) {
+      this.openRuleLifecycle(rule, 'DISABLE');
+      return;
+    }
     const branchId = this.branchContextService.activeBranchId?.() ?? undefined;
-    this.posService.togglePricingRule(rule.id).subscribe({
+    this.posService.updatePricingRuleStatus(rule.id, true).subscribe({
       next: (updated) => {
-        this.notificationService.success(
-          `Regla "${updated.name}" ${updated.isActive ? 'activada' : 'pausada'}.`
-        );
+        this.notificationService.success(`Regla "${updated.name}" activada.`);
         this.loadRules(branchId);
       },
       error: () => this.notificationService.error('No se pudo cambiar el estado de la regla.'),
@@ -689,14 +721,70 @@ export class PricingRulesPanelComponent implements OnInit {
   }
 
   deleteRule(rule: PricingRuleDto): void {
+    this.openRuleLifecycle(rule, 'DELETE');
+  }
+
+  openRuleLifecycle(rule: PricingRuleDto, action: LifecycleAction): void {
+    this.pendingLifecycleRule.set(rule);
+    this.lifecycleImpact.set(null);
+    this.lifecycleModalOpen.set(true);
+    this.isLoadingLifecycleImpact.set(true);
+    this.posService.getPricingRuleLifecycleImpact(rule.id, action).subscribe({
+      next: (impact) => {
+        this.lifecycleImpact.set(impact);
+        this.isLoadingLifecycleImpact.set(false);
+      },
+      error: () => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.closeRuleLifecycle();
+        this.notificationService.error('No se pudo evaluar el impacto de la regla de precios.');
+      },
+    });
+  }
+
+  confirmRuleLifecycle(): void {
+    const rule = this.pendingLifecycleRule();
+    const impact = this.lifecycleImpact();
+    if (!rule || !impact) return;
     const branchId = this.branchContextService.activeBranchId?.() ?? undefined;
-    this.posService.deletePricingRule(rule.id).subscribe({
-      next: () => {
-        this.notificationService.success(`Regla "${rule.name}" eliminada.`);
+    this.isSubmittingLifecycle.set(true);
+
+    if (impact.action === 'DELETE') {
+      this.posService.deletePricingRule(rule.id).subscribe({
+        next: () => {
+          this.isSubmittingLifecycle.set(false);
+          this.closeRuleLifecycle();
+          this.notificationService.success(`Regla "${rule.name}" enviada a Papelera.`);
+          this.loadRules(branchId);
+        },
+        error: () => {
+          this.isSubmittingLifecycle.set(false);
+          this.notificationService.error('No se pudo archivar la regla de precios.');
+        },
+      });
+      return;
+    }
+
+    this.posService.updatePricingRuleStatus(rule.id, false).subscribe({
+      next: (updated) => {
+        this.isSubmittingLifecycle.set(false);
+        this.closeRuleLifecycle();
+        this.notificationService.success(`Regla "${updated.name}" pausada.`);
         this.loadRules(branchId);
       },
-      error: () => this.notificationService.error('No se pudo eliminar la regla de precios.'),
+      error: () => {
+        this.isSubmittingLifecycle.set(false);
+        this.notificationService.error('No se pudo pausar la regla de precios.');
+      },
     });
+  }
+
+  closeRuleLifecycle(): void {
+    this.lifecycleModalOpen.set(false);
+    this.lifecycleImpact.set(null);
+    this.pendingLifecycleRule.set(null);
+    this.isLoadingLifecycleImpact.set(false);
+    this.isSubmittingLifecycle.set(false);
   }
 
   formatRuleType(ruleType: string): string {

@@ -2283,8 +2283,15 @@ export class CatalogComponent implements OnInit {
           return reqArg
             ? this.catalogService.deleteDailyMenu(target.entityId, reqArg)
             : this.catalogService.deleteDailyMenu(target.entityId);
+        default:
+          return null;
       }
     })();
+
+    if (!delete$) {
+      this.isActionLoading.set(false);
+      return;
+    }
 
     delete$.subscribe({
       next: () => {

@@ -46,4 +46,8 @@ public interface CatalogPublicApi {
     long countIngredientsByTenant(UUID tenantId);
 
     java.util.Map<UUID, BigDecimal> getCatalogBaseCosts(UUID tenantId, UUID branchId);
+
+    default void deactivateSellableIfActive(UUID tenantId, UUID sellableId) {
+        // Implementación opcional según módulo
+    }
 }

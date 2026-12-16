@@ -11,9 +11,15 @@ import { NotificationService } from '../../../core/services/notification.service
 import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { FinanceService } from '../../../core/services/finance.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { HeldCartPayload, PosHeldCartsService } from '../../../core/services/pos-held-carts.service';
 import { ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
+import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../../core/models/lifecycle.models';
 import {
   AccessCredentialDto,
   CreateCustomerRequest,
@@ -28,6 +34,7 @@ import {
   ButtonComponent,
   DrawerComponent,
   IconComponent,
+  LifecycleImpactModalComponent,
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
@@ -49,6 +56,7 @@ import {
     SearchableSelectComponent,
     StepSectionComponent,
     TablePaginationComponent,
+    LifecycleImpactModalComponent,
   ],
   template: `
     <app-page-wrapper
@@ -182,11 +190,22 @@ import {
                         </button>
                         <button
                           type="button"
+                          [attr.data-testid]="'toggle-member-btn-' + member.id"
                           (click)="toggleMemberStatus(member)"
                           class="px-2.5 py-1.5 rounded-md border border-border bg-surface text-xs font-semibold text-bodytext hover:text-link cursor-pointer transition-colors"
                         >
                           {{ member.status === 'ACTIVE' ? 'Desactivar' : 'Reactivar' }}
                         </button>
+                        @if (canDeleteCustomers()) {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'archive-member-btn-' + member.id"
+                            (click)="openMemberLifecycle(member, 'DELETE')"
+                            class="px-2.5 py-1.5 rounded-md border border-error/30 bg-surface text-xs font-semibold text-error hover:bg-error/10 cursor-pointer transition-colors"
+                          >
+                            Archivar
+                          </button>
+                        }
                       </div>
                     </td>
                   </tr>
@@ -860,6 +879,15 @@ import {
           </app-button>
         </div>
       </app-drawer>
+
+      <app-lifecycle-impact-modal
+        [isOpen]="lifecycleModalOpen()"
+        [impact]="lifecycleImpact()"
+        [isLoadingImpact]="isLoadingLifecycleImpact()"
+        [isSubmitting]="isSubmittingLifecycle()"
+        (confirmExecution)="confirmMemberLifecycle($event)"
+        (cancelModal)="closeMemberLifecycle()"
+      ></app-lifecycle-impact-modal>
     </app-page-wrapper>
   `,
 })
@@ -874,6 +902,21 @@ export class MembersComponent implements OnInit {
   private readonly financeService = inject(FinanceService, { optional: true });
   private readonly posHeldCartsService = inject(PosHeldCartsService);
   private readonly router = inject(Router, { optional: true });
+  private readonly authService = inject(AuthService, { optional: true });
+
+  readonly canDeleteCustomers = computed<boolean>(() => {
+    const user = this.authService?.currentUser?.();
+    if (!user) return true;
+    return typeof this.authService?.hasPermission === 'function'
+      ? this.authService.hasPermission('customers:delete')
+      : true;
+  });
+
+  readonly lifecycleModalOpen = signal<boolean>(false);
+  readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly isLoadingLifecycleImpact = signal<boolean>(false);
+  readonly isSubmittingLifecycle = signal<boolean>(false);
+  readonly pendingLifecycleMember = signal<CustomerDto | null>(null);
 
   readonly hasOpenCashShift = computed<boolean>(() =>
     typeof this.financeService?.hasOpenShift === 'function' ? this.financeService.hasOpenShift() : true
@@ -1248,16 +1291,86 @@ export class MembersComponent implements OnInit {
   }
 
   toggleMemberStatus(member: CustomerDto): void {
-    const nextStatus: CustomerStatus = member.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    this.customerService.updateStatus(member.id, nextStatus).subscribe({
+    if (member.status === 'ACTIVE') {
+      this.openMemberLifecycle(member, 'DISABLE');
+      return;
+    }
+    this.customerService.updateStatus(member.id, 'ACTIVE').subscribe({
       next: (updated) => {
         if (this.selectedMember()?.id === updated.id) {
           this.selectedMember.set(updated);
         }
         this.loadCustomers();
-        this.notify('success', `Socio marcado como ${updated.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}.`);
+        this.notify('success', 'Socio marcado como Activo.');
       },
     });
+  }
+
+  openMemberLifecycle(member: CustomerDto, action: LifecycleAction): void {
+    this.pendingLifecycleMember.set(member);
+    this.lifecycleImpact.set(null);
+    this.lifecycleModalOpen.set(true);
+    this.isLoadingLifecycleImpact.set(true);
+    this.customerService.getCustomerLifecycleImpact(member.id, action).subscribe({
+      next: (impact) => {
+        this.lifecycleImpact.set(impact);
+        this.isLoadingLifecycleImpact.set(false);
+      },
+      error: () => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.closeMemberLifecycle();
+        this.notify('error', 'No se pudo evaluar el impacto del socio.');
+      },
+    });
+  }
+
+  confirmMemberLifecycle(execution: LifecycleExecutionRequest): void {
+    const member = this.pendingLifecycleMember();
+    const impact = this.lifecycleImpact();
+    if (!member || !impact) return;
+    this.isSubmittingLifecycle.set(true);
+
+    if (impact.action === 'DELETE') {
+      this.customerService.deleteCustomer(member.id, execution).subscribe({
+        next: () => {
+          this.isSubmittingLifecycle.set(false);
+          if (this.selectedMember()?.id === member.id) {
+            this.drawerOpen.set(false);
+            this.selectedMember.set(null);
+          }
+          this.closeMemberLifecycle();
+          this.loadCustomers();
+          this.notify('success', `Socio "${member.fullName}" enviado a Papelera.`);
+        },
+        error: () => {
+          this.isSubmittingLifecycle.set(false);
+        },
+      });
+      return;
+    }
+
+    this.customerService.updateStatus(member.id, 'INACTIVE').subscribe({
+      next: (updated) => {
+        this.isSubmittingLifecycle.set(false);
+        if (this.selectedMember()?.id === updated.id) {
+          this.selectedMember.set(updated);
+        }
+        this.closeMemberLifecycle();
+        this.loadCustomers();
+        this.notify('success', 'Socio marcado como Inactivo.');
+      },
+      error: () => {
+        this.isSubmittingLifecycle.set(false);
+      },
+    });
+  }
+
+  closeMemberLifecycle(): void {
+    this.lifecycleModalOpen.set(false);
+    this.lifecycleImpact.set(null);
+    this.pendingLifecycleMember.set(null);
+    this.isLoadingLifecycleImpact.set(false);
+    this.isSubmittingLifecycle.set(false);
   }
 
   onPhotoSelected(event: Event): void {

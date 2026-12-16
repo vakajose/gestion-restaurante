@@ -7,6 +7,7 @@ import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.customers.api.CustomerDto;
 import com.restaurant.app.modules.customers.api.CustomerPublicApi;
+import com.restaurant.app.modules.customers.api.CustomerStatus;
 import com.restaurant.app.modules.subscriptions.api.AccessAnalyticsSnapshotDto;
 import com.restaurant.app.modules.subscriptions.api.AccessCheckInRecordedEvent;
 import com.restaurant.app.modules.subscriptions.api.AccessCredentialDto;
@@ -86,7 +87,7 @@ class AccessControlServiceImpl {
     @Transactional
     public List<AccessCredentialDto> getOrEnsureCustomerCredentials(UUID customerId) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        if (customerPublicApi.findById(tenantId, customerId).isEmpty()) {
+        if (customerPublicApi.findActiveById(tenantId, customerId).isEmpty()) {
             throw new EntityNotFoundException("Cliente / socio no encontrado");
         }
         ensureActiveQrForCustomer(tenantId, customerId);
@@ -109,7 +110,7 @@ class AccessControlServiceImpl {
     @Transactional
     public AccessCredentialDto regenerateQr(UUID customerId) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        if (customerPublicApi.findById(tenantId, customerId).isEmpty()) {
+        if (customerPublicApi.findActiveById(tenantId, customerId).isEmpty()) {
             throw new EntityNotFoundException("Cliente / socio no encontrado");
         }
         Instant now = Instant.now();
@@ -180,6 +181,38 @@ class AccessControlServiceImpl {
         }
 
         CustomerDto customer = customerOpt.get();
+        if (customer.status() == CustomerStatus.INACTIVE) {
+            AttendanceLog deniedLog = attendanceLogRepository.save(new AttendanceLog(
+                tenantId,
+                branchId,
+                customer.id(),
+                null,
+                req.credentialType(),
+                maskedCredential,
+                AccessDecision.DENIED,
+                "CUSTOMER_INACTIVE",
+                req.clientEventId(),
+                nowUtc,
+                actorUserId
+            ));
+            publishAccessEvent(deniedLog, customer.fullName(), null, null, 0, null);
+            return new CheckInResultDto(
+                deniedLog.getId(),
+                AccessDecision.DENIED,
+                "CUSTOMER_INACTIVE",
+                "Socio inactivo: acceso denegado",
+                customer.id(),
+                customer.fullName(),
+                customer.photoUrl(),
+                null,
+                null,
+                0,
+                null,
+                false,
+                deniedLog.getCheckedInAt()
+            );
+        }
+
         List<CustomerSubscription> subs = subscriptionRepository
             .findByTenantIdAndCustomerIdOrderByEndDateDescCreatedAtDesc(tenantId, customer.id());
 

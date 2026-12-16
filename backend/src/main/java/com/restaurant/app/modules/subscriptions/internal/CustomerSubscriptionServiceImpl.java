@@ -136,9 +136,9 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         UUID tenantId = TenantContextHolder.getTenantId();
         UUID effectiveBranchId = request.branchId() != null ? request.branchId() : TenantContextHolder.getBranchId();
 
-        CustomerDto customer = customerPublicApi.findById(tenantId, request.customerId())
+        CustomerDto customer = customerPublicApi.findActiveById(tenantId, request.customerId())
             .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
-        SubscriptionPlan plan = planRepository.findByIdAndTenantId(request.planId(), tenantId)
+        SubscriptionPlan plan = planRepository.findByIdAndTenantIdAndDeletedAtIsNull(request.planId(), tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Plan de suscripción no encontrado"));
 
         validateManualAssignmentAuthorization(tenantId, effectiveBranchId, plan.getId(), request, hasAssignWithoutPayment);
@@ -275,7 +275,7 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
 
             for (SubscriptionPlanTrigger trigger : matchingTriggers) {
                 SubscriptionPlan plan = planRepository.findByIdAndTenantId(trigger.getPlanId(), tenantId).orElse(null);
-                if (plan == null || !plan.isActive()) {
+                if (plan == null || !plan.isActive() || plan.isDeleted()) {
                     continue;
                 }
                 List<CustomerSubscription> existing = subscriptionRepository
@@ -343,7 +343,7 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                 continue;
             }
             SubscriptionPlan plan = planRepository.findByIdAndTenantId(trigger.getPlanId(), tenantId).orElse(null);
-            if (plan == null || !plan.isActive()) {
+            if (plan == null || !plan.isActive() || plan.isDeleted()) {
                 continue;
             }
             UUID resolvedBranch = branchId != null ? branchId : plan.getDefaultBranchId();

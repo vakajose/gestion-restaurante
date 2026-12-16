@@ -403,7 +403,7 @@ class OrderServiceImpl implements PosPublicApi {
         Promotion applicablePromo = null;
 
         if (request.appliedPromotionId() != null) {
-            Promotion promo = promotionRepository.findByIdAndTenantId(request.appliedPromotionId(), tenantId)
+            Promotion promo = promotionRepository.findByIdAndTenantIdAndDeletedAtIsNull(request.appliedPromotionId(), tenantId)
                 .orElseThrow(() -> new EntityNotFoundException("Promoción", request.appliedPromotionId()));
             if (!promotionEngine.isPromotionActiveNow(promo, now, branchTimezone, request.branchId())) {
                 throw new BusinessRuleException("La promoción solicitada no está vigente en este horario para la sucursal");

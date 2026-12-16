@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,7 +7,13 @@ import { SubscriptionService } from '../../../core/services/subscription.service
 import { CatalogService } from '../../../core/services/catalog.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { CategoryDto, ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
+import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../../core/models/lifecycle.models';
 import {
   BranchScope,
   CatalogItemKind,
@@ -20,6 +27,7 @@ import {
   ButtonComponent,
   DrawerComponent,
   IconComponent,
+  LifecycleImpactModalComponent,
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
@@ -50,6 +58,7 @@ interface EditableTriggerRow {
     SearchableSelectComponent,
     StepSectionComponent,
     TablePaginationComponent,
+    LifecycleImpactModalComponent,
   ],
   template: `
     <app-page-wrapper
@@ -187,13 +196,26 @@ interface EditableTriggerRow {
                     <app-icon name="pen-new-square" size="xs"></app-icon>
                     <span>Editar plan y reglas</span>
                   </button>
-                  <button
-                    type="button"
-                    (click)="$event.stopPropagation(); togglePlanStatus(plan)"
-                    class="font-semibold text-bodytext hover:text-link cursor-pointer"
-                  >
-                    {{ plan.isActive ? 'Desactivar' : 'Activar' }}
-                  </button>
+                  <div class="inline-flex items-center gap-3">
+                    <button
+                      type="button"
+                      [attr.data-testid]="'toggle-plan-btn-' + plan.id"
+                      (click)="$event.stopPropagation(); togglePlanStatus(plan)"
+                      class="font-semibold text-bodytext hover:text-link cursor-pointer"
+                    >
+                      {{ plan.isActive ? 'Pausar' : 'Activar' }}
+                    </button>
+                    @if (canDeleteSubscriptions()) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'archive-plan-btn-' + plan.id"
+                        (click)="$event.stopPropagation(); openPlanLifecycle(plan, 'DELETE')"
+                        class="font-semibold text-error hover:underline cursor-pointer"
+                      >
+                        Archivar
+                      </button>
+                    }
+                  </div>
                 </div>
               </article>
             }
@@ -701,6 +723,18 @@ interface EditableTriggerRow {
           </app-button>
         </div>
       </app-drawer>
+
+      <app-lifecycle-impact-modal
+        [isOpen]="lifecycleModalOpen()"
+        [impact]="lifecycleImpact()"
+        [isLoadingImpact]="isLoadingLifecycleImpact()"
+        [isSubmitting]="isSubmittingLifecycle()"
+        [allowDependentSelection]="true"
+        [allowPauseFallback]="true"
+        (pauseInstead)="switchArchiveToPause()"
+        (confirmExecution)="confirmPlanLifecycle($event)"
+        (cancelModal)="closePlanLifecycle()"
+      ></app-lifecycle-impact-modal>
     </app-page-wrapper>
   `,
 })
@@ -710,6 +744,21 @@ export class PlansComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
   private readonly branchContextService = inject(BranchContextService);
   private readonly notificationService = inject(NotificationService, { optional: true });
+  private readonly authService = inject(AuthService, { optional: true });
+
+  readonly canDeleteSubscriptions = computed<boolean>(() => {
+    const user = this.authService?.currentUser?.();
+    if (!user) return true;
+    return typeof this.authService?.hasPermission === 'function'
+      ? this.authService.hasPermission('subscriptions:delete')
+      : true;
+  });
+
+  readonly lifecycleModalOpen = signal<boolean>(false);
+  readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly isLoadingLifecycleImpact = signal<boolean>(false);
+  readonly isSubmittingLifecycle = signal<boolean>(false);
+  readonly pendingLifecyclePlan = signal<SubscriptionPlanDto | null>(null);
 
   readonly plans = signal<SubscriptionPlanDto[]>([]);
   readonly dishes = signal<DishPriceDto[]>([]);
@@ -1140,12 +1189,76 @@ export class PlansComponent implements OnInit {
   }
 
   togglePlanStatus(plan: SubscriptionPlanDto): void {
-    this.subscriptionService.togglePlanStatus(plan.id, !plan.isActive).subscribe({
+    if (plan.isActive) {
+      this.openPlanLifecycle(plan, 'DISABLE');
+      return;
+    }
+    this.subscriptionService.togglePlanStatus(plan.id, true).subscribe({
       next: () => {
         this.loadPlans();
-        this.notificationService?.show('success', `Plan ${!plan.isActive ? 'activado' : 'desactivado'}.`);
+        this.notificationService?.show('success', 'Plan activado.');
       },
     });
+  }
+
+  openPlanLifecycle(plan: SubscriptionPlanDto, action: LifecycleAction): void {
+    this.pendingLifecyclePlan.set(plan);
+    this.lifecycleImpact.set(null);
+    this.lifecycleModalOpen.set(true);
+    this.isLoadingLifecycleImpact.set(true);
+    this.subscriptionService.getPlanLifecycleImpact(plan.id, action).subscribe({
+      next: (impact) => {
+        this.lifecycleImpact.set(impact);
+        this.isLoadingLifecycleImpact.set(false);
+      },
+      error: () => {
+        this.isLoadingLifecycleImpact.set(false);
+        this.closePlanLifecycle();
+        this.notificationService?.show('error', 'No se pudo evaluar el impacto del plan.');
+      },
+    });
+  }
+
+  switchArchiveToPause(): void {
+    const plan = this.pendingLifecyclePlan();
+    if (!plan) return;
+    this.openPlanLifecycle(plan, 'DISABLE');
+  }
+
+  confirmPlanLifecycle(execution: LifecycleExecutionRequest): void {
+    const plan = this.pendingLifecyclePlan();
+    const impact = this.lifecycleImpact();
+    if (!plan || !impact) return;
+    this.isSubmittingLifecycle.set(true);
+    const req$: Observable<unknown> =
+      impact.action === 'DELETE'
+        ? this.subscriptionService.deletePlan(plan.id, execution)
+        : this.subscriptionService.togglePlanStatus(plan.id, false, execution);
+
+    req$.subscribe({
+      next: () => {
+        this.isSubmittingLifecycle.set(false);
+        this.closePlanLifecycle();
+        this.loadPlans();
+        this.notificationService?.show(
+          'success',
+          impact.action === 'DELETE'
+            ? `Plan "${plan.name}" enviado a Papelera.`
+            : `Plan "${plan.name}" pausado.`
+        );
+      },
+      error: () => {
+        this.isSubmittingLifecycle.set(false);
+      },
+    });
+  }
+
+  closePlanLifecycle(): void {
+    this.lifecycleModalOpen.set(false);
+    this.lifecycleImpact.set(null);
+    this.pendingLifecyclePlan.set(null);
+    this.isLoadingLifecycleImpact.set(false);
+    this.isSubmittingLifecycle.set(false);
   }
 
   scopeLabel(scope: BranchScope): string {

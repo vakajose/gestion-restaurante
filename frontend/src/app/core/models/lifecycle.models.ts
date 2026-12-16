@@ -7,7 +7,12 @@ export type LifecycleEntityType =
   | 'INGREDIENT'
   | 'MODIFIER_GROUP'
   | 'DAILY_MENU'
-  | 'INVENTORY_ITEM';
+  | 'INVENTORY_ITEM'
+  | 'MEMBERSHIP_PLAN'
+  | 'CUSTOMER'
+  | 'COACH'
+  | 'PRICING_RULE'
+  | 'PROMOTION';
 
 export type LifecycleDependencySeverity = 'STRICT' | 'COMPATIBLE';
 
@@ -60,6 +65,7 @@ export interface LifecycleExecutionRequest {
   targetCategoryId?: string | null;
   targetIngredientId?: string | null;
   applyToLinkedInventory?: boolean | null;
+  selectedDependentIds?: string[] | null;
 }
 
 export interface LifecycleStatusUpdateRequest {

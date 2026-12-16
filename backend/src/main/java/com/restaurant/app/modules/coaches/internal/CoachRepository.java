@@ -16,10 +16,15 @@ interface CoachRepository extends JpaRepository<Coach, UUID>, JpaSpecificationEx
 
     Optional<Coach> findByIdAndTenantId(UUID id, UUID tenantId);
 
+    Optional<Coach> findByIdAndTenantIdAndDeletedAtIsNull(UUID id, UUID tenantId);
+
+    List<Coach> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
+
     default List<Coach> searchCoaches(UUID tenantId, UUID branchId, CoachStatus status) {
         Specification<Coach> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("tenantId"), tenantId));
+            predicates.add(cb.isNull(root.get("deletedAt")));
             if (branchId != null) {
                 predicates.add(cb.or(
                     cb.equal(root.get("branchId"), branchId),

@@ -2,6 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../models/lifecycle.models';
+import {
   CreateManualSubscriptionRequest,
   CreateSubscriptionPlanRequest,
   CustomerSubscriptionDto,
@@ -32,10 +37,30 @@ export class SubscriptionService {
     return this.http.put<SubscriptionPlanDto>(`/api/v1/subscription-plans/${planId}`, request);
   }
 
-  togglePlanStatus(planId: string, isActive: boolean): Observable<SubscriptionPlanDto> {
+  getPlanLifecycleImpact(planId: string, action: LifecycleAction): Observable<LifecycleImpactDto> {
+    const params = new HttpParams().set('action', action);
+    return this.http.get<LifecycleImpactDto>(
+      `/api/v1/subscription-plans/${planId}/lifecycle-impact`,
+      { params }
+    );
+  }
+
+  togglePlanStatus(
+    planId: string,
+    isActive: boolean,
+    execution?: LifecycleExecutionRequest | null
+  ): Observable<SubscriptionPlanDto> {
     return this.http.patch<SubscriptionPlanDto>(`/api/v1/subscription-plans/${planId}/status`, {
       isActive,
+      ...(execution ? { execution } : {}),
     });
+  }
+
+  deletePlan(planId: string, execution?: LifecycleExecutionRequest | null): Observable<void> {
+    return this.http.delete<void>(
+      `/api/v1/subscription-plans/${planId}`,
+      execution ? { body: execution } : undefined
+    );
   }
 
   replaceTriggers(

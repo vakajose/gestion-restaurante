@@ -46,6 +46,22 @@ describe('CoachesComponent (TASK-1009 / PB-104)', () => {
     createCoach: vi.fn().mockReturnValue(of(sampleCoaches[0])),
     updateCoach: vi.fn().mockReturnValue(of(sampleCoaches[0])),
     updateStatus: vi.fn().mockReturnValue(of({ ...sampleCoaches[0], status: 'INACTIVE' })),
+    getCoachLifecycleImpact: vi.fn().mockReturnValue(
+      of({
+        entityType: 'COACH',
+        entityId: 'coach-1',
+        entityName: 'Coach Valeria Ríos',
+        action: 'DELETE',
+        canProceed: false,
+        blockers: [{ code: 'PENDING_COMMISSIONS', message: 'Tiene 1 comisión PENDING.' }],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: [],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })
+    ),
+    deleteCoach: vi.fn().mockReturnValue(of(void 0)),
     listCommissions: vi.fn().mockReturnValue(of(sampleCommissions)),
     recordCommission: vi.fn().mockReturnValue(of(sampleCommissions[0])),
     settleCommissions: vi.fn().mockReturnValue(of([{ ...sampleCommissions[0], settlementStatus: 'PAID' }])),
@@ -144,5 +160,35 @@ describe('CoachesComponent (TASK-1009 / PB-104)', () => {
     commTabBtn.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="commissions-pagination"]')).toBeTruthy();
+  });
+
+  it('evalúa impacto pre-vuelo en Coach al intentar archivar y ejecuta deleteCoach al confirmar sin bloqueos', () => {
+    const fixture = TestBed.createComponent(CoachesComponent);
+    fixture.detectChanges();
+
+    const archiveBtn = fixture.nativeElement.querySelector('[data-testid="archive-coach-btn-coach-1"]') as HTMLButtonElement;
+    expect(archiveBtn).toBeTruthy();
+    archiveBtn.click();
+    fixture.detectChanges();
+
+    expect(coachesServiceMock.getCoachLifecycleImpact).toHaveBeenCalledWith('coach-1', 'DELETE');
+    expect(fixture.componentInstance.lifecycleModalOpen()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Tiene 1 comisión PENDING.');
+
+    fixture.componentInstance.lifecycleImpact.set({
+      entityType: 'COACH',
+      entityId: 'coach-1',
+      entityName: 'Coach Valeria Ríos',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    });
+    fixture.componentInstance.confirmCoachLifecycle();
+    expect(coachesServiceMock.deleteCoach).toHaveBeenCalledWith('coach-1');
   });
 });

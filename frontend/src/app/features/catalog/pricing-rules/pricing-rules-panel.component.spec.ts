@@ -55,6 +55,24 @@ describe('PricingRulesPanelComponent', () => {
     togglePricingRule: vi.fn().mockReturnValue(
       of({ ...rulesSignal()[0], isActive: false })
     ),
+    getPricingRuleLifecycleImpact: vi.fn().mockReturnValue(
+      of({
+        entityType: 'PRICING_RULE',
+        entityId: 'rule-1',
+        entityName: 'Happy Hour 15%',
+        action: 'DELETE',
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: ['Esta regla está vigente actualmente en POS.'],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })
+    ),
+    updatePricingRuleStatus: vi.fn().mockReturnValue(
+      of({ ...rulesSignal()[0], isActive: false })
+    ),
     deletePricingRule: vi.fn().mockReturnValue(of(void 0)),
   };
 
@@ -142,9 +160,27 @@ describe('PricingRulesPanelComponent', () => {
     );
 
     component.toggleRule(rulesSignal()[0]);
-    expect(posServiceMock.togglePricingRule).toHaveBeenCalledWith('rule-1');
+    expect(posServiceMock.getPricingRuleLifecycleImpact).toHaveBeenCalledWith('rule-1', 'DISABLE');
+    expect(component.lifecycleModalOpen()).toBe(true);
+    component.lifecycleImpact.set({
+      entityType: 'PRICING_RULE',
+      entityId: 'rule-1',
+      entityName: 'Happy Hour 15%',
+      action: 'DISABLE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    });
+    component.confirmRuleLifecycle();
+    expect(posServiceMock.updatePricingRuleStatus).toHaveBeenCalledWith('rule-1', false);
 
     component.deleteRule(rulesSignal()[0]);
+    expect(posServiceMock.getPricingRuleLifecycleImpact).toHaveBeenCalledWith('rule-1', 'DELETE');
+    component.confirmRuleLifecycle();
     expect(posServiceMock.deletePricingRule).toHaveBeenCalledWith('rule-1');
   });
 });

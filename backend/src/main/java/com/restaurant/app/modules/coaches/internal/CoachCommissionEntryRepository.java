@@ -19,6 +19,8 @@ interface CoachCommissionEntryRepository extends JpaRepository<CoachCommissionEn
 
     List<CoachCommissionEntry> findByTenantIdAndIdIn(UUID tenantId, List<UUID> ids);
 
+    long countByTenantIdAndCoachIdAndSettlementStatus(UUID tenantId, UUID coachId, CommissionSettlementStatus settlementStatus);
+
     default List<CoachCommissionEntry> searchEntries(
         UUID tenantId,
         UUID branchId,

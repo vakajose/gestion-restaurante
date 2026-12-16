@@ -9,6 +9,10 @@ public interface CustomerPublicApi {
 
     Optional<CustomerDto> findById(UUID tenantId, UUID customerId);
 
+    default Optional<CustomerDto> findActiveById(UUID tenantId, UUID customerId) {
+        return findById(tenantId, customerId);
+    }
+
     Optional<CustomerDto> findByDocumentNumber(UUID tenantId, String documentNumber);
 
     List<CustomerDto> findAllByIds(UUID tenantId, Collection<UUID> customerIds);

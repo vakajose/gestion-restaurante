@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.customers.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.customers.api.CreateCustomerRequest;
 import com.restaurant.app.modules.customers.api.CustomerDirectoryItemDto;
@@ -13,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -82,6 +86,15 @@ class CustomerController {
         return ResponseEntity.ok(customerService.update(customerId, request));
     }
 
+    @GetMapping("/{customerId}/lifecycle-impact")
+    @PreAuthorize("hasAuthority('customers:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getLifecycleImpact(
+        @PathVariable UUID customerId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        return ResponseEntity.ok(customerService.evaluateImpact(customerId, action));
+    }
+
     @PatchMapping("/{customerId}/status")
     @PreAuthorize("hasAuthority('customers:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<CustomerDto> updateStatus(
@@ -89,6 +102,16 @@ class CustomerController {
         @Valid @RequestBody UpdateCustomerStatusRequest request
     ) {
         return ResponseEntity.ok(customerService.updateStatus(customerId, request.status()));
+    }
+
+    @DeleteMapping("/{customerId}")
+    @PreAuthorize("hasAuthority('customers:delete') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<Void> deleteCustomer(
+        @PathVariable UUID customerId,
+        @RequestBody(required = false) LifecycleExecutionRequest execution
+    ) {
+        customerService.deleteCustomer(customerId, execution);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{customerId}/photo")

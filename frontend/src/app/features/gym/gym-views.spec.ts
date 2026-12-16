@@ -46,7 +46,23 @@ describe('Gym Feature Views Suite (N2)', () => {
     loadDirectory: vi.fn().mockReturnValue(of([])),
     createCustomer: vi.fn(),
     updateCustomer: vi.fn(),
-    updateStatus: vi.fn(),
+    updateStatus: vi.fn().mockReturnValue(of({ id: 'cust-1', status: 'INACTIVE' })),
+    getCustomerLifecycleImpact: vi.fn().mockReturnValue(
+      of({
+        entityType: 'CUSTOMER',
+        entityId: 'cust-1',
+        entityName: 'Mateo Morales',
+        action: 'DELETE',
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: ['Se revocarán credenciales activas.'],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })
+    ),
+    deleteCustomer: vi.fn().mockReturnValue(of(void 0)),
   };
 
   const subscriptionMock = {
@@ -71,6 +87,31 @@ describe('Gym Feature Views Suite (N2)', () => {
     createPlan: vi.fn(),
     updatePlan: vi.fn(),
     replaceTriggers: vi.fn(),
+    togglePlanStatus: vi.fn().mockReturnValue(of({ id: 'plan-1', isActive: false })),
+    getPlanLifecycleImpact: vi.fn().mockReturnValue(
+      of({
+        entityType: 'MEMBERSHIP_PLAN',
+        entityId: 'plan-1',
+        entityName: 'Plan Mensual Full',
+        action: 'DELETE',
+        canProceed: false,
+        blockers: [{ code: 'ACTIVE_SUBSCRIPTIONS', message: 'Existen suscripciones vigentes.' }],
+        strictDependents: [],
+        compatibleDependents: [
+          {
+            entityType: 'DISH',
+            entityId: 'dish-vip',
+            entityName: 'Membresía VIP POS',
+            severity: 'COMPATIBLE',
+            reason: 'Vendible POS asociado.',
+          },
+        ],
+        warnings: [],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })
+    ),
+    deletePlan: vi.fn().mockReturnValue(of(void 0)),
     createManual: vi.fn(),
     createManualSubscription: vi.fn(),
     listSubscriptions: vi.fn().mockReturnValue(of([])),
@@ -1035,5 +1076,40 @@ describe('Gym Feature Views Suite (N2)', () => {
     fixture.detectChanges();
     expect(step1.getAttribute('aria-expanded')).toBe('false');
     expect(step2.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('oculta acciones de archivo sin permiso *:delete y permite pausar plan con fallback ante suscripciones vigentes (TASK-1045)', () => {
+    authMock.hasPermission.mockImplementation((perm: string) => perm !== 'subscriptions:delete' && perm !== 'customers:delete');
+    const plansNoDelete = TestBed.createComponent(PlansComponent);
+    plansNoDelete.detectChanges();
+    expect(plansNoDelete.nativeElement.querySelector('[data-testid="archive-plan-btn-plan-1"]')).toBeNull();
+
+    authMock.hasPermission.mockReturnValue(true);
+    const plansFixture = TestBed.createComponent(PlansComponent);
+    plansFixture.detectChanges();
+
+    const archivePlanBtn = plansFixture.nativeElement.querySelector('[data-testid="archive-plan-btn-plan-1"]') as HTMLButtonElement;
+    expect(archivePlanBtn).toBeTruthy();
+    archivePlanBtn.click();
+    plansFixture.detectChanges();
+
+    expect(subscriptionMock.getPlanLifecycleImpact).toHaveBeenCalledWith('plan-1', 'DELETE');
+    expect(plansFixture.componentInstance.lifecycleModalOpen()).toBe(true);
+
+    const pauseInsteadBtn = plansFixture.nativeElement.querySelector('[data-testid="lifecycle-pause-instead-btn"]') as HTMLButtonElement;
+    expect(pauseInsteadBtn).toBeTruthy();
+    pauseInsteadBtn.click();
+    plansFixture.detectChanges();
+    expect(subscriptionMock.getPlanLifecycleImpact).toHaveBeenCalledWith('plan-1', 'DISABLE');
+
+    const membersFixture = TestBed.createComponent(MembersComponent);
+    membersFixture.detectChanges();
+    const archiveMemberBtn = membersFixture.nativeElement.querySelector('[data-testid="archive-member-btn-cust-1"]') as HTMLButtonElement;
+    expect(archiveMemberBtn).toBeTruthy();
+    archiveMemberBtn.click();
+    membersFixture.detectChanges();
+    expect(customerMock.getCustomerLifecycleImpact).toHaveBeenCalledWith('cust-1', 'DELETE');
+    membersFixture.componentInstance.confirmMemberLifecycle({ resolution: null });
+    expect(customerMock.deleteCustomer).toHaveBeenCalledWith('cust-1', { resolution: null });
   });
 });

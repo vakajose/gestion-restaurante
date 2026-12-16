@@ -12,7 +12,15 @@ interface SubscriptionPlanRepository extends JpaRepository<SubscriptionPlan, UUI
 
     List<SubscriptionPlan> findByTenantIdOrderBySelectionPriorityAscNameAsc(UUID tenantId);
 
+    List<SubscriptionPlan> findByTenantIdAndDeletedAtIsNullOrderBySelectionPriorityAscNameAsc(UUID tenantId);
+
     List<SubscriptionPlan> findByTenantIdAndIsActiveOrderBySelectionPriorityAscNameAsc(UUID tenantId, boolean isActive);
 
+    List<SubscriptionPlan> findByTenantIdAndIsActiveAndDeletedAtIsNullOrderBySelectionPriorityAscNameAsc(UUID tenantId, boolean isActive);
+
     Optional<SubscriptionPlan> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    Optional<SubscriptionPlan> findByIdAndTenantIdAndDeletedAtIsNull(UUID id, UUID tenantId);
+
+    List<SubscriptionPlan> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
 }

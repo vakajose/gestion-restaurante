@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.pos.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.pos.api.CreatePricingRuleRequest;
 import com.restaurant.app.modules.pos.api.EvaluatePricingRequest;
@@ -7,6 +9,7 @@ import com.restaurant.app.modules.pos.api.PricingEvaluationResultDto;
 import com.restaurant.app.modules.pos.api.PricingRuleDto;
 import com.restaurant.app.modules.pos.api.UpdatePricingRuleRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +35,9 @@ public class PricingRuleController {
 
     public PricingRuleController(PricingRuleService pricingRuleService) {
         this.pricingRuleService = pricingRuleService;
+    }
+
+    record UpdateRuleStatusRequest(@NotNull Boolean isActive) {
     }
 
     private UUID currentTenantId() {
@@ -69,11 +75,29 @@ public class PricingRuleController {
         return ResponseEntity.ok(pricingRuleService.updateRule(currentTenantId(), id, request));
     }
 
+    @GetMapping("/{id}/lifecycle-impact")
+    @PreAuthorize("hasAuthority('pos:access') or hasAuthority('catalog:read') or hasAuthority('settings:read') or hasRole('ADMIN_TENANT') or hasRole('SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getLifecycleImpact(
+        @PathVariable("id") UUID id,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        return ResponseEntity.ok(pricingRuleService.evaluateImpact(currentTenantId(), id, action));
+    }
+
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('catalog:write') or hasAuthority('settings:write') or hasAuthority('pos:price_override') or hasRole('ADMIN_TENANT') or hasRole('SUPERADMIN')")
+    @PreAuthorize("hasAuthority('pricing:delete') or hasRole('ADMIN_TENANT') or hasRole('SUPERADMIN')")
     public ResponseEntity<Void> deleteRule(@PathVariable("id") UUID id) {
-        pricingRuleService.deleteRule(currentTenantId(), id);
+        pricingRuleService.deleteRule(currentTenantId(), id, TenantContextHolder.getUserId());
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('catalog:write') or hasAuthority('settings:write') or hasAuthority('pos:price_override') or hasRole('ADMIN_TENANT') or hasRole('SUPERADMIN')")
+    public ResponseEntity<PricingRuleDto> updateStatus(
+        @PathVariable("id") UUID id,
+        @Valid @RequestBody UpdateRuleStatusRequest request
+    ) {
+        return ResponseEntity.ok(pricingRuleService.updateStatus(currentTenantId(), id, Boolean.TRUE.equals(request.isActive())));
     }
 
     @PatchMapping("/{id}/toggle-active")

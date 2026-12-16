@@ -2062,4 +2062,31 @@ class CatalogServiceImpl implements CatalogPublicApi {
 
         return result;
     }
+
+    @Override
+    @Transactional
+    public void deactivateSellableIfActive(UUID tenantId, UUID sellableId) {
+        if (tenantId == null || sellableId == null) {
+            return;
+        }
+        Optional<Dish> dishOpt = dishRepository.findByIdAndTenantId(sellableId, tenantId);
+        if (dishOpt.isPresent()) {
+            Dish dish = dishOpt.get();
+            if (!dish.isDeleted() && dish.isActive()) {
+                dish.setActive(false);
+                dishRepository.save(dish);
+                invalidateCatalogCache(tenantId, dish.getBranchId());
+            }
+            return;
+        }
+        Optional<Combo> comboOpt = comboRepository.findByIdAndTenantId(sellableId, tenantId);
+        if (comboOpt.isPresent()) {
+            Combo combo = comboOpt.get();
+            if (!combo.isDeleted() && combo.isActive()) {
+                combo.setActive(false);
+                comboRepository.save(combo);
+                invalidateCatalogCache(tenantId, null);
+            }
+        }
+    }
 }

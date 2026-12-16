@@ -3,6 +3,12 @@ package com.restaurant.app.modules.customers.internal;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleDependencyContributor;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.storage.api.MediaStorageService;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
@@ -15,6 +21,8 @@ import com.restaurant.app.modules.customers.api.CustomerFitnessProfileDto;
 import com.restaurant.app.modules.customers.api.CustomerPublicApi;
 import com.restaurant.app.modules.customers.api.CustomerStatus;
 import com.restaurant.app.modules.customers.api.UpdateCustomerRequest;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -39,6 +47,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
     private final BranchPublicApi branchPublicApi;
     private final MediaStorageService mediaStorageService;
     private final ApplicationEventPublisher eventPublisher;
+    private final List<LifecycleDependencyContributor> lifecycleContributors;
 
     CustomerServiceImpl(
         CustomerRepository customerRepository,
@@ -47,11 +56,27 @@ class CustomerServiceImpl implements CustomerPublicApi {
         MediaStorageService mediaStorageService,
         ApplicationEventPublisher eventPublisher
     ) {
+        this(customerRepository, fitnessProfileRepository, branchPublicApi, mediaStorageService, eventPublisher, null);
+    }
+
+    @Autowired
+    CustomerServiceImpl(
+        CustomerRepository customerRepository,
+        CustomerFitnessProfileRepository fitnessProfileRepository,
+        BranchPublicApi branchPublicApi,
+        MediaStorageService mediaStorageService,
+        ApplicationEventPublisher eventPublisher,
+        ObjectProvider<List<LifecycleDependencyContributor>> lifecycleContributorsProvider
+    ) {
         this.customerRepository = customerRepository;
         this.fitnessProfileRepository = fitnessProfileRepository;
         this.branchPublicApi = branchPublicApi;
         this.mediaStorageService = mediaStorageService;
         this.eventPublisher = eventPublisher;
+        List<LifecycleDependencyContributor> resolved = lifecycleContributorsProvider != null
+            ? lifecycleContributorsProvider.getIfAvailable()
+            : null;
+        this.lifecycleContributors = resolved != null ? List.copyOf(resolved) : List.of();
     }
 
     @Transactional(readOnly = true)
@@ -76,7 +101,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
     @Transactional(readOnly = true)
     public CustomerDto getById(UUID customerId) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        Customer customer = customerRepository.findByIdAndTenantId(customerId, tenantId)
+        Customer customer = customerRepository.findByIdAndTenantIdAndDeletedAtIsNull(customerId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
         CustomerFitnessProfile profile = fitnessProfileRepository.findByCustomerIdAndTenantId(customerId, tenantId).orElse(null);
         return toDto(customer, profile);
@@ -120,7 +145,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
     @Transactional
     public CustomerDto update(UUID customerId, UpdateCustomerRequest request) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        Customer customer = customerRepository.findByIdAndTenantId(customerId, tenantId)
+        Customer customer = customerRepository.findByIdAndTenantIdAndDeletedAtIsNull(customerId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
 
         UUID branchId = resolveAndValidateBranch(tenantId, request.homeBranchId());
@@ -152,7 +177,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
             throw new ValidationException("El estado del socio es obligatorio (ACTIVE o INACTIVE)");
         }
         UUID tenantId = TenantContextHolder.getTenantId();
-        Customer customer = customerRepository.findByIdAndTenantId(customerId, tenantId)
+        Customer customer = customerRepository.findByIdAndTenantIdAndDeletedAtIsNull(customerId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
         customer.setStatus(status);
         Customer saved = customerRepository.save(customer);
@@ -160,10 +185,78 @@ class CustomerServiceImpl implements CustomerPublicApi {
         return toDto(saved, profile);
     }
 
+    @Transactional(readOnly = true)
+    public LifecycleImpactDto evaluateImpact(UUID customerId, LifecycleAction action) {
+        UUID tenantId = TenantContextHolder.getTenantId();
+        Customer customer = customerRepository.findByIdAndTenantIdAndDeletedAtIsNull(customerId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
+        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
+            LifecycleEntityType.CUSTOMER,
+            customer.getId(),
+            customer.getFullName(),
+            action
+        );
+        for (LifecycleDependencyContributor contributor : lifecycleContributors) {
+            contributor.contributeImpact(tenantId, LifecycleEntityType.CUSTOMER, customerId, action, acc);
+        }
+        return acc.build();
+    }
+
+    @Transactional
+    public void deleteCustomer(UUID customerId, LifecycleExecutionRequest execution) {
+        UUID tenantId = TenantContextHolder.getTenantId();
+        Customer customer = customerRepository.findByIdAndTenantIdAndDeletedAtIsNull(customerId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
+
+        LifecycleExecutionRequest effectiveRequest = execution != null ? execution : LifecycleExecutionRequest.empty();
+        for (LifecycleDependencyContributor contributor : lifecycleContributors) {
+            contributor.applyResolution(tenantId, LifecycleEntityType.CUSTOMER, customerId, LifecycleAction.DELETE, effectiveRequest);
+        }
+        customer.markDeleted(TenantContextHolder.getUserId());
+        customerRepository.save(customer);
+    }
+
+    @Transactional(readOnly = true)
+    List<Customer> listArchived(UUID tenantId) {
+        return customerRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId);
+    }
+
+    @Transactional(readOnly = true)
+    Optional<String> findRestoreConflictReason(UUID tenantId, UUID customerId) {
+        Optional<Customer> customerOpt = customerRepository.findByIdAndTenantId(customerId, tenantId);
+        if (customerOpt.isEmpty() || !customerOpt.get().isDeleted()) {
+            return Optional.empty();
+        }
+        String doc = normalizeBlankToNull(customerOpt.get().getDocumentNumber());
+        if (doc == null) {
+            return Optional.empty();
+        }
+        Optional<Customer> conflict = customerRepository.findByTenantIdAndNormalizedDocument(tenantId, doc.toUpperCase(Locale.ROOT));
+        if (conflict.isPresent() && !conflict.get().getId().equals(customerId)) {
+            return Optional.of("Ya existe un socio activo registrado con el documento '" + doc + "'.");
+        }
+        return Optional.empty();
+    }
+
+    @Transactional
+    void restoreCustomer(UUID tenantId, UUID customerId) {
+        Customer customer = customerRepository.findByIdAndTenantId(customerId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
+        if (!customer.isDeleted()) {
+            return;
+        }
+        Optional<String> conflictReason = findRestoreConflictReason(tenantId, customerId);
+        if (conflictReason.isPresent()) {
+            throw new ResourceConflictException(conflictReason.get());
+        }
+        customer.restoreInactive();
+        customerRepository.save(customer);
+    }
+
     @Transactional
     public CustomerDto uploadPhoto(UUID customerId, MultipartFile file) {
         UUID tenantId = TenantContextHolder.getTenantId();
-        Customer customer = customerRepository.findByIdAndTenantId(customerId, tenantId)
+        Customer customer = customerRepository.findByIdAndTenantIdAndDeletedAtIsNull(customerId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Cliente / socio no encontrado"));
 
         String previousUrl = customer.getPhotoUrl();
@@ -186,6 +279,16 @@ class CustomerServiceImpl implements CustomerPublicApi {
             return Optional.empty();
         }
         return customerRepository.findByIdAndTenantId(customerId, tenantId)
+            .map(c -> toDto(c, fitnessProfileRepository.findByCustomerIdAndTenantId(c.getId(), tenantId).orElse(null)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CustomerDto> findActiveById(UUID tenantId, UUID customerId) {
+        if (tenantId == null || customerId == null) {
+            return Optional.empty();
+        }
+        return customerRepository.findByIdAndTenantIdAndDeletedAtIsNull(customerId, tenantId)
             .map(c -> toDto(c, fitnessProfileRepository.findByCustomerIdAndTenantId(c.getId(), tenantId).orElse(null)));
     }
 
@@ -220,7 +323,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
         if (tenantId == null) {
             return List.of();
         }
-        return customerRepository.findByTenantIdAndStatusOrderByFullNameAsc(tenantId, CustomerStatus.ACTIVE)
+        return customerRepository.findByTenantIdAndStatusAndDeletedAtIsNullOrderByFullNameAsc(tenantId, CustomerStatus.ACTIVE)
             .stream()
             .map(c -> new CustomerDirectoryItemDto(
                 c.getId(),

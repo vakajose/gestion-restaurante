@@ -7,5 +7,10 @@ public enum LifecycleEntityType {
     INGREDIENT,
     MODIFIER_GROUP,
     DAILY_MENU,
-    INVENTORY_ITEM
+    INVENTORY_ITEM,
+    MEMBERSHIP_PLAN,
+    CUSTOMER,
+    COACH,
+    PRICING_RULE,
+    PROMOTION
 }

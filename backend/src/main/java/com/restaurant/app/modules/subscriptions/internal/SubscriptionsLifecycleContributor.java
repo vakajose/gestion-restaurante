@@ -7,9 +7,14 @@ import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
 import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
 import com.restaurant.app.core.lifecycle.api.LifecycleResolutionOptionDto;
 import com.restaurant.app.core.lifecycle.api.LifecycleResolutionStrategy;
+import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.modules.subscriptions.api.SubscriptionStatus;
 import com.restaurant.app.modules.subscriptions.api.TriggerSource;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,15 +23,35 @@ import java.util.stream.Collectors;
 @Component
 class SubscriptionsLifecycleContributor implements LifecycleDependencyContributor {
 
+    private static final List<SubscriptionStatus> ACTIVE_SUB_STATUSES = List.of(
+        SubscriptionStatus.ACTIVE,
+        SubscriptionStatus.FROZEN,
+        SubscriptionStatus.SCHEDULED
+    );
+
     private final SubscriptionPlanTriggerRepository triggerRepository;
     private final SubscriptionPlanRepository planRepository;
+    private final CustomerSubscriptionRepository subscriptionRepository;
+    private final AccessCredentialRepository credentialRepository;
 
     SubscriptionsLifecycleContributor(
         SubscriptionPlanTriggerRepository triggerRepository,
         SubscriptionPlanRepository planRepository
     ) {
+        this(triggerRepository, planRepository, null, null);
+    }
+
+    @Autowired
+    SubscriptionsLifecycleContributor(
+        SubscriptionPlanTriggerRepository triggerRepository,
+        SubscriptionPlanRepository planRepository,
+        ObjectProvider<CustomerSubscriptionRepository> subscriptionRepositoryProvider,
+        ObjectProvider<AccessCredentialRepository> credentialRepositoryProvider
+    ) {
         this.triggerRepository = triggerRepository;
         this.planRepository = planRepository;
+        this.subscriptionRepository = subscriptionRepositoryProvider != null ? subscriptionRepositoryProvider.getIfAvailable() : null;
+        this.credentialRepository = credentialRepositoryProvider != null ? credentialRepositoryProvider.getIfAvailable() : null;
     }
 
     @Override
@@ -40,6 +65,10 @@ class SubscriptionsLifecycleContributor implements LifecycleDependencyContributo
         if (tenantId == null || entityId == null) {
             return;
         }
+        if (entityType == LifecycleEntityType.CUSTOMER) {
+            contributeCustomerImpact(tenantId, entityId, action, accumulator);
+            return;
+        }
         if (entityType != LifecycleEntityType.DISH && entityType != LifecycleEntityType.COMBO) {
             return;
         }
@@ -50,7 +79,7 @@ class SubscriptionsLifecycleContributor implements LifecycleDependencyContributo
             return;
         }
 
-        Map<UUID, SubscriptionPlan> plansById = planRepository.findByTenantIdOrderBySelectionPriorityAscNameAsc(tenantId)
+        Map<UUID, SubscriptionPlan> plansById = planRepository.findByTenantIdAndDeletedAtIsNullOrderBySelectionPriorityAscNameAsc(tenantId)
             .stream()
             .collect(Collectors.toMap(SubscriptionPlan::getId, p -> p, (a, b) -> a));
 
@@ -84,7 +113,16 @@ class SubscriptionsLifecycleContributor implements LifecycleDependencyContributo
         LifecycleAction action,
         LifecycleExecutionRequest request
     ) {
-        if (tenantId == null || entityId == null || request == null || request.resolution() == null) {
+        if (tenantId == null || entityId == null) {
+            return;
+        }
+        if (entityType == LifecycleEntityType.CUSTOMER) {
+            if (action == LifecycleAction.DELETE) {
+                cancelSubscriptionsAndRevokeCredentialsForArchivedCustomer(tenantId, entityId);
+            }
+            return;
+        }
+        if (request == null || request.resolution() == null) {
             return;
         }
         if (entityType != LifecycleEntityType.DISH && entityType != LifecycleEntityType.COMBO) {
@@ -108,6 +146,83 @@ class SubscriptionsLifecycleContributor implements LifecycleDependencyContributo
         } else if (request.resolution() == LifecycleResolutionStrategy.DETACH_AND_CONTINUE
             || action == LifecycleAction.DELETE) {
             triggerRepository.deleteAll(triggers);
+        }
+    }
+
+    private void contributeCustomerImpact(
+        UUID tenantId,
+        UUID customerId,
+        LifecycleAction action,
+        LifecycleImpactAccumulator accumulator
+    ) {
+        List<CustomerSubscription> activeSubs = subscriptionRepository != null
+            ? subscriptionRepository.findByTenantIdAndCustomerIdAndStatusInOrderByEndDateAsc(tenantId, customerId, ACTIVE_SUB_STATUSES)
+            : List.of();
+        long activeCredentials = credentialRepository != null
+            ? credentialRepository.countByTenantIdAndCustomerIdAndIsActiveTrue(tenantId, customerId)
+            : 0L;
+
+        if (action == LifecycleAction.DISABLE) {
+            if (!activeSubs.isEmpty()) {
+                accumulator.addWarning(
+                    "El socio tiene " + activeSubs.size()
+                        + " suscripción(es) vigente(s); al inactivarlo se denegará el acceso (CUSTOMER_INACTIVE) sin congelar planes ni revocar tarjetas."
+                );
+            }
+            return;
+        }
+
+        if (!activeSubs.isEmpty()) {
+            Map<UUID, String> planNames = planRepository.findAllById(
+                activeSubs.stream().map(CustomerSubscription::getPlanId).collect(Collectors.toSet())
+            ).stream().collect(Collectors.toMap(SubscriptionPlan::getId, SubscriptionPlan::getName, (a, b) -> a));
+
+            for (CustomerSubscription sub : activeSubs) {
+                String planName = planNames.getOrDefault(sub.getPlanId(), "Membresía");
+                accumulator.addCompatibleDependent(
+                    "MEMBERSHIP_PLAN",
+                    sub.getId(),
+                    planName + " (" + sub.getStatus() + " · vence " + sub.getEndDate() + ")",
+                    "Suscripción vigente del socio; se cancelará automáticamente al archivarlo.",
+                    "DETACH_AND_CONTINUE"
+                );
+            }
+        }
+        if (activeCredentials > 0) {
+            accumulator.addWarning(
+                "Se revocarán automáticamente " + activeCredentials
+                    + " credencial(es) de acceso activas, liberando tarjetas RFID físicas para otros socios."
+            );
+        }
+    }
+
+    private void cancelSubscriptionsAndRevokeCredentialsForArchivedCustomer(UUID tenantId, UUID customerId) {
+        Instant now = Instant.now();
+        UUID actorId = TenantContextHolder.getUserId();
+
+        if (subscriptionRepository != null) {
+            List<CustomerSubscription> activeSubs = subscriptionRepository
+                .findByTenantIdAndCustomerIdAndStatusInOrderByEndDateAsc(tenantId, customerId, ACTIVE_SUB_STATUSES);
+            for (CustomerSubscription sub : activeSubs) {
+                sub.setStatus(SubscriptionStatus.CANCELLED);
+                sub.setCancelledReason("Socio archivado");
+                sub.setCancelledBy(actorId);
+                sub.setCancelledAt(now);
+            }
+            if (!activeSubs.isEmpty()) {
+                subscriptionRepository.saveAll(activeSubs);
+            }
+        }
+
+        if (credentialRepository != null) {
+            List<AccessCredential> activeCredentials = credentialRepository
+                .findByTenantIdAndCustomerIdAndIsActiveTrue(tenantId, customerId);
+            for (AccessCredential cred : activeCredentials) {
+                cred.revoke(now);
+            }
+            if (!activeCredentials.isEmpty()) {
+                credentialRepository.saveAll(activeCredentials);
+            }
         }
     }
 }
