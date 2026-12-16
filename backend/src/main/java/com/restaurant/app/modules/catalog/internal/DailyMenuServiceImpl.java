@@ -991,6 +991,23 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         }
 
         ShiftMenuItem item = shiftItemOpt.get();
+        if (item.isUnlimited()) {
+            if (shiftMenuItemRepository.incrementUnlimitedSoldCount(item.getId(), quantity) > 0) {
+                return;
+            }
+            UUID itemId = item.getId();
+            ShiftMenuItem reloaded = shiftMenuItemRepository.findById(itemId)
+                .orElseThrow(() -> new EntityNotFoundException("Ítem de Lista / Menú", itemId));
+            if (reloaded.isUnlimited()) {
+                throw new ResourceConflictException("No se pudo actualizar el contador de ventas del ítem ilimitado: " + reloaded.getDish().getName());
+            }
+            decrementLimitedItemQuota(reloaded, quantity);
+            return;
+        }
+        decrementLimitedItemQuota(item, quantity);
+    }
+
+    private void decrementLimitedItemQuota(ShiftMenuItem item, int quantity) {
         if (!item.isUnlimited() && (item.getCurrentQuota() < quantity || item.isSoldOut())) {
             throw new ItemSoldOutException(
                 "El ítem '" + item.getDish().getName() + "' solo dispone de " +
@@ -998,10 +1015,11 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             );
         }
 
-        int updatedRows = shiftMenuItemRepository.decrementQuota(item.getId(), quantity, item.getVersion());
+        UUID itemId = item.getId();
+        int updatedRows = shiftMenuItemRepository.decrementQuota(itemId, quantity, item.getVersion());
         if (updatedRows == 0) {
-            ShiftMenuItem reloaded = shiftMenuItemRepository.findById(item.getId())
-                .orElseThrow(() -> new EntityNotFoundException("Ítem de Lista / Menú", item.getId()));
+            ShiftMenuItem reloaded = shiftMenuItemRepository.findById(itemId)
+                .orElseThrow(() -> new EntityNotFoundException("Ítem de Lista / Menú", itemId));
             if (!reloaded.isUnlimited() && (reloaded.getCurrentQuota() < quantity || reloaded.isSoldOut())) {
                 throw new ItemSoldOutException(
                     "El ítem '" + reloaded.getDish().getName() + "' solo dispone de " +

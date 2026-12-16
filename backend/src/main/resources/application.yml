@@ -84,7 +84,7 @@ management:
       default: unrestricted
     web:
       exposure:
-        include: health
+        include: health,metrics
   endpoint:
     health:
       show-details: when-authorized

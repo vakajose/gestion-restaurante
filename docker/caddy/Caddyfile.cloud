@@ -14,6 +14,11 @@
 		not path_regexp valid_upload_image (?i)^/uploads/(dishes|customers)/[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$
 	}
 	respond @invalid_upload 404
+
+	@blocked_actuator {
+		path /actuator/metrics /actuator/metrics/* /actuator/env /actuator/env/* /actuator/beans /actuator/mappings /actuator/heapdump /actuator/threaddump /actuator/prometheus
+	}
+	respond @blocked_actuator 404
 }
 
 {$API_DOMAIN} {
@@ -46,6 +51,9 @@
 		reverse_proxy backend:8080
 	}
 	handle /uploads/* {
+		respond 404
+	}
+	handle /actuator/* {
 		respond 404
 	}
 	handle {

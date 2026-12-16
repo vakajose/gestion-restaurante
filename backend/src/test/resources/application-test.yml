@@ -29,3 +29,11 @@ app:
   security:
     rate-limit:
       enabled: false
+
+management:
+  endpoints:
+    access:
+      default: unrestricted
+    web:
+      exposure:
+        include: health,metrics

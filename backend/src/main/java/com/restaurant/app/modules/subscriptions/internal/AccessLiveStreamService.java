@@ -3,10 +3,11 @@ package com.restaurant.app.modules.subscriptions.internal;
 import com.restaurant.app.modules.subscriptions.api.AccessCheckInRecordedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
@@ -41,8 +42,31 @@ class AccessLiveStreamService {
         return emitter;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    /**
+     * Emite eventos SSE en memoria tras confirmar la transacción de check-in.
+     * Usa {@code @EventListener} + {@code TransactionSynchronization} en lugar de
+     * {@code @TransactionalEventListener} para evitar que Spring Modulith registre el stream
+     * efímero en {@code event_publication} y abra una segunda conexión JDBC {@code REQUIRES_NEW}
+     * en {@code afterCompletion} mientras la conexión externa aún no se libera al pool.
+     */
+    @EventListener
     public void onCheckInRecorded(AccessCheckInRecordedEvent event) {
+        if (event == null) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    broadcast(event);
+                }
+            });
+        } else {
+            broadcast(event);
+        }
+    }
+
+    private void broadcast(AccessCheckInRecordedEvent event) {
         for (Subscriber sub : subscribers) {
             if (!sub.tenantId().equals(event.tenantId())) {
                 continue;

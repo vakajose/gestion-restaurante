@@ -27,6 +27,13 @@ interface ShiftMenuItemRepository extends JpaRepository<ShiftMenuItem, UUID> {
     );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE ShiftMenuItem s SET s.soldCount = s.soldCount + :qty, s.version = s.version + 1 WHERE s.id = :id AND s.isUnlimited = TRUE")
+    int incrementUnlimitedSoldCount(
+        @Param("id") UUID id,
+        @Param("qty") int qty
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE ShiftMenuItem s SET s.currentQuota = s.currentQuota + :delta, s.isSoldOut = CASE WHEN (s.currentQuota + :delta) <= 0 THEN TRUE ELSE FALSE END, s.version = s.version + 1 WHERE s.id = :id AND s.version = :version")
     int adjustQuota(
         @Param("id") UUID id,

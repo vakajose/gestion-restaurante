@@ -87,7 +87,7 @@ status: "active"
 ### PB-101 [`INI-03`] [PERF/INFRA/SEC]: Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad
 - **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
 - **Prioridad:** `P1 - Alta (Prioridad #2 de Sprint 10)`
-- **Estado:** `Especificado y Aprobado (Listo para Construcción — TASK-1048)`
+- **Estado:** `Completado en Sprint 10 — TASK-1048` (`informe_capacidad_base_v1.md`)
 - **Contexto:** Antes de escalar comercialmente, es crítico conocer con evidencia empírica cuántos **tenants y usuarios concurrentes** soporta la infraestructura actual (`VM 1: 1 OCPU / 8 GB`, `VM 2 Postgres: 1 OCPU / 4 GB`, `HikariCP = 15`, Java 25 Virtual Threads) y validar seguridad bajo carga.
 - **Alcance Aprobado:**
   1. **Herramienta y telemetría cero-intrusiva:** Grafana `k6` vía contenedor Docker efímero externo (`scripts/perf/`) + `/actuator/metrics` restringido a localhost/red Docker interna (bloqueado en `Caddyfile.cloud`).
@@ -100,7 +100,7 @@ status: "active"
 ### PB-102 [`INI-03`] [PERF/RBAC/NAV]: Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro
 - **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
 - **Prioridad:** `P1 - Alta`
-- **Estado:** `Especificado y Aprobado (Listo para Construcción — TASK-1047)`
+- **Estado:** `Completado en Sprint 10 — TASK-1047` (`ADR-0034`, `0` SQL en warm cache)
 - **ADR Vinculado:** [`ADR-0034`](../../adr/0034_selective_caffeine_cache_and_invalidation.md#extensión-sprint-10-pb-102--caché-de-menús-dinámicos-programas-y-permisos-efectivos)
 - **Alcance Aprobado:**
   1. Retirar `ensureSeeded()` del hot-path hacia arranque (`ApplicationReadyEvent`) y cachear en Caffeine (`systemPrograms`, `verticalPrograms`, `verticalProfiles`, `tenantVerticalProfile`, `tenantEffectivePermissions`) con claves compuestas multi-tenant.
