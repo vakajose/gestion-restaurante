@@ -8,11 +8,17 @@ import { UserSummaryDto, CreateUserRequest, UpdateUserRequest } from '../../core
 import { BranchDto } from '../../core/models/company.models';
 import { AuthService } from '../../core/services/auth.service';
 import { VerticalProfileService } from '../../core/services/vertical-profile.service';
+import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../core/models/lifecycle.models';
+import { LifecycleImpactModalComponent } from '../../shared/components/ui';
 
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, LifecycleImpactModalComponent],
   templateUrl: './users.component.html',
 })
 export class UsersComponent implements OnInit {
@@ -32,6 +38,13 @@ export class UsersComponent implements OnInit {
   readonly searchTerm = signal<string>('');
   readonly isModalOpen = signal<boolean>(false);
   readonly editingUser = signal<UserSummaryDto | null>(null);
+
+  readonly isLifecycleModalOpen = signal<boolean>(false);
+  readonly isLoadingLifecycleImpact = signal<boolean>(false);
+  readonly isSubmittingLifecycle = signal<boolean>(false);
+  readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly pendingLifecycleUser = signal<UserSummaryDto | null>(null);
+  readonly pendingLifecycleAction = signal<LifecycleAction>('DELETE');
 
   readonly availableRoles = computed(() => {
     const base = [
@@ -225,19 +238,97 @@ export class UsersComponent implements OnInit {
 
   toggleStatus(user: UserSummaryDto): void {
     const nextStatus = !user.isActive;
-    this.userService.toggleUserStatus(user.id, nextStatus).subscribe({
-      next: (updated) => {
-        this.users.update((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-        this.message.set({
-          type: 'success',
-          text: `Colaborador '${user.username}' ${nextStatus ? 'activado' : 'desactivado'} correctamente.`,
-        });
+    if (nextStatus) {
+      this.userService.toggleUserStatus(user.id, true).subscribe({
+        next: (updated) => {
+          this.users.update((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+          this.message.set({
+            type: 'success',
+            text: `Colaborador '${user.username}' activado correctamente.`,
+          });
+        },
+        error: (err) => {
+          const detail = err.error?.detail || err.error?.message || 'No se pudo activar el colaborador.';
+          this.message.set({ type: 'error', text: detail });
+        },
+      });
+      return;
+    }
+
+    this.openUserLifecycleModal(user, 'DISABLE');
+  }
+
+  openArchiveModal(user: UserSummaryDto): void {
+    this.openUserLifecycleModal(user, 'DELETE');
+  }
+
+  private openUserLifecycleModal(user: UserSummaryDto, action: LifecycleAction): void {
+    this.pendingLifecycleUser.set(user);
+    this.pendingLifecycleAction.set(action);
+    this.lifecycleImpact.set(null);
+    this.isLifecycleModalOpen.set(true);
+    this.isLoadingLifecycleImpact.set(true);
+
+    this.userService.getUserLifecycleImpact(user.id, action).subscribe({
+      next: (impact) => {
+        this.lifecycleImpact.set(impact);
+        this.isLoadingLifecycleImpact.set(false);
       },
       error: (err) => {
-        const detail = err.error?.detail || err.error?.message || 'No se pudo cambiar el estado del colaborador.';
+        this.isLoadingLifecycleImpact.set(false);
+        this.closeUserLifecycleModal();
+        const detail = err.error?.detail || err.error?.message || 'Error al analizar dependencias del usuario.';
         this.message.set({ type: 'error', text: detail });
       },
     });
+  }
+
+  confirmUserLifecycleExecution(execution: LifecycleExecutionRequest): void {
+    const user = this.pendingLifecycleUser();
+    const action = this.pendingLifecycleAction();
+    if (!user) return;
+
+    this.isSubmittingLifecycle.set(true);
+    if (action === 'DELETE') {
+      this.userService.archiveUser(user.id, execution).subscribe({
+        next: () => {
+          this.users.update((prev) => prev.filter((u) => u.id !== user.id));
+          this.closeUserLifecycleModal();
+          this.message.set({
+            type: 'success',
+            text: `Colaborador '${user.username}' archivado y sesiones revocadas.`,
+          });
+        },
+        error: (err) => {
+          this.isSubmittingLifecycle.set(false);
+          const detail = err.error?.detail || err.error?.message || 'No se pudo archivar el colaborador.';
+          this.message.set({ type: 'error', text: detail });
+        },
+      });
+    } else {
+      this.userService.toggleUserStatus(user.id, false).subscribe({
+        next: (updated) => {
+          this.users.update((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+          this.closeUserLifecycleModal();
+          this.message.set({
+            type: 'success',
+            text: `Colaborador '${user.username}' desactivado y sesiones revocadas.`,
+          });
+        },
+        error: (err) => {
+          this.isSubmittingLifecycle.set(false);
+          const detail = err.error?.detail || err.error?.message || 'No se pudo desactivar el colaborador.';
+          this.message.set({ type: 'error', text: detail });
+        },
+      });
+    }
+  }
+
+  closeUserLifecycleModal(): void {
+    this.isLifecycleModalOpen.set(false);
+    this.lifecycleImpact.set(null);
+    this.pendingLifecycleUser.set(null);
+    this.isSubmittingLifecycle.set(false);
   }
 
   getBranchName(branchId?: string | null): string {

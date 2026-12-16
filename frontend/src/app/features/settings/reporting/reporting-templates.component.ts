@@ -46,8 +46,14 @@ import {
   CardComponent,
   FormFieldComponent,
   IconComponent,
+  LifecycleImpactModalComponent,
   ModalComponent,
 } from '../../../shared/components/ui';
+import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../../core/models/lifecycle.models';
 
 @Component({
   selector: 'app-reporting-templates',
@@ -61,6 +67,7 @@ import {
     ModalComponent,
     FormFieldComponent,
     IconComponent,
+    LifecycleImpactModalComponent,
   ],
   templateUrl: './reporting-templates.component.html',
 })
@@ -80,6 +87,28 @@ export class ReportingTemplatesComponent implements OnInit {
   readonly currentBranchId = computed(() =>
     this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined
   );
+
+  readonly isTemplateLifecycleModalOpen = signal<boolean>(false);
+  readonly isLoadingTemplateImpact = signal<boolean>(false);
+  readonly isSubmittingTemplateLifecycle = signal<boolean>(false);
+  readonly templateLifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly pendingLifecycleTemplate = signal<ReportTemplate | null>(null);
+  readonly pendingLifecycleAction = signal<LifecycleAction>('DELETE');
+
+  readonly eligibleTemplatesForReassign = computed(() => {
+    const current = this.pendingLifecycleTemplate();
+    return this.reportingService
+      .templates()
+      .filter(
+        (t) =>
+          t.isActive &&
+          (!current ||
+            (t.id !== current.id &&
+              t.moduleCode === current.moduleCode &&
+              t.reportType === current.reportType))
+      )
+      .map((t) => ({ id: t.id, name: `${t.name} (${t.code})` }));
+  });
 
   // Pestaña principal: Plantillas vs Hardware ESC/POS
   readonly mainTab = signal<'templates' | 'hardware'>('templates');
@@ -587,29 +616,106 @@ export class ReportingTemplatesComponent implements OnInit {
     }
   }
 
-  deleteTemplate(tpl: ReportTemplate): void {
+  toggleTemplateStatus(tpl: ReportTemplate): void {
     if (tpl.isSystemPreset) return;
-
-    if (!confirm(`¿Está seguro de eliminar la plantilla personalizada "${tpl.name}"?`)) {
+    if (!tpl.isActive) {
+      this.reportingService.toggleTemplateStatus(tpl.id, true).subscribe({
+        next: (updated) => {
+          if (this.selectedTemplate()?.id === updated.id) {
+            this.selectedTemplate.set(updated);
+          }
+          this.feedbackMessage.set({
+            type: 'success',
+            text: `Plantilla "${updated.name}" activada.`,
+          });
+        },
+        error: (err) => {
+          const msg = err.error?.detail || err.error?.message || 'Error al activar la plantilla.';
+          this.feedbackMessage.set({ type: 'error', text: msg });
+        },
+      });
       return;
     }
+    this.openTemplateLifecycleModal(tpl, 'DISABLE');
+  }
 
-    this.reportingService.deleteTemplate(tpl.id).subscribe({
-      next: () => {
-        this.feedbackMessage.set({
-          type: 'success',
-          text: `Plantilla "${tpl.name}" eliminada.`,
-        });
-        const remaining = this.filteredTemplates();
-        this.selectedTemplate.set(remaining.length > 0 ? remaining[0] : null);
+  deleteTemplate(tpl: ReportTemplate): void {
+    if (tpl.isSystemPreset) return;
+    this.openTemplateLifecycleModal(tpl, 'DELETE');
+  }
+
+  private openTemplateLifecycleModal(tpl: ReportTemplate, action: LifecycleAction): void {
+    this.pendingLifecycleTemplate.set(tpl);
+    this.pendingLifecycleAction.set(action);
+    this.templateLifecycleImpact.set(null);
+    this.isTemplateLifecycleModalOpen.set(true);
+    this.isLoadingTemplateImpact.set(true);
+
+    this.reportingService.getTemplateLifecycleImpact(tpl.id, action).subscribe({
+      next: (impact) => {
+        this.templateLifecycleImpact.set(impact);
+        this.isLoadingTemplateImpact.set(false);
       },
-      error: () => {
-        this.feedbackMessage.set({
-          type: 'error',
-          text: 'Error al eliminar la plantilla.',
-        });
+      error: (err) => {
+        this.isLoadingTemplateImpact.set(false);
+        this.closeTemplateLifecycleModal();
+        const msg = err.error?.detail || err.error?.message || 'Error al analizar asignaciones de la plantilla.';
+        this.feedbackMessage.set({ type: 'error', text: msg });
       },
     });
+  }
+
+  confirmTemplateLifecycleExecution(execution: LifecycleExecutionRequest): void {
+    const tpl = this.pendingLifecycleTemplate();
+    const action = this.pendingLifecycleAction();
+    if (!tpl) return;
+
+    this.isSubmittingTemplateLifecycle.set(true);
+    if (action === 'DELETE') {
+      this.reportingService.deleteTemplate(tpl.id, execution).subscribe({
+        next: () => {
+          this.closeTemplateLifecycleModal();
+          this.reportingService.getAssignments(this.currentBranchId()).subscribe();
+          this.feedbackMessage.set({
+            type: 'success',
+            text: `Plantilla "${tpl.name}" archivada.`,
+          });
+          const remaining = this.filteredTemplates();
+          this.selectedTemplate.set(remaining.length > 0 ? remaining[0] : null);
+        },
+        error: (err) => {
+          this.isSubmittingTemplateLifecycle.set(false);
+          const msg = err.error?.detail || err.error?.message || 'Error al archivar la plantilla.';
+          this.feedbackMessage.set({ type: 'error', text: msg });
+        },
+      });
+    } else {
+      this.reportingService.toggleTemplateStatus(tpl.id, false, execution).subscribe({
+        next: (updated) => {
+          this.closeTemplateLifecycleModal();
+          this.reportingService.getAssignments(this.currentBranchId()).subscribe();
+          if (this.selectedTemplate()?.id === updated.id) {
+            this.selectedTemplate.set(updated);
+          }
+          this.feedbackMessage.set({
+            type: 'success',
+            text: `Plantilla "${updated.name}" pausada.`,
+          });
+        },
+        error: (err) => {
+          this.isSubmittingTemplateLifecycle.set(false);
+          const msg = err.error?.detail || err.error?.message || 'Error al pausar la plantilla.';
+          this.feedbackMessage.set({ type: 'error', text: msg });
+        },
+      });
+    }
+  }
+
+  closeTemplateLifecycleModal(): void {
+    this.isTemplateLifecycleModalOpen.set(false);
+    this.templateLifecycleImpact.set(null);
+    this.pendingLifecycleTemplate.set(null);
+    this.isSubmittingTemplateLifecycle.set(false);
   }
 
   testPrint(tpl: ReportTemplate): void {

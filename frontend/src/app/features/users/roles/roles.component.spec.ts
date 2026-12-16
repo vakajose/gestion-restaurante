@@ -20,6 +20,7 @@ describe('RolesComponent', () => {
     getPermissionsCatalog: ReturnType<typeof vi.fn>;
     createRole: ReturnType<typeof vi.fn>;
     updateRole: ReturnType<typeof vi.fn>;
+    getRoleLifecycleImpact: ReturnType<typeof vi.fn>;
     deleteRole: ReturnType<typeof vi.fn>;
     getUsers: ReturnType<typeof vi.fn>;
     updateUser: ReturnType<typeof vi.fn>;
@@ -100,7 +101,28 @@ describe('RolesComponent', () => {
       getPermissionsCatalog: vi.fn().mockReturnValue(of(mockCatalog)),
       createRole: vi.fn(),
       updateRole: vi.fn(),
-      deleteRole: vi.fn(),
+      getRoleLifecycleImpact: vi.fn().mockReturnValue(of({
+        entityType: 'ROLE',
+        entityId: 'role-custom',
+        entityName: 'Recepción',
+        action: 'DELETE',
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: [],
+        availableResolutions: [
+          {
+            strategy: 'REASSIGN_TO',
+            label: 'Reasignar usuarios',
+            description: 'Transfiere usuarios.',
+            requiresTargetSelection: true,
+            targetEntityType: 'ROLE',
+          },
+        ],
+        hasLinkedInventory: false,
+      })),
+      deleteRole: vi.fn().mockReturnValue(of(undefined)),
       getUsers: vi.fn().mockReturnValue(of(mockUsers)),
       updateUser: vi.fn(),
       resetUserPassword: vi.fn(),
@@ -205,5 +227,36 @@ describe('RolesComponent', () => {
 
     component.triggerRevokeUserSessions(mockUsers[0]);
     expect(userServiceSpy.revokeUserSessions).toHaveBeenCalledWith('u-2');
+  });
+
+  it('debe abrir modal de impacto y reasignar usuarios al archivar un rol personalizado (TASK-1046)', () => {
+    const customRole: RoleDto = {
+      id: 'role-custom',
+      tenantId: 't-1',
+      code: 'RECEPCION',
+      name: 'Recepción',
+      description: 'Rol de prueba',
+      isSystem: false,
+      permissions: ['pos:access'],
+    };
+    component.roles.set([...mockRoles, customRole]);
+    component.selectRole(customRole);
+    fixture.detectChanges();
+
+    component.deleteSelectedRole();
+    expect(userServiceSpy.getRoleLifecycleImpact).toHaveBeenCalledWith('role-custom');
+    expect(component.isRoleLifecycleModalOpen()).toBe(true);
+
+    component.confirmRoleLifecycleExecution({
+      resolution: 'REASSIGN_TO',
+      targetRoleId: 'role-cashier',
+    });
+
+    expect(userServiceSpy.deleteRole).toHaveBeenCalledWith('role-custom', {
+      resolution: 'REASSIGN_TO',
+      targetRoleId: 'role-cashier',
+    });
+    expect(component.roles().some((r) => r.id === 'role-custom')).toBe(false);
+    expect(component.isRoleLifecycleModalOpen()).toBe(false);
   });
 });

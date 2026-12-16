@@ -197,7 +197,7 @@ public class SessionServiceImpl implements SessionPublicApi {
         AppUser user = appUserRepository.findById(storedToken.getUserId())
             .orElseThrow(() -> new BadCredentialsException("Usuario asociado a la sesión no encontrado"));
 
-        if (!user.isActive()) {
+        if (!user.isActive() || user.isDeleted()) {
             storedToken.setRevokedAt(now);
             refreshTokenRepository.save(storedToken);
             throw new BadCredentialsException("La cuenta de usuario se encuentra inactiva");

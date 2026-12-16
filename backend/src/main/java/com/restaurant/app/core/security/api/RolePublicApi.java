@@ -1,5 +1,8 @@
 package com.restaurant.app.core.security.api;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
@@ -91,7 +94,13 @@ public interface RolePublicApi {
 
     RoleDto updateRole(UUID tenantId, UUID roleId, UpdateRoleRequest request);
 
-    void deleteRole(UUID tenantId, UUID roleId);
+    default void deleteRole(UUID tenantId, UUID roleId) {
+        deleteRole(tenantId, roleId, LifecycleExecutionRequest.empty());
+    }
+
+    LifecycleImpactDto evaluateRoleDeleteImpact(UUID tenantId, UUID roleId);
+
+    void deleteRole(UUID tenantId, UUID roleId, LifecycleExecutionRequest request);
 
     List<PermissionCatalogItemDto> getPermissionsCatalog();
 

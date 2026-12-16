@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.reporting.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.modules.reporting.api.CreateReportTemplateRequest;
 import com.restaurant.app.modules.reporting.api.ReportTemplateAssignmentDto;
 import com.restaurant.app.modules.reporting.api.ReportTemplateDto;
@@ -16,7 +19,15 @@ interface ReportingService extends ReportingPublicApi {
 
     ReportTemplateDto updateTemplate(UUID tenantId, UUID templateId, UpdateReportTemplateRequest request);
 
-    void deleteTemplate(UUID tenantId, UUID templateId);
+    LifecycleImpactDto evaluateTemplateLifecycleImpact(UUID tenantId, UUID templateId, LifecycleAction action);
+
+    ReportTemplateDto toggleTemplateStatus(UUID tenantId, UUID templateId, boolean isActive, LifecycleExecutionRequest request);
+
+    default void deleteTemplate(UUID tenantId, UUID templateId) {
+        deleteTemplate(tenantId, templateId, LifecycleExecutionRequest.empty());
+    }
+
+    void deleteTemplate(UUID tenantId, UUID templateId, LifecycleExecutionRequest request);
 
     List<ReportTemplateAssignmentDto> getAssignments(UUID tenantId, UUID branchId);
 

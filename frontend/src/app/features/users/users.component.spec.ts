@@ -15,7 +15,9 @@ describe('UsersComponent', () => {
     getUsers: ReturnType<typeof vi.fn>;
     createUser: ReturnType<typeof vi.fn>;
     updateUser: ReturnType<typeof vi.fn>;
+    getUserLifecycleImpact: ReturnType<typeof vi.fn>;
     toggleUserStatus: ReturnType<typeof vi.fn>;
+    archiveUser: ReturnType<typeof vi.fn>;
   };
   let companyServiceSpy: { getBranches: ReturnType<typeof vi.fn> };
   let authServiceSpy: { hasPermission: ReturnType<typeof vi.fn> };
@@ -63,7 +65,21 @@ describe('UsersComponent', () => {
       getUsers: vi.fn().mockReturnValue(of(mockUsers)),
       createUser: vi.fn(),
       updateUser: vi.fn(),
+      getUserLifecycleImpact: vi.fn().mockReturnValue(of({
+        entityType: 'USER',
+        entityId: 'u-2',
+        entityName: 'cajero1',
+        action: 'DISABLE',
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: [],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })),
       toggleUserStatus: vi.fn(),
+      archiveUser: vi.fn().mockReturnValue(of(undefined)),
     };
     companyServiceSpy = {
       getBranches: vi.fn().mockReturnValue(of(mockBranches)),
@@ -204,13 +220,38 @@ describe('UsersComponent', () => {
     expect(component.getUserInitials('', '')).toBe('U');
   });
 
-  it('debe conmutar el estado del usuario', () => {
+  it('debe abrir modal de impacto al pausar usuario y permitir archivarlo con users:delete (TASK-1046)', () => {
     const toggled = { ...mockUsers[1], isActive: false };
     userServiceSpy.toggleUserStatus.mockReturnValue(of(toggled));
 
     component.toggleStatus(mockUsers[1]);
 
+    expect(userServiceSpy.getUserLifecycleImpact).toHaveBeenCalledWith('u-2', 'DISABLE');
+    expect(component.isLifecycleModalOpen()).toBe(true);
+
+    component.confirmUserLifecycleExecution({ resolution: null });
+
     expect(userServiceSpy.toggleUserStatus).toHaveBeenCalledWith('u-2', false);
     expect(component.users().find((u) => u.id === 'u-2')?.isActive).toBe(false);
+
+    userServiceSpy.getUserLifecycleImpact.mockReturnValueOnce(of({
+      entityType: 'USER',
+      entityId: 'u-2',
+      entityName: 'cajero1',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    }));
+
+    component.openArchiveModal(mockUsers[1]);
+    expect(userServiceSpy.getUserLifecycleImpact).toHaveBeenCalledWith('u-2', 'DELETE');
+    component.confirmUserLifecycleExecution({ resolution: null });
+    expect(userServiceSpy.archiveUser).toHaveBeenCalledWith('u-2', { resolution: null });
+    expect(component.users().some((u) => u.id === 'u-2')).toBe(false);
   });
 });

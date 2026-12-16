@@ -35,4 +35,6 @@ interface CashShiftRepository extends JpaRepository<CashShift, UUID>, JpaSpecifi
     List<CashShift> findByTenantIdAndServiceSessionIdOrderByOpenedAtDesc(UUID tenantId, UUID serviceSessionId);
 
     boolean existsByTenantIdAndServiceSessionIdAndStatus(UUID tenantId, UUID serviceSessionId, String status);
+
+    boolean existsByTenantIdAndOpenedByAndStatus(UUID tenantId, UUID openedBy, String status);
 }

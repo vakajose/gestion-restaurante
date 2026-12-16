@@ -182,7 +182,7 @@ public class AuthService {
                 return new BadCredentialsException("Credenciales inválidas");
             });
 
-        if (!user.isActive()) {
+        if (!user.isActive() || user.isDeleted()) {
             publishImmediateAudit(TenantAuditEvent.critical(
                 tenant.getId(),
                 user.getBranchId(),

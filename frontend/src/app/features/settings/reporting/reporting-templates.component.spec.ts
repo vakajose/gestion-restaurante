@@ -16,6 +16,8 @@ describe('ReportingTemplatesComponent', () => {
     setAssignment: ReturnType<typeof vi.fn>;
     createTemplate: ReturnType<typeof vi.fn>;
     updateTemplate: ReturnType<typeof vi.fn>;
+    getTemplateLifecycleImpact: ReturnType<typeof vi.fn>;
+    toggleTemplateStatus: ReturnType<typeof vi.fn>;
     deleteTemplate: ReturnType<typeof vi.fn>;
     templates: () => ReportTemplate[];
     assignments: () => ReportTemplateAssignment[];
@@ -75,7 +77,21 @@ describe('ReportingTemplatesComponent', () => {
       })),
       createTemplate: vi.fn(),
       updateTemplate: vi.fn(),
-      deleteTemplate: vi.fn(),
+      getTemplateLifecycleImpact: vi.fn().mockReturnValue(of({
+        entityType: 'REPORT_TEMPLATE',
+        entityId: 'tpl-custom',
+        entityName: 'Ticket Custom',
+        action: 'DELETE',
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: [],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })),
+      toggleTemplateStatus: vi.fn(),
+      deleteTemplate: vi.fn().mockReturnValue(of(undefined)),
       templates: () => mockTemplates,
       assignments: () => [
         {
@@ -103,6 +119,7 @@ describe('ReportingTemplatesComponent', () => {
 
     const mockAuthService = {
       currentUser: () => ({ branchId: 'b-1', tenantId: 't-1', role: 'ADMIN_TENANT' }),
+      hasPermission: vi.fn().mockReturnValue(true),
     };
 
     const mockBranchContextService = {
@@ -301,5 +318,29 @@ describe('ReportingTemplatesComponent', () => {
     expect(component.formHtmlTemplate()).not.toContain('Horario: Lun-Dom');
     expect(component.formHtmlTemplate()).not.toContain('{{company.legalName}}');
     expect(component.formHtmlTemplate()).not.toContain('{{customerName}}');
+  });
+
+  it('debe abrir modal de impacto al archivar plantilla personalizada y enviar estrategia (TASK-1046)', () => {
+    const customTpl: ReportTemplate = {
+      ...mockTemplates[0],
+      id: 'tpl-custom',
+      code: 'CUSTOM_TICKET',
+      name: 'Ticket Custom',
+      isSystemPreset: false,
+      isActive: true,
+    };
+
+    component.deleteTemplate(customTpl);
+    expect(mockReportingService.getTemplateLifecycleImpact).toHaveBeenCalledWith('tpl-custom', 'DELETE');
+    expect(component.isTemplateLifecycleModalOpen()).toBe(true);
+
+    component.confirmTemplateLifecycleExecution({
+      resolution: 'DETACH_AND_CONTINUE',
+    });
+
+    expect(mockReportingService.deleteTemplate).toHaveBeenCalledWith('tpl-custom', {
+      resolution: 'DETACH_AND_CONTINUE',
+    });
+    expect(component.isTemplateLifecycleModalOpen()).toBe(false);
   });
 });

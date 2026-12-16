@@ -8,6 +8,7 @@ import {
   CreateBranchRequest,
   UpdateBranchRequest,
 } from '../models/company.models';
+import { LifecycleImpactDto } from '../models/lifecycle.models';
 
 @Injectable({
   providedIn: 'root',
@@ -47,6 +48,10 @@ export class CompanyService {
 
   updateBranch(id: string, request: UpdateBranchRequest): Observable<BranchDto> {
     return this.http.put<BranchDto>(`/api/v1/branches/${id}`, request);
+  }
+
+  getBranchLifecycleImpact(id: string): Observable<LifecycleImpactDto> {
+    return this.http.get<LifecycleImpactDto>(`/api/v1/branches/${id}/lifecycle-impact`);
   }
 
   toggleBranchStatus(id: string, isActive: boolean): Observable<BranchDto> {

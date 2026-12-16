@@ -21,6 +21,7 @@ describe('CompanyComponent', () => {
     getBranches: ReturnType<typeof vi.fn>;
     createBranch: ReturnType<typeof vi.fn>;
     updateBranch: ReturnType<typeof vi.fn>;
+    getBranchLifecycleImpact: ReturnType<typeof vi.fn>;
     toggleBranchStatus: ReturnType<typeof vi.fn>;
   };
   let branchContextServiceSpy: {
@@ -65,6 +66,19 @@ describe('CompanyComponent', () => {
       getBranches: vi.fn().mockReturnValue(of(mockBranches)),
       createBranch: vi.fn(),
       updateBranch: vi.fn(),
+      getBranchLifecycleImpact: vi.fn().mockReturnValue(of({
+        entityType: 'BRANCH',
+        entityId: 'branch-1',
+        entityName: 'Sucursal Central',
+        action: 'DISABLE',
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: ['Hay 1 usuario(s) activo(s) asignados a esta sucursal.'],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })),
       toggleBranchStatus: vi.fn(),
     };
     branchContextServiceSpy = {
@@ -202,15 +216,23 @@ describe('CompanyComponent', () => {
     expect(component.isBranchModalOpen()).toBe(false);
   });
 
-  it('debe conmutar el estado activo/inactivo de una sucursal', () => {
+  it('debe abrir auditoría previa antes de desactivar sucursal y confirmar cambio de estado (TASK-1046)', () => {
     const toggled = { ...mockBranches[0], isActive: false };
     companyServiceSpy.toggleBranchStatus.mockReturnValue(of(toggled));
 
     component.toggleBranchStatus(mockBranches[0]);
 
+    expect(companyServiceSpy.getBranchLifecycleImpact).toHaveBeenCalledWith('branch-1');
+    expect(component.isBranchLifecycleModalOpen()).toBe(true);
+    expect(component.branchLifecycleImpact()?.warnings.length).toBe(1);
+    expect(companyServiceSpy.toggleBranchStatus).not.toHaveBeenCalled();
+
+    component.confirmBranchDisable();
+
     expect(companyServiceSpy.toggleBranchStatus).toHaveBeenCalledWith('branch-1', false);
     expect(branchContextServiceSpy.loadBranches).toHaveBeenCalledTimes(1);
     expect(component.branches()[0].isActive).toBe(false);
+    expect(component.isBranchLifecycleModalOpen()).toBe(false);
   });
 
   it('debe renderizar la tarjeta compartible de acceso directo con URL y QR SVG (TASK-707 / PB-082)', () => {

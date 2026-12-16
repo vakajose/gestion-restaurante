@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.company.api;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +21,8 @@ public interface BranchPublicApi {
     BranchDto createBranch(UUID tenantId, CreateBranchRequest request);
 
     BranchDto updateBranch(UUID tenantId, UUID branchId, UpdateBranchRequest request);
+
+    LifecycleImpactDto evaluateBranchDisableImpact(UUID tenantId, UUID branchId);
 
     BranchDto toggleBranchStatus(UUID tenantId, UUID branchId, boolean isActive);
 

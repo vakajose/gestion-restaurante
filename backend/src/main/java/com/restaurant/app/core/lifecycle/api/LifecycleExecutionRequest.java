@@ -8,7 +8,9 @@ public record LifecycleExecutionRequest(
     UUID targetCategoryId,
     UUID targetIngredientId,
     Boolean applyToLinkedInventory,
-    List<UUID> selectedDependentIds
+    List<UUID> selectedDependentIds,
+    UUID targetRoleId,
+    UUID targetTemplateId
 ) {
     public LifecycleExecutionRequest {
         selectedDependentIds = selectedDependentIds != null ? List.copyOf(selectedDependentIds) : List.of();
@@ -20,10 +22,20 @@ public record LifecycleExecutionRequest(
         UUID targetIngredientId,
         Boolean applyToLinkedInventory
     ) {
-        this(resolution, targetCategoryId, targetIngredientId, applyToLinkedInventory, List.of());
+        this(resolution, targetCategoryId, targetIngredientId, applyToLinkedInventory, List.of(), null, null);
+    }
+
+    public LifecycleExecutionRequest(
+        LifecycleResolutionStrategy resolution,
+        UUID targetCategoryId,
+        UUID targetIngredientId,
+        Boolean applyToLinkedInventory,
+        List<UUID> selectedDependentIds
+    ) {
+        this(resolution, targetCategoryId, targetIngredientId, applyToLinkedInventory, selectedDependentIds, null, null);
     }
 
     public static LifecycleExecutionRequest empty() {
-        return new LifecycleExecutionRequest(null, null, null, null, List.of());
+        return new LifecycleExecutionRequest(null, null, null, null, List.of(), null, null);
     }
 }

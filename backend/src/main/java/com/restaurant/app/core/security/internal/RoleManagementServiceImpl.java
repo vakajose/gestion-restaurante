@@ -9,6 +9,13 @@ import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.BranchRepository;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleResolutionOptionDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleResolutionStrategy;
 import com.restaurant.app.core.security.AppUser;
 import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.Role;
@@ -34,9 +41,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -154,7 +163,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
     @Override
     @Transactional(readOnly = true)
     public List<RoleDto> listRoles(UUID tenantId) {
-        return roleRepository.findByTenantId(tenantId).stream()
+        return roleRepository.findByTenantIdAndDeletedAtIsNull(tenantId).stream()
             .map(this::toRoleDto)
             .toList();
     }
@@ -162,8 +171,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
     @Override
     @Transactional(readOnly = true)
     public Optional<RoleDto> getRole(UUID tenantId, UUID roleId) {
-        return roleRepository.findById(roleId)
-            .filter(r -> tenantId.equals(r.getTenantId()))
+        return roleRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, roleId)
             .map(this::toRoleDto);
     }
 
@@ -184,7 +192,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
             throw new BusinessRuleException("El código de rol '" + code + "' está reservado por el sistema y es inmutable");
         }
 
-        if (roleRepository.findByTenantIdAndCode(tenantId, code).isPresent()) {
+        if (roleRepository.findByTenantIdAndCodeAndDeletedAtIsNull(tenantId, code).isPresent()) {
             throw new ResourceConflictException("Ya existe un rol con el código '" + code + "' en esta empresa");
         }
 
@@ -212,8 +220,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
     @Override
     @Transactional
     public RoleDto updateRole(UUID tenantId, UUID roleId, UpdateRoleRequest request) {
-        Role role = roleRepository.findById(roleId)
-            .filter(r -> tenantId.equals(r.getTenantId()))
+        Role role = roleRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, roleId)
             .orElseThrow(() -> new EntityNotFoundException("Rol", roleId));
 
         if ("ADMIN_TENANT".equalsIgnoreCase(role.getCode()) || "SUPERADMIN".equalsIgnoreCase(role.getCode())) {
@@ -243,24 +250,135 @@ class RoleManagementServiceImpl implements RolePublicApi {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public LifecycleImpactDto evaluateRoleDeleteImpact(UUID tenantId, UUID roleId) {
+        Role role = roleRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, roleId)
+            .orElseThrow(() -> new EntityNotFoundException("Rol", roleId));
+
+        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
+            LifecycleEntityType.ROLE,
+            role.getId(),
+            role.getName() + " (" + role.getCode() + ")",
+            LifecycleAction.DELETE
+        );
+
+        if ("ADMIN_TENANT".equalsIgnoreCase(role.getCode()) || "SUPERADMIN".equalsIgnoreCase(role.getCode()) || role.isSystem()) {
+            acc.addBlocker(
+                "SYSTEM_ROLE",
+                "No está permitido archivar el rol nativo del sistema '" + role.getCode() + "'."
+            );
+            return acc.build();
+        }
+
+        List<AppUser> assignedUsers = findAssignedActiveUsers(tenantId, role);
+        for (AppUser u : assignedUsers) {
+            String displayName = u.getFullName() != null && !u.getFullName().isBlank()
+                ? u.getFullName() + " (@" + u.getUsername() + ")"
+                : u.getUsername();
+            acc.addStrictDependent(
+                LifecycleEntityType.USER.name(),
+                u.getId(),
+                displayName,
+                "Usuario asignado a este rol" + (u.isActive() ? " (Activo)." : " (Pausado)."),
+                "REASSIGN_TO"
+            );
+        }
+
+        if (!assignedUsers.isEmpty()) {
+            acc.addResolution(new LifecycleResolutionOptionDto(
+                LifecycleResolutionStrategy.REASSIGN_TO,
+                "Reasignar usuarios a otro rol y archivar",
+                "Transfiere los usuarios asignados a otro rol activo antes de archivar este rol.",
+                true,
+                LifecycleEntityType.ROLE.name()
+            ));
+        }
+
+        return acc.build();
+    }
+
+    @Override
     @Transactional
-    public void deleteRole(UUID tenantId, UUID roleId) {
-        Role role = roleRepository.findById(roleId)
-            .filter(r -> tenantId.equals(r.getTenantId()))
+    public void deleteRole(UUID tenantId, UUID roleId, LifecycleExecutionRequest request) {
+        Role role = roleRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, roleId)
             .orElseThrow(() -> new EntityNotFoundException("Rol", roleId));
 
         if ("ADMIN_TENANT".equalsIgnoreCase(role.getCode()) || "SUPERADMIN".equalsIgnoreCase(role.getCode()) || role.isSystem()) {
             throw new BusinessRuleException("No está permitido eliminar el rol nativo del sistema '" + role.getCode() + "'");
         }
 
-        if (appUserRepository.existsByTenantIdAndRoleIgnoreCaseAndIsActiveTrue(tenantId, role.getCode())) {
-            throw new ResourceConflictException("No se puede eliminar el rol '" + role.getName() + "' porque tiene usuarios activos asignados");
+        List<AppUser> assignedUsers = findAssignedActiveUsers(tenantId, role);
+        if (!assignedUsers.isEmpty()) {
+            if (request == null || request.resolution() != LifecycleResolutionStrategy.REASSIGN_TO || request.targetRoleId() == null) {
+                throw new ResourceConflictException(
+                    "No se puede archivar el rol '" + role.getName() + "' porque tiene " + assignedUsers.size() + " usuario(s) asignado(s). Selecciona un rol destino para reasignarlos."
+                );
+            }
+            if (request.targetRoleId().equals(roleId)) {
+                throw new ValidationException("El rol destino debe ser distinto al rol que se está archivando.");
+            }
+            Role targetRole = roleRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, request.targetRoleId())
+                .orElseThrow(() -> new EntityNotFoundException("Rol destino", request.targetRoleId()));
+
+            for (AppUser user : assignedUsers) {
+                user.setRole(targetRole.getCode());
+                user.setRoleId(targetRole.getId());
+            }
+            appUserRepository.saveAll(assignedUsers);
+            publishRolePermissionsChanged(tenantId, targetRole.getCode());
         }
 
-        rolePermissionRepository.deleteByRoleId(role.getId());
-        roleRepository.delete(role);
+        role.setDeletedAt(Instant.now());
+        role.setDeletedBy(TenantContextHolder.getUserId());
+        roleRepository.save(role);
         publishRolePermissionsChanged(tenantId, role.getCode());
-        publishAudit(tenantId, "ROLE_DELETED", AuditSeverity.WARN, "ROLE", role.getId().toString(), java.util.Map.of("code", role.getCode()));
+        publishAudit(tenantId, "ROLE_ARCHIVED", AuditSeverity.WARN, "ROLE", role.getId().toString(), java.util.Map.of("code", role.getCode()));
+    }
+
+    @Transactional(readOnly = true)
+    List<Role> listArchivedRoles(UUID tenantId) {
+        return roleRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId);
+    }
+
+    @Transactional(readOnly = true)
+    Optional<String> findRoleRestoreConflictReason(UUID tenantId, UUID roleId) {
+        Role archived = roleRepository.findByTenantIdAndIdAndDeletedAtIsNotNull(tenantId, roleId)
+            .orElse(null);
+        if (archived == null) {
+            return Optional.empty();
+        }
+        if (roleRepository.findByTenantIdAndCodeAndDeletedAtIsNull(tenantId, archived.getCode()).isPresent()) {
+            return Optional.of("Ya existe un rol activo con el código '" + archived.getCode() + "'.");
+        }
+        return Optional.empty();
+    }
+
+    @Transactional
+    void restoreRole(UUID tenantId, UUID roleId) {
+        Role archived = roleRepository.findByTenantIdAndIdAndDeletedAtIsNotNull(tenantId, roleId)
+            .orElseThrow(() -> new EntityNotFoundException("Rol archivado", roleId));
+
+        Optional<String> conflict = findRoleRestoreConflictReason(tenantId, roleId);
+        if (conflict.isPresent()) {
+            throw new ResourceConflictException(conflict.get());
+        }
+
+        archived.setDeletedAt(null);
+        archived.setDeletedBy(null);
+        roleRepository.save(archived);
+        publishRolePermissionsChanged(tenantId, archived.getCode());
+        publishAudit(tenantId, "ROLE_RESTORED", AuditSeverity.INFO, "ROLE", archived.getId().toString(), java.util.Map.of("code", archived.getCode()));
+    }
+
+    private List<AppUser> findAssignedActiveUsers(UUID tenantId, Role role) {
+        Map<UUID, AppUser> byId = new LinkedHashMap<>();
+        for (AppUser u : appUserRepository.findByTenantIdAndRoleIdAndDeletedAtIsNull(tenantId, role.getId())) {
+            byId.put(u.getId(), u);
+        }
+        for (AppUser u : appUserRepository.findByTenantIdAndRoleIgnoreCaseAndDeletedAtIsNull(tenantId, role.getCode())) {
+            byId.putIfAbsent(u.getId(), u);
+        }
+        return List.copyOf(byId.values());
     }
 
     @Override
@@ -371,7 +489,7 @@ class RoleManagementServiceImpl implements RolePublicApi {
     @Override
     @Transactional
     public void assignUserBranches(UUID tenantId, UUID targetUserId, AssignBranchesRequest request) {
-        AppUser user = appUserRepository.findByTenantIdAndId(tenantId, targetUserId)
+        AppUser user = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, targetUserId)
             .orElseThrow(() -> new EntityNotFoundException("Usuario", targetUserId));
 
         Set<UUID> branchIds = new LinkedHashSet<>();

@@ -16,6 +16,8 @@ public interface UserBranchRepository extends JpaRepository<UserBranch, UUID> {
 
     List<UserBranch> findByTenantIdAndUserId(UUID tenantId, UUID userId);
 
+    List<UserBranch> findByTenantIdAndBranchId(UUID tenantId, UUID branchId);
+
     @Modifying
     @Query("DELETE FROM UserBranch ub WHERE ub.userId = :userId")
     void deleteByUserId(@Param("userId") UUID userId);

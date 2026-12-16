@@ -174,6 +174,8 @@ class CompanyIntegrationTests {
     @Test
     @DisplayName("PATCH /api/v1/branches/{id}/status conmuta estado de la sucursal")
     void toggleBranchStatusSuccess() throws Exception {
+        branchRepository.save(new Branch(testTenant.getId(), "Sucursal Respaldo Toggle", "America/La_Paz"));
+
         String body = """
             {
                 "isActive": false

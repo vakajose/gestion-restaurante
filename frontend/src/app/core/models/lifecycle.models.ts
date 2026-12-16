@@ -12,7 +12,11 @@ export type LifecycleEntityType =
   | 'CUSTOMER'
   | 'COACH'
   | 'PRICING_RULE'
-  | 'PROMOTION';
+  | 'PROMOTION'
+  | 'BRANCH'
+  | 'USER'
+  | 'ROLE'
+  | 'REPORT_TEMPLATE';
 
 export type LifecycleDependencySeverity = 'STRICT' | 'COMPATIBLE';
 
@@ -66,6 +70,8 @@ export interface LifecycleExecutionRequest {
   targetIngredientId?: string | null;
   applyToLinkedInventory?: boolean | null;
   selectedDependentIds?: string[] | null;
+  targetRoleId?: string | null;
+  targetTemplateId?: string | null;
 }
 
 export interface LifecycleStatusUpdateRequest {

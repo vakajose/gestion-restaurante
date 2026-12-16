@@ -1022,4 +1022,42 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V52__wave3_security_and_reporting_soft_delete.sql should add soft delete columns and partial unique indexes on app_users, roles, and report_templates without altering branches")
+    void v52ScriptShouldAddWave3SoftDeleteColumnsAndPartialUniqueIndexes() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v52 = Arrays.stream(flyway.info().all())
+                .filter(m -> "52".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v52).isNotNull();
+        assertThat(v52.getScript()).isEqualTo("V52__wave3_security_and_reporting_soft_delete.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V52__wave3_security_and_reporting_soft_delete.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("ALTER TABLE app_users");
+        assertThat(sql).contains("ALTER TABLE roles");
+        assertThat(sql).contains("ALTER TABLE report_templates");
+        assertThat(sql).doesNotContain("ALTER TABLE branches");
+        assertThat(sql).contains("uq_user_tenant_username_active");
+        assertThat(sql).contains("uq_user_tenant_email_active");
+        assertThat(sql).contains("uq_role_tenant_code_active");
+        assertThat(sql).contains("uq_report_template_code_active");
+        assertThat(sql).contains("WHERE deleted_at IS NULL");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

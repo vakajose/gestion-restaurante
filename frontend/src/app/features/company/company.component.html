@@ -375,4 +375,13 @@
       </div>
     </div>
   }
+
+  <app-lifecycle-impact-modal
+    [isOpen]="isBranchLifecycleModalOpen()"
+    [impact]="branchLifecycleImpact()"
+    [isLoadingImpact]="isLoadingBranchImpact()"
+    [isSubmitting]="isSubmittingBranchLifecycle()"
+    (confirmExecution)="confirmBranchDisable()"
+    (cancelModal)="closeBranchLifecycleModal()"
+  ></app-lifecycle-impact-modal>
 </div>

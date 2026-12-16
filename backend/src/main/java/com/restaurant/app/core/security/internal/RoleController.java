@@ -1,6 +1,8 @@
 package com.restaurant.app.core.security.internal;
 
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.security.api.RolePublicApi;
 import com.restaurant.app.core.security.api.RolePublicApi.CreateRoleRequest;
@@ -75,11 +77,21 @@ class RoleController {
         return ResponseEntity.ok(rolePublicApi.updateRole(tenantId, id, request));
     }
 
-    @DeleteMapping("/roles/{id}")
-    @PreAuthorize("hasAnyAuthority('roles:manage', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
-    public ResponseEntity<Void> deleteRole(@PathVariable("id") UUID id) {
+    @GetMapping("/roles/{id}/lifecycle-impact")
+    @PreAuthorize("hasAnyAuthority('roles:manage', 'roles:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getRoleLifecycleImpact(@PathVariable("id") UUID id) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        rolePublicApi.deleteRole(tenantId, id);
+        return ResponseEntity.ok(rolePublicApi.evaluateRoleDeleteImpact(tenantId, id));
+    }
+
+    @DeleteMapping("/roles/{id}")
+    @PreAuthorize("hasAuthority('roles:delete')")
+    public ResponseEntity<Void> deleteRole(
+        @PathVariable("id") UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        rolePublicApi.deleteRole(tenantId, id, request);
         return ResponseEntity.noContent().build();
     }
 }

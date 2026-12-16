@@ -92,7 +92,7 @@
               <th scope="col" class="px-6 py-3.5">Rol en el Sistema</th>
               <th scope="col" class="px-6 py-3.5">Sucursal Asignada</th>
               <th scope="col" class="px-6 py-3.5 text-center">Estado</th>
-              @if (authService.hasPermission('users:write')) {
+              @if (authService.hasPermission('users:write') || authService.hasPermission('users:delete')) {
                 <th scope="col" class="px-6 py-3.5 text-right">Acciones</th>
               }
             </tr>
@@ -159,29 +159,42 @@
                 </td>
 
                 <!-- Acciones -->
-                @if (authService.hasPermission('users:write')) {
+                @if (authService.hasPermission('users:write') || authService.hasPermission('users:delete')) {
                   <td class="px-6 py-4 text-right space-x-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      [attr.data-testid]="'edit-user-btn-' + user.id"
-                      (click)="openEditModal(user)"
-                      class="text-xs font-medium text-primary hover:text-primary/80 p-1.5 rounded hover:bg-lightprimary/40 transition-colors"
-                      title="Editar usuario"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      [attr.data-testid]="'toggle-user-btn-' + user.id"
-                      (click)="toggleStatus(user)"
-                      class="text-xs font-medium p-1.5 rounded transition-colors"
-                      [class.text-error]="user.isActive"
-                      [class.hover:bg-lighterror/40]="user.isActive"
-                      [class.text-success]="!user.isActive"
-                      [class.hover:bg-lightsuccess/40]="!user.isActive"
-                    >
-                      {{ user.isActive ? 'Desactivar' : 'Activar' }}
-                    </button>
+                    @if (authService.hasPermission('users:write')) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'edit-user-btn-' + user.id"
+                        (click)="openEditModal(user)"
+                        class="text-xs font-medium text-primary hover:text-primary/80 p-1.5 rounded hover:bg-lightprimary/40 transition-colors"
+                        title="Editar usuario"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        [attr.data-testid]="'toggle-user-btn-' + user.id"
+                        (click)="toggleStatus(user)"
+                        class="text-xs font-medium p-1.5 rounded transition-colors"
+                        [class.text-error]="user.isActive"
+                        [class.hover:bg-lighterror/40]="user.isActive"
+                        [class.text-success]="!user.isActive"
+                        [class.hover:bg-lightsuccess/40]="!user.isActive"
+                      >
+                        {{ user.isActive ? 'Desactivar' : 'Activar' }}
+                      </button>
+                    }
+                    @if (authService.hasPermission('users:delete')) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'archive-user-btn-' + user.id"
+                        (click)="openArchiveModal(user)"
+                        class="text-xs font-medium text-error hover:bg-lighterror/40 p-1.5 rounded transition-colors"
+                        title="Archivar colaborador"
+                      >
+                        Archivar
+                      </button>
+                    }
                   </td>
                 }
               </tr>
@@ -384,4 +397,13 @@
       </div>
     </div>
   }
+
+  <app-lifecycle-impact-modal
+    [isOpen]="isLifecycleModalOpen()"
+    [impact]="lifecycleImpact()"
+    [isLoadingImpact]="isLoadingLifecycleImpact()"
+    [isSubmitting]="isSubmittingLifecycle()"
+    (confirmExecution)="confirmUserLifecycleExecution($event)"
+    (cancelModal)="closeUserLifecycleModal()"
+  ></app-lifecycle-impact-modal>
 </div>

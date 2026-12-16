@@ -1,5 +1,8 @@
 package com.restaurant.app.core.security.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.security.api.CreateUserRequest;
 import com.restaurant.app.core.security.api.RolePublicApi;
@@ -14,6 +17,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -78,6 +82,16 @@ class UserController {
         return ResponseEntity.ok(userPublicApi.updateUser(tenantId, id, request));
     }
 
+    @GetMapping("/{id}/lifecycle-impact")
+    @PreAuthorize("hasAnyAuthority('users:write', 'users:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getUserLifecycleImpact(
+        @PathVariable("id") UUID id,
+        @RequestParam(name = "action", defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(userPublicApi.evaluateUserLifecycleImpact(tenantId, id, action));
+    }
+
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('users:write')")
     public ResponseEntity<UserSummaryDto> toggleUserStatus(
@@ -90,6 +104,17 @@ class UserController {
             sessionPublicApi.revokeAllUserSessions(id);
         }
         return ResponseEntity.ok(updated);
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('users:delete')")
+    public ResponseEntity<Void> archiveUser(
+        @PathVariable("id") UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        userPublicApi.archiveUser(tenantId, id, request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/reset-password")

@@ -1,5 +1,9 @@
 package com.restaurant.app.modules.reporting.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleStatusUpdateRequest;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.reporting.api.CreateReportTemplateRequest;
 import com.restaurant.app.modules.reporting.api.ReportDocumentDefinitionDto;
@@ -17,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -85,10 +90,36 @@ class ReportingController {
         return ResponseEntity.ok(updated);
     }
 
-    @DeleteMapping("/templates/{id}")
-    public ResponseEntity<Void> deleteTemplate(@PathVariable("id") UUID id) {
+    @GetMapping("/templates/{id}/lifecycle-impact")
+    @PreAuthorize("hasAnyAuthority('settings:write', 'reporting:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getTemplateLifecycleImpact(
+        @PathVariable("id") UUID id,
+        @RequestParam(name = "action", defaultValue = "DELETE") LifecycleAction action
+    ) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        reportingService.deleteTemplate(tenantId, id);
+        return ResponseEntity.ok(reportingService.evaluateTemplateLifecycleImpact(tenantId, id, action));
+    }
+
+    @PatchMapping("/templates/{id}/status")
+    @PreAuthorize("hasAnyAuthority('settings:write', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<ReportTemplateDto> toggleTemplateStatus(
+        @PathVariable("id") UUID id,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(
+            reportingService.toggleTemplateStatus(tenantId, id, Boolean.TRUE.equals(request.isActive()), request.execution())
+        );
+    }
+
+    @DeleteMapping("/templates/{id}")
+    @PreAuthorize("hasAuthority('reporting:delete')")
+    public ResponseEntity<Void> deleteTemplate(
+        @PathVariable("id") UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        reportingService.deleteTemplate(tenantId, id, request);
         return ResponseEntity.noContent().build();
     }
 

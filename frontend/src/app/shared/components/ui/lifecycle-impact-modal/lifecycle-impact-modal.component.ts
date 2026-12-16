@@ -240,6 +240,52 @@ import { UiButtonVariant } from '../button/button.component';
                           </select>
                         </div>
                       }
+
+                      @if (
+                        selectedResolution() === opt.strategy &&
+                        opt.requiresTargetSelection &&
+                        opt.targetEntityType === 'ROLE'
+                      ) {
+                        <div class="mt-2.5">
+                          <label for="lifecycleTargetRole" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
+                            Rol destino para reasignación
+                          </label>
+                          <select
+                            id="lifecycleTargetRole"
+                            class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                            [ngModel]="targetRoleId()"
+                            (ngModelChange)="targetRoleId.set($event)"
+                          >
+                            <option value="">Selecciona un rol...</option>
+                            @for (r of filteredEligibleRoles(); track r.id) {
+                              <option [value]="r.id">{{ r.name }}</option>
+                            }
+                          </select>
+                        </div>
+                      }
+
+                      @if (
+                        selectedResolution() === opt.strategy &&
+                        opt.requiresTargetSelection &&
+                        opt.targetEntityType === 'REPORT_TEMPLATE'
+                      ) {
+                        <div class="mt-2.5">
+                          <label for="lifecycleTargetTemplate" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
+                            Plantilla destino
+                          </label>
+                          <select
+                            id="lifecycleTargetTemplate"
+                            class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                            [ngModel]="targetTemplateId()"
+                            (ngModelChange)="targetTemplateId.set($event)"
+                          >
+                            <option value="">Selecciona una plantilla...</option>
+                            @for (tpl of filteredEligibleTemplates(); track tpl.id) {
+                              <option [value]="tpl.id">{{ tpl.name }}</option>
+                            }
+                          </select>
+                        </div>
+                      }
                     </div>
                   </label>
                 }
@@ -281,6 +327,8 @@ export class LifecycleImpactModalComponent {
   readonly isSubmitting = input<boolean>(false);
   readonly reassignCategories = input<CategoryDto[]>([]);
   readonly reassignIngredients = input<IngredientDto[]>([]);
+  readonly eligibleRoles = input<{ id: string; name: string }[]>([]);
+  readonly eligibleTemplates = input<{ id: string; name: string }[]>([]);
   readonly allowDependentSelection = input<boolean>(false);
   readonly allowPauseFallback = input<boolean>(false);
 
@@ -291,6 +339,8 @@ export class LifecycleImpactModalComponent {
   readonly selectedResolution = signal<LifecycleResolutionStrategy | null>(null);
   readonly targetCategoryId = signal<string>('');
   readonly targetIngredientId = signal<string>('');
+  readonly targetRoleId = signal<string>('');
+  readonly targetTemplateId = signal<string>('');
   readonly applyToLinkedInventory = signal<boolean>(false);
   readonly selectedDependentIds = signal<string[]>([]);
 
@@ -302,6 +352,16 @@ export class LifecycleImpactModalComponent {
   readonly eligibleIngredients = computed(() => {
     const currentId = this.impact()?.entityId;
     return this.reassignIngredients().filter((i) => i.id !== currentId);
+  });
+
+  readonly filteredEligibleRoles = computed(() => {
+    const currentId = this.impact()?.entityId;
+    return this.eligibleRoles().filter((r) => r.id !== currentId);
+  });
+
+  readonly filteredEligibleTemplates = computed(() => {
+    const currentId = this.impact()?.entityId;
+    return this.eligibleTemplates().filter((t) => t.id !== currentId);
   });
 
   readonly modalTitle = computed(() => {
@@ -349,6 +409,12 @@ export class LifecycleImpactModalComponent {
       if (option.targetEntityType === 'INGREDIENT' && !this.targetIngredientId()) {
         return true;
       }
+      if (option.targetEntityType === 'ROLE' && !this.targetRoleId()) {
+        return true;
+      }
+      if (option.targetEntityType === 'REPORT_TEMPLATE' && !this.targetTemplateId()) {
+        return true;
+      }
     }
     return false;
   });
@@ -360,6 +426,8 @@ export class LifecycleImpactModalComponent {
         this.selectedResolution.set(null);
         this.targetCategoryId.set('');
         this.targetIngredientId.set('');
+        this.targetRoleId.set('');
+        this.targetTemplateId.set('');
         this.applyToLinkedInventory.set(false);
         this.selectedDependentIds.set([]);
         return;
@@ -370,6 +438,10 @@ export class LifecycleImpactModalComponent {
       this.targetCategoryId.set(cats[0]?.id ?? '');
       const ings = this.reassignIngredients().filter((i) => i.id !== imp.entityId);
       this.targetIngredientId.set(ings[0]?.id ?? '');
+      const roles = this.eligibleRoles().filter((r) => r.id !== imp.entityId);
+      this.targetRoleId.set(roles[0]?.id ?? '');
+      const templates = this.eligibleTemplates().filter((t) => t.id !== imp.entityId);
+      this.targetTemplateId.set(templates[0]?.id ?? '');
       this.applyToLinkedInventory.set(false);
       this.selectedDependentIds.set([]);
     });
@@ -413,6 +485,12 @@ export class LifecycleImpactModalComponent {
       ...(this.allowDependentSelection()
         ? { selectedDependentIds: this.selectedDependentIds() }
         : {}),
+      ...(option?.requiresTargetSelection && option.targetEntityType === 'ROLE'
+        ? { targetRoleId: this.targetRoleId() || null }
+        : {}),
+      ...(option?.requiresTargetSelection && option.targetEntityType === 'REPORT_TEMPLATE'
+        ? { targetTemplateId: this.targetTemplateId() || null }
+        : {}),
     });
   }
 
@@ -446,6 +524,14 @@ export class LifecycleImpactModalComponent {
         return 'Regla';
       case 'PROMOTION':
         return 'Promoción';
+      case 'BRANCH':
+        return 'Sucursal';
+      case 'USER':
+        return 'Usuario';
+      case 'ROLE':
+        return 'Rol';
+      case 'REPORT_TEMPLATE':
+        return 'Plantilla';
     }
   }
 }

@@ -16,6 +16,16 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
 
     Optional<Role> findByTenantIdAndCode(UUID tenantId, String code);
 
-    @Query("SELECT r FROM Role r WHERE (r.tenantId = :tenantId OR r.tenantId IS NULL) AND r.code = :code")
+    @Query("SELECT r FROM Role r WHERE r.deletedAt IS NULL AND (r.tenantId = :tenantId OR r.tenantId IS NULL) AND r.code = :code")
     Optional<Role> findByTenantIdOrSystemAndCode(@Param("tenantId") UUID tenantId, @Param("code") String code);
+
+    List<Role> findByTenantIdAndDeletedAtIsNull(UUID tenantId);
+
+    Optional<Role> findByTenantIdAndIdAndDeletedAtIsNull(UUID tenantId, UUID id);
+
+    Optional<Role> findByTenantIdAndCodeAndDeletedAtIsNull(UUID tenantId, String code);
+
+    List<Role> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
+
+    Optional<Role> findByTenantIdAndIdAndDeletedAtIsNotNull(UUID tenantId, UUID id);
 }

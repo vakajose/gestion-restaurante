@@ -10,6 +10,11 @@ import {
   ReportTemplateAssignment,
   SetTemplateAssignmentRequest,
 } from './reporting.models';
+import {
+  LifecycleAction,
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../models/lifecycle.models';
 
 @Injectable({
   providedIn: 'root',
@@ -92,19 +97,42 @@ export class ReportingService {
     );
   }
 
-  deleteTemplate(id: string): Observable<void> {
+  getTemplateLifecycleImpact(id: string, action: LifecycleAction = 'DELETE'): Observable<LifecycleImpactDto> {
+    return this.http.get<LifecycleImpactDto>(`${this.baseUrl}/templates/${id}/lifecycle-impact`, {
+      params: { action },
+    });
+  }
+
+  toggleTemplateStatus(
+    id: string,
+    isActive: boolean,
+    execution?: LifecycleExecutionRequest
+  ): Observable<ReportTemplate> {
+    return this.http
+      .patch<ReportTemplate>(`${this.baseUrl}/templates/${id}/status`, { isActive, execution: execution ?? null })
+      .pipe(
+        tap((updated) => {
+          this.templates.update((prev) => prev.map((t) => (t.id === id ? updated : t)));
+          this.invalidateResolvedCache();
+        })
+      );
+  }
+
+  deleteTemplate(id: string, execution?: LifecycleExecutionRequest): Observable<void> {
     this.isLoading.set(true);
-    return this.http.delete<void>(`${this.baseUrl}/templates/${id}`).pipe(
-      tap(() => {
-        this.templates.update((prev) => prev.filter((t) => t.id !== id));
-        this.invalidateResolvedCache();
-        this.isLoading.set(false);
-      }),
-      catchError((err) => {
-        this.isLoading.set(false);
-        return throwError(() => err);
-      })
-    );
+    return this.http
+      .delete<void>(`${this.baseUrl}/templates/${id}`, execution ? { body: execution } : undefined)
+      .pipe(
+        tap(() => {
+          this.templates.update((prev) => prev.filter((t) => t.id !== id));
+          this.invalidateResolvedCache();
+          this.isLoading.set(false);
+        }),
+        catchError((err) => {
+          this.isLoading.set(false);
+          return throwError(() => err);
+        })
+      );
   }
 
   getAssignments(branchId?: string): Observable<ReportTemplateAssignment[]> {

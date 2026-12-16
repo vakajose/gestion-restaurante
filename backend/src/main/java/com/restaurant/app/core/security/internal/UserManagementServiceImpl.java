@@ -12,6 +12,13 @@ import com.restaurant.app.core.common.repository.BranchRepository;
 import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleBlockerDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleDependencyContributor;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.AppUser;
 import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.Role;
@@ -63,6 +70,7 @@ class UserManagementServiceImpl implements UserPublicApi {
     private final ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider;
     private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
     private final ObjectProvider<TenantRepository> tenantRepositoryProvider;
+    private final ObjectProvider<List<LifecycleDependencyContributor>> contributorsProvider;
 
     UserManagementServiceImpl(
         AppUserRepository appUserRepository,
@@ -83,6 +91,7 @@ class UserManagementServiceImpl implements UserPublicApi {
             passwordEncoder,
             tenantEntitlementService,
             sessionPublicApi,
+            null,
             null,
             null,
             null
@@ -111,6 +120,7 @@ class UserManagementServiceImpl implements UserPublicApi {
             sessionPublicApi,
             passwordChangePolicyProvider,
             null,
+            null,
             null
         );
     }
@@ -138,6 +148,36 @@ class UserManagementServiceImpl implements UserPublicApi {
             sessionPublicApi,
             passwordChangePolicyProvider,
             eventPublisherProvider,
+            null,
+            null
+        );
+    }
+
+    UserManagementServiceImpl(
+        AppUserRepository appUserRepository,
+        BranchRepository branchRepository,
+        RoleRepository roleRepository,
+        RolePermissionRepository rolePermissionRepository,
+        UserBranchRepository userBranchRepository,
+        PasswordEncoder passwordEncoder,
+        TenantEntitlementService tenantEntitlementService,
+        SessionPublicApi sessionPublicApi,
+        ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<TenantRepository> tenantRepositoryProvider
+    ) {
+        this(
+            appUserRepository,
+            branchRepository,
+            roleRepository,
+            rolePermissionRepository,
+            userBranchRepository,
+            passwordEncoder,
+            tenantEntitlementService,
+            sessionPublicApi,
+            passwordChangePolicyProvider,
+            eventPublisherProvider,
+            tenantRepositoryProvider,
             null
         );
     }
@@ -154,7 +194,8 @@ class UserManagementServiceImpl implements UserPublicApi {
         SessionPublicApi sessionPublicApi,
         ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
         ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
-        ObjectProvider<TenantRepository> tenantRepositoryProvider
+        ObjectProvider<TenantRepository> tenantRepositoryProvider,
+        ObjectProvider<List<LifecycleDependencyContributor>> contributorsProvider
     ) {
         this.appUserRepository = appUserRepository;
         this.branchRepository = branchRepository;
@@ -167,6 +208,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         this.passwordChangePolicyProvider = passwordChangePolicyProvider;
         this.eventPublisherProvider = eventPublisherProvider;
         this.tenantRepositoryProvider = tenantRepositoryProvider;
+        this.contributorsProvider = contributorsProvider;
     }
 
     private PasswordChangePolicyPort resolvePolicyPort() {
@@ -199,14 +241,14 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Transactional(readOnly = true)
     public long countUsersByTenant(UUID tenantId, boolean activeOnly) {
         return activeOnly
-            ? appUserRepository.countByTenantIdAndIsActiveTrue(tenantId)
-            : appUserRepository.countByTenantId(tenantId);
+            ? appUserRepository.countByTenantIdAndIsActiveTrueAndDeletedAtIsNull(tenantId)
+            : appUserRepository.countByTenantIdAndDeletedAtIsNull(tenantId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<UserSummaryDto> getUsersByTenant(UUID tenantId) {
-        return appUserRepository.findByTenantId(tenantId).stream()
+        return appUserRepository.findByTenantIdAndDeletedAtIsNull(tenantId).stream()
             .map(this::toUserSummaryDto)
             .toList();
     }
@@ -214,7 +256,7 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Override
     @Transactional(readOnly = true)
     public UserSummaryDto getUserById(UUID tenantId, UUID userId) {
-        AppUser user = appUserRepository.findByTenantIdAndId(tenantId, userId)
+        AppUser user = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, userId)
             .orElseThrow(() -> new EntityNotFoundException("Usuario", userId));
         return toUserSummaryDto(user);
     }
@@ -223,13 +265,14 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Transactional(readOnly = true)
     public Optional<UserSummaryDto> findUserSummary(UUID userId) {
         return appUserRepository.findById(userId)
+            .filter(u -> !u.isDeleted())
             .map(this::toUserSummaryDto);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<UserSummaryDto> findByTenantIdAndUsername(UUID tenantId, String username) {
-        return appUserRepository.findByTenantIdAndUsername(tenantId, username)
+        return appUserRepository.findByTenantIdAndUsernameAndDeletedAtIsNull(tenantId, username)
             .map(this::toUserSummaryDto);
     }
 
@@ -237,7 +280,7 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Transactional(readOnly = true)
     public boolean isUserActive(UUID userId) {
         return appUserRepository.findById(userId)
-            .map(AppUser::isActive)
+            .map(u -> u.isActive() && !u.isDeleted())
             .orElse(false);
     }
 
@@ -267,7 +310,7 @@ class UserManagementServiceImpl implements UserPublicApi {
     }
 
     private void createSystemRoleIfNotExists(UUID tenantId, String code, String name, String description) {
-        if (roleRepository.findByTenantIdAndCode(tenantId, code).isPresent()) {
+        if (roleRepository.findByTenantIdAndCodeAndDeletedAtIsNull(tenantId, code).isPresent()) {
             return;
         }
         Role role = roleRepository.save(new Role(tenantId, code, name, description, true));
@@ -280,11 +323,11 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Override
     @Transactional
     public UserSummaryDto createUser(UUID tenantId, CreateUserRequest request) {
-        long activeCount = appUserRepository.countByTenantIdAndIsActiveTrue(tenantId);
+        long activeCount = appUserRepository.countByTenantIdAndIsActiveTrueAndDeletedAtIsNull(tenantId);
         tenantEntitlementService.assertQuotaAvailable(tenantId, QuotaResource.USERS, activeCount + 1);
 
         String username = request.username().trim();
-        if (appUserRepository.existsByTenantIdAndUsername(tenantId, username)) {
+        if (appUserRepository.existsByTenantIdAndUsernameAndDeletedAtIsNull(tenantId, username)) {
             throw new ResourceConflictException("El nombre de usuario '" + username + "' ya existe en esta empresa");
         }
 
@@ -295,7 +338,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         if (!isOnboardingOwner && (policy == null || policy.isUserEmailRequired(tenantId)) && email == null) {
             throw new ValidationException("El correo electrónico es obligatorio según las políticas de seguridad de la empresa");
         }
-        if (email != null && appUserRepository.existsByTenantIdAndEmail(tenantId, email)) {
+        if (email != null && appUserRepository.existsByTenantIdAndEmailIgnoreCaseAndDeletedAtIsNull(tenantId, email)) {
             throw new ResourceConflictException("El correo electrónico '" + email + "' ya está registrado en esta empresa");
         }
 
@@ -321,7 +364,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         if (request.roleValidUntil() != null) {
             newUser.setRoleValidUntil(request.roleValidUntil());
         }
-        roleRepository.findByTenantIdAndCode(tenantId, roleCode)
+        roleRepository.findByTenantIdAndCodeAndDeletedAtIsNull(tenantId, roleCode)
             .ifPresent(r -> newUser.setRoleId(r.getId()));
         newUser.setActive(true);
         boolean forcePasswordChange = request.mustChangePassword() != null
@@ -338,11 +381,11 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Override
     @Transactional
     public UserSummaryDto updateUser(UUID tenantId, UUID userId, UpdateUserRequest request) {
-        AppUser user = appUserRepository.findByTenantIdAndId(tenantId, userId)
+        AppUser user = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, userId)
             .orElseThrow(() -> new EntityNotFoundException("Usuario", userId));
 
         String username = request.username().trim();
-        if (!user.getUsername().equalsIgnoreCase(username) && appUserRepository.existsByTenantIdAndUsername(tenantId, username)) {
+        if (!user.getUsername().equalsIgnoreCase(username) && appUserRepository.existsByTenantIdAndUsernameAndDeletedAtIsNull(tenantId, username)) {
             throw new ResourceConflictException("El nombre de usuario '" + username + "' ya existe en esta empresa");
         }
 
@@ -351,7 +394,8 @@ class UserManagementServiceImpl implements UserPublicApi {
         if ((policy == null || policy.isUserEmailRequired(tenantId)) && email == null) {
             throw new ValidationException("El correo electrónico es obligatorio según las políticas de seguridad de la empresa");
         }
-        if (email != null && (user.getEmail() == null || !user.getEmail().equalsIgnoreCase(email)) && appUserRepository.existsByTenantIdAndEmail(tenantId, email)) {
+        if (email != null && (user.getEmail() == null || !user.getEmail().equalsIgnoreCase(email))
+            && appUserRepository.existsByTenantIdAndEmailIgnoreCaseAndDeletedAtIsNull(tenantId, email)) {
             throw new ResourceConflictException("El correo electrónico '" + email + "' ya está registrado en esta empresa");
         }
 
@@ -369,13 +413,20 @@ class UserManagementServiceImpl implements UserPublicApi {
         }
         user.setEmail(email);
         user.setRole(roleCode);
-        roleRepository.findByTenantIdAndCode(tenantId, roleCode)
+        roleRepository.findByTenantIdAndCodeAndDeletedAtIsNull(tenantId, roleCode)
             .ifPresentOrElse(r -> user.setRoleId(r.getId()), () -> user.setRoleId(null));
         user.setBranchId(request.branchId());
         user.setRoleValidUntil(request.roleValidUntil());
         if (request.isActive() != null) {
-            if (!user.isActive() && Boolean.TRUE.equals(request.isActive())) {
-                long activeCount = appUserRepository.countByTenantIdAndIsActiveTrue(tenantId);
+            if (user.isActive() && Boolean.FALSE.equals(request.isActive())) {
+                LifecycleImpactDto impact = evaluateUserLifecycleImpact(tenantId, userId, LifecycleAction.DISABLE);
+                if (!impact.canProceed()) {
+                    throw new BusinessRuleException(
+                        impact.blockers().stream().map(LifecycleBlockerDto::message).collect(Collectors.joining(" "))
+                    );
+                }
+            } else if (!user.isActive() && Boolean.TRUE.equals(request.isActive())) {
+                long activeCount = appUserRepository.countByTenantIdAndIsActiveTrueAndDeletedAtIsNull(tenantId);
                 tenantEntitlementService.assertQuotaAvailable(tenantId, QuotaResource.USERS, activeCount + 1);
             }
             user.setActive(request.isActive());
@@ -391,6 +442,9 @@ class UserManagementServiceImpl implements UserPublicApi {
         }
 
         AppUser updated = appUserRepository.save(user);
+        if (Boolean.FALSE.equals(request.isActive())) {
+            sessionPublicApi.revokeAllUserSessions(userId);
+        }
         if (request.authorizedBranchIds() != null) {
             syncUserBranches(tenantId, updated.getId(), updated.getBranchId(), request.authorizedBranchIds());
         }
@@ -399,17 +453,71 @@ class UserManagementServiceImpl implements UserPublicApi {
     }
 
     @Override
-    @Transactional
-    public UserSummaryDto toggleUserStatus(UUID tenantId, UUID userId, boolean isActive) {
-        if (!isActive && userId.equals(TenantContextHolder.getUserId())) {
-            throw new BusinessRuleException("No puede desactivar su propio usuario activo");
-        }
-
-        AppUser user = appUserRepository.findByTenantIdAndId(tenantId, userId)
+    @Transactional(readOnly = true)
+    public LifecycleImpactDto evaluateUserLifecycleImpact(UUID tenantId, UUID userId, LifecycleAction action) {
+        AppUser user = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, userId)
             .orElseThrow(() -> new EntityNotFoundException("Usuario", userId));
 
-        if (!user.isActive() && isActive) {
-            long activeCount = appUserRepository.countByTenantIdAndIsActiveTrue(tenantId);
+        String displayName = user.getFullName() != null && !user.getFullName().isBlank()
+            ? user.getFullName() + " (@" + user.getUsername() + ")"
+            : user.getUsername();
+
+        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
+            LifecycleEntityType.USER,
+            user.getId(),
+            displayName,
+            action != null ? action : LifecycleAction.DELETE
+        );
+
+        UUID actorId = TenantContextHolder.getUserId();
+        if (actorId != null && actorId.equals(userId)) {
+            acc.addBlocker("SELF_OPERATION", "No puede pausar ni archivar su propio usuario activo.");
+        }
+
+        if ("ADMIN_TENANT".equalsIgnoreCase(user.getRole()) && user.isActive()) {
+            long activeAdmins = appUserRepository.countByTenantIdAndRoleIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull(
+                tenantId,
+                "ADMIN_TENANT"
+            );
+            if (activeAdmins <= 1) {
+                acc.addBlocker(
+                    "LAST_ACTIVE_ADMIN",
+                    "No se puede pausar ni archivar el último administrador (ADMIN_TENANT) activo de la empresa."
+                );
+            }
+        }
+
+        List<LifecycleDependencyContributor> contributors = contributorsProvider != null
+            ? contributorsProvider.getIfAvailable(List::of)
+            : List.of();
+        for (LifecycleDependencyContributor contributor : contributors) {
+            contributor.contributeImpact(
+                tenantId,
+                LifecycleEntityType.USER,
+                userId,
+                action != null ? action : LifecycleAction.DELETE,
+                acc
+            );
+        }
+
+        return acc.build();
+    }
+
+    @Override
+    @Transactional
+    public UserSummaryDto toggleUserStatus(UUID tenantId, UUID userId, boolean isActive) {
+        AppUser user = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, userId)
+            .orElseThrow(() -> new EntityNotFoundException("Usuario", userId));
+
+        if (!isActive) {
+            LifecycleImpactDto impact = evaluateUserLifecycleImpact(tenantId, userId, LifecycleAction.DISABLE);
+            if (!impact.canProceed()) {
+                throw new BusinessRuleException(
+                    impact.blockers().stream().map(LifecycleBlockerDto::message).collect(Collectors.joining(" "))
+                );
+            }
+        } else if (!user.isActive()) {
+            long activeCount = appUserRepository.countByTenantIdAndIsActiveTrueAndDeletedAtIsNull(tenantId);
             tenantEntitlementService.assertQuotaAvailable(tenantId, QuotaResource.USERS, activeCount + 1);
         }
 
@@ -424,12 +532,73 @@ class UserManagementServiceImpl implements UserPublicApi {
 
     @Override
     @Transactional
+    public void archiveUser(UUID tenantId, UUID userId, LifecycleExecutionRequest request) {
+        LifecycleImpactDto impact = evaluateUserLifecycleImpact(tenantId, userId, LifecycleAction.DELETE);
+        if (!impact.canProceed()) {
+            throw new BusinessRuleException(
+                impact.blockers().stream().map(LifecycleBlockerDto::message).collect(Collectors.joining(" "))
+            );
+        }
+
+        AppUser user = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, userId)
+            .orElseThrow(() -> new EntityNotFoundException("Usuario", userId));
+
+        user.setActive(false);
+        user.setDeletedAt(Instant.now());
+        user.setDeletedBy(TenantContextHolder.getUserId());
+        AppUser archived = appUserRepository.save(user);
+        sessionPublicApi.revokeAllUserSessions(userId);
+        publishAudit(tenantId, archived.getBranchId(), "USER_ARCHIVED", AuditSeverity.WARN, archived.getId(), java.util.Map.of("username", archived.getUsername()));
+    }
+
+    @Transactional(readOnly = true)
+    List<AppUser> listArchivedUsers(UUID tenantId) {
+        return appUserRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId);
+    }
+
+    @Transactional(readOnly = true)
+    Optional<String> findUserRestoreConflictReason(UUID tenantId, UUID userId) {
+        AppUser archived = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNotNull(tenantId, userId)
+            .orElse(null);
+        if (archived == null) {
+            return Optional.empty();
+        }
+        if (appUserRepository.existsByTenantIdAndUsernameAndDeletedAtIsNull(tenantId, archived.getUsername())) {
+            return Optional.of("Ya existe un usuario activo con el username '" + archived.getUsername() + "'.");
+        }
+        if (archived.getEmail() != null && !archived.getEmail().isBlank()
+            && appUserRepository.existsByTenantIdAndEmailIgnoreCaseAndDeletedAtIsNull(tenantId, archived.getEmail())) {
+            return Optional.of("Ya existe un usuario activo con el correo '" + archived.getEmail() + "'.");
+        }
+        return Optional.empty();
+    }
+
+    @Transactional
+    void restoreUser(UUID tenantId, UUID userId) {
+        AppUser archived = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNotNull(tenantId, userId)
+            .orElseThrow(() -> new EntityNotFoundException("Usuario archivado", userId));
+
+        Optional<String> conflict = findUserRestoreConflictReason(tenantId, userId);
+        if (conflict.isPresent()) {
+            throw new ResourceConflictException(conflict.get());
+        }
+
+        archived.setDeletedAt(null);
+        archived.setDeletedBy(null);
+        archived.setActive(false);
+        appUserRepository.save(archived);
+        publishAudit(tenantId, archived.getBranchId(), "USER_RESTORED", AuditSeverity.INFO, archived.getId(), java.util.Map.of("username", archived.getUsername()));
+    }
+
+    @Override
+    @Transactional
     public UserSummaryDto updateProfile(UUID tenantId, UUID userId, UpdateProfileRequest request) {
-        AppUser user = appUserRepository.findByTenantIdAndId(tenantId, userId)
+        AppUser user = appUserRepository.findByTenantIdAndIdAndDeletedAtIsNull(tenantId, userId)
             .orElseThrow(() -> new EntityNotFoundException("Usuario", userId));
 
         String email = request.email() != null && !request.email().isBlank() ? request.email().trim().toLowerCase() : null;
-        if (email != null && (user.getEmail() == null || !user.getEmail().equalsIgnoreCase(email)) && appUserRepository.existsByTenantIdAndEmail(tenantId, email)) {
+        if (email != null && (user.getEmail() == null || !user.getEmail().equalsIgnoreCase(email))
+            && appUserRepository.existsByTenantIdAndEmailIgnoreCaseAndDeletedAtIsNull(tenantId, email)) {
             throw new ResourceConflictException("El correo electrónico ya se encuentra registrado por otro usuario");
         }
 
@@ -498,7 +667,7 @@ class UserManagementServiceImpl implements UserPublicApi {
         if (pin == null || pin.isBlank()) {
             return Optional.empty();
         }
-        List<AppUser> users = appUserRepository.findByTenantId(tenantId);
+        List<AppUser> users = appUserRepository.findByTenantIdAndDeletedAtIsNull(tenantId);
         for (AppUser user : users) {
             if (!user.isActive() || user.getPinHash() == null || user.getPinHash().isBlank()) {
                 continue;

@@ -140,7 +140,7 @@
               </p>
             </div>
 
-            @if (selectedRole() && !selectedRole()!.isSystem) {
+            @if (selectedRole() && !selectedRole()!.isSystem && authService.hasPermission('roles:delete')) {
               <button
                 type="button"
                 data-testid="delete-role-btn"
@@ -148,7 +148,7 @@
                 [disabled]="isSaving()"
                 class="px-3 py-1.5 rounded-md bg-lighterror text-error hover:bg-error hover:text-white text-xs font-semibold transition-colors"
               >
-                🗑️ Eliminar Rol
+                🗑️ Archivar Rol
               </button>
             }
           </div>
@@ -440,4 +440,14 @@
       </div>
     </div>
   }
+
+  <app-lifecycle-impact-modal
+    [isOpen]="isRoleLifecycleModalOpen()"
+    [impact]="roleLifecycleImpact()"
+    [isLoadingImpact]="isLoadingRoleImpact()"
+    [isSubmitting]="isSubmittingRoleLifecycle()"
+    [eligibleRoles]="eligibleRolesForReassign()"
+    (confirmExecution)="confirmRoleLifecycleExecution($event)"
+    (cancelModal)="closeRoleLifecycleModal()"
+  ></app-lifecycle-impact-modal>
 </div>

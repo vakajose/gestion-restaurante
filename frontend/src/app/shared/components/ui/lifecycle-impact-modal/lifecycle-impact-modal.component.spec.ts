@@ -206,4 +206,92 @@ describe('LifecycleImpactModalComponent', () => {
     pauseBtn.click();
     expect(pauseInsteadSpy).toHaveBeenCalledOnce();
   });
+
+  it('soporta REASSIGN_TO con selector de rol destino (ROLE) y plantilla destino (REPORT_TEMPLATE)', () => {
+    const roleImpact: LifecycleImpactDto = {
+      entityType: 'ROLE',
+      entityId: 'role-custom',
+      entityName: 'Recepción',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [
+        {
+          entityType: 'USER',
+          entityId: 'u-1',
+          entityName: 'ana@gym',
+          severity: 'STRICT',
+          reason: 'Usuario asignado a este rol.',
+        },
+      ],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [
+        {
+          strategy: 'REASSIGN_TO',
+          label: 'Reasignar usuarios a otro rol',
+          description: 'Transfiere los usuarios al rol destino.',
+          requiresTargetSelection: true,
+          targetEntityType: 'ROLE',
+        },
+      ],
+      hasLinkedInventory: false,
+    };
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('impact', roleImpact);
+    fixture.componentRef.setInput('eligibleRoles', [
+      { id: 'role-custom', name: 'Recepción' },
+      { id: 'role-cashier', name: 'Cajero' },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.targetRoleId()).toBe('role-cashier');
+    expect(component.isConfirmDisabled()).toBe(false);
+
+    const emitted: LifecycleExecutionRequest[] = [];
+    component.confirmExecution.subscribe((req) => emitted.push(req));
+    component.submitExecution();
+
+    expect(emitted[0]).toMatchObject({
+      resolution: 'REASSIGN_TO',
+      targetRoleId: 'role-cashier',
+    });
+
+    const tplImpact: LifecycleImpactDto = {
+      entityType: 'REPORT_TEMPLATE',
+      entityId: 'tpl-1',
+      entityName: 'Ticket Custom',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [
+        {
+          strategy: 'REASSIGN_TO',
+          label: 'Reasignar asignaciones',
+          description: 'Mueve las asignaciones activas.',
+          requiresTargetSelection: true,
+          targetEntityType: 'REPORT_TEMPLATE',
+        },
+      ],
+      hasLinkedInventory: false,
+    };
+
+    fixture.componentRef.setInput('impact', tplImpact);
+    fixture.componentRef.setInput('eligibleTemplates', [
+      { id: 'tpl-1', name: 'Ticket Custom' },
+      { id: 'tpl-2', name: 'Ticket Default' },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.targetTemplateId()).toBe('tpl-2');
+    component.submitExecution();
+    expect(emitted[1]).toMatchObject({
+      resolution: 'REASSIGN_TO',
+      targetTemplateId: 'tpl-2',
+    });
+  });
 });

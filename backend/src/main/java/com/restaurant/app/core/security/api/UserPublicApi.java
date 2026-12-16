@@ -1,5 +1,9 @@
 package com.restaurant.app.core.security.api;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +31,10 @@ public interface UserPublicApi {
     UserSummaryDto updateUser(UUID tenantId, UUID userId, UpdateUserRequest request);
 
     UserSummaryDto toggleUserStatus(UUID tenantId, UUID userId, boolean isActive);
+
+    LifecycleImpactDto evaluateUserLifecycleImpact(UUID tenantId, UUID userId, LifecycleAction action);
+
+    void archiveUser(UUID tenantId, UUID userId, LifecycleExecutionRequest request);
 
     UserSummaryDto updateProfile(UUID tenantId, UUID userId, UpdateProfileRequest request);
 

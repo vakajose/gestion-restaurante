@@ -14,7 +14,8 @@ interface ReportTemplateRepository extends JpaRepository<ReportTemplateEntity, U
 
     @Query("""
         SELECT t FROM ReportTemplateEntity t
-        WHERE (t.tenantId = :tenantId OR (t.tenantId IS NULL AND t.isSystemPreset = true))
+        WHERE t.deletedAt IS NULL
+          AND (t.tenantId = :tenantId OR (t.tenantId IS NULL AND t.isSystemPreset = true))
           AND (:moduleCode IS NULL OR t.moduleCode = :moduleCode)
           AND (:reportType IS NULL OR t.reportType = :reportType)
         ORDER BY t.isSystemPreset DESC, t.name ASC
@@ -25,16 +26,20 @@ interface ReportTemplateRepository extends JpaRepository<ReportTemplateEntity, U
         @Param("reportType") String reportType
     );
 
-    Optional<ReportTemplateEntity> findFirstByIsSystemPresetTrueAndModuleCodeAndReportTypeAndIsActiveTrueOrderByCodeAsc(
+    Optional<ReportTemplateEntity> findFirstByIsSystemPresetTrueAndModuleCodeAndReportTypeAndIsActiveTrueAndDeletedAtIsNullOrderByCodeAsc(
         String moduleCode,
         String reportType
     );
 
-    Optional<ReportTemplateEntity> findFirstByIsSystemPresetTrueAndModuleCodeAndIsActiveTrueOrderByCodeAsc(
+    Optional<ReportTemplateEntity> findFirstByIsSystemPresetTrueAndModuleCodeAndIsActiveTrueAndDeletedAtIsNullOrderByCodeAsc(
         String moduleCode
     );
 
-    boolean existsByTenantIdAndCode(UUID tenantId, String code);
+    boolean existsByTenantIdAndCodeAndDeletedAtIsNull(UUID tenantId, String code);
 
-    Optional<ReportTemplateEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    Optional<ReportTemplateEntity> findByIdAndTenantIdAndDeletedAtIsNull(UUID id, UUID tenantId);
+
+    List<ReportTemplateEntity> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
+
+    Optional<ReportTemplateEntity> findByIdAndTenantIdAndDeletedAtIsNotNull(UUID id, UUID tenantId);
 }

@@ -8,6 +8,7 @@ import com.restaurant.app.core.lifecycle.api.LifecycleImpactAccumulator;
 import com.restaurant.app.core.lifecycle.api.LifecycleResolutionOptionDto;
 import com.restaurant.app.core.lifecycle.api.LifecycleResolutionStrategy;
 import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.modules.subscriptions.api.BranchScope;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionStatus;
 import com.restaurant.app.modules.subscriptions.api.TriggerSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -67,6 +68,23 @@ class SubscriptionsLifecycleContributor implements LifecycleDependencyContributo
         }
         if (entityType == LifecycleEntityType.CUSTOMER) {
             contributeCustomerImpact(tenantId, entityId, action, accumulator);
+            return;
+        }
+        if (entityType == LifecycleEntityType.BRANCH && action == LifecycleAction.DISABLE) {
+            if (subscriptionRepository != null) {
+                long singleBranchCount = subscriptionRepository.countActiveByBranchAndPlanScope(
+                    tenantId,
+                    entityId,
+                    ACTIVE_SUB_STATUSES,
+                    BranchScope.SINGLE_BRANCH
+                );
+                if (singleBranchCount > 0) {
+                    accumulator.addBlocker(
+                        "ACTIVE_SINGLE_BRANCH_SUBSCRIPTIONS",
+                        "Existen " + singleBranchCount + " suscripciones vigentes exclusivas (SINGLE_BRANCH) en esta sucursal."
+                    );
+                }
+            }
             return;
         }
         if (entityType != LifecycleEntityType.DISH && entityType != LifecycleEntityType.COMBO) {

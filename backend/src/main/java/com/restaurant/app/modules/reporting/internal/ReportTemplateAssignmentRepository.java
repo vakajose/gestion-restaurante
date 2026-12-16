@@ -28,11 +28,23 @@ interface ReportTemplateAssignmentRepository extends JpaRepository<ReportTemplat
     @Query("""
         SELECT a FROM ReportTemplateAssignmentEntity a
         WHERE a.tenantId = :tenantId
+          AND a.template.deletedAt IS NULL
           AND (:branchId IS NULL OR a.branchId = :branchId OR a.branchId IS NULL)
         ORDER BY a.updatedAt DESC
     """)
     List<ReportTemplateAssignmentEntity> findAssignments(
         @Param("tenantId") UUID tenantId,
         @Param("branchId") UUID branchId
+    );
+
+    @Query("""
+        SELECT a FROM ReportTemplateAssignmentEntity a
+        WHERE a.tenantId = :tenantId
+          AND a.template.id = :templateId
+        ORDER BY a.updatedAt DESC
+    """)
+    List<ReportTemplateAssignmentEntity> findByTenantIdAndTemplateId(
+        @Param("tenantId") UUID tenantId,
+        @Param("templateId") UUID templateId
     );
 }

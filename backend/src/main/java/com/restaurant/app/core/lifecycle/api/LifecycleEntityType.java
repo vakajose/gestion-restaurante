@@ -12,5 +12,9 @@ public enum LifecycleEntityType {
     CUSTOMER,
     COACH,
     PRICING_RULE,
-    PROMOTION
+    PROMOTION,
+    BRANCH,
+    USER,
+    ROLE,
+    REPORT_TEMPLATE
 }

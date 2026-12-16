@@ -206,12 +206,23 @@
                       </button>
                       <button
                         type="button"
-                        (click)="deleteTemplate(tpl); $event.stopPropagation()"
-                        class="px-2 py-1 rounded bg-surface hover:bg-rose-50 text-rose-600 border border-border text-[11px] font-semibold cursor-pointer"
-                        title="Eliminar plantilla personalizada"
+                        [attr.data-testid]="'toggle-template-btn-' + tpl.id"
+                        (click)="toggleTemplateStatus(tpl); $event.stopPropagation()"
+                        class="px-2 py-1 rounded bg-surface hover:bg-slate-100 text-slate-700 border border-border text-[11px] font-semibold cursor-pointer"
                       >
-                        &times;
+                        {{ tpl.isActive ? 'Pausar' : 'Activar' }}
                       </button>
+                      @if (authService.hasPermission('reporting:delete')) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'delete-template-btn-' + tpl.id"
+                          (click)="deleteTemplate(tpl); $event.stopPropagation()"
+                          class="px-2 py-1 rounded bg-surface hover:bg-rose-50 text-rose-600 border border-border text-[11px] font-semibold cursor-pointer"
+                          title="Archivar plantilla personalizada"
+                        >
+                          &times;
+                        </button>
+                      }
                     }
                   </div>
                 </div>
@@ -817,4 +828,14 @@
       </div>
     </div>
   </app-modal>
+
+  <app-lifecycle-impact-modal
+    [isOpen]="isTemplateLifecycleModalOpen()"
+    [impact]="templateLifecycleImpact()"
+    [isLoadingImpact]="isLoadingTemplateImpact()"
+    [isSubmitting]="isSubmittingTemplateLifecycle()"
+    [eligibleTemplates]="eligibleTemplatesForReassign()"
+    (confirmExecution)="confirmTemplateLifecycleExecution($event)"
+    (cancelModal)="closeTemplateLifecycleModal()"
+  ></app-lifecycle-impact-modal>
 </div>

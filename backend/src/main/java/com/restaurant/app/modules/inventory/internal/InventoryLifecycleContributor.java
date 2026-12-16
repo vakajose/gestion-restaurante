@@ -56,6 +56,19 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
             contributeForIngredient(tenantId, entityId, accumulator);
         } else if (entityType == LifecycleEntityType.DISH) {
             contributeForDish(tenantId, entityId, accumulator);
+        } else if (entityType == LifecycleEntityType.BRANCH && action == LifecycleAction.DISABLE) {
+            contributeForBranch(tenantId, entityId, accumulator);
+        }
+    }
+
+    private void contributeForBranch(UUID tenantId, UUID branchId, LifecycleImpactAccumulator accumulator) {
+        List<BranchStock> stocks = branchStockRepository.findByTenantIdAndBranchId(tenantId, branchId).stream()
+            .filter(bs -> bs.getCurrentQuantity() != null && bs.getCurrentQuantity().compareTo(BigDecimal.ZERO) > 0)
+            .toList();
+        if (!stocks.isEmpty()) {
+            accumulator.addWarning(
+                "La sucursal mantiene stock físico remanente en " + stocks.size() + " registro(s) de inventario."
+            );
         }
     }
 

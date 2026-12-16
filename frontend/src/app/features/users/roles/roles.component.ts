@@ -13,6 +13,11 @@ import {
   UserSummaryDto,
 } from '../../../core/models/user.models';
 import { BranchDto } from '../../../core/models/company.models';
+import {
+  LifecycleExecutionRequest,
+  LifecycleImpactDto,
+} from '../../../core/models/lifecycle.models';
+import { LifecycleImpactModalComponent } from '../../../shared/components/ui';
 
 export interface PermissionGroup {
   module: string;
@@ -23,7 +28,7 @@ export interface PermissionGroup {
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, LifecycleImpactModalComponent],
   templateUrl: './roles.component.html',
 })
 export class RolesComponent implements OnInit {
@@ -50,6 +55,16 @@ export class RolesComponent implements OnInit {
   readonly activeCollaborator = signal<UserSummaryDto | null>(null);
   readonly selectedAuthorizedBranchIds = signal<string[]>([]);
   readonly temporaryResetPassword = signal<string>('');
+
+  readonly isRoleLifecycleModalOpen = signal<boolean>(false);
+  readonly isLoadingRoleImpact = signal<boolean>(false);
+  readonly isSubmittingRoleLifecycle = signal<boolean>(false);
+  readonly roleLifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly pendingDeleteRole = signal<RoleDto | null>(null);
+
+  readonly eligibleRolesForReassign = computed(() =>
+    this.roles().map((r) => ({ id: r.id, name: `${r.name} (${r.code})` }))
+  );
 
   readonly roleForm = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -262,28 +277,64 @@ export class RolesComponent implements OnInit {
       return;
     }
 
+    this.pendingDeleteRole.set(role);
+    this.roleLifecycleImpact.set(null);
+    this.isRoleLifecycleModalOpen.set(true);
+    this.isLoadingRoleImpact.set(true);
+
+    this.userService.getRoleLifecycleImpact(role.id).subscribe({
+      next: (impact) => {
+        this.roleLifecycleImpact.set(impact);
+        this.isLoadingRoleImpact.set(false);
+      },
+      error: (err) => {
+        this.isLoadingRoleImpact.set(false);
+        this.closeRoleLifecycleModal();
+        const detail = err.error?.detail || err.error?.message || 'No se pudo evaluar el impacto del rol.';
+        this.message.set({ type: 'error', text: detail });
+      },
+    });
+  }
+
+  confirmRoleLifecycleExecution(execution: LifecycleExecutionRequest): void {
+    const role = this.pendingDeleteRole();
+    if (!role) return;
+
+    this.isSubmittingRoleLifecycle.set(true);
     this.isSaving.set(true);
-    this.userService.deleteRole(role.id).subscribe({
+    this.userService.deleteRole(role.id, execution).subscribe({
       next: () => {
         this.roles.update((prev) => prev.filter((r) => r.id !== role.id));
         this.isSaving.set(false);
+        this.closeRoleLifecycleModal();
         const remaining = this.roles();
         if (remaining.length > 0) {
           this.selectRole(remaining[0]);
         } else {
           this.selectedRole.set(null);
         }
+        this.userService.getUsers().subscribe({
+          next: (users) => this.users.set(users),
+        });
         this.message.set({
           type: 'success',
-          text: `Rol '${role.name}' eliminado exitosamente.`,
+          text: `Rol '${role.name}' archivado exitosamente.`,
         });
       },
       error: (err) => {
         this.isSaving.set(false);
-        const detail = err.error?.detail || err.error?.message || 'No se pudo eliminar el rol.';
+        this.isSubmittingRoleLifecycle.set(false);
+        const detail = err.error?.detail || err.error?.message || 'No se pudo archivar el rol.';
         this.message.set({ type: 'error', text: detail });
       },
     });
+  }
+
+  closeRoleLifecycleModal(): void {
+    this.isRoleLifecycleModalOpen.set(false);
+    this.roleLifecycleImpact.set(null);
+    this.pendingDeleteRole.set(null);
+    this.isSubmittingRoleLifecycle.set(false);
   }
 
   openCollaboratorSecurityModal(user: UserSummaryDto): void {

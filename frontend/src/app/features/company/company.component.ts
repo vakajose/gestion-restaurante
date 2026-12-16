@@ -15,7 +15,8 @@ import { TenantAccessCardComponent } from '../auth/tenant-access-card/tenant-acc
 import { CompanyRecycleBinComponent } from './recycle-bin/company-recycle-bin.component';
 import { UsersComponent } from '../users/users.component';
 import { RolesComponent } from '../users/roles/roles.component';
-import { IconComponent, SolarIconName } from '../../shared/components/ui';
+import { IconComponent, LifecycleImpactModalComponent, SolarIconName } from '../../shared/components/ui';
+import { LifecycleImpactDto } from '../../core/models/lifecycle.models';
 
 export type CompanyTab = 'company' | 'branches' | 'users' | 'roles' | 'trash';
 
@@ -48,6 +49,7 @@ const COMPANY_TAB_META: Record<CompanyTab, { defaultLabel: string; icon: SolarIc
     UsersComponent,
     RolesComponent,
     IconComponent,
+    LifecycleImpactModalComponent,
   ],
   templateUrl: './company.component.html',
 })
@@ -71,6 +73,12 @@ export class CompanyComponent implements OnInit {
 
   readonly company = signal<TenantDto | null>(null);
   readonly branches = signal<BranchDto[]>([]);
+
+  readonly isBranchLifecycleModalOpen = signal<boolean>(false);
+  readonly isLoadingBranchImpact = signal<boolean>(false);
+  readonly isSubmittingBranchLifecycle = signal<boolean>(false);
+  readonly branchLifecycleImpact = signal<LifecycleImpactDto | null>(null);
+  readonly pendingDisableBranch = signal<BranchDto | null>(null);
   readonly companyLogoUrl = computed(
     () => (this.company() as (TenantDto & { logoUrl?: string | null }) | null)?.logoUrl ?? null
   );
@@ -342,6 +350,48 @@ export class CompanyComponent implements OnInit {
 
   toggleBranchStatus(branch: BranchDto): void {
     const nextStatus = !branch.isActive;
+    if (nextStatus) {
+      this.executeBranchStatusChange(branch, true);
+      return;
+    }
+    this.pendingDisableBranch.set(branch);
+    this.branchLifecycleImpact.set(null);
+    this.isBranchLifecycleModalOpen.set(true);
+    this.isLoadingBranchImpact.set(true);
+
+    this.companyService.getBranchLifecycleImpact(branch.id).subscribe({
+      next: (impact) => {
+        this.branchLifecycleImpact.set(impact);
+        this.isLoadingBranchImpact.set(false);
+      },
+      error: (err) => {
+        this.isLoadingBranchImpact.set(false);
+        this.isBranchLifecycleModalOpen.set(false);
+        this.pendingDisableBranch.set(null);
+        const detail = err.error?.detail || err.error?.message || 'Error al analizar dependencias de la sucursal.';
+        this.message.set({ type: 'error', text: detail });
+      },
+    });
+  }
+
+  confirmBranchDisable(): void {
+    const branch = this.pendingDisableBranch();
+    if (!branch) return;
+    this.isSubmittingBranchLifecycle.set(true);
+    this.executeBranchStatusChange(branch, false, () => {
+      this.isSubmittingBranchLifecycle.set(false);
+      this.closeBranchLifecycleModal();
+    });
+  }
+
+  closeBranchLifecycleModal(): void {
+    this.isBranchLifecycleModalOpen.set(false);
+    this.branchLifecycleImpact.set(null);
+    this.pendingDisableBranch.set(null);
+    this.isSubmittingBranchLifecycle.set(false);
+  }
+
+  private executeBranchStatusChange(branch: BranchDto, nextStatus: boolean, onSettled?: () => void): void {
     this.companyService.toggleBranchStatus(branch.id, nextStatus).subscribe({
       next: (updated) => {
         this.branches.update((list) =>
@@ -352,9 +402,12 @@ export class CompanyComponent implements OnInit {
           type: 'success',
           text: `Sucursal "${updated.name}" ahora está ${updated.isActive ? 'Activa' : 'Inactiva'}.`,
         });
+        onSettled?.();
       },
-      error: () => {
-        this.message.set({ type: 'error', text: 'Error al cambiar estado de la sucursal.' });
+      error: (err) => {
+        onSettled?.();
+        const detail = err.error?.detail || err.error?.message || 'Error al cambiar estado de la sucursal.';
+        this.message.set({ type: 'error', text: detail });
       },
     });
   }

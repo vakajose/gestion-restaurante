@@ -18,7 +18,7 @@ status: "accepted"
 
 > **Hito de Backlog:** [`PB-105`](../project/product_backlog/01_prioridad_p1_alta.md#pb-105) *(absorbe `PB-056`)*  
 > **Iniciativa:** `INI-03` — Rendimiento, Capacidad, Seguridad, Resiliencia e Integridad de Datos  
-> **Alcance:** Transversal por oleadas modulares (Oleada 1 implementada y verificada con `V48`; Oleadas 2 y 3 + Papelera Centralizada en Empresa y RBAC granular especificadas y aprobadas para construcción).
+> **Alcance:** Transversal por oleadas modulares (Oleada 1 `V48`, Papelera Centralizada + RBAC `*:delete` `V50`, Oleada 2 `V51` y Oleada 3 `V52` implementadas y verificadas).
 
 ---
 

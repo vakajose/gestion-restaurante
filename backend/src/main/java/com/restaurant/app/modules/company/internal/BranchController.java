@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.company.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
@@ -62,6 +63,13 @@ class BranchController {
     ) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(branchPublicApi.updateBranch(tenantId, id, request));
+    }
+
+    @GetMapping("/{id}/lifecycle-impact")
+    @PreAuthorize("hasAnyAuthority('branches:write', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getBranchLifecycleImpact(@PathVariable("id") UUID id) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(branchPublicApi.evaluateBranchDisableImpact(tenantId, id));
     }
 
     @PatchMapping("/{id}/status")
