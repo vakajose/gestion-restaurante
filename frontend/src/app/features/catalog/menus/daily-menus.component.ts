@@ -62,6 +62,15 @@ export class DailyMenusComponent implements OnInit {
   readonly branchContextService = inject(BranchContextService);
   readonly authService = inject(AuthService);
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
+  readonly canDeleteCatalog = computed<boolean>(() => {
+    const user = this.authService.currentUser();
+    if (!user) {
+      return true;
+    }
+    return typeof this.authService.hasPermission === 'function'
+      ? this.authService.hasPermission('catalog:delete')
+      : true;
+  });
 
   readonly isRestaurantVertical = computed(() => this.verticalProfileService?.profile()?.code === 'RESTAURANT');
   readonly showPreparedArchetype = computed(() => this.verticalProfileService?.capabilities()?.hasRecipes !== false);

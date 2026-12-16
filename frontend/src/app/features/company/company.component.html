@@ -262,21 +262,10 @@
     </section>
   }
 
-  <!-- PESTAÑA 5: PAPELERA CENTRALIZADA (preparada para TASK-1044) -->
+  <!-- PESTAÑA 5: PAPELERA CENTRALIZADA (TASK-1044) -->
   @if (activeTab() === 'trash') {
-    <section
-      data-testid="company-trash-panel"
-      class="tecton-tab-enter card bg-white dark:bg-darkcard p-8 rounded-2xl shadow-sm border border-border dark:border-darkborder text-center space-y-3"
-    >
-      <div class="w-12 h-12 mx-auto rounded-2xl bg-lightprimary text-primary flex items-center justify-center">
-        <app-icon name="trash-bin" size="lg"></app-icon>
-      </div>
-      <div class="space-y-1 max-w-md mx-auto">
-        <h2 class="text-lg font-bold text-link dark:text-white">Papelera Centralizada de Empresa</h2>
-        <p class="text-xs text-bodytext dark:text-darklink leading-relaxed">
-          Aquí podrás consultar y restaurar elementos eliminados de Catálogo, Inventario, Socios y Seguridad en un solo lugar (habilitado en la siguiente etapa de Papelera Centralizada).
-        </p>
-      </div>
+    <section data-testid="company-trash-panel" class="tecton-tab-enter" aria-label="Papelera centralizada">
+      <app-company-recycle-bin></app-company-recycle-bin>
     </section>
   }
 

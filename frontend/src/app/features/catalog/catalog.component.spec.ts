@@ -70,7 +70,8 @@ describe('CatalogComponent', () => {
     restoreArchivedItem: ReturnType<typeof vi.fn>;
   };
   let authServiceSpy: {
-    currentUser: ReturnType<typeof vi.fn>;
+    currentUser: WritableSignal<UserDto | null>;
+    hasPermission: (perm: string) => boolean;
   };
   let branchesSignal: WritableSignal<BranchDto[]>;
   let activeBranchIdSignal: WritableSignal<string | null>;
@@ -213,8 +214,15 @@ describe('CatalogComponent', () => {
       restoreArchivedItem: vi.fn().mockReturnValue(of({ id: 'dish-1', isActive: false })),
     };
 
+    const currentUserSignal = signal<UserDto | null>(mockUser);
     authServiceSpy = {
-      currentUser: vi.fn().mockReturnValue(mockUser),
+      currentUser: currentUserSignal,
+      hasPermission: (perm: string) => {
+        const u = currentUserSignal();
+        if (!u) return true;
+        if (u.role === 'ADMIN_TENANT' || u.role === 'SUPERADMIN') return true;
+        return u.permissions?.includes(perm) ?? false;
+      },
     };
 
     branchesSignal = signal<BranchDto[]>([
@@ -1138,7 +1146,7 @@ describe('CatalogComponent', () => {
       expect(component.showLifecycleModal()).toBe(false);
     });
 
-    it('pausa mediante updateEntityStatus y restaura desde la vista de Archivados', () => {
+    it('pausa mediante updateEntityStatus y delega Archivados a Papelera de Empresa respetando catalog:delete (TASK-1044)', () => {
       component.openLifecycleAction('DISH', 'dish-1', 'Hamburguesa Doble', 'DISABLE');
       component.onLifecycleConfirm({ resolution: 'PAUSE_STRICT_DEPENDENTS' });
 
@@ -1147,25 +1155,34 @@ describe('CatalogComponent', () => {
         execution: { resolution: 'PAUSE_STRICT_DEPENDENTS' },
       });
 
-      catalogServiceSpy.getArchivedItems.mockReturnValue(
-        of([
-          {
-            entityType: 'DISH',
-            id: 'dish-arch-1',
-            code: 'PLA-99',
-            name: 'Plato Archivado',
-            categoryName: 'Platos Fuertes',
-            deletedAt: '2026-12-10T12:00:00Z',
-          },
-        ])
-      );
+      expect(fixture.nativeElement.querySelector('[data-testid="open-archived-catalog-btn"]')).toBeFalsy();
 
-      component.openArchivedModal();
-      expect(catalogServiceSpy.getArchivedItems).toHaveBeenCalled();
-      expect(component.archivedItems().length).toBe(1);
+      const authService = TestBed.inject(AuthService);
+      authService.currentUser.set({
+        id: 'u-mgr',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        username: 'gerente',
+        role: 'BRANCH_MANAGER',
+        permissions: ['catalog:read', 'catalog:write'],
+      } as never);
+      fixture.detectChanges();
 
-      component.restoreArchivedEntity(component.archivedItems()[0]);
-      expect(catalogServiceSpy.restoreArchivedItem).toHaveBeenCalledWith('DISH', 'dish-arch-1');
+      expect(component.canDeleteCatalog()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid^="delete-dish-"]')).toBeFalsy();
+
+      authService.currentUser.set({
+        id: 'u-mgr-del',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        username: 'gerente_del',
+        role: 'BRANCH_MANAGER',
+        permissions: ['catalog:read', 'catalog:write', 'catalog:delete'],
+      } as never);
+      fixture.detectChanges();
+
+      expect(component.canDeleteCatalog()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid^="delete-dish-"]')).toBeTruthy();
     });
   });
 });

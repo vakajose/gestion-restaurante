@@ -32,6 +32,8 @@ public final class SystemPermissions {
     // 3. Catálogo y Materias Primas
     public static final String CATALOG_READ = "catalog:read";
     public static final String CATALOG_WRITE = "catalog:write";
+    public static final String CATALOG_DELETE = "catalog:delete";
+    public static final String PRICING_DELETE = "pricing:delete";
 
     // 4. Punto de Venta (POS)
     public static final String POS_ACCESS = "pos:access";
@@ -46,6 +48,12 @@ public final class SystemPermissions {
     public static final String INVENTORY_STOCK_INITIAL = "inventory:stock_initial";
     public static final String INVENTORY_PURCHASE = "inventory:purchase";
     public static final String INVENTORY_ADJUST = "inventory:adjust";
+    public static final String INVENTORY_DELETE = "inventory:delete";
+
+    // 2. Usuarios y Roles (eliminación granular)
+    public static final String USERS_DELETE = "users:delete";
+    public static final String ROLES_DELETE = "roles:delete";
+    public static final String REPORTING_DELETE = "reporting:delete";
 
     // 6. Finanzas y Turnos
     public static final String FINANCE_SHIFTS = "finance:shifts";
@@ -58,6 +66,7 @@ public final class SystemPermissions {
     // 7. Clientes, Suscripciones y Control de Acceso (Gym / Multi-Vertical)
     public static final String CUSTOMERS_READ = "customers:read";
     public static final String CUSTOMERS_WRITE = "customers:write";
+    public static final String CUSTOMERS_DELETE = "customers:delete";
     public static final String SUBSCRIPTION_PLANS_READ = "subscription_plans:read";
     public static final String SUBSCRIPTION_PLANS_WRITE = "subscription_plans:write";
     public static final String SUBSCRIPTIONS_READ = "subscriptions:read";
@@ -65,6 +74,7 @@ public final class SystemPermissions {
     public static final String SUBSCRIPTIONS_FREEZE = "subscriptions:freeze";
     public static final String SUBSCRIPTIONS_CANCEL_USED = "subscriptions:cancel_used";
     public static final String SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT = "subscriptions:assign_without_payment";
+    public static final String SUBSCRIPTIONS_DELETE = "subscriptions:delete";
     public static final String ACCESS_CHECKIN = "access:checkin";
     public static final String ACCESS_CHECKIN_KIOSK = "access:checkin_kiosk";
     public static final String ACCESS_LIVE_FEED = "access:live_feed";
@@ -73,22 +83,23 @@ public final class SystemPermissions {
     // 8. Coaches / Colaboradores y Comisiones (PB-104)
     public static final String COACHES_READ = "coaches:read";
     public static final String COACHES_WRITE = "coaches:write";
+    public static final String COACHES_DELETE = "coaches:delete";
 
     public static final Set<String> ALL_PERMISSIONS = Collections.unmodifiableSet(new LinkedHashSet<>(Set.of(
         COMPANY_READ, COMPANY_WRITE,
         BRANCHES_READ, BRANCHES_WRITE,
         COMPANY_RECYCLE_BIN,
-        SETTINGS_READ, SETTINGS_WRITE,
-        USERS_READ, USERS_WRITE, ROLES_MANAGE,
-        CATALOG_READ, CATALOG_WRITE,
+        SETTINGS_READ, SETTINGS_WRITE, REPORTING_DELETE,
+        USERS_READ, USERS_WRITE, USERS_DELETE, ROLES_MANAGE, ROLES_DELETE,
+        CATALOG_READ, CATALOG_WRITE, CATALOG_DELETE, PRICING_DELETE,
         POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
-        INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST,
+        INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST, INVENTORY_DELETE,
         FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, FINANCE_REPORTS, REPORTS_VIEW,
-        CUSTOMERS_READ, CUSTOMERS_WRITE,
+        CUSTOMERS_READ, CUSTOMERS_WRITE, CUSTOMERS_DELETE,
         SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
-        SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED, SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT,
+        SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED, SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT, SUBSCRIPTIONS_DELETE,
         ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
-        COACHES_READ, COACHES_WRITE
+        COACHES_READ, COACHES_WRITE, COACHES_DELETE
     )));
 
     private static final List<PermissionCatalogItemDto> CATALOG_ITEMS = List.of(
@@ -105,6 +116,7 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(INVENTORY_STOCK_INITIAL, "Cargar Inventario Inicial", "Permite registrar saldos iniciales de ítems y materias primas en almacén", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_PURCHASE, "Registrar Compras a Proveedores", "Permite ingresar facturas de compra y recepción de lotes", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_ADJUST, "Ajustes y Mermas de Almacén", "Permite registrar bajas por merma o conteos físicos", "INVENTORY"),
+        new PermissionCatalogItemDto(INVENTORY_DELETE, "Archivar Ítems de Inventario", "Permite enviar artículos de inventario a la Papelera tras evaluar impacto", "INVENTORY"),
 
         // FINANCE
         new PermissionCatalogItemDto(FINANCE_SHIFTS, "Apertura y Cierre de Caja", "Permite abrir turno, realizar arqueo y cerrar caja chica", "FINANCE"),
@@ -117,6 +129,8 @@ public final class SystemPermissions {
         // CATALOG
         new PermissionCatalogItemDto(CATALOG_READ, "Ver Catálogo", "Permite consultar categorías, productos, servicios, combos y materias primas", "CATALOG"),
         new PermissionCatalogItemDto(CATALOG_WRITE, "Administrar Catálogo y Precios", "Permite crear o editar productos, servicios, composiciones (BOM), complementos y precios", "CATALOG"),
+        new PermissionCatalogItemDto(CATALOG_DELETE, "Archivar Elementos de Catálogo", "Permite enviar vendibles, combos, categorías, materias primas, complementos o listas a la Papelera", "CATALOG"),
+        new PermissionCatalogItemDto(PRICING_DELETE, "Archivar Reglas y Promociones", "Permite enviar reglas de precios y promociones comerciales a la Papelera", "CATALOG"),
 
         // ADMIN / USERS / COMPANY / CONFIG
         new PermissionCatalogItemDto(COMPANY_READ, "Ver Datos de Empresa", "Permite visualizar información fiscal y corporativa", "ADMIN"),
@@ -126,15 +140,20 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(COMPANY_RECYCLE_BIN, "Acceder a la Papelera y Restaurar", "Permite consultar registros archivados y restaurarlos desde Empresa", "ADMIN"),
         new PermissionCatalogItemDto(USERS_READ, "Ver Personal y Colaboradores", "Permite consultar el listado de usuarios de la empresa", "ADMIN"),
         new PermissionCatalogItemDto(USERS_WRITE, "Administrar Personal y Contraseñas", "Permite crear usuarios, asignar sucursales y resetear claves", "ADMIN"),
+        new PermissionCatalogItemDto(USERS_DELETE, "Archivar Personal y Colaboradores", "Permite enviar usuarios de la empresa a la Papelera", "ADMIN"),
         new PermissionCatalogItemDto(ROLES_MANAGE, "Administrar Roles y Permisos", "Permite crear y configurar roles personalizados RBAC", "ADMIN"),
+        new PermissionCatalogItemDto(ROLES_DELETE, "Archivar Roles Personalizados", "Permite enviar roles personalizados a la Papelera tras reasignar usuarios", "ADMIN"),
         new PermissionCatalogItemDto(SETTINGS_READ, "Consultar Parámetros Operativos", "Permite ver la configuración de empresa y sucursal", "CONFIG"),
         new PermissionCatalogItemDto(SETTINGS_WRITE, "Modificar Parámetros Operativos", "Permite cambiar reglas operativas de POS, inventario y seguridad", "CONFIG"),
+        new PermissionCatalogItemDto(REPORTING_DELETE, "Archivar Plantillas de Impresión", "Permite enviar plantillas personalizadas de impresión a la Papelera", "CONFIG"),
 
         // CUSTOMERS / GYM / SUBSCRIPTIONS / ACCESS
         new PermissionCatalogItemDto(CUSTOMERS_READ, "Ver Socios y Clientes", "Permite consultar el directorio maestro de clientes y socios", "CUSTOMERS"),
         new PermissionCatalogItemDto(CUSTOMERS_WRITE, "Administrar Socios y Clientes", "Permite registrar, editar, activar/inactivar socios y subir fotografías", "CUSTOMERS"),
+        new PermissionCatalogItemDto(CUSTOMERS_DELETE, "Archivar Socios y Clientes", "Permite archivar socios/clientes cancelando suscripciones vigentes y liberando credenciales RFID", "CUSTOMERS"),
         new PermissionCatalogItemDto(SUBSCRIPTION_PLANS_READ, "Ver Planes de Suscripción", "Permite consultar planes configurados y sus activadores de catálogo", "SUBSCRIPTIONS"),
         new PermissionCatalogItemDto(SUBSCRIPTION_PLANS_WRITE, "Administrar Planes de Suscripción", "Permite crear o editar planes de membresía, reglas y triggers POS", "SUBSCRIPTIONS"),
+        new PermissionCatalogItemDto(SUBSCRIPTIONS_DELETE, "Archivar Planes de Membresía", "Permite enviar planes de suscripción sin membresías vigentes a la Papelera", "SUBSCRIPTIONS"),
         new PermissionCatalogItemDto(SUBSCRIPTIONS_READ, "Ver Suscripciones de Socios", "Permite consultar vigencias, días y sesiones restantes de socios", "SUBSCRIPTIONS"),
         new PermissionCatalogItemDto(SUBSCRIPTIONS_MANAGE, "Gestionar Suscripciones", "Permite alta manual, modificación de inicio sin consumo y renovación", "SUBSCRIPTIONS"),
         new PermissionCatalogItemDto(SUBSCRIPTIONS_FREEZE, "Congelar y Descongelar Planes", "Permite pausar suscripciones activas extendiendo su vigencia", "SUBSCRIPTIONS"),
@@ -147,7 +166,8 @@ public final class SystemPermissions {
 
         // COACHES (PB-104)
         new PermissionCatalogItemDto(COACHES_READ, "Ver Coaches y Comisiones", "Permite consultar el directorio de coaches y sus liquidaciones", "COACHES"),
-        new PermissionCatalogItemDto(COACHES_WRITE, "Administrar Coaches y Liquidaciones", "Permite registrar coaches, comisiones y liquidar pagos", "COACHES")
+        new PermissionCatalogItemDto(COACHES_WRITE, "Administrar Coaches y Liquidaciones", "Permite registrar coaches, comisiones y liquidar pagos", "COACHES"),
+        new PermissionCatalogItemDto(COACHES_DELETE, "Archivar Coaches y Colaboradores", "Permite enviar coaches sin comisiones pendientes a la Papelera", "COACHES")
     );
 
     public static List<PermissionCatalogItemDto> getPermissionsCatalog() {

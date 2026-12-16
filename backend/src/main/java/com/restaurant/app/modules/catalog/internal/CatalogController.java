@@ -92,6 +92,7 @@ class CatalogController {
     }
 
     @DeleteMapping("/categories/{categoryId}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Void> deleteCategory(
         @PathVariable UUID categoryId,
         @RequestBody(required = false) LifecycleExecutionRequest request
@@ -124,6 +125,7 @@ class CatalogController {
     }
 
     @PostMapping("/categories/{categoryId}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Object> restoreCategory(@PathVariable UUID categoryId) {
         return ResponseEntity.ok(catalogLifecycleService.restore(
             TenantContextHolder.getRequiredTenantId(),
@@ -167,6 +169,7 @@ class CatalogController {
     }
 
     @DeleteMapping("/ingredients/{ingredientId}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Void> deleteIngredient(
         @PathVariable UUID ingredientId,
         @RequestBody(required = false) LifecycleExecutionRequest request
@@ -199,6 +202,7 @@ class CatalogController {
     }
 
     @PostMapping("/ingredients/{ingredientId}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Object> restoreIngredient(@PathVariable UUID ingredientId) {
         return ResponseEntity.ok(catalogLifecycleService.restore(
             TenantContextHolder.getRequiredTenantId(),
@@ -265,6 +269,7 @@ class CatalogController {
     }
 
     @DeleteMapping("/dishes/{dishId}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Void> deleteDish(
         @PathVariable UUID dishId,
         @RequestBody(required = false) LifecycleExecutionRequest request
@@ -297,6 +302,7 @@ class CatalogController {
     }
 
     @PostMapping("/dishes/{dishId}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Object> restoreDish(@PathVariable UUID dishId) {
         return ResponseEntity.ok(catalogLifecycleService.restore(
             TenantContextHolder.getRequiredTenantId(),
@@ -426,6 +432,7 @@ class CatalogController {
     }
 
     @DeleteMapping("/combos/{id}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Void> deleteCombo(
         @PathVariable UUID id,
         @RequestBody(required = false) LifecycleExecutionRequest request
@@ -458,6 +465,7 @@ class CatalogController {
     }
 
     @PostMapping("/combos/{id}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Object> restoreCombo(@PathVariable UUID id) {
         return ResponseEntity.ok(catalogLifecycleService.restore(
             TenantContextHolder.getRequiredTenantId(),
@@ -504,6 +512,7 @@ class CatalogController {
     }
 
     @DeleteMapping("/modifier-groups/{id}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Void> deleteModifierGroup(
         @PathVariable UUID id,
         @RequestBody(required = false) LifecycleExecutionRequest request
@@ -536,6 +545,7 @@ class CatalogController {
     }
 
     @PostMapping("/modifier-groups/{id}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Object> restoreModifierGroup(@PathVariable UUID id) {
         return ResponseEntity.ok(catalogLifecycleService.restore(
             TenantContextHolder.getRequiredTenantId(),
@@ -551,6 +561,7 @@ class CatalogController {
     // -------------------------------------------------------------------------
 
     @GetMapping("/archived")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<List<ArchivedEntityDto>> listArchived(
         @RequestParam(required = false) LifecycleEntityType type,
         @RequestParam(required = false) String q

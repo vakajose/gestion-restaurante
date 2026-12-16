@@ -298,15 +298,17 @@
                       ▶️
                     </button>
                   }
-                  <button
-                    type="button"
-                    (click)="requestDeleteMenu(menu)"
-                    class="px-2.5 py-1 text-xs font-semibold rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                    [attr.data-testid]="'btn-delete-menu-' + menu.id"
-                    title="Archivar menú"
-                  >
-                    🗑️
-                  </button>
+                  @if (canDeleteCatalog()) {
+                    <button
+                      type="button"
+                      (click)="requestDeleteMenu(menu)"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                      [attr.data-testid]="'btn-delete-menu-' + menu.id"
+                      title="Archivar menú"
+                    >
+                      🗑️
+                    </button>
+                  }
                 }
               </div>
             </div>

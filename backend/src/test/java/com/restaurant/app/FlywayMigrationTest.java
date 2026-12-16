@@ -941,4 +941,45 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V50__granular_delete_permissions_and_category_prefix_partial_index.sql should seed *:delete permissions and partial unique index")
+    void v50ScriptShouldSeedGranularDeletePermissionsAndPartialCategoryPrefixIndex() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v50 = Arrays.stream(flyway.info().all())
+                .filter(m -> "50".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v50).isNotNull();
+        assertThat(v50.getScript()).isEqualTo("V50__granular_delete_permissions_and_category_prefix_partial_index.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V50__granular_delete_permissions_and_category_prefix_partial_index.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("catalog:delete");
+        assertThat(sql).contains("inventory:delete");
+        assertThat(sql).contains("customers:delete");
+        assertThat(sql).contains("subscriptions:delete");
+        assertThat(sql).contains("coaches:delete");
+        assertThat(sql).contains("pricing:delete");
+        assertThat(sql).contains("users:delete");
+        assertThat(sql).contains("roles:delete");
+        assertThat(sql).contains("reporting:delete");
+        assertThat(sql).contains("WHERE r.code IN ('ADMIN_TENANT', 'SUPERADMIN')");
+        assertThat(sql).contains("uq_categories_tenant_prefix");
+        assertThat(sql).contains("WHERE deleted_at IS NULL");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

@@ -62,7 +62,7 @@ class InventoryItemController {
     }
 
     @GetMapping("/archived")
-    @PreAuthorize("hasAuthority('inventory:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<List<ArchivedEntityDto>> listArchived(
         @RequestParam(value = "q", required = false) String q
     ) {
@@ -106,7 +106,7 @@ class InventoryItemController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('inventory:adjust', 'inventory:purchase', 'inventory:stock_initial') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('inventory:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Void> deleteItem(
         @PathVariable UUID id,
         @RequestBody(required = false) LifecycleExecutionRequest request
@@ -140,7 +140,7 @@ class InventoryItemController {
     }
 
     @PostMapping("/{id}/restore")
-    @PreAuthorize("hasAnyAuthority('inventory:adjust', 'inventory:purchase', 'inventory:stock_initial') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<InventoryItemDto> restoreItem(@PathVariable UUID id) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(inventoryLifecycleService.restore(

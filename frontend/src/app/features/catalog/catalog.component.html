@@ -12,16 +12,6 @@
 
     <!-- Botón de acción dinámico según pestaña activa -->
     <div class="flex items-center gap-2 flex-wrap" data-tour="catalog-section">
-      <button
-        type="button"
-        data-testid="open-archived-catalog-btn"
-        (click)="openArchivedModal()"
-        class="btn bg-surface dark:bg-darksurface hover:bg-lightgray dark:hover:bg-darkborder text-link dark:text-white border border-border dark:border-darkborder text-xs"
-        title="Consultar registros archivados y restaurar"
-      >
-        <span>🗂️</span>
-        <span>Archivados</span>
-      </button>
       @if (activeTab() === 'dishes') {
         <button
           type="button"
@@ -399,16 +389,18 @@
                           </button>
                         }
 
-                        <!-- Archivar (Soft Delete) -->
-                        <button
-                          type="button"
-                          [attr.data-testid]="'delete-dish-' + dish.code"
-                          (click)="requestDeleteDish(dish)"
-                          class="px-2 py-1 text-[11px] rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center gap-1"
-                          title="Archivar (eliminación suave)"
-                        >
-                          <span>🗑️</span>
-                        </button>
+                        @if (canDeleteCatalog()) {
+                          <!-- Archivar (Soft Delete) -->
+                          <button
+                            type="button"
+                            [attr.data-testid]="'delete-dish-' + dish.code"
+                            (click)="requestDeleteDish(dish)"
+                            class="px-2 py-1 text-[11px] rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center gap-1"
+                            title="Archivar (eliminación suave)"
+                          >
+                            <span>🗑️</span>
+                          </button>
+                        }
                       </div>
                     </td>
                   </tr>
@@ -581,15 +573,17 @@
                             ⏸️
                           </button>
                         }
-                        <button
-                          type="button"
-                          data-testid="delete-ingredient-btn"
-                          (click)="requestDeleteIngredient(ing)"
-                          class="px-2 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                          title="Archivar materia prima"
-                        >
-                          🗑️
-                        </button>
+                        @if (canDeleteCatalog()) {
+                          <button
+                            type="button"
+                            data-testid="delete-ingredient-btn"
+                            (click)="requestDeleteIngredient(ing)"
+                            class="px-2 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                            title="Archivar materia prima"
+                          >
+                            🗑️
+                          </button>
+                        }
                       </div>
                     </td>
                   </tr>
@@ -675,16 +669,18 @@
                       ⏸️
                     </button>
                   }
-                  <button
-                    type="button"
-                    data-testid="delete-category-btn"
-                    [disabled]="categories().length <= 1"
-                    (click)="requestDeleteCategory(cat)"
-                    class="p-1.5 rounded hover:bg-error/10 text-xs text-bodytext hover:text-error transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                    [title]="categories().length <= 1 ? 'Debe existir al menos una categoría activa' : 'Archivar categoría'"
-                  >
-                    🗑️
-                  </button>
+                  @if (canDeleteCatalog()) {
+                    <button
+                      type="button"
+                      data-testid="delete-category-btn"
+                      [disabled]="categories().length <= 1"
+                      (click)="requestDeleteCategory(cat)"
+                      class="p-1.5 rounded hover:bg-error/10 text-xs text-bodytext hover:text-error transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      [title]="categories().length <= 1 ? 'Debe existir al menos una categoría activa' : 'Archivar categoría'"
+                    >
+                      🗑️
+                    </button>
+                  }
                 </div>
               </div>
             }
@@ -1114,14 +1110,16 @@
                         ⏸️ Pausar
                       </button>
                     }
-                    <button
-                      type="button"
-                      (click)="requestDeleteCombo(combo)"
-                      class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                      [attr.data-testid]="'delete-combo-' + combo.code"
-                    >
-                      🗑️ Archivar
-                    </button>
+                    @if (canDeleteCatalog()) {
+                      <button
+                        type="button"
+                        (click)="requestDeleteCombo(combo)"
+                        class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                        [attr.data-testid]="'delete-combo-' + combo.code"
+                      >
+                        🗑️ Archivar
+                      </button>
+                    }
                   </div>
                 </div>
               }
@@ -1259,13 +1257,15 @@
                       ⏸️ Pausar
                     </button>
                   }
-                  <button
-                    type="button"
-                    (click)="requestDeleteModifierGroup(group)"
-                    class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
-                  >
-                    🗑️ Archivar
-                  </button>
+                  @if (canDeleteCatalog()) {
+                    <button
+                      type="button"
+                      (click)="requestDeleteModifierGroup(group)"
+                      class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                    >
+                      🗑️ Archivar
+                    </button>
+                  }
                 </div>
               </div>
             }
@@ -2362,83 +2362,3 @@
   (confirmExecution)="onLifecycleConfirm($event)"
   (cancelModal)="closeLifecycleModal()"
 />
-
-<!-- MODAL ARCHIVADOS Y RESTAURACIÓN DE CATÁLOGO -->
-<app-modal
-  [isOpen]="showArchivedModal()"
-  title="🗂️ Archivo de Catálogo"
-  subtitle="Registros eliminados suavemente. Al restaurar un elemento regresa en estado Pausado para revisión segura."
-  [showFooter]="false"
-  size="lg"
-  (closeModal)="closeArchivedModal()"
->
-  <div class="space-y-4">
-    <div class="flex flex-col sm:flex-row gap-2">
-      <select
-        class="form-control !py-1.5 text-xs sm:w-48"
-        [ngModel]="archivedTypeFilter()"
-        (ngModelChange)="archivedTypeFilter.set($event); loadArchivedItems()"
-        data-testid="archived-type-filter"
-      >
-        <option value="">Todos los tipos</option>
-        <option value="DISH">Productos / Servicios</option>
-        <option value="COMBO">Combos</option>
-        <option value="CATEGORY">Categorías</option>
-        <option value="INGREDIENT">Materias Primas</option>
-        <option value="MODIFIER_GROUP">Complementos</option>
-        <option value="DAILY_MENU">Menús del Día</option>
-      </select>
-      <input
-        type="text"
-        class="form-control !py-1.5 text-xs flex-1"
-        placeholder="Buscar por nombre o código/SKU..."
-        [ngModel]="archivedSearchQuery()"
-        (ngModelChange)="archivedSearchQuery.set($event); loadArchivedItems()"
-        data-testid="archived-search-input"
-      />
-    </div>
-
-    @if (isLoadingArchived()) {
-      <div class="py-8 text-center text-xs text-bodytext dark:text-darklink">Cargando archivados...</div>
-    } @else if (archivedItems().length === 0) {
-      <div class="py-8 text-center text-xs text-bodytext dark:text-darklink border border-dashed border-border dark:border-darkborder rounded-lg">
-        No hay elementos archivados en el catálogo.
-      </div>
-    } @else {
-      <div class="overflow-x-auto max-h-80 overflow-y-auto border border-border dark:border-darkborder rounded-lg">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead class="bg-lightgray/60 dark:bg-darkborder/40 text-bodytext/70 uppercase text-[11px]">
-            <tr>
-              <th class="py-2 px-3">Tipo</th>
-              <th class="py-2 px-3">Código</th>
-              <th class="py-2 px-3">Nombre</th>
-              <th class="py-2 px-3">Archivado</th>
-              <th class="py-2 px-3 text-right">Acción</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border dark:divide-darkborder">
-            @for (arch of archivedItems(); track arch.id + arch.entityType) {
-              <tr>
-                <td class="py-2 px-3 font-medium">{{ archivedEntityTypeLabel(arch.entityType) }}</td>
-                <td class="py-2 px-3 font-mono text-primary">{{ arch.code || '—' }}</td>
-                <td class="py-2 px-3 font-semibold text-link dark:text-white">{{ arch.name }}</td>
-                <td class="py-2 px-3 text-bodytext/70">{{ arch.deletedAt | date:'dd/MM/yyyy HH:mm' }}</td>
-                <td class="py-2 px-3 text-right">
-                  <button
-                    type="button"
-                    [disabled]="restoringArchivedId() === arch.id"
-                    (click)="restoreArchivedEntity(arch)"
-                    class="btn-light-primary px-2.5 py-1 text-[11px] cursor-pointer"
-                    [attr.data-testid]="'restore-archived-' + arch.id"
-                  >
-                    {{ restoringArchivedId() === arch.id ? 'Restaurando...' : '♻️ Restaurar' }}
-                  </button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-  </div>
-</app-modal>

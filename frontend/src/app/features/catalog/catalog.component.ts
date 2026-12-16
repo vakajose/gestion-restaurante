@@ -17,14 +17,12 @@ import {
   EmojiPickerComponent,
   ImageCropperModalComponent,
   LifecycleImpactModalComponent,
-  ModalComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
   SellableFilterArchetype,
   SellableFilterComponent,
 } from '../../shared/components/ui';
 import {
-  ArchivedEntityDto,
   LifecycleAction,
   LifecycleEntityType,
   LifecycleExecutionRequest,
@@ -72,7 +70,6 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
     DailyMenusComponent,
     BadgeComponent,
     ButtonComponent,
-    ModalComponent,
     LifecycleImpactModalComponent,
     PricingRulesPanelComponent,
     SearchableSelectComponent,
@@ -91,6 +88,15 @@ export class CatalogComponent implements OnInit {
   readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
   private readonly navigationRegistry = inject(NavigationRegistryService, { optional: true });
   readonly resolveMediaUrl = resolveMediaUrl;
+  readonly canDeleteCatalog = computed<boolean>(() => {
+    const user = this.authService.currentUser();
+    if (!user) {
+      return true;
+    }
+    return typeof this.authService.hasPermission === 'function'
+      ? this.authService.hasPermission('catalog:delete')
+      : true;
+  });
 
   private readonly defaultCatalogTabs: { tabKey: CatalogTab; label: string }[] = [
     { tabKey: 'dishes', label: 'Productos / Servicios' },
@@ -203,7 +209,7 @@ export class CatalogComponent implements OnInit {
   readonly showCreateIngredientModal = signal<boolean>(false);
   readonly showCreateCategoryModal = signal<boolean>(false);
 
-  // Ciclo de vida, pre-flight de impacto y Archivados (TASK-1028 / ADR-0039)
+  // Ciclo de vida y pre-flight de impacto (TASK-1028 / ADR-0039)
   readonly showLifecycleModal = signal<boolean>(false);
   readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
   readonly isLoadingLifecycleImpact = signal<boolean>(false);
@@ -213,12 +219,6 @@ export class CatalogComponent implements OnInit {
     entityName: string;
     action: LifecycleAction;
   } | null>(null);
-  readonly showArchivedModal = signal<boolean>(false);
-  readonly isLoadingArchived = signal<boolean>(false);
-  readonly archivedItems = signal<ArchivedEntityDto[]>([]);
-  readonly archivedTypeFilter = signal<Exclude<LifecycleEntityType, 'INVENTORY_ITEM'> | ''>('');
-  readonly archivedSearchQuery = signal<string>('');
-  readonly restoringArchivedId = signal<string | null>(null);
 
   // Asistente SKU y auto-precio para Combos (PB-078 / TASK-808)
   readonly isComboCodeManuallyEdited = signal<boolean>(false);
@@ -2327,80 +2327,12 @@ export class CatalogComponent implements OnInit {
       });
   }
 
-  openArchivedModal(): void {
-    this.showArchivedModal.set(true);
-    this.loadArchivedItems();
-  }
-
-  closeArchivedModal(): void {
-    this.showArchivedModal.set(false);
-  }
-
-  loadArchivedItems(): void {
-    if (typeof this.catalogService.getArchivedItems !== 'function') {
-      this.archivedItems.set([]);
-      return;
-    }
-    this.isLoadingArchived.set(true);
-    this.catalogService
-      .getArchivedItems(this.archivedTypeFilter() || undefined, this.archivedSearchQuery() || undefined)
-      .subscribe({
-        next: (items) => {
-          this.archivedItems.set(items ?? []);
-          this.isLoadingArchived.set(false);
-        },
-        error: () => {
-          this.archivedItems.set([]);
-          this.isLoadingArchived.set(false);
-        },
-      });
-  }
-
-  restoreArchivedEntity(item: ArchivedEntityDto): void {
-    if (item.entityType === 'INVENTORY_ITEM') return;
-    this.restoringArchivedId.set(item.id);
-    this.catalogService.restoreArchivedItem(item.entityType, item.id).subscribe({
-      next: () => {
-        this.restoringArchivedId.set(null);
-        this.archivedItems.update((list) => list.filter((a) => a.id !== item.id));
-        this.showSuccess(`"${item.name}" restaurado en estado pausado. Puedes reactivarlo cuando gustes.`);
-        this.refreshAllCatalogLists();
-      },
-      error: (err) => {
-        this.restoringArchivedId.set(null);
-        this.showError(
-          err?.problemDetail?.detail || err?.error?.detail || 'No se pudo restaurar el registro.',
-          err
-        );
-      },
-    });
-  }
-
   private refreshAllCatalogLists(): void {
     this.refreshDishes();
     this.refreshCombos();
     this.refreshCategories();
     this.refreshIngredients();
     this.refreshModifierGroups();
-  }
-
-  archivedEntityTypeLabel(type: LifecycleEntityType): string {
-    switch (type) {
-      case 'DISH':
-        return 'Producto / Servicio';
-      case 'COMBO':
-        return 'Combo';
-      case 'CATEGORY':
-        return 'Categoría';
-      case 'INGREDIENT':
-        return 'Materia Prima';
-      case 'MODIFIER_GROUP':
-        return 'Complementos';
-      case 'DAILY_MENU':
-        return 'Lista / Menú';
-      case 'INVENTORY_ITEM':
-        return 'Inventario';
-    }
   }
 
   // Helpers de búsqueda y formato

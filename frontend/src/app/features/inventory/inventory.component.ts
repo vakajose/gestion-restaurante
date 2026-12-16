@@ -36,7 +36,6 @@ import {
   UiBadgeColor,
 } from '../../shared/components/ui';
 import {
-  ArchivedEntityDto,
   LifecycleAction,
   LifecycleExecutionRequest,
   LifecycleImpactDto,
@@ -86,8 +85,11 @@ export class InventoryComponent implements OnInit {
   private readonly catalogService = inject(CatalogService, { optional: true });
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
   private readonly navigationRegistry = inject(NavigationRegistryService, { optional: true });
-  private readonly route = inject(ActivatedRoute, { optional: true });
+  readonly route = inject(ActivatedRoute, { optional: true });
   private readonly notificationService = inject(NotificationService, { optional: true });
+  readonly canDeleteInventory = computed<boolean>(
+    () => !this.authService.currentUser() || this.authService.hasPermission('inventory:delete')
+  );
 
   readonly catalogCategories = signal<CategoryDto[]>([]);
   readonly hasCatalogAccess = computed<boolean>(() => {
@@ -167,11 +169,6 @@ export class InventoryComponent implements OnInit {
   readonly lifecycleImpact = signal<LifecycleImpactDto | null>(null);
   readonly isLoadingLifecycleImpact = signal<boolean>(false);
   readonly pendingLifecycleItem = signal<{ item: InventoryItemDto; action: LifecycleAction } | null>(null);
-  readonly showArchivedModal = signal<boolean>(false);
-  readonly isLoadingArchived = signal<boolean>(false);
-  readonly archivedItems = signal<ArchivedEntityDto[]>([]);
-  readonly archivedSearchQuery = signal<string>('');
-  readonly restoringArchivedId = signal<string | null>(null);
   readonly itemFormError = signal<string | null>(null);
   readonly isSavingItem = signal<boolean>(false);
   itemForm: {
@@ -1282,43 +1279,6 @@ export class InventoryComponent implements OnInit {
       .subscribe({
         next: () => this.refresh(),
       });
-  }
-
-  openArchivedModal(): void {
-    this.showArchivedModal.set(true);
-    this.loadArchivedItems();
-  }
-
-  closeArchivedModal(): void {
-    this.showArchivedModal.set(false);
-  }
-
-  loadArchivedItems(): void {
-    this.isLoadingArchived.set(true);
-    this.inventoryService.getArchivedItems(this.archivedSearchQuery() || undefined).subscribe({
-      next: (items) => {
-        this.archivedItems.set(items ?? []);
-        this.isLoadingArchived.set(false);
-      },
-      error: () => {
-        this.archivedItems.set([]);
-        this.isLoadingArchived.set(false);
-      },
-    });
-  }
-
-  restoreArchivedItem(item: ArchivedEntityDto): void {
-    this.restoringArchivedId.set(item.id);
-    this.inventoryService.restoreItem(item.id).subscribe({
-      next: () => {
-        this.restoringArchivedId.set(null);
-        this.archivedItems.update((list) => list.filter((a) => a.id !== item.id));
-        this.refresh();
-      },
-      error: () => {
-        this.restoringArchivedId.set(null);
-      },
-    });
   }
 
   private createEmptyItemForm() {

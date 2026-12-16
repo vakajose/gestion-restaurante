@@ -31,6 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -269,12 +270,46 @@ class CatalogLifecycleService {
         return CatalogMapper.toComboDto(saved, catalogService.getDishNameMap(tenantId), catalogService.getCategoryMap(tenantId));
     }
 
+    @Transactional(readOnly = true)
+    Optional<String> findRestoreConflictReason(UUID tenantId, LifecycleEntityType entityType, UUID entityId) {
+        if (entityType == LifecycleEntityType.CATEGORY) {
+            return categoryRepository.findByIdAndTenantId(entityId, tenantId)
+                .flatMap(cat -> findCategoryRestoreConflict(tenantId, cat));
+        }
+        return Optional.empty();
+    }
+
+    private Optional<String> findCategoryRestoreConflict(UUID tenantId, Category category) {
+        if (category.getCodePrefix() != null
+            && categoryRepository.existsByTenantIdAndCodePrefixIgnoreCaseAndIdNot(
+                tenantId, category.getCodePrefix(), category.getId()
+            )) {
+            return Optional.of(
+                "No se puede restaurar la categoría porque ya existe otra categoría activa con el prefijo '"
+                    + category.getCodePrefix() + "'."
+            );
+        }
+        if (category.getName() != null
+            && categoryRepository.existsByTenantIdAndNameIgnoreCaseAndIdNot(
+                tenantId, category.getName(), category.getId()
+            )) {
+            return Optional.of(
+                "No se puede restaurar la categoría porque ya existe otra categoría activa con el nombre '"
+                    + category.getName() + "'."
+            );
+        }
+        return Optional.empty();
+    }
+
     private Object restoreCategory(UUID tenantId, UUID categoryId) {
         Category cat = categoryRepository.findByIdAndTenantId(categoryId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Categoría", categoryId));
         if (!cat.isDeleted()) {
             throw new BusinessRuleException("La categoría no se encuentra archivada.");
         }
+        findCategoryRestoreConflict(tenantId, cat).ifPresent(reason -> {
+            throw new ResourceConflictException(reason);
+        });
         cat.restorePaused();
         Category saved = categoryRepository.save(cat);
         catalogService.invalidateCatalogCache(tenantId, null);

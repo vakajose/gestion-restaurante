@@ -613,27 +613,39 @@ describe('InventoryComponent', () => {
         execution: { resolution: 'PAUSE_STRICT_DEPENDENTS' },
       });
 
-      const archSpy = vi.spyOn(inventoryService, 'getArchivedItems').mockReturnValue(
-        of([
-          {
-            entityType: 'INVENTORY_ITEM',
-            id: 'inv-life-1',
-            code: 'INS-50',
-            name: 'Tomate Fresco',
-            deletedAt: '2026-12-10T10:00:00Z',
-          },
-        ])
-      );
-      const restoreSpy = vi
-        .spyOn(inventoryService, 'restoreItem')
-        .mockReturnValue(of({ ...sampleItem, isActive: false }));
+      expect(fixture.nativeElement.querySelector('[data-testid="open-archived-inventory-btn"]')).toBeFalsy();
 
-      component.openArchivedModal();
-      expect(archSpy).toHaveBeenCalled();
-      expect(component.archivedItems().length).toBe(1);
+      const authService = TestBed.inject(AuthService);
+      inventoryService.loadItems = () => {
+        inventoryService.inventoryItems.set([sampleItem]);
+        return of([sampleItem]);
+      };
+      inventoryService.inventoryItems.set([sampleItem]);
+      authService.currentUser.set({
+        id: 'u-mgr',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        username: 'gerente',
+        role: 'BRANCH_MANAGER',
+        permissions: ['inventory:read', 'inventory:adjust'],
+      } as never);
+      fixture.detectChanges();
 
-      component.restoreArchivedItem(component.archivedItems()[0]);
-      expect(restoreSpy).toHaveBeenCalledWith('inv-life-1');
+      expect(component.canDeleteInventory()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid^="delete-item-btn-"]')).toBeFalsy();
+
+      authService.currentUser.set({
+        id: 'u-mgr-del',
+        tenantId: 'tenant-1',
+        branchId: 'branch-1',
+        username: 'gerente_del',
+        role: 'BRANCH_MANAGER',
+        permissions: ['inventory:read', 'inventory:adjust', 'inventory:delete'],
+      } as never);
+      fixture.detectChanges();
+
+      expect(component.canDeleteInventory()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="delete-item-btn-inv-life-1"]')).toBeTruthy();
     });
   });
 });

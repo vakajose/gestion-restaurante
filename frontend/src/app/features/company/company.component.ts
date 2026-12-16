@@ -12,6 +12,7 @@ import { TenantDto, BranchDto } from '../../core/models/company.models';
 import { ThemeService } from '../../core/services/theme.service';
 import { TenantBindingService } from '../auth/tenant-binding.service';
 import { TenantAccessCardComponent } from '../auth/tenant-access-card/tenant-access-card.component';
+import { CompanyRecycleBinComponent } from './recycle-bin/company-recycle-bin.component';
 import { UsersComponent } from '../users/users.component';
 import { RolesComponent } from '../users/roles/roles.component';
 import { IconComponent, SolarIconName } from '../../shared/components/ui';
@@ -43,6 +44,7 @@ const COMPANY_TAB_META: Record<CompanyTab, { defaultLabel: string; icon: SolarIc
     ReactiveFormsModule,
     RouterLink,
     TenantAccessCardComponent,
+    CompanyRecycleBinComponent,
     UsersComponent,
     RolesComponent,
     IconComponent,

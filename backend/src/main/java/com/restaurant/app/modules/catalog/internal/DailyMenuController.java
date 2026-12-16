@@ -21,6 +21,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -107,6 +108,7 @@ class DailyMenuController {
     }
 
     @DeleteMapping("/menus/{id}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMenu(
         @PathVariable UUID id,
@@ -139,6 +141,7 @@ class DailyMenuController {
     }
 
     @PostMapping("/menus/{id}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
     public ResponseEntity<Object> restoreMenu(@PathVariable UUID id) {
         return ResponseEntity.ok(catalogLifecycleService.restore(
             currentTenantId(),

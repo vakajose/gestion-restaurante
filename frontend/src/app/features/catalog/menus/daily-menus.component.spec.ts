@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal, WritableSignal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DailyMenusComponent } from './daily-menus.component';
@@ -130,8 +131,8 @@ describe('DailyMenusComponent', () => {
   };
 
   let authServiceSpy: {
-    currentUser: ReturnType<typeof vi.fn>;
-    hasPermission: ReturnType<typeof vi.fn>;
+    currentUser: WritableSignal<{ id: string; username: string; branchId: string; role: string; permissions?: string[] } | null>;
+    hasPermission: (perm: string) => boolean;
   };
 
   beforeEach(async () => {
@@ -163,14 +164,20 @@ describe('DailyMenusComponent', () => {
       updateEntityStatus: vi.fn().mockReturnValue(of({ ...mockMenus[1], isActive: false })),
     };
 
+    const currentUserSignal = signal<{ id: string; username: string; branchId: string; role: string; permissions?: string[] } | null>({
+      id: 'user-1',
+      username: 'admin',
+      branchId: 'branch-1',
+      role: 'ADMIN_TENANT',
+    });
     authServiceSpy = {
-      currentUser: vi.fn().mockReturnValue({
-        id: 'user-1',
-        username: 'admin',
-        branchId: 'branch-1',
-        role: 'ADMIN_TENANT',
-      }),
-      hasPermission: vi.fn().mockReturnValue(true),
+      currentUser: currentUserSignal,
+      hasPermission: (perm: string) => {
+        const u = currentUserSignal();
+        if (!u) return true;
+        if (u.role === 'ADMIN_TENANT' || u.role === 'SUPERADMIN') return true;
+        return u.permissions?.includes(perm) ?? false;
+      },
     };
 
     await TestBed.configureTestingModule({
@@ -510,5 +517,28 @@ describe('DailyMenusComponent', () => {
     expect(catalogServiceSpy.deleteDailyMenu).toHaveBeenCalledWith('menu-2', {
       resolution: 'KEEP_DEPENDENTS',
     });
+
+    const authService = TestBed.inject(AuthService);
+    authService.currentUser.set({
+      id: 'u-mgr',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+      username: 'gerente',
+      role: 'BRANCH_MANAGER',
+      permissions: ['catalog:read', 'catalog:write'],
+    } as never);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="btn-delete-menu-menu-2"]')).toBeFalsy();
+
+    authService.currentUser.set({
+      id: 'u-mgr-del',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+      username: 'gerente_del',
+      role: 'BRANCH_MANAGER',
+      permissions: ['catalog:read', 'catalog:write', 'catalog:delete'],
+    } as never);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="btn-delete-menu-menu-2"]')).toBeTruthy();
   });
 });

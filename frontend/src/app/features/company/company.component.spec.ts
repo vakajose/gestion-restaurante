@@ -8,6 +8,7 @@ import { CompanyService } from '../../core/services/company.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { AuthService } from '../../core/services/auth.service';
+import { RecycleBinService } from '../../core/services/recycle-bin.service';
 import { UserService } from '../../core/services/user.service';
 import { TenantDto, BranchDto } from '../../core/models/company.models';
 
@@ -95,6 +96,10 @@ describe('CompanyComponent', () => {
         { provide: CompanyService, useValue: companyServiceSpy },
         { provide: BranchContextService, useValue: branchContextServiceSpy },
         { provide: UserService, useValue: userServiceSpy },
+        {
+          provide: RecycleBinService,
+          useValue: { getItems: vi.fn().mockReturnValue(of([])), restoreItem: vi.fn() },
+        },
       ],
     }).compileComponents();
 
@@ -285,6 +290,7 @@ describe('CompanyComponent', () => {
       fixture.detectChanges();
       expect(component.activeTab()).toBe('trash');
       expect(fixture.nativeElement.querySelector('[data-testid="company-trash-panel"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-company-recycle-bin')).toBeTruthy();
       expect(navSpy).toHaveBeenCalledWith([], expect.objectContaining({
         queryParams: { tab: 'trash' },
         queryParamsHandling: 'merge',

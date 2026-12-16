@@ -76,3 +76,36 @@ export interface ArchivedEntityDto {
   deletedAt: string;
   deletedBy?: string | null;
 }
+
+export type RecycleBinModule =
+  | 'CATALOG'
+  | 'INVENTORY'
+  | 'CUSTOMERS'
+  | 'SUBSCRIPTIONS'
+  | 'COACHES'
+  | 'COMMERCIAL'
+  | 'SECURITY'
+  | 'REPORTING';
+
+export interface RecycleBinItemDto {
+  module: RecycleBinModule;
+  moduleLabel: string;
+  entityType: LifecycleEntityType;
+  entityTypeLabel: string;
+  id: string;
+  code?: string | null;
+  name: string;
+  contextLabel?: string | null;
+  deletedAt: string;
+  deletedBy?: string | null;
+  deletedByName?: string | null;
+  restorable: boolean;
+  restoreConflictReason?: string | null;
+}
+
+export interface RecycleBinRestoreResponse {
+  entityType: LifecycleEntityType;
+  id: string;
+  restored: boolean;
+  message: string;
+}
