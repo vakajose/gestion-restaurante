@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.company.internal;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.restaurant.app.core.common.CacheConfig;
+import com.restaurant.app.core.common.CacheEvictionSupport;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
@@ -21,12 +24,14 @@ import com.restaurant.app.modules.company.api.VerticalMenuSectionDto;
 import com.restaurant.app.modules.company.api.VerticalProfileDto;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,10 +49,11 @@ class CompanyServiceImpl implements CompanyPublicApi {
     private final VerticalProfileCatalog verticalProfileCatalog;
     private final UserOnboardingProgressRepository onboardingProgressRepository;
     private final ProgramRegistryService programRegistryService;
+    private final Cache<String, VerticalProfileDto> tenantVerticalProfileCache;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     CompanyServiceImpl(TenantRepository tenantRepository) {
-        this(tenantRepository, new VerticalProfileCatalog(), null, null);
+        this(tenantRepository, new VerticalProfileCatalog(), null, null, null);
     }
 
     @Autowired
@@ -55,13 +61,15 @@ class CompanyServiceImpl implements CompanyPublicApi {
         TenantRepository tenantRepository,
         ObjectProvider<VerticalProfileCatalog> catalogProvider,
         ObjectProvider<UserOnboardingProgressRepository> onboardingProgressProvider,
-        ObjectProvider<ProgramRegistryService> programRegistryProvider
+        ObjectProvider<ProgramRegistryService> programRegistryProvider,
+        ObjectProvider<CacheManager> cacheManagerProvider
     ) {
         this(
             tenantRepository,
             catalogProvider.getIfAvailable(VerticalProfileCatalog::new),
             onboardingProgressProvider.getIfAvailable(),
-            programRegistryProvider.getIfAvailable()
+            programRegistryProvider.getIfAvailable(),
+            cacheManagerProvider
         );
     }
 
@@ -69,12 +77,16 @@ class CompanyServiceImpl implements CompanyPublicApi {
         TenantRepository tenantRepository,
         VerticalProfileCatalog verticalProfileCatalog,
         UserOnboardingProgressRepository onboardingProgressRepository,
-        ProgramRegistryService programRegistryService
+        ProgramRegistryService programRegistryService,
+        ObjectProvider<CacheManager> cacheManagerProvider
     ) {
         this.tenantRepository = tenantRepository;
         this.verticalProfileCatalog = verticalProfileCatalog;
         this.onboardingProgressRepository = onboardingProgressRepository;
         this.programRegistryService = programRegistryService;
+        this.tenantVerticalProfileCache = CacheEvictionSupport.resolveOrFallback(
+            cacheManagerProvider, CacheConfig.CACHE_TENANT_VERTICAL_PROFILE, 2_000, Duration.ofMinutes(5)
+        );
     }
 
     @Override
@@ -182,6 +194,13 @@ class CompanyServiceImpl implements CompanyPublicApi {
     @Override
     @Transactional(readOnly = true)
     public VerticalProfileDto getVerticalProfileForTenant(UUID tenantId) {
+        if (tenantId == null) {
+            throw new EntityNotFoundException("Empresa", null);
+        }
+        return tenantVerticalProfileCache.get(tenantId.toString(), ignored -> buildVerticalProfileForTenant(tenantId));
+    }
+
+    private VerticalProfileDto buildVerticalProfileForTenant(UUID tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Empresa", tenantId));
         VerticalProfileDto base = verticalProfileCatalog.resolve(tenant.getBusinessVertical());

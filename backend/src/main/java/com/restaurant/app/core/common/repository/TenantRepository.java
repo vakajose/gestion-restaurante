@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,4 +20,7 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
     @Query("SELECT t FROM Tenant t WHERE LOWER(t.slug) = LOWER(:identifier) OR t.nitOrTaxId = :identifier")
     Optional<Tenant> findByIdentifier(@Param("identifier") String identifier);
+
+    @Query("SELECT t.id FROM Tenant t WHERE t.businessVertical = :verticalCode")
+    List<UUID> findIdsByBusinessVertical(@Param("verticalCode") String verticalCode);
 }

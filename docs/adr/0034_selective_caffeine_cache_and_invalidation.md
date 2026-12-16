@@ -62,7 +62,7 @@ Se adopta **`spring-boot-starter-cache` con Caffeine** como proveedor único en 
 
 ## Extensión Sprint 10 (`PB-102` — Caché de Menús Dinámicos, Programas y Permisos Efectivos)
 
-> **Estado:** Especificada y aprobada para construcción (`TASK-1047`) tras [`PB-108`](./0040_app_launcher_configurable_sidebar_and_company_tabs.md).
+> **Estado:** **Implementada y verificada** (`TASK-1047`, `376` `@Test` Backend / SpotBugs `0` / `0` queries SQL en warm cache via `MenuAndRbacCacheIntegrationTest`).
 
 1. **Retiro de `ensureSeeded()` del hot-path:** `ProgramRegistryService.ensureSeeded()` pasa a ejecutarse una única vez al arranque (`ApplicationReadyEvent` + bandera en memoria); las lecturas quedan estrictamente `@Transactional(readOnly = true)`.
 2. **5 Nuevas Cachés Acotadas en `CacheConfig` (`recordStats()`, DTOs/Sets inmutables, cero `allEntries = true` por tenant):**

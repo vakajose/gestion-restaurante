@@ -31,6 +31,11 @@ public class CacheConfig {
     public static final String CACHE_CATALOG_ACTIVE_COMBOS = "catalogActiveCombos";
     public static final String CACHE_CATALOG_MODIFIER_GROUPS = "catalogModifierGroups";
     public static final String CACHE_CATALOG_BASE_COSTS = "catalogBaseCosts";
+    public static final String CACHE_SYSTEM_PROGRAMS = "systemPrograms";
+    public static final String CACHE_VERTICAL_PROGRAMS = "verticalPrograms";
+    public static final String CACHE_VERTICAL_PROFILES = "verticalProfiles";
+    public static final String CACHE_TENANT_VERTICAL_PROFILE = "tenantVerticalProfile";
+    public static final String CACHE_TENANT_EFFECTIVE_PERMISSIONS = "tenantEffectivePermissions";
 
     @Bean
     public CacheManager cacheManager() {
@@ -46,7 +51,12 @@ public class CacheConfig {
             buildCache(CACHE_CATALOG_ACTIVE_MENU, 2_000, Duration.ofMinutes(3)),
             buildCache(CACHE_CATALOG_ACTIVE_COMBOS, 2_000, Duration.ofMinutes(3)),
             buildCache(CACHE_CATALOG_MODIFIER_GROUPS, 2_000, Duration.ofMinutes(3)),
-            buildCache(CACHE_CATALOG_BASE_COSTS, 2_000, Duration.ofMinutes(3))
+            buildCache(CACHE_CATALOG_BASE_COSTS, 2_000, Duration.ofMinutes(3)),
+            buildCache(CACHE_SYSTEM_PROGRAMS, 10, Duration.ofMinutes(30)),
+            buildCache(CACHE_VERTICAL_PROGRAMS, 20, Duration.ofMinutes(15)),
+            buildCache(CACHE_VERTICAL_PROFILES, 20, Duration.ofMinutes(15)),
+            buildCache(CACHE_TENANT_VERTICAL_PROFILE, 2_000, Duration.ofMinutes(5)),
+            buildCache(CACHE_TENANT_EFFECTIVE_PERMISSIONS, 2_000, Duration.ofMinutes(5))
         ));
         return manager;
     }

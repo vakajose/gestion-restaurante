@@ -49,7 +49,12 @@ class SelectiveCaffeineCacheIntegrationTest {
             CacheConfig.CACHE_CATALOG_ACTIVE_MENU,
             CacheConfig.CACHE_CATALOG_ACTIVE_COMBOS,
             CacheConfig.CACHE_CATALOG_MODIFIER_GROUPS,
-            CacheConfig.CACHE_CATALOG_BASE_COSTS
+            CacheConfig.CACHE_CATALOG_BASE_COSTS,
+            CacheConfig.CACHE_SYSTEM_PROGRAMS,
+            CacheConfig.CACHE_VERTICAL_PROGRAMS,
+            CacheConfig.CACHE_VERTICAL_PROFILES,
+            CacheConfig.CACHE_TENANT_VERTICAL_PROFILE,
+            CacheConfig.CACHE_TENANT_EFFECTIVE_PERMISSIONS
         }) {
             Cache cache = cacheManager.getCache(cacheName);
             assertThat(cache).as("Cache %s must exist", cacheName).isInstanceOf(CaffeineCache.class);

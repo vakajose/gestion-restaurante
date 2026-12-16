@@ -1,6 +1,10 @@
 package com.restaurant.app.modules.company.internal;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.restaurant.app.core.common.CacheConfig;
+import com.restaurant.app.core.common.CacheEvictionSupport;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.modules.company.api.BusinessVertical;
 import com.restaurant.app.modules.company.api.UpdateVerticalProfileRequest;
 import com.restaurant.app.modules.company.api.VerticalCapabilitiesDto;
@@ -11,11 +15,13 @@ import com.restaurant.app.modules.company.api.VerticalProfileDto;
 import com.restaurant.app.modules.company.api.VerticalTemplateOptionDto;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @Component
 class VerticalProfileCatalog {
@@ -167,20 +174,30 @@ class VerticalProfileCatalog {
 
     private final VerticalProfileConfigRepository repository;
     private final ProgramRegistryService programRegistryService;
+    private final CacheEvictionSupport cacheEvictionSupport;
+    private final TenantRepository tenantRepository;
+    private final Cache<String, VerticalProfileDto> verticalProfilesCache;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     VerticalProfileCatalog() {
-        this.repository = null;
-        this.programRegistryService = null;
+        this(null, null, null, null, null);
     }
 
     @Autowired
     VerticalProfileCatalog(
         ObjectProvider<VerticalProfileConfigRepository> repositoryProvider,
-        ObjectProvider<ProgramRegistryService> programRegistryProvider
+        ObjectProvider<ProgramRegistryService> programRegistryProvider,
+        ObjectProvider<CacheManager> cacheManagerProvider,
+        ObjectProvider<CacheEvictionSupport> cacheEvictionSupportProvider,
+        ObjectProvider<TenantRepository> tenantRepositoryProvider
     ) {
         this.repository = repositoryProvider != null ? repositoryProvider.getIfAvailable() : null;
         this.programRegistryService = programRegistryProvider != null ? programRegistryProvider.getIfAvailable() : null;
+        this.cacheEvictionSupport = cacheEvictionSupportProvider != null ? cacheEvictionSupportProvider.getIfAvailable() : null;
+        this.tenantRepository = tenantRepositoryProvider != null ? tenantRepositoryProvider.getIfAvailable() : null;
+        this.verticalProfilesCache = CacheEvictionSupport.resolveOrFallback(
+            cacheManagerProvider, CacheConfig.CACHE_VERTICAL_PROFILES, 20, Duration.ofMinutes(15)
+        );
     }
 
     @Transactional(readOnly = true)
@@ -204,6 +221,10 @@ class VerticalProfileCatalog {
     @Transactional(readOnly = true)
     VerticalProfileDto resolve(String verticalCode) {
         BusinessVertical vertical = BusinessVertical.fromCode(verticalCode);
+        return verticalProfilesCache.get(vertical.name(), ignored -> computeResolved(vertical));
+    }
+
+    private VerticalProfileDto computeResolved(BusinessVertical vertical) {
         VerticalProfileDto defaults = defaultFor(vertical);
         if (repository == null) {
             return enrichWithPrograms(defaults);
@@ -220,7 +241,7 @@ class VerticalProfileCatalog {
             throw new ValidationException("El cuerpo de actualización del rubro no puede estar vacío.");
         }
         BusinessVertical vertical = BusinessVertical.fromCode(verticalCode);
-        VerticalProfileDto current = resolve(vertical.name());
+        VerticalProfileDto current = computeResolved(vertical);
         VerticalProfileDto defaults = defaultFor(vertical);
 
         String displayName = sanitizeRequiredText(request.displayName(), "El nombre visible del rubro", MAX_LABEL_LENGTH);
@@ -277,6 +298,7 @@ class VerticalProfileCatalog {
         entity.setMenuSectionsJson(serializeJson(menuSections));
 
         VerticalProfileConfig saved = repository.save(entity);
+        evictVerticalAndAffectedTenantsAfterCommit(vertical.name());
         return enrichWithPrograms(mergeWithPersisted(defaults, saved));
     }
 
@@ -311,7 +333,28 @@ class VerticalProfileCatalog {
                 repository.save(existing);
             });
         }
-        return resolve(vertical.name());
+        evictVerticalAndAffectedTenantsAfterCommit(vertical.name());
+        return computeResolved(vertical);
+    }
+
+    private void evictVerticalAndAffectedTenantsAfterCommit(String verticalCode) {
+        List<UUID> affectedTenants = tenantRepository != null
+            ? tenantRepository.findIdsByBusinessVertical(verticalCode)
+            : List.of();
+        Runnable eviction = () -> {
+            verticalProfilesCache.invalidate(verticalCode);
+            if (cacheEvictionSupport != null) {
+                cacheEvictionSupport.evictKey(CacheConfig.CACHE_VERTICAL_PROFILES, verticalCode);
+                for (UUID tid : affectedTenants) {
+                    cacheEvictionSupport.evictKey(CacheConfig.CACHE_TENANT_VERTICAL_PROFILE, tid.toString());
+                }
+            }
+        };
+        if (cacheEvictionSupport != null) {
+            cacheEvictionSupport.runAfterCommit(eviction);
+        } else {
+            eviction.run();
+        }
     }
 
     private VerticalProfileDto defaultFor(BusinessVertical vertical) {

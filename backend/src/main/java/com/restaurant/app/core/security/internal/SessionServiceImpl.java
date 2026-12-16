@@ -23,6 +23,7 @@ import com.restaurant.app.core.security.UserBranchRepository;
 import com.restaurant.app.core.security.UserDto;
 import com.restaurant.app.core.security.api.PasswordChangePolicyPort;
 import com.restaurant.app.core.security.api.SessionPublicApi;
+import com.restaurant.app.core.security.api.TenantEffectivePermissionsPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -64,6 +65,7 @@ public class SessionServiceImpl implements SessionPublicApi {
     private final TenantEntitlementService tenantEntitlementService;
     private final ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider;
     private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final ObjectProvider<TenantEffectivePermissionsPort> effectivePermissionsPortProvider;
     private final long accessTokenExpirationSeconds;
 
     public SessionServiceImpl(
@@ -89,6 +91,7 @@ public class SessionServiceImpl implements SessionPublicApi {
             tenantEntitlementService,
             passwordChangePolicyProvider,
             null,
+            null,
             accessTokenExpirationSeconds
         );
     }
@@ -105,6 +108,7 @@ public class SessionServiceImpl implements SessionPublicApi {
         TenantEntitlementService tenantEntitlementService,
         ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
         ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<TenantEffectivePermissionsPort> effectivePermissionsPortProvider,
         @Value("${restaurant.security.jwt.expiration-seconds:900}") long accessTokenExpirationSeconds
     ) {
         this.refreshTokenRepository = refreshTokenRepository;
@@ -117,6 +121,7 @@ public class SessionServiceImpl implements SessionPublicApi {
         this.tenantEntitlementService = tenantEntitlementService;
         this.passwordChangePolicyProvider = passwordChangePolicyProvider;
         this.eventPublisherProvider = eventPublisherProvider;
+        this.effectivePermissionsPortProvider = effectivePermissionsPortProvider;
         this.accessTokenExpirationSeconds = accessTokenExpirationSeconds;
     }
 
@@ -348,7 +353,14 @@ public class SessionServiceImpl implements SessionPublicApi {
             adminPerms.add("*");
             return adminPerms;
         }
-        return rolePermissionService.getPermissionsForRole(tenantId, roleCode);
+        Set<String> rolePermissions = rolePermissionService.getPermissionsForRole(tenantId, roleCode);
+        TenantEffectivePermissionsPort port = effectivePermissionsPortProvider != null
+            ? effectivePermissionsPortProvider.getIfAvailable()
+            : null;
+        if (port == null || tenantId == null) {
+            return rolePermissions;
+        }
+        return port.filterEffectivePermissions(tenantId, rolePermissions);
     }
 
     private Set<UUID> resolveAuthorizedBranches(UUID tenantId, AppUser user) {

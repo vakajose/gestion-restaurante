@@ -12,6 +12,7 @@ import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
 import com.restaurant.app.core.security.api.PasswordChangePolicyPort;
 import com.restaurant.app.core.security.api.SessionPublicApi;
+import com.restaurant.app.core.security.api.TenantEffectivePermissionsPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +44,7 @@ public class AuthService {
     private final TenantEntitlementService tenantEntitlementService;
     private final ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider;
     private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final ObjectProvider<TenantEffectivePermissionsPort> effectivePermissionsPortProvider;
     private final long accessTokenExpirationSeconds;
 
     public AuthService(
@@ -70,6 +72,7 @@ public class AuthService {
             tenantEntitlementService,
             passwordChangePolicyProvider,
             null,
+            null,
             accessTokenExpirationSeconds
         );
     }
@@ -87,6 +90,7 @@ public class AuthService {
         TenantEntitlementService tenantEntitlementService,
         ObjectProvider<PasswordChangePolicyPort> passwordChangePolicyProvider,
         ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        ObjectProvider<TenantEffectivePermissionsPort> effectivePermissionsPortProvider,
         @Value("${restaurant.security.jwt.expiration-seconds:900}") long accessTokenExpirationSeconds
     ) {
         this.appUserRepository = appUserRepository;
@@ -100,7 +104,18 @@ public class AuthService {
         this.tenantEntitlementService = tenantEntitlementService;
         this.passwordChangePolicyProvider = passwordChangePolicyProvider;
         this.eventPublisherProvider = eventPublisherProvider;
+        this.effectivePermissionsPortProvider = effectivePermissionsPortProvider;
         this.accessTokenExpirationSeconds = accessTokenExpirationSeconds;
+    }
+
+    private Set<String> intersectTenantEffectivePermissions(UUID tenantId, Set<String> rawPermissions) {
+        TenantEffectivePermissionsPort port = effectivePermissionsPortProvider != null
+            ? effectivePermissionsPortProvider.getIfAvailable()
+            : null;
+        if (port == null || tenantId == null) {
+            return rawPermissions;
+        }
+        return port.filterEffectivePermissions(tenantId, rawPermissions);
     }
 
     private void publishImmediateAudit(TenantAuditEvent event) {
@@ -230,7 +245,8 @@ public class AuthService {
             permissions = new LinkedHashSet<>(SystemPermissions.ALL_PERMISSIONS);
             permissions.add("*");
         } else {
-            permissions = rolePermissionService.getPermissionsForRole(tenant.getId(), user.getRole());
+            Set<String> rolePerms = rolePermissionService.getPermissionsForRole(tenant.getId(), user.getRole());
+            permissions = intersectTenantEffectivePermissions(tenant.getId(), rolePerms);
         }
 
         // Resolución de sucursales autorizadas (user_branches + default branch)
@@ -310,8 +326,12 @@ public class AuthService {
         TenantContext context = TenantContextHolder.getContext()
             .orElseThrow(() -> new BadCredentialsException("No hay una sesión de usuario activa"));
 
-        Set<String> permissions = context.permissions() != null ? context.permissions() :
-            rolePermissionService.getPermissionsForRole(context.tenantId(), context.role());
+        Set<String> permissions = context.permissions() != null
+            ? context.permissions()
+            : intersectTenantEffectivePermissions(
+                context.tenantId(),
+                rolePermissionService.getPermissionsForRole(context.tenantId(), context.role())
+            );
 
         Set<UUID> authorizedBranchIds = context.authorizedBranchIds() != null
             ? context.authorizedBranchIds()

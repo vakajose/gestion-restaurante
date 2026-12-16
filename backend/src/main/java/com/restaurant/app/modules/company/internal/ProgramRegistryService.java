@@ -1,9 +1,13 @@
 package com.restaurant.app.modules.company.internal;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.restaurant.app.core.common.CacheConfig;
+import com.restaurant.app.core.common.CacheEvictionSupport;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.TenantRepository;
+import com.restaurant.app.core.security.RolePermissionsChangedEvent;
 import com.restaurant.app.core.security.api.TenantEffectivePermissionsPort;
 import com.restaurant.app.modules.company.api.BusinessVertical;
 import com.restaurant.app.modules.company.api.SystemProgramDto;
@@ -14,11 +18,18 @@ import com.restaurant.app.modules.company.api.UpdateTenantProgramsRequest;
 import com.restaurant.app.modules.company.api.VerticalCapabilitiesDto;
 import com.restaurant.app.modules.company.api.VerticalMenuSectionDto;
 import com.restaurant.app.modules.company.api.VerticalProfileDto;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -29,6 +40,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 @Service
 class ProgramRegistryService implements TenantEffectivePermissionsPort {
@@ -100,12 +113,20 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         "SETTINGS_PARAMETERS", "SETTINGS_REPORTING", "HELP_WIKI"
     );
 
+    private static final String ALL_SYSTEM_PROGRAMS_KEY = "ALL";
+
     private final SystemProgramRepository programRepository;
     private final ProgramPermissionRepository programPermissionRepository;
     private final VerticalProgramRepository verticalProgramRepository;
     private final TenantProgramOverrideRepository overrideRepository;
     private final TenantMenuOverrideRepository menuOverrideRepository;
     private final TenantRepository tenantRepository;
+    private final CacheEvictionSupport cacheEvictionSupport;
+    private final ApplicationEventPublisher eventPublisher;
+    private final Cache<String, List<SystemProgramDto>> systemProgramsCache;
+    private final Cache<String, List<String>> verticalProgramsCache;
+    private final Cache<String, Set<String>> tenantEffectivePermissionsCache;
+    private final AtomicBoolean seeded = new AtomicBoolean(false);
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     ProgramRegistryService(
@@ -116,17 +137,64 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         TenantMenuOverrideRepository menuOverrideRepository,
         TenantRepository tenantRepository
     ) {
+        this(
+            programRepository,
+            programPermissionRepository,
+            verticalProgramRepository,
+            overrideRepository,
+            menuOverrideRepository,
+            tenantRepository,
+            null,
+            null,
+            null
+        );
+    }
+
+    @Autowired
+    ProgramRegistryService(
+        SystemProgramRepository programRepository,
+        ProgramPermissionRepository programPermissionRepository,
+        VerticalProgramRepository verticalProgramRepository,
+        TenantProgramOverrideRepository overrideRepository,
+        TenantMenuOverrideRepository menuOverrideRepository,
+        TenantRepository tenantRepository,
+        ObjectProvider<CacheManager> cacheManagerProvider,
+        ObjectProvider<CacheEvictionSupport> cacheEvictionSupportProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
         this.programRepository = programRepository;
         this.programPermissionRepository = programPermissionRepository;
         this.verticalProgramRepository = verticalProgramRepository;
         this.overrideRepository = overrideRepository;
         this.menuOverrideRepository = menuOverrideRepository;
         this.tenantRepository = tenantRepository;
+        this.cacheEvictionSupport = cacheEvictionSupportProvider != null ? cacheEvictionSupportProvider.getIfAvailable() : null;
+        this.eventPublisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        this.systemProgramsCache = CacheEvictionSupport.resolveOrFallback(
+            cacheManagerProvider, CacheConfig.CACHE_SYSTEM_PROGRAMS, 10, Duration.ofMinutes(30)
+        );
+        this.verticalProgramsCache = CacheEvictionSupport.resolveOrFallback(
+            cacheManagerProvider, CacheConfig.CACHE_VERTICAL_PROGRAMS, 20, Duration.ofMinutes(15)
+        );
+        this.tenantEffectivePermissionsCache = CacheEvictionSupport.resolveOrFallback(
+            cacheManagerProvider, CacheConfig.CACHE_TENANT_EFFECTIVE_PERMISSIONS, 2_000, Duration.ofMinutes(5)
+        );
     }
 
+    @EventListener(ApplicationReadyEvent.class)
     @Transactional
+    public void onApplicationReady() {
+        if (seeded.compareAndSet(false, true)) {
+            ensureSeeded();
+        }
+    }
+
+    @Transactional(readOnly = true)
     public List<SystemProgramDto> listSystemPrograms() {
-        ensureSeeded();
+        return systemProgramsCache.get(ALL_SYSTEM_PROGRAMS_KEY, ignored -> loadSystemPrograms());
+    }
+
+    private List<SystemProgramDto> loadSystemPrograms() {
         List<SystemProgram> programs = programRepository.findAllByOrderBySortOrderAscCodeAsc();
         if (programs.isEmpty()) {
             return defaultProgramDtos();
@@ -155,10 +223,13 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             .toList();
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<String> getVerticalProgramCodes(String verticalCode) {
-        ensureSeeded();
         BusinessVertical vertical = BusinessVertical.fromCode(verticalCode);
+        return verticalProgramsCache.get(vertical.name(), ignored -> loadVerticalProgramCodes(vertical));
+    }
+
+    private List<String> loadVerticalProgramCodes(BusinessVertical vertical) {
         List<VerticalProgram> configured = verticalProgramRepository.findByVerticalCode(vertical.name());
         if (configured.isEmpty()) {
             return defaultProgramsForVertical(vertical);
@@ -171,7 +242,6 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
 
     @Transactional
     public List<String> updateVerticalPrograms(String verticalCode, List<String> programCodes) {
-        ensureSeeded();
         BusinessVertical vertical = BusinessVertical.fromCode(verticalCode);
         Set<String> validCodes = collectValidProgramCodes();
         Set<String> requested = new LinkedHashSet<>();
@@ -192,12 +262,28 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         for (String code : requested) {
             verticalProgramRepository.save(new VerticalProgram(vertical.name(), code, true));
         }
+
+        List<UUID> affectedTenants = tenantRepository.findIdsByBusinessVertical(vertical.name());
+        if (eventPublisher != null) {
+            for (UUID affectedTenantId : affectedTenants) {
+                eventPublisher.publishEvent(new RolePermissionsChangedEvent(affectedTenantId, null));
+            }
+        }
+        afterCommitEvict(() -> {
+            verticalProgramsCache.invalidate(vertical.name());
+            evictCacheKey(CacheConfig.CACHE_VERTICAL_PROFILES, vertical.name());
+            for (UUID affectedTenantId : affectedTenants) {
+                String tenantKey = affectedTenantId.toString();
+                tenantEffectivePermissionsCache.invalidate(tenantKey);
+                evictCacheKey(CacheConfig.CACHE_TENANT_VERTICAL_PROFILE, tenantKey);
+                evictCacheKey(CacheConfig.CACHE_TENANT_EFFECTIVE_PERMISSIONS, tenantKey);
+            }
+        });
         return List.copyOf(requested);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public TenantProgramsAndMenuDto getTenantProgramsAndMenu(UUID tenantId, VerticalProfileCatalog catalog) {
-        ensureSeeded();
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Empresa", tenantId));
 
@@ -235,7 +321,6 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         UUID actorAdminId,
         VerticalProfileCatalog catalog
     ) {
-        ensureSeeded();
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Empresa", tenantId));
 
@@ -270,6 +355,15 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             }
         }
 
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new RolePermissionsChangedEvent(tenantId, null));
+        }
+        String tenantKey = tenantId.toString();
+        afterCommitEvict(() -> {
+            tenantEffectivePermissionsCache.invalidate(tenantKey);
+            evictCacheKey(CacheConfig.CACHE_TENANT_EFFECTIVE_PERMISSIONS, tenantKey);
+            evictCacheKey(CacheConfig.CACHE_TENANT_VERTICAL_PROFILE, tenantKey);
+        });
         return getTenantProgramsAndMenu(tenantId, catalog);
     }
 
@@ -294,6 +388,8 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         entity.setUpdatedByAdminId(actorAdminId);
         menuOverrideRepository.save(entity);
 
+        String tenantKey = tenantId.toString();
+        afterCommitEvict(() -> evictCacheKey(CacheConfig.CACHE_TENANT_VERTICAL_PROFILE, tenantKey));
         return getTenantProgramsAndMenu(tenantId, catalog);
     }
 
@@ -303,6 +399,8 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             throw new EntityNotFoundException("Empresa", tenantId);
         }
         menuOverrideRepository.deleteById(tenantId);
+        String tenantKey = tenantId.toString();
+        afterCommitEvict(() -> evictCacheKey(CacheConfig.CACHE_TENANT_VERTICAL_PROFILE, tenantKey));
         return getTenantProgramsAndMenu(tenantId, catalog);
     }
 
@@ -311,34 +409,77 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         return menuOverrideRepository.findById(tenantId).map(TenantMenuOverride::getMenuSections);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<String> resolveEffectiveProgramCodesForTenant(Tenant tenant) {
-        ensureSeeded();
         List<String> inherited = getVerticalProgramCodes(tenant.getBusinessVertical());
         List<TenantProgramOverride> overrides = overrideRepository.findByTenantId(tenant.getId());
         return computeEffectivePrograms(inherited, overrides);
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public Optional<Set<String>> resolveAllowedPermissionsForTenant(UUID tenantId) {
         if (tenantId == null) {
             return Optional.empty();
+        }
+        String tenantKey = tenantId.toString();
+        Set<String> cached = tenantEffectivePermissionsCache.getIfPresent(tenantKey);
+        if (cached != null) {
+            return Optional.of(cached);
         }
         Optional<Tenant> tenantOpt = tenantRepository.findById(tenantId);
         if (tenantOpt.isEmpty()) {
             return Optional.empty();
         }
-        ensureSeeded();
         List<String> effectiveCodes = resolveEffectiveProgramCodesForTenant(tenantOpt.get());
+        Set<String> allowed;
         if (effectiveCodes.isEmpty()) {
-            return Optional.of(Set.of());
+            allowed = Set.of();
+        } else {
+            Set<String> collected = new LinkedHashSet<>();
+            for (ProgramPermission pp : programPermissionRepository.findByProgramCodeIn(effectiveCodes)) {
+                collected.add(pp.getPermissionCode());
+            }
+            allowed = Set.copyOf(collected);
         }
-        Set<String> allowed = new LinkedHashSet<>();
-        for (ProgramPermission pp : programPermissionRepository.findByProgramCodeIn(effectiveCodes)) {
-            allowed.add(pp.getPermissionCode());
+        tenantEffectivePermissionsCache.put(tenantKey, allowed);
+        return Optional.of(allowed);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<String> filterEffectivePermissions(UUID tenantId, Set<String> rolePermissions) {
+        if (rolePermissions == null || rolePermissions.isEmpty()) {
+            return Set.of();
         }
-        return Optional.of(Set.copyOf(allowed));
+        Optional<Set<String>> allowedOpt = resolveAllowedPermissionsForTenant(tenantId);
+        if (allowedOpt.isEmpty()) {
+            return Set.copyOf(rolePermissions);
+        }
+        Set<String> allowed = allowedOpt.get();
+        Set<String> governedPermissions = new LinkedHashSet<>();
+        for (SystemProgramDto program : listSystemPrograms()) {
+            if (program.permissions() != null) {
+                governedPermissions.addAll(program.permissions());
+            }
+        }
+        return rolePermissions.stream()
+            .filter(perm -> !governedPermissions.contains(perm) || allowed.contains(perm))
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private void afterCommitEvict(Runnable action) {
+        if (cacheEvictionSupport != null) {
+            cacheEvictionSupport.runAfterCommit(action);
+        } else {
+            action.run();
+        }
+    }
+
+    private void evictCacheKey(String cacheName, Object key) {
+        if (cacheEvictionSupport != null) {
+            cacheEvictionSupport.evictKey(cacheName, key);
+        }
     }
 
     static VerticalCapabilitiesDto deriveCapabilities(Collection<String> effectiveProgramCodes) {
