@@ -157,7 +157,9 @@ public sealed class TrayApplicationContext : ApplicationContext
     {
         if (activity.IsPairedDevice && activity.Suppressed)
         {
-            if (activity.KeyToken == "BACKSPACE" || (activity.KeyToken.Length == 1 && char.IsDigit(activity.KeyToken[0])))
+            if (activity.KeyToken == "BACKSPACE" ||
+                activity.KeyToken == "ENTER" ||
+                (activity.KeyToken.Length == 1 && char.IsDigit(activity.KeyToken[0])))
             {
                 _ = _wsServer.BroadcastKeyAsync(activity.KeyToken, activity.DeviceId);
             }

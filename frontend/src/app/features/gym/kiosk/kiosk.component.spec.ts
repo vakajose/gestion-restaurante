@@ -45,8 +45,16 @@ describe('KioskComponent UX & Preferences (TASK-1052)', () => {
             pendingSyncCount: signal<number>(0),
             offlineSnapshotSize: signal<number>(10),
             refreshPendingCount: vi.fn().mockResolvedValue(undefined),
-            syncPendingQueue: vi.fn().mockResolvedValue(0),
-            checkIn: vi.fn(),
+            syncPendingAttendance: vi.fn().mockResolvedValue(0),
+            checkInWithOfflineFallback: vi.fn().mockResolvedValue({
+              decision: 'GRANTED',
+              message: 'Acceso concedido',
+              customerName: 'Mateo Morales',
+              planName: 'Plan Full',
+              daysRemaining: 12,
+              expiringSoon: false,
+              checkedInAt: '2026-12-17T15:50:00Z',
+            }),
           },
         },
         {
@@ -66,7 +74,7 @@ describe('KioskComponent UX & Preferences (TASK-1052)', () => {
         {
           provide: AccessAudioService,
           useValue: {
-            playDecision: vi.fn(),
+            announce: vi.fn(),
           },
         },
       ],
@@ -181,5 +189,83 @@ describe('KioskComponent UX & Preferences (TASK-1052)', () => {
     zoomOutBtn.click();
     fixture.detectChanges();
     expect(zoomStage.getAttribute('data-zoom')).toBe('110');
+  });
+
+  it('vuelve al teclado inmediatamente al presionar Enter desde agente o teclado sin esperar countdown', async () => {
+    const fixture = TestBed.createComponent(KioskComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    // 1. KEY_ENTER previo en estado idle no debe limpiar dígitos ni enviar vacío
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '8',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'KEY_DIGIT',
+    });
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'KEY_ENTER',
+    });
+    expect(component.ciInput()).toBe('8');
+    expect(component.activeResult()).toBeNull();
+
+    // 2. Validar check-in -> muestra resultado con countdown
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '8392012',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'SUBMIT',
+    });
+    fixture.detectChanges();
+    expect(component.activeResult()).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="kiosk-result-card"]')).toBeTruthy();
+
+    // 3. Enter desde agente regresa al teclado inmediatamente
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'KEY_ENTER',
+    });
+    fixture.detectChanges();
+    expect(component.activeResult()).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="kiosk-result-card"]')).toBeNull();
+
+    // 4. Nuevo check-in y Enter físico del navegador también regresa inmediatamente
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '8392012',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'SUBMIT',
+    });
+    fixture.detectChanges();
+    expect(component.activeResult()).toBeTruthy();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(component.activeResult()).toBeNull();
+
+    // 5. Si empieza a digitar el siguiente socio durante resultado activo, vuelve y captura dígito
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '8392012',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'SUBMIT',
+    });
+    fixture.detectChanges();
+    expect(component.activeResult()).toBeTruthy();
+
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '5',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'KEY_DIGIT',
+    });
+    fixture.detectChanges();
+    expect(component.activeResult()).toBeNull();
+    expect(component.ciInput()).toBe('5');
   });
 });

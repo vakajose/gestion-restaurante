@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  HostListener,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -209,7 +210,7 @@ interface KioskUiPrefs {
                   (click)="resetResult()"
                   class="w-full sm:w-auto min-h-[52px] px-8 py-3 rounded-xl bg-primary hover:bg-primaryemphasis text-white text-base font-bold transition-colors cursor-pointer shadow-sm"
                 >
-                  Siguiente socio
+                  Siguiente socio (Enter)
                 </button>
               </div>
             </div>
@@ -620,23 +621,69 @@ export class KioskComponent implements OnInit, OnDestroy {
     }
   }
 
+  @HostListener('window:keydown', ['$event'])
+  onWindowKeyDown(event: KeyboardEvent): void {
+    if (event.repeat) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+
+    if (this.activeResult() !== null) {
+      if (event.key === 'Enter' || event.key === 'Escape') {
+        if (target?.closest?.('[data-testid="kiosk-logout-btn"]')) {
+          return;
+        }
+        event.preventDefault();
+        this.resetResult();
+      }
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      if (target?.closest?.('input, textarea, select, button, a')) {
+        return;
+      }
+      if (this.ciInput().trim().length > 0) {
+        event.preventDefault();
+        void this.submitCi();
+      }
+    }
+  }
+
   async handleExternalInputEvent(event: KioskInputEvent): Promise<void> {
     const action = event.action ?? 'SUBMIT';
+    if (action === 'KEY_ENTER') {
+      if (this.activeResult() !== null) {
+        this.resetResult();
+      }
+      return;
+    }
     if (action === 'KEY_BACKSPACE') {
+      if (this.activeResult() !== null) {
+        return;
+      }
       this.ciInput.update((v) => v.slice(0, -1));
       this.scheduleCiInactivityClear();
       return;
     }
     if (action === 'KEY_CLEAR') {
+      if (this.activeResult() !== null) {
+        this.resetResult();
+      }
       this.ciInput.set('');
       this.clearCiInactivityTimer();
       return;
     }
     if (action === 'KEY_DIGIT') {
       const digit = event.credentialValue?.trim() ?? '';
-      if (/^[0-9]$/.test(digit) && this.ciInput().length < 20) {
-        this.ciInput.update((v) => v + digit);
-        this.scheduleCiInactivityClear();
+      if (/^[0-9]$/.test(digit)) {
+        if (this.activeResult() !== null) {
+          this.resetResult();
+        }
+        if (this.ciInput().length < 20) {
+          this.ciInput.update((v) => v + digit);
+          this.scheduleCiInactivityClear();
+        }
       }
       return;
     }
@@ -650,6 +697,9 @@ export class KioskComponent implements OnInit, OnDestroy {
     if (event.credentialType === 'CI' && !/^\d+$/.test(clean)) {
       console.info('[KioskBridge] Lectura ignorada en frontend (no es CI numérico ni QR):', clean);
       return;
+    }
+    if (this.activeResult() !== null) {
+      this.resetResult();
     }
     console.info('[KioskBridge] Lectura recibida:', event.source, event.credentialType, clean, event.deviceId ?? '');
     await this.executeCheckIn(event.credentialType, clean);

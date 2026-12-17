@@ -13,7 +13,7 @@ export type KioskInputConnectionState =
   | 'UNSUPPORTED'
   | 'ERROR';
 
-export type KioskInputEventAction = 'SUBMIT' | 'KEY_DIGIT' | 'KEY_BACKSPACE' | 'KEY_CLEAR';
+export type KioskInputEventAction = 'SUBMIT' | 'KEY_DIGIT' | 'KEY_BACKSPACE' | 'KEY_CLEAR' | 'KEY_ENTER';
 
 export interface KioskInputEvent {
   credentialType: CheckInCredentialType;

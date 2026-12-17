@@ -162,6 +162,14 @@ export class LocalBridgeWsStrategy implements KioskInputStrategy {
               deviceId: parsed.deviceId,
               action: 'KEY_BACKSPACE',
             });
+          } else if (rawKey === 'ENTER' || rawKey === 'RETURN') {
+            this.onEvent({
+              credentialType: 'CI',
+              credentialValue: '',
+              source: 'LOCAL_BRIDGE_WS',
+              deviceId: parsed.deviceId,
+              action: 'KEY_ENTER',
+            });
           } else if (rawKey === 'CLEAR' || rawKey === 'ESCAPE') {
             this.onEvent({
               credentialType: 'CI',

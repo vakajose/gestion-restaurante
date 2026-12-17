@@ -164,11 +164,13 @@ describe('KioskInputStrategy Pattern (TASK-1004)', () => {
     lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'key', key: '4', deviceId: 'HID-02' }) });
     lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'key', key: 'A', deviceId: 'HID-02' }) });
     lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'key', key: 'BACKSPACE', deviceId: 'HID-02' }) });
+    lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'key', key: 'ENTER', deviceId: 'HID-02' }) });
     lastSocket!.onmessage?.({ data: JSON.stringify({ type: 'scan', value: 'hola', deviceId: 'HID-02' }) });
 
     expect(received.slice(2).map((r) => [r.action, r.credentialValue])).toEqual([
       ['KEY_DIGIT', '4'],
       ['KEY_BACKSPACE', ''],
+      ['KEY_ENTER', ''],
     ]);
 
     const sockRef = lastSocket!;
