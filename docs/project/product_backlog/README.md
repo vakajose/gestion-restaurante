@@ -42,8 +42,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-099** | Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente) | **P1** | `En Análisis` | Sprint 10 *(Hilo B)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-099) |
 | **PB-104** — Gestión de Coaches / Colaboradores *(evolucionado a `PB-109` + `PB-110`)* | **P1** | `Reemplazado por PB-109/PB-110` | Sprint 10 (`ADR-0041`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-104) |
-| **PB-109** — Personal Multi-Vertical, Coberturas y Compensación Operativa Desacoplada | **P1** | `En Ejecución (Etapa 1)` | Sprint 10 *(`ADR-0041`, `V55`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-109) |
-| **PB-110** — Horarios, Turnos, Disciplinas, Salones y Cómputo Deduplicado de Asistencias | **P1** | `En Ejecución (Etapa 1)` | Sprint 10 *(`ADR-0041`, `V55`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-110) |
+| **PB-109** — Personal Multi-Vertical, Coberturas y Compensación Operativa Desacoplada | **P1** | `Etapa 1 Completada` | Sprint 10 *(`ADR-0041`, `V55`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-109) |
+| **PB-110** — Horarios, Turnos, Disciplinas, Salones y Cómputo Deduplicado de Asistencias | **P1** | `Etapa 1 Completada` | Sprint 10 *(`ADR-0041`, `V55`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-110) |
 | **PB-108** — Rediseño de Navegación: Hub `⊞ Aplicaciones`, Sidebar Configurable de 1 Nivel y Empresa por Pestañas | **P1** | `Especificado y Aprobado` | Sprint 10 *(Hilo B — previo a `PB-102`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-108) |
 | **PB-097** — Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
 | **PB-098** — Evolución a PWA Completa (Service Worker, App-Shell y Sync Alto Volumen) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-098) |

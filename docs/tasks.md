@@ -7,7 +7,7 @@ tags:
   - tasks
   - sprint-10
   - execution
-last_updated: "2026-12-10"
+last_updated: "2026-12-17"
 ---
 
 # 🚀 Tablero Activo — Sprint 10 (`TASK-10XX` / `BUG-10XX`)

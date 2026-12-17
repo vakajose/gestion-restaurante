@@ -26,8 +26,8 @@ status: "active"
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-099** | `INI-01` | Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente) | `En Análisis` | **Sprint 10 (Hilo B)** |
 | **PB-104** | `INI-01` | Gestión de Coaches / Colaboradores *(evolucionado hacia `PB-109` + `PB-110`)* | `Reemplazado por PB-109/PB-110` | **Sprint 10 (`ADR-0041`)** |
-| **PB-109** | `INI-01` | Personal Multi-Vertical, Coberturas y Compensación Operativa Desacoplada *(Etapa 1 en ejecución / Etapa 2 especificada)* | `En Ejecución (Etapa 1)` | **Sprint 10 (`ADR-0041`, `V55`)** |
-| **PB-110** | `INI-01` | Horarios, Turnos, Disciplinas, Salones y Cómputo Deduplicado de Asistencias *(Etapa 1 en ejecución / Etapa 2 especificada)* | `En Ejecución (Etapa 1)` | **Sprint 10 (`ADR-0041`, `V55`)** |
+| **PB-109** | `INI-01` | Personal Multi-Vertical, Coberturas y Compensación Operativa Desacoplada *(Etapa 1 completada / Etapa 2 especificada)* | `Etapa 1 Completada` | **Sprint 10 (`ADR-0041`, `V55`)** |
+| **PB-110** | `INI-01` | Horarios, Turnos, Disciplinas, Salones y Cómputo Deduplicado de Asistencias *(Etapa 1 completada / Etapa 2 especificada)* | `Etapa 1 Completada` | **Sprint 10 (`ADR-0041`, `V55`)** |
 | **PB-103** | `INI-04` | Centro de Reportería Interactiva Screen-First (Gráficos, Tablas e Impresión bajo Demanda) | `En Análisis` | **Sprint 10 (Hilo B)** |
 | **PB-108** | `INI-01` | Rediseño de Navegación: Hub `⊞ Aplicaciones`, Sidebar Configurable de 1 Nivel y Empresa por Pestañas | `Especificado y Aprobado` | **Sprint 10 (Hilo B — previo a `PB-102`)** |
 | **PB-101** | `INI-03` | Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad | `Especificado y Aprobado` | **Sprint 10 (Hilo A)** |
@@ -68,11 +68,11 @@ status: "active"
 ### PB-109 [`INI-01`] [STAFF/COMPENSATION]: Personal Multi-Vertical, Coberturas y Compensación Operativa Desacoplada
 - **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
 - **Prioridad:** `P1 - Alta (Sprint 10 — Hilo B)`
-- **Estado:** `En Ejecución — Etapa 1 (ADR-0041)`
+- **Estado:** `Etapa 1 Completada (ADR-0041)`
 - **ADR Vinculado:** [`ADR-0041`](../../adr/0041_staff_scheduling_and_operational_compensation.md)
 - **Alcance Acordado:**
-  1. **Etapa 1 (`V55`, `TASK-1056`, `TASK-1058`, `TASK-1059`, `TASK-1061`):** Módulo agnóstico `modules.staff` (`staff_members`, categorías operativas, vínculo `INTERNAL`/`EXTERNAL_CONTRACTOR` y enlace 1:1 opcional con `app_users`), `StaffArchiveGuard` + Papelera `STAFF`, migración de `coaches`/`coach_commission_entries`, aplicación `/staff` con 3 pestañas desacopladas (*Colaboradores*, *Coberturas y Excepciones*, *Evaluación y Pagos*) y módulo `modules.compensation` (evidencia Turnos × Asistencias deduplicadas, políticas `MANUAL_ONLY`, `FIXED_PERIOD`, `HOURLY`, `FIXED_PER_SHIFT`, `PER_ATTENDEE`, y cortes `DRAFT → APPROVED → PAID/VOIDED` aislados de Finanzas).
-  2. **Etapa 2 *(Pendiente post-feedback UAT de Etapa 1)*:** Marcación real de entrada/salida de colaboradores en Recepción/Kiosco (`staff.attendance_enforcement_mode = STRICT_CHECKIN`) y políticas avanzadas por tramos/bonos sobre umbral (`TIERED_ATTENDANCE`, `BASE_PLUS_THRESHOLD`).
+  1. **Etapa 1 (`V55`, `TASK-1056`, `TASK-1058`, `TASK-1059`, `TASK-1061` — ✅ Completada):** Módulo agnóstico `modules.staff` (`staff_members`, categorías operativas, vínculo `INTERNAL`/`EXTERNAL_CONTRACTOR` y enlace 1:1 opcional con `app_users`), `StaffArchiveGuard` + Papelera `STAFF`, migración de `coaches`/`coach_commission_entries`, aplicación `/staff` con 3 pestañas desacopladas (*Colaboradores*, *Coberturas y Excepciones*, *Evaluación y Pagos*) y módulo `modules.compensation` (evidencia Turnos × Asistencias deduplicadas, políticas `MANUAL_ONLY`, `FIXED_PERIOD`, `HOURLY`, `FIXED_PER_SHIFT`, `PER_ATTENDEE`, y cortes `DRAFT → APPROVED → PAID/VOIDED` aislados de Finanzas).
+  2. **Etapa 2 *(Pendiente post-feedback UAT de Etapa 1 — puntos de extensión reservados en `ADR-0041`)*:** Marcación real de entrada/salida de colaboradores en Recepción/Kiosco (`staff.attendance_enforcement_mode = STRICT_CHECKIN`) y políticas avanzadas por tramos/bonos sobre umbral (`TIERED_ATTENDANCE`, `BASE_PLUS_THRESHOLD`).
 
 ---
 
@@ -80,7 +80,7 @@ status: "active"
 ### PB-110 [`INI-01`] [SCHEDULING/GYM]: Horarios, Turnos, Disciplinas, Salones y Cómputo Deduplicado de Asistencias
 - **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
 - **Prioridad:** `P1 - Alta (Sprint 10 — Hilo B)`
-- **Estado:** `En Ejecución — Etapa 1 (ADR-0041)`
+- **Estado:** `Etapa 1 Completada (ADR-0041)`
 - **ADR Vinculado:** [`ADR-0041`](../../adr/0041_staff_scheduling_and_operational_compensation.md)
 - **Alcance Acordado:**
   1. **Etapa 1 (`V55`, `TASK-1057`, `TASK-1058`, `TASK-1059`, `TASK-1060`):** Módulo `modules.scheduling` (`disciplines`, `schedule_spaces`, `shift_templates` recurrentes, proyección híbrida + excepciones `shift_occurrences`), detección de solapamientos y disciplina abierta por defecto (`is_default_open`), parámetro `scheduling.attendance_dedup_minutes` (default `60` min) sin alterar `attendance_logs`, Papelera `SCHEDULING`, nueva sección `EQUIPO Y HORARIOS` en App Launcher y aplicación `/scheduling` (Calendario Semanal/Cronológico, Plantillas, Disciplinas y Salones).
