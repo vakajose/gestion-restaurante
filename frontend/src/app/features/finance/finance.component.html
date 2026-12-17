@@ -4,7 +4,8 @@
     (goBack)="closeFullShiftDetail()"
   ></app-shift-sales-detail-view>
 } @else {
-<div class="space-y-6">
+<div class="flex flex-col lg:flex-row items-start gap-5 w-full relative min-w-0">
+<div class="flex-1 min-w-0 w-full space-y-6">
   <!-- Header Gerencial y Auditoría (v3.0) -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
@@ -259,7 +260,7 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span class="text-bodytext dark:text-darklink font-medium">Menús activos:</span>
+                  <span class="text-bodytext dark:text-darklink font-medium">Listas de Ventas activas:</span>
                   @for (mName of (active.session.menuNames?.length ? active.session.menuNames : [active.session.dailyMenuName || 'Catálogo Completo']); track $index) {
                     <app-badge color="primary" size="sm">{{ mName }}</app-badge>
                   }
@@ -279,7 +280,7 @@
                   data-testid="btn-open-service-session"
                   (btnClick)="openOpenSessionModal()"
                 >
-                  ⚙️ Cambiar Menús de Jornada
+                  ⚙️ Cambiar Listas de Ventas
                 </app-button>
                 <app-button
                   variant="danger"
@@ -947,6 +948,346 @@
       </app-card>
     </div>
   }
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: APERTURA DE TURNO DE CAJA -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    data-testid="open-shift-drawer"
+    [isOpen]="showOpenShiftModal()"
+    title="Apertura de Turno de Caja"
+    subtitle="Establezca el fondo de caja inicial para la gaveta física"
+    [hasFooter]="true"
+    (closed)="closeOpenShiftModal()"
+  >
+    <div class="space-y-4">
+      <app-form-field label="Fondo Inicial en Gaveta (Bs.)" [required]="true">
+        <input
+          type="number"
+          step="0.50"
+          min="0"
+          [(ngModel)]="initialCashInput"
+          class="w-full text-base font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+        />
+      </app-form-field>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" size="sm" (btnClick)="closeOpenShiftModal()">Cancelar</app-button>
+      <app-button variant="primary" size="sm" [loading]="isSubmitting()" (btnClick)="confirmOpenShift()">
+        Abrir Turno
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: REGISTRAR GASTO DE CAJA MENOR -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    data-testid="new-expense-drawer"
+    [isOpen]="showNewExpenseModal()"
+    title="Registrar Gasto de Caja Menor"
+    subtitle="Egresos operativos menores pagados en efectivo"
+    [hasFooter]="true"
+    (closed)="closeNewExpenseModal()"
+  >
+    <div class="space-y-4">
+      <app-form-field label="Descripción del Gasto" [required]="true">
+        <input
+          type="text"
+          [(ngModel)]="expenseDesc"
+          class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
+        />
+      </app-form-field>
+
+      <div class="grid grid-cols-2 gap-4">
+        <app-form-field label="Monto (Bs.)" [required]="true">
+          <input
+            type="number"
+            step="0.50"
+            min="0.50"
+            [(ngModel)]="expenseAmount"
+            class="w-full text-sm font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
+          />
+        </app-form-field>
+
+        <app-form-field label="Categoría" [required]="true">
+          <select
+            [(ngModel)]="expenseType"
+            class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
+          >
+            <option value="DAILY_OPERATIONAL">Operativo Diario</option>
+            <option value="MONTHLY_FIXED_PRORATED">Fijo Mensual Prorrateado</option>
+          </select>
+        </app-form-field>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" size="sm" (btnClick)="closeNewExpenseModal()">Cancelar</app-button>
+      <app-button variant="primary" size="sm" [loading]="isSubmitting()" (btnClick)="confirmNewExpense()">
+        Registrar Gasto
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: ABRIR / CONFIGURAR JORNADA CON N LISTAS (TASK-812) -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    data-testid="open-session-drawer"
+    [isOpen]="showOpenSessionModal()"
+    title="Configurar / Abrir Jornada de Sucursal"
+    subtitle="Elige Catálogo Completo o combina múltiples listas de ventas sin ítems ni combos repetidos."
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeOpenSessionModal()"
+  >
+    <div class="space-y-4 text-xs" data-testid="open-service-session-modal">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label
+          for="sessionModeDailyMenuRadio"
+          class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+          [ngClass]="sessionMenuModeInput() === 'DAILY_MENU' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+        >
+          <input
+            id="sessionModeDailyMenuRadio"
+            type="radio"
+            name="sessionMenuMode"
+            value="DAILY_MENU"
+            [ngModel]="sessionMenuModeInput()"
+            (ngModelChange)="sessionMenuModeInput.set($event)"
+            class="mt-0.5"
+            data-testid="session-mode-daily-radio"
+          />
+          <div>
+            <div class="font-bold text-link dark:text-white">🛍️ Lista(s) de Ventas</div>
+            <p class="text-bodytext mt-0.5">Selecciona 1 o varias listas de ventas compatibles (ej. Mañana + Tarde).</p>
+          </div>
+        </label>
+
+        <label
+          for="sessionModeFullCatalogRadio"
+          class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+          [ngClass]="sessionMenuModeInput() === 'FULL_CATALOG' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+        >
+          <input
+            id="sessionModeFullCatalogRadio"
+            type="radio"
+            name="sessionMenuMode"
+            value="FULL_CATALOG"
+            [ngModel]="sessionMenuModeInput()"
+            (ngModelChange)="sessionMenuModeInput.set($event)"
+            class="mt-0.5"
+            data-testid="session-mode-full-radio"
+          />
+          <div>
+            <div class="font-bold text-link dark:text-white">📖 Catálogo Completo</div>
+            <p class="text-bodytext mt-0.5">Habilita todo el catálogo y combos activos de la sucursal.</p>
+          </div>
+        </label>
+      </div>
+
+      @if (sessionMenuModeInput() === 'DAILY_MENU') {
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-link dark:text-white uppercase tracking-wider">
+              Selecciona Listas de Ventas Compatibles ({{ selectedSessionMenuIds().length }})
+            </span>
+            <a routerLink="/catalog" [queryParams]="{ tab: 'menus' }" class="text-primary hover:underline font-semibold">
+              Crear / Editar Listas de Venta →
+            </a>
+          </div>
+
+          @if (selectableDailyMenus().length === 0) {
+            <p class="p-4 rounded-lg border border-dashed border-border text-center text-bodytext">
+              No hay listas de ventas personalizadas creadas en esta sucursal. Puedes usar Catálogo Completo o crear una en Catálogo → Listas de Venta.
+            </p>
+          } @else {
+            <div class="space-y-2 max-h-60 overflow-y-auto p-2 rounded-lg border border-border dark:border-darkborder">
+              @for (menu of selectableDailyMenus(); track menu.id) {
+                <label
+                  [for]="'session-menu-checkbox-' + menu.id"
+                  class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer transition-colors"
+                  [ngClass]="isSessionMenuSelected(menu.id) ? 'border-primary bg-lightprimary/20' : 'border-transparent hover:bg-canvas'"
+                >
+                  <input
+                    [id]="'session-menu-checkbox-' + menu.id"
+                    type="checkbox"
+                    [checked]="isSessionMenuSelected(menu.id)"
+                    (change)="toggleSessionMenuSelection(menu.id)"
+                    [attr.data-testid]="'session-menu-option-' + menu.id"
+                    class="mt-0.5 w-4 h-4 rounded text-primary"
+                  />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-bold text-link dark:text-white">{{ menu.name }}</span>
+                      @if (menu.isDefaultForToday || suggestedMenuId() === menu.id) {
+                        <app-badge color="success" size="sm">⭐ Por defecto hoy</app-badge>
+                      }
+                    </div>
+                    <p class="text-[11px] text-bodytext mt-0.5">
+                      {{ menu.resolvedItemCount ?? menu.items.length }} ítem(s) · {{ menu.comboIds?.length || 0 }} combo(s)
+                    </p>
+                  </div>
+                </label>
+              }
+            </div>
+          }
+
+          @if (selectedSessionMenuOverlaps().length > 0) {
+            <div
+              class="p-3 rounded-lg bg-lighterror text-error border border-error/30 font-semibold"
+              data-testid="session-menu-overlap-warning"
+            >
+              ⚠️ Lista de ventas incompatible: hay elementos duplicados entre las listas elegidas ({{ selectedSessionMenuOverlaps().join(', ') }}). Desmarca una para continuar.
+            </div>
+          }
+        </div>
+      }
+
+      <div>
+        <label for="sessionNotesField" class="block font-semibold text-link dark:text-white mb-1">Notas Operativas (Opcional)</label>
+        <input
+          id="sessionNotesField"
+          type="text"
+          [ngModel]="sessionNotesInput()"
+          (ngModelChange)="sessionNotesInput.set($event)"
+          placeholder="Ej. Servicio mañana y tarde fin de semana"
+          class="form-control text-xs"
+        />
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" size="sm" (btnClick)="closeOpenSessionModal()">Cancelar</app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        data-testid="confirm-open-service-session-btn"
+        [loading]="isSubmitting()"
+        [disabled]="isSubmitting() || (sessionMenuModeInput() === 'DAILY_MENU' && (selectedSessionMenuIds().length === 0 || selectedSessionMenuOverlaps().length > 0))"
+        (btnClick)="confirmOpenServiceSession()"
+      >
+        Guardar y Activar Jornada
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: RESUMEN CONSOLIDADO DE JORNADA (ARQUEO GENERAL) -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    data-testid="session-consolidation-drawer"
+    [isOpen]="consolidatedSessionOverview() !== null"
+    title="Consolidado General de Jornada"
+    [subtitle]="consolidatedSessionOverview() ? ('Fecha: ' + consolidatedSessionOverview()!.session.serviceDate + ' · ' + (consolidatedSessionOverview()!.session.menuNames?.join(' + ') || 'Catálogo Completo')) : ''"
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeSessionConsolidationModal()"
+  >
+    @if (consolidatedSessionOverview(); as ov) {
+      <div class="space-y-4 text-xs" data-testid="session-consolidation-modal">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Turnos Cerrados</div>
+            <div class="text-lg font-bold text-link dark:text-white mt-0.5">{{ ov.closedShiftsCount }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Base Inicial Total</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalInitialCash | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Ventas Efectivo</div>
+            <div class="text-lg font-bold font-mono text-primary mt-0.5">Bs. {{ ov.totalCashSales | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Tarjeta + Otros/QR</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ (ov.totalCardSales + ov.totalOtherSales) | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Gastos Gaveta</div>
+            <div class="text-lg font-bold font-mono text-error mt-0.5">- Bs. {{ ov.totalCashExpenses | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Efectivo Esperado</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalExpectedCash | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Efectivo Real Contado</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalActualCash | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Diferencia Neta</div>
+            <div
+              class="text-lg font-bold font-mono mt-0.5"
+              [class.text-error]="ov.totalDifference < 0"
+              [class.text-success]="ov.totalDifference >= 0"
+            >
+              {{ ov.totalDifference > 0 ? '+' : '' }}Bs. {{ ov.totalDifference | number:'1.2-2' }}
+            </div>
+          </div>
+        </div>
+
+        @let ovBreakdown = getPaymentBreakdown(ov);
+        <div class="p-3 rounded-lg bg-canvas border border-border space-y-2" data-testid="session-payment-breakdown">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext block">
+            Desglose General de Jornada por Método de Pago
+          </span>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">Efectivo</span>
+              <strong class="font-mono text-primary">Bs. {{ ovBreakdown.CASH | number:'1.2-2' }}</strong>
+            </div>
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">QR</span>
+              <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.QR | number:'1.2-2' }}</strong>
+            </div>
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">Tarjeta</span>
+              <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.CARD | number:'1.2-2' }}</strong>
+            </div>
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">Transferencia</span>
+              <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.TRANSFER | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+        </div>
+
+        @if (ov.shifts.length > 0) {
+          <div class="border border-border dark:border-darkborder rounded-lg overflow-hidden">
+            <table class="w-full text-left">
+              <thead class="bg-canvas text-bodytext font-semibold border-b border-border">
+                <tr>
+                  <th class="px-3 py-2">Cajero</th>
+                  <th class="px-3 py-2">Estado</th>
+                  <th class="px-3 py-2 text-right">Ventas</th>
+                  <th class="px-3 py-2 text-right">Dif.</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                @for (s of ov.shifts; track s.id) {
+                  <tr>
+                    <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ s.openedByName || 'Cajero' }}</td>
+                    <td class="px-3 py-2">{{ s.status }}</td>
+                    <td class="px-3 py-2 text-right font-mono">
+                      Bs. {{ (s.totalCashSales + s.totalCardSales + s.totalOtherSales) | number:'1.2-2' }}
+                    </td>
+                    <td class="px-3 py-2 text-right font-mono">{{ s.difference !== null && s.difference !== undefined ? ('Bs. ' + (s.difference | number:'1.2-2')) : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    <div drawerFooter class="flex items-center justify-end w-full">
+      <app-button variant="primary" size="sm" (btnClick)="closeSessionConsolidationModal()">Cerrar Resumen</app-button>
+    </div>
+  </app-drawer>
 </div>
 
 <!-- ========================================================================= -->
@@ -1104,32 +1445,10 @@
 </app-modal>
 
 <!-- ========================================================================= -->
-<!-- MODALES DE COMPATIBILIDAD OPERATIVA (ABRIR / CERRAR / GASTO) -->
+<!-- MODAL CRITICO EXCLUSIVO: CIERRE Y ARQUEO CIEGO DE TURNO -->
 <!-- ========================================================================= -->
 <app-modal
-  [isOpen]="showOpenShiftModal()"
-  title="Apertura de Turno de Caja"
-  subtitle="Establezca el fondo de caja inicial para la gaveta física"
-  confirmLabel="Abrir Turno"
-  confirmVariant="primary"
-  [confirmLoading]="isSubmitting()"
-  (closeModal)="closeOpenShiftModal()"
-  (confirmModal)="confirmOpenShift()"
->
-  <div class="space-y-4">
-    <app-form-field label="Fondo Inicial en Gaveta (Bs.)" [required]="true">
-      <input
-        type="number"
-        step="0.50"
-        min="0"
-        [(ngModel)]="initialCashInput"
-        class="w-full text-base font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-      />
-    </app-form-field>
-  </div>
-</app-modal>
-
-<app-modal
+  data-testid="close-shift-modal"
   [isOpen]="showCloseShiftModal()"
   title="Cierre de Turno y Arqueo de Caja"
   subtitle="Ingrese el recuento ciego de efectivo encontrado físicamente en gaveta"
@@ -1157,312 +1476,6 @@
         class="w-full text-xs p-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
       ></textarea>
     </app-form-field>
-  </div>
-</app-modal>
-
-<app-modal
-  [isOpen]="showNewExpenseModal()"
-  title="Registrar Gasto de Caja Menor"
-  subtitle="Egresos operativos menores pagados en efectivo"
-  confirmLabel="Registrar Gasto"
-  confirmVariant="primary"
-  [confirmLoading]="isSubmitting()"
-  (closeModal)="closeNewExpenseModal()"
-  (confirmModal)="confirmNewExpense()"
->
-  <div class="space-y-4">
-    <app-form-field label="Descripción del Gasto" [required]="true">
-      <input
-        type="text"
-        [(ngModel)]="expenseDesc"
-        class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
-      />
-    </app-form-field>
-
-    <div class="grid grid-cols-2 gap-4">
-      <app-form-field label="Monto (Bs.)" [required]="true">
-        <input
-          type="number"
-          step="0.50"
-          min="0.50"
-          [(ngModel)]="expenseAmount"
-          class="w-full text-sm font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
-        />
-      </app-form-field>
-
-      <app-form-field label="Categoría" [required]="true">
-        <select
-          [(ngModel)]="expenseType"
-          class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
-        >
-          <option value="DAILY_OPERATIONAL">Operativo Diario</option>
-          <option value="MONTHLY_FIXED_PRORATED">Fijo Mensual Prorrateado</option>
-        </select>
-      </app-form-field>
-    </div>
-  </div>
-</app-modal>
-
-<!-- ========================================================================= -->
-<!-- MODAL: ABRIR / CONFIGURAR JORNADA CON N MENÚS COMPATIBLES (TASK-812) -->
-<!-- ========================================================================= -->
-<app-modal
-  [isOpen]="showOpenSessionModal()"
-  title="Configurar / Abrir Jornada de Sucursal"
-  subtitle="Elige Catálogo Completo o combina múltiples listas/menús sin ítems ni combos repetidos."
-  size="lg"
-  [hasCustomFooter]="true"
-  (closeModal)="closeOpenSessionModal()"
->
-  <div class="space-y-4 text-xs" data-testid="open-service-session-modal">
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <label
-        for="sessionModeDailyMenuRadio"
-        class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
-        [ngClass]="sessionMenuModeInput() === 'DAILY_MENU' ? 'border-primary bg-lightprimary/20' : 'border-border'"
-      >
-        <input
-          id="sessionModeDailyMenuRadio"
-          type="radio"
-          name="sessionMenuMode"
-          value="DAILY_MENU"
-          [ngModel]="sessionMenuModeInput()"
-          (ngModelChange)="sessionMenuModeInput.set($event)"
-          class="mt-0.5"
-          data-testid="session-mode-daily-radio"
-        />
-        <div>
-          <div class="font-bold text-link dark:text-white">🍽️ Menú(s) del Día</div>
-          <p class="text-bodytext mt-0.5">Selecciona 1 o varios menús compatibles (ej. Mañana + Tarde).</p>
-        </div>
-      </label>
-
-      <label
-        for="sessionModeFullCatalogRadio"
-        class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
-        [ngClass]="sessionMenuModeInput() === 'FULL_CATALOG' ? 'border-primary bg-lightprimary/20' : 'border-border'"
-      >
-        <input
-          id="sessionModeFullCatalogRadio"
-          type="radio"
-          name="sessionMenuMode"
-          value="FULL_CATALOG"
-          [ngModel]="sessionMenuModeInput()"
-          (ngModelChange)="sessionMenuModeInput.set($event)"
-          class="mt-0.5"
-          data-testid="session-mode-full-radio"
-        />
-        <div>
-          <div class="font-bold text-link dark:text-white">📖 Catálogo Completo</div>
-          <p class="text-bodytext mt-0.5">Habilita todo el catálogo y combos activos de la sucursal.</p>
-        </div>
-      </label>
-    </div>
-
-    @if (sessionMenuModeInput() === 'DAILY_MENU') {
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="font-bold text-link dark:text-white uppercase tracking-wider">
-            Selecciona Menús Compatibles ({{ selectedSessionMenuIds().length }})
-          </span>
-          <a routerLink="/catalog" [queryParams]="{ tab: 'menus' }" class="text-primary hover:underline font-semibold">
-            Crear / Editar Menús →
-          </a>
-        </div>
-
-        @if (selectableDailyMenus().length === 0) {
-          <p class="p-4 rounded-lg border border-dashed border-border text-center text-bodytext">
-            No hay listas personalizadas creadas en esta sucursal. Puedes usar Catálogo Completo o crear una en Catálogo → Listas de Venta / Menús.
-          </p>
-        } @else {
-          <div class="space-y-2 max-h-60 overflow-y-auto p-2 rounded-lg border border-border dark:border-darkborder">
-            @for (menu of selectableDailyMenus(); track menu.id) {
-              <label
-                [for]="'session-menu-checkbox-' + menu.id"
-                class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer transition-colors"
-                [ngClass]="isSessionMenuSelected(menu.id) ? 'border-primary bg-lightprimary/20' : 'border-transparent hover:bg-canvas'"
-              >
-                <input
-                  [id]="'session-menu-checkbox-' + menu.id"
-                  type="checkbox"
-                  [checked]="isSessionMenuSelected(menu.id)"
-                  (change)="toggleSessionMenuSelection(menu.id)"
-                  [attr.data-testid]="'session-menu-option-' + menu.id"
-                  class="mt-0.5 w-4 h-4 rounded text-primary"
-                />
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-bold text-link dark:text-white">{{ menu.name }}</span>
-                    @if (menu.isDefaultForToday || suggestedMenuId() === menu.id) {
-                      <app-badge color="success" size="sm">⭐ Por defecto hoy</app-badge>
-                    }
-                  </div>
-                  <p class="text-[11px] text-bodytext mt-0.5">
-                    {{ menu.resolvedItemCount ?? menu.items.length }} ítem(s) · {{ menu.comboIds?.length || 0 }} combo(s)
-                  </p>
-                </div>
-              </label>
-            }
-          </div>
-        }
-
-        @if (selectedSessionMenuOverlaps().length > 0) {
-          <div
-            class="p-3 rounded-lg bg-lighterror text-error border border-error/30 font-semibold"
-            data-testid="session-menu-overlap-warning"
-          >
-            ⚠️ Menú incompatible: hay elementos duplicados entre los menús elegidos ({{ selectedSessionMenuOverlaps().join(', ') }}). Desmarca uno para continuar.
-          </div>
-        }
-      </div>
-    }
-
-    <div>
-      <label for="sessionNotesField" class="block font-semibold text-link dark:text-white mb-1">Notas Operativas (Opcional)</label>
-      <input
-        id="sessionNotesField"
-        type="text"
-        [ngModel]="sessionNotesInput()"
-        (ngModelChange)="sessionNotesInput.set($event)"
-        placeholder="Ej. Servicio almuerzo y cena fin de semana"
-        class="form-control text-xs"
-      />
-    </div>
-  </div>
-
-  <div modalFooter class="flex items-center justify-end gap-2 w-full">
-    <app-button variant="neutral" size="sm" (btnClick)="closeOpenSessionModal()">Cancelar</app-button>
-    <app-button
-      variant="primary"
-      size="sm"
-      data-testid="confirm-open-service-session-btn"
-      [loading]="isSubmitting()"
-      [disabled]="isSubmitting() || (sessionMenuModeInput() === 'DAILY_MENU' && (selectedSessionMenuIds().length === 0 || selectedSessionMenuOverlaps().length > 0))"
-      (btnClick)="confirmOpenServiceSession()"
-    >
-      Guardar y Activar Jornada
-    </app-button>
-  </div>
-</app-modal>
-
-<!-- ========================================================================= -->
-<!-- MODAL: RESUMEN CONSOLIDADO DE JORNADA (ARQUEO GENERAL) (TASK-812) -->
-<!-- ========================================================================= -->
-<app-modal
-  [isOpen]="consolidatedSessionOverview() !== null"
-  title="Consolidado General de Jornada"
-  [subtitle]="consolidatedSessionOverview() ? ('Fecha: ' + consolidatedSessionOverview()!.session.serviceDate + ' · ' + (consolidatedSessionOverview()!.session.menuNames?.join(' + ') || 'Catálogo Completo')) : ''"
-  size="lg"
-  [hasCustomFooter]="true"
-  (closeModal)="closeSessionConsolidationModal()"
->
-  @if (consolidatedSessionOverview(); as ov) {
-    <div class="space-y-4 text-xs" data-testid="session-consolidation-modal">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Turnos Cerrados</div>
-          <div class="text-lg font-bold text-link dark:text-white mt-0.5">{{ ov.closedShiftsCount }}</div>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Base Inicial Total</div>
-          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalInitialCash | number:'1.2-2' }}</div>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Ventas Efectivo</div>
-          <div class="text-lg font-bold font-mono text-primary mt-0.5">Bs. {{ ov.totalCashSales | number:'1.2-2' }}</div>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Tarjeta + Otros/QR</div>
-          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ (ov.totalCardSales + ov.totalOtherSales) | number:'1.2-2' }}</div>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Gastos Gaveta</div>
-          <div class="text-lg font-bold font-mono text-error mt-0.5">- Bs. {{ ov.totalCashExpenses | number:'1.2-2' }}</div>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Efectivo Esperado</div>
-          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalExpectedCash | number:'1.2-2' }}</div>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Efectivo Real Contado</div>
-          <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalActualCash | number:'1.2-2' }}</div>
-        </div>
-        <div class="p-3 rounded-lg bg-canvas border border-border">
-          <div class="text-bodytext">Diferencia Neta</div>
-          <div
-            class="text-lg font-bold font-mono mt-0.5"
-            [class.text-error]="ov.totalDifference < 0"
-            [class.text-success]="ov.totalDifference >= 0"
-          >
-            {{ ov.totalDifference > 0 ? '+' : '' }}Bs. {{ ov.totalDifference | number:'1.2-2' }}
-          </div>
-        </div>
-      </div>
-
-      @let ovBreakdown = getPaymentBreakdown(ov);
-      <div class="p-3 rounded-lg bg-canvas border border-border space-y-2" data-testid="session-payment-breakdown">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext block">
-          Desglose General de Jornada por Método de Pago
-        </span>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-bodytext block">Efectivo</span>
-            <strong class="font-mono text-primary">Bs. {{ ovBreakdown.CASH | number:'1.2-2' }}</strong>
-          </div>
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-bodytext block">QR</span>
-            <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.QR | number:'1.2-2' }}</strong>
-          </div>
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-bodytext block">Tarjeta</span>
-            <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.CARD | number:'1.2-2' }}</strong>
-          </div>
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-bodytext block">Transferencia</span>
-            <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.TRANSFER | number:'1.2-2' }}</strong>
-          </div>
-        </div>
-      </div>
-
-      @if (ov.shifts.length > 0) {
-        <div class="border border-border dark:border-darkborder rounded-lg overflow-hidden">
-          <table class="w-full text-left">
-            <thead class="bg-canvas text-bodytext font-semibold border-b border-border">
-              <tr>
-                <th class="px-3 py-2">Cajero</th>
-                <th class="px-3 py-2">Estado</th>
-                <th class="px-3 py-2 text-right">Ventas Totales</th>
-                <th class="px-3 py-2 text-right">Esperado Ef.</th>
-                <th class="px-3 py-2 text-right">Real Ef.</th>
-                <th class="px-3 py-2 text-right">Dif.</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-              @for (s of ov.shifts; track s.id) {
-                <tr>
-                  <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ s.openedByName || 'Cajero' }}</td>
-                  <td class="px-3 py-2">{{ s.status }}</td>
-                  <td class="px-3 py-2 text-right font-mono">
-                    @let sBreak = getPaymentBreakdown(s);
-                    <div>Bs. {{ (s.totalCashSales + s.totalCardSales + s.totalOtherSales) | number:'1.2-2' }}</div>
-                    <div class="text-[10px] text-bodytext/80">
-                      Ef: {{ sBreak.CASH | number:'1.2-2' }} · QR: {{ sBreak.QR | number:'1.2-2' }} · Tarj: {{ sBreak.CARD | number:'1.2-2' }} · Tr: {{ sBreak.TRANSFER | number:'1.2-2' }}
-                    </div>
-                  </td>
-                  <td class="px-3 py-2 text-right font-mono">Bs. {{ (s.expectedCash ?? 0) | number:'1.2-2' }}</td>
-                  <td class="px-3 py-2 text-right font-mono">{{ s.actualCash !== null && s.actualCash !== undefined ? ('Bs. ' + (s.actualCash | number:'1.2-2')) : '—' }}</td>
-                  <td class="px-3 py-2 text-right font-mono">{{ s.difference !== null && s.difference !== undefined ? ('Bs. ' + (s.difference | number:'1.2-2')) : '—' }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </div>
-  }
-
-  <div modalFooter class="flex items-center justify-end w-full">
-    <app-button variant="primary" size="sm" (btnClick)="closeSessionConsolidationModal()">Cerrar Resumen</app-button>
   </div>
 </app-modal>
 

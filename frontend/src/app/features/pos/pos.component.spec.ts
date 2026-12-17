@@ -305,17 +305,16 @@ describe('PosComponent', () => {
   });
 
   describe('Filtros y Búsqueda de Productos', () => {
-    it('debe listar todas las categorías incluyendo la opción "Todas" y "Combos / Packs"', () => {
+    it('debe listar categorías reales contabilizando combos en su categoría sin pseudo-categoría virtual "combos"', () => {
       const cats = component.categoriesWithCount();
-      expect(cats.length).toBe(4);
+      expect(cats.length).toBe(3);
       expect(cats[0].id).toBe('all');
       expect(cats[0].count).toBe(4);
-      expect(cats[1].id).toBe('combos');
-      expect(cats[1].count).toBe(1);
-      expect(cats[2].id).toBe('cat-1');
-      expect(cats[2].count).toBe(2);
-      expect(cats[3].id).toBe('cat-2');
-      expect(cats[3].count).toBe(1);
+      expect(cats.some((c) => c.id === 'combos')).toBe(false);
+      expect(cats[1].id).toBe('cat-1');
+      expect(cats[1].count).toBe(3);
+      expect(cats[2].id).toBe('cat-2');
+      expect(cats[2].count).toBe(1);
     });
 
     it('debe filtrar productos por categoría seleccionada', () => {
@@ -339,17 +338,43 @@ describe('PosComponent', () => {
   });
 
   describe('Gestión y Selección de Combos', () => {
-    it('debe listar combos en filteredCombos cuando la categoría es "all" o "combos"', () => {
+    it('debe listar combos dentro de "all" y de su categoryId real (sin ocultarse en su categoría)', () => {
       component.selectCategory('all');
       expect(component.filteredCombos().length).toBe(1);
       expect(component.filteredCombos()[0].code).toBe('PACK-01');
 
-      component.selectCategory('combos');
-      expect(component.filteredCombos().length).toBe(1);
-      expect(component.filteredProducts().length).toBe(0);
-
       component.selectCategory('cat-1');
+      expect(component.filteredCombos().length).toBe(1);
+      expect(component.filteredCombos()[0].code).toBe('PACK-01');
+
+      component.selectCategory('cat-2');
       expect(component.filteredCombos().length).toBe(0);
+    });
+
+    it('ordena unificadamente combos y productos por sortOrder ASC y permite fijar combos en Favoritos Top 5', () => {
+      mockPosService.products.set([
+        { ...sampleProducts[0], sortOrder: 5 },
+        { ...sampleProducts[1], sortOrder: 200 },
+        { ...sampleProducts[2], sortOrder: 10 },
+      ]);
+      component.combos.set([{ ...sampleCombos[0], sortOrder: 50 }]);
+      fixture.detectChanges();
+
+      const ordered = component.orderedPosItems();
+      expect(ordered.map((e) => e.code)).toEqual(['HAMB-01', 'BEB-01', 'PACK-01', 'HAMB-02']);
+
+      // Pin combo en favoritos (★) y verificar apertura al pulsarlo en barra rápida
+      const comboFavBtn = fixture.nativeElement.querySelector('[data-testid="fav-toggle-PACK-01"]') as HTMLButtonElement;
+      expect(comboFavBtn).toBeTruthy();
+      comboFavBtn.click();
+      fixture.detectChanges();
+
+      const quickComboFav = fixture.nativeElement.querySelector('[data-testid="fav-quick-btn-PACK-01"]') as HTMLButtonElement;
+      expect(quickComboFav).toBeTruthy();
+      quickComboFav.click();
+      fixture.detectChanges();
+      expect(component.showComboModal()).toBe(true);
+      expect(component.selectedCombo()?.id).toBe('combo-1');
     });
 
     it('debe abrir modal de personalización si el combo tiene opciones CHOICE', () => {

@@ -11,10 +11,10 @@ import java.util.UUID;
 
 interface ComboRepository extends JpaRepository<Combo, UUID> {
 
-    @Query("SELECT DISTINCT c FROM Combo c LEFT JOIN FETCH c.items i LEFT JOIN FETCH i.options WHERE c.tenantId = :tenantId AND (c.branchId IS NULL OR c.branchId = :branchId) AND c.isActive = true AND c.deletedAt IS NULL")
+    @Query("SELECT DISTINCT c FROM Combo c LEFT JOIN FETCH c.items i LEFT JOIN FETCH i.options WHERE c.tenantId = :tenantId AND (c.branchId IS NULL OR c.branchId = :branchId) AND c.isActive = true AND c.deletedAt IS NULL ORDER BY c.sortOrder ASC, c.name ASC")
     List<Combo> findActiveCombosForBranch(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId);
 
-    @Query("SELECT DISTINCT c FROM Combo c LEFT JOIN FETCH c.items i LEFT JOIN FETCH i.options WHERE c.tenantId = :tenantId AND (:branchId IS NULL OR c.branchId IS NULL OR c.branchId = :branchId) AND c.deletedAt IS NULL ORDER BY c.name ASC")
+    @Query("SELECT DISTINCT c FROM Combo c LEFT JOIN FETCH c.items i LEFT JOIN FETCH i.options WHERE c.tenantId = :tenantId AND (:branchId IS NULL OR c.branchId IS NULL OR c.branchId = :branchId) AND c.deletedAt IS NULL ORDER BY c.sortOrder ASC, c.name ASC")
     List<Combo> findAllNonDeletedForBranch(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId);
 
     @Query("SELECT DISTINCT c FROM Combo c LEFT JOIN FETCH c.items i LEFT JOIN FETCH i.options WHERE c.id = :id AND c.tenantId = :tenantId")

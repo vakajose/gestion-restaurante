@@ -6,6 +6,7 @@ import { AccessControlService } from '../../../../core/services/access-control.s
 import { BranchContextService } from '../../../../core/services/branch-context.service';
 import { resolveMediaUrl } from '../../../../core/config/runtime-env';
 import { IconComponent } from '../icon/icon.component';
+import { BadgeComponent } from '../badge/badge.component';
 
 /**
  * Barra lateral derecha 100vh de Ingresos en Vivo (SSE en tiempo real + feed inicial).
@@ -14,7 +15,7 @@ import { IconComponent } from '../icon/icon.component';
 @Component({
   selector: 'app-live-attendance-sidebar',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [CommonModule, IconComponent, BadgeComponent],
   template: `
     @if (rightSidebarService.isLiveAttendanceOpen()) {
       <aside
@@ -101,27 +102,24 @@ import { IconComponent } from '../icon/icon.component';
                   <p class="text-xs font-bold text-link truncate">
                     {{ item.customerName || 'Socio sin identificar' }}
                   </p>
-                  <span
-                    class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0"
-                    [class.bg-lightsuccess]="item.decision === 'GRANTED'"
-                    [class.text-success]="item.decision === 'GRANTED'"
-                    [class.bg-lightwarning]="item.decision === 'GRANTED_GRACE' || item.decision === 'OFFLINE_OPTIMISTIC'"
-                    [class.text-warning]="item.decision === 'GRANTED_GRACE' || item.decision === 'OFFLINE_OPTIMISTIC'"
-                    [class.bg-lighterror]="item.decision === 'DENIED'"
-                    [class.text-error]="item.decision === 'DENIED'"
+                  <app-badge
+                    [color]="item.decision === 'DENIED' ? 'error' : item.decision === 'GRANTED' ? 'success' : 'warning'"
+                    size="sm"
+                    [dot]="true"
+                    class="shrink-0"
                   >
-                    {{ decisionLabel(item.decision) }}
-                  </span>
+                    {{ item.decisionLabel || decisionLabel(item.decision) }}
+                  </app-badge>
                 </div>
 
                 @if (item.planName) {
                   <p class="text-[11px] text-link/80 truncate mt-0.5">{{ item.planName }}</p>
                 }
-                @if (item.decision === 'DENIED' && item.denialReason) {
-                  <p class="text-[11px] text-error truncate mt-0.5">{{ item.denialReason }}</p>
+                @if (item.decision === 'DENIED' && (item.denialReasonLabel || item.denialReason)) {
+                  <p class="text-[11px] text-error truncate mt-0.5">{{ item.denialReasonLabel || item.denialReason }}</p>
                 }
                 <div class="flex items-center justify-between text-[10px] text-bodytext mt-1">
-                  <span>{{ item.credentialType }}</span>
+                  <span>{{ item.credentialTypeLabel || item.credentialType }}</span>
                   <span>{{ formatTime(item.checkedInAt) }}</span>
                 </div>
               </div>

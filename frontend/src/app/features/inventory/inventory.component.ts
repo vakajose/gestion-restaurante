@@ -25,14 +25,15 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
+  DrawerComponent,
   FormFieldComponent,
   IconComponent,
   LifecycleImpactModalComponent,
-  ModalComponent,
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
   SolarIconName,
+  StepSectionComponent,
   UiBadgeColor,
 } from '../../shared/components/ui';
 import {
@@ -70,11 +71,12 @@ export interface BatchLoadLineDraft {
     CardComponent,
     ButtonComponent,
     BadgeComponent,
-    ModalComponent,
+    DrawerComponent,
     LifecycleImpactModalComponent,
     FormFieldComponent,
     IconComponent,
     SearchableSelectComponent,
+    StepSectionComponent,
   ],
   templateUrl: './inventory.component.html',
 })
@@ -276,6 +278,17 @@ export class InventoryComponent implements OnInit {
     }))
   );
 
+  readonly batchSkuSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.activeInventoryItems().map((item) => ({
+      value: item.id,
+      label: item.name,
+      code: item.code,
+      sublabel: `${item.unit} · Stock: ${item.currentStock ?? 0}`,
+    }))
+  );
+
+  readonly itemDrawerStep = signal<1 | 2>(1);
+
   readonly stockIngredientSelectOptions = computed<SearchableSelectOption[]>(() => {
     const seen = new Set<string>();
     const opts: SearchableSelectOption[] = [];
@@ -468,8 +481,38 @@ export class InventoryComponent implements OnInit {
 
   setTab(tab: InventoryTab): void {
     this.activeTab.set(tab);
+    this.closeAllDrawers();
     this.inventoryService.clearAlerts();
     this.batchFormError.set(null);
+  }
+
+  private closeAllDrawers(): void {
+    this.showItemModal.set(false);
+    this.showBatchDetailModal.set(false);
+    this.showAdjustModal.set(false);
+    this.showInitialStockModal.set(false);
+  }
+
+  itemStep1Summary(): string {
+    const code = this.itemForm.code?.trim() || 'SKU Auto';
+    const name = this.itemForm.name?.trim() || 'Sin nombre';
+    return `${code} · ${name} (${this.itemForm.unit || 'UNIT'})`;
+  }
+
+  itemStep2Summary(): string {
+    if (this.editingItemId()) {
+      return 'Edición de ficha de almacén';
+    }
+    if (!this.hasCatalogAccess()) {
+      return 'Solo Inventario';
+    }
+    if (this.itemForm.catalogTarget === 'DIRECT_SELLABLE') {
+      return `Catálogo directo · Bs. ${Number(this.itemForm.catalogSalePrice || 0).toFixed(2)}`;
+    }
+    if (this.itemForm.catalogTarget === 'RAW_MATERIAL') {
+      return 'Materia prima en Catálogo';
+    }
+    return 'Solo Inventario (Uso interno)';
   }
 
   toggleAccordion(key: string): void {
@@ -534,17 +577,21 @@ export class InventoryComponent implements OnInit {
   // ---------------------------------------------------------------------------
 
   openCreateItemModal(): void {
+    this.closeAllDrawers();
     this.inventoryService.clearAlerts();
     this.itemFormError.set(null);
     this.editingItemId.set(null);
+    this.itemDrawerStep.set(1);
     this.itemForm = this.createEmptyItemForm();
     this.showItemModal.set(true);
   }
 
   openEditItemModal(item: InventoryItemDto): void {
+    this.closeAllDrawers();
     this.inventoryService.clearAlerts();
     this.itemFormError.set(null);
     this.editingItemId.set(item.id);
+    this.itemDrawerStep.set(1);
     this.itemForm = {
       code: item.code,
       name: item.name,
@@ -954,6 +1001,7 @@ export class InventoryComponent implements OnInit {
   }
 
   openBatchDetail(batch: InventoryBatchLoadDto): void {
+    this.closeAllDrawers();
     this.selectedBatchDetail.set(batch);
     this.showBatchDetailModal.set(true);
     this.isLoadingBatchDetail.set(true);
@@ -984,6 +1032,7 @@ export class InventoryComponent implements OnInit {
       return;
     }
 
+    this.closeAllDrawers();
     this.adjustingItem.set(null);
     this.adjustingInventoryItem.set(item);
     this.newQuantity.set(Number(item.currentStock ?? 0));
@@ -1012,6 +1061,7 @@ export class InventoryComponent implements OnInit {
   }
 
   openInitialStockModal(item?: StockBalanceDto): void {
+    this.closeAllDrawers();
     if (item) {
       this.initialIngredientId.set(item.ingredientId);
       const qty = item.currentQuantity > 0 ? item.currentQuantity : 10;
@@ -1078,6 +1128,7 @@ export class InventoryComponent implements OnInit {
   }
 
   openAdjustModal(item: StockBalanceDto): void {
+    this.closeAllDrawers();
     this.adjustingInventoryItem.set(null);
     this.adjustingItem.set(item);
     this.newQuantity.set(item.currentQuantity);

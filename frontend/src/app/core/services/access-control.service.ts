@@ -192,7 +192,9 @@ export class AccessControlService {
     return {
       logId: null,
       decision: 'OFFLINE_OPTIMISTIC',
+      decisionLabel: 'Contingencia Offline',
       denialReason: null,
+      denialReasonLabel: null,
       message: 'Sin conexión: asistencia guardada localmente para conciliación automática.',
       customerId: matchedCustomer?.id ?? null,
       customerName: matchedCustomer?.fullName ?? `Credencial ${credentialValue}`,

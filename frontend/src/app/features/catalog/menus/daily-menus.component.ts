@@ -23,14 +23,27 @@ import {
   BadgeComponent,
   ButtonComponent,
   CardComponent,
+  DrawerComponent,
+  IconComponent,
   LifecycleImpactModalComponent,
   ModalComponent,
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
   SellableFilterArchetype,
+  StepSectionComponent,
   UiBadgeColor,
 } from '../../../shared/components/ui';
+
+const DEFAULT_TO_SPANISH_DAY: Record<string, string> = {
+  MONDAY: 'LUNES',
+  TUESDAY: 'MARTES',
+  WEDNESDAY: 'MIERCOLES',
+  THURSDAY: 'JUEVES',
+  FRIDAY: 'VIERNES',
+  SATURDAY: 'SABADO',
+  SUNDAY: 'DOMINGO',
+};
 import {
   LifecycleAction,
   LifecycleExecutionRequest,
@@ -48,9 +61,12 @@ import {
     CardComponent,
     ButtonComponent,
     BadgeComponent,
+    DrawerComponent,
+    IconComponent,
     ModalComponent,
     LifecycleImpactModalComponent,
     SearchableSelectComponent,
+    StepSectionComponent,
   ],
   templateUrl: './daily-menus.component.html',
 })
@@ -120,6 +136,7 @@ export class DailyMenusComponent implements OnInit {
   readonly formRules = signal<SalesListRuleDto[]>([]);
   readonly formItems = signal<CreateDailyMenuItemRequest[]>([]);
   readonly formComboIds = signal<string[]>([]);
+  readonly menuDrawerStep = signal<1 | 2>(1);
 
   // Campos para agregar nuevo ítem/combo al formulario
   readonly selectedCategoryFilter = signal<string>('ALL');
@@ -365,10 +382,11 @@ export class DailyMenusComponent implements OnInit {
   openCreateModal(): void {
     this.editingMenuId.set(null);
     this.editingMenuIsFullCatalog.set(false);
+    this.menuDrawerStep.set(1);
     this.formName.set('');
     this.formDescription.set('');
-    this.formDaysOfWeek.set(['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES']);
-    this.formDayOfWeek.set('LUNES,MARTES,MIERCOLES,JUEVES,VIERNES');
+    this.formDaysOfWeek.set([]);
+    this.formDayOfWeek.set('ALL');
     this.formDefaultDaysOfWeek.set([]);
     this.formSelectionMode.set('INCLUDE');
     this.formRules.set([]);
@@ -390,6 +408,7 @@ export class DailyMenusComponent implements OnInit {
   openEditModal(menu: DailyMenuDto): void {
     this.editingMenuId.set(menu.id);
     this.editingMenuIsFullCatalog.set(Boolean(menu.isFullCatalog));
+    this.menuDrawerStep.set(1);
     this.formName.set(menu.name);
     this.formDescription.set(menu.description || '');
     const days =
@@ -521,6 +540,25 @@ export class DailyMenusComponent implements OnInit {
     this.formDefaultDaysOfWeek.update((curr) =>
       curr.includes(key) ? curr.filter((d) => d !== key) : [...curr, key]
     );
+    const mapped = this.formDefaultDaysOfWeek().map((d) => DEFAULT_TO_SPANISH_DAY[d] || d);
+    this.formDaysOfWeek.set(mapped);
+    this.formDayOfWeek.set(mapped.length === 0 ? 'ALL' : mapped.join(','));
+  }
+
+  menuStep1Summary(): string {
+    const name = this.formName().trim() || 'Sin nombre';
+    const days = this.formDefaultDaysOfWeek();
+    const dayText =
+      days.length > 0 ? days.map((d) => this.getDefaultDayLabel(d)).join(', ') : 'Manual / Todos los días';
+    return `${name} · ${dayText}`;
+  }
+
+  menuStep2Summary(): string {
+    if (this.editingMenuIsFullCatalog()) {
+      return 'Catálogo Completo automático';
+    }
+    const modeLabel = this.formSelectionMode() === 'EXCLUDE' ? 'Exclusión' : 'Inclusión';
+    return `${modeLabel} · ${this.liveResolvedPreviewCount()} vendible(s)`;
   }
 
   isDefaultDaySelected(dayKey: string): boolean {
@@ -746,13 +784,17 @@ export class DailyMenusComponent implements OnInit {
     }
 
     const defaultDays = this.formDefaultDaysOfWeek();
+    const syncedDayOfWeek =
+      defaultDays.length > 0
+        ? defaultDays.map((d) => DEFAULT_TO_SPANISH_DAY[d] || d).join(',')
+        : this.formDayOfWeek() || 'ALL';
     const branchId = this.activeBranchId();
 
     const request: CreateDailyMenuRequest = {
       branchId,
       name,
       description: this.formDescription().trim() || null,
-      dayOfWeek: this.formDayOfWeek() || 'ALL',
+      dayOfWeek: syncedDayOfWeek,
       defaultDayOfWeek: defaultDays[0] || null,
       defaultDaysOfWeek: defaultDays,
       replaceDefaultDayConflicts: true,

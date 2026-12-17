@@ -544,6 +544,58 @@ describe('InventoryComponent', () => {
         undefined
       );
     });
+
+    it('migra los modales de Ítem (2 pasos), Detalle de Lote, Ajuste y Stock Inicial a <app-drawer pageDrawer>', () => {
+      component.openCreateItemModal();
+      fixture.detectChanges();
+      const itemDrawer = fixture.nativeElement.querySelector('app-drawer[data-testid="item-drawer"]');
+      expect(itemDrawer).toBeTruthy();
+      expect(itemDrawer?.hasAttribute('pageDrawer')).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="item-step-1"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="item-step-2"]')).toBeTruthy();
+      component.closeItemModal();
+
+      component.openBatchDetail(mockBatchLoads[0]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="batch-detail-drawer"]')).toBeTruthy();
+      component.closeBatchDetailModal();
+
+      component.openQuickAdjustForItem(mockInventoryItems[0]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="adjust-drawer"]')).toBeTruthy();
+      component.closeAdjustModal();
+
+      component.openInitialStockModal();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="initial-stock-drawer"]')).toBeTruthy();
+    });
+
+    it('reemplaza el datalist de Código SKU en Carga Múltiple por <app-searchable-select> buscable por SKU parcial', () => {
+      component.setTab('batch-load');
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('datalist#batch-sku-options')).toBeFalsy();
+      const skuSelectHost = fixture.nativeElement.querySelector('[data-testid="batch-line-sku-select-0"]');
+      expect(skuSelectHost).toBeTruthy();
+
+      const trigger = fixture.nativeElement.querySelector('[data-testid="batch-line-sku-select-0-trigger"]') as HTMLButtonElement;
+      trigger.click();
+      fixture.detectChanges();
+
+      const searchInput = fixture.nativeElement.querySelector('[data-testid="batch-line-sku-select-0-search"]') as HTMLInputElement;
+      expect(searchInput).toBeTruthy();
+      searchInput.value = 'PRE-0001';
+      searchInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      const preOption = fixture.nativeElement.querySelector('[data-testid="batch-line-sku-select-0-option-item-2"]') as HTMLButtonElement;
+      expect(preOption).toBeTruthy();
+      preOption.click();
+      fixture.detectChanges();
+
+      expect(component.batchLines()[0].inventoryItemId).toBe('item-2');
+      expect(component.batchLines()[0].itemCode).toBe('PRE-0001');
+    });
   });
 
   describe('Wave 1 Lifecycle: Pausa, Soft Delete con Impacto y Archivados en Inventario (TASK-1028)', () => {

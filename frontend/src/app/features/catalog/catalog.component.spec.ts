@@ -1185,4 +1185,124 @@ describe('CatalogComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid^="delete-dish-"]')).toBeTruthy();
     });
   });
+
+  describe('Rediseño Sidebars Relativos, BOM Integrado, Orden POS, Paginación y Badges WCAG (TASK-1054)', () => {
+    it('migra los modales de Producto, Categoría, Complemento, Materia Prima y Clonación a <app-drawer> relativo con stepper de 3 pasos y BOM integrado', async () => {
+      component.openEditDishModal({
+        ...mockDishes[0],
+        inventoryStrategy: 'RECIPE_BOM_STRICT',
+        sortOrder: 40,
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const dishDrawer = fixture.nativeElement.querySelector('app-drawer[data-testid="dish-drawer"]');
+      expect(dishDrawer).toBeTruthy();
+      expect(dishDrawer?.hasAttribute('pageDrawer')).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-testid="dish-step-1"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="dish-step-2"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="dish-step-3"]')).toBeTruthy();
+      expect(catalogServiceSpy.getDishRecipe).toHaveBeenCalledWith('dish-1');
+      expect(component.newDishForm.sortOrder).toBe(40);
+
+      const sortOrderInput = fixture.nativeElement.querySelector('[data-testid="new-dish-sort-order"]') as HTMLInputElement;
+      expect(sortOrderInput).toBeTruthy();
+      expect(Number(sortOrderInput.value)).toBe(40);
+
+      // Step 2 contiene la composición BOM embebida y guarda updateDishRecipe junto con saveDish()
+      expect(fixture.nativeElement.querySelector('[data-testid="dish-bom-ingredient-select"]')).toBeTruthy();
+      component.saveDish();
+      expect(catalogServiceSpy.updateDishRecipe).toHaveBeenCalledWith('dish-1', [
+        { ingredientId: 'ing-1', quantity: 0.3 },
+        { ingredientId: 'ing-2', quantity: 1 },
+      ]);
+
+      // Categoría, Complementos, Materia Prima y Clonar también usan <app-drawer>
+      component.openCreateCategoryModal();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="category-drawer"]')).toBeTruthy();
+      component.closeCreateCategoryModal();
+
+      component.openCreateModifierGroupModal();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="modifier-group-drawer"]')).toBeTruthy();
+      component.closeModifierGroupModal();
+
+      component.openCreateIngredientModal();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="ingredient-drawer"]')).toBeTruthy();
+      component.closeCreateIngredientModal();
+
+      component.openCloneModal(mockDishes[0]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="clone-drawer"]')).toBeTruthy();
+    });
+
+    it('limpia botones de fila (sin Foto/Composición/Ajustar), usa Deshabilitar/Habilitar, <app-badge> y paginación en Productos y Servicios', () => {
+      const manyDishes: DishPriceDto[] = Array.from({ length: 13 }, (_, idx) => ({
+        dishId: `d-${idx + 1}`,
+        code: `P-${String(idx + 1).padStart(2, '0')}`,
+        name: `Producto ${idx + 1}`,
+        categoryId: 'cat-1',
+        categoryName: 'Platos Fuertes',
+        basePrice: 10 + idx,
+        effectivePrice: 10 + idx,
+        hasOverride: false,
+        isAvailable: true,
+        isActive: idx !== 1,
+        inventoryStrategy: 'RECIPE_BOM_STRICT',
+      }));
+      component.dishes.set(manyDishes);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="upload-image-label"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="view-recipe-btn"]')).toBeFalsy();
+      expect(fixture.nativeElement.querySelector('[data-testid="override-branch-btn"]')).toBeFalsy();
+
+      const pauseBtn = fixture.nativeElement.querySelector('[data-testid="pause-dish-P-01"]') as HTMLButtonElement;
+      const reactivateBtn = fixture.nativeElement.querySelector('[data-testid="reactivate-dish-P-02"]') as HTMLButtonElement;
+      expect(pauseBtn?.textContent).toContain('Deshabilitar');
+      expect(reactivateBtn?.textContent).toContain('Habilitar');
+
+      const availBadge = fixture.nativeElement.querySelector('app-badge[data-testid="dish-available-badge"]');
+      const disabledBadge = fixture.nativeElement.querySelector('app-badge[data-testid="dish-paused-badge"]');
+      expect(availBadge).toBeTruthy();
+      expect(disabledBadge?.textContent).toContain('Deshabilitado');
+
+      const paginationEl = fixture.nativeElement.querySelector('[data-testid="dishes-pagination"]');
+      expect(paginationEl).toBeTruthy();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="edit-dish-btn"]').length).toBe(10);
+
+      component.dishesPage.set(1);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="edit-dish-btn"]').length).toBe(3);
+    });
+
+    it('soporta sortOrder (default 0) en combos y botón sugerido + Crear categoría "Combos" cuando falta en catálogo', () => {
+      component.setTab('combos');
+      component.openCreateComboModal();
+      fixture.detectChanges();
+
+      expect(component.comboForm.sortOrder).toBe(0);
+      const comboSortInput = fixture.nativeElement.querySelector('[data-testid="combo-sort-order-input"]') as HTMLInputElement;
+      expect(comboSortInput).toBeTruthy();
+      expect(Number(comboSortInput.value)).toBe(0);
+
+      const quickBtn = fixture.nativeElement.querySelector('[data-testid="quick-create-combo-category-btn"]') as HTMLButtonElement;
+      expect(quickBtn).toBeTruthy();
+
+      catalogServiceSpy.createCategory.mockReturnValueOnce(
+        of({ id: 'cat-combos', name: 'Combos', codePrefix: 'COM', icon: '🎁', sortOrder: 3 })
+      );
+      quickBtn.click();
+      fixture.detectChanges();
+
+      expect(catalogServiceSpy.createCategory).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Combos', codePrefix: 'COM' })
+      );
+      expect(component.comboForm.categoryId).toBe('cat-combos');
+      expect(fixture.nativeElement.querySelector('[data-testid="quick-create-combo-category-btn"]')).toBeFalsy();
+    });
+  });
 });

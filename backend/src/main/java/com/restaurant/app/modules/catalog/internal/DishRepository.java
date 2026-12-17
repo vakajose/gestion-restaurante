@@ -10,7 +10,7 @@ import java.util.UUID;
 
 interface DishRepository extends JpaRepository<Dish, UUID> {
 
-    @Query("SELECT d FROM Dish d WHERE d.tenantId = :tenantId AND d.deletedAt IS NULL ORDER BY d.name ASC")
+    @Query("SELECT d FROM Dish d WHERE d.tenantId = :tenantId AND d.deletedAt IS NULL ORDER BY d.sortOrder ASC, d.name ASC")
     List<Dish> findByTenantIdOrderByNameAsc(@Param("tenantId") UUID tenantId);
 
     @Query("SELECT d FROM Dish d WHERE d.tenantId = :tenantId AND d.deletedAt IS NULL")
@@ -24,10 +24,10 @@ interface DishRepository extends JpaRepository<Dish, UUID> {
 
     boolean existsByTenantIdAndBranchIdIsNullAndCode(UUID tenantId, String code);
 
-    @Query("SELECT d FROM Dish d WHERE d.tenantId = :tenantId AND (d.branchId IS NULL OR d.branchId = :branchId) AND d.isActive = true AND d.deletedAt IS NULL ORDER BY d.name ASC")
+    @Query("SELECT d FROM Dish d WHERE d.tenantId = :tenantId AND (d.branchId IS NULL OR d.branchId = :branchId) AND d.isActive = true AND d.deletedAt IS NULL ORDER BY d.sortOrder ASC, d.name ASC")
     List<Dish> findActiveDishesForBranch(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId);
 
-    @Query("SELECT d FROM Dish d WHERE d.tenantId = :tenantId AND (d.branchId IS NULL OR d.branchId = :branchId) AND d.deletedAt IS NULL ORDER BY d.name ASC")
+    @Query("SELECT d FROM Dish d WHERE d.tenantId = :tenantId AND (d.branchId IS NULL OR d.branchId = :branchId) AND d.deletedAt IS NULL ORDER BY d.sortOrder ASC, d.name ASC")
     List<Dish> findAllDishesForBranch(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId);
 
     @Query("SELECT d.code FROM Dish d WHERE d.tenantId = :tenantId AND d.code LIKE :prefixPattern")

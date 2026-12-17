@@ -170,7 +170,7 @@ import {
           >
             <div>
               <p class="font-bold text-link text-sm">
-                {{ res.decision }} · {{ res.customerName || 'Socio' }}
+                {{ res.decisionLabel || res.decision }} · {{ res.customerName || 'Socio' }}
               </p>
               <p class="text-bodytext">{{ res.message }}</p>
             </div>
@@ -349,11 +349,11 @@ import {
                 <div class="min-w-0">
                   <p class="font-bold text-link truncate">{{ log.customerName || 'Desconocido' }}</p>
                   <p class="text-[11px] text-bodytext truncate">
-                    {{ log.planName || log.denialReason || log.credentialType }}
+                    {{ log.planName || log.denialReasonLabel || log.denialReason || log.credentialTypeLabel || log.credentialType }}
                   </p>
                 </div>
                 <app-badge [color]="log.decision === 'DENIED' ? 'error' : log.decision === 'GRANTED' ? 'success' : 'warning'" [dot]="true">
-                  {{ log.decision }}
+                  {{ log.decisionLabel || log.decision }}
                 </app-badge>
               </div>
             } @empty {

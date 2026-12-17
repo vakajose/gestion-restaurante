@@ -107,7 +107,8 @@ final class CatalogMapper {
             combo.getBasePrice(),
             combo.isActive(),
             itemDtos,
-            modifierGroupDtos
+            modifierGroupDtos,
+            combo.getSortOrder()
         );
     }
 }

@@ -433,7 +433,7 @@ describe('FinanceComponent', () => {
       fixture.detectChanges();
       expect(component.selectedSessionMenuOverlaps().length).toBeGreaterThan(0);
       const alert = fixture.nativeElement.querySelector('[data-testid="session-menu-overlap-warning"]');
-      expect(alert?.textContent).toContain('Menú incompatible');
+      expect(alert?.textContent).toContain('Lista de ventas incompatible');
     });
 
     it('debe bloquear cierre si hay turnos OPEN y abrir el modal consolidado al cerrar una jornada sin turnos abiertos', () => {
@@ -531,6 +531,32 @@ describe('FinanceComponent', () => {
       expect(breakdown.textContent).toContain('90.00');
       expect(breakdown.textContent).toContain('100.00');
       expect(breakdown.textContent).toContain('60.00');
+    });
+
+    it('migra Jornada, Gasto, Apertura de Turno y Consolidado a <app-drawer> relativo manteniendo Cierre Ciego en <app-modal> y usa vocabulario Lista(s) de Ventas (TASK-1054)', () => {
+      component.openOpenShiftModal();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="open-shift-drawer"]')).toBeTruthy();
+      component.closeOpenShiftModal();
+
+      component.openNewExpenseModal();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="new-expense-drawer"]')).toBeTruthy();
+      component.closeNewExpenseModal();
+
+      component.openOpenSessionModal();
+      fixture.detectChanges();
+      const sessionDrawer = fixture.nativeElement.querySelector('app-drawer[data-testid="open-session-drawer"]') as HTMLElement;
+      expect(sessionDrawer).toBeTruthy();
+      expect(sessionDrawer.textContent).toContain('Lista(s) de Ventas');
+      expect(sessionDrawer.textContent).toContain('Crear / Editar Listas de Venta');
+      expect(sessionDrawer.textContent).not.toContain('Menú(s) del Día');
+      component.closeOpenSessionModal();
+
+      // Cierre ciego de turno permanece como modal de foco exclusivo
+      component.openCloseShiftModal();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-modal[data-testid="close-shift-modal"]')).toBeTruthy();
     });
   });
 });

@@ -549,6 +549,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         dish.setItemType(request.resolvedItemType());
         dish.setInventoryStrategy(request.resolvedInventoryStrategy());
         dish.setAllowNegativeStockOverride(request.allowNegativeStockOverride());
+        dish.setSortOrder(request.resolvedSortOrder());
         if (request.imageUrl() != null && !request.imageUrl().isBlank()) {
             dish.setImageUrl(request.imageUrl().trim());
         }
@@ -615,7 +616,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             request.inventoryUnit(),
             request.initialStock(),
             request.minStock(),
-            request.baseUnitCost()
+            request.baseUnitCost(),
+            request.sortOrder()
         );
         return createDish(scopedRequest);
     }
@@ -659,6 +661,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
         }
         if (request.allowNegativeStockOverride() != null) {
             dish.setAllowNegativeStockOverride(request.allowNegativeStockOverride());
+        }
+        if (request.sortOrder() != null && request.sortOrder() >= 0) {
+            dish.setSortOrder(request.sortOrder());
         }
 
         Dish updated = dishRepository.save(dish);
@@ -823,7 +828,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
             dish.getImageUrl(),
             dish.getBranchId(),
             dish.getInventoryStrategy(),
-            dish.getItemType()
+            dish.getItemType(),
+            dish.isActive(),
+            dish.getSortOrder()
         );
     }
 
@@ -862,6 +869,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
         cloned.setInventoryStrategy(sourceDish.getInventoryStrategy());
         cloned.setAllowNegativeStockOverride(sourceDish.getAllowNegativeStockOverride());
         cloned.setImageUrl(sourceDish.getImageUrl());
+        cloned.setSortOrder(sourceDish.getSortOrder());
         Dish savedCloned = dishRepository.save(cloned);
 
         if (request.customRecipe() != null) {
@@ -974,7 +982,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                             dish.getBranchId(),
                             dish.getInventoryStrategy(),
                             dish.getItemType(),
-                            dish.isActive()
+                            dish.isActive(),
+                            dish.getSortOrder()
                         );
                     })
                     .toList();
@@ -1036,7 +1045,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                     dish.getBranchId(),
                     dish.getInventoryStrategy(),
                     dish.getItemType(),
-                    dish.isActive()
+                    dish.isActive(),
+                    dish.getSortOrder()
                 );
             })
             .toList();
@@ -1219,7 +1229,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             dish.getInventoryStrategy(),
             dish.getAllowNegativeStockOverride(),
             dish.getImageUrl(),
-            dish.getItemType()
+            dish.getItemType(),
+            dish.getSortOrder()
         );
     }
 
@@ -1311,6 +1322,7 @@ class CatalogServiceImpl implements CatalogPublicApi {
             request.description(),
             request.basePrice()
         );
+        combo.setSortOrder(request.resolvedSortOrder());
 
         if (request.items() != null) {
             populateComboItems(combo, tenantId, request.items());
@@ -1351,6 +1363,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
         combo.setName(request.name());
         combo.setDescription(request.description());
         combo.setBasePrice(request.basePrice());
+        if (request.sortOrder() != null && request.sortOrder() >= 0) {
+            combo.setSortOrder(request.sortOrder());
+        }
         combo.getItems().clear();
         combo.getModifierGroups().clear();
         comboRepository.flush();

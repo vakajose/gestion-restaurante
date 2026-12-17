@@ -1093,4 +1093,40 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V54__catalog_sort_order_and_pos_indexes.sql should add sort_order columns and partial POS indexes")
+    void v54ScriptShouldAddSortOrderAndPartialPosIndexes() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v54 = Arrays.stream(flyway.info().all())
+                .filter(m -> "54".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v54).isNotNull();
+        assertThat(v54.getScript()).isEqualTo("V54__catalog_sort_order_and_pos_indexes.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V54__catalog_sort_order_and_pos_indexes.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("ALTER TABLE dishes ADD COLUMN IF NOT EXISTS sort_order");
+        assertThat(sql).contains("ALTER TABLE combos ADD COLUMN IF NOT EXISTS sort_order");
+        assertThat(sql).contains("idx_dishes_tenant_pos_order");
+        assertThat(sql).contains("idx_dishes_tenant_cat_pos_order");
+        assertThat(sql).contains("idx_combos_tenant_pos_order");
+        assertThat(sql).contains("idx_combos_tenant_cat_pos_order");
+        assertThat(sql).contains("WHERE deleted_at IS NULL");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

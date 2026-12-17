@@ -15,8 +15,25 @@ public record ComboDto(
     BigDecimal basePrice,
     boolean isActive,
     List<ComboItemDto> items,
-    List<ModifierGroupDto> modifierGroups
+    List<ModifierGroupDto> modifierGroups,
+    int sortOrder
 ) {
+    public ComboDto(
+        UUID id,
+        UUID tenantId,
+        UUID branchId,
+        UUID categoryId,
+        String code,
+        String name,
+        String description,
+        BigDecimal basePrice,
+        boolean isActive,
+        List<ComboItemDto> items,
+        List<ModifierGroupDto> modifierGroups
+    ) {
+        this(id, tenantId, branchId, categoryId, code, name, description, basePrice, isActive, items, modifierGroups, 0);
+    }
+
     public ComboDto(
         UUID id,
         UUID tenantId,
@@ -29,7 +46,7 @@ public record ComboDto(
         boolean isActive,
         List<ComboItemDto> items
     ) {
-        this(id, tenantId, branchId, categoryId, code, name, description, basePrice, isActive, items, List.of());
+        this(id, tenantId, branchId, categoryId, code, name, description, basePrice, isActive, items, List.of(), 0);
     }
 
     public ComboDto {

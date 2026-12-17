@@ -29,6 +29,7 @@ import {
   CardComponent,
   ButtonComponent,
   BadgeComponent,
+  DrawerComponent,
   ModalComponent,
   FormFieldComponent,
   IconComponent,
@@ -47,6 +48,7 @@ import {
     CardComponent,
     ButtonComponent,
     BadgeComponent,
+    DrawerComponent,
     ModalComponent,
     FormFieldComponent,
     IconComponent,
@@ -512,7 +514,15 @@ export class FinanceComponent implements OnInit {
 
   // --- Acciones de Turno ---
 
+  private closeAllDrawers(): void {
+    this.showOpenShiftModal.set(false);
+    this.showNewExpenseModal.set(false);
+    this.showOpenSessionModal.set(false);
+    this.consolidatedSessionOverview.set(null);
+  }
+
   openOpenShiftModal(): void {
+    this.closeAllDrawers();
     this.initialCashInput.set(200);
     this.feedbackMessage.set(null);
     this.showOpenShiftModal.set(true);
@@ -588,6 +598,7 @@ export class FinanceComponent implements OnInit {
   // --- Acciones de Gastos ---
 
   openNewExpenseModal(): void {
+    this.closeAllDrawers();
     this.expenseDesc.set('');
     this.expenseAmount.set(0);
     this.expenseType.set('DAILY_OPERATIONAL');
@@ -736,6 +747,7 @@ export class FinanceComponent implements OnInit {
   }
 
   openOpenSessionModal(): void {
+    this.closeAllDrawers();
     const active = this.activeServiceSession();
     const customMenus = this.selectableDailyMenus();
     if (active) {
@@ -786,14 +798,14 @@ export class FinanceComponent implements OnInit {
     if (mode === 'DAILY_MENU' && menuIds.length === 0) {
       this.feedbackMessage.set({
         type: 'error',
-        text: 'Selecciona al menos un menú compatible para abrir la Jornada.',
+        text: 'Selecciona al menos una lista de ventas compatible para abrir la Jornada.',
       });
       return;
     }
     if (this.selectedSessionMenuOverlaps().length > 0) {
       this.feedbackMessage.set({
         type: 'error',
-        text: `Menú incompatible: ${this.selectedSessionMenuOverlaps().join(', ')}`,
+        text: `Lista de ventas incompatible: ${this.selectedSessionMenuOverlaps().join(', ')}`,
       });
       return;
     }
@@ -839,6 +851,7 @@ export class FinanceComponent implements OnInit {
     this.financeService.closeServiceSession(overview.session.id).subscribe({
       next: (closedOverview) => {
         this.isSubmitting.set(false);
+        this.closeAllDrawers();
         this.consolidatedSessionOverview.set(closedOverview);
         this.feedbackMessage.set({
           type: 'success',
@@ -855,6 +868,7 @@ export class FinanceComponent implements OnInit {
   }
 
   openSessionConsolidationModal(overview: ServiceSessionOverviewDto): void {
+    this.closeAllDrawers();
     this.consolidatedSessionOverview.set(overview);
   }
 

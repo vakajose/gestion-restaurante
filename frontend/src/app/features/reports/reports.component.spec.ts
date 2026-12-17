@@ -32,8 +32,23 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
             branchId: 'b1',
             customerName: 'Mateo Morales',
             credentialType: 'QR_CAMERA',
+            credentialTypeLabel: 'QR',
             decision: 'GRANTED',
+            decisionLabel: 'Permitido',
             checkedInAt: '2026-12-08T18:10:00Z',
+          },
+          {
+            id: 'log-2',
+            tenantId: 't1',
+            branchId: 'b1',
+            customerName: 'Lucía Denegada',
+            credentialType: 'CI',
+            credentialTypeLabel: 'Carnet (CI)',
+            decision: 'DENIED',
+            decisionLabel: 'Denegado',
+            denialReason: 'NO_SUBSCRIPTIONS',
+            denialReasonLabel: 'Sin suscripción vigente',
+            checkedInAt: '2026-12-08T18:20:00Z',
           },
         ],
       })
@@ -148,6 +163,9 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
 
     expect(fixture.nativeElement.querySelector('svg')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Mateo Morales');
+    expect(fixture.nativeElement.textContent).toContain('Permitido');
+    expect(fixture.nativeElement.textContent).toContain('Sin suscripción vigente');
+    expect(fixture.nativeElement.textContent).toContain('Carnet (CI)');
     expect(fixture.nativeElement.querySelector('[data-testid="reports-print-btn"]')).toBeTruthy();
 
     const coachesTab = fixture.nativeElement.querySelector('[data-testid="reports-tab-coaches"]') as HTMLButtonElement;

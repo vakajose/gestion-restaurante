@@ -524,6 +524,39 @@ class SubscriptionsAndAccessIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("N3: Check-In y Bitácora exponen decisionLabel, denialReasonLabel y credentialTypeLabel en español desde Backend (SSOT)")
+    void checkInAndLogsExposeSpanishSsotLabels() throws Exception {
+        String missingDoc = "MISS-" + UUID.randomUUID().toString().substring(0, 8);
+        mockMvc.perform(post("/api/v1/access/check-in")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "branchId": "%s",
+                      "credentialType": "CI",
+                      "credentialValue": "%s",
+                      "clientEventId": "%s"
+                    }
+                    """.formatted(branchId, missingDoc, UUID.randomUUID())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.decision").value("DENIED"))
+            .andExpect(jsonPath("$.decisionLabel").value("Denegado"))
+            .andExpect(jsonPath("$.denialReason").value("CUSTOMER_NOT_FOUND"))
+            .andExpect(jsonPath("$.denialReasonLabel").value("Socio o credencial no encontrado"));
+
+        mockMvc.perform(get("/api/v1/access/logs")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("size", "5"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].decision").value("DENIED"))
+            .andExpect(jsonPath("$.content[0].decisionLabel").value("Denegado"))
+            .andExpect(jsonPath("$.content[0].denialReason").value("CUSTOMER_NOT_FOUND"))
+            .andExpect(jsonPath("$.content[0].denialReasonLabel").value("Socio o credencial no encontrado"))
+            .andExpect(jsonPath("$.content[0].credentialTypeLabel").value("Carnet (CI)"));
+    }
+
     private <T> List<T> awaitListMatch(Supplier<List<T>> supplier, java.util.function.Predicate<List<T>> predicate)
         throws InterruptedException {
         List<T> current = supplier.get();

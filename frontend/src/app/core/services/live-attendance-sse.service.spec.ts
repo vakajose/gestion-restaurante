@@ -75,6 +75,27 @@ describe('LiveAttendanceSseService (N1 Behavioral)', () => {
     expect(service.events()[0].decision).toBe('GRANTED');
   });
 
+  it('conserva decisionLabel, denialReasonLabel y credentialTypeLabel al hidratar desde logs (SSOT)', () => {
+    service.seedFromLogs([
+      {
+        id: 'log-den-1',
+        tenantId: 't1',
+        branchId: 'b1',
+        customerName: 'Carlos Test',
+        credentialType: 'CI',
+        credentialTypeLabel: 'Carnet (CI)',
+        decision: 'DENIED',
+        decisionLabel: 'Denegado',
+        denialReason: 'NO_SUBSCRIPTIONS',
+        denialReasonLabel: 'Sin suscripción vigente',
+        checkedInAt: '2026-12-17T15:00:00Z',
+      },
+    ]);
+    expect(service.events()[0].decisionLabel).toBe('Denegado');
+    expect(service.events()[0].denialReasonLabel).toBe('Sin suscripción vigente');
+    expect(service.events()[0].credentialTypeLabel).toBe('Carnet (CI)');
+  });
+
   it('entra en estado error si no existe token en RAM', () => {
     mockToken = null;
     const fetchSpy = vi.spyOn(globalThis, 'fetch');

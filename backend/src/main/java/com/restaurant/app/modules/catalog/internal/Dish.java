@@ -48,6 +48,9 @@ class Dish {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    @Column(name = "sort_order", nullable = false, columnDefinition = "INTEGER DEFAULT 100")
+    private int sortOrder = 100;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -178,6 +181,14 @@ class Dish {
 
     public void setActive(boolean active) {
         isActive = active;
+    }
+
+    public int getSortOrder() {
+        return sortOrder;
+    }
+
+    public void setSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
     }
 
     public Instant getCreatedAt() {

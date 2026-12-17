@@ -78,6 +78,7 @@ export interface DishDto {
   initialStock?: number;
   minStock?: number;
   baseUnitCost?: number;
+  sortOrder?: number;
 }
 
 export interface CreateDishRequest {
@@ -98,6 +99,7 @@ export interface CreateDishRequest {
   initialStock?: number;
   minStock?: number;
   baseUnitCost?: number;
+  sortOrder?: number;
 }
 
 export interface DishPriceDto {
@@ -118,6 +120,7 @@ export interface DishPriceDto {
   imageUrl?: string | null;
   branchId?: string | null;
   itemType?: CatalogItemType;
+  sortOrder?: number;
 }
 
 export interface ModifierDto {
@@ -229,6 +232,7 @@ export interface ComboDto {
   isActive: boolean;
   items: ComboItemDto[];
   modifierGroups?: ModifierGroupDto[];
+  sortOrder?: number;
 }
 
 export interface CreateComboItemOptionRequest {
@@ -261,6 +265,7 @@ export interface CreateComboRequest {
   basePrice: number;
   items?: CreateComboItemRequest[];
   modifierGroupIds?: string[];
+  sortOrder?: number;
 }
 
 export type CourseType = 'STARTER' | 'MAIN' | 'DESSERT' | 'BEVERAGE' | 'GENERAL';

@@ -244,23 +244,23 @@
           </div>
         }
 
-        <!-- Barra Rápida de Favoritos Fijados por Cajero (TASK-1005 / TASK-1018 max 5 + emoji) -->
-        @if (financeService.hasOpenShift() && favoriteProducts().length > 0) {
+        <!-- Barra Rápida de Favoritos Fijados por Cajero (TASK-1005 / TASK-1018 / TASK-1054) -->
+        @if (financeService.hasOpenShift() && favoriteEntries().length > 0) {
           <div data-testid="pos-favorites-bar" class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
             <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 shrink-0 flex items-center gap-1">
               <app-icon name="star" size="xs"></app-icon>
-              <span>Favoritos ({{ favoriteProducts().length }}/5)</span>
+              <span>Favoritos ({{ favoriteEntries().length }}/5)</span>
             </span>
-            @for (fav of favoriteProducts(); track fav.id) {
+            @for (fav of favoriteEntries(); track fav.id) {
               <div class="inline-flex items-center rounded-[7px] border border-amber-400/50 bg-amber-50 dark:bg-amber-950/30 shrink-0 overflow-hidden">
                 <button
                   type="button"
                   [attr.data-testid]="'fav-quick-btn-' + fav.code"
                   [disabled]="!fav.isAvailable || fav.isSoldOut"
-                  (click)="addToCart(fav)"
+                  (click)="openFavoriteEntry(fav)"
                   class="px-2.5 py-1 text-xs font-semibold text-link dark:text-white hover:bg-amber-100 dark:hover:bg-amber-900/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
                 >
-                  <span data-testid="fav-dish-icon" class="text-sm leading-none shrink-0">{{ getDishThematicIcon(fav) }}</span>
+                  <span data-testid="fav-dish-icon" class="text-sm leading-none shrink-0">{{ fav.kind === 'COMBO' ? '🎁' : getDishThematicIcon(fav.product) }}</span>
                   <span>{{ fav.name }}</span>
                   <span class="text-[11px] font-bold text-primary">Bs. {{ fav.salePrice | number:'1.2-2' }}</span>
                 </button>
@@ -344,558 +344,595 @@
             <span class="animate-spin text-3xl mb-2">⏳</span>
             <p class="text-sm font-medium">Cargando menú...</p>
           </div>
-        } @else if (filteredProducts().length === 0 && filteredCombos().length === 0) {
+        } @else if (orderedPosItems().length === 0) {
           <div class="flex flex-col items-center justify-center h-48 text-bodytext dark:text-darklink text-center p-4">
             <span class="text-3xl mb-2">🍽️</span>
             <p class="text-sm font-semibold">No se encontraron productos ni combos</p>
             <p class="text-xs text-bodytext/70 mt-1">Intenta cambiar la categoría o el término de búsqueda.</p>
           </div>
         } @else if (catalogViewMode() === 'grid') {
-          <!-- MODO GALERÍA VISUAL CON FOTOGRAFÍAS Y FALLBACK TEMÁTICO (ADR-0021 / PB-036) -->
+          <!-- MODO GALERÍA VISUAL UNIFICADO ORDENADO POR PRIORIDAD (TASK-1054) -->
           <div data-testid="catalog-grid-view" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 pb-16 lg:pb-0">
-            <!-- Combos y Packs Gastronómicos -->
-            @for (combo of filteredCombos(); track combo.id) {
-              <div
-                role="button"
-                tabindex="0"
-                [attr.data-testid]="'combo-card-' + combo.code"
-                (click)="onComboClicked(combo)"
-                (keydown.enter)="onComboClicked(combo)"
-                class="group relative card p-3 rounded-[7px] border-2 border-primary/40 bg-lightprimary/20 dark:bg-primary/5 hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
-              >
-                <div>
-                  <!-- Contenedor superior con proporción fija homogénea para alineación de cuadrícula -->
-                  <div class="relative w-full h-28 sm:h-32 mb-2 overflow-hidden rounded-[6px] bg-gradient-to-br from-lightprimary/40 to-primary/10 dark:from-primary/20 dark:to-darkborder flex items-center justify-center text-3xl sm:text-4xl select-none shadow-xs">
-                    <span>🎁</span>
-                    <div class="absolute top-1.5 left-1.5 pointer-events-none">
-                      <span class="px-1.5 py-0.5 rounded-[4px] bg-primary text-white text-[10px] font-mono font-bold">
-                        {{ combo.code }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-between gap-1 mb-1">
-                    <span class="text-[10px] font-bold text-primary uppercase tracking-wider">
-                      Combo / Pack
-                    </span>
-                  </div>
-
-                  <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-2">
-                    {{ combo.name }}
-                  </h3>
-
-                  @if (combo.description) {
-                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-1 mt-0.5">
-                      {{ combo.description }}
-                    </p>
-                  }
-
-                  <div class="mt-1 flex flex-wrap gap-1">
-                    @for (item of combo.items; track item.id || item.name) {
-                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-dark border border-border dark:border-darkborder text-bodytext">
-                        {{ item.name }}
-                      </span>
-                    }
-                  </div>
-                </div>
-
-                <div class="mt-3 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
-                  <div class="text-primary font-bold text-base">
-                    Bs. {{ combo.basePrice | number:'1.2-2' }}
-                  </div>
-                  <button
-                    type="button"
-                    [attr.data-testid]="'add-combo-btn-' + combo.code"
-                    (click)="$event.stopPropagation(); onComboClicked(combo)"
-                    [disabled]="!financeService.hasOpenShift()"
-                    class="btn bg-primary text-white hover:bg-primaryemphasis text-xs py-1 px-2.5 min-h-[38px] rounded-[7px] font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <span>+</span>
-                    <span>Elegir</span>
-                  </button>
-                </div>
-              </div>
-            }
-
-            <!-- Platos Individuales con Fotografía o Fallback Homogéneo -->
-            @for (prod of filteredProducts(); track prod.id) {
-              <div
-                role="button"
-                tabindex="0"
-                [attr.data-testid]="'dish-card-' + prod.code"
-                (click)="addToCart(prod)"
-                (keydown.enter)="addToCart(prod)"
-                class="group relative card p-2.5 sm:p-3 rounded-[7px] border border-border dark:border-darkborder bg-white dark:bg-dark hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
-                [class.opacity-50]="!prod.isAvailable || prod.isSoldOut"
-                [class.pointer-events-none]="!prod.isAvailable || prod.isSoldOut"
-              >
-                <div>
-                  <!-- Contenedor Superior Homogéneo de Altura Fija (h-28 sm:h-32) -->
-                  <div class="relative w-full h-28 sm:h-32 mb-2 overflow-hidden rounded-[6px] bg-lightgray dark:bg-darkborder/40 shadow-xs">
-                    @if (getProductImageUrl(prod) && !hasImageError(prod)) {
-                      <img
-                        [src]="getProductImageUrl(prod)"
-                        (error)="onImgError(prod)"
-                        alt="{{ prod.name }}"
-                        loading="lazy"
-                        class="w-full h-full object-cover rounded-[6px] transition-transform duration-300 group-hover:scale-105"
-                        data-testid="dish-card-image"
-                      />
-                    } @else {
-                      <div
-                        class="w-full h-full bg-gradient-to-br from-lightprimary/30 to-lightgray dark:from-darkborder dark:to-dark flex items-center justify-center text-3xl sm:text-4xl select-none"
-                        data-testid="dish-card-fallback-icon"
-                      >
-                        {{ getDishThematicIcon(prod) }}
+            @for (entry of orderedPosItems(); track entry.kind + '-' + entry.id) {
+              @if (entry.kind === 'COMBO') {
+                @let combo = entry.combo;
+                <div
+                  role="button"
+                  tabindex="0"
+                  [attr.data-testid]="'combo-card-' + combo.code"
+                  (click)="onComboClicked(combo)"
+                  (keydown.enter)="onComboClicked(combo)"
+                  class="group relative card p-3 rounded-[7px] border-2 border-primary/40 bg-lightprimary/20 dark:bg-primary/5 hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
+                >
+                  <div>
+                    <div class="relative w-full h-28 sm:h-32 mb-2 overflow-hidden rounded-[6px] bg-gradient-to-br from-lightprimary/40 to-primary/10 dark:from-primary/20 dark:to-darkborder flex items-center justify-center text-3xl sm:text-4xl select-none shadow-xs">
+                      <span>🎁</span>
+                      <div class="absolute top-1.5 left-1.5 pointer-events-none">
+                        <span class="px-1.5 py-0.5 rounded-[4px] bg-primary text-white text-[10px] font-mono font-bold">
+                          {{ combo.code }}
+                        </span>
                       </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-1 mb-1">
+                      <span class="text-[10px] font-bold text-primary uppercase tracking-wider">
+                        Combo / Pack
+                      </span>
+                      <button
+                        type="button"
+                        [attr.data-testid]="'fav-toggle-' + combo.code"
+                        (click)="$event.stopPropagation(); toggleFavorite(combo.id)"
+                        [class.text-amber-500]="isFavorite(combo.id)"
+                        [class.text-bodytext/50]="!isFavorite(combo.id)"
+                        class="p-1 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                        [title]="isFavorite(combo.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                        [attr.aria-pressed]="isFavorite(combo.id)"
+                      >
+                        <app-icon name="star" size="xs"></app-icon>
+                      </button>
+                    </div>
+
+                    <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-2">
+                      {{ combo.name }}
+                    </h3>
+
+                    @if (combo.description) {
+                      <p class="text-xs text-bodytext dark:text-darklink line-clamp-1 mt-0.5">
+                        {{ combo.description }}
+                      </p>
                     }
 
-                    <!-- Insignias e información sobrepuesta -->
-                    <div class="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between pointer-events-none">
-                      <span class="px-1.5 py-0.5 rounded-[4px] bg-black/60 backdrop-blur-xs text-white text-[10px] font-mono font-bold">
-                        {{ prod.code }}
-                      </span>
-                      @if (prod.isSoldOut) {
-                        <span data-testid="badge-sold-out" class="text-[10px] font-bold text-white bg-error px-1.5 py-0.5 rounded-[4px] uppercase tracking-wider animate-pulse shadow-xs">
-                          AGOTADO
-                        </span>
-                      } @else if (prod.isUnlimited) {
-                        <span data-testid="badge-unlimited" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded-[4px] shadow-xs">
-                          ∞ Ilimitado
-                        </span>
-                      } @else if (prod.quota !== undefined && prod.quota !== null) {
-                        <span
-                          data-testid="badge-quota"
-                          [class.bg-success]="prod.quota > 3"
-                          [class.bg-warning]="prod.quota <= 3"
-                          class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded-[4px] shadow-xs"
-                        >
-                          Cupo: {{ prod.quota }}
-                        </span>
-                      } @else if (!prod.isAvailable) {
-                        <span class="text-[10px] font-semibold text-white bg-error/90 px-1.5 py-0.5 rounded-[4px]">
-                          Agotado
-                        </span>
-                      } @else if (prod.modifierGroups && prod.modifierGroups.length > 0) {
-                        <span class="text-[9px] font-bold text-primary bg-white/95 dark:bg-dark/95 px-1.5 py-0.5 rounded-[4px] shadow-xs">
-                          ⚙️ Extras
+                    <div class="mt-1 flex flex-wrap gap-1">
+                      @for (item of combo.items; track item.id || item.name) {
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-dark border border-border dark:border-darkborder text-bodytext">
+                          {{ item.name }}
                         </span>
                       }
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-between gap-1.5 mb-1">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      @if (prod.courseType) {
-                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
-                          {{ prod.courseType }}
-                        </span>
-                      }
-                      <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-1">
-                        {{ prod.name }}
-                      </h3>
+                  <div class="mt-3 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
+                    <div class="text-primary font-bold text-base">
+                      Bs. {{ combo.basePrice | number:'1.2-2' }}
                     </div>
                     <button
                       type="button"
-                      [attr.data-testid]="'fav-toggle-' + prod.code"
-                      (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
-                      [class.text-amber-500]="isFavorite(prod.id)"
-                      [class.text-bodytext/50]="!isFavorite(prod.id)"
-                      class="p-1 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
-                      [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
-                      [attr.aria-pressed]="isFavorite(prod.id)"
-                    >
-                      <app-icon name="star" size="xs"></app-icon>
-                    </button>
-                  </div>
-
-                  @if (prod.description) {
-                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-1">
-                      {{ prod.description }}
-                    </p>
-                  }
-                </div>
-
-                <div class="mt-2.5 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
-                  <div class="text-primary font-bold text-sm sm:text-base">
-                    Bs. {{ prod.salePrice | number:'1.2-2' }}
-                  </div>
-                  @if (getDishQuantityInCart(prod.id) > 0) {
-                    <div class="flex items-center gap-1 bg-lightprimary/40 dark:bg-primary/10 rounded-[7px] p-0.5 border border-primary/30">
-                      <button
-                        type="button"
-                        [attr.data-testid]="'dec-btn-' + prod.code"
-                        (click)="$event.stopPropagation(); decrementDishInCart(prod)"
-                        class="btn bg-lighterror text-error hover:bg-error hover:text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer"
-                        title="Reducir uno"
-                      >
-                        −
-                      </button>
-                      <span class="px-1.5 font-bold text-xs text-primary min-w-[20px] text-center">
-                        {{ getDishQuantityInCart(prod.id) }}
-                      </span>
-                      <button
-                        type="button"
-                        [attr.data-testid]="'inc-btn-' + prod.code"
-                        (click)="$event.stopPropagation(); addToCart(prod)"
-                        [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
-                        class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                        [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
-                      >
-                        +
-                      </button>
-                    </div>
-                  } @else {
-                    <button
-                      type="button"
-                      [attr.data-testid]="'add-btn-' + prod.code"
-                      (click)="$event.stopPropagation(); addToCart(prod)"
-                      [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
-                      class="btn btn-light-primary text-xs py-1 px-2.5 min-h-[36px] rounded-[7px] font-semibold flex items-center gap-1 group-hover:bg-primary group-hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      [attr.data-testid]="'add-combo-btn-' + combo.code"
+                      (click)="$event.stopPropagation(); onComboClicked(combo)"
+                      [disabled]="!financeService.hasOpenShift()"
+                      class="btn bg-primary text-white hover:bg-primaryemphasis text-xs py-1 px-2.5 min-h-[38px] rounded-[7px] font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <span>+</span>
-                      <span>{{ prod.isSoldOut ? 'Agotado' : 'Agregar' }}</span>
+                      <span>Elegir</span>
                     </button>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-        } @else if (catalogViewMode() === 'compact') {
-          <!-- MODO COMPACTO DE BOTONES DE ALTA DENSIDAD (ADR-0021 / PB-036) -->
-          <div data-testid="catalog-compact-view" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 pb-16 lg:pb-0">
-            <!-- Combos en modo compacto -->
-            @for (combo of filteredCombos(); track combo.id) {
-              <div
-                role="button"
-                tabindex="0"
-                [attr.data-testid]="'combo-card-' + combo.code"
-                (click)="onComboClicked(combo)"
-                (keydown.enter)="onComboClicked(combo)"
-                class="group relative card p-3 rounded-[7px] border-2 border-primary/40 bg-lightprimary/20 dark:bg-primary/5 hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
-              >
-                <div>
-                  <div class="flex items-center justify-between gap-1 mb-1.5">
-                    <span class="px-1.5 py-0.5 rounded-[4px] bg-primary text-white text-[10px] font-mono font-bold">
-                      🎁 {{ combo.code }}
-                    </span>
-                    <span class="text-[10px] font-bold text-primary uppercase tracking-wider">
-                      Combo / Pack
-                    </span>
                   </div>
-
-                  <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-2">
-                    {{ combo.name }}
-                  </h3>
-
-                  @if (combo.description) {
-                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 mt-0.5">
-                      {{ combo.description }}
-                    </p>
-                  }
                 </div>
-
-                <div class="mt-3 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
-                  <div class="text-primary font-bold text-base">
-                    Bs. {{ combo.basePrice | number:'1.2-2' }}
-                  </div>
-                  <button
-                    type="button"
-                    [attr.data-testid]="'add-combo-btn-' + combo.code"
-                    (click)="$event.stopPropagation(); onComboClicked(combo)"
-                    [disabled]="!financeService.hasOpenShift()"
-                    class="btn bg-primary text-white hover:bg-primaryemphasis text-xs py-1 px-2.5 min-h-[38px] rounded-[7px] font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <span>+</span>
-                    <span>Elegir</span>
-                  </button>
-                </div>
-              </div>
-            }
-
-            <!-- Platos en modo compacto -->
-            @for (prod of filteredProducts(); track prod.id) {
-              <div
-                role="button"
-                tabindex="0"
-                [attr.data-testid]="'dish-card-' + prod.code"
-                (click)="addToCart(prod)"
-                (keydown.enter)="addToCart(prod)"
-                class="group relative card p-3 rounded-[7px] border border-border dark:border-darkborder bg-white dark:bg-dark hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
-                [class.opacity-50]="!prod.isAvailable || prod.isSoldOut"
-                [class.pointer-events-none]="!prod.isAvailable || prod.isSoldOut"
-              >
-                <div>
-                  <div class="flex items-center justify-between gap-1 mb-1.5">
-                    <span class="px-1.5 py-0.5 rounded-[4px] bg-lightgray dark:bg-[#1b222c] text-[10px] font-mono font-bold text-bodytext dark:text-darklink">
-                      {{ prod.code }}
-                    </span>
-                    <div class="flex items-center gap-1">
-                      @if (prod.isSoldOut) {
-                        <span data-testid="badge-sold-out" class="text-[10px] font-bold text-white bg-error px-2 py-0.5 rounded-[4px] uppercase tracking-wider animate-pulse">
-                          AGOTADO
-                        </span>
-                      } @else if (prod.isUnlimited) {
-                        <span data-testid="badge-unlimited" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded-[4px]">
-                          ∞ Ilimitado
-                        </span>
-                      } @else if (prod.quota !== undefined && prod.quota !== null) {
-                        <span
-                          data-testid="badge-quota"
-                          [class.bg-success]="prod.quota > 3"
-                          [class.bg-warning]="prod.quota <= 3"
-                          class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded-[4px]"
+              } @else {
+                @let prod = entry.product;
+                <div
+                  role="button"
+                  tabindex="0"
+                  [attr.data-testid]="'dish-card-' + prod.code"
+                  (click)="addToCart(prod)"
+                  (keydown.enter)="addToCart(prod)"
+                  class="group relative card p-2.5 sm:p-3 rounded-[7px] border border-border dark:border-darkborder bg-white dark:bg-dark hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
+                  [class.opacity-50]="!prod.isAvailable || prod.isSoldOut"
+                  [class.pointer-events-none]="!prod.isAvailable || prod.isSoldOut"
+                >
+                  <div>
+                    <div class="relative w-full h-28 sm:h-32 mb-2 overflow-hidden rounded-[6px] bg-lightgray dark:bg-darkborder/40 shadow-xs">
+                      @if (getProductImageUrl(prod) && !hasImageError(prod)) {
+                        <img
+                          [src]="getProductImageUrl(prod)"
+                          (error)="onImgError(prod)"
+                          alt="{{ prod.name }}"
+                          loading="lazy"
+                          class="w-full h-full object-cover rounded-[6px] transition-transform duration-300 group-hover:scale-105"
+                          data-testid="dish-card-image"
+                        />
+                      } @else {
+                        <div
+                          class="w-full h-full bg-gradient-to-br from-lightprimary/30 to-lightgray dark:from-darkborder dark:to-dark flex items-center justify-center text-3xl sm:text-4xl select-none"
+                          data-testid="dish-card-fallback-icon"
                         >
-                          Cupo: {{ prod.quota }}
-                        </span>
-                      } @else if (!prod.isAvailable) {
-                        <span class="text-[10px] font-semibold text-error bg-lighterror px-1.5 py-0.5 rounded-[4px]">
-                          Agotado
-                        </span>
-                      } @else if (prod.modifierGroups && prod.modifierGroups.length > 0) {
-                        <span class="text-[9px] font-bold text-primary bg-lightprimary px-1.5 py-0.5 rounded-[4px]">
-                          ⚙️ Extras
-                        </span>
-                      } @else if (prod.categoryName) {
-                        <span class="text-[10px] font-medium text-bodytext/80 truncate max-w-[90px]">
-                          {{ prod.categoryName }}
-                        </span>
+                          {{ getDishThematicIcon(prod) }}
+                        </div>
                       }
+
+                      <div class="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between pointer-events-none">
+                        <span class="px-1.5 py-0.5 rounded-[4px] bg-black/60 backdrop-blur-xs text-white text-[10px] font-mono font-bold">
+                          {{ prod.code }}
+                        </span>
+                        @if (prod.isSoldOut) {
+                          <span data-testid="badge-sold-out" class="text-[10px] font-bold text-white bg-error px-1.5 py-0.5 rounded-[4px] uppercase tracking-wider animate-pulse shadow-xs">
+                            AGOTADO
+                          </span>
+                        } @else if (prod.isUnlimited) {
+                          <span data-testid="badge-unlimited" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded-[4px] shadow-xs">
+                            ∞ Ilimitado
+                          </span>
+                        } @else if (prod.quota !== undefined && prod.quota !== null) {
+                          <span
+                            data-testid="badge-quota"
+                            [class.bg-success]="prod.quota > 3"
+                            [class.bg-warning]="prod.quota <= 3"
+                            class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded-[4px] shadow-xs"
+                          >
+                            Cupo: {{ prod.quota }}
+                          </span>
+                        } @else if (!prod.isAvailable) {
+                          <span class="text-[10px] font-semibold text-white bg-error/90 px-1.5 py-0.5 rounded-[4px]">
+                            Agotado
+                          </span>
+                        } @else if (prod.modifierGroups && prod.modifierGroups.length > 0) {
+                          <span class="text-[9px] font-bold text-primary bg-white/95 dark:bg-dark/95 px-1.5 py-0.5 rounded-[4px] shadow-xs">
+                            ⚙️ Extras
+                          </span>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-1.5 mb-1">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        @if (prod.courseType) {
+                          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
+                            {{ prod.courseType }}
+                          </span>
+                        }
+                        <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-1">
+                          {{ prod.name }}
+                        </h3>
+                      </div>
                       <button
                         type="button"
                         [attr.data-testid]="'fav-toggle-' + prod.code"
                         (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
                         [class.text-amber-500]="isFavorite(prod.id)"
                         [class.text-bodytext/50]="!isFavorite(prod.id)"
-                        class="p-0.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                        class="p-1 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
                         [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
                         [attr.aria-pressed]="isFavorite(prod.id)"
                       >
                         <app-icon name="star" size="xs"></app-icon>
                       </button>
                     </div>
-                  </div>
 
-                  <div class="flex items-center gap-1.5">
-                    <span data-testid="compact-dish-icon" class="text-sm leading-none shrink-0">
-                      {{ getDishThematicIcon(prod) }}
-                    </span>
-                    @if (prod.courseType) {
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
-                        {{ prod.courseType }}
-                      </span>
+                    @if (prod.description) {
+                      <p class="text-xs text-bodytext dark:text-darklink line-clamp-1">
+                        {{ prod.description }}
+                      </p>
                     }
-                    <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-2">
-                      {{ prod.name }}
-                    </h3>
                   </div>
 
-                  @if (prod.description) {
-                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-1 mt-0.5">
-                      {{ prod.description }}
-                    </p>
-                  }
-                </div>
-
-                <div class="mt-3 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
-                  <div class="text-primary font-bold text-base">
-                    Bs. {{ prod.salePrice | number:'1.2-2' }}
-                  </div>
-                  @if (getDishQuantityInCart(prod.id) > 0) {
-                    <div class="flex items-center gap-1 bg-lightprimary/40 dark:bg-primary/10 rounded-[7px] p-0.5 border border-primary/30">
+                  <div class="mt-2.5 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
+                    <div class="text-primary font-bold text-sm sm:text-base">
+                      Bs. {{ prod.salePrice | number:'1.2-2' }}
+                    </div>
+                    @if (getDishQuantityInCart(prod.id) > 0) {
+                      <div class="flex items-center gap-1 bg-lightprimary/40 dark:bg-primary/10 rounded-[7px] p-0.5 border border-primary/30">
+                        <button
+                          type="button"
+                          [attr.data-testid]="'dec-btn-' + prod.code"
+                          (click)="$event.stopPropagation(); decrementDishInCart(prod)"
+                          class="btn bg-lighterror text-error hover:bg-error hover:text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer"
+                          title="Reducir uno"
+                        >
+                          −
+                        </button>
+                        <span class="px-1.5 font-bold text-xs text-primary min-w-[20px] text-center">
+                          {{ getDishQuantityInCart(prod.id) }}
+                        </span>
+                        <button
+                          type="button"
+                          [attr.data-testid]="'inc-btn-' + prod.code"
+                          (click)="$event.stopPropagation(); addToCart(prod)"
+                          [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
+                          class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
+                        >
+                          +
+                        </button>
+                      </div>
+                    } @else {
                       <button
                         type="button"
-                        [attr.data-testid]="'dec-btn-' + prod.code"
-                        (click)="$event.stopPropagation(); decrementDishInCart(prod)"
-                        class="btn bg-lighterror text-error hover:bg-error hover:text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer"
-                        title="Reducir uno"
-                      >
-                        −
-                      </button>
-                      <span class="px-1.5 font-bold text-xs text-primary min-w-[20px] text-center">
-                        {{ getDishQuantityInCart(prod.id) }}
-                      </span>
-                      <button
-                        type="button"
-                        [attr.data-testid]="'inc-btn-' + prod.code"
+                        [attr.data-testid]="'add-btn-' + prod.code"
                         (click)="$event.stopPropagation(); addToCart(prod)"
                         [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
-                        class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                        [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
+                        class="btn btn-light-primary text-xs py-1 px-2.5 min-h-[36px] rounded-[7px] font-semibold flex items-center gap-1 group-hover:bg-primary group-hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
-                        +
+                        <span>+</span>
+                        <span>{{ prod.isSoldOut ? 'Agotado' : 'Agregar' }}</span>
                       </button>
+                    }
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        } @else if (catalogViewMode() === 'compact') {
+          <!-- MODO COMPACTO DE BOTONES DE ALTA DENSIDAD ORDENADO POR PRIORIDAD (TASK-1054) -->
+          <div data-testid="catalog-compact-view" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 pb-16 lg:pb-0">
+            @for (entry of orderedPosItems(); track entry.kind + '-' + entry.id) {
+              @if (entry.kind === 'COMBO') {
+                @let combo = entry.combo;
+                <div
+                  role="button"
+                  tabindex="0"
+                  [attr.data-testid]="'combo-card-' + combo.code"
+                  (click)="onComboClicked(combo)"
+                  (keydown.enter)="onComboClicked(combo)"
+                  class="group relative card p-3 rounded-[7px] border-2 border-primary/40 bg-lightprimary/20 dark:bg-primary/5 hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
+                >
+                  <div>
+                    <div class="flex items-center justify-between gap-1 mb-1.5">
+                      <span class="px-1.5 py-0.5 rounded-[4px] bg-primary text-white text-[10px] font-mono font-bold">
+                        🎁 {{ combo.code }}
+                      </span>
+                      <div class="flex items-center gap-1">
+                        <span class="text-[10px] font-bold text-primary uppercase tracking-wider">
+                          Combo / Pack
+                        </span>
+                        <button
+                          type="button"
+                          [attr.data-testid]="'fav-toggle-' + combo.code"
+                          (click)="$event.stopPropagation(); toggleFavorite(combo.id)"
+                          [class.text-amber-500]="isFavorite(combo.id)"
+                          [class.text-bodytext/50]="!isFavorite(combo.id)"
+                          class="p-0.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                          [title]="isFavorite(combo.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                          [attr.aria-pressed]="isFavorite(combo.id)"
+                        >
+                          <app-icon name="star" size="xs"></app-icon>
+                        </button>
+                      </div>
                     </div>
-                  } @else {
+
+                    <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-2">
+                      {{ combo.name }}
+                    </h3>
+
+                    @if (combo.description) {
+                      <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 mt-0.5">
+                        {{ combo.description }}
+                      </p>
+                    }
+                  </div>
+
+                  <div class="mt-3 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
+                    <div class="text-primary font-bold text-base">
+                      Bs. {{ combo.basePrice | number:'1.2-2' }}
+                    </div>
                     <button
                       type="button"
-                      [attr.data-testid]="'add-btn-' + prod.code"
-                      (click)="$event.stopPropagation(); addToCart(prod)"
-                      [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
-                      class="btn btn-light-primary text-xs py-1 px-2.5 min-h-[38px] rounded-[7px] font-semibold flex items-center gap-1 group-hover:bg-primary group-hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      [attr.data-testid]="'add-combo-btn-' + combo.code"
+                      (click)="$event.stopPropagation(); onComboClicked(combo)"
+                      [disabled]="!financeService.hasOpenShift()"
+                      class="btn bg-primary text-white hover:bg-primaryemphasis text-xs py-1 px-2.5 min-h-[38px] rounded-[7px] font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <span>+</span>
-                      <span>{{ prod.isSoldOut ? 'Agotado' : 'Agregar' }}</span>
+                      <span>Elegir</span>
                     </button>
-                  }
+                  </div>
                 </div>
-              </div>
+              } @else {
+                @let prod = entry.product;
+                <div
+                  role="button"
+                  tabindex="0"
+                  [attr.data-testid]="'dish-card-' + prod.code"
+                  (click)="addToCart(prod)"
+                  (keydown.enter)="addToCart(prod)"
+                  class="group relative card p-3 rounded-[7px] border border-border dark:border-darkborder bg-white dark:bg-dark hover:border-primary hover:shadow-md transition-all flex flex-col justify-between cursor-pointer select-none"
+                  [class.opacity-50]="!prod.isAvailable || prod.isSoldOut"
+                  [class.pointer-events-none]="!prod.isAvailable || prod.isSoldOut"
+                >
+                  <div>
+                    <div class="flex items-center justify-between gap-1 mb-1.5">
+                      <span class="px-1.5 py-0.5 rounded-[4px] bg-lightgray dark:bg-[#1b222c] text-[10px] font-mono font-bold text-bodytext dark:text-darklink">
+                        {{ prod.code }}
+                      </span>
+                      <div class="flex items-center gap-1">
+                        @if (prod.isSoldOut) {
+                          <span data-testid="badge-sold-out" class="text-[10px] font-bold text-white bg-error px-2 py-0.5 rounded-[4px] uppercase tracking-wider animate-pulse">
+                            AGOTADO
+                          </span>
+                        } @else if (prod.isUnlimited) {
+                          <span data-testid="badge-unlimited" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded-[4px]">
+                            ∞ Ilimitado
+                          </span>
+                        } @else if (prod.quota !== undefined && prod.quota !== null) {
+                          <span
+                            data-testid="badge-quota"
+                            [class.bg-success]="prod.quota > 3"
+                            [class.bg-warning]="prod.quota <= 3"
+                            class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded-[4px]"
+                          >
+                            Cupo: {{ prod.quota }}
+                          </span>
+                        } @else if (!prod.isAvailable) {
+                          <span class="text-[10px] font-semibold text-error bg-lighterror px-1.5 py-0.5 rounded-[4px]">
+                            Agotado
+                          </span>
+                        } @else if (prod.modifierGroups && prod.modifierGroups.length > 0) {
+                          <span class="text-[9px] font-bold text-primary bg-lightprimary px-1.5 py-0.5 rounded-[4px]">
+                            ⚙️ Extras
+                          </span>
+                        } @else if (prod.categoryName) {
+                          <span class="text-[10px] font-medium text-bodytext/80 truncate max-w-[90px]">
+                            {{ prod.categoryName }}
+                          </span>
+                        }
+                        <button
+                          type="button"
+                          [attr.data-testid]="'fav-toggle-' + prod.code"
+                          (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
+                          [class.text-amber-500]="isFavorite(prod.id)"
+                          [class.text-bodytext/50]="!isFavorite(prod.id)"
+                          class="p-0.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                          [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                          [attr.aria-pressed]="isFavorite(prod.id)"
+                        >
+                          <app-icon name="star" size="xs"></app-icon>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                      <span data-testid="compact-dish-icon" class="text-sm leading-none shrink-0">
+                        {{ getDishThematicIcon(prod) }}
+                      </span>
+                      @if (prod.courseType) {
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
+                          {{ prod.courseType }}
+                        </span>
+                      }
+                      <h3 class="font-semibold text-sm text-link dark:text-white group-hover:text-primary transition-colors line-clamp-2">
+                        {{ prod.name }}
+                      </h3>
+                    </div>
+
+                    @if (prod.description) {
+                      <p class="text-xs text-bodytext dark:text-darklink line-clamp-1 mt-0.5">
+                        {{ prod.description }}
+                      </p>
+                    }
+                  </div>
+
+                  <div class="mt-3 pt-2 border-t border-border dark:border-darkborder flex items-center justify-between">
+                    <div class="text-primary font-bold text-base">
+                      Bs. {{ prod.salePrice | number:'1.2-2' }}
+                    </div>
+                    @if (getDishQuantityInCart(prod.id) > 0) {
+                      <div class="flex items-center gap-1 bg-lightprimary/40 dark:bg-primary/10 rounded-[7px] p-0.5 border border-primary/30">
+                        <button
+                          type="button"
+                          [attr.data-testid]="'dec-btn-' + prod.code"
+                          (click)="$event.stopPropagation(); decrementDishInCart(prod)"
+                          class="btn bg-lighterror text-error hover:bg-error hover:text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer"
+                          title="Reducir uno"
+                        >
+                          −
+                        </button>
+                        <span class="px-1.5 font-bold text-xs text-primary min-w-[20px] text-center">
+                          {{ getDishQuantityInCart(prod.id) }}
+                        </span>
+                        <button
+                          type="button"
+                          [attr.data-testid]="'inc-btn-' + prod.code"
+                          (click)="$event.stopPropagation(); addToCart(prod)"
+                          [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
+                          class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-7 h-7 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
+                        >
+                          +
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'add-btn-' + prod.code"
+                        (click)="$event.stopPropagation(); addToCart(prod)"
+                        [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
+                        class="btn btn-light-primary text-xs py-1 px-2.5 min-h-[38px] rounded-[7px] font-semibold flex items-center gap-1 group-hover:bg-primary group-hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <span>+</span>
+                        <span>{{ prod.isSoldOut ? 'Agotado' : 'Agregar' }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             }
           </div>
         } @else {
-          <!-- Modo Lista Compacta Táctil (min-h 56px por fila) -->
+          <!-- Modo Lista Compacta Táctil ORDENADA POR PRIORIDAD (TASK-1054) -->
           <div data-testid="catalog-list-view" class="flex flex-col divide-y divide-border dark:divide-darkborder pb-16 lg:pb-0">
-            @for (combo of filteredCombos(); track combo.id) {
-              <div
-                role="button"
-                tabindex="0"
-                [attr.data-testid]="'combo-card-' + combo.code"
-                (click)="onComboClicked(combo)"
-                (keydown.enter)="onComboClicked(combo)"
-                class="min-h-[56px] py-2.5 px-3 flex items-center justify-between gap-3 bg-lightprimary/15 dark:bg-primary/5 hover:bg-lightprimary/30 transition-colors cursor-pointer select-none"
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2">
-                    <span class="px-1.5 py-0.5 rounded bg-primary text-white text-[10px] font-mono font-bold shrink-0">
-                      🎁 {{ combo.code }}
-                    </span>
-                    <h3 class="font-semibold text-sm text-link dark:text-white truncate">
-                      {{ combo.name }}
-                    </h3>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-3 shrink-0">
-                  <span class="font-bold text-sm sm:text-base text-primary">
-                    Bs. {{ combo.basePrice | number:'1.2-2' }}
-                  </span>
-                  <button
-                    type="button"
-                    [attr.data-testid]="'add-combo-btn-' + combo.code"
-                    (click)="$event.stopPropagation(); onComboClicked(combo)"
-                    [disabled]="!financeService.hasOpenShift()"
-                    class="min-w-[44px] min-h-[44px] rounded-[7px] bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            }
-
-            @for (prod of filteredProducts(); track prod.id) {
-              <div
-                role="button"
-                tabindex="0"
-                [attr.data-testid]="'dish-card-' + prod.code"
-                (click)="addToCart(prod)"
-                (keydown.enter)="addToCart(prod)"
-                [class.opacity-50]="!prod.isAvailable || prod.isSoldOut"
-                [class.pointer-events-none]="!prod.isAvailable || prod.isSoldOut"
-                class="min-h-[56px] py-2.5 px-3 flex items-center justify-between gap-3 hover:bg-lightgray/40 dark:hover:bg-darkborder/20 transition-colors cursor-pointer select-none"
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2">
-                    <span
-                      data-testid="list-dish-icon"
-                      class="w-7 h-7 rounded-md bg-surface-muted border border-border/60 flex items-center justify-center text-sm shrink-0"
-                    >
-                      {{ getDishThematicIcon(prod) }}
-                    </span>
-                    <span class="px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-[10px] font-mono font-bold text-bodytext dark:text-darklink shrink-0">
-                      {{ prod.code }}
-                    </span>
-                    @if (prod.courseType) {
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
-                        {{ prod.courseType }}
+            @for (entry of orderedPosItems(); track entry.kind + '-' + entry.id) {
+              @if (entry.kind === 'COMBO') {
+                @let combo = entry.combo;
+                <div
+                  role="button"
+                  tabindex="0"
+                  [attr.data-testid]="'combo-card-' + combo.code"
+                  (click)="onComboClicked(combo)"
+                  (keydown.enter)="onComboClicked(combo)"
+                  class="min-h-[56px] py-2.5 px-3 flex items-center justify-between gap-3 bg-lightprimary/15 dark:bg-primary/5 hover:bg-lightprimary/30 transition-colors cursor-pointer select-none"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                      <span class="px-1.5 py-0.5 rounded bg-primary text-white text-[10px] font-mono font-bold shrink-0">
+                        🎁 {{ combo.code }}
                       </span>
-                    }
-                    <h3 class="font-semibold text-sm text-link dark:text-white truncate">
-                      {{ prod.name }}
-                    </h3>
-                    @if (prod.isSoldOut) {
-                      <span data-testid="badge-sold-out-list" class="text-[10px] font-bold text-white bg-error px-2 py-0.5 rounded uppercase tracking-wider shrink-0">
-                        AGOTADO
-                      </span>
-                    } @else if (prod.isUnlimited) {
-                      <span data-testid="badge-unlimited-list" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded shrink-0">
-                        ∞ Ilimitado
-                      </span>
-                    } @else if (prod.quota !== undefined && prod.quota !== null) {
-                      <span
-                        data-testid="badge-quota-list"
-                        [class.bg-success]="prod.quota > 3"
-                        [class.bg-warning]="prod.quota <= 3"
-                        class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded shrink-0"
-                      >
-                        Cupo: {{ prod.quota }}
-                      </span>
-                    } @else if (!prod.isAvailable) {
-                      <span class="text-[10px] font-semibold text-error bg-lighterror px-1.5 py-0.5 rounded shrink-0">
-                        Agotado
-                      </span>
-                    }
-                  </div>
-                  @if (prod.categoryName) {
-                    <span class="text-[11px] text-bodytext dark:text-darklink block truncate">
-                      {{ prod.categoryName }}
-                    </span>
-                  }
-                </div>
-
-                <div class="flex items-center gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    [attr.data-testid]="'fav-toggle-' + prod.code"
-                    (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
-                    [class.text-amber-500]="isFavorite(prod.id)"
-                    [class.text-bodytext/50]="!isFavorite(prod.id)"
-                    class="p-1.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
-                    [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
-                    [attr.aria-pressed]="isFavorite(prod.id)"
-                  >
-                    <app-icon name="star" size="xs"></app-icon>
-                  </button>
-                  <span class="font-bold text-sm sm:text-base text-primary">
-                    Bs. {{ prod.salePrice | number:'1.2-2' }}
-                  </span>
-                  @if (getDishQuantityInCart(prod.id) > 0) {
-                    <div class="flex items-center gap-1 bg-lightprimary/40 dark:bg-primary/10 rounded-[7px] p-0.5 border border-primary/30">
-                      <button
-                        type="button"
-                        [attr.data-testid]="'dec-btn-' + prod.code"
-                        (click)="$event.stopPropagation(); decrementDishInCart(prod)"
-                        class="btn bg-lighterror text-error hover:bg-error hover:text-white text-xs w-8 h-8 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer"
-                        title="Reducir uno"
-                      >
-                        −
-                      </button>
-                      <span class="px-1.5 font-bold text-xs text-primary min-w-[20px] text-center">
-                        {{ getDishQuantityInCart(prod.id) }}
-                      </span>
-                      <button
-                        type="button"
-                        [attr.data-testid]="'inc-btn-' + prod.code"
-                        (click)="$event.stopPropagation(); addToCart(prod)"
-                        [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
-                        class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-8 h-8 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                        [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
-                      >
-                        +
-                      </button>
+                      <h3 class="font-semibold text-sm text-link dark:text-white truncate">
+                        {{ combo.name }}
+                      </h3>
                     </div>
-                  } @else {
+                  </div>
+
+                  <div class="flex items-center gap-2.5 shrink-0">
                     <button
                       type="button"
-                      [attr.data-testid]="'add-btn-' + prod.code"
-                      (click)="$event.stopPropagation(); addToCart(prod)"
-                      [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
-                      class="min-w-[44px] min-h-[44px] rounded-[7px] bg-lightprimary text-primary hover:bg-primary hover:text-white font-bold text-base flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      [attr.data-testid]="'fav-toggle-' + combo.code"
+                      (click)="$event.stopPropagation(); toggleFavorite(combo.id)"
+                      [class.text-amber-500]="isFavorite(combo.id)"
+                      [class.text-bodytext/50]="!isFavorite(combo.id)"
+                      class="p-1.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                      [title]="isFavorite(combo.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                      [attr.aria-pressed]="isFavorite(combo.id)"
+                    >
+                      <app-icon name="star" size="xs"></app-icon>
+                    </button>
+                    <span class="font-bold text-sm sm:text-base text-primary">
+                      Bs. {{ combo.basePrice | number:'1.2-2' }}
+                    </span>
+                    <button
+                      type="button"
+                      [attr.data-testid]="'add-combo-btn-' + combo.code"
+                      (click)="$event.stopPropagation(); onComboClicked(combo)"
+                      [disabled]="!financeService.hasOpenShift()"
+                      class="min-w-[44px] min-h-[44px] rounded-[7px] bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       +
                     </button>
-                  }
+                  </div>
                 </div>
-              </div>
+              } @else {
+                @let prod = entry.product;
+                <div
+                  role="button"
+                  tabindex="0"
+                  [attr.data-testid]="'dish-card-' + prod.code"
+                  (click)="addToCart(prod)"
+                  (keydown.enter)="addToCart(prod)"
+                  [class.opacity-50]="!prod.isAvailable || prod.isSoldOut"
+                  [class.pointer-events-none]="!prod.isAvailable || prod.isSoldOut"
+                  class="min-h-[56px] py-2.5 px-3 flex items-center justify-between gap-3 hover:bg-lightgray/40 dark:hover:bg-darkborder/20 transition-colors cursor-pointer select-none"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                      <span
+                        data-testid="list-dish-icon"
+                        class="w-7 h-7 rounded-md bg-surface-muted border border-border/60 flex items-center justify-center text-sm shrink-0"
+                      >
+                        {{ getDishThematicIcon(prod) }}
+                      </span>
+                      <span class="px-1.5 py-0.5 rounded bg-lightgray dark:bg-darkborder text-[10px] font-mono font-bold text-bodytext dark:text-darklink shrink-0">
+                        {{ prod.code }}
+                      </span>
+                      @if (prod.courseType) {
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-lightsecondary text-secondary shrink-0">
+                          {{ prod.courseType }}
+                        </span>
+                      }
+                      <h3 class="font-semibold text-sm text-link dark:text-white truncate">
+                        {{ prod.name }}
+                      </h3>
+                      @if (prod.isSoldOut) {
+                        <span data-testid="badge-sold-out-list" class="text-[10px] font-bold text-white bg-error px-2 py-0.5 rounded uppercase tracking-wider shrink-0">
+                          AGOTADO
+                        </span>
+                      } @else if (prod.isUnlimited) {
+                        <span data-testid="badge-unlimited-list" class="text-[10px] font-bold text-white bg-primary px-1.5 py-0.5 rounded shrink-0">
+                          ∞ Ilimitado
+                        </span>
+                      } @else if (prod.quota !== undefined && prod.quota !== null) {
+                        <span
+                          data-testid="badge-quota-list"
+                          [class.bg-success]="prod.quota > 3"
+                          [class.bg-warning]="prod.quota <= 3"
+                          class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded shrink-0"
+                        >
+                          Cupo: {{ prod.quota }}
+                        </span>
+                      } @else if (!prod.isAvailable) {
+                        <span class="text-[10px] font-semibold text-error bg-lighterror px-1.5 py-0.5 rounded shrink-0">
+                          Agotado
+                        </span>
+                      }
+                    </div>
+                    @if (prod.categoryName) {
+                      <span class="text-[11px] text-bodytext dark:text-darklink block truncate">
+                        {{ prod.categoryName }}
+                      </span>
+                    }
+                  </div>
+
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      [attr.data-testid]="'fav-toggle-' + prod.code"
+                      (click)="$event.stopPropagation(); toggleFavorite(prod.id)"
+                      [class.text-amber-500]="isFavorite(prod.id)"
+                      [class.text-bodytext/50]="!isFavorite(prod.id)"
+                      class="p-1.5 rounded hover:bg-lightgray dark:hover:bg-darkborder shrink-0 cursor-pointer transition-colors"
+                      [title]="isFavorite(prod.id) ? 'Quitar de favoritos' : 'Fijar en favoritos'"
+                      [attr.aria-pressed]="isFavorite(prod.id)"
+                    >
+                      <app-icon name="star" size="xs"></app-icon>
+                    </button>
+                    <span class="font-bold text-sm sm:text-base text-primary">
+                      Bs. {{ prod.salePrice | number:'1.2-2' }}
+                    </span>
+                    @if (getDishQuantityInCart(prod.id) > 0) {
+                      <div class="flex items-center gap-1 bg-lightprimary/40 dark:bg-primary/10 rounded-[7px] p-0.5 border border-primary/30">
+                        <button
+                          type="button"
+                          [attr.data-testid]="'dec-btn-' + prod.code"
+                          (click)="$event.stopPropagation(); decrementDishInCart(prod)"
+                          class="btn bg-lighterror text-error hover:bg-error hover:text-white text-xs w-8 h-8 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer"
+                          title="Reducir uno"
+                        >
+                          −
+                        </button>
+                        <span class="px-1.5 font-bold text-xs text-primary min-w-[20px] text-center">
+                          {{ getDishQuantityInCart(prod.id) }}
+                        </span>
+                        <button
+                          type="button"
+                          [attr.data-testid]="'inc-btn-' + prod.code"
+                          (click)="$event.stopPropagation(); addToCart(prod)"
+                          [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
+                          class="btn bg-primary hover:bg-primaryemphasis text-white text-xs w-8 h-8 min-h-0 p-0 rounded-[5px] font-bold flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          [title]="isProductQuotaReached(prod) ? 'Cupo máximo alcanzado' : 'Agregar otro'"
+                        >
+                          +
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'add-btn-' + prod.code"
+                        (click)="$event.stopPropagation(); addToCart(prod)"
+                        [disabled]="!prod.isAvailable || isProductQuotaReached(prod)"
+                        class="min-w-[44px] min-h-[44px] rounded-[7px] bg-lightprimary text-primary hover:bg-primary hover:text-white font-bold text-base flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        +
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             }
           </div>
         }

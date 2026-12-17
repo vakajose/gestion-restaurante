@@ -266,6 +266,7 @@ export interface CachedProduct {
   courseType?: string | null;
   imageUrl?: string | null;
   itemType?: 'PHYSICAL_PRODUCT' | 'SERVICE';
+  sortOrder?: number;
 }
 
 export interface ActiveShiftEntity {

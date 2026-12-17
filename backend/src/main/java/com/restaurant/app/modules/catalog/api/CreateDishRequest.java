@@ -54,8 +54,36 @@ public record CreateDishRequest(
     BigDecimal minStock,
 
     @DecimalMin(value = "0.0000", inclusive = true, message = "El costo base no puede ser negativo")
-    BigDecimal baseUnitCost
+    BigDecimal baseUnitCost,
+
+    Integer sortOrder
 ) {
+    public CreateDishRequest(
+        UUID categoryId,
+        UUID branchId,
+        String code,
+        String name,
+        String description,
+        BigDecimal salePrice,
+        Boolean isActive,
+        List<DishRecipeItemRequest> recipeItems,
+        InventoryStrategy inventoryStrategy,
+        Boolean allowNegativeStockOverride,
+        String imageUrl,
+        CatalogItemType itemType,
+        Boolean syncToInventory,
+        String inventoryUnit,
+        BigDecimal initialStock,
+        BigDecimal minStock,
+        BigDecimal baseUnitCost
+    ) {
+        this(
+            categoryId, branchId, code, name, description, salePrice, isActive, recipeItems,
+            inventoryStrategy, allowNegativeStockOverride, imageUrl, itemType, syncToInventory,
+            inventoryUnit, initialStock, minStock, baseUnitCost, null
+        );
+    }
+
     public CreateDishRequest(
         UUID categoryId,
         UUID branchId,
@@ -185,5 +213,9 @@ public record CreateDishRequest(
 
     public CatalogItemType resolvedItemType() {
         return itemType != null ? itemType : CatalogItemType.PHYSICAL_PRODUCT;
+    }
+
+    public int resolvedSortOrder() {
+        return sortOrder != null && sortOrder >= 0 ? sortOrder : 100;
     }
 }

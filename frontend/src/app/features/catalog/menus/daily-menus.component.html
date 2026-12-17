@@ -1,5 +1,6 @@
 <ng-template #menusContent>
-  <div class="space-y-6 tecton-tab-enter">
+  <div class="flex flex-col lg:flex-row items-start gap-5 w-full relative min-w-0">
+    <div class="flex-1 min-w-0 w-full space-y-6 tecton-tab-enter">
     <!-- Retorno fluido hacia Apertura de Turno POS si fue invocado desde allí -->
     @if (returnToPosOpenShift()) {
       <div
@@ -247,24 +248,26 @@
                 }
               </div>
 
-              <!-- Acciones de Menú -->
+              <!-- Acciones de Lista / Menú -->
               <div class="flex items-center justify-end gap-1.5 flex-wrap pt-2 border-t border-border/60 dark:border-darkborder/60">
                 <button
                   type="button"
                   (click)="openEditModal(menu)"
-                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-link dark:text-white cursor-pointer"
+                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-link dark:text-white cursor-pointer inline-flex items-center gap-1"
                   [attr.data-testid]="'btn-edit-menu-' + menu.id"
                 >
-                  ✏️ Editar
+                  <app-icon name="pen-new-square" size="xs"></app-icon>
+                  <span>Editar</span>
                 </button>
                 <button
                   type="button"
                   (click)="duplicateMenu(menu)"
                   [disabled]="isSaving()"
-                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-primary cursor-pointer disabled:opacity-50"
+                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-primary cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
                   [attr.data-testid]="'btn-duplicate-menu-' + menu.id"
                 >
-                  📄 Duplicar
+                  <app-icon name="copy" size="xs"></app-icon>
+                  <span>Duplicar</span>
                 </button>
                 @if (branches().length >= 2) {
                   <button
@@ -273,7 +276,7 @@
                     class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-bodytext dark:text-darklink cursor-pointer"
                     [attr.data-testid]="'btn-clone-menu-' + menu.id"
                   >
-                    📋 Clonar a Sucursal
+                    Clonar a Sucursal
                   </button>
                 }
                 @if (!menu.isFullCatalog) {
@@ -281,32 +284,32 @@
                     <button
                       type="button"
                       (click)="openMenuLifecycleAction(menu, 'DISABLE')"
-                      class="px-2.5 py-1 text-xs font-semibold rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer inline-flex items-center gap-1"
                       [attr.data-testid]="'btn-pause-menu-' + menu.id"
-                      title="Pausar menú"
+                      title="Deshabilitar lista"
                     >
-                      ⏸️
+                      <app-icon name="power" size="xs"></app-icon>
                     </button>
                   } @else {
                     <button
                       type="button"
                       (click)="reactivateMenu(menu)"
-                      class="px-2.5 py-1 text-xs font-semibold rounded border border-primary/40 text-primary hover:bg-primary/10 cursor-pointer"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-primary/40 text-primary hover:bg-primary/10 cursor-pointer inline-flex items-center gap-1"
                       [attr.data-testid]="'btn-reactivate-menu-' + menu.id"
-                      title="Reactivar menú"
+                      title="Habilitar lista"
                     >
-                      ▶️
+                      <app-icon name="check-circle" size="xs"></app-icon>
                     </button>
                   }
                   @if (canDeleteCatalog()) {
                     <button
                       type="button"
                       (click)="requestDeleteMenu(menu)"
-                      class="px-2.5 py-1 text-xs font-semibold rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center"
                       [attr.data-testid]="'btn-delete-menu-' + menu.id"
-                      title="Archivar menú"
+                      title="Archivar lista"
                     >
-                      🗑️
+                      <app-icon name="trash-bin" size="xs"></app-icon>
                     </button>
                   }
                 }
@@ -318,123 +321,134 @@
     }
   </div>
 
-  <!-- Modal Crear / Editar Lista de Ventas / Menú -->
-  <app-modal
+  <!-- Sidebar Relativo Crear / Editar Lista de Ventas / Menú (2 Steppers) -->
+  <app-drawer
+    data-testid="daily-menu-drawer"
     [isOpen]="showCreateModal()"
     [title]="editingMenuId() ? 'Editar ' + entitySingular() : 'Nueva ' + entitySingular()"
-    subtitle="Configura el modo de selección (Inclusión o Exclusión), reglas automáticas por categoría o tipado, excepciones y días predeterminados."
-    size="lg"
-    [hasCustomFooter]="true"
-    [formErrorSummary]="showCreateModal() ? errorMessage() : null"
-    (closeModal)="closeCreateModal()"
+    subtitle="Configura días de activación automática, reglas de lote y vendibles incluidos."
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeCreateModal()"
   >
     <div class="space-y-4 text-sm">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label for="input-menu-name" class="block text-xs font-semibold text-link dark:text-white mb-1">
-            Nombre de {{ entitySingular() }} *
-          </label>
-          <input
-            id="input-menu-name"
-            type="text"
-            [placeholder]="'Ej: ' + entitySingular() + ' Fin de Semana'"
-            [ngModel]="formName()"
-            (ngModelChange)="formName.set($event)"
-            class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
-            data-testid="input-menu-name"
-          />
+      @if (errorMessage(); as formErr) {
+        <div role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium">
+          {{ formErr }}
         </div>
+      }
 
-        <div>
-          <label for="input-menu-desc" class="block text-xs font-semibold text-link dark:text-white mb-1">
-            Descripción / Notas
-          </label>
-          <input
-            id="input-menu-desc"
-            type="text"
-            placeholder="Ej: Catálogo habilitado para turno tarde"
-            [ngModel]="formDescription()"
-            (ngModelChange)="formDescription.set($event)"
-            class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
-          />
-        </div>
-      </div>
+      <!-- Paso 1: Identidad y Días de Activación Automática -->
+      <app-step-section
+        testId="menu-step-1"
+        [stepNumber]="1"
+        title="Identidad y Días de Activación"
+        subtitle="Nombre, descripción y días predeterminados en Finanzas y Caja."
+        [summary]="menuStep1Summary()"
+        [expanded]="menuDrawerStep() === 1"
+        [completed]="menuDrawerStep() > 1 && !!formName().trim()"
+        (headerClick)="menuDrawerStep.set(1)"
+      >
+        <div class="space-y-3 pt-1">
+          <div>
+            <label for="input-menu-name" class="block text-xs font-semibold text-link dark:text-white mb-1">
+              Nombre de {{ entitySingular() }} *
+            </label>
+            <input
+              id="input-menu-name"
+              type="text"
+              [placeholder]="'Ej: ' + entitySingular() + ' Fin de Semana'"
+              [ngModel]="formName()"
+              (ngModelChange)="formName.set($event)"
+              class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
+              data-testid="input-menu-name"
+            />
+          </div>
 
-      <!-- Selector Multi-Día Predeterminado (Con código visual de días ocupados, máx. 1 por día) -->
-      <div class="p-3 rounded-lg border border-border dark:border-darkborder bg-lightgray/20 dark:bg-darkborder/15 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-link dark:text-white">
-            Días predeterminados (Auto-sugerido / Auto-apertura en Finanzas y Caja)
-          </span>
-          <div class="flex items-center gap-3 text-[11px] text-bodytext dark:text-darklink">
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block"></span> Asignado</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-warning/70 inline-block"></span> Ocupado por otro menú</span>
+          <div>
+            <label for="input-menu-desc" class="block text-xs font-semibold text-link dark:text-white mb-1">
+              Descripción / Notas
+            </label>
+            <input
+              id="input-menu-desc"
+              type="text"
+              placeholder="Ej: Catálogo habilitado para turno tarde"
+              [ngModel]="formDescription()"
+              (ngModelChange)="formDescription.set($event)"
+              class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
+            />
+          </div>
+
+          <!-- Selector Único de Días de Activación Automática en Jornada -->
+          <div class="p-3 rounded-lg border border-border dark:border-darkborder bg-lightgray/20 dark:bg-darkborder/15 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-link dark:text-white">
+                Días de activación automática en Jornada
+              </span>
+              <div class="flex items-center gap-3 text-[11px] text-bodytext dark:text-darklink">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block"></span> Asignado</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-warning/70 inline-block"></span> Ocupado por otra lista</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5" data-testid="default-days-chips">
+              @for (chip of defaultDayChips; track chip.value) {
+                @let selected = isDefaultDaySelected(chip.value);
+                @let occupiedBy = getOccupiedOwnerName(chip.value);
+                <button
+                  type="button"
+                  (click)="toggleDefaultDayChip(chip.value)"
+                  [attr.data-testid]="'default-day-chip-' + chip.value"
+                  [title]="occupiedBy ? 'Ocupado por: ' + occupiedBy + ' (clic para asignar a esta lista)' : 'Asignar ' + chip.label"
+                  class="px-2.5 py-1.5 text-xs font-bold rounded-md border transition-colors cursor-pointer flex items-center gap-1"
+                  [ngClass]="{
+                    'bg-primary text-white border-primary shadow-xs': selected,
+                    'bg-lightwarning/80 text-warning border-warning/60 hover:border-warning': !selected && !!occupiedBy,
+                    'bg-surface dark:bg-darksurface text-bodytext dark:text-darklink border-border hover:border-primary': !selected && !occupiedBy
+                  }"
+                >
+                  <span>{{ chip.label }}</span>
+                  @if (occupiedBy && !selected) {
+                    <span class="w-1.5 h-1.5 rounded-full bg-warning inline-block"></span>
+                  }
+                </button>
+              }
+            </div>
+
+            @if (conflictingDefaultDayReassignments().length > 0) {
+              <p class="text-[11px] text-warning font-medium" data-testid="default-day-conflict-warning">
+                ⚠️ Al guardar, se reasignará el día desde otra lista:
+                @for (c of conflictingDefaultDayReassignments(); track c.dayLabel; let last = $last) {
+                  <strong>{{ c.dayLabel }}</strong> ({{ c.menuName }}){{ last ? '.' : ', ' }}
+                }
+              </p>
+            }
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="button" (click)="menuDrawerStep.set(2)" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer">
+              Siguiente: Reglas e Ítems →
+            </button>
           </div>
         </div>
+      </app-step-section>
 
-        <div class="flex flex-wrap items-center gap-2" data-testid="default-days-chips">
-          @for (chip of defaultDayChips; track chip.value) {
-            @let selected = isDefaultDaySelected(chip.value);
-            @let occupiedBy = getOccupiedOwnerName(chip.value);
-            <button
-              type="button"
-              (click)="toggleDefaultDayChip(chip.value)"
-              [attr.data-testid]="'default-day-chip-' + chip.value"
-              [title]="occupiedBy ? 'Ocupado por: ' + occupiedBy + ' (clic para asignar a este menú)' : 'Asignar ' + chip.label"
-              class="px-3 py-1.5 text-xs font-bold rounded-md border transition-colors cursor-pointer flex items-center gap-1.5"
-              [ngClass]="{
-                'bg-primary text-white border-primary shadow-xs': selected,
-                'bg-lightwarning/80 text-warning border-warning/60 hover:border-warning': !selected && !!occupiedBy,
-                'bg-surface dark:bg-darksurface text-bodytext dark:text-darklink border-border hover:border-primary': !selected && !occupiedBy
-              }"
-            >
-              <span>{{ chip.label }}</span>
-              @if (occupiedBy && !selected) {
-                <span class="w-1.5 h-1.5 rounded-full bg-warning inline-block"></span>
-              }
-            </button>
-          }
-        </div>
-
-        @if (conflictingDefaultDayReassignments().length > 0) {
-          <p class="text-[11px] text-warning font-medium" data-testid="default-day-conflict-warning">
-            ⚠️ Al guardar, se reasignará el día desde otro menú:
-            @for (c of conflictingDefaultDayReassignments(); track c.dayLabel; let last = $last) {
-              <strong>{{ c.dayLabel }}</strong> ({{ c.menuName }}){{ last ? '.' : ', ' }}
-            }
-          </p>
-        }
-      </div>
-
-      <!-- Días de Aplicación Habitual (Filtro semanal visual) -->
-      <div>
-        <span class="block text-xs font-semibold text-link dark:text-white mb-1.5">
-          Etiqueta de Días de Uso Frecuente
-        </span>
-        <div class="flex items-center gap-1.5 flex-wrap" data-testid="multi-day-selector">
-          @for (day of weekDays; track day.value) {
-            <button
-              type="button"
-              (click)="toggleDayOfWeek(day.value)"
-              [class.bg-primary]="isDaySelected(day.value)"
-              [class.text-white]="isDaySelected(day.value)"
-              [class.border-primary]="isDaySelected(day.value)"
-              [class.bg-surface]="!isDaySelected(day.value)"
-              [class.text-bodytext]="!isDaySelected(day.value)"
-              class="px-2.5 py-1 text-xs font-semibold rounded-md border border-border transition-colors hover:border-primary cursor-pointer"
-              [attr.data-testid]="'day-btn-' + day.value.toLowerCase()"
-            >
-              {{ day.short }}
-            </button>
-          }
-        </div>
-      </div>
-
-      @if (editingMenuIsFullCatalog()) {
-        <div class="p-3 rounded-lg border border-primary/30 bg-lightprimary/20 text-xs text-link dark:text-white">
-          <strong>📖 Catálogo Completo:</strong> Sus productos, servicios y combos se sincronizan automáticamente con todo el catálogo activo de la sucursal. Puedes ajustar su nombre, descripción o días predeterminados.
-        </div>
-      } @else {
+      <!-- Paso 2: Alcance, Reglas por Lote e Ítems Individuales -->
+      <app-step-section
+        testId="menu-step-2"
+        [stepNumber]="2"
+        title="Alcance, Reglas e Ítems"
+        subtitle="Inclusión o exclusión automática por categoría, tipado, ítems y combos."
+        [summary]="menuStep2Summary()"
+        [expanded]="menuDrawerStep() === 2"
+        (headerClick)="menuDrawerStep.set(2)"
+      >
+        <div class="space-y-4 pt-1">
+          @if (editingMenuIsFullCatalog()) {
+            <div class="p-3 rounded-lg border border-primary/30 bg-lightprimary/20 text-xs text-link dark:text-white">
+              <strong>📖 Catálogo Completo:</strong> Sus productos, servicios y combos se sincronizan automáticamente con todo el catálogo activo de la sucursal. Puedes ajustar su nombre, descripción o días de activación.
+            </div>
+          } @else {
         <!-- Modo Declarativo ACL (INCLUDE / EXCLUDE) -->
         <div class="p-3 rounded-lg border border-border dark:border-darkborder bg-lightgray/25 dark:bg-darkborder/20 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -835,9 +849,11 @@
           }
         </div>
       }
+        </div>
+      </app-step-section>
     </div>
 
-    <div modalFooter class="flex items-center justify-end gap-3 w-full">
+    <div drawerFooter class="flex items-center justify-end gap-3 w-full">
       <app-button variant="neutral" (btnClick)="closeCreateModal()">
         Cancelar
       </app-button>
@@ -850,7 +866,8 @@
         {{ editingMenuId() ? 'Guardar Cambios' : 'Guardar ' + entitySingular() }}
       </app-button>
     </div>
-  </app-modal>
+  </app-drawer>
+  </div>
 
   <!-- Modal Clonar hacia Otra Sucursal -->
   <app-modal

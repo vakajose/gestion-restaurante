@@ -50,6 +50,9 @@ class Combo {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    @Column(name = "sort_order", nullable = false, columnDefinition = "INTEGER DEFAULT 0")
+    private int sortOrder = 0;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -158,6 +161,14 @@ class Combo {
 
     public void setActive(boolean active) {
         isActive = active;
+    }
+
+    public int getSortOrder() {
+        return sortOrder;
+    }
+
+    public void setSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
     }
 
     public Set<ComboItem> getItems() {

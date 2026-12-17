@@ -218,7 +218,9 @@ export interface CheckInRequest {
 export interface CheckInResultDto {
   logId?: string | null;
   decision: AccessDecision;
+  decisionLabel?: string;
   denialReason?: string | null;
+  denialReasonLabel?: string | null;
   message: string;
   customerId?: string | null;
   customerName?: string | null;
@@ -241,9 +243,12 @@ export interface AttendanceLogDto {
   subscriptionId?: string | null;
   planName?: string | null;
   credentialType: CheckInCredentialType;
+  credentialTypeLabel?: string;
   credentialValueMasked?: string | null;
   decision: AccessDecision;
+  decisionLabel?: string;
   denialReason?: string | null;
+  denialReasonLabel?: string | null;
   clientEventId?: string | null;
   checkedInAt: string;
   registeredBy?: string | null;
@@ -265,8 +270,11 @@ export interface AccessCheckInRecordedEvent {
   customerName?: string | null;
   customerPhotoUrl?: string | null;
   credentialType: CheckInCredentialType;
+  credentialTypeLabel?: string;
   decision: AccessDecision;
+  decisionLabel?: string;
   denialReason?: string | null;
+  denialReasonLabel?: string | null;
   planName?: string | null;
   daysRemaining: number;
   remainingSessions?: number | null;

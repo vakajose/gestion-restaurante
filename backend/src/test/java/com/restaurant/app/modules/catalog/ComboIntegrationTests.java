@@ -153,7 +153,30 @@ public class ComboIntegrationTests {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.code").value("COMBO-DUO-01"))
             .andExpect(jsonPath("$.name").value("Combo Dúo Burger"))
+            .andExpect(jsonPath("$.sortOrder").value(0))
             .andExpect(jsonPath("$.items.length()").value(2));
+
+        // Verificar que combos permiten sortOrder explícito y platos reciben default 100
+        assertThat(burger.sortOrder()).isEqualTo(100);
+        String customComboPayload = """
+            {
+                "branchId": "%s",
+                "categoryId": "%s",
+                "code": "COMBO-PRIO-25",
+                "name": "Combo Prioridad Media",
+                "description": "Con prioridad explícita",
+                "basePrice": 65.00,
+                "sortOrder": 25,
+                "items": []
+            }
+            """.formatted(branchId, burger.categoryId());
+        mockMvc.perform(post("/api/v1/catalog/combos")
+                .header("Authorization", "Bearer " + authToken)
+                .header("X-Branch-Id", branchId.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(customComboPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.sortOrder").value(25));
     }
 
     @Test

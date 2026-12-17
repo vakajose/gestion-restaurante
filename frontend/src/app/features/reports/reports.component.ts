@@ -419,13 +419,13 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
                     <tr>
                       <td class="px-3 py-2 font-mono">{{ log.checkedInAt | date:'dd/MM/yyyy HH:mm' }}</td>
                       <td class="px-3 py-2 font-semibold">{{ log.customerName || 'Socio' }}</td>
-                      <td class="px-3 py-2">{{ log.credentialType }}</td>
+                      <td class="px-3 py-2">{{ log.credentialTypeLabel || log.credentialType }}</td>
                       <td class="px-3 py-2">
                         <app-badge [color]="log.decision === 'DENIED' ? 'error' : log.decision === 'GRANTED' ? 'success' : 'warning'">
-                          {{ log.decision }}
+                          {{ log.decisionLabel || log.decision }}
                         </app-badge>
                       </td>
-                      <td class="px-3 py-2 text-bodytext">{{ log.denialReason || 'Ingreso registrado' }}</td>
+                      <td class="px-3 py-2 text-bodytext">{{ log.denialReasonLabel || log.denialReason || 'Ingreso registrado' }}</td>
                     </tr>
                   } @empty {
                     <tr>
@@ -782,9 +782,9 @@ export class ReportsComponent implements OnInit {
         rows: (r?.recentLogs ?? []).map((l) => [
           l.checkedInAt,
           l.customerName || 'Socio',
-          l.credentialType,
-          l.decision,
-          l.denialReason || 'Ingreso registrado',
+          l.credentialTypeLabel || l.credentialType,
+          l.decisionLabel || l.decision,
+          l.denialReasonLabel || l.denialReason || 'Ingreso registrado',
         ]),
       };
     } else if (tab === 'coaches') {

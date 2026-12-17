@@ -253,7 +253,10 @@ class AnalyticsReportsIntegrationTest {
             .andExpect(jsonPath("$.deniedCount").value(1))
             .andExpect(jsonPath("$.uniqueMembers").value(1))
             .andExpect(jsonPath("$.recentLogs.length()").value(1))
-            .andExpect(jsonPath("$.recentLogs[0].customerId").value(customerA.id().toString()));
+            .andExpect(jsonPath("$.recentLogs[0].customerId").value(customerA.id().toString()))
+            .andExpect(jsonPath("$.recentLogs[0].decisionLabel").value("Denegado"))
+            .andExpect(jsonPath("$.recentLogs[0].denialReasonLabel").value("Sin suscripción vigente"))
+            .andExpect(jsonPath("$.recentLogs[0].credentialTypeLabel").value("Carnet (CI)"));
 
         // Filtro por decision GRANTED cuando el registro fue DENIED -> 0 eventos
         mockMvc.perform(get("/api/v1/reports/access")

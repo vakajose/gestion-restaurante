@@ -87,6 +87,11 @@ export class RestaurantPosDb extends Dexie {
       cachedCustomers: 'id, tenantId, homeBranchId, documentNumber, fullName, status',
       pendingAttendanceLogs: '++localId, clientEventId, tenantId, branchId, syncStatus, checkedInAt',
     });
+
+    this.version(6).stores({
+      cachedProducts: 'id, tenantId, branchId, categoryId, code, name, salePrice, isAvailable, sortOrder',
+      cachedCombos: 'id, tenantId, branchId, categoryId, code, name, isActive, sortOrder',
+    });
   }
 }
 

@@ -273,6 +273,7 @@ export class PosService {
           modifierGroups: d.modifierGroups,
           imageUrl: d.imageUrl,
           itemType: d.itemType ?? 'PHYSICAL_PRODUCT',
+          sortOrder: d.sortOrder ?? 100,
         }));
 
         try {

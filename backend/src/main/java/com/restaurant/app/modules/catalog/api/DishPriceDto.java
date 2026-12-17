@@ -20,8 +20,16 @@ public record DishPriceDto(
     UUID branchId,
     InventoryStrategy inventoryStrategy,
     CatalogItemType itemType,
-    boolean isActive
+    boolean isActive,
+    int sortOrder
 ) {
+    public DishPriceDto(UUID dishId, String code, String name, String description,
+                        UUID categoryId, String categoryName, BigDecimal basePrice,
+                        BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable,
+                        List<ModifierGroupDto> modifierGroups, String imageUrl, UUID branchId,
+                        InventoryStrategy inventoryStrategy, CatalogItemType itemType, boolean isActive) {
+        this(dishId, code, name, description, categoryId, categoryName, basePrice, effectivePrice, hasOverride, isAvailable, modifierGroups, imageUrl, branchId, inventoryStrategy, itemType, isActive, 100);
+    }
     public DishPriceDto(UUID dishId, String code, String name, String description,
                         UUID categoryId, String categoryName, BigDecimal basePrice,
                         BigDecimal effectivePrice, boolean hasOverride, boolean isAvailable,

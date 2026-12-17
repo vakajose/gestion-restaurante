@@ -239,12 +239,14 @@ describe('Repositories (Data Access Layer for Dexie.js)', () => {
       expect(savedProducts.length).toBe(0);
     });
 
-    it('debe definir version(5) en RestaurantPosDb conservando v1/v2/v3/v4 y agregando cachedCustomers y pendingAttendanceLogs', () => {
+    it('debe definir version(6) en RestaurantPosDb conservando v1-v5 y agregando índice sortOrder en catálogo POS', () => {
       const dbSchema = new RestaurantPosDb();
-      expect(dbSchema.verno).toBe(5);
+      expect(dbSchema.verno).toBe(6);
+      const productIndexes = dbSchema.cachedProducts.schema.indexes.map((i) => i.name);
+      expect(productIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId', 'sortOrder']));
       const comboIndexes = dbSchema.cachedCombos.schema.indexes.map((i) => i.name);
       expect(dbSchema.cachedCombos.schema.primKey.name).toBe('id');
-      expect(comboIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId']));
+      expect(comboIndexes).toEqual(expect.arrayContaining(['tenantId', 'branchId', 'categoryId', 'sortOrder']));
 
       const shiftMenuIndexes = dbSchema.cachedShiftMenus.schema.indexes.map((i) => i.name);
       expect(dbSchema.cachedShiftMenus.schema.primKey.name).toBe('id');

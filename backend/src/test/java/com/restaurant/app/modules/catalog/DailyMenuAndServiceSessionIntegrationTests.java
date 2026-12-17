@@ -772,7 +772,7 @@ class DailyMenuAndServiceSessionIntegrationTests {
                 .content(invalidSessionPayload))
             .andExpect(status().is4xxClientError())
             .andReturn();
-        assertThat(invalidSessionRes.getResponse().getContentAsString()).contains("Menú incompatible");
+        assertThat(invalidSessionRes.getResponse().getContentAsString()).contains("Lista de ventas incompatible");
 
         // 4. Combinar Menú A + Menú B (disjuntos) funciona y expone ambos platos en ShiftMenu
         String validSessionPayload = """

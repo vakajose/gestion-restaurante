@@ -541,4 +541,40 @@ describe('DailyMenusComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="btn-delete-menu-menu-2"]')).toBeTruthy();
   });
+
+  it('usa <app-drawer> relativo con stepper de 2 pasos, elimina el selector redundante y sincroniza dayOfWeek desde defaultDaysOfWeek (TASK-1054)', () => {
+    component.openCreateModal();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-drawer[data-testid="daily-menu-drawer"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="menu-step-1"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="menu-step-2"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="multi-day-selector"]')).toBeFalsy();
+    expect(fixture.nativeElement.querySelector('[data-testid="default-days-chips"]')).toBeTruthy();
+
+    component.formName.set('Lista Lunes-Viernes');
+    component.toggleDefaultDayChip('MONDAY');
+    component.toggleDefaultDayChip('FRIDAY');
+    component.selectedDishId.set('dish-1');
+    component.addItemToForm();
+    catalogServiceSpy.createDailyMenu.mockReturnValue(
+      of({
+        ...mockMenus[0],
+        id: 'menu-sync',
+        name: 'Lista Lunes-Viernes',
+        dayOfWeek: 'LUNES,VIERNES',
+        defaultDayOfWeek: 'MONDAY',
+        defaultDaysOfWeek: ['MONDAY', 'FRIDAY'],
+      })
+    );
+    component.saveMenu();
+
+    expect(catalogServiceSpy.createDailyMenu).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dayOfWeek: 'LUNES,VIERNES',
+        defaultDayOfWeek: 'MONDAY',
+        defaultDaysOfWeek: ['MONDAY', 'FRIDAY'],
+      })
+    );
+  });
 });

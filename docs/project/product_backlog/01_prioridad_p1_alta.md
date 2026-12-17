@@ -130,7 +130,7 @@ status: "active"
 - **Origen:** Evolución de `SPRINT-10-PRIO` y consolidación del alcance pendiente de `PB-021` (lotes, compras, mermas).
 - **Contexto:** Aunque Sprint 7/8 desacoplaron técnicamente `modules.inventory` (`InventoryBridgePort` / `ConsumptionResolverPort`), el módulo aún arrastra supuestos iniciales y requiere una **reestructuración profunda** para operar como módulo independiente y **100% genérico** en cualquier rubro (gimnasio, retail, restaurante), integrado limpiamente con POS y Catálogo.
 - **Alcance Inicial (por definir en estudio profundo):**
-  1. Modelo unificado de inventario: **productos directos vendibles**, **materias primas/insumos**, **lotes y vencimientos**, **costos** (promedio ponderado / historial), **compras/recepción** y **mermas/ajustes**.
+  1. Modelo unificado de inventario: **productos directos vendibles**, **materias primas/insumos**, **Lote de Inventario formal (`lotCode`, fecha de ingreso, fecha de vencimiento/caducidad, costo por lote, stock remanente por lote y política FEFO/FIFO)** claramente diferenciado del documento de *"Carga Múltiple / Compra"*, **costos** (promedio ponderado / historial), **compras/recepción** (con búsqueda ágil por SKU parcial) y **mermas/ajustes**.
   2. Integración opcional y fluida con Catálogo y POS (stock en tiempo real, descuentos por venta, reversión en cancelaciones/devoluciones).
   3. Diseño estructural limpio que deje sentada la base extensible para **futuros activos fijos** (sin mezclar consumo operativo con depreciación/asignación).
 

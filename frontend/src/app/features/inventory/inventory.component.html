@@ -723,21 +723,14 @@
           </app-form-field>
         </div>
 
-        <!-- Datalist de códigos SKU activos -->
-        <datalist id="batch-sku-options">
-          @for (invItem of activeInventoryItems(); track invItem.id) {
-            <option [value]="invItem.code">{{ invItem.code }} — {{ invItem.name }} ({{ invItem.unit }})</option>
-          }
-        </datalist>
-
-        <!-- Tabla de Líneas de Carga -->
+        <!-- Tabla de Líneas de Carga (SKU buscable parcial + Ítem) -->
         <div class="overflow-x-auto lg:overflow-visible border border-border dark:border-darkborder rounded-md">
           <table data-testid="batch-load-lines-table" class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-border dark:border-darkborder bg-lightgray/50 dark:bg-[#1b222c] text-link dark:text-white font-semibold uppercase tracking-wider text-[11px]">
                 <th class="py-3 px-3 w-10 text-center">#</th>
-                <th class="py-3 px-3 min-w-[140px]">Código SKU</th>
-                <th class="py-3 px-3 min-w-[230px]">Ítem de Inventario</th>
+                <th class="py-3 px-3 min-w-[200px]">Buscar por Código SKU</th>
+                <th class="py-3 px-3 min-w-[220px]">Ítem de Inventario</th>
                 <th class="py-3 px-3 w-32 text-right">Cantidad</th>
                 <th class="py-3 px-3 w-36 text-right">Costo Total (Bs.)</th>
                 <th class="py-3 px-3 w-36 text-right">Costo Unitario (Bs.)</th>
@@ -754,21 +747,17 @@
                     {{ idx + 1 }}
                   </td>
                   <td class="py-2.5 px-3">
-                    <input
-                      type="text"
-                      list="batch-sku-options"
-                      [attr.aria-label]="'Código SKU línea ' + (idx + 1)"
-                      [attr.data-testid]="'batch-line-code-' + idx"
-                      [ngModel]="line.skuInput"
-                      (ngModelChange)="onBatchLineSkuInput(line.rowId, $event)"
-                      placeholder="Ej. ING-0001"
-                      class="form-control text-xs py-1.5 px-2.5 font-mono uppercase"
+                    <app-searchable-select
+                      [options]="batchSkuSelectOptions()"
+                      [value]="line.inventoryItemId"
+                      (valueChange)="onBatchLineSelectItem(line.rowId, $event)"
+                      [compact]="true"
+                      [allowClear]="true"
+                      placeholder="Buscar por SKU parcial..."
+                      searchPlaceholder="Escribe SKU parcial o nombre..."
+                      [testId]="'batch-line-sku-select-' + idx"
+                      [ariaLabel]="'Buscar por código SKU línea ' + (idx + 1)"
                     />
-                    @if (line.skuInput.trim() && !line.inventoryItemId) {
-                      <span class="block text-[10px] text-warning mt-0.5">
-                        SKU no encontrado localmente
-                      </span>
-                    }
                   </td>
                   <td class="py-2.5 px-3">
                     <app-searchable-select
@@ -1227,18 +1216,17 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- MODAL: CREAR / EDITAR ÍTEM DE INVENTARIO AGNÓSTICO                        -->
+  <!-- SIDEBAR RELATIVO: CREAR / EDITAR ÍTEM DE INVENTARIO (2 STEPPERS)          -->
   <!-- ========================================================================= -->
-  <app-modal
+  <app-drawer
+    pageDrawer
+    data-testid="item-drawer"
     [isOpen]="showItemModal()"
     [title]="editingItemId() ? 'Editar Ítem de Inventario' : 'Nuevo Ítem de Inventario'"
-    subtitle="Registra materia prima, pre-elaborados o productos terminados con SKU y Costo Base Unitario."
-    size="lg"
-    [confirmLabel]="editingItemId() ? 'Guardar Cambios' : 'Crear Ítem'"
-    [confirmLoading]="isSavingItem()"
-    [formErrorSummary]="itemFormError()"
-    (closeModal)="closeItemModal()"
-    (confirmModal)="saveInventoryItem()"
+    subtitle="Registra materia prima, pre-elaborados o productos terminados con SKU y Costo Base."
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeItemModal()"
   >
     <datalist id="inventory-unit-options">
       @for (u of suggestedUnits; track u) {
@@ -1246,177 +1234,238 @@
       }
     </datalist>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <app-form-field
-        label="Código SKU"
-        fieldId="invItemCode"
-        hint="Si se deja vacío se autogenera (ej. INV-0001)."
+    <div class="space-y-4">
+      @if (itemFormError(); as formErr) {
+        <div role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium">
+          {{ formErr }}
+        </div>
+      }
+
+      <app-step-section
+        testId="item-step-1"
+        [stepNumber]="1"
+        title="Identidad, Tipo y Stock Base"
+        subtitle="SKU, nombre comercial, unidad y niveles de stock."
+        [summary]="itemStep1Summary()"
+        [expanded]="itemDrawerStep() === 1"
+        [completed]="itemDrawerStep() > 1 && !!itemForm.name.trim()"
+        (headerClick)="itemDrawerStep.set(1)"
       >
-        <input
-          id="invItemCode"
-          type="text"
-          data-testid="item-code-input"
-          [(ngModel)]="itemForm.code"
-          placeholder="Ej. HAR-001"
-          maxlength="50"
-          class="form-control font-mono uppercase"
-        />
-      </app-form-field>
+        <div class="space-y-3 pt-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <app-form-field
+              label="Código SKU"
+              fieldId="invItemCode"
+              hint="Si se deja vacío se autogenera (ej. INV-0001)."
+            >
+              <input
+                id="invItemCode"
+                type="text"
+                data-testid="item-code-input"
+                [(ngModel)]="itemForm.code"
+                placeholder="Ej. HAR-001"
+                maxlength="50"
+                class="form-control font-mono uppercase"
+              />
+            </app-form-field>
 
-      <app-form-field label="Tipo de Ítem" fieldId="invItemType" [required]="true">
-        <select
-          id="invItemType"
-          data-testid="item-type-select"
-          [(ngModel)]="itemForm.itemType"
-          class="form-control"
-        >
-          @for (typeOpt of itemTypeOptions; track typeOpt.value) {
-            <option [value]="typeOpt.value">{{ typeOpt.label }}</option>
-          }
-        </select>
-      </app-form-field>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="sm:col-span-2">
-        <app-form-field label="Nombre del Ítem" fieldId="invItemName" [required]="true">
-          <input
-            id="invItemName"
-            type="text"
-            data-testid="item-name-input"
-            [(ngModel)]="itemForm.name"
-            placeholder="Ej. Proteína Whey / Harina Base"
-            maxlength="150"
-            class="form-control"
-          />
-        </app-form-field>
-      </div>
-
-      <app-form-field label="Unidad de Medida" fieldId="invItemUnit" [required]="true">
-        <input
-          id="invItemUnit"
-          type="text"
-          list="inventory-unit-options"
-          data-testid="item-unit-input"
-          [(ngModel)]="itemForm.unit"
-          placeholder="KG, LITER, UNIT..."
-          maxlength="30"
-          class="form-control uppercase font-mono"
-        />
-      </app-form-field>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <app-form-field label="Costo Base Unitario (Bs.)" fieldId="invItemBaseCost">
-        <input
-          id="invItemBaseCost"
-          type="number"
-          step="0.0001"
-          min="0"
-          data-testid="item-base-cost-input"
-          [(ngModel)]="itemForm.baseUnitCost"
-          class="form-control font-mono"
-        />
-      </app-form-field>
-
-      <app-form-field label="Stock Actual" fieldId="invItemStock">
-        <input
-          id="invItemStock"
-          type="number"
-          step="0.0001"
-          data-testid="item-current-stock-input"
-          [(ngModel)]="itemForm.currentStock"
-          class="form-control font-mono"
-        />
-      </app-form-field>
-
-      <app-form-field label="Stock Mínimo" fieldId="invItemMinStock">
-        <input
-          id="invItemMinStock"
-          type="number"
-          step="0.0001"
-          min="0"
-          data-testid="item-min-stock-input"
-          [(ngModel)]="itemForm.minStock"
-          class="form-control font-mono"
-        />
-      </app-form-field>
-    </div>
-
-    <label class="flex items-center gap-2 text-xs font-semibold text-link dark:text-white cursor-pointer select-none pt-1">
-      <input
-        type="checkbox"
-        data-testid="item-active-checkbox"
-        [(ngModel)]="itemForm.isActive"
-        class="w-4 h-4 rounded text-primary focus:ring-primary"
-      />
-      <span>Ítem activo disponible para cargas en lote y operaciones de almacén</span>
-    </label>
-
-    @if (!editingItemId() && hasCatalogAccess()) {
-      <div
-        data-testid="item-catalog-bridge-box"
-        class="mt-3 p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-2.5"
-      >
-        <app-form-field label="Destino en Catálogo (Opcional)" fieldId="invItemCatalogTarget">
-          <select
-            id="invItemCatalogTarget"
-            data-testid="item-catalog-target-select"
-            [(ngModel)]="itemForm.catalogTarget"
-            class="form-control text-xs"
-          >
-            <option value="INVENTORY_ONLY">Solo Inventario (Uso interno / almacén)</option>
-            <option value="DIRECT_SELLABLE">También crear como Producto Vendible Directo</option>
-            <option value="RAW_MATERIAL">También registrar como Materia Prima en Catálogo</option>
-          </select>
-        </app-form-field>
-
-        @if (itemForm.catalogTarget === 'DIRECT_SELLABLE') {
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <app-form-field label="Categoría en Catálogo" fieldId="invItemCatalogCat">
+            <app-form-field label="Tipo de Ítem" fieldId="invItemType" [required]="true">
               <select
-                id="invItemCatalogCat"
-                data-testid="item-catalog-category-select"
-                [(ngModel)]="itemForm.catalogCategoryId"
-                class="form-control text-xs"
+                id="invItemType"
+                data-testid="item-type-select"
+                [(ngModel)]="itemForm.itemType"
+                class="form-control"
               >
-                @for (cat of catalogCategories(); track cat.id) {
-                  <option [value]="cat.id">{{ cat.name }}</option>
+                @for (typeOpt of itemTypeOptions; track typeOpt.value) {
+                  <option [value]="typeOpt.value">{{ typeOpt.label }}</option>
                 }
               </select>
             </app-form-field>
-            <app-form-field label="Precio de Venta POS (Bs.)" fieldId="invItemCatalogPrice">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <app-form-field label="Nombre del Ítem" fieldId="invItemName" [required]="true">
+                <input
+                  id="invItemName"
+                  type="text"
+                  data-testid="item-name-input"
+                  [(ngModel)]="itemForm.name"
+                  placeholder="Ej. Proteína Whey / Harina Base"
+                  maxlength="150"
+                  class="form-control"
+                />
+              </app-form-field>
+            </div>
+
+            <app-form-field label="Unidad de Medida" fieldId="invItemUnit" [required]="true">
               <input
-                id="invItemCatalogPrice"
-                type="number"
-                min="0"
-                step="0.5"
-                data-testid="item-catalog-sale-price-input"
-                [(ngModel)]="itemForm.catalogSalePrice"
-                class="form-control text-xs font-mono"
+                id="invItemUnit"
+                type="text"
+                list="inventory-unit-options"
+                data-testid="item-unit-input"
+                [(ngModel)]="itemForm.unit"
+                placeholder="KG, LITER, UNIT..."
+                maxlength="30"
+                class="form-control uppercase font-mono"
               />
             </app-form-field>
           </div>
-        }
-      </div>
-    }
-  </app-modal>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <app-form-field label="Costo Base Unitario (Bs.)" fieldId="invItemBaseCost">
+              <input
+                id="invItemBaseCost"
+                type="number"
+                step="0.0001"
+                min="0"
+                data-testid="item-base-cost-input"
+                [(ngModel)]="itemForm.baseUnitCost"
+                class="form-control font-mono"
+              />
+            </app-form-field>
+
+            <app-form-field label="Stock Actual" fieldId="invItemStock">
+              <input
+                id="invItemStock"
+                type="number"
+                step="0.0001"
+                data-testid="item-current-stock-input"
+                [(ngModel)]="itemForm.currentStock"
+                class="form-control font-mono"
+              />
+            </app-form-field>
+
+            <app-form-field label="Stock Mínimo" fieldId="invItemMinStock">
+              <input
+                id="invItemMinStock"
+                type="number"
+                step="0.0001"
+                min="0"
+                data-testid="item-min-stock-input"
+                [(ngModel)]="itemForm.minStock"
+                class="form-control font-mono"
+              />
+            </app-form-field>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs font-semibold text-link dark:text-white cursor-pointer select-none pt-1">
+            <input
+              type="checkbox"
+              data-testid="item-active-checkbox"
+              [(ngModel)]="itemForm.isActive"
+              class="w-4 h-4 rounded text-primary focus:ring-primary"
+            />
+            <span>Ítem activo disponible para cargas en lote y operaciones de almacén</span>
+          </label>
+
+          <div class="flex justify-end pt-1">
+            <button type="button" (click)="itemDrawerStep.set(2)" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer">
+              Siguiente: Destino Catálogo →
+            </button>
+          </div>
+        </div>
+      </app-step-section>
+
+      <app-step-section
+        testId="item-step-2"
+        [stepNumber]="2"
+        title="Puente a Catálogo (Opcional)"
+        subtitle="Sincronización automática como producto directo o materia prima."
+        [summary]="itemStep2Summary()"
+        [expanded]="itemDrawerStep() === 2"
+        (headerClick)="itemDrawerStep.set(2)"
+      >
+        <div class="space-y-3 pt-1">
+          @if (!editingItemId() && hasCatalogAccess()) {
+            <div
+              data-testid="item-catalog-bridge-box"
+              class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-2.5"
+            >
+              <app-form-field label="Destino en Catálogo (Opcional)" fieldId="invItemCatalogTarget">
+                <select
+                  id="invItemCatalogTarget"
+                  data-testid="item-catalog-target-select"
+                  [(ngModel)]="itemForm.catalogTarget"
+                  class="form-control text-xs"
+                >
+                  <option value="INVENTORY_ONLY">Solo Inventario (Uso interno / almacén)</option>
+                  <option value="DIRECT_SELLABLE">También crear como Producto Vendible Directo</option>
+                  <option value="RAW_MATERIAL">También registrar como Materia Prima en Catálogo</option>
+                </select>
+              </app-form-field>
+
+              @if (itemForm.catalogTarget === 'DIRECT_SELLABLE') {
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <app-form-field label="Categoría en Catálogo" fieldId="invItemCatalogCat">
+                    <select
+                      id="invItemCatalogCat"
+                      data-testid="item-catalog-category-select"
+                      [(ngModel)]="itemForm.catalogCategoryId"
+                      class="form-control text-xs"
+                    >
+                      @for (cat of catalogCategories(); track cat.id) {
+                        <option [value]="cat.id">{{ cat.name }}</option>
+                      }
+                    </select>
+                  </app-form-field>
+                  <app-form-field label="Precio de Venta POS (Bs.)" fieldId="invItemCatalogPrice">
+                    <input
+                      id="invItemCatalogPrice"
+                      type="number"
+                      min="0"
+                      step="0.5"
+                      data-testid="item-catalog-sale-price-input"
+                      [(ngModel)]="itemForm.catalogSalePrice"
+                      class="form-control text-xs font-mono"
+                    />
+                  </app-form-field>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="text-xs text-bodytext dark:text-darklink italic">
+              {{ editingItemId()
+                ? 'La sincronización con Catálogo se configura al dar de alta el ítem.'
+                : 'El perfil actual opera en modo Solo Inventario.' }}
+            </p>
+          }
+        </div>
+      </app-step-section>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="closeItemModal()">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        data-testid="save-item-btn"
+        [loading]="isSavingItem()"
+        (btnClick)="saveInventoryItem()"
+      >
+        {{ editingItemId() ? 'Guardar Cambios' : 'Crear Ítem' }}
+      </app-button>
+    </div>
+  </app-drawer>
 
   <!-- ========================================================================= -->
-  <!-- MODAL: DETALLE DE CARGA MÚLTIPLE EN BITÁCORA                              -->
+  <!-- SIDEBAR RELATIVO: DETALLE DE CARGA MÚLTIPLE EN BITÁCORA                   -->
   <!-- ========================================================================= -->
-  <app-modal
+  <app-drawer
+    pageDrawer
+    data-testid="batch-detail-drawer"
     [isOpen]="showBatchDetailModal()"
     title="Detalle de Carga Múltiple"
     [subtitle]="selectedBatchDetail() ? (getDocumentTypeLabel(selectedBatchDetail()!.documentType) + ' · ' + (selectedBatchDetail()!.documentNumber || 'S/N')) : ''"
-    size="xl"
-    [showFooter]="true"
-    [hasCustomFooter]="true"
-    (closeModal)="closeBatchDetailModal()"
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeBatchDetailModal()"
   >
     @if (selectedBatchDetail(); as detail) {
       <div class="space-y-4 text-xs">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-lightgray/50 dark:bg-darkborder/20 border border-border dark:border-darkborder">
+        <div class="grid grid-cols-2 gap-3 p-3.5 rounded-md bg-lightgray/50 dark:bg-darkborder/20 border border-border dark:border-darkborder">
           <div>
             <span class="block text-[10px] uppercase text-bodytext">Fecha y Hora</span>
             <strong class="font-mono text-link dark:text-white">
@@ -1482,241 +1531,210 @@
       </div>
     }
 
-    <div modalFooter class="flex items-center justify-end w-full">
+    <div drawerFooter class="flex items-center justify-end w-full">
       <app-button variant="neutral" data-testid="close-batch-detail-btn" (btnClick)="closeBatchDetailModal()">
         Cerrar
       </app-button>
     </div>
-  </app-modal>
+  </app-drawer>
 
   <!-- ========================================================================= -->
-  <!-- MODAL: AJUSTE FÍSICO DE INVENTARIO (COMPATIBLE E2E + MÓVIL)               -->
+  <!-- SIDEBAR RELATIVO: AJUSTE FÍSICO DE INVENTARIO                             -->
   <!-- ========================================================================= -->
-  @if (showAdjustModal() && (adjustingItem() || adjustingInventoryItem())) {
-    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="card w-full max-w-md bg-white dark:bg-dark rounded-t-2xl sm:rounded-xl max-h-[88vh] overflow-y-auto pb-[env(safe-area-inset-bottom,16px)] shadow-xl border border-border dark:border-darkborder">
-        <div class="w-10 h-1 rounded-full bg-gray-300 dark:bg-darkborder mx-auto mt-2.5 sm:hidden"></div>
-
-        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between bg-lightprimary/40 dark:bg-dark">
-          <div>
-            <h2 class="text-base font-bold text-link dark:text-white">Ajuste de Inventario Físico</h2>
-            <p class="text-xs text-bodytext dark:text-darklink">
-              @if (adjustingItem(); as sItem) {
-                {{ sItem.ingredientName }} ({{ sItem.unitOfMeasure }})
-              } @else if (adjustingInventoryItem(); as iItem) {
-                {{ iItem.code }} — {{ iItem.name }} ({{ iItem.unit }})
-              }
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Cerrar modal de ajuste"
-            (click)="closeAdjustModal()"
-            class="min-w-[44px] min-h-[44px] flex items-center justify-center text-base font-bold opacity-60 hover:opacity-100 cursor-pointer"
-          >
-            &times;
-          </button>
-        </div>
-
-        <div class="p-5 space-y-4 text-xs text-link dark:text-white">
-          <div>
-            <span class="block font-semibold mb-1">Stock Actual Registrado</span>
-            <div class="p-2.5 rounded-[5px] bg-lightgray dark:bg-darkborder font-mono font-bold text-sm">
-              @if (adjustingItem(); as sItem) {
-                {{ sItem.currentQuantity | number:'1.4-4' }} {{ sItem.unitOfMeasure }}
-              } @else if (adjustingInventoryItem(); as iItem) {
-                {{ iItem.currentStock | number:'1.4-4' }} {{ iItem.unit }}
-              }
-            </div>
-          </div>
-
-          <div>
-            <label for="new-qty-input" class="block font-semibold mb-1">
-              Nuevo Stock Físico Conteo Real *
-            </label>
-            <input
-              id="new-qty-input"
-              data-testid="new-quantity-input"
-              type="number"
-              step="0.0001"
-              [ngModel]="newQuantity()"
-              (ngModelChange)="newQuantity.set(+$event); onAdjustQuantityOrUnitCostChange()"
-              class="form-control min-h-[44px] text-sm font-bold w-full"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="adjust-total-cost-input" class="block font-semibold mb-1">Valor Total Lote (Bs.)</label>
-              <input
-                id="adjust-total-cost-input"
-                data-testid="adjust-total-cost-input"
-                type="number"
-                step="0.01"
-                min="0"
-                [ngModel]="adjustTotalCost()"
-                (ngModelChange)="onAdjustTotalCostChange(+$event)"
-                class="form-control min-h-[44px] text-sm font-mono w-full"
-              />
-            </div>
-
-            <div>
-              <label for="new-cost-input" class="block font-semibold mb-1">Costo Unitario (Bs.) *</label>
-              <input
-                id="new-cost-input"
-                type="number"
-                step="0.0001"
-                min="0"
-                [ngModel]="newUnitCost()"
-                (ngModelChange)="newUnitCost.set(+$event); onAdjustQuantityOrUnitCostChange()"
-                class="form-control min-h-[44px] text-sm font-mono w-full"
-              />
-            </div>
-          </div>
-
-          @if (adjustingItem()) {
-            <div>
-              <label for="adjust-reason-input" class="block font-semibold mb-1">Motivo del Ajuste</label>
-              <input
-                id="adjust-reason-input"
-                type="text"
-                [ngModel]="adjustReason()"
-                (ngModelChange)="adjustReason.set($event)"
-                placeholder="Ej: Conteo físico fin de mes, regularización por merma..."
-                class="form-control min-h-[44px] w-full"
-              />
-            </div>
+  <app-drawer
+    pageDrawer
+    data-testid="adjust-drawer"
+    [isOpen]="showAdjustModal() && !!(adjustingItem() || adjustingInventoryItem())"
+    title="Ajuste de Inventario Físico"
+    [subtitle]="adjustingItem() ? (adjustingItem()!.ingredientName + ' (' + adjustingItem()!.unitOfMeasure + ')') : (adjustingInventoryItem() ? (adjustingInventoryItem()!.code + ' — ' + adjustingInventoryItem()!.name) : '')"
+    [hasFooter]="true"
+    (closed)="closeAdjustModal()"
+  >
+    <div class="space-y-4 text-xs text-link dark:text-white">
+      <div>
+        <span class="block font-semibold mb-1">Stock Actual Registrado</span>
+        <div class="p-2.5 rounded-[5px] bg-lightgray dark:bg-darkborder font-mono font-bold text-sm">
+          @if (adjustingItem(); as sItem) {
+            {{ sItem.currentQuantity | number:'1.4-4' }} {{ sItem.unitOfMeasure }}
+          } @else if (adjustingInventoryItem(); as iItem) {
+            {{ iItem.currentStock | number:'1.4-4' }} {{ iItem.unit }}
           }
         </div>
+      </div>
 
-        <div class="p-4 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-end gap-2">
-          <app-button variant="neutral" size="sm" (btnClick)="closeAdjustModal()">
-            Cancelar
-          </app-button>
-          <app-button
-            variant="primary"
-            size="sm"
-            data-testid="confirm-adjust-btn"
-            [loading]="isSubmitting()"
-            (btnClick)="confirmAdjustment()"
-          >
-            {{ isSubmitting() ? 'Guardando...' : 'Aplicar Ajuste' }}
-          </app-button>
+      <div>
+        <label for="new-qty-input" class="block font-semibold mb-1">
+          Nuevo Stock Físico Conteo Real *
+        </label>
+        <input
+          id="new-qty-input"
+          data-testid="new-quantity-input"
+          type="number"
+          step="0.0001"
+          [ngModel]="newQuantity()"
+          (ngModelChange)="newQuantity.set(+$event); onAdjustQuantityOrUnitCostChange()"
+          class="form-control min-h-[44px] text-sm font-bold w-full"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="adjust-total-cost-input" class="block font-semibold mb-1">Valor Total Lote (Bs.)</label>
+          <input
+            id="adjust-total-cost-input"
+            data-testid="adjust-total-cost-input"
+            type="number"
+            step="0.01"
+            min="0"
+            [ngModel]="adjustTotalCost()"
+            (ngModelChange)="onAdjustTotalCostChange(+$event)"
+            class="form-control min-h-[44px] text-sm font-mono w-full"
+          />
+        </div>
+
+        <div>
+          <label for="new-cost-input" class="block font-semibold mb-1">Costo Unitario (Bs.) *</label>
+          <input
+            id="new-cost-input"
+            type="number"
+            step="0.0001"
+            min="0"
+            [ngModel]="newUnitCost()"
+            (ngModelChange)="newUnitCost.set(+$event); onAdjustQuantityOrUnitCostChange()"
+            class="form-control min-h-[44px] text-sm font-mono w-full"
+          />
         </div>
       </div>
+
+      @if (adjustingItem()) {
+        <div>
+          <label for="adjust-reason-input" class="block font-semibold mb-1">Motivo del Ajuste</label>
+          <input
+            id="adjust-reason-input"
+            type="text"
+            [ngModel]="adjustReason()"
+            (ngModelChange)="adjustReason.set($event)"
+            placeholder="Ej: Conteo físico fin de mes, regularización por merma..."
+            class="form-control min-h-[44px] w-full"
+          />
+        </div>
+      }
     </div>
-  }
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="closeAdjustModal()">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        data-testid="confirm-adjust-btn"
+        [loading]="isSubmitting()"
+        (btnClick)="confirmAdjustment()"
+      >
+        {{ isSubmitting() ? 'Guardando...' : 'Aplicar Ajuste' }}
+      </app-button>
+    </div>
+  </app-drawer>
 
   <!-- ========================================================================= -->
-  <!-- MODAL: ALTA DE STOCK INICIAL (INITIAL_STOCK - BOTTOM SHEET EN MÓVIL)      -->
+  <!-- SIDEBAR RELATIVO: APERTURA DE STOCK INICIAL                               -->
   <!-- ========================================================================= -->
-  @if (showInitialStockModal()) {
-    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="card bg-white dark:bg-dark border border-border dark:border-darkborder rounded-t-2xl sm:rounded-xl max-h-[88vh] overflow-y-auto pb-[env(safe-area-inset-bottom,16px)] shadow-xl w-full max-w-md animate-scale-up">
-        <div class="w-10 h-1 rounded-full bg-gray-300 dark:bg-darkborder mx-auto mt-2.5 sm:hidden"></div>
-        <div class="p-4 border-b border-border dark:border-darkborder flex items-center justify-between bg-lightsuccess/20 dark:bg-dark">
-          <div class="flex items-center gap-2 text-link dark:text-white font-bold text-sm">
-            <span>🌱</span>
-            <span>Apertura de Stock Inicial</span>
-          </div>
-          <button
-            type="button"
-            aria-label="Cerrar modal de stock inicial"
-            (click)="closeInitialStockModal()"
-            class="min-w-[44px] min-h-[44px] flex items-center justify-center text-bodytext hover:text-link dark:hover:text-white text-base cursor-pointer"
-          >
-            &times;
-          </button>
+  <app-drawer
+    pageDrawer
+    data-testid="initial-stock-drawer"
+    [isOpen]="showInitialStockModal()"
+    title="Apertura de Stock Inicial"
+    subtitle="Registra saldo base y costo unitario de apertura en Kardex."
+    [hasFooter]="true"
+    (closed)="closeInitialStockModal()"
+  >
+    <div class="space-y-4 text-xs text-link dark:text-white">
+      <div class="p-3 bg-lightprimary/40 rounded-[5px] text-primary text-[11px] flex items-start gap-2">
+        <span>ℹ️</span>
+        <span>
+          La apertura de stock inicial solo puede realizarse una vez por insumo y sucursal. Registra el saldo base y costo unitario de apertura en Kardex.
+        </span>
+      </div>
+
+      <div>
+        <label for="initial-ingredient-select" class="block font-semibold mb-1">Insumo del Catálogo Maestro *</label>
+        <app-searchable-select
+          [options]="stockIngredientSelectOptions()"
+          [value]="initialIngredientId()"
+          (valueChange)="initialIngredientId.set($event)"
+          [compact]="false"
+          [allowClear]="false"
+          placeholder="Seleccione insumo..."
+          searchPlaceholder="Buscar insumo..."
+          testId="initial-ingredient-select"
+        />
+      </div>
+
+      <div>
+        <label for="initial-qty-input" class="block font-semibold mb-1">Cantidad Inicial Base *</label>
+        <input
+          id="initial-qty-input"
+          data-testid="initial-quantity-input"
+          type="number"
+          step="0.0001"
+          min="0.0001"
+          [ngModel]="initialQuantity()"
+          (ngModelChange)="initialQuantity.set(+$event); onInitialQuantityOrUnitCostChange()"
+          class="form-control min-h-[44px] text-sm font-bold w-full"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="initial-total-cost-input" class="block font-semibold mb-1">Valor Total Pagado (Bs.)</label>
+          <input
+            id="initial-total-cost-input"
+            data-testid="initial-total-cost-input"
+            type="number"
+            step="0.01"
+            min="0"
+            [ngModel]="initialTotalCost()"
+            (ngModelChange)="onInitialTotalCostChange(+$event)"
+            class="form-control min-h-[44px] text-sm font-mono w-full"
+          />
         </div>
 
-        <div class="p-5 space-y-4 text-xs text-link dark:text-white">
-          <div class="p-3 bg-lightprimary/40 rounded-[5px] text-primary text-[11px] flex items-start gap-2">
-            <span>ℹ️</span>
-            <span>
-              La apertura de stock inicial solo puede realizarse una vez por insumo y sucursal. Registra el saldo base y costo unitario de apertura en Kardex.
-            </span>
-          </div>
-
-          <div>
-            <label for="initial-ingredient-select" class="block font-semibold mb-1">Insumo del Catálogo Maestro *</label>
-            <app-searchable-select
-              [options]="stockIngredientSelectOptions()"
-              [value]="initialIngredientId()"
-              (valueChange)="initialIngredientId.set($event)"
-              [compact]="false"
-              [allowClear]="false"
-              placeholder="Seleccione insumo..."
-              searchPlaceholder="Buscar insumo..."
-              testId="initial-ingredient-select"
-            />
-          </div>
-
-          <div>
-            <label for="initial-qty-input" class="block font-semibold mb-1">Cantidad Inicial Base *</label>
-            <input
-              id="initial-qty-input"
-              data-testid="initial-quantity-input"
-              type="number"
-              step="0.0001"
-              min="0.0001"
-              [ngModel]="initialQuantity()"
-              (ngModelChange)="initialQuantity.set(+$event); onInitialQuantityOrUnitCostChange()"
-              class="form-control min-h-[44px] text-sm font-bold w-full"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="initial-total-cost-input" class="block font-semibold mb-1">Valor Total Pagado (Bs.)</label>
-              <input
-                id="initial-total-cost-input"
-                data-testid="initial-total-cost-input"
-                type="number"
-                step="0.01"
-                min="0"
-                [ngModel]="initialTotalCost()"
-                (ngModelChange)="onInitialTotalCostChange(+$event)"
-                class="form-control min-h-[44px] text-sm font-mono w-full"
-              />
-            </div>
-
-            <div>
-              <label for="initial-cost-input" class="block font-semibold mb-1">Costo Unitario (Bs.) *</label>
-              <input
-                id="initial-cost-input"
-                data-testid="initial-cost-input"
-                type="number"
-                step="0.0001"
-                min="0"
-                [ngModel]="initialUnitCost()"
-                (ngModelChange)="initialUnitCost.set(+$event); onInitialQuantityOrUnitCostChange()"
-                class="form-control min-h-[44px] text-sm font-mono w-full"
-              />
-            </div>
-          </div>
-          <p class="text-[11px] text-bodytext dark:text-darklink">
-            Ingresa el valor total del lote comprado o el costo unitario directo; ambos se calculan automáticamente.
-          </p>
-        </div>
-
-        <div class="p-4 border-t border-border dark:border-darkborder bg-lightgray/40 dark:bg-dark flex items-center justify-end gap-2">
-          <app-button variant="neutral" size="sm" (btnClick)="closeInitialStockModal()">
-            Cancelar
-          </app-button>
-          <app-button
-            variant="primary"
-            size="sm"
-            data-testid="confirm-initial-stock-btn"
-            [loading]="isSubmitting()"
-            [disabled]="isSubmitting() || !initialIngredientId() || initialQuantity() <= 0"
-            (btnClick)="confirmInitialStock()"
-          >
-            {{ isSubmitting() ? 'Registrando...' : 'Registrar Stock Inicial' }}
-          </app-button>
+        <div>
+          <label for="initial-cost-input" class="block font-semibold mb-1">Costo Unitario (Bs.) *</label>
+          <input
+            id="initial-cost-input"
+            data-testid="initial-cost-input"
+            type="number"
+            step="0.0001"
+            min="0"
+            [ngModel]="initialUnitCost()"
+            (ngModelChange)="initialUnitCost.set(+$event); onInitialQuantityOrUnitCostChange()"
+            class="form-control min-h-[44px] text-sm font-mono w-full"
+          />
         </div>
       </div>
+      <p class="text-[11px] text-bodytext dark:text-darklink">
+        Ingresa el valor total del lote comprado o el costo unitario directo; ambos se calculan automáticamente.
+      </p>
     </div>
-  }
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="closeInitialStockModal()">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        data-testid="confirm-initial-stock-btn"
+        [loading]="isSubmitting()"
+        [disabled]="isSubmitting() || !initialIngredientId() || initialQuantity() <= 0"
+        (btnClick)="confirmInitialStock()"
+      >
+        {{ isSubmitting() ? 'Registrando...' : 'Registrar Stock Inicial' }}
+      </app-button>
+    </div>
+  </app-drawer>
 
   <app-lifecycle-impact-modal
     [isOpen]="showLifecycleModal()"

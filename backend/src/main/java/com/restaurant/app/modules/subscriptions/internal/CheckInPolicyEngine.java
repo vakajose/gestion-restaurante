@@ -2,6 +2,7 @@ package com.restaurant.app.modules.subscriptions.internal;
 
 import com.restaurant.app.modules.customers.api.CustomerStatus;
 import com.restaurant.app.modules.subscriptions.api.AccessDecision;
+import com.restaurant.app.modules.subscriptions.api.AccessLabelResolver;
 import com.restaurant.app.modules.subscriptions.api.BranchScope;
 import com.restaurant.app.modules.subscriptions.api.PlanMode;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionStatus;
@@ -302,16 +303,7 @@ final class CheckInPolicyEngine {
     }
 
     private static String humanMessageForDenial(String reason) {
-        return switch (reason) {
-            case "SUBSCRIPTION_FROZEN" -> "Suscripción congelada temporalmente";
-            case "SUBSCRIPTION_NOT_STARTED" -> "Tu membresía aún no inicia su vigencia";
-            case "WRONG_BRANCH" -> "Tu plan no habilita ingreso en esta sucursal";
-            case "DAY_NOT_ALLOWED" -> "Tu plan no habilita ingreso hoy";
-            case "OUTSIDE_HOURS" -> "Ingreso fuera del horario permitido por tu plan";
-            case "DAILY_LIMIT_REACHED" -> "Límite máximo de ingresos diarios alcanzado";
-            case "NO_REMAINING_SESSIONS" -> "Sesiones disponibles agotadas";
-            case "SUBSCRIPTION_EXPIRED" -> "Tu membresía ha vencido";
-            default -> "Sin acceso autorizado";
-        };
+        String label = AccessLabelResolver.denialReasonLabel(reason);
+        return label != null ? label : "Sin acceso autorizado";
     }
 }

@@ -16,6 +16,31 @@ public record CheckInResultDto(
     long daysRemaining,
     Integer remainingSessions,
     boolean expiringSoon,
-    Instant checkedInAt
+    Instant checkedInAt,
+    String decisionLabel,
+    String denialReasonLabel
 ) {
+    public CheckInResultDto(
+        UUID logId,
+        AccessDecision decision,
+        String denialReason,
+        String message,
+        UUID customerId,
+        String customerName,
+        String customerPhotoUrl,
+        UUID subscriptionId,
+        String planName,
+        long daysRemaining,
+        Integer remainingSessions,
+        boolean expiringSoon,
+        Instant checkedInAt
+    ) {
+        this(
+            logId, decision, denialReason, message, customerId, customerName,
+            customerPhotoUrl, subscriptionId, planName, daysRemaining,
+            remainingSessions, expiringSoon, checkedInAt,
+            AccessLabelResolver.decisionLabel(decision),
+            AccessLabelResolver.denialReasonLabel(denialReason)
+        );
+    }
 }

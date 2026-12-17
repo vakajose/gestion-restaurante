@@ -55,6 +55,32 @@ import {
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
 import { IconComponent } from '../../shared/components/ui';
 
+export type PosCatalogEntry =
+  | { kind: 'COMBO'; id: string; code: string; name: string; sortOrder: number; combo: ComboDto }
+  | { kind: 'PRODUCT'; id: string; code: string; name: string; sortOrder: number; product: CachedProduct };
+
+export type PosFavoriteEntry =
+  | {
+      kind: 'COMBO';
+      id: string;
+      code: string;
+      name: string;
+      salePrice: number;
+      isAvailable: boolean;
+      isSoldOut: boolean;
+      combo: ComboDto;
+    }
+  | {
+      kind: 'PRODUCT';
+      id: string;
+      code: string;
+      name: string;
+      salePrice: number;
+      isAvailable: boolean;
+      isSoldOut: boolean;
+      product: CachedProduct;
+    };
+
 @Component({
   selector: 'app-pos',
   standalone: true,
@@ -459,9 +485,6 @@ export class PosComponent implements OnInit {
   readonly filteredProducts = computed(() => {
     const query = this.searchQuery().toLowerCase().trim();
     const catId = this.selectedCategoryId();
-    if (catId === 'combos') {
-      return [];
-    }
     const products = this.effectiveProducts();
     const dailyOnly = this.isDailyMenuRestricted();
     const shift = this.shiftMenu();
@@ -485,7 +508,7 @@ export class PosComponent implements OnInit {
     });
   });
 
-  // Combos filtrados reactivamente
+  // Combos filtrados reactivamente dentro de su categoría real
   readonly filteredCombos = computed(() => {
     const shift = this.shiftMenu();
     const dailyOnly = this.isDailyMenuRestricted();
@@ -493,17 +516,40 @@ export class PosComponent implements OnInit {
       ? (shift?.combos || [])
       : this.combos();
     const catId = this.selectedCategoryId();
-    if (!dailyOnly && catId !== 'all' && catId !== 'combos') {
-      return [];
-    }
     const query = this.searchQuery().toLowerCase().trim();
-    return sourceCombos.filter(
-      (c) => !query || c.name.toLowerCase().includes(query) || c.code.toLowerCase().includes(query)
+    return sourceCombos.filter((c) => {
+      const matchesCategory = catId === 'all' || c.categoryId === catId;
+      const matchesQuery =
+        !query || c.name.toLowerCase().includes(query) || c.code.toLowerCase().includes(query);
+      return matchesCategory && matchesQuery;
+    });
+  });
+
+  // Catálogo unificado ordenado por factor de prioridad (sortOrder ASC, name ASC)
+  readonly orderedPosItems = computed<PosCatalogEntry[]>(() => {
+    const comboEntries: PosCatalogEntry[] = this.filteredCombos().map((combo) => ({
+      kind: 'COMBO',
+      id: combo.id,
+      code: combo.code,
+      name: combo.name,
+      sortOrder: combo.sortOrder ?? 0,
+      combo,
+    }));
+    const productEntries: PosCatalogEntry[] = this.filteredProducts().map((product) => ({
+      kind: 'PRODUCT',
+      id: product.id,
+      code: product.code,
+      name: product.name,
+      sortOrder: product.sortOrder ?? 100,
+      product,
+    }));
+    return [...comboEntries, ...productEntries].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
     );
   });
 
-  // Favoritos fijables por cajero filtrados por Lista de Ventas activa (TASK-1005)
-  readonly favoriteProducts = computed<CachedProduct[]>(() => {
+  // Favoritos fijables por cajero (productos y combos) filtrados por Lista de Ventas activa (TASK-1005 / TASK-1054)
+  readonly favoriteEntries = computed<PosFavoriteEntry[]>(() => {
     const favIds = this.posFavoritesService.favoriteIds();
     if (favIds.length === 0) {
       return [];
@@ -511,7 +557,21 @@ export class PosComponent implements OnInit {
     const products = this.effectiveProducts();
     const dailyOnly = this.isDailyMenuRestricted();
     const shift = this.shiftMenu();
-    const byId = new Map<string, CachedProduct>();
+    const activeCombos = dailyOnly ? (shift?.combos ?? []) : this.combos();
+    const byId = new Map<string, PosFavoriteEntry>();
+
+    for (const combo of activeCombos) {
+      byId.set(combo.id, {
+        kind: 'COMBO',
+        id: combo.id,
+        code: combo.code,
+        name: combo.name,
+        salePrice: combo.basePrice,
+        isAvailable: combo.isActive !== false,
+        isSoldOut: false,
+        combo,
+      });
+    }
 
     for (const prod of products) {
       if (prod.allowIndividualSale === false) {
@@ -525,13 +585,36 @@ export class PosComponent implements OnInit {
           continue;
         }
       }
-      byId.set(prod.id, prod);
+      byId.set(prod.id, {
+        kind: 'PRODUCT',
+        id: prod.id,
+        code: prod.code,
+        name: prod.name,
+        salePrice: prod.salePrice,
+        isAvailable: prod.isAvailable,
+        isSoldOut: Boolean(prod.isSoldOut),
+        product: prod,
+      });
     }
 
     return favIds
       .map((id) => byId.get(id))
-      .filter((p): p is CachedProduct => Boolean(p));
+      .filter((entry): entry is PosFavoriteEntry => Boolean(entry));
   });
+
+  readonly favoriteProducts = computed<CachedProduct[]>(() =>
+    this.favoriteEntries()
+      .filter((entry): entry is Extract<PosFavoriteEntry, { kind: 'PRODUCT' }> => entry.kind === 'PRODUCT')
+      .map((entry) => entry.product)
+  );
+
+  openFavoriteEntry(entry: PosFavoriteEntry): void {
+    if (entry.kind === 'COMBO') {
+      this.onComboClicked(entry.combo);
+      return;
+    }
+    this.addToCart(entry.product);
+  }
 
   isFavorite(productId: string): boolean {
     return this.posFavoritesService.isFavorite(productId);
@@ -600,18 +683,19 @@ export class PosComponent implements OnInit {
       if (p.allowIndividualSale === false) return false;
       return !allowedDishIds || allowedDishIds.has(p.id);
     });
-    const combosCount = dailyOnly ? (shift?.combos?.length ?? 0) : this.combos().length;
+    const activeCombos = dailyOnly ? (shift?.combos ?? []) : this.combos();
 
-    const allCount = products.length + combosCount;
+    const allCount = products.length + activeCombos.length;
     const list = [
       { id: 'all', name: 'Todas', icon: '🍽️', count: allCount },
-      ...(combosCount > 0 ? [{ id: 'combos', name: 'Combos / Packs', icon: '🎁', count: combosCount }] : []),
       ...cats
         .map((c) => ({
           id: c.id,
           name: c.name,
           icon: this.mapCategoryIcon(c.icon),
-          count: products.filter((p) => p.categoryId === c.id).length,
+          count:
+            products.filter((p) => p.categoryId === c.id).length +
+            activeCombos.filter((cb) => cb.categoryId === c.id).length,
         }))
         .filter((c) => c.count > 0),
     ];

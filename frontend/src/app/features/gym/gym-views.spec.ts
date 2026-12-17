@@ -139,11 +139,34 @@ describe('Gym Feature Views Suite (N2)', () => {
         },
       ])
     ),
-    listLogs: vi.fn().mockReturnValue(of({ content: [], totalElements: 0, totalPages: 0, size: 25, number: 0 })),
+    listLogs: vi.fn().mockReturnValue(
+      of({
+        content: [
+          {
+            id: 'log-den-1',
+            tenantId: 't1',
+            branchId: 'b1',
+            customerName: 'Carlos Ruiz',
+            credentialType: 'CI',
+            credentialTypeLabel: 'Carnet (CI)',
+            decision: 'DENIED',
+            decisionLabel: 'Denegado',
+            denialReason: 'NO_SUBSCRIPTIONS',
+            denialReasonLabel: 'Sin suscripción vigente',
+            checkedInAt: '2026-12-17T14:00:00Z',
+          },
+        ],
+        totalElements: 1,
+        totalPages: 1,
+        size: 25,
+        number: 0,
+      })
+    ),
     refreshPendingCount: vi.fn().mockResolvedValue(0),
     checkInWithOfflineFallback: vi.fn().mockResolvedValue({
       logId: 'log-1',
       decision: 'GRANTED',
+      decisionLabel: 'Permitido',
       message: 'Bienvenido Mateo Morales',
       customerId: 'cust-1',
       customerName: 'Mateo Morales',
@@ -387,8 +410,12 @@ describe('Gym Feature Views Suite (N2)', () => {
     fixture.detectChanges();
 
     const resBox = fixture.nativeElement.querySelector('[data-testid="reception-checkin-result"]');
-    expect(resBox.textContent).toContain('GRANTED');
+    expect(resBox.textContent).toContain('Permitido');
     expect(resBox.textContent).toContain('Mateo Morales');
+
+    const logsBox = fixture.nativeElement.querySelector('[data-testid="reception-attendance-logs"]');
+    expect(logsBox.textContent).toContain('Denegado');
+    expect(logsBox.textContent).toContain('Sin suscripción vigente');
   });
 
   it('KioskComponent digita CI, valida acceso y expone botón discreto de cerrar sesión', async () => {

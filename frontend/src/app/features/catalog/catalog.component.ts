@@ -14,13 +14,18 @@ import { resolveMediaUrl } from '../../core/config/runtime-env';
 import {
   BadgeComponent,
   ButtonComponent,
+  DrawerComponent,
   EmojiPickerComponent,
+  IconComponent,
   ImageCropperModalComponent,
   LifecycleImpactModalComponent,
+  PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
   SellableFilterArchetype,
   SellableFilterComponent,
+  StepSectionComponent,
+  TablePaginationComponent,
 } from '../../shared/components/ui';
 import {
   LifecycleAction,
@@ -70,10 +75,15 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
     DailyMenusComponent,
     BadgeComponent,
     ButtonComponent,
+    DrawerComponent,
+    IconComponent,
     LifecycleImpactModalComponent,
+    PageWrapperComponent,
     PricingRulesPanelComponent,
     SearchableSelectComponent,
     SellableFilterComponent,
+    StepSectionComponent,
+    TablePaginationComponent,
   ],
   templateUrl: './catalog.component.html',
 })
@@ -187,7 +197,10 @@ export class CatalogComponent implements OnInit {
   readonly selectedArchetypeFilter = signal<SellableFilterArchetype>('ALL');
   readonly selectedStatusFilter = signal<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
   readonly selectedDishIds = signal<Set<string>>(new Set());
+  readonly dishesPage = signal<number>(0);
+  readonly dishesPageSize = signal<number>(10);
   readonly activeDishes = computed(() => this.dishes().filter((d) => d.isActive !== false));
+  readonly dishDrawerStep = signal<1 | 2 | 3>(1);
   readonly searchComboQuery = signal<string>('');
   readonly searchModifierQuery = signal<string>('');
   readonly searchIngredientQuery = signal<string>('');
@@ -312,6 +325,7 @@ export class CatalogComponent implements OnInit {
     initialStock: 0,
     minStock: 1,
     baseUnitCost: 0,
+    sortOrder: 100,
   };
 
   newIngredientForm: CreateIngredientRequest = {
@@ -360,7 +374,18 @@ export class CatalogComponent implements OnInit {
         this.activeTab.set(tabs[0].tabKey);
       }
     });
+    effect(() => {
+      this.searchDishQuery();
+      this.selectedCategoryFilter();
+      this.selectedArchetypeFilter();
+      this.selectedStatusFilter();
+      this.dishesPage.set(0);
+    });
   }
+
+  readonly hasComboCategory = computed<boolean>(() =>
+    this.categories().some((c) => (c.name || '').toLowerCase().includes('combo'))
+  );
 
   getTabEmoji(tabKey: CatalogTab): string {
     switch (tabKey) {
@@ -433,6 +458,7 @@ export class CatalogComponent implements OnInit {
     branchId: string | null;
     description: string;
     basePrice: number;
+    sortOrder: number;
     items: CreateComboItemRequest[];
     modifierGroupIds: string[];
   } = {
@@ -442,6 +468,7 @@ export class CatalogComponent implements OnInit {
     branchId: null,
     description: '',
     basePrice: 0,
+    sortOrder: 0,
     items: [],
     modifierGroupIds: [],
   };
@@ -509,6 +536,41 @@ export class CatalogComponent implements OnInit {
       return matchesQuery && matchesCategory && matchesArchetype && matchesStatus;
     });
   });
+
+  readonly paginatedDishes = computed<DishPriceDto[]>(() => {
+    const all = this.filteredDishes();
+    const size = Math.max(1, this.dishesPageSize());
+    const maxPage = Math.max(0, Math.ceil(all.length / size) - 1);
+    const safePage = Math.min(this.dishesPage(), maxPage);
+    const start = safePage * size;
+    return all.slice(start, start + size);
+  });
+
+  dishStep1Summary(): string {
+    const code = this.newDishForm.code || 'Sin código';
+    const name = this.newDishForm.name || 'Sin nombre';
+    const price = Number(this.newDishForm.salePrice || 0).toFixed(2);
+    return `${code} · ${name} · Bs. ${price}`;
+  }
+
+  dishStep2Summary(): string {
+    const arch = this.selectedSellableArchetype();
+    if (arch === 'SERVICE') {
+      return 'Servicio intangible (sin stock)';
+    }
+    if (arch === 'PHYSICAL_PREPARED') {
+      return this.trackPreparedBom()
+        ? `Elaborado BOM (${this.editingRecipeItems().length} insumos)`
+        : 'Elaborado sin descuento Kardex';
+    }
+    return this.trackDirectUnitStock() ? 'Stock físico directo' : 'Comercial sin inventario';
+  }
+
+  dishStep3Summary(): string {
+    const modCount = this.selectedDishModifierGroupIds().length;
+    const hasImg = Boolean(this.newDishImagePreview());
+    return `${modCount} grupo(s) extra · ${hasImg ? 'Con foto WebP' : 'Sin fotografía nueva'}`;
+  }
 
   resolveDishArchetype(dish: DishPriceDto): 'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' | 'SERVICE' {
     if (dish.itemType === 'SERVICE') {
@@ -581,11 +643,20 @@ export class CatalogComponent implements OnInit {
 
   setTab(tab: CatalogTab): void {
     this.activeTab.set(tab);
+    this.closeAllDrawers();
     if (tab !== 'combos') {
       this.isComboEditorOpen.set(false);
       this.editingComboId.set(null);
     }
     this.clearAlerts();
+  }
+
+  private closeAllDrawers(): void {
+    this.showCreateDishModal.set(false);
+    this.showCreateCategoryModal.set(false);
+    this.showModifierGroupModal.set(false);
+    this.showCreateIngredientModal.set(false);
+    this.showCloneModal.set(false);
   }
 
   loadInitialData(): void {
@@ -716,9 +787,13 @@ export class CatalogComponent implements OnInit {
   readonly categoryPendingDelete = signal<CategoryDto | null>(null);
 
   openCreateDishModal(): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.removeNewDishImage();
     this.editingDishId.set(null);
+    this.dishDrawerStep.set(1);
+    this.editingRecipeItems.set([]);
+    this.currentRecipe.set(null);
     const initialCatId = this.categories()[0]?.id || '';
     const canRecipes = this.hasRecipesProgram();
     const defaultArchetype: 'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' = canRecipes ? 'PHYSICAL_PREPARED' : 'PHYSICAL_DIRECT';
@@ -742,6 +817,7 @@ export class CatalogComponent implements OnInit {
       initialStock: 0,
       minStock: 1,
       baseUnitCost: 0,
+      sortOrder: 100,
     };
     this.selectedDishItemType.set('PHYSICAL_PRODUCT');
     this.selectedSellableArchetype.set(defaultArchetype);
@@ -757,9 +833,12 @@ export class CatalogComponent implements OnInit {
   }
 
   openEditDishModal(dish: DishPriceDto): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.removeNewDishImage();
     this.editingDishId.set(dish.dishId);
+    this.dishDrawerStep.set(1);
+    this.editingRecipeItems.set([]);
     const matchedCategory = this.categories().find((c) => c.name === dish.categoryName);
     const itemType: CatalogItemType = (dish.itemType as CatalogItemType) || 'PHYSICAL_PRODUCT';
     const currentStrategy: InventoryStrategy =
@@ -771,7 +850,7 @@ export class CatalogComponent implements OnInit {
     this.newDishForm = {
       code: dish.code || '',
       name: dish.name || '',
-      categoryId: matchedCategory?.id || this.categories()[0]?.id || '',
+      categoryId: matchedCategory?.id || dish.categoryId || this.categories()[0]?.id || '',
       branchId: dish.branchId !== undefined ? dish.branchId : this.activeBranchId(),
       salePrice: dish.basePrice ?? 0,
       description: dish.description ?? '',
@@ -783,6 +862,7 @@ export class CatalogComponent implements OnInit {
       initialStock: 0,
       minStock: 1,
       baseUnitCost: 0,
+      sortOrder: dish.sortOrder ?? 100,
     };
     this.selectedDishItemType.set(itemType);
     this.selectedSellableArchetype.set(archetype);
@@ -803,6 +883,23 @@ export class CatalogComponent implements OnInit {
         // Fallback silencioso con modifierGroups del DTO actual
       },
     });
+
+    if (currentStrategy === 'RECIPE_BOM_STRICT' && typeof this.catalogService.getDishRecipe === 'function') {
+      this.catalogService.getDishRecipe(dish.dishId).subscribe({
+        next: (recipe) => {
+          this.currentRecipe.set(recipe);
+          this.editingRecipeItems.set(
+            (recipe?.items || []).map((it) => ({
+              ingredientId: it.ingredientId,
+              quantity: it.quantity,
+            }))
+          );
+        },
+        error: () => {
+          this.editingRecipeItems.set([]);
+        },
+      });
+    }
   }
 
   onDishItemTypeChange(itemType: CatalogItemType): void {
@@ -1008,8 +1105,16 @@ export class CatalogComponent implements OnInit {
       return;
     }
 
-    this.isActionLoading.set(true);
     const editId = this.editingDishId();
+    const bomItemsToPersist: DishRecipeItemRequest[] = this.editingRecipeItems().map((it) => ({
+      ingredientId: it.ingredientId,
+      quantity: Number(it.quantity),
+    }));
+    if (!editId && this.newDishForm.inventoryStrategy === 'RECIPE_BOM_STRICT' && bomItemsToPersist.length > 0) {
+      this.newDishForm.recipeItems = bomItemsToPersist;
+    }
+
+    this.isActionLoading.set(true);
     const request$ = editId
       ? this.catalogService.updateDish(editId, this.newDishForm)
       : this.catalogService.createDish(this.newDishForm);
@@ -1034,8 +1139,24 @@ export class CatalogComponent implements OnInit {
         };
 
         const assignModifiersThenFinish = (withImage: boolean, imageError = false) => {
-          const finalizeWithStrategy = () => {
+          const finalizeWithBomAndStrategy = () => {
             const desiredStrategy = this.newDishForm.inventoryStrategy;
+            const persistRecipeIfNeeded = () => {
+              if (
+                editId &&
+                desiredStrategy === 'RECIPE_BOM_STRICT' &&
+                this.hasRecipesProgram() &&
+                typeof this.catalogService.updateDishRecipe === 'function'
+              ) {
+                this.catalogService.updateDishRecipe(saved.id, bomItemsToPersist).subscribe({
+                  next: () => finalizeSave(withImage, imageError),
+                  error: () => finalizeSave(withImage, imageError),
+                });
+              } else {
+                finalizeSave(withImage, imageError);
+              }
+            };
+
             const strategyChanged =
               editId &&
               desiredStrategy &&
@@ -1048,22 +1169,22 @@ export class CatalogComponent implements OnInit {
               this.catalogService
                 .updateDishInventoryStrategy(saved.id, desiredStrategy as InventoryStrategy)
                 .subscribe({
-                  next: () => finalizeSave(withImage, imageError),
-                  error: () => finalizeSave(withImage, imageError),
+                  next: () => persistRecipeIfNeeded(),
+                  error: () => persistRecipeIfNeeded(),
                 });
             } else {
-              finalizeSave(withImage, imageError);
+              persistRecipeIfNeeded();
             }
           };
 
           const groupIds = this.selectedDishModifierGroupIds();
           if (groupIds.length > 0 || editId) {
             this.catalogService.assignModifierGroupsToDish(saved.id, groupIds).subscribe({
-              next: () => finalizeWithStrategy(),
-              error: () => finalizeWithStrategy(),
+              next: () => finalizeWithBomAndStrategy(),
+              error: () => finalizeWithBomAndStrategy(),
             });
           } else {
-            finalizeWithStrategy();
+            finalizeWithBomAndStrategy();
           }
         };
 
@@ -1237,6 +1358,7 @@ export class CatalogComponent implements OnInit {
   // Clonación de Plato (Hacia Otra Sucursal o Duplicado en la Misma)
   // ---------------------------------------------------------------------------
   openCloneModal(dish: DishPriceDto): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.selectedDish.set(dish);
     const currentBranchId = this.activeBranchId() || '';
@@ -1338,6 +1460,7 @@ export class CatalogComponent implements OnInit {
   }
 
   openCreateIngredientModal(): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.editingIngredientId.set(null);
     this.newIngredientForm = {
@@ -1351,6 +1474,7 @@ export class CatalogComponent implements OnInit {
   }
 
   openEditIngredientModal(ing: IngredientDto): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.editingIngredientId.set(ing.id);
     this.newIngredientForm = {
@@ -1446,6 +1570,7 @@ export class CatalogComponent implements OnInit {
   }
 
   openCreateCategoryModal(): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.editingCategoryId.set(null);
     const maxOrder = this.categories().length > 0
@@ -1463,6 +1588,7 @@ export class CatalogComponent implements OnInit {
   }
 
   openEditCategoryModal(cat: CategoryDto): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.editingCategoryId.set(cat.id);
     this.newCategoryForm = {
@@ -1617,6 +1743,7 @@ export class CatalogComponent implements OnInit {
       branchId: this.activeBranchId(),
       description: '',
       basePrice: 0,
+      sortOrder: 0,
       items: [
         {
           name: 'Ítem Principal',
@@ -1656,6 +1783,7 @@ export class CatalogComponent implements OnInit {
       branchId: combo.branchId ?? this.activeBranchId(),
       description: combo.description || '',
       basePrice: combo.basePrice,
+      sortOrder: combo.sortOrder ?? 0,
       items: (combo.items || []).map((it, idx) => ({
         name: it.name,
         selectionMode: it.selectionMode,
@@ -1894,6 +2022,7 @@ export class CatalogComponent implements OnInit {
       name: this.comboForm.name.trim(),
       description: this.comboForm.description.trim() || null,
       basePrice: Number(this.comboForm.basePrice),
+      sortOrder: Number(this.comboForm.sortOrder ?? 0),
       modifierGroupIds: [...this.comboForm.modifierGroupIds],
       items: this.comboForm.items.map((it, idx) => {
         const isCat = it.selectionSource === 'CATEGORY';
@@ -1996,7 +2125,37 @@ export class CatalogComponent implements OnInit {
   // ---------------------------------------------------------------------------
   // Grupos de Complementos y Extras (ModifierGroups)
   // ---------------------------------------------------------------------------
+  createQuickComboCategory(): void {
+    this.isActionLoading.set(true);
+    const nextOrder =
+      this.categories().reduce((max, c) => Math.max(max, c.sortOrder || 0), 0) + 1;
+    this.catalogService
+      .createCategory({
+        name: 'Combos',
+        codePrefix: 'COM',
+        icon: '🎁',
+        sortOrder: nextOrder,
+      })
+      .subscribe({
+        next: (created) => {
+          this.isActionLoading.set(false);
+          this.categories.update((list) => [...list, created]);
+          this.comboForm.categoryId = created.id;
+          if (!this.isComboCodeManuallyEdited()) {
+            this.suggestComboCodeForCategory(created.id);
+          }
+          this.showSuccess(`Categoría "${created.name}" creada y seleccionada.`);
+        },
+        error: (err) => {
+          this.isActionLoading.set(false);
+          const detail = err?.problemDetail?.detail || err?.error?.detail || 'No se pudo crear la categoría Combos.';
+          this.showError(detail, err);
+        },
+      });
+  }
+
   openCreateModifierGroupModal(): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.editingModifierGroupId.set(null);
     this.modifierGroupForm = {
@@ -2010,6 +2169,7 @@ export class CatalogComponent implements OnInit {
   }
 
   openEditModifierGroupModal(group: ModifierGroupDto): void {
+    this.closeAllDrawers();
     this.clearAlerts();
     this.editingModifierGroupId.set(group.id);
     this.modifierGroupForm = {

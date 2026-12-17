@@ -656,7 +656,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         if (existingOpt.isEmpty()) {
             if (!allowAutoFullCatalog) {
                 throw new BusinessRuleException(
-                    "El administrador aún no ha configurado la jornada ni el menú del día para esta sucursal."
+                    "El administrador aún no ha configurado la jornada ni la lista de ventas para esta sucursal."
                 );
             }
             SuggestedMenuResponse suggested = getSuggestedMenuForToday(tenantId, branchId);
@@ -1651,7 +1651,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
 
         if (!overlaps.isEmpty()) {
             throw new ValidationException(
-                "Menú incompatible: contiene ítems o combos repetidos ("
+                "Lista de ventas incompatible: contiene ítems o combos repetidos ("
                 + String.join("; ", overlaps.stream().distinct().limit(4).toList()) + ")."
             );
         }
