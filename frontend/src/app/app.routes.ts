@@ -178,18 +178,23 @@ export const routes: Routes = [
     data: { anyPermissions: ['scheduling:read', 'scheduling:write'] },
   },
   {
-    path: 'coaches',
+    path: 'staff',
     loadComponent: () =>
-      import('./features/coaches/coaches.component').then((m) => m.CoachesComponent),
+      import('./features/staff/staff.component').then((m) => m.StaffComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { anyPermissions: ['coaches:read', 'coaches:write'] },
+    data: { anyPermissions: ['staff:read', 'staff:write', 'compensation:read'] },
+  },
+  {
+    path: 'coaches',
+    redirectTo: 'staff',
+    pathMatch: 'full',
   },
   {
     path: 'reports',
     loadComponent: () =>
       import('./features/reports/reports.component').then((m) => m.ReportsComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { anyPermissions: ['reports:view', 'access:logs_read', 'coaches:read', 'inventory:read'] },
+    data: { anyPermissions: ['reports:view', 'access:logs_read', 'compensation:read', 'inventory:read'] },
   },
   // Alias heredados por compatibilidad con marcadores y URLs previas
   { path: 'gym/members', redirectTo: 'customers', pathMatch: 'full' },

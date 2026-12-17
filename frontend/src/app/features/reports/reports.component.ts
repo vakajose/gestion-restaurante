@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ReportsService } from '../../core/services/reports.service';
-import { CoachesService } from '../../core/services/coaches.service';
+import { StaffService } from '../../core/services/staff.service';
 import { CustomerService } from '../../core/services/customer.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { CompanyService } from '../../core/services/company.service';
@@ -19,7 +19,7 @@ import {
   StockReportDto,
 } from '../../core/models/reports.models';
 import { AccessDecision, CustomerDirectoryItemDto } from '../../core/models/gym.models';
-import { CoachDto } from '../../core/models/coaches.models';
+import { StaffMemberDto } from '../../core/models/staff.models';
 import {
   BadgeComponent,
   BarChartPoint,
@@ -334,14 +334,14 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
         }
         @if (activeTab() === 'coaches') {
           <div>
-            <label for="reports-filter-coach" class="font-semibold text-bodytext block mb-1">Coach</label>
+            <label for="reports-filter-coach" class="font-semibold text-bodytext block mb-1">Colaborador</label>
             <select
               id="reports-filter-coach"
               [ngModel]="selectedCoachId()"
               (ngModelChange)="selectedCoachId.set($event); loadActiveTab()"
               class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
             >
-              <option value="">Todos los coaches</option>
+              <option value="">Todos los colaboradores</option>
               @for (c of coachesList(); track c.id) {
                 <option [value]="c.id">{{ c.fullName }}</option>
               }
@@ -585,7 +585,7 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
 })
 export class ReportsComponent implements OnInit {
   private readonly reportsService = inject(ReportsService);
-  private readonly coachesService = inject(CoachesService);
+  private readonly staffService = inject(StaffService);
   private readonly customerService = inject(CustomerService, { optional: true });
   private readonly branchContextService = inject(BranchContextService);
   private readonly companyService = inject(CompanyService, { optional: true });
@@ -606,7 +606,7 @@ export class ReportsComponent implements OnInit {
   readonly selectedCoachId = signal<string>('');
   readonly lowStockOnly = signal<boolean>(false);
 
-  readonly coachesList = signal<CoachDto[]>([]);
+  readonly coachesList = signal<StaffMemberDto[]>([]);
   readonly customersDirectory = signal<CustomerDirectoryItemDto[]>([]);
   readonly accessReport = signal<AccessReportDto | null>(null);
   readonly coachReport = signal<CoachCommissionsReportDto | null>(null);
@@ -688,7 +688,7 @@ export class ReportsComponent implements OnInit {
 
   ngOnInit(): void {
     const branchId = this.branchContextService.activeBranchId() || null;
-    this.coachesService.listCoaches(branchId).subscribe({
+    this.staffService.listStaff({ branchId }).subscribe({
       next: (list) => this.coachesList.set(list ?? []),
       error: () => undefined,
     });
