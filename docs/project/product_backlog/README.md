@@ -22,7 +22,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 9** (incluyendo `PB-068` resuelto en Sprint 7 y `PB-085`–`PB-096` en Sprint 9) residen archivados en [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-108`** (`PB-001`–`PB-107` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-112`** (`PB-001`–`PB-111` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -41,7 +41,9 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-099** | Evolución Gimnasio v2 y POS Multi-Pago (Pago Mixto, Voz en Accesos, Pase Diario y Teclado Independiente) | **P1** | `En Análisis` | Sprint 10 *(Hilo B)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-099) |
-| **PB-104** | Gestión de Coaches / Colaboradores y Políticas de Comisiones | **P1** | `En Análisis` | Sprint 10 *(Hilo B)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-104) |
+| **PB-104** — Gestión de Coaches / Colaboradores *(evolucionado a `PB-109` + `PB-110`)* | **P1** | `Reemplazado por PB-109/PB-110` | Sprint 10 (`ADR-0041`) | [Ver en P1](./01_prioridad_p1_alta.md#pb-104) |
+| **PB-109** — Personal Multi-Vertical, Coberturas y Compensación Operativa Desacoplada | **P1** | `En Ejecución (Etapa 1)` | Sprint 10 *(`ADR-0041`, `V55`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-109) |
+| **PB-110** — Horarios, Turnos, Disciplinas, Salones y Cómputo Deduplicado de Asistencias | **P1** | `En Ejecución (Etapa 1)` | Sprint 10 *(`ADR-0041`, `V55`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-110) |
 | **PB-108** — Rediseño de Navegación: Hub `⊞ Aplicaciones`, Sidebar Configurable de 1 Nivel y Empresa por Pestañas | **P1** | `Especificado y Aprobado` | Sprint 10 *(Hilo B — previo a `PB-102`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-108) |
 | **PB-097** — Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
 | **PB-098** — Evolución a PWA Completa (Service Worker, App-Shell y Sync Alto Volumen) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-098) |
@@ -63,6 +65,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | **PB-100** — Redefinición Integral de Inventario Independiente (Núcleo, Lotes, Costos, Compras, Materias Primas, Productos Directos e Integración POS; base Activos Fijos) | **P1** | `En Análisis` | Sprint 10 *(Hilo C: Spec)* → Sprint 11 *(Build)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-100) |
 | **PB-004** — Transferencias de Stock entre Sucursales (`StockTransfer`) | **P1** | `En Backlog` | Post-núcleo `PB-100` | [Ver en P1](./01_prioridad_p1_alta.md#pb-004) |
 | **PB-033** — Modelo de Inventario Parametrizable (Almacén Central vs Sucursal) | **P1** | `En Backlog` | Post-núcleo `PB-100` | [Ver en P1](./01_prioridad_p1_alta.md#pb-033) |
+| **PB-111** — Módulo Independiente de Proveedores, Compras y Cuentas por Pagar | **P3** | `En Backlog` | Futuro *(separado de `PB-109`)* | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-111) |
 | **PB-014** — Polimorfismo e Inyección Dinámica del Strategy Pattern en Kardex | **P2** | `En Backlog` | Deuda técnica Kardex | [Ver en P2](./02_prioridad_p2_media.md#pb-014) |
 
 ---

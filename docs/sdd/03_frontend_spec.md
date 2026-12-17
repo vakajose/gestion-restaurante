@@ -30,8 +30,9 @@ status: "verified"
     - `/catalog/menus` (`catalog:read`): Plantillas de menú diario y jornadas de servicio (`BranchServiceSession`).
     - `/inventory` (`inventory:read`): Existencias por sucursal, stock inicial, cargas múltiples, ajustes y Kardex (con soporte `?tab=`).
     - `/finance` (`finance:reports` | `finance:shifts_supervisor` | `finance:expenses_approve` | `reports:view`): Arqueos, histórico multicriterio, drill-down y exportador CSV (`csv-exporter.ts`).
-    - `/company` (`company:read`): Datos de empresa y sucursales.
-    - `/users` (`users:read`), `/users/roles` y `/settings/roles` (`users:read`): Personal, reseteo de contraseña, asignación multi-sucursal y roles dinámicos.
+    - `/company` (`company:read`): Datos de empresa, sucursales, pestaña **Usuarios** (`users:read`), **Roles** y **Papelera Centralizada** (`company:recycle_bin`).
+    - `/staff` (`staff:read` | `staff:write` | `compensation:read`): **Personal** multi-vertical con 3 pestañas desacopladas (*Colaboradores*, *Coberturas y Excepciones*, *Evaluación y Pagos*); redirección limpia desde `/coaches` (`ADR-0041`).
+    - `/scheduling` (`scheduling:read` | `scheduling:write`): **Horarios y Turnos** con Calendario semanal/cronológico, Plantillas de Turnos, Disciplinas y Salones (`ADR-0041`).
     - `/settings/parameters` (`settings:read`): Consola humanizada de parámetros (`24` parámetros) con ayuda contextual.
     - `/settings/reporting` (`settings:read`): Plantillas de comprobantes HTML y estación de impresión térmica ESC/POS (`BROWSER_IFRAME`, `WEB_BLUETOOTH`, `WEB_USB_SERIAL`, `NETWORK_TCP`).
     - `/profile` (`authGuard`): Perfil autoservicio, contraseña y PIN de supervisor.

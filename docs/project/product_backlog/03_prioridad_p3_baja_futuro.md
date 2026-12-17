@@ -34,6 +34,7 @@ status: "active"
 | **PB-054** | `INI-01` | Módulo Avanzado de Encargos Programados (`Scheduled Pickups & Kitchen Queue`) | `En Backlog` |
 | **PB-053** | `INI-03` | Desacoplamiento y Extracción del Motor Transversal de Autorizaciones (`core.authorization`) | `En Backlog` |
 | **PB-056** | `INI-03` | Gobernanza de Eliminación Lógica (`Soft Deletes`) y Trazabilidad Histórica | `En Backlog` |
+| **PB-111** | `INI-02` | Módulo Independiente de Proveedores, Compras y Cuentas por Pagar | `En Backlog` |
 
 ---
 
@@ -91,3 +92,12 @@ status: "active"
 <a id="pb-056"></a>
 ### PB-056 [`INI-03`] [CORE/DATOS]: Gobernanza de Eliminación Lógica (`Soft Deletes`) y Trazabilidad Histórica
 - **Estado:** `Promovido y absorbido por PB-105 (P1 — Sprint 10)` → Ver [`01_prioridad_p1_alta.md#pb-105`](./01_prioridad_p1_alta.md#pb-105) y [`ADR-0039`](../../adr/0039_entity_lifecycle_soft_delete_and_dependency_impact.md).
+
+---
+
+<a id="pb-111"></a>
+### PB-111 [`INI-02`] [PURCHASING/SUPPLIERS/ACCOUNTING]: Módulo Independiente de Proveedores, Compras y Cuentas por Pagar
+- **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro
+- **Prioridad:** `P3 - Baja / Futuro` | **Estado:** `En Backlog`
+- **Contexto:** Separado explícitamente de `Personal y Colaboradores` (`PB-109`, [`ADR-0041`](../../adr/0041_staff_scheduling_and_operational_compensation.md)) para evitar mezclar cuentas contables de proveedores de productos/servicios corporativos con compensaciones operativas de personal.
+- **Alcance:** Catálogo multi-rubro de proveedores, órdenes/facturas de compra ligadas a lotes de inventario (`PB-100`), servicios recurrentes de terceros, gastos corporativos y cuentas por pagar preparadas para futura integración contable.

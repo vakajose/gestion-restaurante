@@ -708,6 +708,140 @@ erDiagram
 > [!NOTE]
 > `purchases`, `purchase_items` y `audit_logs` existen en el esquema DDL desde `V1__init_schema.sql` como estructura base relacional, aunque la versión actual (Sprint 6) no implementa aún entidades JPA ni repositorios Java para dichos agregados. Adicionalmente, `branch_stock` y `kardex_movements` imponen las restricciones `chk_branch_stock_target` y `chk_kardex_target` (`ingredient_id` XOR `dish_id`) para soportar platos unitarios (`DISH_AS_INVENTORY_UNIT`).
 
+## 2. Extensión Multi-Vertical: Personal, Horarios y Compensación Operativa (`V55`, [`ADR-0041`](../../../adr/0041_staff_scheduling_and_operational_compensation.md))
+
+```mermaid
+erDiagram
+    tenants ||--o{ staff_members : "registra"
+    branches ||--o{ staff_members : "asigna"
+    staff_members ||--o{ shift_templates : "titular"
+    staff_members ||--o{ shift_occurrences : "cubre_o_suple"
+    staff_members ||--o{ staff_compensation_policies : "configura"
+    staff_members ||--o{ staff_settlement_batches : "liquida"
+
+    disciplines ||--o{ shift_templates : "clasifica"
+    disciplines ||--o{ shift_occurrences : "pertenece"
+    disciplines ||--o{ staff_compensation_policies : "especializa"
+    schedule_spaces ||--o{ shift_templates : "aloja"
+    schedule_spaces ||--o{ shift_occurrences : "ocupa"
+
+    shift_templates ||--o{ shift_occurrences : "excepciona"
+    staff_settlement_batches ||--o{ staff_settlement_items : "detalla"
+
+    staff_members {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK "Nullable multisede"
+        uuid user_id FK "Nullable UK parcial"
+        varchar full_name
+        varchar document_number "UK parcial activo"
+        varchar staff_category "COACH|RECEPTIONIST|CASHIER|OPERATIONS|CLEANING|OTHER"
+        varchar engagement_type "INTERNAL|EXTERNAL_CONTRACTOR"
+        varchar status "ACTIVE|INACTIVE"
+        timestamptz deleted_at
+    }
+
+    disciplines {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK "Nullable"
+        varchar name
+        varchar color_hex
+        varchar discipline_mode "DIRECTED_CLASS|OPEN_AREA"
+        boolean is_default_open "Max 1 activa por ambito"
+        varchar status
+        timestamptz deleted_at
+    }
+
+    schedule_spaces {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        varchar name
+        int capacity
+        varchar status
+        timestamptz deleted_at
+    }
+
+    shift_templates {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid discipline_id FK
+        uuid space_id FK "Nullable"
+        uuid default_staff_id FK "Nullable"
+        varchar title
+        int days_of_week_mask
+        time start_time
+        time end_time
+        date effective_from
+        date effective_until "Nullable"
+        boolean is_active
+        timestamptz deleted_at
+    }
+
+    shift_occurrences {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid template_id FK "Nullable turno extraordinario"
+        date shift_date
+        time start_time
+        time end_time
+        uuid discipline_id FK
+        uuid space_id FK "Nullable"
+        uuid assigned_staff_id FK "Nullable"
+        uuid original_staff_id FK "Nullable"
+        varchar coverage_status "SCHEDULED|COVERED|SUBSTITUTED|ABSENT|CANCELLED"
+    }
+
+    staff_compensation_policies {
+        uuid id PK
+        uuid tenant_id FK
+        uuid staff_member_id FK
+        uuid discipline_id FK "Nullable"
+        varchar compensation_mode "MANUAL_ONLY|FIXED_PERIOD|HOURLY|FIXED_PER_SHIFT|PER_ATTENDEE"
+        varchar period_unit "DAILY|WEEKLY|BIWEEKLY|MONTHLY"
+        numeric rate_amount
+        date effective_from
+        boolean is_active
+    }
+
+    staff_settlement_batches {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid staff_member_id FK
+        date period_from
+        date period_to
+        int shifts_covered_count
+        numeric hours_worked
+        int valid_attendances_count
+        int unique_customers_count
+        boolean had_overlaps
+        int dedup_window_minutes
+        numeric calculated_amount
+        numeric manual_adjustment
+        numeric final_amount
+        varchar status "DRAFT|APPROVED|PAID|VOIDED"
+    }
+
+    staff_settlement_items {
+        uuid id PK
+        uuid settlement_batch_id FK
+        varchar item_type "SHIFT_EVALUATION|FIXED_PERIOD|MANUAL_ADJUSTMENT|LEGACY_COMMISSION"
+        date shift_date
+        varchar discipline_name
+        varchar time_range_label
+        numeric hours_worked
+        int valid_attendances
+        int unique_customers
+        boolean overlap_warning
+        numeric suggested_amount
+        numeric final_amount
+    }
+```
+
 ## Enlaces Relacionados
 
 - [ERD del Plano Backoffice (9 tablas V17–V22)](../../../backoffice/architecture/domain_and_erd_subscriptions.md)

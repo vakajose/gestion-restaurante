@@ -34,6 +34,10 @@ flowchart TB
         Finance["modules.finance\nFinanceController, AuthorizationController\nCashShiftService, ExpenseService, ShiftAuthorizationService\n.api: FinancePublicApi"]
         Customers["modules.customers\nCustomerController, CustomerServiceImpl\n.api: CustomerPublicApi\nEvent: CustomerCreatedEvent"]
         Subscriptions["modules.subscriptions\nSubscriptionPlanController, CustomerSubscriptionController, AccessControlController\nCheckInPolicyEngine, SubscriptionStateEngine, AccessLiveStreamService (SSE)\n.api: SubscriptionPublicApi\nEvent: AccessCheckInRecordedEvent"]
+        Staff["modules.staff\nStaffController, StaffServiceImpl, StaffRecycleBinContributor\n.api: StaffPublicApi, StaffArchiveGuard"]
+        Scheduling["modules.scheduling\nSchedulingController, SchedulingServiceImpl, ScheduleCalendarProjector\nSchedulingStaffArchiveGuard, SchedulingRecycleBinContributor\n.api: SchedulingPublicApi"]
+        Compensation["modules.compensation\nCompensationController, CompensationServiceImpl\nAttendanceDeduplicator, ShiftAttendanceEvaluator, CompensationCalculator\n.api: CompensationPublicApi"]
+        Analytics["modules.analytics\nAnalyticsReportController, AnalyticsReportService"]
         Backoffice["modules.backoffice\nPlatformAuthController, BackofficeTenantController\nSubscriptionPlanController, TenantSubscriptionController\nBackofficeTelemetryListener, TenantEntitlementPortImpl"]
     end
 
@@ -70,6 +74,14 @@ flowchart TB
     Company -.->|"TenantOnboardedEvent\n(@ApplicationModuleListener)"| Subscriptions
     Subscriptions -->|"CustomerPublicApi"| Customers
     Subscriptions -->|"BranchPublicApi / ConfigurationPublicApi"| Company
+    Staff -->|"UserPublicApi"| CoreSecurity
+    Scheduling -->|"StaffPublicApi / StaffArchiveGuard"| Staff
+    Scheduling -->|"BranchPublicApi"| Company
+    Compensation -->|"StaffPublicApi / StaffArchiveGuard"| Staff
+    Compensation -->|"SchedulingPublicApi"| Scheduling
+    Compensation -->|"SubscriptionPublicApi"| Subscriptions
+    Compensation -->|"BranchPublicApi / ConfigurationPublicApi"| Company
+    Analytics -->|"SubscriptionPublicApi / CompensationPublicApi / InventoryPublicApi"| Compensation
     Backoffice -.->|"TenantEntitlementChangedEvent"| CoreEntitlements
     Configuration -.->|"ParameterUpdatedEvent"| CoreSecurity
 ```
@@ -118,7 +130,20 @@ com.restaurant.app
 │       ├── api (MediaStorageService, StorageProviderType, StorageConnectionTestResult)
 │       └── internal (MediaStorageServiceImpl, LocalStorageStrategy, S3CompatibleStorageStrategy, MediaValidationSupport)
 └── modules
-    ├── analytics (placeholder package-info.java)
+    ├── analytics (AnalyticsReportController, AnalyticsReportService)
+    ├── compensation
+    │   ├── api (CompensationPublicApi, CompensationMode, SettlementStatus, DTOs)
+    │   └── internal (CompensationController, CompensationServiceImpl, AttendanceDeduplicator,
+    │                 ShiftAttendanceEvaluator, CompensationCalculator, CompensationStaffArchiveGuard,
+    │                 entity: StaffCompensationPolicy, StaffSettlementBatch, StaffSettlementItem)
+    ├── scheduling
+    │   ├── api (SchedulingPublicApi, DisciplineMode, ShiftCoverageStatus, DTOs)
+    │   └── internal (SchedulingController, SchedulingServiceImpl, ScheduleCalendarProjector,
+    │                 SchedulingStaffArchiveGuard, SchedulingRecycleBinContributor,
+    │                 entity: Discipline, ScheduleSpace, ShiftTemplate, ShiftOccurrence)
+    ├── staff
+    │   ├── api (StaffPublicApi, StaffArchiveGuard, StaffCategory, EngagementType, StaffStatus, DTOs)
+    │   └── internal (StaffController, StaffServiceImpl, StaffRecycleBinContributor, entity: StaffMember)
     ├── backoffice
     │   └── internal (BackofficeSecurityConfig, PlatformAuthController, PlatformAdminController,
     │                 BackofficeTenantController, SubscriptionPlanController, TenantSubscriptionController,
