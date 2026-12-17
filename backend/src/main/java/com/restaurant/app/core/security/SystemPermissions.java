@@ -85,6 +85,17 @@ public final class SystemPermissions {
     public static final String COACHES_WRITE = "coaches:write";
     public static final String COACHES_DELETE = "coaches:delete";
 
+    // 9. Personal Multi-Vertical, Horarios y Compensación (PB-109 / PB-110 / ADR-0041)
+    public static final String STAFF_READ = "staff:read";
+    public static final String STAFF_WRITE = "staff:write";
+    public static final String STAFF_DELETE = "staff:delete";
+    public static final String SCHEDULING_READ = "scheduling:read";
+    public static final String SCHEDULING_WRITE = "scheduling:write";
+    public static final String SCHEDULING_DELETE = "scheduling:delete";
+    public static final String COMPENSATION_READ = "compensation:read";
+    public static final String COMPENSATION_WRITE = "compensation:write";
+    public static final String COMPENSATION_APPROVE = "compensation:approve";
+
     public static final Set<String> ALL_PERMISSIONS = Collections.unmodifiableSet(new LinkedHashSet<>(Set.of(
         COMPANY_READ, COMPANY_WRITE,
         BRANCHES_READ, BRANCHES_WRITE,
@@ -99,7 +110,10 @@ public final class SystemPermissions {
         SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
         SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED, SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT, SUBSCRIPTIONS_DELETE,
         ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
-        COACHES_READ, COACHES_WRITE, COACHES_DELETE
+        COACHES_READ, COACHES_WRITE, COACHES_DELETE,
+        STAFF_READ, STAFF_WRITE, STAFF_DELETE,
+        SCHEDULING_READ, SCHEDULING_WRITE, SCHEDULING_DELETE,
+        COMPENSATION_READ, COMPENSATION_WRITE, COMPENSATION_APPROVE
     )));
 
     private static final List<PermissionCatalogItemDto> CATALOG_ITEMS = List.of(
@@ -167,7 +181,18 @@ public final class SystemPermissions {
         // COACHES (PB-104)
         new PermissionCatalogItemDto(COACHES_READ, "Ver Coaches y Comisiones", "Permite consultar el directorio de coaches y sus liquidaciones", "COACHES"),
         new PermissionCatalogItemDto(COACHES_WRITE, "Administrar Coaches y Liquidaciones", "Permite registrar coaches, comisiones y liquidar pagos", "COACHES"),
-        new PermissionCatalogItemDto(COACHES_DELETE, "Archivar Coaches y Colaboradores", "Permite enviar coaches sin comisiones pendientes a la Papelera", "COACHES")
+        new PermissionCatalogItemDto(COACHES_DELETE, "Archivar Coaches y Colaboradores", "Permite enviar coaches sin comisiones pendientes a la Papelera", "COACHES"),
+
+        // STAFF / SCHEDULING / COMPENSATION (PB-109 / PB-110 / ADR-0041)
+        new PermissionCatalogItemDto(STAFF_READ, "Ver Personal y Colaboradores", "Permite consultar el directorio de personal, categorías y coberturas", "STAFF"),
+        new PermissionCatalogItemDto(STAFF_WRITE, "Administrar Personal y Colaboradores", "Permite registrar, editar y activar o inactivar colaboradores", "STAFF"),
+        new PermissionCatalogItemDto(STAFF_DELETE, "Archivar Personal y Colaboradores", "Permite enviar colaboradores sin bloqueos operativos a la Papelera", "STAFF"),
+        new PermissionCatalogItemDto(SCHEDULING_READ, "Ver Horarios, Turnos y Disciplinas", "Permite consultar el calendario semanal, cronológico, plantillas, disciplinas y salones", "SCHEDULING"),
+        new PermissionCatalogItemDto(SCHEDULING_WRITE, "Administrar Horarios, Turnos y Suplencias", "Permite configurar disciplinas, salones, plantillas y registrar suplencias o cancelaciones", "SCHEDULING"),
+        new PermissionCatalogItemDto(SCHEDULING_DELETE, "Archivar Turnos, Disciplinas y Salones", "Permite enviar plantillas, disciplinas o salones sin dependencias a la Papelera", "SCHEDULING"),
+        new PermissionCatalogItemDto(COMPENSATION_READ, "Ver Evaluación de Turnos y Cortes de Pago", "Permite consultar cruces Turnos × Asistencias, políticas y cortes operativos", "COMPENSATION"),
+        new PermissionCatalogItemDto(COMPENSATION_WRITE, "Gestionar Políticas y Borradores de Pago", "Permite configurar políticas y generar o editar borradores de liquidación", "COMPENSATION"),
+        new PermissionCatalogItemDto(COMPENSATION_APPROVE, "Aprobar, Pagar o Anular Cortes de Pago", "Autoriza aprobar, marcar como pagado o anular cortes de compensación de personal", "COMPENSATION")
     );
 
     public static List<PermissionCatalogItemDto> getPermissionsCatalog() {
@@ -192,7 +217,10 @@ public final class SystemPermissions {
                 SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
                 SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE,
                 ACCESS_CHECKIN, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
-                COACHES_READ, COACHES_WRITE
+                COACHES_READ, COACHES_WRITE,
+                STAFF_READ, STAFF_WRITE,
+                SCHEDULING_READ, SCHEDULING_WRITE,
+                COMPENSATION_READ, COMPENSATION_WRITE
             );
             case "CASHIER" -> Set.of(
                 BRANCHES_READ,
