@@ -22,6 +22,7 @@ import com.restaurant.app.modules.subscriptions.api.CatalogItemKind;
 import com.restaurant.app.modules.subscriptions.api.CreateManualSubscriptionRequest;
 import com.restaurant.app.modules.subscriptions.api.CustomerSubscriptionDto;
 import com.restaurant.app.modules.subscriptions.api.FreezeSubscriptionRequest;
+import com.restaurant.app.modules.subscriptions.api.GrantedAttendanceRecordDto;
 import com.restaurant.app.modules.subscriptions.api.PlanMode;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionFreezeDto;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionPublicApi;
@@ -92,6 +93,17 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         return accessControlService.getAccessAnalytics(
             tenantId, branchId, from, to, timezone, customerId, fromHour, toHour, decision
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GrantedAttendanceRecordDto> listGrantedAttendances(
+        UUID tenantId,
+        UUID branchId,
+        Instant fromUtc,
+        Instant toExclusiveUtc
+    ) {
+        return accessControlService.listGrantedAttendances(tenantId, branchId, fromUtc, toExclusiveUtc);
     }
 
     @Override

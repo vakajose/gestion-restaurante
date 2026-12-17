@@ -48,7 +48,9 @@ public enum SystemParameter {
     GYM_ACCESS_SPEECH_DENIED_TEMPLATE("gym.access_speech_denied_template"),
     GYM_ACCESS_RECEPTION_AUDIO_ENABLED("gym.access_reception_audio_enabled"),
     GYM_KIOSK_INPUT_STRATEGY("gym.kiosk_input_strategy"),
-    GYM_KIOSK_BRIDGE_WS_URL("gym.kiosk_bridge_ws_url");
+    GYM_KIOSK_BRIDGE_WS_URL("gym.kiosk_bridge_ws_url"),
+    SCHEDULING_ATTENDANCE_DEDUP_MINUTES("scheduling.attendance_dedup_minutes"),
+    STAFF_ATTENDANCE_ENFORCEMENT_MODE("staff.attendance_enforcement_mode");
 
     private final String key;
 

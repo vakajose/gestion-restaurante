@@ -10,7 +10,6 @@ public enum LifecycleEntityType {
     INVENTORY_ITEM,
     MEMBERSHIP_PLAN,
     CUSTOMER,
-    COACH,
     STAFF_MEMBER,
     DISCIPLINE,
     SCHEDULE_SPACE,

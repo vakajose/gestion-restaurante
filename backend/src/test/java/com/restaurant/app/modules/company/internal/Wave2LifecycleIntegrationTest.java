@@ -417,9 +417,9 @@ class Wave2LifecycleIntegrationTest {
     }
 
     @Test
-    @DisplayName("Wave 2 (Coaches): Archiving coach is blocked by PENDING commissions and succeeds once voided/settled preserving history")
+    @DisplayName("Wave 2 (Staff/Compensation): Archiving staff is blocked by PENDING_SETTLEMENTS and succeeds once paid preserving history")
     void coachArchiveIsBlockedByPendingCommissionsAndSucceedsWhenSettled() throws Exception {
-        MvcResult coachRes = mockMvc.perform(post("/api/v1/coaches")
+        MvcResult staffRes = mockMvc.perform(post("/api/v1/staff")
                 .header(HttpHeaders.AUTHORIZATION, adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -427,69 +427,75 @@ class Wave2LifecycleIntegrationTest {
                       "branchId": "%s",
                       "fullName": "Coach Elena W2",
                       "documentNumber": "88001122",
-                      "specialty": "Spinning",
-                      "scheduleMode": "FIXED_SCHEDULE",
-                      "commissionType": "PERCENTAGE",
-                      "commissionValue": 20.00,
-                      "baseSalary": 1500.00
+                      "staffCategory": "COACH",
+                      "engagementType": "INTERNAL",
+                      "specialtySummary": "Spinning"
                     }
                     """.formatted(branchId)))
             .andExpect(status().isCreated())
             .andReturn();
-        UUID coachId = UUID.fromString(objectMapper.readTree(coachRes.getResponse().getContentAsString()).get("id").asText());
+        UUID staffId = UUID.fromString(objectMapper.readTree(staffRes.getResponse().getContentAsString()).get("id").asText());
 
-        MvcResult commRes = mockMvc.perform(post("/api/v1/coaches/commissions")
+        mockMvc.perform(post("/api/v1/compensation/policies")
                 .header(HttpHeaders.AUTHORIZATION, adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
                       "branchId": "%s",
-                      "coachId": "%s",
-                      "serviceName": "Clase Spinning",
-                      "grossAmount": 100.00
+                      "staffMemberId": "%s",
+                      "compensationMode": "FIXED_PERIOD",
+                      "periodUnit": "MONTHLY",
+                      "rateAmount": 1500.00
                     }
-                    """.formatted(branchId, coachId)))
-            .andExpect(status().isCreated())
-            .andReturn();
-        UUID commissionId = UUID.fromString(objectMapper.readTree(commRes.getResponse().getContentAsString()).get("id").asText());
+                    """.formatted(branchId, staffId)))
+            .andExpect(status().isOk());
 
-        // Blocked by PENDING_COMMISSIONS
-        mockMvc.perform(get("/api/v1/coaches/{id}/lifecycle-impact?action=DELETE", coachId)
-                .header(HttpHeaders.AUTHORIZATION, adminToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.canProceed").value(false))
-            .andExpect(jsonPath("$.blockers[0].code").value("PENDING_COMMISSIONS"));
-
-        mockMvc.perform(delete("/api/v1/coaches/{id}", coachId)
-                .header(HttpHeaders.AUTHORIZATION, adminToken))
-            .andExpect(status().is4xxClientError());
-
-        // Settle pending commission -> archiving succeeds and keeps PAID history intact
-        mockMvc.perform(post("/api/v1/coaches/commissions/settle")
+        MvcResult batchRes = mockMvc.perform(post("/api/v1/compensation/settlements")
                 .header(HttpHeaders.AUTHORIZATION, adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
-                      "entryIds": ["%s"],
-                      "paymentNotes": "Liquidado"
+                      "branchId": "%s",
+                      "staffMemberId": "%s",
+                      "periodFrom": "2026-12-01",
+                      "periodTo": "2026-12-15",
+                      "notes": "Corte prueba W2"
                     }
-                    """.formatted(commissionId)))
+                    """.formatted(branchId, staffId)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID batchId = UUID.fromString(objectMapper.readTree(batchRes.getResponse().getContentAsString()).get("id").asText());
+
+        // Blocked by PENDING_SETTLEMENTS
+        mockMvc.perform(get("/api/v1/staff/{id}/lifecycle-impact?action=DELETE", staffId)
+                .header(HttpHeaders.AUTHORIZATION, adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.canProceed").value(false))
+            .andExpect(jsonPath("$.blockers[0].code").value("PENDING_SETTLEMENTS"));
+
+        mockMvc.perform(delete("/api/v1/staff/{id}", staffId)
+                .header(HttpHeaders.AUTHORIZATION, adminToken))
+            .andExpect(status().is4xxClientError());
+
+        // Pay draft batch -> archiving succeeds and keeps PAID history intact
+        mockMvc.perform(patch("/api/v1/compensation/settlements/{id}/pay", batchId)
+                .header(HttpHeaders.AUTHORIZATION, adminToken))
             .andExpect(status().isOk());
 
-        mockMvc.perform(delete("/api/v1/coaches/{id}", coachId)
+        mockMvc.perform(delete("/api/v1/staff/{id}", staffId)
                 .header(HttpHeaders.AUTHORIZATION, adminToken))
             .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/api/v1/coaches")
+        mockMvc.perform(get("/api/v1/staff")
                 .header(HttpHeaders.AUTHORIZATION, adminToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(0));
 
-        mockMvc.perform(get("/api/v1/coaches/commissions")
+        mockMvc.perform(get("/api/v1/compensation/settlements")
                 .header(HttpHeaders.AUTHORIZATION, adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].id").value(commissionId.toString()))
-            .andExpect(jsonPath("$[0].settlementStatus").value("PAID"));
+            .andExpect(jsonPath("$[0].id").value(batchId.toString()))
+            .andExpect(jsonPath("$[0].status").value("PAID"));
     }
 
     @Test
