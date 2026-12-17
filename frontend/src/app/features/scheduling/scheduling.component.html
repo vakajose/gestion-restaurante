@@ -1,0 +1,1139 @@
+<app-page-wrapper
+  title="Horarios y Turnos"
+  subtitle="Organiza el calendario semanal de clases y áreas abiertas, administra plantillas recurrentes, coberturas y disciplinas."
+  icon="calendar"
+  [fluid]="true"
+>
+  <div pageActions class="flex flex-wrap items-center gap-2">
+    <app-button variant="neutral" size="sm" iconLeft="refresh" (btnClick)="reloadAll()">
+      Actualizar
+    </app-button>
+    @if (canWrite()) {
+      @if (activeTab() === 'calendar') {
+        <app-button
+          variant="primary"
+          size="sm"
+          iconLeft="plus"
+          data-testid="add-adhoc-shift-btn"
+          (btnClick)="openAdHocShiftDrawer()"
+        >
+          Turno extraordinario
+        </app-button>
+      } @else if (activeTab() === 'templates') {
+        <app-button
+          variant="primary"
+          size="sm"
+          iconLeft="plus"
+          data-testid="new-template-btn"
+          (btnClick)="openCreateTemplateDrawer()"
+        >
+          Nueva plantilla
+        </app-button>
+      } @else {
+        <app-button
+          variant="outline-primary"
+          size="sm"
+          iconLeft="plus"
+          data-testid="new-space-btn"
+          (btnClick)="openCreateSpaceDrawer()"
+        >
+          Nuevo salón
+        </app-button>
+        <app-button
+          variant="primary"
+          size="sm"
+          iconLeft="plus"
+          data-testid="new-discipline-btn"
+          (btnClick)="openCreateDisciplineDrawer()"
+        >
+          Nueva disciplina
+        </app-button>
+      }
+    }
+  </div>
+
+  <!-- Navegación interna por pestañas -->
+  <div class="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-3">
+    <button
+      type="button"
+      data-testid="scheduling-tab-calendar"
+      (click)="setTab('calendar')"
+      class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+      [class]="
+        activeTab() === 'calendar'
+          ? 'bg-primary text-white shadow-sm'
+          : 'bg-surface border border-border text-bodytext hover:border-primary hover:text-link'
+      "
+    >
+      <app-icon name="calendar" size="xs"></app-icon>
+      <span>Calendario</span>
+    </button>
+
+    <button
+      type="button"
+      data-testid="scheduling-tab-templates"
+      (click)="setTab('templates')"
+      class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+      [class]="
+        activeTab() === 'templates'
+          ? 'bg-primary text-white shadow-sm'
+          : 'bg-surface border border-border text-bodytext hover:border-primary hover:text-link'
+      "
+    >
+      <app-icon name="clock" size="xs"></app-icon>
+      <span>Plantillas de Turnos</span>
+    </button>
+
+    <button
+      type="button"
+      data-testid="scheduling-tab-catalog"
+      (click)="setTab('catalog')"
+      class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
+      [class]="
+        activeTab() === 'catalog'
+          ? 'bg-primary text-white shadow-sm'
+          : 'bg-surface border border-border text-bodytext hover:border-primary hover:text-link'
+      "
+    >
+      <app-icon name="fitness" size="xs"></app-icon>
+      <span>Disciplinas y Salones</span>
+    </button>
+  </div>
+
+  <!-- PESTAÑA 1: CALENDARIO SEMANAL Y CRONOLÓGICO -->
+  @if (activeTab() === 'calendar') {
+    <section class="tecton-card p-4 mb-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <app-button variant="neutral" size="xs" (btnClick)="previousWeek()">
+            Semana anterior
+          </app-button>
+          <app-button variant="soft-primary" size="xs" (btnClick)="currentWeek()">
+            Hoy
+          </app-button>
+          <app-button variant="neutral" size="xs" (btnClick)="nextWeek()">
+            Semana siguiente
+          </app-button>
+          <span class="ml-2 text-sm font-bold text-link dark:text-white">{{ weekRangeLabel() }}</span>
+        </div>
+
+        <div class="inline-flex rounded-lg border border-border bg-surface-muted p-0.5">
+          <button
+            type="button"
+            data-testid="view-mode-week"
+            (click)="setCalendarViewMode('week')"
+            class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+            [class]="calendarViewMode() === 'week' ? 'bg-surface text-primary shadow-sm' : 'text-bodytext hover:text-link'"
+          >
+            Vista Semanal
+          </button>
+          <button
+            type="button"
+            data-testid="view-mode-list"
+            (click)="setCalendarViewMode('list')"
+            class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+            [class]="calendarViewMode() === 'list' ? 'bg-surface text-primary shadow-sm' : 'text-bodytext hover:text-link'"
+          >
+            Vista Cronológica
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-border/70">
+        <div>
+          <label for="cal-filter-discipline" class="block text-xs font-semibold text-bodytext mb-1">Disciplina</label>
+          <select
+            id="cal-filter-discipline"
+            data-testid="cal-filter-discipline"
+            [ngModel]="filterDisciplineId()"
+            (ngModelChange)="filterDisciplineId.set($event); loadCalendar()"
+            class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            <option value="">Todas las disciplinas</option>
+            @for (d of disciplines(); track d.id) {
+              <option [value]="d.id">{{ d.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-bodytext mb-1">Colaborador / Instructor</span>
+          <app-searchable-select
+            testId="cal-filter-staff"
+            placeholder="Todos los colaboradores"
+            searchPlaceholder="Buscar por nombre..."
+            [compact]="true"
+            [options]="staffOptions()"
+            [value]="filterStaffId()"
+            (valueChange)="filterStaffId.set($event); loadCalendar()"
+          ></app-searchable-select>
+        </div>
+
+        <div>
+          <label for="cal-filter-space" class="block text-xs font-semibold text-bodytext mb-1">Salón / Área</label>
+          <select
+            id="cal-filter-space"
+            data-testid="cal-filter-space"
+            [ngModel]="filterSpaceId()"
+            (ngModelChange)="filterSpaceId.set($event); loadCalendar()"
+            class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            <option value="">Todos los salones</option>
+            @for (sp of spaces(); track sp.id) {
+              <option [value]="sp.id">{{ sp.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="flex items-end">
+          @if (filterDisciplineId() || filterStaffId() || filterSpaceId()) {
+            <app-button variant="neutral" size="xs" (btnClick)="clearCalendarFilters()">
+              Limpiar filtros
+            </app-button>
+          }
+        </div>
+      </div>
+    </section>
+
+    @if (isLoadingCalendar()) {
+      <div class="tecton-card p-8 text-center text-sm text-bodytext">Cargando calendario de turnos...</div>
+    } @else if (calendarViewMode() === 'week') {
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-3" data-testid="calendar-week-grid">
+        @for (col of weekColumns(); track col.isoDate) {
+          <div class="tecton-card p-3 flex flex-col gap-2.5 min-h-[240px]">
+            <div class="flex items-center justify-between border-b border-border pb-2">
+              <span class="text-xs font-bold text-link dark:text-white">{{ col.dayShort }}</span>
+              <span class="text-[11px] font-mono text-bodytext">{{ col.displayDate }}</span>
+            </div>
+
+            <div class="space-y-2 flex-1">
+              @for (shift of shiftsForDay(col.isoDate); track shift.shiftKey) {
+                <button
+                  type="button"
+                  (click)="canWrite() && openOccurrenceDrawer(shift)"
+                  class="w-full text-left rounded-lg border border-border bg-surface-muted/60 hover:border-primary p-2.5 transition-colors cursor-pointer border-l-4 space-y-1.5"
+                  [style.border-left-color]="shift.disciplineColor || '#2563EB'"
+                >
+                  <div class="flex items-start justify-between gap-1">
+                    <span class="text-[11px] font-mono font-bold text-link dark:text-white">
+                      {{ formatTime(shift.startTime) }} - {{ formatTime(shift.endTime) }}
+                    </span>
+                    <app-badge [color]="coverageBadgeColor(shift.coverageStatus)" size="sm">
+                      {{ shift.coverageStatusLabel }}
+                    </app-badge>
+                  </div>
+
+                  <p class="text-xs font-bold text-link dark:text-white truncate">
+                    {{ shift.title || shift.disciplineName }}
+                  </p>
+                  <p class="text-[11px] text-bodytext truncate">{{ shift.disciplineName }}</p>
+
+                  <div class="text-[11px] text-bodytext space-y-0.5 pt-0.5">
+                    <div class="truncate">
+                      <span class="font-semibold">A cargo:</span>
+                      {{ shift.assignedStaffName || 'Sin asignar' }}
+                    </div>
+                    <div class="truncate">
+                      <span class="font-semibold">Salón:</span>
+                      {{ shift.spaceName || 'Área general' }}
+                    </div>
+                  </div>
+
+                  @if (shift.hasOverlap || shift.adHoc || shift.isDefaultOpen) {
+                    <div class="flex flex-wrap gap-1 pt-1">
+                      @if (shift.hasOverlap) {
+                        <app-badge color="warning" size="sm">Solapamiento</app-badge>
+                      }
+                      @if (shift.adHoc) {
+                        <app-badge color="info" size="sm">Extraordinario</app-badge>
+                      }
+                      @if (shift.isDefaultOpen) {
+                        <app-badge color="neutral" size="sm">Área abierta base</app-badge>
+                      }
+                    </div>
+                  }
+                </button>
+              } @empty {
+                <p class="text-[11px] text-bodytext/70 py-6 text-center">Sin turnos programados</p>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    } @else {
+      <section class="tecton-card overflow-hidden" data-testid="calendar-list-table">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                <th class="px-3.5 py-2.5">Fecha</th>
+                <th class="px-3.5 py-2.5">Horario</th>
+                <th class="px-3.5 py-2.5">Turno / Disciplina</th>
+                <th class="px-3.5 py-2.5">Salón</th>
+                <th class="px-3.5 py-2.5">Colaborador</th>
+                <th class="px-3.5 py-2.5">Estado</th>
+                <th class="px-3.5 py-2.5">Alertas</th>
+                <th class="px-3.5 py-2.5 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (shift of chronologicalShifts(); track shift.shiftKey) {
+                <tr class="hover:bg-surface-muted/40">
+                  <td class="px-3.5 py-2.5 font-mono">{{ formatDate(shift.shiftDate) }}</td>
+                  <td class="px-3.5 py-2.5 font-mono">
+                    {{ formatTime(shift.startTime) }} - {{ formatTime(shift.endTime) }}
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <div class="flex items-center gap-2">
+                      <span
+                        class="h-2.5 w-2.5 rounded-full shrink-0"
+                        [style.background-color]="shift.disciplineColor || '#2563EB'"
+                      ></span>
+                      <div>
+                        <p class="font-bold text-link dark:text-white">{{ shift.title || shift.disciplineName }}</p>
+                        <p class="text-[11px] text-bodytext">{{ shift.disciplineName }}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5">{{ shift.spaceName || 'Área general' }}</td>
+                  <td class="px-3.5 py-2.5 font-semibold">{{ shift.assignedStaffName || 'Sin asignar' }}</td>
+                  <td class="px-3.5 py-2.5">
+                    <app-badge [color]="coverageBadgeColor(shift.coverageStatus)" size="sm">
+                      {{ shift.coverageStatusLabel }}
+                    </app-badge>
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <div class="flex flex-wrap gap-1">
+                      @if (shift.hasOverlap) {
+                        <app-badge color="warning" size="sm">Solapamiento</app-badge>
+                      }
+                      @if (shift.adHoc) {
+                        <app-badge color="info" size="sm">Extraordinario</app-badge>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right">
+                    @if (canWrite()) {
+                      <app-button variant="outline-primary" size="xs" (btnClick)="openOccurrenceDrawer(shift)">
+                        Cobertura
+                      </app-button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8" class="px-4 py-8 text-center text-bodytext">
+                    No existen turnos para los filtros seleccionados en esta semana.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+
+  <!-- PESTAÑA 2: PLANTILLAS DE TURNOS RECURRENTES -->
+  @if (activeTab() === 'templates') {
+    <section class="tecton-card p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3 flex-1">
+        <div class="min-w-[220px] flex-1 max-w-sm">
+          <label for="template-search" class="sr-only">Buscar plantillas</label>
+          <input
+            id="template-search"
+            type="text"
+            [ngModel]="templateSearch()"
+            (ngModelChange)="templateSearch.set($event); templatePage.set(1)"
+            placeholder="Buscar por turno, disciplina, salón o instructor..."
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-link cursor-pointer">
+          <input
+            type="checkbox"
+            [ngModel]="templatesActiveOnly()"
+            (ngModelChange)="templatesActiveOnly.set(!!$event); templatePage.set(1)"
+          />
+          <span>Mostrar solo activas</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="tecton-card overflow-hidden">
+      @if (isLoadingTemplates()) {
+        <div class="p-8 text-center text-sm text-bodytext">Cargando plantillas de turnos...</div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                <th class="px-3.5 py-2.5">Turno</th>
+                <th class="px-3.5 py-2.5">Disciplina / Salón</th>
+                <th class="px-3.5 py-2.5">Colaborador base</th>
+                <th class="px-3.5 py-2.5">Días</th>
+                <th class="px-3.5 py-2.5">Horario</th>
+                <th class="px-3.5 py-2.5">Vigencia</th>
+                <th class="px-3.5 py-2.5">Estado</th>
+                <th class="px-3.5 py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (tpl of pagedTemplates(); track tpl.id) {
+                <tr class="hover:bg-surface-muted/40">
+                  <td class="px-3.5 py-2.5 font-bold text-link dark:text-white">
+                    {{ tpl.title || tpl.disciplineName }}
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <div class="flex items-center gap-2">
+                      <span
+                        class="h-2.5 w-2.5 rounded-full shrink-0"
+                        [style.background-color]="tpl.disciplineColor || '#2563EB'"
+                      ></span>
+                      <div>
+                        <p class="font-semibold text-link dark:text-white">{{ tpl.disciplineName }}</p>
+                        <p class="text-[11px] text-bodytext">{{ tpl.spaceName || 'Área general' }}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5">{{ tpl.defaultStaffName || 'Sin asignar' }}</td>
+                  <td class="px-3.5 py-2.5">
+                    <div class="flex flex-wrap gap-1">
+                      @for (day of tpl.dayLabels; track day) {
+                        <span class="rounded bg-surface-muted border border-border px-1.5 py-0.5 text-[10px] font-semibold text-link">
+                          {{ day }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5 font-mono">
+                    {{ formatTime(tpl.startTime) }} - {{ formatTime(tpl.endTime) }}
+                  </td>
+                  <td class="px-3.5 py-2.5 font-mono text-[11px]">
+                    {{ formatDate(tpl.effectiveFrom) }}
+                    @if (tpl.effectiveUntil) {
+                      → {{ formatDate(tpl.effectiveUntil) }}
+                    }
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <app-badge [color]="tpl.active ? 'success' : 'neutral'" size="sm">
+                      {{ tpl.active ? 'Activa' : 'Pausada' }}
+                    </app-badge>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right">
+                    <div class="inline-flex items-center gap-1.5">
+                      @if (canWrite()) {
+                        <app-button variant="neutral" size="xs" (btnClick)="openEditTemplateDrawer(tpl)">
+                          Editar
+                        </app-button>
+                        <app-button variant="outline-primary" size="xs" (btnClick)="toggleTemplateStatus(tpl)">
+                          {{ tpl.active ? 'Pausar' : 'Activar' }}
+                        </app-button>
+                      }
+                      @if (canDelete()) {
+                        <app-button variant="soft-danger" size="xs" (btnClick)="openArchiveModal('TEMPLATE', tpl.id)">
+                          Archivar
+                        </app-button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8" class="px-4 py-8 text-center text-bodytext">
+                    Aún no registraste plantillas de turnos para esta sucursal.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-3 border-t border-border">
+          <app-table-pagination
+            testId="templates-pagination"
+            itemLabel="plantillas"
+            [page]="templatePage()"
+            [pageSize]="templatePageSize()"
+            [totalItems]="filteredTemplates().length"
+            (pageChange)="templatePage.set($event)"
+            (pageSizeChange)="templatePageSize.set($event); templatePage.set(1)"
+          ></app-table-pagination>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- PESTAÑA 3: DISCIPLINAS Y SALONES -->
+  @if (activeTab() === 'catalog') {
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+      <!-- Disciplinas -->
+      <section class="tecton-card overflow-hidden">
+        <div class="p-4 border-b border-border flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-link dark:text-white">Disciplinas y Modalidades</h3>
+            <p class="text-xs text-bodytext">
+              Define clases dirigidas y el área abierta por defecto para cruzar asistencias sin reserva previa.
+            </p>
+          </div>
+          @if (canWrite()) {
+            <app-button variant="soft-primary" size="xs" iconLeft="plus" (btnClick)="openCreateDisciplineDrawer()">
+              Agregar
+            </app-button>
+          }
+        </div>
+
+        <div class="divide-y divide-border">
+          @for (d of disciplines(); track d.id) {
+            <div class="p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0">
+                <span
+                  class="mt-1 h-3.5 w-3.5 rounded-full shrink-0 border border-black/10"
+                  [style.background-color]="d.colorHex || '#2563EB'"
+                ></span>
+                <div class="min-w-0 space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm font-bold text-link dark:text-white">{{ d.name }}</span>
+                    @if (d.code) {
+                      <span class="text-[11px] font-mono text-bodytext">({{ d.code }})</span>
+                    }
+                    <app-badge [color]="d.disciplineMode === 'OPEN_AREA' ? 'info' : 'primary'" size="sm">
+                      {{ d.disciplineModeLabel }}
+                    </app-badge>
+                    @if (d.isDefaultOpen) {
+                      <app-badge color="success" size="sm">Por defecto abierta</app-badge>
+                    }
+                    <app-badge [color]="d.status === 'ACTIVE' ? 'success' : 'neutral'" size="sm">
+                      {{ d.statusLabel }}
+                    </app-badge>
+                  </div>
+                  @if (d.notes) {
+                    <p class="text-xs text-bodytext">{{ d.notes }}</p>
+                  }
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                @if (canWrite()) {
+                  <app-button variant="neutral" size="xs" (btnClick)="openEditDisciplineDrawer(d)">
+                    Editar
+                  </app-button>
+                  <app-button variant="outline-primary" size="xs" (btnClick)="toggleDisciplineStatus(d)">
+                    {{ d.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}
+                  </app-button>
+                }
+                @if (canDelete()) {
+                  <app-button variant="soft-danger" size="xs" (btnClick)="openArchiveModal('DISCIPLINE', d.id)">
+                    Archivar
+                  </app-button>
+                }
+              </div>
+            </div>
+          } @empty {
+            <p class="p-6 text-center text-xs text-bodytext">Sin disciplinas registradas todavía.</p>
+          }
+        </div>
+      </section>
+
+      <!-- Salones y Espacios -->
+      <section class="tecton-card overflow-hidden">
+        <div class="p-4 border-b border-border flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-link dark:text-white">Salones y Espacios</h3>
+            <p class="text-xs text-bodytext">
+              Salas físicas de la sede activa para detectar solapamientos y organizar turnos simultáneos.
+            </p>
+          </div>
+          @if (canWrite()) {
+            <app-button variant="soft-primary" size="xs" iconLeft="plus" (btnClick)="openCreateSpaceDrawer()">
+              Agregar
+            </app-button>
+          }
+        </div>
+
+        <div class="divide-y divide-border">
+          @for (sp of spaces(); track sp.id) {
+            <div class="p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-bold text-link dark:text-white">{{ sp.name }}</span>
+                  <app-badge [color]="sp.status === 'ACTIVE' ? 'success' : 'neutral'" size="sm">
+                    {{ sp.statusLabel }}
+                  </app-badge>
+                </div>
+                <p class="text-xs text-bodytext">
+                  Capacidad referencial:
+                  {{ sp.capacity ? sp.capacity + ' personas' : 'Sin límite definido' }}
+                </p>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                @if (canWrite()) {
+                  <app-button variant="neutral" size="xs" (btnClick)="openEditSpaceDrawer(sp)">
+                    Editar
+                  </app-button>
+                  <app-button variant="outline-primary" size="xs" (btnClick)="toggleSpaceStatus(sp)">
+                    {{ sp.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}
+                  </app-button>
+                }
+                @if (canDelete()) {
+                  <app-button variant="soft-danger" size="xs" (btnClick)="openArchiveModal('SPACE', sp.id)">
+                    Archivar
+                  </app-button>
+                }
+              </div>
+            </div>
+          } @empty {
+            <p class="p-6 text-center text-xs text-bodytext">Sin salones registrados en esta sucursal.</p>
+          }
+        </div>
+      </section>
+    </div>
+  }
+
+  <!-- DRAWER 1: OCURRENCIA DE TURNO / EXCEPCIÓN / TURNO EXTRAORDINARIO -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="occurrenceDrawerOpen()"
+    [title]="editingShift() ? 'Gestionar cobertura del turno' : 'Registrar turno extraordinario'"
+    [subtitle]="
+      editingShift()
+        ? (editingShift()!.title || editingShift()!.disciplineName) + ' · ' + formatDate(editingShift()!.shiftDate)
+        : 'Programa una sesión puntual fuera de las plantillas recurrentes.'
+    "
+    [isDirty]="occurrenceDirty()"
+    [hasFooter]="true"
+    width="md"
+    (closed)="occurrenceDrawerOpen.set(false)"
+  >
+    <div class="space-y-4">
+      @if (editingShift()?.hasOverlap) {
+        <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+          Este turno se solapa en horario con otro turno activo en la misma sucursal. Verifica la asignación de instructor y salón.
+        </div>
+      }
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label for="occ-date" class="block text-xs font-semibold text-link mb-1">Fecha</label>
+          <input
+            id="occ-date"
+            type="date"
+            [disabled]="!!editingShift()"
+            [ngModel]="occurrenceDate()"
+            (ngModelChange)="occurrenceDate.set($event); occurrenceDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-2 text-xs text-link focus:border-primary focus:outline-none disabled:opacity-60"
+          />
+        </div>
+        <div>
+          <label for="occ-start" class="block text-xs font-semibold text-link mb-1">Hora inicio</label>
+          <input
+            id="occ-start"
+            type="time"
+            [ngModel]="occurrenceStartTime()"
+            (ngModelChange)="occurrenceStartTime.set($event); occurrenceDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="occ-end" class="block text-xs font-semibold text-link mb-1">Hora fin</label>
+          <input
+            id="occ-end"
+            type="time"
+            [ngModel]="occurrenceEndTime()"
+            (ngModelChange)="occurrenceEndTime.set($event); occurrenceDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+      </div>
+
+      @if (!editingShift()) {
+        <div>
+          <label for="occ-discipline" class="block text-xs font-semibold text-link mb-1">Disciplina</label>
+          <select
+            id="occ-discipline"
+            [ngModel]="occurrenceDisciplineId()"
+            (ngModelChange)="occurrenceDisciplineId.set($event); occurrenceDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            <option value="">Selecciona una disciplina...</option>
+            @for (d of disciplines(); track d.id) {
+              @if (d.status === 'ACTIVE') {
+                <option [value]="d.id">{{ d.name }} ({{ d.disciplineModeLabel }})</option>
+              }
+            }
+          </select>
+        </div>
+      }
+
+      <div>
+        <label for="occ-status" class="block text-xs font-semibold text-link mb-1">Estado de cobertura</label>
+        <select
+          id="occ-status"
+          data-testid="occurrence-status-select"
+          [ngModel]="occurrenceStatus()"
+          (ngModelChange)="occurrenceStatus.set($event); occurrenceDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        >
+          @for (opt of coverageStatusOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <span class="block text-xs font-semibold text-link mb-1">
+          {{ occurrenceStatus() === 'SUBSTITUTED' ? 'Instructor suplente' : 'Instructor / Colaborador asignado' }}
+        </span>
+        <app-searchable-select
+          testId="occurrence-staff-select"
+          placeholder="Sin colaborador asignado"
+          searchPlaceholder="Buscar colaborador..."
+          [options]="staffOptions()"
+          [value]="occurrenceStaffId()"
+          (valueChange)="occurrenceStaffId.set($event); occurrenceDirty.set(true)"
+        ></app-searchable-select>
+      </div>
+
+      <div>
+        <label for="occ-space" class="block text-xs font-semibold text-link mb-1">Salón / Espacio</label>
+        <select
+          id="occ-space"
+          [ngModel]="occurrenceSpaceId()"
+          (ngModelChange)="occurrenceSpaceId.set($event); occurrenceDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        >
+          <option value="">Área general</option>
+          @for (sp of spaces(); track sp.id) {
+            @if (sp.status === 'ACTIVE') {
+              <option [value]="sp.id">{{ sp.name }}</option>
+            }
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="occ-notes" class="block text-xs font-semibold text-link mb-1">Notas operativas</label>
+        <textarea
+          id="occ-notes"
+          rows="3"
+          [ngModel]="occurrenceNotes()"
+          (ngModelChange)="occurrenceNotes.set($event); occurrenceDirty.set(true)"
+          placeholder="Ej: Suplencia autorizada por coordinación..."
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        ></textarea>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        @if (editingShift()?.occurrenceId) {
+          <app-button
+            variant="soft-danger"
+            size="sm"
+            [disabled]="isSavingOccurrence()"
+            data-testid="revert-occurrence-btn"
+            (btnClick)="revertOccurrenceException()"
+          >
+            Revertir excepción
+          </app-button>
+        }
+      </div>
+      <div class="flex items-center gap-2">
+        <app-button variant="neutral" size="sm" (btnClick)="occurrenceDrawerOpen.set(false)">
+          Cancelar
+        </app-button>
+        <app-button
+          variant="primary"
+          size="sm"
+          [loading]="isSavingOccurrence()"
+          [disabled]="!editingShift() && !occurrenceDisciplineId()"
+          data-testid="save-occurrence-btn"
+          (btnClick)="saveOccurrence()"
+        >
+          Guardar cobertura
+        </app-button>
+      </div>
+    </div>
+  </app-drawer>
+
+  <!-- DRAWER 2: PLANTILLA DE TURNO -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="templateDrawerOpen()"
+    [title]="editingTemplateId() ? 'Editar plantilla de turno' : 'Nueva plantilla de turno'"
+    subtitle="Configura días recurrentes, disciplina, horario y colaborador titular."
+    [isDirty]="templateDirty()"
+    [hasFooter]="true"
+    width="lg"
+    (closed)="templateDrawerOpen.set(false)"
+  >
+    <div class="space-y-4">
+      <app-step-section
+        testId="template-step-1"
+        [stepNumber]="1"
+        title="Disciplina y Asignación Base"
+        subtitle="Nombre visible del turno, disciplina, salón y colaborador titular."
+        [expanded]="templateStep() === 1"
+        [completed]="!!templateDisciplineId()"
+        (headerClick)="templateStep.set(1)"
+      >
+        <div class="space-y-3">
+          <div>
+            <label for="tpl-title" class="block text-xs font-semibold text-link mb-1">Nombre referencial del turno</label>
+            <input
+              id="tpl-title"
+              type="text"
+              [ngModel]="templateTitle()"
+              (ngModelChange)="templateTitle.set($event); templateDirty.set(true)"
+              placeholder="Ej: Musculación Mañana / Spinning 18:00"
+              class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="tpl-discipline" class="block text-xs font-semibold text-link mb-1">Disciplina</label>
+              <select
+                id="tpl-discipline"
+                [ngModel]="templateDisciplineId()"
+                (ngModelChange)="templateDisciplineId.set($event); templateDirty.set(true)"
+                class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+              >
+                <option value="">Selecciona disciplina...</option>
+                @for (d of disciplines(); track d.id) {
+                  @if (d.status === 'ACTIVE') {
+                    <option [value]="d.id">{{ d.name }}</option>
+                  }
+                }
+              </select>
+            </div>
+
+            <div>
+              <label for="tpl-space" class="block text-xs font-semibold text-link mb-1">Salón / Espacio</label>
+              <select
+                id="tpl-space"
+                [ngModel]="templateSpaceId()"
+                (ngModelChange)="templateSpaceId.set($event); templateDirty.set(true)"
+                class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+              >
+                <option value="">Área general</option>
+                @for (sp of spaces(); track sp.id) {
+                  @if (sp.status === 'ACTIVE') {
+                    <option [value]="sp.id">{{ sp.name }}</option>
+                  }
+                }
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-link mb-1">Colaborador / Instructor titular</span>
+            <app-searchable-select
+              testId="template-staff-select"
+              placeholder="Sin asignar por ahora"
+              searchPlaceholder="Buscar colaborador..."
+              [options]="staffOptions()"
+              [value]="templateDefaultStaffId()"
+              (valueChange)="templateDefaultStaffId.set($event); templateDirty.set(true)"
+            ></app-searchable-select>
+          </div>
+        </div>
+      </app-step-section>
+
+      <app-step-section
+        testId="template-step-2"
+        [stepNumber]="2"
+        title="Días Recurrentes y Franja Horaria"
+        subtitle="Elige los días de la semana, hora de inicio/fin y rango de vigencia."
+        [expanded]="templateStep() === 2"
+        [completed]="templateDaysMask() > 0 && !!templateEffectiveFrom()"
+        (headerClick)="templateStep.set(2)"
+      >
+        <div class="space-y-3">
+          <div>
+            <span class="block text-xs font-semibold text-link mb-1.5">Días de la semana</span>
+            <div class="flex flex-wrap gap-1.5">
+              @for (w of weekdayBits; track w.bit) {
+                <button
+                  type="button"
+                  (click)="toggleWeekdayBit(w.bit)"
+                  class="rounded-md px-2.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer"
+                  [class]="
+                    isWeekdaySelected(w.bit)
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-border bg-surface text-bodytext hover:border-primary'
+                  "
+                >
+                  {{ w.shortLabel }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="tpl-start" class="block text-xs font-semibold text-link mb-1">Hora inicio</label>
+              <input
+                id="tpl-start"
+                type="time"
+                [ngModel]="templateStartTime()"
+                (ngModelChange)="templateStartTime.set($event); templateDirty.set(true)"
+                class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label for="tpl-end" class="block text-xs font-semibold text-link mb-1">Hora fin</label>
+              <input
+                id="tpl-end"
+                type="time"
+                [ngModel]="templateEndTime()"
+                (ngModelChange)="templateEndTime.set($event); templateDirty.set(true)"
+                class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="tpl-from" class="block text-xs font-semibold text-link mb-1">Vigente desde</label>
+              <input
+                id="tpl-from"
+                type="date"
+                [ngModel]="templateEffectiveFrom()"
+                (ngModelChange)="templateEffectiveFrom.set($event); templateDirty.set(true)"
+                class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label for="tpl-until" class="block text-xs font-semibold text-link mb-1">Vigente hasta (opcional)</label>
+              <input
+                id="tpl-until"
+                type="date"
+                [ngModel]="templateEffectiveUntil()"
+                (ngModelChange)="templateEffectiveUntil.set($event); templateDirty.set(true)"
+                class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="tpl-notes" class="block text-xs font-semibold text-link mb-1">Observaciones</label>
+            <textarea
+              id="tpl-notes"
+              rows="2"
+              [ngModel]="templateNotes()"
+              (ngModelChange)="templateNotes.set($event); templateDirty.set(true)"
+              class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+            ></textarea>
+          </div>
+        </div>
+      </app-step-section>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="templateDrawerOpen.set(false)">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        [loading]="isSavingTemplate()"
+        [disabled]="!templateDisciplineId() || templateDaysMask() <= 0 || !templateEffectiveFrom()"
+        data-testid="save-template-btn"
+        (btnClick)="saveTemplate()"
+      >
+        {{ editingTemplateId() ? 'Guardar plantilla' : 'Crear plantilla' }}
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- DRAWER 3: DISCIPLINA -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="disciplineDrawerOpen()"
+    [title]="editingDisciplineId() ? 'Editar disciplina' : 'Nueva disciplina'"
+    subtitle="Configura modalidad operativa y color visual en el calendario."
+    [isDirty]="disciplineDirty()"
+    [hasFooter]="true"
+    width="md"
+    (closed)="disciplineDrawerOpen.set(false)"
+  >
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-2">
+          <label for="disc-name" class="block text-xs font-semibold text-link mb-1">Nombre</label>
+          <input
+            id="disc-name"
+            type="text"
+            [ngModel]="disciplineName()"
+            (ngModelChange)="disciplineName.set($event); disciplineDirty.set(true)"
+            placeholder="Ej: Musculación Abierta, Spinning, CrossFit"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="disc-code" class="block text-xs font-semibold text-link mb-1">Código</label>
+          <input
+            id="disc-code"
+            type="text"
+            [ngModel]="disciplineCode()"
+            (ngModelChange)="disciplineCode.set($event); disciplineDirty.set(true)"
+            placeholder="Ej: SPIN"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="disc-mode" class="block text-xs font-semibold text-link mb-1">Modalidad</label>
+        <select
+          id="disc-mode"
+          [ngModel]="disciplineMode()"
+          (ngModelChange)="disciplineMode.set($event); disciplineDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        >
+          @for (opt of disciplineModeOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      @if (disciplineMode() === 'OPEN_AREA') {
+        <label class="flex items-start gap-2.5 rounded-lg border border-border bg-surface-muted/60 p-3 text-xs cursor-pointer">
+          <input
+            type="checkbox"
+            class="mt-0.5"
+            [ngModel]="disciplineIsDefaultOpen()"
+            (ngModelChange)="disciplineIsDefaultOpen.set(!!$event); disciplineDirty.set(true)"
+          />
+          <div>
+            <span class="font-bold text-link block">Disciplina de área abierta por defecto</span>
+            <span class="text-bodytext">
+              Los ingresos de socios con acceso libre que coincidan con un turno de esta disciplina recibirán sus asistencias al evaluar cobertura.
+            </span>
+          </div>
+        </label>
+      }
+
+      <div>
+        <span class="block text-xs font-semibold text-link mb-1.5">Color en calendario</span>
+        <div class="flex flex-wrap items-center gap-2">
+          @for (hex of colorPresets; track hex) {
+            <button
+              type="button"
+              (click)="disciplineColorHex.set(hex); disciplineDirty.set(true)"
+              class="h-7 w-7 rounded-full border-2 cursor-pointer transition-transform"
+              [style.background-color]="hex"
+              [class]="disciplineColorHex() === hex ? 'border-link scale-110' : 'border-transparent'"
+              [attr.aria-label]="'Color ' + hex"
+            ></button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label for="disc-notes" class="block text-xs font-semibold text-link mb-1">Notas</label>
+        <textarea
+          id="disc-notes"
+          rows="2"
+          [ngModel]="disciplineNotes()"
+          (ngModelChange)="disciplineNotes.set($event); disciplineDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        ></textarea>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="disciplineDrawerOpen.set(false)">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        [loading]="isSavingDiscipline()"
+        [disabled]="!disciplineName().trim()"
+        data-testid="save-discipline-btn"
+        (btnClick)="saveDiscipline()"
+      >
+        {{ editingDisciplineId() ? 'Guardar cambios' : 'Crear disciplina' }}
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- DRAWER 4: SALÓN / ESPACIO -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="spaceDrawerOpen()"
+    [title]="editingSpaceId() ? 'Editar salón' : 'Nuevo salón o espacio'"
+    subtitle="Espacio operativo de la sede activa."
+    [isDirty]="spaceDirty()"
+    [hasFooter]="true"
+    width="md"
+    (closed)="spaceDrawerOpen.set(false)"
+  >
+    <div class="space-y-4">
+      <div>
+        <label for="space-name" class="block text-xs font-semibold text-link mb-1">Nombre del salón</label>
+        <input
+          id="space-name"
+          type="text"
+          [ngModel]="spaceName()"
+          (ngModelChange)="spaceName.set($event); spaceDirty.set(true)"
+          placeholder="Ej: Salón Principal, Sala Spinning"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="space-capacity" class="block text-xs font-semibold text-link mb-1">Capacidad referencial (opcional)</label>
+        <input
+          id="space-capacity"
+          type="number"
+          min="1"
+          [ngModel]="spaceCapacity()"
+          (ngModelChange)="spaceCapacity.set($event ? +$event : null); spaceDirty.set(true)"
+          placeholder="Ej: 25"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="space-notes" class="block text-xs font-semibold text-link mb-1">Notas</label>
+        <textarea
+          id="space-notes"
+          rows="2"
+          [ngModel]="spaceNotes()"
+          (ngModelChange)="spaceNotes.set($event); spaceDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        ></textarea>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="spaceDrawerOpen.set(false)">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        [loading]="isSavingSpace()"
+        [disabled]="!spaceName().trim()"
+        data-testid="save-space-btn"
+        (btnClick)="saveSpace()"
+      >
+        {{ editingSpaceId() ? 'Guardar salón' : 'Crear salón' }}
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- MODAL CRÍTICO DE ARCHIVADO -->
+  <app-lifecycle-impact-modal
+    [isOpen]="archiveModalOpen()"
+    [impact]="archiveImpact()"
+    [isLoadingImpact]="isLoadingArchiveImpact()"
+    [isSubmitting]="isSubmittingArchive()"
+    (confirmExecution)="confirmLifecycleExecution()"
+    (cancelModal)="closeArchiveModal()"
+  ></app-lifecycle-impact-modal>
+</app-page-wrapper>

@@ -171,6 +171,13 @@ export const routes: Routes = [
     data: { fullscreenShell: true, permissions: ['access:checkin_kiosk'] },
   },
   {
+    path: 'scheduling',
+    loadComponent: () =>
+      import('./features/scheduling/scheduling.component').then((m) => m.SchedulingComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { anyPermissions: ['scheduling:read', 'scheduling:write'] },
+  },
+  {
     path: 'coaches',
     loadComponent: () =>
       import('./features/coaches/coaches.component').then((m) => m.CoachesComponent),
