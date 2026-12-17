@@ -454,5 +454,30 @@ describe('NavigationRegistryService (Menú Dinámico por Rubro)', () => {
       } as never);
       expect(service.resolvePostLoginRoute()).toBe('/apps');
     });
+
+    it('prioriza defaultPinnedApps del perfil dinámico cuando no hay pines locales del usuario', () => {
+      verticalProfileService.profile.set({
+        ...baseProfile,
+        code: 'GYM',
+        capabilities: {
+          ...baseProfile.capabilities,
+          hasRecipes: true,
+          hasDailyMenus: true,
+          hasModifiers: true,
+        },
+        menuSections: undefined,
+        defaultPinnedApps: ['customers', 'pos', 'catalog'],
+      });
+      authService.currentUser.set({
+        id: 'u-admin',
+        tenantId: 't-1',
+        branchId: 'b-1',
+        username: 'admin',
+        role: 'ADMIN_TENANT',
+        permissions: ['pos:access', 'customers:read', 'catalog:read'],
+      } as never);
+
+      expect(service.pinnedAppIds()).toEqual(['customers', 'pos', 'catalog']);
+    });
   });
 });

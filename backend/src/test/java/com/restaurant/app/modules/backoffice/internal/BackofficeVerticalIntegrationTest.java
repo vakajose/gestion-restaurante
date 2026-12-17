@@ -222,7 +222,8 @@ class BackofficeVerticalIntegrationTest {
             currentGym.defaultCancellationPolicy(),
             currentGym.capabilities(),
             currentGym.labels(),
-            customSections
+            customSections,
+            List.of("gym-kiosk", "pos")
         );
 
         // OPERATOR recibe 403
@@ -243,7 +244,9 @@ class BackofficeVerticalIntegrationTest {
             .andExpect(jsonPath("$.menuSections[0].items[0].label").value("Membresías y Acceso"))
             .andExpect(jsonPath("$.menuSections[0].items[0].defaultExpanded").value(true))
             .andExpect(jsonPath("$.menuSections[0].items[0].children[0].id").value("gym-kiosk"))
-            .andExpect(jsonPath("$.menuSections[0].items[0].children[0].label").value("Puerta QR"));
+            .andExpect(jsonPath("$.menuSections[0].items[0].children[0].label").value("Puerta QR"))
+            .andExpect(jsonPath("$.defaultPinnedApps[0]").value("gym-kiosk"))
+            .andExpect(jsonPath("$.defaultPinnedApps[1]").value("pos"));
 
         // El tenant ERP recibe inmediatamente el nuevo menú
         String erpToken = "Bearer " + tenantJwtService.generateToken(
@@ -272,7 +275,8 @@ class BackofficeVerticalIntegrationTest {
                 .header("Authorization", superAdminToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.menuSections[0].id").value("ventas"))
-            .andExpect(jsonPath("$.menuSections[0].caption").value("VENTAS"));
+            .andExpect(jsonPath("$.menuSections[0].caption").value("VENTAS"))
+            .andExpect(jsonPath("$.defaultPinnedApps[0]").value("gym-reception"));
 
         assertThat(auditLogRepository.findAll())
             .anyMatch(log -> "VERTICAL_MENU_RESET".equals(log.getAction()) && "GYM".equals(log.getTargetId()));
@@ -318,11 +322,15 @@ class BackofficeVerticalIntegrationTest {
             .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(25)))
             .andExpect(jsonPath("$[?(@.code=='CRM_CUSTOMERS')].routePath").value("/customers"));
 
-        // 2. Programas base del rubro GYM y derivación de capabilities al añadir CATALOG_RECIPES
+        // 2. Programas base del rubro GYM (incluye catálogo completo) y derivación de capabilities al añadir POS_KDS
         List<String> originalGymPrograms = companyPublicApi.getVerticalProgramCodes("GYM");
+        assertThat(originalGymPrograms).contains(
+            "CATALOG_ITEMS", "CATALOG_MENUS", "CATALOG_COMBOS",
+            "CATALOG_MODIFIERS", "CATALOG_CATEGORIES", "CATALOG_RECIPES", "CATALOG_RULES"
+        );
         try {
             List<String> expandedGym = new java.util.ArrayList<>(originalGymPrograms);
-            expandedGym.add("CATALOG_RECIPES");
+            expandedGym.add("POS_KDS");
 
             mockMvc.perform(put("/api/v1/backoffice/verticals/GYM/programs")
                     .header("Authorization", superAdminToken)
@@ -332,8 +340,11 @@ class BackofficeVerticalIntegrationTest {
                 .andExpect(jsonPath("$").isArray());
 
             VerticalProfileDto gymUpdated = companyPublicApi.getVerticalProfile("GYM");
-            assertThat(gymUpdated.effectiveProgramCodes()).contains("CATALOG_RECIPES", "SUBSCRIPTIONS_PLANS");
+            assertThat(gymUpdated.effectiveProgramCodes()).contains("POS_KDS", "CATALOG_RECIPES", "SUBSCRIPTIONS_PLANS");
+            assertThat(gymUpdated.capabilities().hasKitchenComanda()).isTrue();
             assertThat(gymUpdated.capabilities().hasRecipes()).isTrue();
+            assertThat(gymUpdated.capabilities().hasDailyMenus()).isTrue();
+            assertThat(gymUpdated.capabilities().hasModifiers()).isTrue();
         } finally {
             companyPublicApi.updateVerticalPrograms("GYM", originalGymPrograms);
         }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ERP_SCREEN_PRESETS, MENU_ICON_OPTIONS } from './menuBuilder';
+import {
+  ERP_SCREEN_PRESETS,
+  MENU_ICON_OPTIONS,
+  deriveHubPreviewModel,
+  isTabModuleRoute,
+  movePinnedAppId,
+  togglePinnedAppId,
+} from './menuBuilder';
 
 describe('menuBuilder presets (Sprint 10)', () => {
   it('incluye gym-coaches (/coaches) y reports-center (/reports) en ERP_SCREEN_PRESETS', () => {
@@ -40,5 +47,74 @@ describe('menuBuilder presets (Sprint 10)', () => {
     expect(trashPreset?.queryParams).toEqual({ tab: 'trash' });
     expect(trashPreset?.programCode).toBe('COMPANY_RECYCLE_BIN');
     expect(paramsPreset?.icon).toBe('tune');
+  });
+
+  it('proyecta el modelo Hub /apps + Sidebar fijado (PB-108) y gestiona pines por defecto', () => {
+    expect(isTabModuleRoute('/catalog')).toBe(true);
+    expect(isTabModuleRoute('/inventory')).toBe(true);
+    expect(isTabModuleRoute('/company')).toBe(true);
+    expect(isTabModuleRoute('/pos')).toBe(false);
+
+    const preview = deriveHubPreviewModel(
+      [
+        {
+          id: 'ops',
+          caption: 'Operación',
+          visible: true,
+          items: [
+            {
+              id: 'pos',
+              label: 'Punto de Venta',
+              shortLabel: 'POS',
+              icon: 'pos-terminal',
+              route: '/pos',
+              testId: 'nav-pos',
+              visible: true,
+              children: [],
+            },
+            {
+              id: 'catalog',
+              label: 'Catálogo',
+              shortLabel: 'Catálogo',
+              icon: 'store',
+              route: '/catalog',
+              testId: 'nav-catalog',
+              visible: true,
+              children: [
+                {
+                  id: 'catalog-dishes',
+                  label: 'Productos',
+                  route: '/catalog',
+                  queryParams: { tab: 'dishes' },
+                  testId: 'nav-catalog-dishes',
+                  visible: true,
+                },
+                {
+                  id: 'catalog-hidden',
+                  label: 'Oculta',
+                  route: '/catalog',
+                  queryParams: { tab: 'menus' },
+                  testId: 'nav-catalog-menus',
+                  visible: false,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      ['pos'],
+    );
+
+    expect(preview.pinnedApps.map((a) => a.id)).toEqual(['pos']);
+    expect(preview.hubSections[0].items[1].tabsCount).toBe(1);
+
+    const toggled = togglePinnedAppId(['pos', 'catalog'], 'finance');
+    expect(toggled).toEqual(['pos', 'catalog', 'finance']);
+    expect(togglePinnedAppId(toggled, 'catalog')).toEqual(['pos', 'finance']);
+    expect(movePinnedAppId(['pos', 'catalog', 'finance'], 2, -1)).toEqual([
+      'pos',
+      'finance',
+      'catalog',
+    ]);
   });
 });

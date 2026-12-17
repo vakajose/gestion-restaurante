@@ -85,6 +85,7 @@ export interface VerticalProfileDto {
   availableTemplates: VerticalTemplateOptionDto[];
   menuSections?: VerticalMenuSectionDto[];
   effectiveProgramCodes?: string[];
+  defaultPinnedApps?: string[];
 }
 
 export interface BranchDto {

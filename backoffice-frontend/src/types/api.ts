@@ -602,6 +602,7 @@ export interface VerticalProfileDto {
   availableTemplates: VerticalTemplateOptionDto[];
   menuSections: VerticalMenuSectionDto[];
   effectiveProgramCodes?: string[];
+  defaultPinnedApps?: string[];
 }
 
 export interface UpdateVerticalProfileRequest {
@@ -613,4 +614,5 @@ export interface UpdateVerticalProfileRequest {
   capabilities: VerticalCapabilitiesDto;
   labels: Record<string, string>;
   menuSections: VerticalMenuSectionDto[];
+  defaultPinnedApps?: string[];
 }

@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +40,17 @@ class VerticalProfileCatalog {
     private static final int MAX_SECTIONS = 12;
     private static final int MAX_ITEMS_PER_SECTION = 30;
     private static final int MAX_CHILDREN_PER_ITEM = 30;
+    private static final int MAX_DEFAULT_PINNED_APPS = 12;
+
+    private static final List<String> DEFAULT_PINNED_RESTAURANT = List.of(
+        "pos", "cash-control", "catalog", "inventory", "finance", "company"
+    );
+    private static final List<String> DEFAULT_PINNED_RETAIL = List.of(
+        "pos", "cash-control", "catalog", "inventory", "customers", "finance"
+    );
+    private static final List<String> DEFAULT_PINNED_GYM = List.of(
+        "gym-reception", "gym-kiosk", "customers", "pos", "cash-control", "gym-plans"
+    );
 
     static final Set<String> VALID_SOLAR_ICONS = Set.of(
         "hamburger-menu", "sidebar-minimalistic", "pos-terminal", "box-minimalistic",
@@ -128,7 +140,9 @@ class VerticalProfileCatalog {
                 true
             )
         ),
-        buildDefaultRestaurantMenuSections()
+        buildDefaultRestaurantMenuSections(),
+        List.of(),
+        DEFAULT_PINNED_RESTAURANT
     );
 
     private static final VerticalProfileDto RETAIL_PROFILE = new VerticalProfileDto(
@@ -141,7 +155,9 @@ class VerticalProfileCatalog {
         RETAIL_LABELS,
         "RESTOCK_OR_DAMAGE",
         List.of(),
-        buildDefaultMenuSections(RETAIL_LABELS)
+        buildDefaultMenuSections(RETAIL_LABELS),
+        List.of(),
+        DEFAULT_PINNED_RETAIL
     );
 
     private static final VerticalProfileDto GYM_PROFILE = new VerticalProfileDto(
@@ -150,7 +166,7 @@ class VerticalProfileCatalog {
         BusinessVertical.GYM.getDescription(),
         true,
         false,
-        new VerticalCapabilitiesDto(false, false, false, false, false, true, true, true, true),
+        new VerticalCapabilitiesDto(true, true, true, false, false, true, true, true, true),
         GYM_LABELS,
         "NO_PHYSICAL_IMPACT",
         List.of(
@@ -169,7 +185,9 @@ class VerticalProfileCatalog {
                 true
             )
         ),
-        buildDefaultGymMenuSections()
+        buildDefaultGymMenuSections(),
+        List.of(),
+        DEFAULT_PINNED_GYM
     );
 
     private final VerticalProfileConfigRepository repository;
@@ -268,6 +286,9 @@ class VerticalProfileCatalog {
         List<VerticalMenuSectionDto> menuSections = request.menuSections() != null
             ? validateAndNormalizeMenu(request.menuSections())
             : current.menuSections();
+        List<String> defaultPinnedApps = request.defaultPinnedApps() != null
+            ? sanitizeDefaultPinnedApps(request.defaultPinnedApps(), menuSections)
+            : current.defaultPinnedApps();
 
         if (repository == null) {
             return enrichWithPrograms(new VerticalProfileDto(
@@ -280,7 +301,9 @@ class VerticalProfileCatalog {
                 labels,
                 cancellationPolicy,
                 defaults.availableTemplates(),
-                menuSections
+                menuSections,
+                List.of(),
+                defaultPinnedApps
             ));
         }
 
@@ -296,6 +319,7 @@ class VerticalProfileCatalog {
         entity.setCapabilitiesJson(serializeJson(capabilities));
         entity.setLabelsJson(serializeJson(labels));
         entity.setMenuSectionsJson(serializeJson(menuSections));
+        entity.setDefaultPinnedAppsJson(serializeJson(defaultPinnedApps));
 
         VerticalProfileConfig saved = repository.save(entity);
         evictVerticalAndAffectedTenantsAfterCommit(vertical.name());
@@ -319,7 +343,8 @@ class VerticalProfileCatalog {
             profile.defaultCancellationPolicy(),
             profile.availableTemplates(),
             profile.menuSections(),
-            programCodes
+            programCodes,
+            profile.defaultPinnedApps()
         );
     }
 
@@ -330,6 +355,7 @@ class VerticalProfileCatalog {
         if (repository != null) {
             repository.findById(vertical.name()).ifPresent(existing -> {
                 existing.setMenuSectionsJson(serializeJson(defaults.menuSections()));
+                existing.setDefaultPinnedAppsJson(serializeJson(defaults.defaultPinnedApps()));
                 repository.save(existing);
             });
         }
@@ -369,6 +395,7 @@ class VerticalProfileCatalog {
         VerticalCapabilitiesDto capabilities = parseCapabilities(config.getCapabilitiesJson(), defaults.capabilities());
         Map<String, String> labels = parseLabels(config.getLabelsJson(), defaults.labels());
         List<VerticalMenuSectionDto> menuSections = parseMenuSections(config.getMenuSectionsJson(), defaults.menuSections());
+        List<String> defaultPinnedApps = parseDefaultPinnedApps(config.getDefaultPinnedAppsJson(), defaults.defaultPinnedApps());
 
         return new VerticalProfileDto(
             defaults.code(),
@@ -386,7 +413,9 @@ class VerticalProfileCatalog {
                 ? config.getDefaultCancellationPolicy()
                 : defaults.defaultCancellationPolicy(),
             defaults.availableTemplates(),
-            menuSections
+            menuSections,
+            List.of(),
+            defaultPinnedApps
         );
     }
 
@@ -611,6 +640,46 @@ class VerticalProfileCatalog {
                 new TypeReference<List<VerticalMenuSectionDto>>() {}
             );
             return parsed != null && !parsed.isEmpty() ? List.copyOf(parsed) : fallback;
+        } catch (Exception _) {
+            return fallback;
+        }
+    }
+
+    private List<String> sanitizeDefaultPinnedApps(List<String> raw, List<VerticalMenuSectionDto> sections) {
+        Set<String> validAppIds = new HashSet<>();
+        for (VerticalMenuSectionDto section : sections) {
+            for (VerticalMenuItemDto item : section.items()) {
+                if (item.route() != null) {
+                    validAppIds.add(item.id());
+                } else {
+                    for (VerticalMenuChildDto child : item.children()) {
+                        validAppIds.add(child.id());
+                    }
+                }
+            }
+        }
+        LinkedHashSet<String> clean = new LinkedHashSet<>();
+        for (String id : raw) {
+            if (id != null && !id.isBlank()) {
+                String trimmed = id.trim();
+                if (validAppIds.contains(trimmed)) {
+                    clean.add(trimmed);
+                    if (clean.size() >= MAX_DEFAULT_PINNED_APPS) {
+                        break;
+                    }
+                }
+            }
+        }
+        return List.copyOf(clean);
+    }
+
+    private List<String> parseDefaultPinnedApps(String json, List<String> fallback) {
+        if (json == null || json.isBlank()) {
+            return fallback;
+        }
+        try {
+            List<String> parsed = objectMapper.readValue(json, new TypeReference<List<String>>() {});
+            return parsed != null ? sanitizeStringList(parsed) : fallback;
         } catch (Exception _) {
             return fallback;
         }

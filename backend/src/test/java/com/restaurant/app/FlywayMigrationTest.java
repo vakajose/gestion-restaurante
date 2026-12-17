@@ -1060,4 +1060,37 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V53__gym_full_catalog_and_default_pinned_apps.sql should enable full catalog for GYM and add default_pinned_apps_json")
+    void v53ScriptShouldEnableFullCatalogForGymAndAddDefaultPinnedAppsColumn() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v53 = Arrays.stream(flyway.info().all())
+                .filter(m -> "53".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v53).isNotNull();
+        assertThat(v53.getScript()).isEqualTo("V53__gym_full_catalog_and_default_pinned_apps.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V53__gym_full_catalog_and_default_pinned_apps.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("CATALOG_MENUS");
+        assertThat(sql).contains("CATALOG_MODIFIERS");
+        assertThat(sql).contains("CATALOG_RECIPES");
+        assertThat(sql).contains("default_pinned_apps_json");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

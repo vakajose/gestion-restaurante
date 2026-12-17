@@ -564,6 +564,9 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
                 codes.add("ACCESS_RECEPTION");
                 codes.add("ACCESS_KIOSK");
                 codes.add("COACHES_MANAGEMENT");
+                codes.add("CATALOG_MENUS");
+                codes.add("CATALOG_MODIFIERS");
+                codes.add("CATALOG_RECIPES");
             }
             case RETAIL -> {
                 // Solo programas base + inventario directo + CRM

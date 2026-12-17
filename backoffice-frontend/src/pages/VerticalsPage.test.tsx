@@ -331,4 +331,39 @@ describe('VerticalsPage - Gestión de Rubros y Menú Dinámico de 2 Niveles', ()
     expect(screen.getByTestId('menu-section-branch-mgmt')).toBeInTheDocument();
     expect(screen.queryByTestId('menu-section-daily-ops')).not.toBeInTheDocument();
   });
+
+  it('oculta controles obsoletos de acordeón, previsualiza Hub /apps + Sidebar y guarda defaultPinnedApps', async () => {
+    vi.spyOn(verticalsApi, 'listAll').mockResolvedValue([
+      {
+        ...SAMPLE_VERTICALS[0],
+        defaultPinnedApps: ['pos'],
+      },
+      SAMPLE_VERTICALS[1],
+    ]);
+    vi.spyOn(programsApi, 'listAll').mockResolvedValue(SAMPLE_PROGRAMS);
+    vi.spyOn(verticalsApi, 'updatePrograms').mockResolvedValue(['POS_TERMINAL', 'CATALOG_ITEMS']);
+    const updateSpy = vi
+      .spyOn(verticalsApi, 'update')
+      .mockImplementation(async (code, payload) => ({
+        ...SAMPLE_VERTICALS[0],
+        code,
+        ...payload,
+      }));
+
+    renderVerticalsPage(true);
+    await screen.findByLabelText('Título de grupo catalog');
+
+    expect(screen.queryByText(/Expandido por defecto/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Sidebar Fijado/i)).toBeInTheDocument();
+    expect(screen.getByText('Hub Aplicaciones (/apps)')).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Fijar catalog/i }));
+    await user.click(screen.getByRole('button', { name: /Guardar Cambios/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(updateSpy.mock.calls[0][1].defaultPinnedApps).toEqual(['pos', 'catalog']);
+  });
 });

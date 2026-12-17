@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
-  ChevronRight,
   CornerLeftUp,
   ExternalLink,
   Eye,
   EyeOff,
-  FolderPlus,
+  LayoutGrid,
+  Pin,
+  PinOff,
   Plus,
   Search,
   Trash2,
@@ -22,7 +23,9 @@ import {
   ERP_SCREEN_PRESETS,
   collectAllMenuIds,
   demoteItemToGroup,
+  deriveHubPreviewModel,
   generateUniqueMenuId,
+  isTabModuleRoute,
   moveChildToAnotherGroup,
   moveChildWithinGroup,
   moveItemToAnotherSection,
@@ -38,50 +41,102 @@ interface MenuBuilderEditorProps {
   sections: VerticalMenuSectionDto[];
   onChange: (updater: (prev: VerticalMenuSectionDto[]) => VerticalMenuSectionDto[]) => void;
   availablePrograms?: SystemProgramDto[];
+  defaultPinnedApps?: string[];
+  onTogglePinApp?: (appId: string) => void;
   readOnly?: boolean;
   searchAriaLabel?: string;
 }
 
-export function MenuSidebarPreview({ sections }: { sections: VerticalMenuSectionDto[] }) {
+export function MenuSidebarPreview({
+  sections,
+  defaultPinnedApps,
+}: {
+  sections: VerticalMenuSectionDto[];
+  defaultPinnedApps?: string[];
+}) {
+  const { pinnedApps, hubSections } = deriveHubPreviewModel(sections, defaultPinnedApps);
+
   return (
-    <div className="rounded-lg bg-slate-900 text-slate-200 p-3 space-y-3 text-xs">
-      {sections
-        .filter((s) => s.visible !== false)
-        .map((sec) => (
-          <div key={sec.id} className="space-y-1">
-            <p className="text-[10px] uppercase tracking-wider font-bold text-slate-400 px-2">
+    <div className="space-y-3 text-xs">
+      {/* Sidebar 1 Nivel */}
+      <div className="rounded-lg bg-slate-900 text-slate-200 p-3 space-y-2.5">
+        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-slate-400">
+          <span>Sidebar Fijado (1 Nivel)</span>
+          <span className="font-mono text-indigo-300">{pinnedApps.length} fijados</span>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-md bg-primary/25 border border-primary/40 px-2.5 py-1.5 text-white font-semibold">
+          <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+          <span>⊞ Aplicaciones</span>
+        </div>
+
+        <div className="rounded border border-dashed border-slate-700 px-2 py-1 text-[10px] text-slate-400">
+          En uso ahora · <span className="text-slate-300 italic">(app temporal abierta)</span>
+        </div>
+
+        <div className="space-y-1 pt-1">
+          <p className="text-[10px] uppercase tracking-wider font-bold text-slate-400 px-1">
+            Accesos Fijados
+          </p>
+          {pinnedApps.length === 0 ? (
+            <p className="text-[11px] italic text-slate-500 px-1">
+              Sin accesos fijados por defecto (se mostrarán desde /apps).
+            </p>
+          ) : (
+            pinnedApps.map((app) => (
+              <div
+                key={app.id}
+                className="flex items-center justify-between gap-2 rounded px-2 py-1.5 bg-slate-800/80"
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium truncate">
+                  <SvgGlyph name={app.icon} className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+                  <span className="truncate">{app.label}</span>
+                </span>
+                <Pin className="h-3 w-3 text-amber-400 shrink-0" />
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Hub Aplicaciones (/apps) */}
+      <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-3 space-y-2.5">
+        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-slate-500">
+          <span>Hub Aplicaciones (/apps)</span>
+          <span className="font-mono">{hubSections.length} categorías</span>
+        </div>
+
+        {hubSections.map((sec) => (
+          <div key={sec.id} className="space-y-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               {sec.caption}
             </p>
-            {sec.items
-              .filter((it) => it.visible !== false)
-              .map((it) => {
-                const visibleChildren = (it.children ?? []).filter((c) => c.visible !== false);
-                return (
-                  <div key={it.id} className="space-y-0.5">
-                    <div className="flex items-center justify-between gap-2 rounded px-2 py-1.5 bg-slate-800/70">
-                      <span className="inline-flex items-center gap-1.5 font-medium truncate">
-                        <SvgGlyph name={it.icon} className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-                        <span className="truncate">{it.label}</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {sec.items.map((app) => (
+                <div
+                  key={app.id}
+                  className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 flex items-center justify-between gap-1.5"
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <SvgGlyph name={app.icon} className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="truncate font-medium text-slate-800 dark:text-slate-100 text-[11px]">
+                      {app.label}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    {app.tabsCount > 0 && (
+                      <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                        {app.tabsCount}p
                       </span>
-                      <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                        {it.shortLabel || ''}
-                      </span>
-                    </div>
-                    {visibleChildren.length > 0 && (
-                      <div className="ml-3 pl-2 border-l border-slate-700 space-y-0.5">
-                        {visibleChildren.map((ch) => (
-                          <div key={ch.id} className="flex items-center gap-1.5 px-2 py-1 text-slate-300">
-                            <ChevronRight className="h-3 w-3 text-slate-500 shrink-0" />
-                            <span className="truncate">{ch.label}</span>
-                          </div>
-                        ))}
-                      </div>
                     )}
-                  </div>
-                );
-              })}
+                    {app.isPinned && <Pin className="h-2.5 w-2.5 text-amber-500" />}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         ))}
+      </div>
     </div>
   );
 }
@@ -90,6 +145,8 @@ export function MenuBuilderEditor({
   sections,
   onChange,
   availablePrograms,
+  defaultPinnedApps,
+  onTogglePinApp,
   readOnly = false,
   searchAriaLabel = 'Buscar en el menú del rubro',
 }: MenuBuilderEditorProps) {
@@ -108,7 +165,7 @@ export function MenuBuilderEditor({
     const groups: Array<{ sectionIndex: number; itemIndex: number; id: string; label: string }> = [];
     sections.forEach((sec, sIdx) => {
       sec.items.forEach((it, iIdx) => {
-        if (!it.route || (it.children && it.children.length > 0)) {
+        if (isTabModuleRoute(it.route) || !it.route || (it.children && it.children.length > 0)) {
           groups.push({ sectionIndex: sIdx, itemIndex: iIdx, id: it.id, label: it.label });
         }
       });
@@ -144,39 +201,11 @@ export function MenuBuilderEditor({
         ...prev,
         {
           id,
-          caption: 'Nueva Sección',
+          caption: 'Nueva Categoría',
           visible: true,
           items: [],
         },
       ];
-    });
-  };
-
-  const handleAddGroupToSection = (sectionIndex: number) => {
-    onChange((prev) => {
-      const ids = collectAllMenuIds(prev);
-      const id = generateUniqueMenuId('group', ids);
-      return prev.map((sec, sIdx) =>
-        sIdx === sectionIndex
-          ? {
-              ...sec,
-              items: [
-                ...sec.items,
-                {
-                  id,
-                  label: 'Nuevo Grupo',
-                  shortLabel: 'Grupo',
-                  icon: 'grid',
-                  route: null,
-                  testId: `nav-${id}`,
-                  defaultExpanded: true,
-                  visible: true,
-                  children: [],
-                },
-              ],
-            }
-          : sec,
-      );
     });
   };
 
@@ -269,13 +298,18 @@ export function MenuBuilderEditor({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="text-base font-bold text-slate-900">
-          Estructura Dinámica del Menú (Secciones → Grupos Nivel 1 → Sub-ítems Nivel 2)
-        </h2>
+        <div>
+          <h2 className="text-base font-bold text-slate-900">
+            Estructura del Hub Aplicaciones y Pestañas de Módulos
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Categorías de /apps → Aplicaciones (Nivel 1) → Pestañas internas (?tab= en Catálogo, Inventario y Empresa).
+          </p>
+        </div>
         {canEdit && (
           <button type="button" onClick={handleAddSection} className="btn-secondary text-xs">
             <Plus className="h-3.5 w-3.5" />
-            Nueva Sección
+            Nueva Categoría
           </button>
         )}
       </div>
@@ -387,19 +421,11 @@ export function MenuBuilderEditor({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleAddGroupToSection(sIdx)}
-                      className="btn-secondary px-2.5 py-1.5 text-xs"
-                    >
-                      <FolderPlus className="h-3.5 w-3.5" />
-                      Grupo
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setPickerTarget({ sectionIndex: sIdx })}
                       className="btn-secondary px-2.5 py-1.5 text-xs"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Pantalla
+                      Aplicación
                     </button>
                     {section.items.length === 0 && sections.length > 1 && (
                       <button
@@ -429,7 +455,8 @@ export function MenuBuilderEditor({
                     return null;
                   }
                   const children = item.children ?? [];
-                  const isContainerGroup = !item.route || children.length > 0;
+                  const isContainerGroup = isTabModuleRoute(item.route) || !item.route || children.length > 0;
+                  const isPinned = Boolean(defaultPinnedApps?.includes(item.id));
                   const targetGroupsForDemote = allGroups.filter(
                     (g) => !(g.sectionIndex === sIdx && g.itemIndex === iIdx),
                   );
@@ -452,7 +479,7 @@ export function MenuBuilderEditor({
                               : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                           }`}
                         >
-                          {isContainerGroup ? 'Grupo N1' : 'Enlace N1'}
+                          {isContainerGroup ? 'Módulo (Pestañas)' : 'Aplicación'}
                         </span>
 
                         <input
@@ -546,36 +573,29 @@ export function MenuBuilderEditor({
                               Prog: {item.programCode}
                             </span>
                           )}
-                          {isContainerGroup && (
-                            <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                disabled={!canEdit}
-                                checked={!!item.defaultExpanded}
-                                onChange={(e) =>
-                                  onChange((prev) =>
-                                    prev.map((sec, s2) =>
-                                      s2 === sIdx
-                                        ? {
-                                            ...sec,
-                                            items: sec.items.map((it, i2) =>
-                                              i2 === iIdx
-                                                ? { ...it, defaultExpanded: e.target.checked }
-                                                : it,
-                                            ),
-                                          }
-                                        : sec,
-                                    ),
-                                  )
-                                }
-                              />
-                              Expandido por defecto
-                            </label>
+                          {isPinned && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 px-2 py-0.5 rounded">
+                              <Pin className="h-3 w-3" />
+                              Fijada en Sidebar
+                            </span>
                           )}
                         </div>
 
                         {canEdit && (
                           <div className="flex flex-wrap items-center gap-1.5">
+                            {onTogglePinApp && item.route && (
+                              <button
+                                type="button"
+                                title={isPinned ? 'Quitar de accesos fijados' : 'Fijar en sidebar por defecto'}
+                                aria-label={isPinned ? `Desfijar ${item.id}` : `Fijar ${item.id}`}
+                                onClick={() => onTogglePinApp(item.id)}
+                                className={`btn-secondary px-2 py-1 text-xs ${
+                                  isPinned ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200' : ''
+                                }`}
+                              >
+                                {isPinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
+                              </button>
+                            )}
                             <button
                               type="button"
                               title="Subir ítem"
@@ -670,16 +690,18 @@ export function MenuBuilderEditor({
                               )}
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPickerTarget({ sectionIndex: sIdx, itemIndex: iIdx })
-                              }
-                              className="btn-secondary px-2 py-1 text-xs"
-                            >
-                              <Plus className="h-3 w-3" />
-                              Sub-ítem
-                            </button>
+                            {isContainerGroup && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPickerTarget({ sectionIndex: sIdx, itemIndex: iIdx })
+                                }
+                                className="btn-secondary px-2 py-1 text-xs"
+                              >
+                                <Plus className="h-3 w-3" />
+                                Pestaña
+                              </button>
+                            )}
 
                             {children.length === 0 && (
                               <button

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Layers, RotateCcw, Save, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, Layers, Pin, RotateCcw, Save, Search, X } from 'lucide-react';
 import { AlertBanner } from '../components/AlertBanner';
 import { Card } from '../components/Card';
 import { MenuBuilderEditor, MenuSidebarPreview } from '../components/MenuBuilderEditor';
@@ -14,6 +14,7 @@ import type {
   VerticalMenuSectionDto,
   VerticalProfileDto,
 } from '../types/api';
+import { movePinnedAppId, togglePinnedAppId } from '../utils/menuBuilder';
 
 interface VerticalDraft {
   displayName: string;
@@ -25,6 +26,7 @@ interface VerticalDraft {
   labels: Record<string, string>;
   menuSections: VerticalMenuSectionDto[];
   programCodes: string[];
+  defaultPinnedApps: string[];
 }
 
 function cloneDraftFromProfile(profile: VerticalProfileDto): VerticalDraft {
@@ -37,6 +39,7 @@ function cloneDraftFromProfile(profile: VerticalProfileDto): VerticalDraft {
     capabilities: { ...profile.capabilities },
     labels: { ...(profile.labels ?? {}) },
     programCodes: [...(profile.effectiveProgramCodes ?? [])],
+    defaultPinnedApps: [...(profile.defaultPinnedApps ?? [])],
     menuSections: (profile.menuSections ?? []).map((s) => ({
       ...s,
       visible: s.visible ?? true,
@@ -142,6 +145,39 @@ export function VerticalsPage() {
     });
   };
 
+  const handleTogglePinApp = (appId: string) => {
+    setDraft((prev) =>
+      prev ? { ...prev, defaultPinnedApps: togglePinnedAppId(prev.defaultPinnedApps, appId) } : prev,
+    );
+  };
+
+  const handleMovePinApp = (index: number, delta: -1 | 1) => {
+    setDraft((prev) =>
+      prev
+        ? { ...prev, defaultPinnedApps: movePinnedAppId(prev.defaultPinnedApps, index, delta) }
+        : prev,
+    );
+  };
+
+  const routedAppsById = useMemo(() => {
+    const map = new Map<string, { id: string; label: string }>();
+    if (!draft) return map;
+    for (const sec of draft.menuSections) {
+      for (const it of sec.items) {
+        if (it.route) {
+          map.set(it.id, { id: it.id, label: it.label });
+        } else {
+          for (const ch of it.children ?? []) {
+            if (ch.route) {
+              map.set(ch.id, { id: ch.id, label: ch.label });
+            }
+          }
+        }
+      }
+    }
+    return map;
+  }, [draft]);
+
   const handleSave = async () => {
     if (!draft || !selectedProfile) return;
     setSaving(true);
@@ -161,6 +197,7 @@ export function VerticalsPage() {
         capabilities: draft.capabilities,
         labels: draft.labels,
         menuSections: draft.menuSections,
+        defaultPinnedApps: draft.defaultPinnedApps,
       };
       const updated = await verticalsApi.update(selectedProfile.code, payload);
       const merged: VerticalProfileDto = {
@@ -198,9 +235,9 @@ export function VerticalsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Gestión de Rubros y Menús Dinámicos</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Gestión de Rubros, Hub Aplicaciones y Navegación</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Personaliza la plantilla base de programas y el menú lateral ERP en dos niveles para cada rubro.
+            Personaliza la plantilla de programas, categorías de /apps, pestañas de módulos y accesos fijados por defecto en el sidebar.
           </p>
         </div>
 
@@ -427,20 +464,93 @@ export function VerticalsPage() {
                   </div>
                 </Card>
 
-                {/* Vista Previa del Sidebar */}
+                {/* Accesos Fijados por Defecto */}
                 <Card>
-                  <h2 className="text-base font-bold text-slate-900 mb-3">Vista Previa del Menú ERP</h2>
-                  <MenuSidebarPreview sections={draft.menuSections} />
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h2 className="text-base font-bold text-slate-900 inline-flex items-center gap-1.5">
+                      <Pin className="h-4 w-4 text-amber-500" />
+                      Accesos Fijados por Defecto
+                    </h2>
+                    <span className="text-[11px] font-mono text-slate-400">
+                      {draft.defaultPinnedApps.length} / 12
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mb-3">
+                    Apps que aparecen fijas en el sidebar cuando un usuario aún no personaliza su barra.
+                  </p>
+                  <div className="space-y-1.5">
+                    {draft.defaultPinnedApps.length === 0 ? (
+                      <p className="text-xs italic text-slate-400">
+                        Sin accesos fijados por defecto. Usa el botón de chincheta en las apps del constructor.
+                      </p>
+                    ) : (
+                      draft.defaultPinnedApps.map((appId, idx) => {
+                        const info = routedAppsById.get(appId);
+                        return (
+                          <div
+                            key={appId}
+                            className="flex items-center justify-between gap-2 rounded border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
+                          >
+                            <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                              {info?.label ?? appId}
+                              <span className="ml-1.5 font-mono text-[10px] text-slate-400">{appId}</span>
+                            </span>
+                            {isSuperAdmin && (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  aria-label={`Subir acceso fijado ${appId}`}
+                                  disabled={idx === 0}
+                                  onClick={() => handleMovePinApp(idx, -1)}
+                                  className="btn-secondary px-1.5 py-1"
+                                >
+                                  <ArrowUp className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Bajar acceso fijado ${appId}`}
+                                  disabled={idx === draft.defaultPinnedApps.length - 1}
+                                  onClick={() => handleMovePinApp(idx, 1)}
+                                  className="btn-secondary px-1.5 py-1"
+                                >
+                                  <ArrowDown className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Quitar acceso fijado ${appId}`}
+                                  onClick={() => handleTogglePinApp(appId)}
+                                  className="btn-secondary px-1.5 py-1 text-rose-600"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </Card>
+
+                {/* Vista Previa Hub + Sidebar ERP */}
+                <Card>
+                  <h2 className="text-base font-bold text-slate-900 mb-3">Vista Previa ERP (/apps y Sidebar)</h2>
+                  <MenuSidebarPreview
+                    sections={draft.menuSections}
+                    defaultPinnedApps={draft.defaultPinnedApps}
+                  />
                 </Card>
               </div>
 
-              {/* Columna Derecha: Constructor Dinámico 2 Niveles */}
+              {/* Columna Derecha: Constructor Hub /apps + Pestañas */}
               <div className="xl:col-span-8 space-y-4">
                 <Card>
                   <MenuBuilderEditor
                     sections={draft.menuSections}
                     onChange={updateMenuSections}
                     availablePrograms={programsCatalog}
+                    defaultPinnedApps={draft.defaultPinnedApps}
+                    onTogglePinApp={isSuperAdmin ? handleTogglePinApp : undefined}
                     readOnly={!isSuperAdmin}
                     searchAriaLabel="Buscar en el menú del rubro"
                   />

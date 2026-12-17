@@ -334,8 +334,16 @@ export class NavigationRegistryService {
         .filter((app): app is AppLauncherItem => !!app);
     }
 
+    const profile = this.verticalProfileService.profile();
     const verticalCode = this.verticalProfileService.verticalCode() || 'RESTAURANT';
-    const defaultIds = DEFAULT_PINNED_BY_VERTICAL[verticalCode] ?? DEFAULT_PINNED_BY_VERTICAL['RESTAURANT'];
+    const configuredDefaults = profile.defaultPinnedApps;
+    if (Array.isArray(configuredDefaults) && configuredDefaults.length === 0) {
+      return [];
+    }
+    const defaultIds =
+      Array.isArray(configuredDefaults) && configuredDefaults.length > 0
+        ? configuredDefaults
+        : DEFAULT_PINNED_BY_VERTICAL[verticalCode] ?? DEFAULT_PINNED_BY_VERTICAL['RESTAURANT'];
     const matchedDefaults = defaultIds
       .map((id) => appsById.get(id))
       .filter((app): app is AppLauncherItem => !!app);

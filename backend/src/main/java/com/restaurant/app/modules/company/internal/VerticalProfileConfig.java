@@ -44,6 +44,9 @@ class VerticalProfileConfig {
     @Column(name = "menu_sections_json", columnDefinition = "TEXT", nullable = false)
     private String menuSectionsJson;
 
+    @Column(name = "default_pinned_apps_json", columnDefinition = "TEXT")
+    private String defaultPinnedAppsJson;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -135,6 +138,14 @@ class VerticalProfileConfig {
 
     public void setMenuSectionsJson(String menuSectionsJson) {
         this.menuSectionsJson = menuSectionsJson;
+    }
+
+    public String getDefaultPinnedAppsJson() {
+        return defaultPinnedAppsJson;
+    }
+
+    public void setDefaultPinnedAppsJson(String defaultPinnedAppsJson) {
+        this.defaultPinnedAppsJson = defaultPinnedAppsJson;
     }
 
     public Instant getUpdatedAt() {

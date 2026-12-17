@@ -222,7 +222,8 @@ class CompanyServiceImpl implements CompanyPublicApi {
             base.defaultCancellationPolicy(),
             base.availableTemplates(),
             effectiveMenu,
-            effectivePrograms
+            effectivePrograms,
+            base.defaultPinnedApps()
         );
     }
 

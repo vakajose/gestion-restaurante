@@ -312,3 +312,112 @@ export function moveChildToAnotherGroup(
     }),
   }));
 }
+
+export const TAB_MODULE_ROUTES = ['/catalog', '/inventory', '/company'] as const;
+
+export function isTabModuleRoute(route?: string | null): boolean {
+  if (!route) return false;
+  return TAB_MODULE_ROUTES.includes(route as (typeof TAB_MODULE_ROUTES)[number]);
+}
+
+export function togglePinnedAppId(
+  pinnedIds: readonly string[],
+  appId: string,
+  maxPins = 12,
+): string[] {
+  if (pinnedIds.includes(appId)) {
+    return pinnedIds.filter((id) => id !== appId);
+  }
+  if (pinnedIds.length >= maxPins) {
+    return [...pinnedIds];
+  }
+  return [...pinnedIds, appId];
+}
+
+export function movePinnedAppId(
+  pinnedIds: readonly string[],
+  index: number,
+  delta: -1 | 1,
+): string[] {
+  return swapArrayItems(pinnedIds, index, delta);
+}
+
+export interface HubPreviewApp {
+  id: string;
+  label: string;
+  shortLabel: string;
+  icon: string;
+  route: string;
+  tabsCount: number;
+  isPinned: boolean;
+}
+
+export interface HubPreviewSection {
+  id: string;
+  caption: string;
+  items: HubPreviewApp[];
+}
+
+export interface HubPreviewModel {
+  pinnedApps: HubPreviewApp[];
+  hubSections: HubPreviewSection[];
+}
+
+export function deriveHubPreviewModel(
+  sections: readonly VerticalMenuSectionDto[],
+  defaultPinnedApps?: readonly string[],
+): HubPreviewModel {
+  const pinnedSet = new Set(defaultPinnedApps ?? []);
+  const hubSections: HubPreviewSection[] = [];
+  const appsById = new Map<string, HubPreviewApp>();
+
+  for (const sec of sections) {
+    if (sec.visible === false) continue;
+    const apps: HubPreviewApp[] = [];
+    for (const it of sec.items) {
+      if (it.visible === false) continue;
+      if (it.route) {
+        const visibleTabs = (it.children ?? []).filter((ch) => ch.visible !== false);
+        const app: HubPreviewApp = {
+          id: it.id,
+          label: it.label,
+          shortLabel: it.shortLabel || it.label,
+          icon: it.icon || 'list',
+          route: it.route,
+          tabsCount: visibleTabs.length,
+          isPinned: pinnedSet.has(it.id),
+        };
+        apps.push(app);
+        appsById.set(app.id, app);
+      } else {
+        for (const ch of it.children ?? []) {
+          if (ch.visible === false || !ch.route) continue;
+          const app: HubPreviewApp = {
+            id: ch.id,
+            label: ch.label,
+            shortLabel: ch.label,
+            icon: it.icon || 'list',
+            route: ch.route,
+            tabsCount: 0,
+            isPinned: pinnedSet.has(ch.id),
+          };
+          apps.push(app);
+          appsById.set(app.id, app);
+        }
+      }
+    }
+    if (apps.length > 0) {
+      hubSections.push({
+        id: sec.id,
+        caption: sec.caption,
+        items: apps,
+      });
+    }
+  }
+
+  const pinnedApps = (defaultPinnedApps ?? [])
+    .map((id) => appsById.get(id))
+    .filter((app): app is HubPreviewApp => Boolean(app));
+
+  return { pinnedApps, hubSections };
+}

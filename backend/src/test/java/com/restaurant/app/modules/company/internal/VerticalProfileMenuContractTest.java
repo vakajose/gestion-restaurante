@@ -70,6 +70,23 @@ class VerticalProfileMenuContractTest {
             .doesNotContain(SystemPermissions.COMPANY_RECYCLE_BIN);
     }
 
+    @Test
+    void gymDefaultProfileAndProgramsShouldIncludeAllSevenCatalogFeatures() {
+        VerticalProfileCatalog catalog = new VerticalProfileCatalog();
+        VerticalProfileDto gym = catalog.resolve(BusinessVertical.GYM.name());
+        List<String> gymDefaults = ProgramRegistryService.defaultProgramsForVertical(BusinessVertical.GYM);
+
+        assertThat(gymDefaults).contains(
+            "CATALOG_ITEMS", "CATALOG_MENUS", "CATALOG_COMBOS",
+            "CATALOG_MODIFIERS", "CATALOG_CATEGORIES", "CATALOG_RECIPES", "CATALOG_RULES"
+        );
+        assertThat(gym.capabilities().hasDailyMenus()).isTrue();
+        assertThat(gym.capabilities().hasModifiers()).isTrue();
+        assertThat(gym.capabilities().hasRecipes()).isTrue();
+        assertThat(gym.defaultPinnedApps())
+            .containsExactly("gym-reception", "gym-kiosk", "customers", "pos", "cash-control", "gym-plans");
+    }
+
     private void assertValidPermissions(List<String> permissions, BusinessVertical vertical, String entryId) {
         if (permissions == null) {
             return;

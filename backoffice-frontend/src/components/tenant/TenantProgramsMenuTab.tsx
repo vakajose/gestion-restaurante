@@ -313,7 +313,7 @@ export function TenantProgramsMenuTab({
           </Card>
 
           <Card>
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Vista Previa del Sidebar</h3>
+            <h3 className="text-sm font-bold text-slate-900 mb-3">Vista Previa ERP (/apps y Sidebar)</h3>
             <MenuSidebarPreview sections={draftMenu} />
           </Card>
         </div>
