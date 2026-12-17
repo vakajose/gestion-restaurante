@@ -128,6 +128,26 @@ describe('AppsLauncherComponent (/apps Hub)', () => {
     expect(pinParamsBtn.getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('distingue visualmente las tarjetas fijadas y el botón de pin con acento de marca', () => {
+    const posCard = fixture.nativeElement.querySelector('[data-testid="app-card-pos"]') as HTMLElement;
+    const posPinBtn = fixture.nativeElement.querySelector('[data-testid="app-pin-btn-pos"]') as HTMLButtonElement;
+    const posBadge = fixture.nativeElement.querySelector('[data-testid="app-pinned-badge-pos"]') as HTMLElement;
+    const paramsCard = fixture.nativeElement.querySelector('[data-testid="app-card-parameters"]') as HTMLElement;
+    const paramsPinBtn = fixture.nativeElement.querySelector('[data-testid="app-pin-btn-parameters"]') as HTMLButtonElement;
+
+    expect(posPinBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(posCard.classList.contains('border-primary/50')).toBe(true);
+    expect(posPinBtn.classList.contains('bg-primary')).toBe(true);
+    expect(posPinBtn.classList.contains('text-white')).toBe(true);
+    expect(posBadge).toBeTruthy();
+    expect(posBadge.textContent).toContain('Fijada');
+
+    expect(paramsPinBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(paramsCard.classList.contains('border-primary/50')).toBe(false);
+    expect(paramsPinBtn.classList.contains('bg-primary')).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="app-pinned-badge-parameters"]')).toBeNull();
+  });
+
   it('renderiza la tarjeta de Kiosco con target="_blank" y rel="noopener noreferrer"', () => {
     const kioskCard = fixture.nativeElement.querySelector('[data-testid="app-card-gym-kiosk"]') as HTMLAnchorElement;
     expect(kioskCard).toBeTruthy();

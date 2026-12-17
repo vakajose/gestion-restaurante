@@ -12,6 +12,7 @@ import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.InventoryPublicApi;
 import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.subscriptions.api.AccessAnalyticsSnapshotDto;
+import com.restaurant.app.modules.subscriptions.api.AccessDecision;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionPublicApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,20 @@ class AnalyticsReportService {
 
     @Transactional(readOnly = true)
     public AccessReportDto getAccessReport(UUID branchId, LocalDate from, LocalDate to) {
+        return getAccessReport(branchId, from, to, null, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public AccessReportDto getAccessReport(
+        UUID branchId,
+        LocalDate from,
+        LocalDate to,
+        UUID customerId,
+        Integer fromHour,
+        Integer toHour,
+        AccessDecision decision
+    ) {
+        validateHourRange(fromHour, toHour);
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         UUID effectiveBranchId = resolveBranchId(tenantId, branchId);
         String timezone = resolveBranchTimezone(effectiveBranchId);
@@ -64,7 +79,7 @@ class AnalyticsReportService {
         Instant toExclusive = effectiveTo.plusDays(1).atStartOfDay(zone).toInstant();
 
         AccessAnalyticsSnapshotDto snap = subscriptionPublicApi.getAccessAnalytics(
-            tenantId, effectiveBranchId, fromInstant, toExclusive, timezone
+            tenantId, effectiveBranchId, fromInstant, toExclusive, timezone, customerId, fromHour, toHour, decision
         );
 
         return new AccessReportDto(
@@ -81,6 +96,18 @@ class AnalyticsReportService {
             snap.hourlyDistribution(),
             snap.recentLogs()
         );
+    }
+
+    private void validateHourRange(Integer fromHour, Integer toHour) {
+        if (fromHour != null && (fromHour < 0 || fromHour > 23)) {
+            throw new ValidationException("La hora inicial debe estar entre 0 y 23.");
+        }
+        if (toHour != null && (toHour < 0 || toHour > 23)) {
+            throw new ValidationException("La hora final debe estar entre 0 y 23.");
+        }
+        if (fromHour != null && toHour != null && fromHour > toHour) {
+            throw new ValidationException("La hora inicial no puede ser mayor que la hora final.");
+        }
     }
 
     @Transactional(readOnly = true)

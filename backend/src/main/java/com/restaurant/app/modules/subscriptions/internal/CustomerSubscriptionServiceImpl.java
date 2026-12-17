@@ -16,6 +16,7 @@ import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
 import com.restaurant.app.modules.subscriptions.api.AccessAnalyticsSnapshotDto;
+import com.restaurant.app.modules.subscriptions.api.AccessDecision;
 import com.restaurant.app.modules.subscriptions.api.CancelSubscriptionRequest;
 import com.restaurant.app.modules.subscriptions.api.CatalogItemKind;
 import com.restaurant.app.modules.subscriptions.api.CreateManualSubscriptionRequest;
@@ -82,9 +83,15 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         UUID branchId,
         Instant from,
         Instant to,
-        String timezone
+        String timezone,
+        UUID customerId,
+        Integer fromHour,
+        Integer toHour,
+        AccessDecision decision
     ) {
-        return accessControlService.getAccessAnalytics(tenantId, branchId, from, to, timezone);
+        return accessControlService.getAccessAnalytics(
+            tenantId, branchId, from, to, timezone, customerId, fromHour, toHour, decision
+        );
     }
 
     @Override

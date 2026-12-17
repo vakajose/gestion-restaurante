@@ -76,4 +76,36 @@ describe('ReportsService (TASK-1009)', () => {
       items: [],
     });
   });
+
+  it('envía filtros opcionales de socio, franja horaria y estado en getAccessReport', () => {
+    service
+      .getAccessReport('b-1', '2026-12-01', '2026-12-08', {
+        customerId: 'cust-99',
+        fromHour: 8,
+        toHour: 12,
+        decision: 'DENIED',
+      })
+      .subscribe((res) => {
+        expect(res.deniedCount).toBe(3);
+      });
+
+    const req = httpMock.expectOne(
+      '/api/v1/reports/access?branchId=b-1&from=2026-12-01&to=2026-12-08&customerId=cust-99&fromHour=8&toHour=12&decision=DENIED'
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-08',
+      timezone: 'America/La_Paz',
+      totalCheckIns: 3,
+      grantedCount: 0,
+      graceCount: 0,
+      deniedCount: 3,
+      offlineCount: 0,
+      uniqueMembers: 1,
+      dailySeries: [],
+      hourlyDistribution: [],
+      recentLogs: [],
+    });
+  });
 });

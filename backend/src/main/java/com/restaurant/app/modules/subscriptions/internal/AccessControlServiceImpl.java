@@ -441,6 +441,21 @@ class AccessControlServiceImpl {
         Instant toExclusive,
         String timezone
     ) {
+        return getAccessAnalytics(tenantId, branchId, from, toExclusive, timezone, null, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public AccessAnalyticsSnapshotDto getAccessAnalytics(
+        UUID tenantId,
+        UUID branchId,
+        Instant from,
+        Instant toExclusive,
+        String timezone,
+        UUID customerId,
+        Integer fromHour,
+        Integer toHour,
+        AccessDecision decision
+    ) {
         ZoneId zone;
         try {
             zone = ZoneId.of(timezone != null && !timezone.isBlank() ? timezone.trim() : "America/La_Paz");
@@ -458,6 +473,7 @@ class AccessControlServiceImpl {
             : customerPublicApi.findAllByIds(tenantId, custIds).stream()
                 .collect(Collectors.toMap(CustomerDto::id, c -> c));
 
+        long totalMatched = 0L;
         long grantedCount = 0L;
         long graceCount = 0L;
         long deniedCount = 0L;
@@ -468,6 +484,11 @@ class AccessControlServiceImpl {
         List<AttendanceLogDto> recentLogs = new ArrayList<>();
 
         for (AttendanceLog l : logs) {
+            ZonedDateTime zdt = l.getCheckedInAt() != null ? l.getCheckedInAt().atZone(zone) : null;
+            if (!matchesAnalyticsFilters(l, zdt, customerId, fromHour, toHour, decision)) {
+                continue;
+            }
+            totalMatched++;
             if (l.getCustomerId() != null) {
                 uniqueMembers.add(l.getCustomerId());
             }
@@ -481,8 +502,7 @@ class AccessControlServiceImpl {
                 offlineCount++;
             }
 
-            if (l.getCheckedInAt() != null) {
-                ZonedDateTime zdt = l.getCheckedInAt().atZone(zone);
+            if (zdt != null) {
                 LocalDate localDate = zdt.toLocalDate();
                 int hour = zdt.getHour();
                 hourCounts[hour]++;
@@ -535,7 +555,7 @@ class AccessControlServiceImpl {
         }
 
         return new AccessAnalyticsSnapshotDto(
-            logs.size(),
+            totalMatched,
             grantedCount,
             graceCount,
             deniedCount,
@@ -545,6 +565,35 @@ class AccessControlServiceImpl {
             hourlyDistribution,
             recentLogs
         );
+    }
+
+    private boolean matchesAnalyticsFilters(
+        AttendanceLog log,
+        ZonedDateTime zdt,
+        UUID customerId,
+        Integer fromHour,
+        Integer toHour,
+        AccessDecision decision
+    ) {
+        if (customerId != null && !customerId.equals(log.getCustomerId())) {
+            return false;
+        }
+        if (decision != null && decision != log.getDecision()) {
+            return false;
+        }
+        if (fromHour != null || toHour != null) {
+            if (zdt == null) {
+                return false;
+            }
+            int hour = zdt.getHour();
+            if (fromHour != null && hour < fromHour) {
+                return false;
+            }
+            if (toHour != null && hour > toHour) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static final class DailyAccessAccumulator {

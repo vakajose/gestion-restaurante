@@ -3,6 +3,7 @@ package com.restaurant.app.modules.analytics.internal;
 import com.restaurant.app.modules.analytics.api.AccessReportDto;
 import com.restaurant.app.modules.analytics.api.CoachCommissionsReportDto;
 import com.restaurant.app.modules.analytics.api.StockReportDto;
+import com.restaurant.app.modules.subscriptions.api.AccessDecision;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,9 +30,15 @@ class AnalyticsReportController {
     public ResponseEntity<AccessReportDto> getAccessReport(
         @RequestParam(required = false) UUID branchId,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(required = false) UUID customerId,
+        @RequestParam(required = false) Integer fromHour,
+        @RequestParam(required = false) Integer toHour,
+        @RequestParam(required = false) AccessDecision decision
     ) {
-        return ResponseEntity.ok(analyticsReportService.getAccessReport(branchId, from, to));
+        return ResponseEntity.ok(
+            analyticsReportService.getAccessReport(branchId, from, to, customerId, fromHour, toHour, decision)
+        );
     }
 
     @GetMapping("/coach-commissions")

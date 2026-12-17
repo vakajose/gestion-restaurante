@@ -8,11 +8,25 @@ public interface SubscriptionPublicApi {
 
     List<CustomerSubscriptionDto> listCustomerSubscriptions(UUID tenantId, UUID customerId);
 
-    AccessAnalyticsSnapshotDto getAccessAnalytics(
+    default AccessAnalyticsSnapshotDto getAccessAnalytics(
         UUID tenantId,
         UUID branchId,
         Instant from,
         Instant to,
         String timezone
+    ) {
+        return getAccessAnalytics(tenantId, branchId, from, to, timezone, null, null, null, null);
+    }
+
+    AccessAnalyticsSnapshotDto getAccessAnalytics(
+        UUID tenantId,
+        UUID branchId,
+        Instant from,
+        Instant to,
+        String timezone,
+        UUID customerId,
+        Integer fromHour,
+        Integer toHour,
+        AccessDecision decision
     );
 }

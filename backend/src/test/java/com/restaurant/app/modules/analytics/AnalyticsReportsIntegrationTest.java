@@ -191,4 +191,101 @@ class AnalyticsReportsIntegrationTest {
             .andExpect(jsonPath("$.totalItems").isNumber())
             .andExpect(jsonPath("$.items").isArray());
     }
+
+    @Test
+    @DisplayName("N3: /api/v1/reports/access filtra por customerId, rango horario y estado recalculando KPIs")
+    void filtersAccessReportByCustomerHourRangeAndDecision() throws Exception {
+        String suffixA = UUID.randomUUID().toString().substring(0, 6);
+        String suffixB = UUID.randomUUID().toString().substring(0, 6);
+
+        MvcResult custARes = mockMvc.perform(post("/api/v1/customers")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new CreateCustomerRequest(
+                    branchId, CustomerDocumentType.CI, "FLTA-" + suffixA, "Socio Filtro A", "+59170001111", null, null, null, null
+                ))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        CustomerDto customerA = objectMapper.readValue(custARes.getResponse().getContentAsString(), CustomerDto.class);
+
+        MvcResult custBRes = mockMvc.perform(post("/api/v1/customers")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new CreateCustomerRequest(
+                    branchId, CustomerDocumentType.CI, "FLTB-" + suffixB, "Socio Filtro B", "+59170002222", null, null, null, null
+                ))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        CustomerDto customerB = objectMapper.readValue(custBRes.getResponse().getContentAsString(), CustomerDto.class);
+
+        for (CustomerDto c : java.util.List.of(customerA, customerB)) {
+            mockMvc.perform(post("/api/v1/access/check-in")
+                    .header("Authorization", "Bearer " + jwtToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {
+                            "branchId": "%s",
+                            "credentialType": "CI",
+                            "credentialValue": "%s",
+                            "clientEventId": "%s"
+                        }
+                        """.formatted(branchId, c.documentNumber(), UUID.randomUUID())))
+                .andExpect(status().isOk());
+        }
+
+        java.time.ZoneId laPaz = java.time.ZoneId.of("America/La_Paz");
+        LocalDate today = LocalDate.now(laPaz);
+        int currentHour = java.time.ZonedDateTime.now(laPaz).getHour();
+        int nonMatchingHour = (currentHour + 12) % 24;
+
+        // Filtro por customerA y estado DENIED -> exactamente 1 evento
+        mockMvc.perform(get("/api/v1/reports/access")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("from", today.minusDays(1).toString())
+                .param("to", today.plusDays(1).toString())
+                .param("customerId", customerA.id().toString())
+                .param("decision", "DENIED")
+                .param("fromHour", String.valueOf(currentHour))
+                .param("toHour", String.valueOf(currentHour)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCheckIns").value(1))
+            .andExpect(jsonPath("$.deniedCount").value(1))
+            .andExpect(jsonPath("$.uniqueMembers").value(1))
+            .andExpect(jsonPath("$.recentLogs.length()").value(1))
+            .andExpect(jsonPath("$.recentLogs[0].customerId").value(customerA.id().toString()));
+
+        // Filtro por decision GRANTED cuando el registro fue DENIED -> 0 eventos
+        mockMvc.perform(get("/api/v1/reports/access")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("from", today.minusDays(1).toString())
+                .param("to", today.plusDays(1).toString())
+                .param("customerId", customerA.id().toString())
+                .param("decision", "GRANTED"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCheckIns").value(0))
+            .andExpect(jsonPath("$.deniedCount").value(0))
+            .andExpect(jsonPath("$.recentLogs.length()").value(0));
+
+        // Filtro fuera de la hora actual -> 0 eventos
+        mockMvc.perform(get("/api/v1/reports/access")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("from", today.minusDays(1).toString())
+                .param("to", today.plusDays(1).toString())
+                .param("customerId", customerB.id().toString())
+                .param("fromHour", String.valueOf(nonMatchingHour))
+                .param("toHour", String.valueOf(nonMatchingHour)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCheckIns").value(0));
+
+        // Rango horario invertido -> 400 Bad Request
+        mockMvc.perform(get("/api/v1/reports/access")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("fromHour", "20")
+                .param("toHour", "8"))
+            .andExpect(status().isBadRequest());
+    }
 }

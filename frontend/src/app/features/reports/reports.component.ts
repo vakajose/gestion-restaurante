@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ReportsService } from '../../core/services/reports.service';
 import { CoachesService } from '../../core/services/coaches.service';
+import { CustomerService } from '../../core/services/customer.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { CompanyService } from '../../core/services/company.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
@@ -13,9 +14,11 @@ import {
 import { ReportTemplate } from '../../core/reporting/reporting.models';
 import {
   AccessReportDto,
+  AccessReportFilterParams,
   CoachCommissionsReportDto,
   StockReportDto,
 } from '../../core/models/reports.models';
+import { AccessDecision, CustomerDirectoryItemDto } from '../../core/models/gym.models';
 import { CoachDto } from '../../core/models/coaches.models';
 import {
   BadgeComponent,
@@ -25,7 +28,79 @@ import {
   IconComponent,
   InteractiveBarChartComponent,
   PageWrapperComponent,
+  SearchableSelectComponent,
+  SearchableSelectOption,
 } from '../../shared/components/ui';
+
+type ReportTabId = 'access' | 'coaches' | 'stock';
+
+interface ReportDefinition {
+  id: ReportTabId;
+  label: string;
+  summary: string;
+  testId: string;
+}
+
+interface ReportModuleGroup {
+  id: string;
+  moduleLabel: string;
+  testId: string;
+  reports: ReportDefinition[];
+}
+
+const REPORT_MODULES: ReportModuleGroup[] = [
+  {
+    id: 'gym',
+    moduleLabel: 'Gimnasio y Accesos',
+    testId: 'reports-module-gym',
+    reports: [
+      {
+        id: 'access',
+        label: 'Accesos y Afluencia',
+        testId: 'reports-tab-access',
+        summary:
+          'Muestra el detalle de marcaciones realizadas en recepción o kiosco por día y franja horaria. Sirve para identificar horas pico, auditar ingresos en gracia y detectar socios con accesos denegados.',
+      },
+    ],
+  },
+  {
+    id: 'coaches',
+    moduleLabel: 'Colaboradores y Coaches',
+    testId: 'reports-module-coaches',
+    reports: [
+      {
+        id: 'coaches',
+        label: 'Comisiones de Coaches',
+        testId: 'reports-tab-coaches',
+        summary:
+          'Resume sesiones, atenciones y ventas generadas por cada entrenador con sus montos pendientes y liquidados. Sirve para preparar pagos de comisiones y evaluar el desempeño del equipo.',
+      },
+    ],
+  },
+  {
+    id: 'inventory',
+    moduleLabel: 'Inventario y Almacén',
+    testId: 'reports-module-inventory',
+    reports: [
+      {
+        id: 'stock',
+        label: 'Stock Actual de Inventario',
+        testId: 'reports-tab-stock',
+        summary:
+          'Consulta existencias reales, costos promedio y valorización de almacén e inventario por sucursal (independiente del catálogo comercial de venta). Sirve para anticipar reposiciones y controlar insumos con stock mínimo o agotado.',
+      },
+    ],
+  },
+];
+
+const HOURS_OF_DAY: number[] = Array.from({ length: 24 }, (_, h) => h);
+
+const DECISION_OPTIONS: { value: AccessDecision; label: string }[] = [
+  { value: 'GRANTED', label: 'Permitido' },
+  { value: 'GRANTED_GRACE', label: 'En gracia' },
+  { value: 'DENIED', label: 'Denegado' },
+  { value: 'OFFLINE_OPTIMISTIC', label: 'Offline (Kiosco)' },
+];
 
 export interface PrintableReportPayload {
   title: string;
@@ -88,6 +163,7 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
     BadgeComponent,
     IconComponent,
     InteractiveBarChartComponent,
+    SearchableSelectComponent,
   ],
   template: `
     <app-page-wrapper
@@ -114,44 +190,48 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
         </app-button>
       </div>
 
-      <!-- Pestañas -->
-      <div class="flex flex-wrap items-center gap-2 mb-4 border-b border-border pb-2">
-        <button
-          type="button"
-          data-testid="reports-tab-access"
-          (click)="switchTab('access')"
-          class="px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-          [class.bg-primary]="activeTab() === 'access'"
-          [class.text-white]="activeTab() === 'access'"
-          [class.bg-surface-muted]="activeTab() !== 'access'"
-          [class.text-bodytext]="activeTab() !== 'access'"
-        >
-          Accesos y Afluencia
-        </button>
-        <button
-          type="button"
-          data-testid="reports-tab-coaches"
-          (click)="switchTab('coaches')"
-          class="px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-          [class.bg-primary]="activeTab() === 'coaches'"
-          [class.text-white]="activeTab() === 'coaches'"
-          [class.bg-surface-muted]="activeTab() !== 'coaches'"
-          [class.text-bodytext]="activeTab() !== 'coaches'"
-        >
-          Comisiones de Coaches
-        </button>
-        <button
-          type="button"
-          data-testid="reports-tab-stock"
-          (click)="switchTab('stock')"
-          class="px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-          [class.bg-primary]="activeTab() === 'stock'"
-          [class.text-white]="activeTab() === 'stock'"
-          [class.bg-surface-muted]="activeTab() !== 'stock'"
-          [class.text-bodytext]="activeTab() !== 'stock'"
-        >
-          Stock de Productos
-        </button>
+      <!-- Navegación agrupada por módulo -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+        @for (group of reportModules; track group.id) {
+          <div
+            [attr.data-testid]="group.testId"
+            class="rounded-xl border border-border bg-surface/70 p-2.5 flex flex-col gap-2"
+          >
+            <span class="text-[10px] font-bold uppercase tracking-wider text-bodytext px-1">
+              {{ group.moduleLabel }}
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+              @for (rep of group.reports; track rep.id) {
+                <button
+                  type="button"
+                  [attr.data-testid]="rep.testId"
+                  (click)="switchTab(rep.id)"
+                  class="w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                  [class.bg-primary]="activeTab() === rep.id"
+                  [class.text-white]="activeTab() === rep.id"
+                  [class.shadow-xs]="activeTab() === rep.id"
+                  [class.bg-surface-muted]="activeTab() !== rep.id"
+                  [class.text-bodytext]="activeTab() !== rep.id"
+                  [class.hover:text-link]="activeTab() !== rep.id"
+                >
+                  {{ rep.label }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- Explicación del reporte activo -->
+      <div
+        data-testid="reports-active-description"
+        class="mb-4 rounded-xl border border-primary/20 bg-lightprimary/30 px-4 py-3 text-xs text-link flex items-start gap-2.5"
+      >
+        <app-icon name="info-circle" size="sm" class="text-primary shrink-0 mt-0.5"></app-icon>
+        <div>
+          <strong class="font-bold">{{ activeReportMeta().label }}:</strong>
+          <span class="text-bodytext ml-1">{{ activeReportMeta().summary }}</span>
+        </div>
       </div>
 
       <!-- Barra de Filtros en Vivo -->
@@ -177,6 +257,80 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
               class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
             />
           </div>
+        }
+        @if (activeTab() === 'access') {
+          <div class="min-w-[220px] flex-1 max-w-xs">
+            <span class="font-semibold text-bodytext block mb-1">Socio / Cliente</span>
+            <app-searchable-select
+              testId="reports-filter-customer"
+              placeholder="Todos los socios"
+              searchPlaceholder="Buscar socio por CI o nombre..."
+              [compact]="true"
+              [options]="customerOptions()"
+              [value]="selectedCustomerId()"
+              (valueChange)="selectedCustomerId.set($event); loadActiveTab()"
+            ></app-searchable-select>
+          </div>
+          <div>
+            <label for="reports-filter-from-hour" class="font-semibold text-bodytext block mb-1">Hora desde</label>
+            <select
+              id="reports-filter-from-hour"
+              data-testid="reports-filter-from-hour"
+              [ngModel]="fromHour()"
+              (ngModelChange)="fromHour.set($event); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Cualquiera</option>
+              @for (h of hoursOfDay; track h) {
+                <option [value]="'' + h">{{ formatHour(h) }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="reports-filter-to-hour" class="font-semibold text-bodytext block mb-1">Hora hasta</label>
+            <select
+              id="reports-filter-to-hour"
+              data-testid="reports-filter-to-hour"
+              [ngModel]="toHour()"
+              (ngModelChange)="toHour.set($event); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Cualquiera</option>
+              @for (h of hoursOfDay; track h) {
+                <option [value]="'' + h">{{ formatHour(h) }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="reports-filter-decision" class="font-semibold text-bodytext block mb-1">Estado</label>
+            <select
+              id="reports-filter-decision"
+              data-testid="reports-filter-decision"
+              [ngModel]="selectedDecision()"
+              (ngModelChange)="selectedDecision.set($event); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todos los estados</option>
+              @for (opt of decisionOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+          @if (hasActiveAccessFilters()) {
+            <button
+              type="button"
+              data-testid="reports-clear-filters-btn"
+              (click)="clearAccessFilters()"
+              class="px-3 py-1.5 rounded border border-border bg-surface-muted hover:border-primary text-xs font-semibold text-bodytext hover:text-link cursor-pointer"
+            >
+              Limpiar filtros
+            </button>
+          }
+          @if (hourRangeError()) {
+            <p class="w-full text-xs text-error font-semibold">
+              La hora inicial no puede ser mayor que la hora final.
+            </p>
+          }
         }
         @if (activeTab() === 'coaches') {
           <div>
@@ -228,12 +382,20 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
             </div>
           </section>
 
-          <div class="mb-5">
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-5">
             <app-interactive-bar-chart
               title="Tendencia Diaria de Accesos"
               [subtitle]="'Zona horaria: ' + r.timezone + ' (' + r.fromDate + ' → ' + r.toDate + ')'"
               [data]="accessChartData()"
               [series]="accessChartSeries"
+            ></app-interactive-bar-chart>
+
+            <app-interactive-bar-chart
+              data-testid="reports-hourly-chart"
+              title="Afluencia por Franja Horaria"
+              [subtitle]="'Distribución por hora del día (' + r.timezone + ')'"
+              [data]="hourlyChartData()"
+              [series]="hourlyChartSeries"
             ></app-interactive-bar-chart>
           </div>
 
@@ -424,25 +586,69 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
 export class ReportsComponent implements OnInit {
   private readonly reportsService = inject(ReportsService);
   private readonly coachesService = inject(CoachesService);
+  private readonly customerService = inject(CustomerService, { optional: true });
   private readonly branchContextService = inject(BranchContextService);
   private readonly companyService = inject(CompanyService, { optional: true });
   private readonly reportingService = inject(ReportingService, { optional: true });
   private readonly reportPrintService = inject(ReportPrintService, { optional: true });
 
-  readonly activeTab = signal<'access' | 'coaches' | 'stock'>('access');
+  readonly reportModules = REPORT_MODULES;
+  readonly hoursOfDay = HOURS_OF_DAY;
+  readonly decisionOptions = DECISION_OPTIONS;
+
+  readonly activeTab = signal<ReportTabId>('access');
   readonly fromDate = signal<string>(new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10));
   readonly toDate = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly selectedCustomerId = signal<string>('');
+  readonly fromHour = signal<string>('');
+  readonly toHour = signal<string>('');
+  readonly selectedDecision = signal<AccessDecision | ''>('');
   readonly selectedCoachId = signal<string>('');
   readonly lowStockOnly = signal<boolean>(false);
 
   readonly coachesList = signal<CoachDto[]>([]);
+  readonly customersDirectory = signal<CustomerDirectoryItemDto[]>([]);
   readonly accessReport = signal<AccessReportDto | null>(null);
   readonly coachReport = signal<CoachCommissionsReportDto | null>(null);
   readonly stockReport = signal<StockReportDto | null>(null);
 
+  readonly activeReportMeta = computed<ReportDefinition>(() => {
+    const tab = this.activeTab();
+    for (const mod of this.reportModules) {
+      const found = mod.reports.find((r) => r.id === tab);
+      if (found) return found;
+    }
+    return this.reportModules[0].reports[0];
+  });
+
+  readonly customerOptions = computed<SearchableSelectOption[]>(() =>
+    this.customersDirectory().map((c) => ({
+      value: c.id,
+      label: c.fullName,
+      code: c.documentNumber || undefined,
+    }))
+  );
+
+  readonly hourRangeError = computed<boolean>(() => {
+    const f = this.fromHour();
+    const t = this.toHour();
+    return f !== '' && t !== '' && Number(f) > Number(t);
+  });
+
+  readonly hasActiveAccessFilters = computed<boolean>(
+    () =>
+      Boolean(this.selectedCustomerId()) ||
+      this.fromHour() !== '' ||
+      this.toHour() !== '' ||
+      Boolean(this.selectedDecision())
+  );
+
   readonly accessChartSeries: BarChartSeries[] = [
     { key: 'granted', label: 'Permitidos', colorClass: 'fill-emerald-500', dotClass: 'bg-emerald-500' },
     { key: 'denied', label: 'Denegados', colorClass: 'fill-rose-500', dotClass: 'bg-rose-500' },
+  ];
+  readonly hourlyChartSeries: BarChartSeries[] = [
+    { key: 'count', label: 'Marcaciones', colorClass: 'fill-primary', dotClass: 'bg-primary' },
   ];
   readonly coachChartSeries: BarChartSeries[] = [
     { key: 'pending', label: 'Pendiente', colorClass: 'fill-amber-500', dotClass: 'bg-amber-500' },
@@ -456,6 +662,13 @@ export class ReportsComponent implements OnInit {
     (this.accessReport()?.dailySeries ?? []).map((d) => ({
       label: d.date.slice(5),
       values: { granted: d.granted + d.grace, denied: d.denied },
+    }))
+  );
+
+  readonly hourlyChartData = computed<BarChartPoint[]>(() =>
+    (this.accessReport()?.hourlyDistribution ?? []).map((h) => ({
+      label: `${String(h.hour).padStart(2, '0')}h`,
+      values: { count: h.count },
     }))
   );
 
@@ -479,10 +692,26 @@ export class ReportsComponent implements OnInit {
       next: (list) => this.coachesList.set(list ?? []),
       error: () => undefined,
     });
+    this.customerService?.loadDirectory?.()?.subscribe({
+      next: (list) => this.customersDirectory.set(list ?? []),
+      error: () => undefined,
+    });
     this.loadActiveTab();
   }
 
-  switchTab(tab: 'access' | 'coaches' | 'stock'): void {
+  formatHour(hour: number): string {
+    return `${String(hour).padStart(2, '0')}:00`;
+  }
+
+  clearAccessFilters(): void {
+    this.selectedCustomerId.set('');
+    this.fromHour.set('');
+    this.toHour.set('');
+    this.selectedDecision.set('');
+    this.loadActiveTab();
+  }
+
+  switchTab(tab: ReportTabId): void {
     this.activeTab.set(tab);
     this.loadActiveTab();
   }
@@ -491,7 +720,19 @@ export class ReportsComponent implements OnInit {
     const branchId = this.branchContextService.activeBranchId() || null;
     const tab = this.activeTab();
     if (tab === 'access') {
-      this.reportsService.getAccessReport(branchId, this.fromDate(), this.toDate()).subscribe({
+      if (this.hourRangeError()) {
+        return;
+      }
+      const filters: AccessReportFilterParams = {};
+      if (this.selectedCustomerId()) filters.customerId = this.selectedCustomerId();
+      if (this.fromHour() !== '') filters.fromHour = Number(this.fromHour());
+      if (this.toHour() !== '') filters.toHour = Number(this.toHour());
+      if (this.selectedDecision()) filters.decision = this.selectedDecision() as AccessDecision;
+      const hasFilters = Object.keys(filters).length > 0;
+      const call$ = hasFilters
+        ? this.reportsService.getAccessReport(branchId, this.fromDate(), this.toDate(), filters)
+        : this.reportsService.getAccessReport(branchId, this.fromDate(), this.toDate());
+      call$.subscribe({
         next: (res) => this.accessReport.set(res),
       });
       return;
@@ -576,7 +817,7 @@ export class ReportsComponent implements OnInit {
         { label: 'Valorizado', value: `Bs. ${(s?.totalInventoryValue ?? 0).toFixed(2)}` },
       ];
       payload = {
-        title: 'Reporte de Stock de Productos',
+        title: 'Reporte de Stock Actual de Inventario',
         subtitle: `${branchName}${this.lowStockOnly() ? ' · Solo stock bajo/agotado' : ''}`,
         columns: ['Ítem', 'Cantidad', 'Unidad', 'Mínimo Alerta', 'Valor (Bs.)'],
         rows: (s?.items ?? []).map((i) => [

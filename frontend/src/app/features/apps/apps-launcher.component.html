@@ -173,89 +173,73 @@
                   target="_blank"
                   rel="noopener noreferrer"
                   [attr.data-testid]="'app-card-' + app.id"
-                  class="group relative rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder p-4 flex flex-col justify-between gap-3 hover:border-primary hover:shadow-md transition-all"
-                  [class.ring-2]="isCustomizeMode()"
-                  [class.ring-primary/25]="isCustomizeMode()"
+                  [class]="cardClasses(app.id)"
                 >
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="w-11 h-11 rounded-xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
-                      <app-icon [name]="app.icon" size="md"></app-icon>
-                    </div>
-                    <button
-                      type="button"
-                      [attr.data-testid]="'app-pin-btn-' + app.id"
-                      [attr.aria-pressed]="navigationRegistry.isPinned(app.id)"
-                      [title]="navigationRegistry.isPinned(app.id) ? 'Quitar acceso de la barra lateral' : 'Fijar acceso en la barra lateral'"
-                      (click)="onTogglePin(app.id, $event)"
-                      class="w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                      [class.bg-lightprimary]="navigationRegistry.isPinned(app.id)"
-                      [class.text-primary]="navigationRegistry.isPinned(app.id)"
-                      [class.border-primary/30]="navigationRegistry.isPinned(app.id)"
-                      [class.bg-canvas]="!navigationRegistry.isPinned(app.id)"
-                      [class.text-bodytext]="!navigationRegistry.isPinned(app.id)"
-                      [class.border-border]="!navigationRegistry.isPinned(app.id)"
-                      [class.hover:text-primary]="!navigationRegistry.isPinned(app.id)"
-                    >
-                      <app-icon name="pin" size="sm"></app-icon>
-                    </button>
-                  </div>
-
-                  <div class="space-y-1">
-                    <div class="flex items-center gap-1.5">
-                      <h3 class="font-bold text-sm text-link dark:text-white group-hover:text-primary transition-colors truncate">
-                        {{ app.label }}
-                      </h3>
-                      <app-icon name="external-link" size="xs" class="text-bodytext shrink-0"></app-icon>
-                    </div>
-                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
-                      {{ app.description }}
-                    </p>
-                  </div>
+                  <ng-container
+                    *ngTemplateOutlet="appCardInner; context: { app: app }"
+                  ></ng-container>
                 </a>
               } @else {
                 <a
                   [routerLink]="app.route"
                   [queryParams]="app.queryParams ?? null"
                   [attr.data-testid]="'app-card-' + app.id"
-                  class="group relative rounded-2xl bg-surface dark:bg-darkcard border border-border dark:border-darkborder p-4 flex flex-col justify-between gap-3 hover:border-primary hover:shadow-md transition-all"
-                  [class.ring-2]="isCustomizeMode()"
-                  [class.ring-primary/25]="isCustomizeMode()"
+                  [class]="cardClasses(app.id)"
                 >
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="w-11 h-11 rounded-xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
-                      <app-icon [name]="app.icon" size="md"></app-icon>
-                    </div>
-                    <button
-                      type="button"
-                      [attr.data-testid]="'app-pin-btn-' + app.id"
-                      [attr.aria-pressed]="navigationRegistry.isPinned(app.id)"
-                      [title]="navigationRegistry.isPinned(app.id) ? 'Quitar acceso de la barra lateral' : 'Fijar acceso en la barra lateral'"
-                      (click)="onTogglePin(app.id, $event)"
-                      class="w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                      [class.bg-lightprimary]="navigationRegistry.isPinned(app.id)"
-                      [class.text-primary]="navigationRegistry.isPinned(app.id)"
-                      [class.border-primary/30]="navigationRegistry.isPinned(app.id)"
-                      [class.bg-canvas]="!navigationRegistry.isPinned(app.id)"
-                      [class.text-bodytext]="!navigationRegistry.isPinned(app.id)"
-                      [class.border-border]="!navigationRegistry.isPinned(app.id)"
-                      [class.hover:text-primary]="!navigationRegistry.isPinned(app.id)"
-                    >
-                      <app-icon name="pin" size="sm"></app-icon>
-                    </button>
-                  </div>
-
-                  <div class="space-y-1">
-                    <h3 class="font-bold text-sm text-link dark:text-white group-hover:text-primary transition-colors truncate">
-                      {{ app.label }}
-                    </h3>
-                    <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
-                      {{ app.description }}
-                    </p>
-                  </div>
+                  <ng-container
+                    *ngTemplateOutlet="appCardInner; context: { app: app }"
+                  ></ng-container>
                 </a>
               }
             }
           </div>
+
+          <ng-template #appCardInner let-app="app">
+            <div class="flex items-start justify-between gap-2">
+              <div
+                class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors"
+                [class.bg-primary/15]="navigationRegistry.isPinned(app.id)"
+                [class.text-primary]="true"
+                [class.bg-lightprimary]="!navigationRegistry.isPinned(app.id)"
+              >
+                <app-icon [name]="app.icon" size="md"></app-icon>
+              </div>
+              <div class="flex items-center gap-1.5">
+                @if (navigationRegistry.isPinned(app.id)) {
+                  <span
+                    [attr.data-testid]="'app-pinned-badge-' + app.id"
+                    class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary/12 text-primary border border-primary/25"
+                  >
+                    Fijada
+                  </span>
+                }
+                <button
+                  type="button"
+                  [attr.data-testid]="'app-pin-btn-' + app.id"
+                  [attr.aria-pressed]="navigationRegistry.isPinned(app.id)"
+                  [title]="navigationRegistry.isPinned(app.id) ? 'Quitar acceso de la barra lateral' : 'Fijar acceso en la barra lateral'"
+                  (click)="onTogglePin(app.id, $event)"
+                  [class]="pinBtnClasses(app.id)"
+                >
+                  <app-icon name="pin" size="sm"></app-icon>
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center gap-1.5">
+                <h3 class="font-bold text-sm text-link dark:text-white group-hover:text-primary transition-colors truncate">
+                  {{ app.label }}
+                </h3>
+                @if (app.openInNewTab) {
+                  <app-icon name="external-link" size="xs" class="text-bodytext shrink-0"></app-icon>
+                }
+              </div>
+              <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
+                {{ app.description }}
+              </p>
+            </div>
+          </ng-template>
         </section>
       }
     </div>

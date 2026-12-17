@@ -39,6 +39,13 @@ interface BarcodeDetectorLike {
 }
 
 const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←'];
+const KIOSK_UI_PREFS_KEY = 'tecton_kiosk_ui_prefs_v1';
+
+interface KioskUiPrefs {
+  showQrPanel: boolean;
+  showCiPanel: boolean;
+  zoomPercent: number;
+}
 
 @Component({
   selector: 'app-gym-kiosk',
@@ -50,7 +57,7 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
       class="min-h-screen bg-canvas text-link flex flex-col justify-between p-4 sm:p-6 select-none"
     >
       <!-- Top minimal bar (fullscreenShell: sin sidebar/topbar global) -->
-      <header class="max-w-5xl mx-auto w-full flex items-center justify-between gap-4 pb-4 border-b border-border">
+      <header class="max-w-7xl mx-auto w-full flex items-center justify-between gap-4 pb-4 border-b border-border">
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 rounded-lg bg-primary text-white flex items-center justify-center shadow-xs shrink-0">
             <app-icon name="qr-code" size="md"></app-icon>
@@ -114,11 +121,16 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
       </header>
 
       <!-- Cuerpo principal: Escáner QR + Teclado Numérico CI o Pantalla de Resultado -->
-      <main class="max-w-5xl mx-auto w-full flex-1 flex items-center justify-center py-6">
+      <main
+        data-testid="kiosk-zoom-stage"
+        [attr.data-zoom]="zoomPercent()"
+        [style.zoom]="zoomPercent() / 100"
+        class="max-w-7xl mx-auto w-full flex-1 flex items-center justify-center py-6"
+      >
         @if (activeResult(); as res) {
           <section
             data-testid="kiosk-result-card"
-            class="w-full max-w-xl rounded-2xl border-2 p-8 text-center space-y-5 shadow-xl bg-surface animate-auth-enter"
+            class="w-full max-w-2xl rounded-2xl border-2 p-8 sm:p-10 text-center space-y-6 shadow-xl bg-surface animate-auth-enter"
             [class.border-success]="res.decision === 'GRANTED'"
             [class.border-warning]="res.decision === 'GRANTED_GRACE' || res.decision === 'OFFLINE_OPTIMISTIC'"
             [class.border-error]="res.decision === 'DENIED'"
@@ -204,25 +216,48 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
           </section>
         }
         <div
-          class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full"
+          class="w-full"
+          [class.grid]="true"
+          [class.grid-cols-1]="true"
+          [class.lg:grid-cols-2]="showQrPanel() && showCiPanel()"
+          [class.gap-6]="true"
+          [class.xl:gap-8]="true"
+          [class.max-w-3xl]="!(showQrPanel() && showCiPanel())"
+          [class.mx-auto]="!(showQrPanel() && showCiPanel())"
           [class.hidden]="activeResult() !== null"
         >
+          @if (showQrPanel()) {
             <!-- Panel Izquierdo: Escáner QR Cámara -->
-            <section class="tecton-card p-6 flex flex-col justify-between space-y-4">
-              <div class="flex items-center justify-between">
+            <section
+              data-testid="kiosk-qr-panel"
+              class="tecton-card p-6 sm:p-8 flex flex-col justify-between space-y-5"
+            >
+              <div class="flex items-start justify-between gap-3">
                 <div>
-                  <h2 class="text-base font-bold text-link">Escaneo de Pase QR</h2>
-                  <p class="text-xs text-bodytext">Acerca tu credencial QR a la cámara o lector</p>
+                  <h2 class="text-lg sm:text-xl font-bold text-link">Escaneo de Pase QR</h2>
+                  <p class="text-xs sm:text-sm text-bodytext">Acerca tu credencial QR a la cámara o lector</p>
                 </div>
-                <span
-                  class="px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                  [class.bg-lightsuccess]="cameraActive()"
-                  [class.text-success]="cameraActive()"
-                  [class.bg-surface-muted]="!cameraActive()"
-                  [class.text-bodytext]="!cameraActive()"
-                >
-                  {{ cameraActive() ? 'Cámara activa' : 'En espera' }}
-                </span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span
+                    class="px-3 py-1 rounded-full text-xs font-semibold"
+                    [class.bg-lightsuccess]="cameraActive()"
+                    [class.text-success]="cameraActive()"
+                    [class.bg-surface-muted]="!cameraActive()"
+                    [class.text-bodytext]="!cameraActive()"
+                  >
+                    {{ cameraActive() ? 'Cámara activa' : 'En espera' }}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="kiosk-hide-qr-btn"
+                    [disabled]="!showCiPanel()"
+                    (click)="toggleQrPanel(false)"
+                    [title]="showCiPanel() ? 'Ocultar tarjeta de cámara y QR' : 'Al menos un panel de ingreso debe permanecer visible'"
+                    class="px-2.5 py-1 rounded-lg border border-border bg-surface text-xs font-medium text-bodytext hover:text-link hover:border-primary/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  >
+                    Ocultar
+                  </button>
+                </div>
               </div>
 
               <div class="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-950 border border-border flex items-center justify-center">
@@ -236,16 +271,16 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
                 <canvas #canvasEl class="hidden"></canvas>
 
                 @if (!cameraActive()) {
-                  <div class="text-center p-6 space-y-3 text-white/80">
+                  <div class="text-center p-6 sm:p-8 space-y-4 text-white/80">
                     <app-icon name="camera" size="xl" class="mx-auto opacity-75"></app-icon>
-                    <p class="text-xs max-w-xs mx-auto">
+                    <p class="text-xs sm:text-sm max-w-sm mx-auto">
                       {{ cameraError() || 'Activa la cámara para leer códigos QR continuamente (BarcodeDetector / jsQR).' }}
                     </p>
                     <button
                       type="button"
                       data-testid="kiosk-start-camera-btn"
                       (click)="startCamera()"
-                      class="px-4 py-2 rounded-lg bg-primary hover:bg-primaryemphasis text-white text-xs font-semibold cursor-pointer"
+                      class="px-5 py-2.5 rounded-xl bg-primary hover:bg-primaryemphasis text-white text-sm font-semibold cursor-pointer shadow-sm"
                     >
                       Iniciar Cámara QR
                     </button>
@@ -255,14 +290,14 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
                   <button
                     type="button"
                     (click)="stopCamera()"
-                    class="absolute bottom-3 right-3 px-2.5 py-1 rounded bg-slate-900/75 text-white text-[11px] font-semibold cursor-pointer"
+                    class="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-slate-900/75 text-white text-xs font-semibold cursor-pointer"
                   >
                     Pausar cámara
                   </button>
                 }
               </div>
 
-              <div class="flex items-center gap-2 pt-1">
+              <div class="flex items-center gap-2.5 pt-1">
                 <input
                   type="text"
                   data-testid="kiosk-qr-manual-input"
@@ -270,46 +305,63 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
                   (input)="manualQrValue.set($any($event.target).value)"
                   (keyup.enter)="submitQr(manualQrValue())"
                   placeholder="Pegar / escanear código QR USB (GYM-QR-...)"
-                  class="flex-1 px-3 py-2 text-xs rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  class="flex-1 px-3.5 py-2.5 text-sm rounded-[8px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
                   data-testid="kiosk-qr-submit-btn"
                   [disabled]="!manualQrValue().trim() || isSubmitting()"
                   (click)="submitQr(manualQrValue())"
-                  class="px-3 py-2 rounded-[7px] bg-surface-muted border border-border text-xs font-semibold text-link hover:border-primary disabled:opacity-50 cursor-pointer"
+                  class="px-4 py-2.5 rounded-[8px] bg-surface-muted border border-border text-sm font-semibold text-link hover:border-primary disabled:opacity-50 cursor-pointer"
                 >
                   Validar QR
                 </button>
               </div>
             </section>
+          }
 
+          @if (showCiPanel()) {
             <!-- Panel Derecho: Teclado Numérico CI -->
-            <section class="tecton-card p-6 flex flex-col justify-between space-y-4">
-              <div>
-                <h2 class="text-base font-bold text-link">Ingreso por CI / Documento</h2>
-                <p class="text-xs text-bodytext">Digita tu número de documento y presiona Ingresar</p>
+            <section
+              data-testid="kiosk-ci-panel"
+              class="tecton-card p-6 sm:p-8 flex flex-col justify-between space-y-5"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-lg sm:text-xl font-bold text-link">Ingreso por CI / Documento</h2>
+                  <p class="text-xs sm:text-sm text-bodytext">Digita tu número de documento y presiona Ingresar</p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="kiosk-hide-ci-btn"
+                  [disabled]="!showQrPanel()"
+                  (click)="toggleCiPanel(false)"
+                  [title]="showQrPanel() ? 'Ocultar tarjeta de ingreso por CI' : 'Al menos un panel de ingreso debe permanecer visible'"
+                  class="px-2.5 py-1 rounded-lg border border-border bg-surface text-xs font-medium text-bodytext hover:text-link hover:border-primary/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shrink-0"
+                >
+                  Ocultar
+                </button>
               </div>
 
-              <div class="p-4 rounded-xl bg-surface-muted border border-border text-center">
-                <span class="text-[11px] uppercase tracking-wider text-bodytext block mb-1">
+              <div class="p-5 rounded-xl bg-surface-muted border border-border text-center">
+                <span class="text-xs uppercase tracking-wider text-bodytext block mb-1.5">
                   Número de Carnet (CI)
                 </span>
                 <div
                   data-testid="kiosk-ci-display"
-                  class="text-3xl font-mono font-bold tracking-widest text-link min-h-[2.5rem]"
+                  class="text-4xl sm:text-5xl font-mono font-bold tracking-widest text-link min-h-[3.25rem]"
                 >
                   {{ ciInput() || '— — — —' }}
                 </div>
               </div>
 
-              <div class="grid grid-cols-3 gap-2.5">
+              <div class="grid grid-cols-3 gap-3">
                 @for (key of keypadKeys; track key) {
                   <button
                     type="button"
                     [attr.data-testid]="'kiosk-key-' + key"
                     (click)="pressKeypad(key)"
-                    class="h-14 rounded-xl border border-border bg-surface hover:bg-surface-muted active:scale-[0.98] text-xl font-bold text-link transition-all cursor-pointer shadow-xs"
+                    class="h-16 sm:h-20 rounded-2xl border border-border bg-surface hover:bg-surface-muted active:scale-[0.98] text-2xl sm:text-3xl font-bold text-link transition-all cursor-pointer shadow-xs"
                   >
                     {{ key }}
                   </button>
@@ -321,26 +373,94 @@ const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←
                 data-testid="kiosk-submit-ci-btn"
                 [disabled]="!ciInput().trim() || isSubmitting()"
                 (click)="submitCi()"
-                class="w-full py-3.5 rounded-xl bg-primary hover:bg-primaryemphasis disabled:opacity-50 text-white text-base font-bold transition-colors cursor-pointer shadow-sm"
+                class="w-full py-4 sm:py-5 rounded-2xl bg-primary hover:bg-primaryemphasis disabled:opacity-50 text-white text-lg sm:text-xl font-bold transition-colors cursor-pointer shadow-sm"
               >
                 {{ isSubmitting() ? 'Verificando Acceso...' : 'Validar e Ingresar' }}
               </button>
             </section>
-          </div>
+          }
+        </div>
       </main>
 
-      <!-- Footer discreto con botón obligatorio de Salir de Sesión -->
-      <footer class="max-w-5xl mx-auto w-full pt-4 border-t border-border flex items-center justify-between gap-4 text-xs text-bodytext">
+      <!-- Footer discreto con toggles locales, zoom y botón obligatorio de Salir de Sesión -->
+      <footer class="max-w-7xl mx-auto w-full pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-bodytext">
         <span>Modo Terminal Kiosco · Control Automático de Acceso</span>
-        <button
-          type="button"
-          data-testid="kiosk-logout-btn"
-          (click)="logoutKiosk()"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border hover:border-error hover:text-error text-xs font-medium text-bodytext transition-colors cursor-pointer"
-        >
-          <app-icon name="logout-2" size="xs"></app-icon>
-          <span>Salir de sesión</span>
-        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface/80 px-1.5 py-1">
+            <button
+              type="button"
+              data-testid="kiosk-toggle-qr-btn"
+              [disabled]="showQrPanel() && !showCiPanel()"
+              (click)="toggleQrPanel()"
+              class="px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              [class.bg-primary/15]="showQrPanel()"
+              [class.text-primary]="showQrPanel()"
+              [class.text-bodytext]="!showQrPanel()"
+              [title]="showQrPanel() ? 'Ocultar cámara y QR' : 'Mostrar cámara y QR'"
+            >
+              {{ showQrPanel() ? 'QR Visible' : '+ Mostrar QR' }}
+            </button>
+            <button
+              type="button"
+              data-testid="kiosk-toggle-ci-btn"
+              [disabled]="showCiPanel() && !showQrPanel()"
+              (click)="toggleCiPanel()"
+              class="px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              [class.bg-primary/15]="showCiPanel()"
+              [class.text-primary]="showCiPanel()"
+              [class.text-bodytext]="!showCiPanel()"
+              [title]="showCiPanel() ? 'Ocultar ingreso por CI' : 'Mostrar ingreso por CI'"
+            >
+              {{ showCiPanel() ? 'CI Visible' : '+ Mostrar CI' }}
+            </button>
+          </div>
+
+          <div
+            class="inline-flex items-center rounded-lg border border-border bg-surface/80 overflow-hidden"
+            aria-label="Zoom de pantalla kiosco"
+          >
+            <button
+              type="button"
+              data-testid="kiosk-zoom-out-btn"
+              [disabled]="zoomPercent() <= minZoom"
+              (click)="zoomOut()"
+              title="Reducir escala"
+              class="px-2.5 py-1 font-bold text-bodytext hover:text-link hover:bg-surface-muted disabled:opacity-40 cursor-pointer"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              data-testid="kiosk-zoom-reset-btn"
+              (click)="resetZoom()"
+              title="Restablecer zoom al 100%"
+              class="px-2 py-1 text-[11px] font-semibold text-link border-x border-border hover:bg-surface-muted cursor-pointer min-w-[3rem]"
+            >
+              {{ zoomPercent() }}%
+            </button>
+            <button
+              type="button"
+              data-testid="kiosk-zoom-in-btn"
+              [disabled]="zoomPercent() >= maxZoom"
+              (click)="zoomIn()"
+              title="Aumentar escala"
+              class="px-2.5 py-1 font-bold text-bodytext hover:text-link hover:bg-surface-muted disabled:opacity-40 cursor-pointer"
+            >
+              +
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="kiosk-logout-btn"
+            (click)="logoutKiosk()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border hover:border-error hover:text-error text-xs font-medium text-bodytext transition-colors cursor-pointer"
+          >
+            <app-icon name="logout-2" size="xs"></app-icon>
+            <span>Salir de sesión</span>
+          </button>
+        </div>
       </footer>
     </div>
   `,
@@ -370,6 +490,12 @@ export class KioskComponent implements OnInit, OnDestroy {
 
   readonly cameraActive = signal<boolean>(false);
   readonly cameraError = signal<string | null>(null);
+  readonly showQrPanel = signal<boolean>(true);
+  readonly showCiPanel = signal<boolean>(true);
+  readonly zoomPercent = signal<number>(100);
+  readonly minZoom = 80;
+  readonly maxZoom = 150;
+  private readonly zoomStep = 10;
 
   readonly countdownPercent = computed<number>(() => {
     const total = Math.max(1, this.autoResetSeconds());
@@ -384,6 +510,7 @@ export class KioskComponent implements OnInit, OnDestroy {
   private lastScannedAt = 0;
 
   ngOnInit(): void {
+    this.loadUiPrefs();
     this.authService.enableKioskKeepAlive();
     void this.accessService.refreshPendingCount();
     this.customerService.loadDirectory().subscribe({ error: () => undefined });
@@ -413,6 +540,84 @@ export class KioskComponent implements OnInit, OnDestroy {
 
   async connectInputStrategy(): Promise<void> {
     await this.inputStrategy().requestUserConnect?.();
+  }
+
+  toggleQrPanel(nextState?: boolean): void {
+    const target = nextState ?? !this.showQrPanel();
+    if (!target && !this.showCiPanel()) {
+      return;
+    }
+    this.showQrPanel.set(target);
+    if (!target) {
+      this.stopCamera();
+    }
+    this.saveUiPrefs();
+  }
+
+  toggleCiPanel(nextState?: boolean): void {
+    const target = nextState ?? !this.showCiPanel();
+    if (!target && !this.showQrPanel()) {
+      return;
+    }
+    this.showCiPanel.set(target);
+    this.saveUiPrefs();
+  }
+
+  zoomIn(): void {
+    const next = Math.min(this.maxZoom, this.zoomPercent() + this.zoomStep);
+    if (next !== this.zoomPercent()) {
+      this.zoomPercent.set(next);
+      this.saveUiPrefs();
+    }
+  }
+
+  zoomOut(): void {
+    const next = Math.max(this.minZoom, this.zoomPercent() - this.zoomStep);
+    if (next !== this.zoomPercent()) {
+      this.zoomPercent.set(next);
+      this.saveUiPrefs();
+    }
+  }
+
+  resetZoom(): void {
+    this.zoomPercent.set(100);
+    this.saveUiPrefs();
+  }
+
+  private loadUiPrefs(): void {
+    try {
+      const raw = localStorage.getItem(KIOSK_UI_PREFS_KEY);
+      if (!raw) {
+        return;
+      }
+      const parsed = JSON.parse(raw) as Partial<KioskUiPrefs>;
+      let qr = parsed.showQrPanel !== false;
+      const ci = parsed.showCiPanel !== false;
+      if (!qr && !ci) {
+        qr = true;
+      }
+      this.showQrPanel.set(qr);
+      this.showCiPanel.set(ci);
+      if (typeof parsed.zoomPercent === 'number' && Number.isFinite(parsed.zoomPercent)) {
+        const clamped = Math.min(this.maxZoom, Math.max(this.minZoom, Math.round(parsed.zoomPercent)));
+        this.zoomPercent.set(clamped);
+      }
+    } catch {
+      // Ignorar si localStorage no está disponible o corrupto
+    }
+  }
+
+  private saveUiPrefs(): void {
+    try {
+      const payload: KioskUiPrefs = {
+        showQrPanel: this.showQrPanel(),
+        showCiPanel: this.showCiPanel(),
+        zoomPercent: this.zoomPercent(),
+      };
+      localStorage.setItem(KIOSK_UI_PREFS_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignorar fallos de almacenamiento privado
+    }
   }
 
   async handleExternalInputEvent(event: KioskInputEvent): Promise<void> {

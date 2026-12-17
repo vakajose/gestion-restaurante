@@ -66,4 +66,24 @@ export class AppsLauncherComponent {
   resetPins(): void {
     this.navigationRegistry.resetPinsToDefault();
   }
+
+  cardClasses(appId: string): string {
+    const pinned = this.navigationRegistry.isPinned(appId);
+    const base =
+      'group relative rounded-2xl border p-4 flex flex-col justify-between gap-3 hover:border-primary hover:shadow-md transition-all';
+    const state = pinned
+      ? 'bg-primary/[0.04] dark:bg-primary/15 border-primary/50 ring-1 ring-primary/20 shadow-xs'
+      : 'bg-surface dark:bg-darkcard border-border dark:border-darkborder';
+    const customize = this.isCustomizeMode() ? 'ring-2 ring-primary/25' : '';
+    return `${base} ${state} ${customize}`.trim();
+  }
+
+  pinBtnClasses(appId: string): string {
+    const pinned = this.navigationRegistry.isPinned(appId);
+    const base =
+      'w-8 h-8 rounded-xl border flex items-center justify-center transition-all cursor-pointer shrink-0';
+    return pinned
+      ? `${base} bg-primary text-white border-primary shadow-sm hover:bg-primary/90`
+      : `${base} bg-canvas dark:bg-darkborder/40 text-bodytext border-border dark:border-darkborder hover:text-primary hover:border-primary/40`;
+  }
 }

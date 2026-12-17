@@ -1,6 +1,13 @@
-import { AttendanceLogDto } from './gym.models';
+import { AccessDecision, AttendanceLogDto } from './gym.models';
 import { CoachCommissionEntryDto, CoachSettlementSummaryDto } from './coaches.models';
 import { StockBalanceDto } from './inventory.models';
+
+export interface AccessReportFilterParams {
+  customerId?: string | null;
+  fromHour?: number | null;
+  toHour?: number | null;
+  decision?: AccessDecision | null;
+}
 
 export interface DailyAccessPointDto {
   date: string;

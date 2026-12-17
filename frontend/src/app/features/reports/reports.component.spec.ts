@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { ReportsComponent, buildPrintableReportHtml } from './reports.component';
 import { ReportsService } from '../../core/services/reports.service';
 import { CoachesService } from '../../core/services/coaches.service';
+import { CustomerService } from '../../core/services/customer.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
 import { ReportPrintService, FALLBACK_ANALYTICS_TABLE_TEMPLATE } from '../../core/reporting/report-print.service';
@@ -113,6 +114,22 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
         { provide: ReportsService, useValue: reportsMock },
         { provide: CoachesService, useValue: { listCoaches: vi.fn().mockReturnValue(of([])) } },
         {
+          provide: CustomerService,
+          useValue: {
+            loadDirectory: vi.fn().mockReturnValue(
+              of([
+                {
+                  id: 'cust-1',
+                  documentType: 'CI',
+                  documentNumber: '8392012',
+                  fullName: 'Mateo Morales',
+                  status: 'ACTIVE',
+                },
+              ])
+            ),
+          },
+        },
+        {
           provide: BranchContextService,
           useValue: {
             activeBranchId: () => 'b1',
@@ -171,5 +188,61 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
       expect.anything(),
       expect.stringContaining('Accesos')
     );
+  });
+
+  it('agrupa reportes por módulo, explica cada reporte y filtra accesos por socio, hora y estado', () => {
+    const fixture = TestBed.createComponent(ReportsComponent);
+    fixture.detectChanges();
+
+    // Agrupación por módulo visible
+    expect(fixture.nativeElement.querySelector('[data-testid="reports-module-gym"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="reports-module-coaches"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="reports-module-inventory"]')).toBeTruthy();
+
+    // Explicación útil en reporte de accesos + gráfico por franja horaria
+    const descBanner = fixture.nativeElement.querySelector('[data-testid="reports-active-description"]') as HTMLElement;
+    expect(descBanner).toBeTruthy();
+    expect(descBanner.textContent).toContain('horas pico');
+    expect(fixture.nativeElement.querySelector('[data-testid="reports-hourly-chart"]')).toBeTruthy();
+
+    // Cambiar filtros de hora y estado y validar parámetros despachados a ReportsService
+    const fromHourSelect = fixture.nativeElement.querySelector('[data-testid="reports-filter-from-hour"]') as HTMLSelectElement;
+    const toHourSelect = fixture.nativeElement.querySelector('[data-testid="reports-filter-to-hour"]') as HTMLSelectElement;
+    const decisionSelect = fixture.nativeElement.querySelector('[data-testid="reports-filter-decision"]') as HTMLSelectElement;
+
+    fromHourSelect.value = '8';
+    fromHourSelect.dispatchEvent(new Event('change'));
+    toHourSelect.value = '18';
+    toHourSelect.dispatchEvent(new Event('change'));
+    decisionSelect.value = 'DENIED';
+    decisionSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // Seleccionar socio desde componente SearchableSelect
+    const customerTrigger = fixture.nativeElement.querySelector('[data-testid="reports-filter-customer-trigger"]') as HTMLButtonElement;
+    customerTrigger.click();
+    fixture.detectChanges();
+    const customerOpt = fixture.nativeElement.querySelector('[data-testid="reports-filter-customer-option-cust-1"]') as HTMLButtonElement;
+    customerOpt.click();
+    fixture.detectChanges();
+
+    expect(reportsMock.getAccessReport).toHaveBeenLastCalledWith(
+      'b1',
+      expect.any(String),
+      expect.any(String),
+      {
+        customerId: 'cust-1',
+        fromHour: 8,
+        toHour: 18,
+        decision: 'DENIED',
+      }
+    );
+
+    // Al cambiar a Stock debe aclarar que consulta Inventario y no Catálogo
+    const stockTab = fixture.nativeElement.querySelector('[data-testid="reports-tab-stock"]') as HTMLButtonElement;
+    expect(stockTab.textContent).toContain('Stock Actual de Inventario');
+    stockTab.click();
+    fixture.detectChanges();
+    expect(descBanner.textContent).toContain('almacén e inventario');
   });
 });
