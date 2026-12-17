@@ -61,8 +61,10 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             List.of("access:checkin", "subscriptions:read", "subscriptions:manage", "subscriptions:freeze", "subscriptions:cancel_used", "access:live_feed", "access:logs_read")),
         seed("ACCESS_KIOSK", null, "/subscriptions/kiosk", Map.of(), "Kiosco de Acceso", "Kiosco", "qr-code", "nav-gym-kiosk", false, "ACCESS", 50,
             List.of("access:checkin_kiosk")),
-        seed("COACHES_MANAGEMENT", null, "/coaches", Map.of(), "Coaches y Comisiones", "Coaches", "users-group", "nav-gym-coaches", false, "COACHES", 48,
-            List.of("coaches:read", "coaches:write", "coaches:delete")),
+        seed("STAFF_MANAGEMENT", null, "/staff", Map.of(), "Personal", "Personal", "users-group", "nav-staff", false, "STAFF", 52,
+            List.of("staff:read", "staff:write", "staff:delete", "compensation:read", "compensation:write", "compensation:approve")),
+        seed("SCHEDULING_CALENDAR", null, "/scheduling", Map.of(), "Horarios y Turnos", "Horarios", "calendar", "nav-scheduling", false, "SCHEDULING", 54,
+            List.of("scheduling:read", "scheduling:write", "scheduling:delete")),
         seed("CATALOG_ITEMS", null, "/catalog", Map.of("tab", "dishes"), "Productos / Servicios", "Catálogo", "chef-hat", "nav-catalog-dishes", false, "CATALOG", 60,
             List.of("catalog:read", "catalog:write", "catalog:delete")),
         seed("CATALOG_MENUS", "CATALOG_ITEMS", "/catalog", Map.of("tab", "menus"), "Listas de Venta / Menús", "Listas", "calendar", "nav-catalog-menus", false, "CATALOG", 61,
@@ -88,10 +90,10 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
         seed("FINANCE_REPORTS", null, "/finance", Map.of(), "Finanzas y Arqueos", "Finanzas", "chart-square", "nav-finance", false, "FINANCE", 80,
             List.of("finance:reports", "finance:shifts_supervisor", "finance:expenses_approve", "reports:view")),
         seed("REPORTS_CENTER", null, "/reports", Map.of(), "Centro de Reportes", "Reportes", "pie-chart", "nav-reports", false, "REPORTS", 82,
-            List.of("reports:view")),
+            List.of("reports:view", "compensation:read")),
         seed("COMPANY_BRANCHES", null, "/company", Map.of("tab", "company"), "Empresa y Sucursales", "Empresa", "buildings-2", "nav-company", false, "ADMIN", 90,
             List.of("company:read", "company:write", "branches:read", "branches:write")),
-        seed("USERS_MANAGEMENT", "COMPANY_BRANCHES", "/company", Map.of("tab", "users"), "Gestión de Personal", "Personal", "users-group", "nav-users", false, "ADMIN", 100,
+        seed("USERS_MANAGEMENT", "COMPANY_BRANCHES", "/company", Map.of("tab", "users"), "Gestión de Usuarios", "Usuarios", "users-group", "nav-users", false, "ADMIN", 100,
             List.of("users:read", "users:write", "users:delete")),
         seed("ROLES_PRIVILEGES", "COMPANY_BRANCHES", "/company", Map.of("tab", "roles"), "Roles y Privilegios", "Roles", "shield-user", "nav-roles", false, "ADMIN", 105,
             List.of("roles:manage", "users:read", "roles:delete")),
@@ -563,7 +565,8 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
                 codes.add("SUBSCRIPTIONS_PLANS");
                 codes.add("ACCESS_RECEPTION");
                 codes.add("ACCESS_KIOSK");
-                codes.add("COACHES_MANAGEMENT");
+                codes.add("STAFF_MANAGEMENT");
+                codes.add("SCHEDULING_CALENDAR");
                 codes.add("CATALOG_MENUS");
                 codes.add("CATALOG_MODIFIERS");
                 codes.add("CATALOG_RECIPES");

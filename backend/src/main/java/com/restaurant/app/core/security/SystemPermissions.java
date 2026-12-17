@@ -80,11 +80,6 @@ public final class SystemPermissions {
     public static final String ACCESS_LIVE_FEED = "access:live_feed";
     public static final String ACCESS_LOGS_READ = "access:logs_read";
 
-    // 8. Coaches / Colaboradores y Comisiones (PB-104)
-    public static final String COACHES_READ = "coaches:read";
-    public static final String COACHES_WRITE = "coaches:write";
-    public static final String COACHES_DELETE = "coaches:delete";
-
     // 9. Personal Multi-Vertical, Horarios y Compensación (PB-109 / PB-110 / ADR-0041)
     public static final String STAFF_READ = "staff:read";
     public static final String STAFF_WRITE = "staff:write";
@@ -110,7 +105,6 @@ public final class SystemPermissions {
         SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
         SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE, SUBSCRIPTIONS_CANCEL_USED, SUBSCRIPTIONS_ASSIGN_WITHOUT_PAYMENT, SUBSCRIPTIONS_DELETE,
         ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
-        COACHES_READ, COACHES_WRITE, COACHES_DELETE,
         STAFF_READ, STAFF_WRITE, STAFF_DELETE,
         SCHEDULING_READ, SCHEDULING_WRITE, SCHEDULING_DELETE,
         COMPENSATION_READ, COMPENSATION_WRITE, COMPENSATION_APPROVE
@@ -178,11 +172,6 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(ACCESS_LIVE_FEED, "Ver Feed de Ingresos en Vivo", "Permite abrir la barra lateral SSE de ingresos en tiempo real", "ACCESS"),
         new PermissionCatalogItemDto(ACCESS_LOGS_READ, "Consultar Bitácora de Asistencias", "Permite consultar el historial y motivos de acceso concedido o denegado", "ACCESS"),
 
-        // COACHES (PB-104)
-        new PermissionCatalogItemDto(COACHES_READ, "Ver Coaches y Comisiones", "Permite consultar el directorio de coaches y sus liquidaciones", "COACHES"),
-        new PermissionCatalogItemDto(COACHES_WRITE, "Administrar Coaches y Liquidaciones", "Permite registrar coaches, comisiones y liquidar pagos", "COACHES"),
-        new PermissionCatalogItemDto(COACHES_DELETE, "Archivar Coaches y Colaboradores", "Permite enviar coaches sin comisiones pendientes a la Papelera", "COACHES"),
-
         // STAFF / SCHEDULING / COMPENSATION (PB-109 / PB-110 / ADR-0041)
         new PermissionCatalogItemDto(STAFF_READ, "Ver Personal y Colaboradores", "Permite consultar el directorio de personal, categorías y coberturas", "STAFF"),
         new PermissionCatalogItemDto(STAFF_WRITE, "Administrar Personal y Colaboradores", "Permite registrar, editar y activar o inactivar colaboradores", "STAFF"),
@@ -217,7 +206,6 @@ public final class SystemPermissions {
                 SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
                 SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE, SUBSCRIPTIONS_FREEZE,
                 ACCESS_CHECKIN, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
-                COACHES_READ, COACHES_WRITE,
                 STAFF_READ, STAFF_WRITE,
                 SCHEDULING_READ, SCHEDULING_WRITE,
                 COMPENSATION_READ, COMPENSATION_WRITE

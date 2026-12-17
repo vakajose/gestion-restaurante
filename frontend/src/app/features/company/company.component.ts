@@ -32,7 +32,7 @@ const COMPANY_TAB_ORDER: CompanyTab[] = ['company', 'branches', 'users', 'roles'
 const COMPANY_TAB_META: Record<CompanyTab, { defaultLabel: string; icon: SolarIconName }> = {
   company: { defaultLabel: 'Empresa', icon: 'buildings-2' },
   branches: { defaultLabel: 'Sucursales', icon: 'store' },
-  users: { defaultLabel: 'Personal', icon: 'users-group' },
+  users: { defaultLabel: 'Usuarios', icon: 'users-group' },
   roles: { defaultLabel: 'Roles y Privilegios', icon: 'shield-user' },
   trash: { defaultLabel: 'Papelera', icon: 'trash-bin' },
 };
