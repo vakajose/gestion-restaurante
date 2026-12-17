@@ -346,11 +346,26 @@ import {
           <div class="divide-y divide-border/80" data-testid="reception-attendance-logs">
             @for (log of logs(); track log.id) {
               <div class="px-4 py-3 flex items-start justify-between gap-2 text-xs hover:bg-surface-muted/40 transition-colors">
-                <div class="min-w-0">
+                <div class="min-w-0 space-y-1">
                   <p class="font-bold text-link truncate">{{ log.customerName || 'Desconocido' }}</p>
-                  <p class="text-[11px] text-bodytext truncate">
-                    {{ log.planName || log.denialReasonLabel || log.denialReason || log.credentialTypeLabel || log.credentialType }}
-                  </p>
+                  @if (log.planName || log.denialReasonLabel || log.denialReason) {
+                    <p class="text-[11px] text-bodytext truncate">
+                      {{ log.planName || log.denialReasonLabel || log.denialReason }}
+                    </p>
+                  }
+                  <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-bodytext/85">
+                    <span class="font-mono" title="Fecha y hora de ingreso">
+                      {{ log.checkedInAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}
+                    </span>
+                    <span class="px-1.5 py-0.5 rounded bg-surface-muted border border-border/60 font-medium text-link">
+                      {{ log.credentialTypeLabel || log.credentialType }}
+                    </span>
+                    @if (log.credentialValueMasked) {
+                      <span class="font-mono text-link/80">
+                        CI/Cred: {{ log.credentialValueMasked }}
+                      </span>
+                    }
+                  </div>
                 </div>
                 <app-badge [color]="log.decision === 'DENIED' ? 'error' : log.decision === 'GRANTED' ? 'success' : 'warning'" [dot]="true">
                   {{ log.decisionLabel || log.decision }}
@@ -701,6 +716,9 @@ export class ReceptionComponent implements OnInit {
 
   readonly audioConfig = signal<AccessAudioConfig>(DEFAULT_ACCESS_AUDIO_CONFIG);
   readonly receptionAudioEnabled = signal<boolean>(false);
+  readonly branchTimezone = computed<string>(
+    () => this.branchContextService.activeBranch?.()?.timezone || 'America/La_Paz'
+  );
 
   readonly kpis = signal<SubscriptionSummaryKpisDto>({
     activeCount: 0,

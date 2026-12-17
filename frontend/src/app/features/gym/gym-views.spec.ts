@@ -149,6 +149,7 @@ describe('Gym Feature Views Suite (N2)', () => {
             customerName: 'Carlos Ruiz',
             credentialType: 'CI',
             credentialTypeLabel: 'Carnet (CI)',
+            credentialValueMasked: '8392012',
             decision: 'DENIED',
             decisionLabel: 'Denegado',
             denialReason: 'NO_SUBSCRIPTIONS',
@@ -416,6 +417,9 @@ describe('Gym Feature Views Suite (N2)', () => {
     const logsBox = fixture.nativeElement.querySelector('[data-testid="reception-attendance-logs"]');
     expect(logsBox.textContent).toContain('Denegado');
     expect(logsBox.textContent).toContain('Sin suscripción vigente');
+    expect(logsBox.textContent).toContain('17/12/2026 10:00');
+    expect(logsBox.textContent).toContain('Carnet (CI)');
+    expect(logsBox.textContent).toContain('8392012');
   });
 
   it('KioskComponent digita CI, valida acceso y expone botón discreto de cerrar sesión', async () => {
