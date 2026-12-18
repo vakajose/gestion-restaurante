@@ -48,6 +48,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | **PB-097** — Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
 | **PB-098** — Evolución a PWA Completa (Service Worker, App-Shell y Sync Alto Volumen) | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-098) |
 | **PB-082** — Acceso Multi-Tenant Avanzado sin Slug (Subdominios Wildcard / Discovery Email) | **P2** | `En Backlog` *(bajado desde P0)* | Backlog *(MVP `/t/:slug` cubierto)* | [Ver en P2](./02_prioridad_p2_media.md#pb-082) |
+| **PB-113** — Carga Masiva de Datos Legacy vía CSV / Plantilla Estándar *(v1: Clientes; luego Productos)* | **P2** | `En Backlog` | Post-GoLive | [Ver en P2](./02_prioridad_p2_media.md#pb-113) |
 | **PB-054** — Encargos Programados Avanzados (`Scheduled Pickups & Kitchen Queue`) | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-054) |
 | **PB-009** — Mapa Visual Interactivo de Distribución de Mesas | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-009) |
 | **PB-010** — Panel KDS Táctil con Métricas de Despacho en Cocina | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-010) |
@@ -110,3 +111,4 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-106** — Salida a Producción (`Go-Live v1.0.0` — `tecton.work`, Motor Agnóstico de Correo en Backoffice, Hardening, Staging QA, Monitoreo y Corte) | **P0** | `En Ejecución` | Sprint 10 *(Hilo E)* | [Ver en P0](./00_prioridad_p0_critica.md#pb-106) |
 | **PB-107** — Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado de Alertas) | **P1** | `En Análisis` | Sprint 10 *(Hilo E: Fase 1–2; build según evaluación)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-107) |
+| **PB-114** — Migración Única Controlada de Datos de Empresa (Staging $\rightarrow$ Producción) | **P2** | `En Backlog` | Pre/Post-GoLive | [Ver en P2](./02_prioridad_p2_media.md#pb-114) |

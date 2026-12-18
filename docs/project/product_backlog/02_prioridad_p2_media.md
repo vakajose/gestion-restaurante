@@ -147,3 +147,19 @@ status: "active"
 - **Iniciativa:** `INI-04` — Inteligencia Financiera, Cumplimiento Fiscal y Presencia Digital SaaS
 - **Prioridad:** `P2 - Media` | **Estado:** `En Backlog`
 - **Alcance:** Carga estrictamente diferida tras consentimiento explícito con botones simétricos Aceptar/Rechazar (o exención documentada si se usa analítica *cookieless*).
+
+---
+
+<a id="pb-113"></a>
+### PB-113 [`INI-01`] [ONBOARDING/CRM/CATALOG]: Carga Masiva de Datos Legacy vía CSV / Plantilla Estándar
+- **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Vertical Gimnasio y Experiencia Operativa
+- **Prioridad:** `P2 - Media` | **Estado:** `En Backlog`
+- **Alcance:** Herramienta de importación masiva (v1 enfocada en **Socios / Clientes** y extensible luego a **Productos** e **Inventario**) a partir de plantilla CSV estandarizada, con validación previa de duplicados (CI, SKU), reporte de filas rechazadas e inserción transaccional segura por empresa/sucursal.
+
+---
+
+<a id="pb-114"></a>
+### PB-114 [`INI-05`] [OPS/DB]: Migración Única Controlada de Datos de Empresa (Staging $\rightarrow$ Producción)
+- **Iniciativa:** `INI-05` — Salida a Producción (`Go-Live v1.0.0` — `tecton.work`)
+- **Prioridad:** `P2 - Media` | **Estado:** `En Backlog`
+- **Alcance:** Procedimiento y script controlado de exportación/importación única por `tenant_id` desde la base de datos de **Staging** hacia **Producción**, para empresas que hayan cargado volumen real de datos durante pruebas previas al corte Go-Live.
