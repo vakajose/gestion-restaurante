@@ -100,6 +100,7 @@ jobs:
           exit-code: '1'
           ignore-unfixed: true
           severity: 'CRITICAL,HIGH'
+          trivyignores: .trivyignore
 
       - name: Push Staging tags to GHCR
         uses: docker/build-push-action@v6
