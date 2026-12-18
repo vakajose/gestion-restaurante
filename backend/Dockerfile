@@ -22,7 +22,8 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B clean package -DskipTests \
 FROM amazoncorretto:25-alpine AS runtime
 WORKDIR /app
 
-RUN apk upgrade --no-cache \
+ARG APK_CACHE_BUST=1
+RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/* \
     && addgroup -g 1001 -S appgroup \
     && adduser -u 1001 -S appuser -G appgroup \
     && mkdir -p /app/logs /app/uploads/dishes \

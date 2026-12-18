@@ -21,5 +21,6 @@ regexes = [
   '''REEMPLAZAR_[A-Z0-9_]+''',
   '''default-dev-secret-key-must-be-at-least-32-characters-long!''',
   '''testing-local-(jwt|platform)-secret-.*''',
-  '''SuperAdminLocal123!'''
+  '''SuperAdminLocal123!''',
+  '''SuperAdminDev123!'''
 ]

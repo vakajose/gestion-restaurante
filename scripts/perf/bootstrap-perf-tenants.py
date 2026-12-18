@@ -67,7 +67,7 @@ def main():
     # 1. Tenant RESTAURANT para E1, E2, E3
     rest_slug = f"perf-rest-{suffix}"
     rest_user = "perfadmin"
-    rest_pass = "PerfPass2026!"
+    rest_pass = os.environ.get("PERF_TENANT_PASSWORD") or f"Perf-{uuid.uuid4().hex[:10]}!9A"
     _, rest_onb = api(
         "POST",
         "/api/v1/backoffice/tenants",
@@ -143,7 +143,7 @@ def main():
     # 2. Tenant GYM para E4
     gym_slug = f"perf-gym-{suffix}"
     gym_user = "perfgym"
-    gym_pass = "PerfPass2026!"
+    gym_pass = os.environ.get("PERF_TENANT_PASSWORD") or f"Perf-{uuid.uuid4().hex[:10]}!9A"
     _, gym_onb = api(
         "POST",
         "/api/v1/backoffice/tenants",

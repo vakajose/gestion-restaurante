@@ -109,6 +109,8 @@ jobs:
           platforms: linux/arm64
           load: true
           tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:prod-scan
+          build-args: |
+            APK_CACHE_BUST=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
 
@@ -129,6 +131,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:latest
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:sha-${{ github.sha }}
+          build-args: |
+            APK_CACHE_BUST=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.component }}
 
   deploy-production:

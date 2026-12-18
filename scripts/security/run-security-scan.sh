@@ -41,7 +41,7 @@ else
 fi
 
 if command -v gitleaks >/dev/null 2>&1; then
-  if gitleaks detect --source "$ROOT_DIR" --config "${ROOT_DIR}/.gitleaks.toml" --redact --no-banner; then
+  if gitleaks detect --source "$ROOT_DIR" --config "${ROOT_DIR}/.gitleaks.toml" --redact --no-banner -v; then
     pass "Gitleaks: 0 secretos detectados en historial y árbol de trabajo."
   else
     fail "Gitleaks detectó posibles secretos."
@@ -51,7 +51,7 @@ elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   if [[ -f "${ROOT_DIR}/.git" ]]; then
     GITLEAKS_SUBCMD="dir ."
   fi
-  if docker run --rm -w /repo -v "${ROOT_DIR}:/repo:ro" zricethezav/gitleaks:latest ${GITLEAKS_SUBCMD} --config=/repo/.gitleaks.toml --redact --no-banner; then
+  if docker run --rm -w /repo -v "${ROOT_DIR}:/repo:ro" zricethezav/gitleaks:latest ${GITLEAKS_SUBCMD} --config=/repo/.gitleaks.toml --redact --no-banner -v; then
     pass "Gitleaks (Docker): 0 secretos detectados en el repositorio."
   else
     fail "Gitleaks (Docker) detectó posibles secretos."

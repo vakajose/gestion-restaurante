@@ -17,8 +17,9 @@ RUN npm run build
 # ==============================================================================
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
+ARG APK_CACHE_BUST=1
 USER 0
-RUN apk upgrade --no-cache
+RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/*
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/40-generate-env.sh /docker-entrypoint.d/40-generate-env.sh
 COPY --from=builder /app/dist/frontend/browser /usr/share/nginx/html

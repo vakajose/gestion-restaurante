@@ -84,7 +84,7 @@ export function rateLimitBurst() {
     JSON.stringify({
       tenantIdentifier: perfEnv.restaurant.slug,
       login: 'bruteforce_probe_user',
-      password: 'WrongPassword123!',
+      password: __ENV.PROBE_PASSWORD || 'invalid-login-attempt',
     }),
     {
       headers: {
