@@ -78,8 +78,11 @@ class VerticalProfileMenuContractTest {
 
         assertThat(gymDefaults).contains(
             "CATALOG_ITEMS", "CATALOG_MENUS", "CATALOG_COMBOS",
-            "CATALOG_MODIFIERS", "CATALOG_CATEGORIES", "CATALOG_RECIPES", "CATALOG_RULES"
+            "CATALOG_MODIFIERS", "CATALOG_CATEGORIES", "CATALOG_RECIPES", "CATALOG_RULES",
+            "STAFF_MANAGEMENT", "SCHEDULING_CALENDAR"
         );
+        assertThat(gym.menuSections().stream().map(VerticalMenuSectionDto::caption))
+            .contains("EQUIPO Y HORARIOS");
         assertThat(gym.capabilities().hasDailyMenus()).isTrue();
         assertThat(gym.capabilities().hasModifiers()).isTrue();
         assertThat(gym.capabilities().hasRecipes()).isTrue();

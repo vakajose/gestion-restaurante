@@ -7,7 +7,6 @@ import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
-import com.restaurant.app.modules.coaches.api.CoachDto;
 import com.restaurant.app.modules.customers.api.CreateCustomerRequest;
 import com.restaurant.app.modules.customers.api.CustomerDocumentType;
 import com.restaurant.app.modules.customers.api.CustomerDto;
@@ -137,44 +136,56 @@ class AnalyticsReportsIntegrationTest {
             .andExpect(jsonPath("$.hourlyDistribution").isArray())
             .andExpect(jsonPath("$.recentLogs[0].customerName").value("Socio Reporte"));
 
-        // 2. Crear coach + comisión fija y consultar /api/v1/reports/coach-commissions
-        MvcResult coachRes = mockMvc.perform(post("/api/v1/coaches")
+        // 2. Crear colaborador + política y corte para consultar /api/v1/reports/coach-commissions
+        MvcResult staffRes = mockMvc.perform(post("/api/v1/staff")
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
                         "branchId": "%s",
                         "fullName": "Coach Marco Reportería",
-                        "specialty": "Boxeo",
-                        "scheduleMode": "PER_SESSION",
-                        "commissionType": "FIXED_PER_SESSION",
-                        "commissionValue": 40.00,
-                        "baseSalary": 0.00
+                        "staffCategory": "COACH",
+                        "engagementType": "INTERNAL",
+                        "specialtySummary": "Boxeo"
                     }
                     """.formatted(branchId)))
             .andExpect(status().isCreated())
             .andReturn();
-        CoachDto coach = objectMapper.readValue(coachRes.getResponse().getContentAsString(), CoachDto.class);
+        String staffId = objectMapper.readTree(staffRes.getResponse().getContentAsString()).get("id").asText();
 
-        mockMvc.perform(post("/api/v1/coaches/commissions")
+        mockMvc.perform(post("/api/v1/compensation/policies")
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
                         "branchId": "%s",
-                        "coachId": "%s",
-                        "entryDate": "%s",
-                        "sourceType": "SESSION",
-                        "serviceName": "Clase Privada Boxeo",
-                        "grossAmount": 120.00
+                        "staffMemberId": "%s",
+                        "compensationMode": "FIXED_PERIOD",
+                        "periodUnit": "WEEKLY",
+                        "rateAmount": 40.00,
+                        "effectiveFrom": "%s"
                     }
-                    """.formatted(branchId, coach.id(), today)))
+                    """.formatted(branchId, staffId, today.minusDays(1))))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/compensation/settlements")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "staffMemberId": "%s",
+                        "periodFrom": "%s",
+                        "periodTo": "%s",
+                        "notes": "Clase Privada Boxeo"
+                    }
+                    """.formatted(branchId, staffId, today, today)))
             .andExpect(status().isCreated());
 
         mockMvc.perform(get("/api/v1/reports/coach-commissions")
                 .header("Authorization", "Bearer " + jwtToken)
                 .param("branchId", branchId.toString())
-                .param("coachId", coach.id().toString())
+                .param("coachId", staffId)
                 .param("from", today.minusDays(1).toString())
                 .param("to", today.plusDays(1).toString()))
             .andExpect(status().isOk())

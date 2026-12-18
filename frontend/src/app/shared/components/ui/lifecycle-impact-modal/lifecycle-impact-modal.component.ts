@@ -518,8 +518,14 @@ export class LifecycleImpactModalComponent {
         return 'Plan';
       case 'CUSTOMER':
         return 'Socio';
-      case 'COACH':
-        return 'Coach';
+      case 'STAFF_MEMBER':
+        return 'Colaborador';
+      case 'DISCIPLINE':
+        return 'Disciplina';
+      case 'SCHEDULE_SPACE':
+        return 'Salón';
+      case 'SHIFT_TEMPLATE':
+        return 'Plantilla de Turno';
       case 'PRICING_RULE':
         return 'Regla';
       case 'PROMOTION':

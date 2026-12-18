@@ -29,4 +29,11 @@ public interface SubscriptionPublicApi {
         Integer toHour,
         AccessDecision decision
     );
+
+    List<GrantedAttendanceRecordDto> listGrantedAttendances(
+        UUID tenantId,
+        UUID branchId,
+        Instant fromUtc,
+        Instant toExclusiveUtc
+    );
 }

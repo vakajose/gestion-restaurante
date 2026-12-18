@@ -60,16 +60,17 @@ const APP_DESCRIPTIONS_BY_ID: Record<string, string> = {
   'gym-kiosk': 'Terminal de autogestión QR y CI para la entrada del local.',
   customers: 'Directorio de clientes, membresías activas y estado de cuenta.',
   'gym-plans': 'Modalidades de suscripción, horarios y congelamientos.',
-  'gym-coaches': 'Directorio de instructores, horarios y cálculo de comisiones.',
+  staff: 'Directorio de colaboradores, coberturas y evaluación de compensaciones.',
+  scheduling: 'Calendario semanal y cronológico de turnos, disciplinas y salones.',
   catalog: 'Platos, productos, categorías, combos, complementos y precios.',
   inventory: 'Control de stock, compras por lotes, materias primas y kardex.',
   finance: 'Conciliación de ingresos, egresos y flujo de caja.',
   'reports-center': 'Indicadores de ventas, asistencia y rendimiento operativo.',
-  company: 'Empresa, sucursales, personal, roles y papelera por pestañas.',
+  company: 'Empresa, sucursales, usuarios, roles y papelera por pestañas.',
   parameters: 'Reglas globales, moneda, impuestos y modo sin conexión.',
   reporting: 'Diseño de comprobantes, comandas y formatos de impresión.',
   'help-wiki': 'Guías rápidas, atajos de uso y soporte operativo.',
-  users: 'Administración de usuarios y cuentas del personal.',
+  users: 'Administración de usuarios y cuentas de acceso al sistema.',
   roles: 'Perfiles de acceso y permisos detallados del equipo.',
 };
 
@@ -87,9 +88,14 @@ const SUBTAB_KEYWORDS: Record<string, string> = {
   kardex: 'kardex movimientos ajustes entradas salidas auditoria',
   company: 'empresa datos fiscales nit razon social slug enlace',
   branches: 'sucursales locales sedes direccion huso horario',
-  users: 'personal usuarios colaboradores equipo cuentas',
+  users: 'usuarios cuentas acceso sistema claves equipo',
   roles: 'roles privilegios permisos seguridad rbac',
   trash: 'papelera eliminados archivados restaurar borrar',
+};
+
+const APP_KEYWORDS_BY_ID: Record<string, string> = {
+  staff: 'personal colaboradores coaches instructores recepcion limpieza pagos liquidaciones cortes coberturas',
+  scheduling: 'horarios turnos calendario semanal cronologico disciplinas salones suplencias clases',
 };
 
 const FALLBACK_ICON_BY_ID: Record<string, SolarIconName> = {
@@ -97,6 +103,8 @@ const FALLBACK_ICON_BY_ID: Record<string, SolarIconName> = {
   reporting: 'receipt-list',
   users: 'users-group',
   roles: 'shield-user',
+  staff: 'users-group',
+  scheduling: 'calendar',
   'help-wiki': 'book-open',
   company: 'buildings-2',
 };
@@ -110,6 +118,7 @@ const LEGACY_ROUTE_ALIAS_MAP: Record<string, { targetAppId?: string; targetRoute
   '/gym/plans': { targetRoute: '/subscriptions/plans' },
   '/gym/reception': { targetRoute: '/subscriptions/reception' },
   '/gym/kiosk': { targetRoute: '/subscriptions/kiosk' },
+  '/coaches': { targetAppId: 'staff', targetRoute: '/staff' },
   '/catalog/menus': { targetRoute: '/catalog' },
 };
 
@@ -393,8 +402,9 @@ export class NavigationRegistryService {
     const seen = new Set<string>();
 
     for (const app of this.allApps()) {
+      const extraAppKeywords = APP_KEYWORDS_BY_ID[app.id] || '';
       const appHaystack = this.normalizeSearchText(
-        `${app.label} ${app.shortLabel || ''} ${app.description} ${app.sectionCaption}`
+        `${app.label} ${app.shortLabel || ''} ${app.description} ${app.sectionCaption} ${extraAppKeywords}`
       );
       if (tokens.every((t) => appHaystack.includes(t))) {
         const key = `app:${app.id}`;
@@ -670,17 +680,6 @@ export class NavigationRegistryService {
             permissions: ['subscription_plans:read'],
           },
           {
-            id: 'gym-coaches',
-            label: 'Coaches y Comisiones',
-            shortLabel: 'Coaches',
-            icon: 'users-group',
-            route: '/coaches',
-            testId: 'nav-gym-coaches',
-            requiredCapability: 'hasSubscriptions',
-            programCode: 'COACHES_MANAGEMENT',
-            anyPermissions: ['coaches:read', 'coaches:write'],
-          },
-          {
             id: 'gym-kiosk',
             label: 'Kiosco de Acceso',
             shortLabel: 'Kiosco',
@@ -838,7 +837,33 @@ export class NavigationRegistryService {
             route: '/reports',
             testId: 'nav-reports',
             programCode: 'REPORTS_CENTER',
-            anyPermissions: ['reports:view', 'access:logs_read', 'coaches:read', 'inventory:read'],
+            anyPermissions: ['reports:view', 'access:logs_read', 'compensation:read', 'inventory:read'],
+          },
+        ],
+      },
+      {
+        id: 'team-scheduling',
+        caption: 'Equipo y Horarios',
+        items: [
+          {
+            id: 'staff',
+            label: 'Personal',
+            shortLabel: 'Personal',
+            icon: 'users-group',
+            route: '/staff',
+            testId: 'nav-staff',
+            programCode: 'STAFF_MANAGEMENT',
+            anyPermissions: ['staff:read', 'staff:write', 'compensation:read'],
+          },
+          {
+            id: 'scheduling',
+            label: 'Horarios y Turnos',
+            shortLabel: 'Horarios',
+            icon: 'calendar',
+            route: '/scheduling',
+            testId: 'nav-scheduling',
+            programCode: 'SCHEDULING_CALENDAR',
+            anyPermissions: ['scheduling:read', 'scheduling:write'],
           },
         ],
       },
@@ -874,7 +899,7 @@ export class NavigationRegistryService {
               },
               {
                 id: 'users',
-                label: 'Personal',
+                label: 'Usuarios',
                 route: '/company',
                 queryParams: { tab: 'users' },
                 testId: 'nav-users',

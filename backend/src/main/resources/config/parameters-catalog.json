@@ -917,5 +917,40 @@
       "example": "ws://127.0.0.1:18765/ws"
     },
     "options": []
+  },
+  {
+    "key": "scheduling.attendance_dedup_minutes",
+    "name": "Ventana de Cómputo de Asistencias en Turnos (Minutos)",
+    "description": "Tiempo mínimo entre dos ingresos concedidos de un mismo socio para computarlos como asistencias válidas distintas al evaluar turnos y coaches. Toda marcación cruda permanece intacta en la bitácora.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "60",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita que un socio con plan libre que escanea dos veces seguidas por error duplique el conteo de asistentes en la evaluación de turnos.",
+      "example": "60 minutos cuenta como 1 asistencia si el socio marca a las 07:00 y vuelve a pasar a las 07:05, sin bloquear su entrada ni borrar la bitácora."
+    },
+    "options": []
+  },
+  {
+    "key": "staff.attendance_enforcement_mode",
+    "name": "Control de Asistencia del Personal",
+    "description": "Define si el cumplimiento de turnos del personal se asume desde el calendario (con excepciones manuales) o exige marcación física del colaborador.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "OPEN_BY_SCHEDULE",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite operar ágilmente asumiendo cobertura del calendario mientras no exista reloj o kiosco obligatorio para el personal.",
+      "example": "OPEN_BY_SCHEDULE asume cubiertos los turnos sin ausencia ni cancelación; STRICT_CHECKIN exigirá fichaje en Etapa 2."
+    },
+    "options": [
+      { "value": "OPEN_BY_SCHEDULE", "label": "Abierto por calendario (con excepciones)", "description": "Asume cobertura según calendario salvo ausencias, suplencias o cancelaciones registradas." },
+      { "value": "STRICT_CHECKIN", "label": "Estricto por marcación de personal (Etapa 2)", "description": "Exigirá marcación del colaborador con su credencial en Recepción o Kiosco." }
+    ]
   }
 ]

@@ -55,7 +55,10 @@ La verificación `ApplicationModules.of(RestaurantApplication.class).verify()` (
 | **`modules.finance`** | `FinancePublicApi` (`openShift`, `findActiveShift`, `findActiveShiftForUser`, `listActiveShifts`, `recordSale`, `recordRefund`, `validateSupervisorPin`, `createAuthorizationRequest`, `approveAuthorization`) | `FinanceController` (`/api/v1/finance/{shifts,expenses}`, `/shifts/history`, `/shifts/{id}/audit-detail`), `AuthorizationController` (`/api/v1/finance/authorizations`, `/validate-pin`, `/{id}/approve`, `/{id}/reject`) |
 | **`modules.reporting`** | `ReportingPublicApi`, `TcpPrintRequest`, `TcpPrintResultDto` | `ReportingController` (`/api/v1/reporting/{templates,assignments,print/tcp}`) |
 | **`modules.backoffice`** | Implementa `TenantEntitlementPort` + `BackofficeTelemetryListener` | `/api/v1/backoffice/**` (ver [02_backoffice_backend_api_spec.md](../backoffice/sdd/02_backoffice_backend_api_spec.md)) |
-| **`modules.analytics`** | *(Stub `package-info.java`)* | Sin endpoints activos (planificado en `PB-024`) |
+| **`modules.staff`** | `StaffPublicApi`, `StaffArchiveGuard` | `StaffController` (`/api/v1/staff`) — Directorio multi-vertical de colaboradores y Papelera `STAFF` (`ADR-0041`) |
+| **`modules.scheduling`** | `SchedulingPublicApi`, `SchedulingStaffArchiveGuard` | `SchedulingController` (`/api/v1/scheduling/{disciplines,spaces,templates,calendar,occurrences}`) — Horarios híbridos y Papelera `SCHEDULING` (`ADR-0041`) |
+| **`modules.compensation`** | `CompensationPublicApi`, `CompensationStaffArchiveGuard` | `CompensationController` (`/api/v1/compensation/{policies,evaluate,settlements}`) — Cruce Turnos×Asistencias deduplicadas y cortes (`ADR-0041`) |
+| **`modules.analytics`** | *(Reportes screen-first `PB-103`)* | `AnalyticsReportController` (`/api/v1/reports/{access,coaches,stock}`) |
 
 ---
 

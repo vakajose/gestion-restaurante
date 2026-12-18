@@ -5,8 +5,8 @@ import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.analytics.api.AccessReportDto;
 import com.restaurant.app.modules.analytics.api.CoachCommissionsReportDto;
 import com.restaurant.app.modules.analytics.api.StockReportDto;
-import com.restaurant.app.modules.coaches.api.CoachCommissionReportSnapshotDto;
-import com.restaurant.app.modules.coaches.api.CoachPublicApi;
+import com.restaurant.app.modules.compensation.api.CompensationPublicApi;
+import com.restaurant.app.modules.compensation.api.CompensationReportSnapshotDto;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.InventoryPublicApi;
@@ -31,18 +31,18 @@ class AnalyticsReportService {
     private static final String DEFAULT_TIMEZONE = "America/La_Paz";
 
     private final SubscriptionPublicApi subscriptionPublicApi;
-    private final CoachPublicApi coachPublicApi;
+    private final CompensationPublicApi compensationPublicApi;
     private final InventoryPublicApi inventoryPublicApi;
     private final BranchPublicApi branchPublicApi;
 
     AnalyticsReportService(
         SubscriptionPublicApi subscriptionPublicApi,
-        CoachPublicApi coachPublicApi,
+        CompensationPublicApi compensationPublicApi,
         InventoryPublicApi inventoryPublicApi,
         BranchPublicApi branchPublicApi
     ) {
         this.subscriptionPublicApi = subscriptionPublicApi;
-        this.coachPublicApi = coachPublicApi;
+        this.compensationPublicApi = compensationPublicApi;
         this.inventoryPublicApi = inventoryPublicApi;
         this.branchPublicApi = branchPublicApi;
     }
@@ -131,20 +131,37 @@ class AnalyticsReportService {
             throw new ValidationException("La fecha inicial no puede ser posterior a la fecha final.");
         }
 
-        CoachCommissionReportSnapshotDto snap = coachPublicApi.getCommissionReport(
+        CompensationReportSnapshotDto snap = compensationPublicApi.getCompensationReport(
             tenantId, effectiveBranchId, effectiveFrom, effectiveTo, coachId
         );
+
+        List<CoachCommissionsReportDto.CoachSummaryRow> byStaff = snap.byStaff().stream()
+            .map(row -> new CoachCommissionsReportDto.CoachSummaryRow(
+                row.staffMemberId(),
+                row.staffMemberName(),
+                row.specialty(),
+                row.appliedModeLabel(),
+                row.batchesCount(),
+                row.shiftsCoveredCount(),
+                row.hoursWorked(),
+                row.validAttendancesCount(),
+                snap.totalCalculatedAmount(),
+                row.totalAmount(),
+                row.pendingAmount().add(row.approvedAmount()),
+                row.paidAmount()
+            ))
+            .toList();
 
         return new CoachCommissionsReportDto(
             effectiveFrom,
             effectiveTo,
             snap.totalEntries(),
-            snap.totalGrossAmount(),
-            snap.totalCommissionAmount(),
-            snap.pendingCommissionAmount(),
-            snap.paidCommissionAmount(),
-            snap.byCoach(),
-            snap.entries()
+            snap.totalCalculatedAmount(),
+            snap.totalFinalAmount(),
+            snap.pendingAmount(),
+            snap.paidAmount(),
+            byStaff,
+            snap.batches()
         );
     }
 

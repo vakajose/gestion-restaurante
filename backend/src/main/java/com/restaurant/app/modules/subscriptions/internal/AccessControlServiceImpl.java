@@ -18,6 +18,7 @@ import com.restaurant.app.modules.subscriptions.api.CheckInCredentialType;
 import com.restaurant.app.modules.subscriptions.api.CheckInRequest;
 import com.restaurant.app.modules.subscriptions.api.CheckInResultDto;
 import com.restaurant.app.modules.subscriptions.api.DailyAccessPointDto;
+import com.restaurant.app.modules.subscriptions.api.GrantedAttendanceRecordDto;
 import com.restaurant.app.modules.subscriptions.api.HourlyAccessPointDto;
 import com.restaurant.app.modules.subscriptions.api.OfflineCheckInBatchRequest;
 import com.restaurant.app.modules.subscriptions.api.OfflineCheckInSyncResultDto;
@@ -37,6 +38,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -565,6 +567,26 @@ class AccessControlServiceImpl {
             hourlyDistribution,
             recentLogs
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<GrantedAttendanceRecordDto> listGrantedAttendances(
+        UUID tenantId,
+        UUID branchId,
+        Instant fromUtc,
+        Instant toExclusiveUtc
+    ) {
+        return attendanceLogRepository.searchAnalyticsRange(tenantId, branchId, fromUtc, toExclusiveUtc).stream()
+            .filter(log -> isGranted(log.getDecision()))
+            .sorted(Comparator.comparing(AttendanceLog::getCheckedInAt))
+            .map(log -> new GrantedAttendanceRecordDto(
+                log.getId(),
+                log.getCustomerId(),
+                log.getSubscriptionId(),
+                log.getCheckedInAt(),
+                log.getDecision()
+            ))
+            .toList();
     }
 
     private boolean matchesAnalyticsFilters(

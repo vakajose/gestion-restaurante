@@ -394,7 +394,10 @@ class VerticalProfileCatalog {
     private VerticalProfileDto mergeWithPersisted(VerticalProfileDto defaults, VerticalProfileConfig config) {
         VerticalCapabilitiesDto capabilities = parseCapabilities(config.getCapabilitiesJson(), defaults.capabilities());
         Map<String, String> labels = parseLabels(config.getLabelsJson(), defaults.labels());
-        List<VerticalMenuSectionDto> menuSections = parseMenuSections(config.getMenuSectionsJson(), defaults.menuSections());
+        List<VerticalMenuSectionDto> menuSections = migratePersistedSections(
+            parseMenuSections(config.getMenuSectionsJson(), defaults.menuSections()),
+            defaults.menuSections()
+        );
         List<String> defaultPinnedApps = parseDefaultPinnedApps(config.getDefaultPinnedAppsJson(), defaults.defaultPinnedApps());
 
         return new VerticalProfileDto(
@@ -417,6 +420,73 @@ class VerticalProfileCatalog {
             List.of(),
             defaultPinnedApps
         );
+    }
+
+    private List<VerticalMenuSectionDto> migratePersistedSections(
+        List<VerticalMenuSectionDto> persisted,
+        List<VerticalMenuSectionDto> defaults
+    ) {
+        boolean hasTeamSection = persisted.stream().anyMatch(s -> "team-scheduling".equals(s.id()));
+        boolean hasLegacyCoaches = false;
+        List<VerticalMenuSectionDto> cleaned = new ArrayList<>(persisted.size() + 1);
+        for (VerticalMenuSectionDto s : persisted) {
+            List<VerticalMenuItemDto> updatedItems = new ArrayList<>(s.items().size());
+            for (VerticalMenuItemDto item : s.items()) {
+                if ("gym-coaches".equals(item.id()) || "COACHES_MANAGEMENT".equals(item.programCode())) {
+                    hasLegacyCoaches = true;
+                    continue;
+                }
+                if ("company".equals(item.id()) && item.children() != null) {
+                    List<VerticalMenuChildDto> children = item.children().stream()
+                        .map(c -> "users".equals(c.id()) && "Personal".equalsIgnoreCase(c.label())
+                            ? new VerticalMenuChildDto(
+                                c.id(), "Usuarios", c.route(), c.queryParams(), c.testId(), c.exactRoute(),
+                                c.visible(), c.requiredCapability(), c.permissions(), c.anyPermissions(), c.roles(), c.programCode()
+                            )
+                            : c)
+                        .toList();
+                    item = new VerticalMenuItemDto(
+                        item.id(), item.label(), item.shortLabel(), item.icon(), item.route(), item.queryParams(),
+                        item.testId(), item.exactRoute(), item.defaultExpanded(), item.visible(), item.requiredCapability(),
+                        item.permissions(), item.anyPermissions(), item.roles(), children, item.programCode()
+                    );
+                }
+                if ("reports-center".equals(item.id()) && item.anyPermissions() != null && item.anyPermissions().contains("coaches:read")) {
+                    List<String> nextPerms = item.anyPermissions().stream()
+                        .map(p -> "coaches:read".equals(p) ? "compensation:read" : p)
+                        .toList();
+                    item = new VerticalMenuItemDto(
+                        item.id(), item.label(), item.shortLabel(), item.icon(), item.route(), item.queryParams(),
+                        item.testId(), item.exactRoute(), item.defaultExpanded(), item.visible(), item.requiredCapability(),
+                        item.permissions(), nextPerms, item.roles(), item.children(), item.programCode()
+                    );
+                }
+                updatedItems.add(item);
+            }
+            if (!updatedItems.isEmpty()) {
+                cleaned.add(new VerticalMenuSectionDto(s.id(), s.caption(), s.visible(), List.copyOf(updatedItems)));
+            }
+        }
+        if ((hasLegacyCoaches || !hasTeamSection)) {
+            defaults.stream()
+                .filter(d -> "team-scheduling".equals(d.id()))
+                .findFirst()
+                .ifPresent(teamSec -> {
+                    int adminIdx = -1;
+                    for (int i = 0; i < cleaned.size(); i++) {
+                        if ("admin".equals(cleaned.get(i).id())) {
+                            adminIdx = i;
+                            break;
+                        }
+                    }
+                    if (adminIdx >= 0) {
+                        cleaned.add(adminIdx, teamSec);
+                    } else {
+                        cleaned.add(teamSec);
+                    }
+                });
+        }
+        return List.copyOf(cleaned);
     }
 
     List<VerticalMenuSectionDto> validateAndNormalizeMenu(List<VerticalMenuSectionDto> rawSections) {
@@ -772,7 +842,7 @@ class VerticalProfileCatalog {
                         true,
                         null,
                         List.of(),
-                        List.of("reports:view", "access:logs_read", "coaches:read", "inventory:read"),
+                        List.of("reports:view", "access:logs_read", "compensation:read", "inventory:read"),
                         List.of(),
                         List.of(),
                         "REPORTS_CENTER"
@@ -978,6 +1048,7 @@ class VerticalProfileCatalog {
                     )
                 )
             ),
+            buildTeamAndSchedulingSection("Equipo y Horarios"),
             buildConsolidatedAdminSection("Administración y Sistema")
         );
     }
@@ -1083,24 +1154,6 @@ class VerticalProfileCatalog {
                         List.of(),
                         List.of(),
                         "SUBSCRIPTIONS_PLANS"
-                    ),
-                    new VerticalMenuItemDto(
-                        "gym-coaches",
-                        "Coaches y Comisiones",
-                        "Coaches",
-                        "users-group",
-                        "/coaches",
-                        Map.of(),
-                        "nav-gym-coaches",
-                        false,
-                        false,
-                        true,
-                        "hasSubscriptions",
-                        List.of(),
-                        List.of("coaches:read", "coaches:write"),
-                        List.of(),
-                        List.of(),
-                        "COACHES_MANAGEMENT"
                     ),
                     new VerticalMenuItemDto(
                         "gym-kiosk",
@@ -1355,13 +1408,14 @@ class VerticalProfileCatalog {
                         true,
                         null,
                         List.of(),
-                        List.of("reports:view", "access:logs_read", "coaches:read", "inventory:read"),
+                        List.of("reports:view", "access:logs_read", "compensation:read", "inventory:read"),
                         List.of(),
                         List.of(),
                         "REPORTS_CENTER"
                     )
                 )
             ),
+            buildTeamAndSchedulingSection("Equipo y Horarios"),
             buildConsolidatedAdminSection("Administración y Sistema")
         );
     }
@@ -1440,7 +1494,7 @@ class VerticalProfileCatalog {
                         true,
                         null,
                         List.of(),
-                        List.of("reports:view", "access:logs_read", "coaches:read", "inventory:read"),
+                        List.of("reports:view", "access:logs_read", "compensation:read", "inventory:read"),
                         List.of(),
                         List.of(),
                         "REPORTS_CENTER"
@@ -1579,28 +1633,57 @@ class VerticalProfileCatalog {
                         List.of(),
                         List.of(),
                         "ACCESS_RECEPTION"
-                    ),
-                    new VerticalMenuItemDto(
-                        "gym-coaches",
-                        "Coaches y Comisiones",
-                        "Coaches",
-                        "users-group",
-                        "/coaches",
-                        Map.of(),
-                        "nav-gym-coaches",
-                        false,
-                        false,
-                        true,
-                        "hasSubscriptions",
-                        List.of(),
-                        List.of("coaches:read", "coaches:write"),
-                        List.of(),
-                        List.of(),
-                        "COACHES_MANAGEMENT"
                     )
                 )
             ),
+            buildTeamAndSchedulingSection("EQUIPO Y HORARIOS"),
             buildConsolidatedAdminSection("ADMINISTRACIÓN Y SISTEMA")
+        );
+    }
+
+    private static VerticalMenuSectionDto buildTeamAndSchedulingSection(String caption) {
+        return new VerticalMenuSectionDto(
+            "team-scheduling",
+            caption,
+            true,
+            List.of(
+                new VerticalMenuItemDto(
+                    "staff",
+                    "Personal",
+                    "Personal",
+                    "users-group",
+                    "/staff",
+                    Map.of(),
+                    "nav-staff",
+                    false,
+                    false,
+                    true,
+                    null,
+                    List.of(),
+                    List.of("staff:read", "staff:write", "compensation:read"),
+                    List.of(),
+                    List.of(),
+                    "STAFF_MANAGEMENT"
+                ),
+                new VerticalMenuItemDto(
+                    "scheduling",
+                    "Horarios y Turnos",
+                    "Horarios",
+                    "calendar",
+                    "/scheduling",
+                    Map.of(),
+                    "nav-scheduling",
+                    false,
+                    false,
+                    true,
+                    null,
+                    List.of(),
+                    List.of("scheduling:read", "scheduling:write"),
+                    List.of(),
+                    List.of(),
+                    "SCHEDULING_CALENDAR"
+                )
+            )
         );
     }
 
@@ -1628,7 +1711,7 @@ class VerticalProfileCatalog {
                     List.of(
                         new VerticalMenuChildDto("company-profile", "Empresa", "/company", Map.of("tab", "company"), "nav-company-profile", false, true, null, List.of("company:read"), List.of(), List.of(), "COMPANY_BRANCHES"),
                         new VerticalMenuChildDto("company-branches", "Sucursales", "/company", Map.of("tab", "branches"), "nav-company-branches", false, true, null, List.of("branches:read"), List.of(), List.of(), "COMPANY_BRANCHES"),
-                        new VerticalMenuChildDto("users", "Personal", "/company", Map.of("tab", "users"), "nav-users", false, true, null, List.of("users:read"), List.of(), List.of(), "USERS_MANAGEMENT"),
+                        new VerticalMenuChildDto("users", "Usuarios", "/company", Map.of("tab", "users"), "nav-users", false, true, null, List.of("users:read"), List.of(), List.of(), "USERS_MANAGEMENT"),
                         new VerticalMenuChildDto("roles", "Roles y Privilegios", "/company", Map.of("tab", "roles"), "nav-roles", false, true, null, List.of(), List.of("users:read", "roles:manage"), List.of("ADMIN_TENANT", "SUPERADMIN"), "ROLES_PRIVILEGES"),
                         new VerticalMenuChildDto("company-trash", "Papelera", "/company", Map.of("tab", "trash"), "nav-company-trash", false, true, null, List.of("company:recycle_bin"), List.of(), List.of("ADMIN_TENANT", "SUPERADMIN"), "COMPANY_RECYCLE_BIN")
                     ),

@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ReportsComponent, buildPrintableReportHtml } from './reports.component';
 import { ReportsService } from '../../core/services/reports.service';
-import { CoachesService } from '../../core/services/coaches.service';
+import { StaffService } from '../../core/services/staff.service';
 import { CustomerService } from '../../core/services/customer.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
@@ -127,7 +127,7 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
       providers: [
         provideRouter([]),
         { provide: ReportsService, useValue: reportsMock },
-        { provide: CoachesService, useValue: { listCoaches: vi.fn().mockReturnValue(of([])) } },
+        { provide: StaffService, useValue: { listStaff: vi.fn().mockReturnValue(of([])) } },
         {
           provide: CustomerService,
           useValue: {

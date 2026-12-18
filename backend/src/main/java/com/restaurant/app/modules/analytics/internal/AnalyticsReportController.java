@@ -42,7 +42,7 @@ class AnalyticsReportController {
     }
 
     @GetMapping("/coach-commissions")
-    @PreAuthorize("hasAnyAuthority('reports:view', 'coaches:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    @PreAuthorize("hasAnyAuthority('reports:view', 'compensation:read', 'staff:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<CoachCommissionsReportDto> getCoachCommissionsReport(
         @RequestParam(required = false) UUID branchId,
         @RequestParam(required = false) UUID coachId,

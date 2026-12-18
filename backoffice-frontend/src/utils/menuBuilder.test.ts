@@ -9,13 +9,18 @@ import {
 } from './menuBuilder';
 
 describe('menuBuilder presets (Sprint 10)', () => {
-  it('incluye gym-coaches (/coaches) y reports-center (/reports) en ERP_SCREEN_PRESETS', () => {
-    const coaches = ERP_SCREEN_PRESETS.find((p) => p.id === 'gym-coaches');
+  it('incluye staff (/staff), scheduling (/scheduling) y reports-center (/reports) en ERP_SCREEN_PRESETS', () => {
+    const staff = ERP_SCREEN_PRESETS.find((p) => p.id === 'staff');
+    const scheduling = ERP_SCREEN_PRESETS.find((p) => p.id === 'scheduling');
     const reports = ERP_SCREEN_PRESETS.find((p) => p.id === 'reports-center');
 
-    expect(coaches).toBeDefined();
-    expect(coaches?.route).toBe('/coaches');
-    expect(coaches?.programCode).toBe('COACHES_MANAGEMENT');
+    expect(staff).toBeDefined();
+    expect(staff?.route).toBe('/staff');
+    expect(staff?.programCode).toBe('STAFF_MANAGEMENT');
+
+    expect(scheduling).toBeDefined();
+    expect(scheduling?.route).toBe('/scheduling');
+    expect(scheduling?.programCode).toBe('SCHEDULING_CALENDAR');
 
     expect(reports).toBeDefined();
     expect(reports?.route).toBe('/reports');

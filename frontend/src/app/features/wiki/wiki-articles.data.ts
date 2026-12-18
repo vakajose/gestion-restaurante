@@ -8,6 +8,7 @@ export interface WikiArticle {
     | 'Catálogo y Ventas'
     | 'Inventario y Stock'
     | 'Gimnasio y Membresías'
+    | 'Personal y Horarios'
     | 'Impresión de Tickets'
     | 'Configuración y Seguridad';
   summary: string;
@@ -277,6 +278,114 @@ Para un aislamiento total que garantice que ninguna tecla rápida escape hacia o
 2. Copia el archivo **interception.dll** (carpeta \`library\\x64\`) junto a \`tecton-kiosk-bridge.exe\`.
 3. Abre **Símbolo del sistema (CMD) como Administrador**, entra a la carpeta \`command line installer\` y ejecuta: \`install-interception.exe /install\`.
 4. **Reinicia la PC**. Al iniciar nuevamente **Tecton Kiosk Bridge** (ícono **T**), selecciona **Modo 2: Driver Kernel (Interception)** en la ventana de control.
+    `.trim(),
+  },
+  {
+    id: 'horarios-y-turnos',
+    title: 'Horarios y Turnos: Disciplinas, Salones, Plantillas y Coberturas',
+    category: 'Personal y Horarios',
+    summary: 'Desde crear disciplinas y plantillas semanales hasta registrar suplencias, turnos extraordinarios y detectar solapamientos.',
+    tags: ['horarios', 'turnos', 'calendario', 'disciplinas', 'salones', 'suplencias', 'solapamiento'],
+    verticals: ['ALL'],
+    anyPermissions: ['scheduling:read', 'scheduling:write'],
+    markdown: `
+# Horarios y Turnos de Operación
+
+Organiza los bloques horarios de tu negocio, desde una rutina sencilla de apertura y cierre hasta clases simultáneas en varios salones con suplencias e instructores dedicados.
+
+## Nivel 1: Configuración base (Disciplinas y Salones)
+Antes de armar tu calendario semanal, define qué actividades se realizan y en qué espacios físicos:
+
+1. Entra a **Horarios y Turnos** y abre la pestaña **Disciplinas y Salones**.
+2. En **Disciplinas y Modalidades**, pulsa **Nueva disciplina**, elige un nombre y un color para distinguirlo rápido en el calendario, y selecciona su modalidad:
+   - **Clase dirigida:** clases con horario específico como *Spinning*, *CrossFit*, *Pilates* o *Zumba*.
+   - **Área abierta:** atención general continua en un área física, como *Musculación Abierta* o *Atención en Piso*.
+3. Si activas **Disciplina de área abierta por defecto**, cualquier socio con plan de acceso libre que marque su entrada durante ese horario quedará vinculado automáticamente a ese turno al evaluar la asistencia del colaborador a cargo.
+4. En **Salones y Espacios**, registra cada sala o ambiente de la sucursal (por ejemplo, *Salón Principal*, *Sala Spinning*) con una capacidad referencial de personas.
+5. Si ya no usarás temporalmente una disciplina o salón, puedes **Desactivar** el registro para pausarlo sin perder su historial; solo cuando desees retirarlo de forma definitiva usa **Archivar** para enviarlo a la **Papelera** en **Empresa**.
+
+> CONSEJO: Puedes crear una disciplina llamada **Turno Operativo** en modo **Área abierta** si tu negocio no da clases dirigidas y solo necesitas organizar turnos de apertura, tarde o cierre para caja, cocina o recepción.
+
+## Nivel 2: Armar tu semana recurrente (Plantillas de Turnos)
+Cuando repites los mismos horarios todas las semanas, no cargues día por día:
+
+1. Abre la pestaña **Plantillas de Turnos** y haz clic en **Nueva plantilla**.
+2. En el **Paso 1**, asigna un nombre referencial (ejemplo: *Musculación Mañana*), elige la disciplina, el salón y el **colaborador titular** (puedes dejarlo sin asignar al principio y completarlo después).
+3. En el **Paso 2**, marca los días de la semana (**Lun** a **Dom**), define la hora de inicio y fin, y fija desde qué fecha entra en vigencia.
+4. Si un horario corresponde solo a una temporada o campaña temporal (por ejemplo, *Horario de Verano*), completa también **Vigente hasta** para que deje de proyectarse automáticamente al finalizar esa fecha.
+5. Desde la tabla puedes **Pausar** una plantilla en cualquier momento si ese bloque se suspende temporalmente, sin necesidad de volver a configurarlo.
+
+## Nivel 3: Operación diaria en el Calendario
+La pestaña **Calendario** muestra todos los turnos proyectados a partir de tus plantillas activas junto con los cambios puntuales de cada día:
+
+- **Dos formas de verlo:** cambia arriba entre **Vista Semanal** (7 columnas por día con colores) y **Vista Cronológica** (lista tabular ordenada por fecha y hora).
+- **Filtros rápidos:** filtra por **Disciplina**, **Colaborador** o **Salón** y navega entre **Semana anterior**, **Hoy** y **Semana siguiente**.
+- **Registrar lo que ocurrió en un turno:** haz clic sobre cualquier turno del calendario para abrir su panel lateral y actualizar el estado de cobertura:
+  - **Cubierto:** confirma que el colaborador titular atendió el turno con normalidad.
+  - **Suplencia:** cambia el **Instructor suplente** por quien cubrió ese día específico sin alterar la plantilla de las semanas siguientes.
+  - **Ausencia** o **Cancelado:** deja constancia de que el colaborador no asistió o que la sesión se suspendió ese día (así tampoco se contabilizará como cubierto en su evaluación).
+  - **Revertir excepción:** si te equivocaste al cargar un cambio o una suplencia, este botón devuelve ese día exactamente al estado base de su plantilla.
+- **Turno extraordinario:** usa el botón **Turno extraordinario** cuando necesites programar una clase especial, taller de fin de semana o refuerzo puntual fuera de tus plantillas semanales.
+
+## Nivel 4: Casos complejos y solapamientos
+- **Actividades simultáneas en la misma franja:** si de 18:00 a 19:00 funcionan *Musculación Abierta* con un instructor y *Spinning* en otra sala con otro instructor, ambos turnos mostrarán la etiqueta **Solapamiento** como advertencia visual. Esto te ayuda a evitar asignar a la misma persona en dos salones al mismo tiempo y a revisar con criterio las asistencias captadas en esa hora.
+- **Socios con horario libre frente a clases simultáneas:** cuando tus socios tienen acceso libre a cualquier hora sin reserva por clase, las asistencias en esa franja se reflejarán en el turno del área abierta por defecto o aparecerán advertidas en la evaluación cuando coexistan varias disciplinas, para que coordinación tome la decisión final al revisar el detalle.
+
+> IMPORTANTE: Ninguna modificación en una ocurrencia puntual del calendario altera las plantillas futuras. Para cambiar definitivamente el horario o el titular de todas las semanas siguientes, edita directamente la plantilla correspondiente.
+    `.trim(),
+  },
+  {
+    id: 'personal-y-compensaciones',
+    title: 'Personal: Directorio, Coberturas, Evaluación y Pagos',
+    category: 'Personal y Horarios',
+    summary: 'Administra colaboradores internos o externos, audita sus coberturas y evalúa turnos, asistencias y cortes de pago.',
+    tags: ['personal', 'colaboradores', 'coaches', 'pagos', 'liquidaciones', 'coberturas', 'asistencia'],
+    verticals: ['ALL'],
+    anyPermissions: ['staff:read', 'staff:write', 'compensation:read', 'compensation:write'],
+    markdown: `
+# Gestión de Personal y Compensaciones Operativas
+
+Administra en un solo lugar a todo tu equipo operativo —instructores, recepcionistas, cajeros, operaciones o limpieza externa— separado de los permisos técnicos de acceso al sistema.
+
+## Nivel 1: Directorio de Colaboradores (sin complicarte)
+En la pestaña **Colaboradores** llevas el padrón real de personas que trabajan o prestan servicio en la sucursal:
+
+1. Pulsa **Nuevo colaborador** para abrir el formulario lateral y completa nombre, documento, contacto y especialidad o área.
+2. Elige su **Categoría operativa** (*Instructor / Coach*, *Recepción*, *Caja / Mostrador*, *Operaciones / Cocina*, *Limpieza / Mantenimiento* u *Otro rol operativo*) y su **Tipo de vínculo**:
+   - **Personal interno:** parte de tu equipo habitual.
+   - **Externo / Tercerizado:** proveedores de servicio recurrente o instructores invitados por clase (separados de compras de mercadería).
+3. **Usuario del sistema opcional:** si el colaborador además opera el software (por ejemplo, un cajero o recepcionista), puedes enlazarlo en **Usuario del ERP vinculado**. Quienes no usan pantallas (por ejemplo, un instructor o personal de limpieza) se registran sin cuenta de acceso.
+4. Si una persona deja de trabajar temporalmente o de forma permanente, usa **Desactivar** para conservar todo su historial, o **Archivar** para enviarla a **Papelera** en **Empresa** (el sistema bloqueará el archivo si aún tiene cortes sin liquidar).
+
+## Nivel 2: Auditar Coberturas y Excepciones antes de liquidar
+La pestaña **Coberturas y Excepciones** reúne el historial real de turnos de **Horarios y Turnos** filtrado por colaborador y cualquier rango de fechas (por ejemplo, una quincena o un mes completo):
+
+- Muestra contadores rápidos de **Programados**, **Cubiertos**, **Suplencias** (indicando quién era el titular original), **Ausencias** y **Cancelados**.
+- Sirve para confirmar de un vistazo que no falte cargar ninguna suplencia ni ausencia antes de calcular montos a pagar. Si necesitas corregir algún día, utiliza el enlace **Ir a Horarios y Turnos**.
+
+## Nivel 3: Evaluar Asistencias y Configurar Modalidades de Pago
+Desde la pestaña **Evaluación y Pagos** puedes respaldar con datos objetivos cuánto corresponde pagar a un colaborador:
+
+1. Selecciona al **Colaborador**, define el rango **Desde / Hasta** (y opcionalmente una disciplina) y pulsa **Evaluar**.
+2. El tablero muestra **Turnos cubiertos**, **Horas trabajadas**, **Asistencias válidas frente a marcaciones totales**, **Socios únicos** y el **Monto sugerido**, además del detalle turno por turno.
+3. **Ventana anti-rebote automática:** si un socio pasa su credencial dos veces en pocos minutos (por ejemplo, a las 07:00 y a las 07:05 por duda), ambas marcaciones quedan guardadas en la bitácora de accesos, pero en la evaluación del colaborador el sistema cuenta **una sola asistencia válida** dentro de la ventana configurada en **Parámetros del Sistema** (por defecto, **60 minutos**).
+4. En el botón **Configurar política** puedes elegir entre **5 modalidades de cálculo**:
+   - **Solo evidencia (decisión manual):** ejemplo recomendado al inicio; te entrega turnos, horas y asistencias reales para que tú ingreses el monto final manualmente en el borrador.
+   - **Fijo por período:** ejemplo para recepcionista, cajero o limpieza con acuerdo **Diario**, **Semanal**, **Quincenal** o **Mensual**, independiente de la asistencia.
+   - **Por hora trabajada:** ejemplo para un instructor de planta que cubre un bloque de 4 horas cada mañana con una tarifa por hora.
+   - **Fijo por turno / clase:** ejemplo para clases dirigidas (como *Spinning*) o limpiezas por visita, pagando un monto fijo por cada turno cubierto.
+   - **Por asistente válido:** ejemplo donde se multiplica la tarifa acordada por cada asistencia válida (ya filtrada por la ventana anti-rebote) registrada en sus turnos.
+
+## Nivel 4: Flujo formal de Liquidaciones y Configuraciones Avanzadas
+- **Política general y excepciones por disciplina:** puedes definir una tarifa general para todo el colaborador y, adicionalmente, configurar otra política específica para una disciplina concreta cuando cobre distinto por esa clase.
+- **Cortes auditables paso a paso:**
+  1. Pulsa **Generar borrador de corte** para congelar la foto de ese período en estado **Borrador**.
+  2. Mientras esté en **Borrador**, usa **Editar ajuste** si deseas sumar un bono o restar un adelanto/descuento dejando una nota justificativa.
+  3. Un responsable autorizado pulsa **Aprobar** para dejar firme el monto (**Aprobado**).
+  4. Al realizar el desembolso, pulsa **Marcar pagado** y confirma en la ventana de verificación (**Pagado**), o usa **Anular** si corresponde descartar un borrador o corte aprobado antes de pagarlo.
+- **Cómo interpreta el sistema las alertas:** si un bloque tuvo **Solapamiento** con otra disciplina en el mismo horario, aparecerá marcado tanto en el resumen como en la fila de ese turno para que lo tomes en cuenta antes de aprobar el corte.
+
+> IMPORTANTE: Las **Evaluaciones y Liquidaciones** de Personal funcionan de forma independiente a la caja diaria del Punto de Venta, para que puedas usar únicamente el directorio, solo el respaldo de asistencias, o todo el flujo de pagos según lo que necesite tu negocio.
     `.trim(),
   },
 ];

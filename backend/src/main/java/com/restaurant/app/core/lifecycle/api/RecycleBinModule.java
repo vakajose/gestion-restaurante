@@ -5,7 +5,8 @@ public enum RecycleBinModule {
     INVENTORY("Inventario"),
     CUSTOMERS("Clientes y Socios"),
     SUBSCRIPTIONS("Suscripciones"),
-    COACHES("Coaches"),
+    STAFF("Personal"),
+    SCHEDULING("Horarios y Turnos"),
     COMMERCIAL("Precios y Promociones"),
     SECURITY("Usuarios y Roles"),
     REPORTING("Plantillas de Impresión");

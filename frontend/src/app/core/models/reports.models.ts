@@ -1,5 +1,5 @@
 import { AccessDecision, AttendanceLogDto } from './gym.models';
-import { CoachCommissionEntryDto, CoachSettlementSummaryDto } from './coaches.models';
+import { StaffSettlementBatchDto } from './compensation.models';
 import { StockBalanceDto } from './inventory.models';
 
 export interface AccessReportFilterParams {
@@ -37,6 +37,21 @@ export interface AccessReportDto {
   recentLogs: AttendanceLogDto[];
 }
 
+export interface CoachSummaryRowDto {
+  coachId: string;
+  coachName: string;
+  specialty?: string | null;
+  appliedModeLabel?: string | null;
+  entriesCount: number;
+  shiftsCoveredCount: number;
+  hoursWorked: number;
+  validAttendancesCount: number;
+  grossAmount: number;
+  totalCommission: number;
+  pendingCommission: number;
+  paidCommission: number;
+}
+
 export interface CoachCommissionsReportDto {
   fromDate: string;
   toDate: string;
@@ -45,8 +60,8 @@ export interface CoachCommissionsReportDto {
   totalCommissionAmount: number;
   pendingCommissionAmount: number;
   paidCommissionAmount: number;
-  byCoach: CoachSettlementSummaryDto[];
-  entries: CoachCommissionEntryDto[];
+  byCoach: CoachSummaryRowDto[];
+  entries: StaffSettlementBatchDto[];
 }
 
 export interface StockReportDto {

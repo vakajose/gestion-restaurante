@@ -29,6 +29,11 @@ describe('WikiComponent', () => {
     permissions: ['pos:access', 'settings:read', 'inventory:read', 'catalog:write', 'finance:shifts'],
   };
 
+  const staffAdminUser: UserDto = {
+    ...adminUser,
+    role: 'SUPERVISOR',
+    permissions: ['pos:access', 'scheduling:read', 'staff:read', 'compensation:read'],
+  };
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [WikiComponent],
@@ -53,6 +58,16 @@ describe('WikiComponent', () => {
     const adminTitles = component.authorizedArticles().map((a) => a.id);
     expect(adminTitles).toContain('impresion-termica-escpos');
     expect(adminTitles).toContain('seguridad-roles-parametros');
+    expect(adminTitles).toContain('horarios-y-turnos');
+    expect(adminTitles).toContain('personal-y-compensaciones');
+
+    authService.currentUser.set(staffAdminUser);
+    fixture.detectChanges();
+    const staffTitles = component.authorizedArticles().map((a) => a.id);
+    expect(staffTitles).toContain('horarios-y-turnos');
+    expect(staffTitles).toContain('personal-y-compensaciones');
+    expect(cashierTitles).not.toContain('horarios-y-turnos');
+    expect(cashierTitles).not.toContain('personal-y-compensaciones');
   });
 
   it('debe buscar artículos por término y cambiar el lector al hacer clic', () => {
