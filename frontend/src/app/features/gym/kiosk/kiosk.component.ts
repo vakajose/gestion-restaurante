@@ -40,7 +40,7 @@ interface BarcodeDetectorLike {
 }
 
 const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←'];
-const KIOSK_UI_PREFS_KEY = 'tecton_kiosk_ui_prefs_v1';
+const KIOSK_UI_PREFS_STORAGE_ID = 'tecton_kiosk_ui_prefs_v1';
 
 interface KioskUiPrefs {
   showQrPanel: boolean;
@@ -587,7 +587,7 @@ export class KioskComponent implements OnInit, OnDestroy {
 
   private loadUiPrefs(): void {
     try {
-      const raw = localStorage.getItem(KIOSK_UI_PREFS_KEY);
+      const raw = localStorage.getItem(KIOSK_UI_PREFS_STORAGE_ID);
       if (!raw) {
         return;
       }
@@ -615,7 +615,7 @@ export class KioskComponent implements OnInit, OnDestroy {
         showCiPanel: this.showCiPanel(),
         zoomPercent: this.zoomPercent(),
       };
-      localStorage.setItem(KIOSK_UI_PREFS_KEY, JSON.stringify(payload));
+      localStorage.setItem(KIOSK_UI_PREFS_STORAGE_ID, JSON.stringify(payload));
     } catch {
       // Ignorar fallos de almacenamiento privado
     }
