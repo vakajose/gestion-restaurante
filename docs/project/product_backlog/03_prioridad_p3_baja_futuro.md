@@ -101,3 +101,21 @@ status: "active"
 - **Prioridad:** `P3 - Baja / Futuro` | **Estado:** `En Backlog`
 - **Contexto:** Separado explícitamente de `Personal y Colaboradores` (`PB-109`, [`ADR-0041`](../../adr/0041_staff_scheduling_and_operational_compensation.md)) para evitar mezclar cuentas contables de proveedores de productos/servicios corporativos con compensaciones operativas de personal.
 - **Alcance:** Catálogo multi-rubro de proveedores, órdenes/facturas de compra ligadas a lotes de inventario (`PB-100`), servicios recurrentes de terceros, gastos corporativos y cuentas por pagar preparadas para futura integración contable.
+
+---
+
+<a id="pb-112"></a>
+### PB-112 [`INI-03`] [AUTOMATION/CORE/MULTI-MODULE]: Motor Genérico de Automatización por Eventos (`ECA: Evento → Condición → Acción`)
+- **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
+- **Prioridad:** `P3 - Baja / Futuro` | **Estado:** `En Backlog`
+- **Contexto:** Actualmente la asignación automática en el alta de cliente funciona mediante `subscription_plan_triggers` (`trigger_source = 'CUSTOMER_ONBOARDING'`), suficiente para el MVP. Sin embargo, para escalar reglas de negocio configurables por empresa sin quemar condiciones ni acoplar módulos en código Java, se plantea un motor transversal `modules.automation`.
+- **Arquitectura Propuesta:**
+  - Tabla declarativa `automation_rules` (`tenant_id`, `branch_id`, `trigger_event`, `conditions_json`, `action_type`, `action_payload_json`, `priority`, `is_active`).
+  - **Sin reescribir listeners actuales:** los listeners estructurales existentes (`InventoryEventListener`, `SubscriptionEventListener`, `AccessLiveStreamService`, `BackofficeTelemetryListener`, `TenantAuditEventListener`) se mantienen intactos garantizando invariantes ACID/Kardex/SSE/Auditoría; el motor ECA se suscribe **en paralelo** a los eventos de dominio `.api` y despacha a `Map<ActionType, RuleActionHandler>` (Strategy).
+  - Separación clara respecto a `SystemParameter` (interruptores técnicos/operativos vs reglas de negocio por evento).
+- **Casos de Uso Objetivo Multi-Módulo:**
+  1. *Gimnasio / CRM:* prueba gratuita única anti-abuso validando historial previo por CI/documento en `CUSTOMER_CREATED`.
+  2. *Suscripciones:* flujo de retención/cortesía temporal al dispararse `SUBSCRIPTION_EXPIRED` o racha de inactividad.
+  3. *POS / Restaurante y Gimnasio:* generación automática de cupón, puntos o cortesía en `ORDER_PAID` por monto mínimo o cumpleaños.
+  4. *Inventario:* alerta al responsable o borrador de reposición ante `STOCK_BELOW_MINIMUM` o lote próximo a vencer.
+  5. *Personal y Horarios:* ajuste/bono automático sugerido en liquidación al superar metas de asistencia válida o puntualidad sin ausencias.

@@ -83,6 +83,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | **PB-013** — Evolución a Modelo de Dominio Rico (`Rich Domain Model`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-013) |
 | **PB-015** — Extracción de Generador de Secuencia Diaria de Órdenes (`SRP`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-015) |
 | **PB-053** — Extracción del Motor Transversal de Autorizaciones (`core.authorization`) | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-053) |
+| **PB-112** — Motor Genérico de Automatización por Eventos (`ECA: Evento → Condición → Acción`) | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-112) |
 
 ---
 
