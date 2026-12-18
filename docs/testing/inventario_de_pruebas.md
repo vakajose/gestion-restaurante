@@ -8,7 +8,7 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-12-17"
+last_updated: "2026-12-18"
 status: "active"
 ---
 
@@ -16,14 +16,14 @@ status: "active"
 
 > ⬅️ **Navegación:** [Bóveda de Pruebas](./README.md) | [Detalle de Flujos y UAT](./casos_uat_y_regresion.md) | [Guía E2E Playwright](./e2e-testing-guide.md) | [Auditoría OWASP Sprint 8](../security/owasp_sprint8_audit.md) | [Observaciones y Hallazgos](../observaciones_y_hallazgos.md)
 
-Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`develop` Sprint 10, migraciones **`V1`–`V55`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
+Este documento es el **índice maestro vivo** de todas las pruebas del sistema (`develop` Sprint 10, migraciones **`V1`–`V56`**), categorizado por **Aplicación / Módulo**, **Nivel (N1–N4 según ADR-0017)** y con el registro completo de todas las suites ejecutables del repositorio.
 
 ---
 
 ## 1. Protocolo Obligatorio de Calidad (Checklist de Entrega)
 
 1. **Backend 100% Verde:** `cd backend && ./mvnw -B clean test spotbugs:check -Psecurity` (**`401` `@Test` ejecutados**, `0` fallos/errores/omitidos; incluye `RestaurantModularityTests` con `4` verificaciones ArchUnit, `FlywayMigrationTest` `V1`–`V55`, `StaffMemberIntegrationTest`, `ScheduleCalendarProjectorTest`, `SchedulingIntegrationTest`, `AttendanceDeduplicatorTest`, `CompensationIntegrationTest`, `ActuatorMetricsSecurityIntegrationTest`, `AccessLiveStreamServiceTest` con `3` pruebas de sincronización SSE post-commit sin deadlocks Modulith, `DailyMenuServiceUnlimitedQuotaTest` con `2` pruebas de incremento atómico sin contención `@Version` en ítems ilimitados, `Wave3LifecycleIntegrationTest` con `4`, `Wave2LifecycleIntegrationTest` con `5`, `SelectiveCaffeineCacheIntegrationTest` con `3` pruebas y `16` cachés Caffeine acotadas, `MenuAndRbacCacheIntegrationTest` con `5` pruebas `0` SQL en warm cache + `AFTER_COMMIT` + `REVOKE` + `ETag`/`304`, `CentralRecycleBinAndRbacIntegrationTest` con `4`, `VerticalProfileMenuContractTest` con `3`, `Wave1LifecycleLeakTest`, `Wave1LifecycleImpactTest`, `Wave1LifecycleExecutionIntegrationTest`, `ReportingServiceTest`, `SystemParameterCatalogTest` con `47` parámetros incluidos `scheduling.attendance_dedup_minutes` y `staff.attendance_enforcement_mode`, `ConfigurationServiceTest` con `7`, `PaymentSplitResolverTest` con `8`, `PosIntegrationTest` con `9`, `CashShiftServiceTest` con `12`, `AnalyticsReportsIntegrationTest` con `2`, `GlobalExceptionHandlerTest` con `13`, `HttpHardeningIntegrationTest`, `CustomerIntegrationTest`, `AgnosticPosAndCatalogIntegrationTest` con `5`, `DailyMenuAndServiceSessionIntegrationTests` con `7`, `DynamicComboCategoryAndFullMenuIntegrationTests` con `5`, `SubscriptionDomainEngineTest`, `SubscriptionsAndAccessIntegrationTest`, `OnboardingIntegrationTests` con `8`, `BackofficeVerticalIntegrationTest` con `4`, `ComboIntegrationTests` con `3`, y SpotBugs/FindSecBugs con `0` bugs y `0` errores).
-2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`84` archivos `.spec.ts` / `706` casos de prueba**).
+2. **ERP Frontend 100% Verde:** `cd frontend && npm run lint && npm test -- --watch=false && npm run build` (**`85` archivos `.spec.ts` / `710` casos de prueba**).
 3. **Backoffice Frontend 100% Verde:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build` (**`18` archivos `.test.*` / `44` tests**).
 4. **Regresión E2E Playwright:** `./scripts/run-e2e.sh` (soporta `E2E_BASE_URL=http://app.localhost`) / `cd frontend && npx playwright test --list` (**`11` archivos `.spec.ts` / `45` tests + `7` Page Objects**, cero `waitForTimeout`/`sleep`; ver [`e2e-testing-guide.md`](./e2e-testing-guide.md)). Suite multi-vertical + Gym + Sprint 10 (`sprint8-multivertical.spec.ts`, `sprint9b-gym.spec.ts`, `sprint10-operations.spec.ts`) certificada en vivo contra `testing-local` PostgreSQL 16 (`V1`–`V47`) + Chromium (**`5/5` PASS**, `0` 5xx, `0` `pageerror`); las suites legacy con atajos demo (`auth.spec.ts`, `pos.spec.ts`, `shift-lifecycle.spec.ts`, `sprint5-journey.spec.ts`, `sprint7-8-operations.spec.ts`, `catalog.spec.ts`, `finance.spec.ts`, `inventory.spec.ts`) requieren perfil `dev` por ocultamiento de `demo-admin-btn` en producción (`TASK-612`).
 5. **DevSecOps & SCA:** `./scripts/security/run-security-scan.sh --quick` (`failures=0`, `0` secretos, non-root Dockerfiles).
@@ -61,7 +61,7 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-CAT-003** | N4 (E2E) | Insumos base y categorías asociadas | ✅ Automatizado | `frontend/e2e/catalog.spec.ts` |
 | **TC-CAT-004** | N3 (Integr) | Contratos públicos `.api` de catálogo, combos base e inicialización | ✅ Automatizado | `CatalogPublicApiTest.java`, `ComboIntegrationTests.java`, `CatalogDataInitializerTest.java` |
 | **TC-CAT-005** | N2 / N3 | Catálogo visual, recorte WebP 4:3, almacenamiento `core.storage` y resolución cross-origin (`TASK-506`, `TASK-629`) | ✅ Automatizado | `MediaStorageServiceTest.java`, `CatalogIntegrationTest.java`, `api-base-url.interceptor.spec.ts`, `image-cropper-modal.component.spec.ts`, `catalog.component.spec.ts` |
-| **TC-CAT-006** | N2 / N3 | Asistente SKU secuencial, `<app-emoji-picker>` y prefijo (`TASK-507`) | ✅ Automatizado | `CatalogIntegrationTest.java`, `emoji-picker.component.spec.ts`, `catalog.component.spec.ts`, `catalog.service.spec.ts` |
+| **TC-CAT-006** | N2 / N3 | Asistente SKU secuencial, `<app-emoji-picker>`, prefijo y normalización SSOT `resolveCategoryEmoji` (`TASK-507`, `BUG-1018`) | ✅ Automatizado | `CatalogIntegrationTest.java`, `emoji-picker.component.spec.ts`, `category-icon.utils.spec.ts`, `catalog.component.spec.ts`, `catalog.service.spec.ts` |
 | **TC-CAT-007** | N2 / N3 | Edición de platos/categorías, aislamiento `catalog.scope_mode` por sucursal, clonado destino y CRUD seguro de insumos (`TASK-631`, `TASK-632`, `TASK-635`) | ✅ Automatizado | `CatalogIntegrationTest.java`, `catalog.component.spec.ts`, `catalog.service.spec.ts` |
 | **TC-MENU-001** | N2 / N3 | Plantillas de Menú del Día en `/catalog/menus` con tiempos y múltiples días (`V24`) | ✅ Automatizado | `DailyMenuServiceTest.java`, `DailyMenuAndServiceSessionIntegrationTests.java`, `daily-menus.component.spec.ts` |
 | **TC-MENU-002** | N4 (E2E) | Instanciación de Menú Diario al turno con cupos | ✅ Automatizado | `frontend/e2e/shift-lifecycle.spec.ts`, `ShiftMenuInstantiationTest.java` |

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CategoryDto } from '../../../../core/models/catalog.models';
+import { resolveCategoryEmoji } from '../../../utils/category-icon.utils';
 
 export type SellableFilterArchetype = 'ALL' | 'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' | 'SERVICE';
 
@@ -36,7 +37,7 @@ export type SellableFilterArchetype = 'ALL' | 'PHYSICAL_DIRECT' | 'PHYSICAL_PREP
           >
             <option value="">Todas las categorías</option>
             @for (cat of categories(); track cat.id) {
-              <option [value]="cat.id">{{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}</option>
+              <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }}</option>
             }
           </select>
         </div>
@@ -101,6 +102,7 @@ export type SellableFilterArchetype = 'ALL' | 'PHYSICAL_DIRECT' | 'PHYSICAL_PREP
   `,
 })
 export class SellableFilterComponent {
+  readonly categoryEmoji = resolveCategoryEmoji;
   readonly searchQuery = model<string>('');
   readonly selectedCategoryId = model<string>('');
   readonly selectedArchetype = model<SellableFilterArchetype>('ALL');

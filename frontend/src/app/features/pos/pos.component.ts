@@ -28,6 +28,7 @@ import { ReportPrintService, FALLBACK_POS_RECEIPT_TEMPLATE } from '../../core/re
 import { ReportingService } from '../../core/reporting/reporting.service';
 import { ReportTemplate } from '../../core/reporting/reporting.models';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
+import { resolveCategoryEmoji } from '../../shared/utils/category-icon.utils';
 import {
   CachedProduct,
   CartItem,
@@ -627,47 +628,9 @@ export class PosComponent implements OnInit {
     }
   }
 
-  // Mapeo seguro de iconos de categoría a emojis gastronómicos
+  // Mapeo seguro de iconos de categoría a emojis (SSOT compartido)
   private mapCategoryIcon(rawIcon?: string | null): string {
-    if (!rawIcon) return '🍽️';
-    const iconKey = rawIcon.trim().toLowerCase();
-    const iconMap: Record<string, string> = {
-      burger: '🍔',
-      hamburguesa: '🍔',
-      hamburguesas: '🍔',
-      fries: '🍟',
-      papas: '🍟',
-      cup: '🥤',
-      drink: '🥤',
-      bebida: '🥤',
-      bebidas: '🥤',
-      beer: '🍺',
-      cerveza: '🍺',
-      pizza: '🍕',
-      salad: '🥗',
-      ensalada: '🥗',
-      dessert: '🍰',
-      postre: '🍰',
-      postres: '🍰',
-      icecream: '🍨',
-      helado: '🍨',
-      coffee: '☕',
-      cafe: '☕',
-      chicken: '🍗',
-      pollo: '🍗',
-      meat: '🥩',
-      carne: '🥩',
-      taco: '🌮',
-      sandwich: '🥪',
-      soup: '🍲',
-      sopa: '🍲',
-      package: '🎁',
-      gift: '🎁',
-      combos: '🎁',
-      utensils: '🍴',
-      dish: '🍽️',
-    };
-    return iconMap[iconKey] || (rawIcon.length <= 4 ? rawIcon : '🍽️');
+    return resolveCategoryEmoji(rawIcon);
   }
 
   // Lista de categorías con conteo de platos y combos (filtra categorías vacías)

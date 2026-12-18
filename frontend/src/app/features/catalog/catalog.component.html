@@ -587,8 +587,8 @@
             @for (cat of categories(); track cat.id) {
               <div class="p-4 rounded-md border border-border dark:border-darkborder bg-white dark:bg-darkcard shadow-sm flex items-center justify-between">
                 <div class="flex items-center space-x-3">
-                  <div class="text-2xl w-10 h-10 rounded-md bg-lightprimary flex items-center justify-center">
-                    {{ cat.icon || '🍽️' }}
+                  <div class="text-2xl w-10 h-10 shrink-0 overflow-hidden rounded-md bg-lightprimary flex items-center justify-center">
+                    {{ categoryEmoji(cat.icon) }}
                   </div>
                   <div>
                     <div class="flex items-center gap-1.5">
@@ -748,7 +748,7 @@
                   data-testid="combo-category-select"
                 >
                   @for (cat of categories(); track cat.id) {
-                    <option [value]="cat.id">{{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}{{ cat.codePrefix ? ' (' + cat.codePrefix + ')' : '' }}</option>
+                    <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }}{{ cat.codePrefix ? ' (' + cat.codePrefix + ')' : '' }}</option>
                   }
                 </select>
                 @if (!hasComboCategory()) {
@@ -873,7 +873,7 @@
                           [attr.data-testid]="'combo-item-category-' + idx"
                         >
                           @for (cat of categories(); track cat.id) {
-                            <option [value]="cat.id">{{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}</option>
+                            <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }}</option>
                           }
                         </select>
                       } @else if (item.selectionSource === 'MENU_COURSE') {
@@ -1356,7 +1356,7 @@
                 class="form-control"
               >
                 @for (cat of categories(); track cat.id) {
-                  <option [value]="cat.id">{{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }} ({{ cat.codePrefix }})</option>
+                  <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }} ({{ cat.codePrefix }})</option>
                 }
               </select>
             </div>

@@ -105,21 +105,21 @@ BEGIN
     SELECT id INTO v_cat_mem FROM categories WHERE tenant_id = v_tenant_id AND name = 'Membresías y Pases' AND deleted_at IS NULL LIMIT 1;
     IF v_cat_mem IS NULL THEN
         INSERT INTO categories (id, tenant_id, name, icon, sort_order, code_prefix, is_active, created_at)
-        VALUES (gen_random_uuid(), v_tenant_id, 'Membresías y Pases', 'dumbbell', 1, 'MEM', TRUE, NOW())
+        VALUES (gen_random_uuid(), v_tenant_id, 'Membresías y Pases', '💪', 1, 'MEM', TRUE, NOW())
         RETURNING id INTO v_cat_mem;
     END IF;
 
     SELECT id INTO v_cat_beb FROM categories WHERE tenant_id = v_tenant_id AND name = 'Bebidas y Suplementos' AND deleted_at IS NULL LIMIT 1;
     IF v_cat_beb IS NULL THEN
         INSERT INTO categories (id, tenant_id, name, icon, sort_order, code_prefix, is_active, created_at)
-        VALUES (gen_random_uuid(), v_tenant_id, 'Bebidas y Suplementos', 'cup', 2, 'BEB', TRUE, NOW())
+        VALUES (gen_random_uuid(), v_tenant_id, 'Bebidas y Suplementos', '🥤', 2, 'BEB', TRUE, NOW())
         RETURNING id INTO v_cat_beb;
     END IF;
 
     SELECT id INTO v_cat_cmb FROM categories WHERE tenant_id = v_tenant_id AND name = 'Combos' AND deleted_at IS NULL LIMIT 1;
     IF v_cat_cmb IS NULL THEN
         INSERT INTO categories (id, tenant_id, name, icon, sort_order, code_prefix, is_active, created_at)
-        VALUES (gen_random_uuid(), v_tenant_id, 'Combos', 'box-minimalistic', 0, 'CMB', TRUE, NOW())
+        VALUES (gen_random_uuid(), v_tenant_id, 'Combos', '🎁', 0, 'CMB', TRUE, NOW())
         RETURNING id INTO v_cat_cmb;
     END IF;
 

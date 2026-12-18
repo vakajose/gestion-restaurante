@@ -11,6 +11,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { NavigationRegistryService } from '../../core/services/navigation-registry.service';
 import { VerticalProfileService } from '../../core/services/vertical-profile.service';
 import { resolveMediaUrl } from '../../core/config/runtime-env';
+import { resolveCategoryEmoji } from '../../shared/utils/category-icon.utils';
 import {
   BadgeComponent,
   ButtonComponent,
@@ -1587,6 +1588,8 @@ export class CatalogComponent implements OnInit {
     this.showCreateCategoryModal.set(true);
   }
 
+  readonly categoryEmoji = resolveCategoryEmoji;
+
   openEditCategoryModal(cat: CategoryDto): void {
     this.closeAllDrawers();
     this.clearAlerts();
@@ -1594,7 +1597,7 @@ export class CatalogComponent implements OnInit {
     this.newCategoryForm = {
       name: cat.name,
       codePrefix: cat.codePrefix || '',
-      icon: cat.icon || '🍽️',
+      icon: resolveCategoryEmoji(cat.icon),
       sortOrder: cat.sortOrder || 1,
     };
     this.isPrefixManuallyEdited.set(true);

@@ -1738,8 +1738,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
     }
 
     private void seedFastFoodDemo(UUID tenantId, UUID branchId) {
-        Category catFastFood = categoryRepository.save(new Category(tenantId, "Comidas Rápidas", "hamburger", 1));
-        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "cup-soda", 2));
+        Category catFastFood = categoryRepository.save(new Category(tenantId, "Comidas Rápidas", "🍔", 1));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "🥤", 2));
 
         Ingredient ingBread = saveDemoIngredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("10"));
         Ingredient ingBeef = saveDemoIngredient(tenantId, "Carne de Res Molida", "GRAM", new BigDecimal("1000"));
@@ -1798,9 +1798,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
     }
 
     private void seedTraditionalDemo(UUID tenantId, UUID branchId) {
-        Category catStarters = categoryRepository.save(new Category(tenantId, "Entradas y Sopas", "soup", 1));
-        Category catMains = categoryRepository.save(new Category(tenantId, "Platos Fuertes", "utensils", 2));
-        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres", "cake", 3));
+        Category catStarters = categoryRepository.save(new Category(tenantId, "Entradas y Sopas", "🍲", 1));
+        Category catMains = categoryRepository.save(new Category(tenantId, "Platos Fuertes", "🍴", 2));
+        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres", "🍰", 3));
 
         Ingredient ingPeanut = saveDemoIngredient(tenantId, "Maní Molido", "GRAM", new BigDecimal("500"));
         Ingredient ingSteak = saveDemoIngredient(tenantId, "Corte Bife Chorizo", "GRAM", new BigDecimal("1500"));
@@ -1855,9 +1855,9 @@ class CatalogServiceImpl implements CatalogPublicApi {
     }
 
     private void seedCafeBarDemo(UUID tenantId, UUID branchId) {
-        Category catCoffee = categoryRepository.save(new Category(tenantId, "Cafetería", "coffee", 1));
-        Category catSnacks = categoryRepository.save(new Category(tenantId, "Snacks y Sándwiches", "sandwich", 2));
-        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas Artesanales", "glass-water", 3));
+        Category catCoffee = categoryRepository.save(new Category(tenantId, "Cafetería", "☕", 1));
+        Category catSnacks = categoryRepository.save(new Category(tenantId, "Snacks y Sándwiches", "🥪", 2));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas Artesanales", "🥤", 3));
 
         Ingredient ingCoffee = saveDemoIngredient(tenantId, "Café en Grano Especial", "GRAM", new BigDecimal("500"));
         Ingredient ingBread = saveDemoIngredient(tenantId, "Pan Ciabatta", "UNIT", new BigDecimal("10"));
@@ -1912,8 +1912,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
     }
 
     private void seedGymStandardDemo(UUID tenantId) {
-        Category catMemberships = categoryRepository.save(new Category(tenantId, "Membresías", "fitness", 1, "MEM"));
-        Category catBar = categoryRepository.save(new Category(tenantId, "Barra y Suplementos", "store", 2, "SUP"));
+        Category catMemberships = categoryRepository.save(new Category(tenantId, "Membresías", "💪", 1, "MEM"));
+        Category catBar = categoryRepository.save(new Category(tenantId, "Barra y Suplementos", "🏪", 2, "SUP"));
 
         Dish monthly = new Dish(
             tenantId,

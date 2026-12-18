@@ -120,9 +120,9 @@ class CatalogDataInitializer implements CommandLineRunner {
         log.info("Initializing catalog demo data for default tenant {}...", tenantId);
 
         // 1. Categorías demo
-        Category catBurgers = categoryRepository.save(new Category(tenantId, "Hamburguesas", "burger", 1));
-        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "cup", 2));
-        Category catSides = categoryRepository.save(new Category(tenantId, "Acompañamientos", "fries", 3));
+        Category catBurgers = categoryRepository.save(new Category(tenantId, "Hamburguesas", "🍔", 1));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "🥤", 2));
+        Category catSides = categoryRepository.save(new Category(tenantId, "Acompañamientos", "🍟", 3));
 
         // 2. Ingredientes demo
         Ingredient ingMeat = saveDemoIngredient(tenantId, "Carne de Res molida", "KG", new BigDecimal("5.0000"));
@@ -231,11 +231,11 @@ class CatalogDataInitializer implements CommandLineRunner {
         log.info("Initializing Burger Station catalog data (tenant: {})...", tenantId);
 
         // 1. Categorías
-        Category catBurgers = categoryRepository.save(new Category(tenantId, "Hamburguesas Gourmet", "burger", 1));
-        Category catSmash = categoryRepository.save(new Category(tenantId, "Smash Burgers", "burger", 2));
-        Category catSides = categoryRepository.save(new Category(tenantId, "Sides & Acompañamientos", "fries", 3));
-        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas & Cervezas", "cup", 4));
-        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres & Shakes", "cake", 5));
+        Category catBurgers = categoryRepository.save(new Category(tenantId, "Hamburguesas Gourmet", "🍔", 1));
+        Category catSmash = categoryRepository.save(new Category(tenantId, "Smash Burgers", "🍔", 2));
+        Category catSides = categoryRepository.save(new Category(tenantId, "Sides & Acompañamientos", "🍟", 3));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas & Cervezas", "🥤", 4));
+        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres & Shakes", "🍰", 5));
 
         // 2. Ingredientes
         Ingredient ingBeefAngus = saveDemoIngredient(tenantId, "Medallón de Res Angus 180g", "UNIT", new BigDecimal("15.0000"));
@@ -449,11 +449,11 @@ class CatalogDataInitializer implements CommandLineRunner {
         log.info("Initializing Bella Italia catalog data (tenant: {})...", tenantId);
 
         // 1. Categorías
-        Category catPizzasTrad = categoryRepository.save(new Category(tenantId, "Pizzas Tradicionales", "pizza", 1, "PIZ"));
-        Category catPizzasGourmet = categoryRepository.save(new Category(tenantId, "Pizzas Gourmet", "pizza", 2, "PZG"));
-        Category catPastas = categoryRepository.save(new Category(tenantId, "Pastas Frescas", "bowl", 3, "PAS"));
-        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres Italianos", "cake", 4, "POS"));
-        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas & Vinos", "wine", 5, "BEB"));
+        Category catPizzasTrad = categoryRepository.save(new Category(tenantId, "Pizzas Tradicionales", "🍕", 1, "PIZ"));
+        Category catPizzasGourmet = categoryRepository.save(new Category(tenantId, "Pizzas Gourmet", "🍕", 2, "PZG"));
+        Category catPastas = categoryRepository.save(new Category(tenantId, "Pastas Frescas", "🍝", 3, "PAS"));
+        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres Italianos", "🍰", 4, "POS"));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas & Vinos", "🍷", 5, "BEB"));
 
         // 2. Ingredientes
         Ingredient ingPizzaDough = saveDemoIngredient(tenantId, "Masa Madre Artesanal Napolitana", "UNIT", new BigDecimal("5.0000"));

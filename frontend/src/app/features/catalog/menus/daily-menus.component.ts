@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { VerticalProfileService } from '../../../core/services/vertical-profile.service';
+import { resolveCategoryEmoji } from '../../../shared/utils/category-icon.utils';
 import {
   CategoryDto,
   ComboDto,
@@ -71,6 +72,7 @@ import {
   templateUrl: './daily-menus.component.html',
 })
 export class DailyMenusComponent implements OnInit {
+  readonly categoryEmoji = resolveCategoryEmoji;
   private readonly catalogService = inject(CatalogService);
   private readonly notificationService = inject(NotificationService);
   private readonly route = inject(ActivatedRoute, { optional: true });
