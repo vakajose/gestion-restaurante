@@ -127,28 +127,28 @@ BEGIN
     SELECT id INTO v_dish_mem_mes FROM dishes WHERE tenant_id = v_tenant_id AND code = 'MEM-001' AND deleted_at IS NULL LIMIT 1;
     IF v_dish_mem_mes IS NULL THEN
         INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, inventory_strategy, allow_negative_stock_override, item_type, sort_order, version, created_at)
-        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_mem, 'MEM-001', 'Mensualidad Acceso Libre', 'Acceso ilimitado por 30 días en horario completo', 220.00, TRUE, 'NONE', FALSE, 'SERVICE', 10, 0, NOW())
+        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_mem, 'MEM-001', 'Mensualidad Acceso Libre', 'Acceso ilimitado por 30 días en horario completo', 220.00, TRUE, 'COMMERCIAL_NO_INVENTORY', FALSE, 'SERVICE', 10, 0, NOW())
         RETURNING id INTO v_dish_mem_mes;
     END IF;
 
     SELECT id INTO v_dish_mem_pack FROM dishes WHERE tenant_id = v_tenant_id AND code = 'MEM-002' AND deleted_at IS NULL LIMIT 1;
     IF v_dish_mem_pack IS NULL THEN
         INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, inventory_strategy, allow_negative_stock_override, item_type, sort_order, version, created_at)
-        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_mem, 'MEM-002', 'Paquete 12 Sesiones', '12 ingresos válidos durante 45 días', 180.00, TRUE, 'NONE', FALSE, 'SERVICE', 20, 0, NOW())
+        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_mem, 'MEM-002', 'Paquete 12 Sesiones', '12 ingresos válidos durante 45 días', 180.00, TRUE, 'COMMERCIAL_NO_INVENTORY', FALSE, 'SERVICE', 20, 0, NOW())
         RETURNING id INTO v_dish_mem_pack;
     END IF;
 
     SELECT id INTO v_dish_agua FROM dishes WHERE tenant_id = v_tenant_id AND code = 'BEB-001' AND deleted_at IS NULL LIMIT 1;
     IF v_dish_agua IS NULL THEN
         INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, inventory_strategy, allow_negative_stock_override, item_type, sort_order, version, created_at)
-        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_beb, 'BEB-001', 'Agua Mineral 600ml', 'Botella fría de mostrador', 8.00, TRUE, 'NONE', FALSE, 'PHYSICAL_PRODUCT', 100, 0, NOW())
+        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_beb, 'BEB-001', 'Agua Mineral 600ml', 'Botella fría de mostrador', 8.00, TRUE, 'COMMERCIAL_NO_INVENTORY', FALSE, 'PHYSICAL_PRODUCT', 100, 0, NOW())
         RETURNING id INTO v_dish_agua;
     END IF;
 
     SELECT id INTO v_dish_batido FROM dishes WHERE tenant_id = v_tenant_id AND code = 'BEB-002' AND deleted_at IS NULL LIMIT 1;
     IF v_dish_batido IS NULL THEN
         INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, description, sale_price, is_active, inventory_strategy, allow_negative_stock_override, item_type, sort_order, version, created_at)
-        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_beb, 'BEB-002', 'Batido Proteína Whey', 'Batido post-entreno 30g proteína', 25.00, TRUE, 'NONE', FALSE, 'PHYSICAL_PRODUCT', 110, 0, NOW())
+        VALUES (gen_random_uuid(), v_tenant_id, v_branch_id, v_cat_beb, 'BEB-002', 'Batido Proteína Whey', 'Batido post-entreno 30g proteína', 25.00, TRUE, 'COMMERCIAL_NO_INVENTORY', FALSE, 'PHYSICAL_PRODUCT', 110, 0, NOW())
         RETURNING id INTO v_dish_batido;
     END IF;
 
@@ -161,7 +161,7 @@ BEGIN
         INSERT INTO combo_items (id, combo_id, name, selection_mode, is_required, default_dish_id, quantity, sort_order, selection_source, course_type, min_selections, max_selections)
         VALUES
           (gen_random_uuid(), v_combo_inicio, 'Mensualidad', 'FIXED', TRUE, v_dish_mem_mes, 1, 1, 'FIXED', 'MAIN', 1, 1),
-          (gen_random_uuid(), v_combo_inicio, 'Batido', 'FIXED', TRUE, v_dish_batido, 1, 2, 'FIXED', 'DRINK', 1, 1);
+          (gen_random_uuid(), v_combo_inicio, 'Batido', 'FIXED', TRUE, v_dish_batido, 1, 2, 'FIXED', 'BEVERAGE', 1, 1);
     END IF;
 
     -- 3. Planes de Suscripción y Triggers
