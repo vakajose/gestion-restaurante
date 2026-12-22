@@ -110,5 +110,5 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-106** — Salida a Producción (`Go-Live v1.0.0` — `tecton.work`, Motor Agnóstico de Correo en Backoffice, Hardening, Staging QA, Monitoreo y Corte) | **P0** | `En Ejecución` | Sprint 10 *(Hilo E)* | [Ver en P0](./00_prioridad_p0_critica.md#pb-106) |
-| **PB-107** — Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado de Alertas) | **P1** | `En Análisis` | Sprint 10 *(Hilo E: Fase 1–2; build según evaluación)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-107) |
+| **PB-107** — Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado de Alertas) | **P1** | `Spec Aprobada` | Sprint 10 *(Fase 1–2 `ADR-0043`)* · **Sprint 11** *(Build)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-107) |
 | **PB-114** — Migración Única Controlada de Datos de Empresa (Staging $\rightarrow$ Producción) | **P2** | `En Backlog` | Pre/Post-GoLive | [Ver en P2](./02_prioridad_p2_media.md#pb-114) |
