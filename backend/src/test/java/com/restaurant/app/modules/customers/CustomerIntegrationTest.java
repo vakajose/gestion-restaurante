@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -231,5 +232,74 @@ class CustomerIntegrationTest {
 
         assertThat(customerPublicApi.listActiveDirectory(tenantId))
             .noneMatch(d -> d.id().equals(created.id()));
+    }
+
+    @Test
+    @DisplayName("Debe persistir y actualizar address opcional, validar longitud max 255 y preservar ceros iniciales en CI")
+    void shouldPersistUpdateAddressAndPreserveLeadingZeroDocumentNumber() throws Exception {
+        String createPayload = String.format("""
+            {
+                "homeBranchId": "%s",
+                "documentType": "CI",
+                "documentNumber": "0066676",
+                "fullName": "Carol Reis",
+                "address": "  Av. Banzer 4to Anillo #120  "
+            }
+            """, branchId);
+
+        MvcResult createResult = mockMvc.perform(post("/api/v1/customers")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.documentNumber").value("0066676"))
+            .andExpect(jsonPath("$.address").value("Av. Banzer 4to Anillo #120"))
+            .andReturn();
+
+        CustomerDto created = objectMapper.readValue(createResult.getResponse().getContentAsString(), CustomerDto.class);
+
+        mockMvc.perform(put("/api/v1/customers/{id}", created.id())
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(String.format("""
+                    {
+                        "homeBranchId": "%s",
+                        "documentType": "CI",
+                        "documentNumber": "0066676",
+                        "fullName": "Carol Reis",
+                        "address": "Barrio Equipetrol Calle 5"
+                    }
+                    """, branchId)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.address").value("Barrio Equipetrol Calle 5"));
+
+        mockMvc.perform(put("/api/v1/customers/{id}", created.id())
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(String.format("""
+                    {
+                        "homeBranchId": "%s",
+                        "documentType": "CI",
+                        "documentNumber": "0066676",
+                        "fullName": "Carol Reis",
+                        "address": "   "
+                    }
+                    """, branchId)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.address").isEmpty());
+
+        String oversizedAddress = "A".repeat(256);
+        mockMvc.perform(post("/api/v1/customers")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(String.format("""
+                    {
+                        "documentType": "CI",
+                        "documentNumber": "0066677",
+                        "fullName": "Cliente Dirección Larga",
+                        "address": "%s"
+                    }
+                    """, oversizedAddress)))
+            .andExpect(status().isBadRequest());
     }
 }

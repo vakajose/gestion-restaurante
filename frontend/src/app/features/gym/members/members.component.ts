@@ -497,6 +497,21 @@ import {
                   />
                 </div>
 
+                <div class="sm:col-span-2">
+                  <label for="member-address" class="text-xs font-semibold text-link block mb-1">Dirección (Opcional)</label>
+                  <input
+                    id="member-address"
+                    type="text"
+                    data-testid="member-address-input"
+                    maxlength="255"
+                    [ngModel]="address()"
+                    (ngModelChange)="address.set($event); markDirty()"
+                    name="address"
+                    placeholder="Ej: Av. Banzer 4to Anillo #120"
+                    class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                  />
+                </div>
+
                 <div>
                   <label for="member-birth-date" class="text-xs font-semibold text-link block mb-1">Fecha Nacimiento</label>
                   <input
@@ -688,6 +703,21 @@ import {
                       (ngModelChange)="email.set($event); markDirty()"
                       name="email"
                       placeholder="socio@ejemplo.com"
+                      class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
+                    />
+                  </div>
+
+                  <div class="sm:col-span-2">
+                    <label for="member-address" class="text-xs font-semibold text-link block mb-1">Dirección (Opcional)</label>
+                    <input
+                      id="member-address"
+                      type="text"
+                      data-testid="member-address-input"
+                      maxlength="255"
+                      [ngModel]="address()"
+                      (ngModelChange)="address.set($event); markDirty()"
+                      name="address"
+                      placeholder="Ej: Av. Banzer 4to Anillo #120"
                       class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
                     />
                   </div>
@@ -1033,6 +1063,7 @@ export class MembersComponent implements OnInit {
   readonly documentNumber = signal<string>('');
   readonly phone = signal<string>('');
   readonly email = signal<string>('');
+  readonly address = signal<string>('');
   readonly birthDate = signal<string>('');
   readonly emergencyContactName = signal<string>('');
   readonly emergencyContactPhone = signal<string>('');
@@ -1172,6 +1203,7 @@ export class MembersComponent implements OnInit {
       fullName: trimmedName,
       phone: this.phone().trim() || null,
       email: this.email().trim() || null,
+      address: this.address().trim() || null,
       birthDate: this.birthDate() || null,
       fitnessProfile: {
         emergencyContactName: this.emergencyContactName().trim() || null,
@@ -1467,6 +1499,7 @@ export class MembersComponent implements OnInit {
     this.documentNumber.set('');
     this.phone.set('');
     this.email.set('');
+    this.address.set('');
     this.birthDate.set('');
     this.emergencyContactName.set('');
     this.emergencyContactPhone.set('');
@@ -1480,6 +1513,7 @@ export class MembersComponent implements OnInit {
     this.documentNumber.set(member.documentNumber ?? '');
     this.phone.set(member.phone ?? '');
     this.email.set(member.email ?? '');
+    this.address.set(member.address ?? '');
     this.birthDate.set(member.birthDate ?? '');
     this.emergencyContactName.set(member.fitnessProfile?.emergencyContactName ?? '');
     this.emergencyContactPhone.set(member.fitnessProfile?.emergencyContactPhone ?? '');

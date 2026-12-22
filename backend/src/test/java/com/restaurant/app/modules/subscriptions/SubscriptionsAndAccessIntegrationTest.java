@@ -239,7 +239,7 @@ class SubscriptionsAndAccessIntegrationTest {
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateCustomerRequest(
-                    branchId, CustomerDocumentType.CI, docNum, "Mateo Morales", "+59170000001", "mateo@gym.test", null, null, null
+                    branchId, CustomerDocumentType.CI, docNum, "Mateo Morales", "+59170000001", "mateo@gym.test", null, null, null, null
                 ))))
             .andExpect(status().isCreated())
             .andReturn();

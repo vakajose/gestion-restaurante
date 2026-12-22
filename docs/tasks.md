@@ -176,3 +176,9 @@ last_updated: "2026-12-17"
 #### Bloque 4 — Monitoreo Activo y Corte Go-Live `v1.0.0`
 - [ ] **TASK-1042 [OPS/MONITORING] [INFRA] (`PB-106`):** Configurar monitor externo 24/7 gratuito (ej. UptimeRobot / BetterStack / OCI Health Check) sobre `https://api.tecton.work/actuator/health` con alertas inmediatas, y verificar `cron` diario de backup GPG en `VM 2` junto con la política Lifecycle `> 30 días` en `erp-db-backups`.
 - [ ] **TASK-1043 [RELEASE/GOLIVE] [ALL] (`PB-106`):** Ejecución del [`RUNBOOK_OCI_PROD.md`](./../infra/oci/RUNBOOK_OCI_PROD.md): `.env` definitivo en `VM 1` (`tecton.work`, `JWT_SECRET` y `PLATFORM_JWT_SECRET` distintos, `APP_STORAGE_TYPE=S3`), `OCI_PROD_DEPLOY_ENABLED=true` en GitHub, PR `develop` $\rightarrow$ `release/sprint-10` $\rightarrow$ `main`, tag `v1.0.0`, aprobación manual en GitHub Actions, Smoke Test HTTPS/Let's Encrypt + S3 `erp-media-prod` + Brevo prod, cambio de clave inicial SuperAdmin y apagado definitivo de Staging.
+
+---
+
+## 🧵 Tareas Ad-Hoc CRM y Carga Inicial de Clientes
+
+- [x] **TASK-1065 [CRM/CUSTOMERS] [FULLSTACK] (`V58`):** Agregado campo opcional `address VARCHAR(255) NULL` en `customers` (`V58__customers_address_column.sql`), entidad `Customer`, DTOs/requests (`CustomerDto`, `CreateCustomerRequest`, `UpdateCustomerRequest`), `CustomerServiceImpl` y formulario crear/editar de `MembersComponent` (`gym.models.ts`, `[data-testid="member-address-input"]`), verificando explícitamente la preservación intacta de ceros iniciales en `document_number` (`VARCHAR(40)`) para cédulas extranjeras (`Backend 417 @Test / SpotBugs 0 / Modulith 4/4`; `ERP ng lint + gym-views.spec.ts 18/18 + ng build OK`).

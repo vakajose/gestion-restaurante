@@ -27,6 +27,9 @@ public record UpdateCustomerRequest(
     @Size(max = 150, message = "El correo electrónico no puede superar 150 caracteres")
     String email,
 
+    @Size(max = 255, message = "La dirección no puede superar 255 caracteres")
+    String address,
+
     LocalDate birthDate,
 
     @Size(max = 2000)

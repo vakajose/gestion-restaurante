@@ -13,6 +13,7 @@ public record CustomerDto(
     String fullName,
     String phone,
     String email,
+    String address,
     LocalDate birthDate,
     String photoUrl,
     String notes,

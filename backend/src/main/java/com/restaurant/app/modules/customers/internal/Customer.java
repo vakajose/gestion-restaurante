@@ -48,6 +48,9 @@ class Customer {
     @Column(length = 150)
     private String email;
 
+    @Column(length = 255)
+    private String address;
+
     @Column(name = "birth_date")
     private LocalDate birthDate;
 
@@ -163,6 +166,14 @@ class Customer {
 
     void setEmail(String email) {
         this.email = email;
+    }
+
+    String getAddress() {
+        return address;
+    }
+
+    void setAddress(String address) {
+        this.address = address;
     }
 
     LocalDate getBirthDate() {

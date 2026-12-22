@@ -105,7 +105,7 @@ class AnalyticsReportsIntegrationTest {
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateCustomerRequest(
-                    branchId, CustomerDocumentType.CI, ciDoc, "Socio Reporte", "+59170000111", null, null, null, null
+                    branchId, CustomerDocumentType.CI, ciDoc, "Socio Reporte", "+59170000111", null, null, null, null, null
                 ))))
             .andExpect(status().isCreated())
             .andReturn();
@@ -213,7 +213,7 @@ class AnalyticsReportsIntegrationTest {
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateCustomerRequest(
-                    branchId, CustomerDocumentType.CI, "FLTA-" + suffixA, "Socio Filtro A", "+59170001111", null, null, null, null
+                    branchId, CustomerDocumentType.CI, "FLTA-" + suffixA, "Socio Filtro A", "+59170001111", null, null, null, null, null
                 ))))
             .andExpect(status().isCreated())
             .andReturn();
@@ -223,7 +223,7 @@ class AnalyticsReportsIntegrationTest {
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateCustomerRequest(
-                    branchId, CustomerDocumentType.CI, "FLTB-" + suffixB, "Socio Filtro B", "+59170002222", null, null, null, null
+                    branchId, CustomerDocumentType.CI, "FLTB-" + suffixB, "Socio Filtro B", "+59170002222", null, null, null, null, null
                 ))))
             .andExpect(status().isCreated())
             .andReturn();

@@ -1143,4 +1143,65 @@ describe('Gym Feature Views Suite (N2)', () => {
     membersFixture.componentInstance.confirmMemberLifecycle({ resolution: null });
     expect(customerMock.deleteCustomer).toHaveBeenCalledWith('cust-1', { resolution: null });
   });
+
+  it('MembersComponent permite ingresar y editar dirección opcional en ficha de cliente (TASK-1065)', async () => {
+    customerMock.createCustomer.mockReturnValue(
+      of({
+        id: 'cust-addr-1',
+        tenantId: 't1',
+        homeBranchId: 'b1',
+        documentType: 'CI',
+        documentNumber: '0066676',
+        fullName: 'Carol Reis',
+        address: 'Av. Cristo Redentor 450',
+        status: 'ACTIVE',
+      })
+    );
+
+    const fixture = TestBed.createComponent(MembersComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const newHost = fixture.nativeElement.querySelector('[data-testid="new-member-btn"]');
+    ((newHost?.querySelector('button') ?? newHost) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const addressInput = fixture.nativeElement.querySelector('[data-testid="member-address-input"]') as HTMLInputElement;
+    expect(addressInput).toBeTruthy();
+
+    fixture.componentInstance.fullName.set('Carol Reis');
+    fixture.componentInstance.documentNumber.set('0066676');
+    addressInput.value = '  Av. Cristo Redentor 450  ';
+    addressInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.saveMember();
+    expect(customerMock.createCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fullName: 'Carol Reis',
+        documentNumber: '0066676',
+        address: 'Av. Cristo Redentor 450',
+      })
+    );
+
+    fixture.componentInstance.openEditDrawer({
+      id: 'cust-addr-2',
+      tenantId: 't1',
+      homeBranchId: 'b1',
+      documentType: 'CI',
+      documentNumber: '123456',
+      fullName: 'Socio Con Dirección',
+      address: 'Calle Libertad 88',
+      status: 'ACTIVE',
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const editAddressInput = fixture.nativeElement.querySelector('[data-testid="member-address-input"]') as HTMLInputElement;
+    expect(editAddressInput).toBeTruthy();
+    expect(fixture.componentInstance.address()).toBe('Calle Libertad 88');
+    expect(editAddressInput.value).toBe('Calle Libertad 88');
+  });
 });

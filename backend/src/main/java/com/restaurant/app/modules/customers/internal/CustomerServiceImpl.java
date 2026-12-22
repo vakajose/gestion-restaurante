@@ -123,6 +123,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
         );
         customer.setPhone(normalizeBlankToNull(request.phone()));
         customer.setEmail(normalizeBlankToNull(request.email()));
+        customer.setAddress(normalizeBlankToNull(request.address()));
         customer.setBirthDate(request.birthDate());
         customer.setNotes(normalizeBlankToNull(request.notes()));
 
@@ -160,6 +161,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
         customer.setFullName(request.fullName().trim());
         customer.setPhone(normalizeBlankToNull(request.phone()));
         customer.setEmail(normalizeBlankToNull(request.email()));
+        customer.setAddress(normalizeBlankToNull(request.address()));
         customer.setBirthDate(request.birthDate());
         customer.setNotes(normalizeBlankToNull(request.notes()));
 
@@ -398,6 +400,7 @@ class CustomerServiceImpl implements CustomerPublicApi {
             c.getFullName(),
             c.getPhone(),
             c.getEmail(),
+            c.getAddress(),
             c.getBirthDate(),
             c.getPhotoUrl(),
             c.getNotes(),

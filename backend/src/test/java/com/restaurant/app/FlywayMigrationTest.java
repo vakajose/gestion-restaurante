@@ -1163,4 +1163,70 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V58__customers_address_column.sql should add optional address column to customers")
+    void v58ScriptShouldAddAddressColumnToCustomers() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v58 = Arrays.stream(flyway.info().all())
+                .filter(m -> "58".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v58).isNotNull();
+        assertThat(v58.getScript()).isEqualTo("V58__customers_address_column.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V58__customers_address_column.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE customers");
+        assertThat(sql).containsIgnoringCase("ADD COLUMN IF NOT EXISTS address VARCHAR(255) NULL");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("V59__password_reset_tokens.sql should create password_reset_tokens table with housekeeping-compatible columns")
+    void v59ScriptShouldCreatePasswordResetTokensTable() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v59 = Arrays.stream(flyway.info().all())
+                .filter(m -> "59".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v59).isNotNull();
+        assertThat(v59.getScript()).isEqualTo("V59__password_reset_tokens.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V59__password_reset_tokens.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("CREATE TABLE IF NOT EXISTS password_reset_tokens");
+        assertThat(sql).contains("token_hash VARCHAR(64) NOT NULL UNIQUE");
+        assertThat(sql).contains("expires_at TIMESTAMPTZ NOT NULL");
+        assertThat(sql).contains("used_at TIMESTAMPTZ");
+        assertThat(sql).contains("idx_password_reset_tokens_user_active");
+        assertThat(sql).contains("idx_password_reset_tokens_expires_at");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

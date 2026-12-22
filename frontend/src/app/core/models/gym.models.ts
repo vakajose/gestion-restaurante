@@ -19,6 +19,7 @@ export interface CustomerDto {
   fullName: string;
   phone?: string | null;
   email?: string | null;
+  address?: string | null;
   birthDate?: string | null;
   photoUrl?: string | null;
   notes?: string | null;
@@ -46,6 +47,7 @@ export interface CreateCustomerRequest {
   fullName: string;
   phone?: string | null;
   email?: string | null;
+  address?: string | null;
   birthDate?: string | null;
   notes?: string | null;
   fitnessProfile?: CustomerFitnessProfileDto | null;
