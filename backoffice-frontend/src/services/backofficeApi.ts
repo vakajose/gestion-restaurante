@@ -12,6 +12,14 @@ import type {
   HealthOverviewDto,
   LoggerEntryDto,
   LoggersOverviewDto,
+  MailConfigDto,
+  MailMessageDetailDto,
+  MailMessageStatus,
+  MailMessageSummaryDto,
+  MailQueueStatsDto,
+  MailTemplateDto,
+  MailTemplatePreviewResponse,
+  MailTestResultDto,
   MetricsOverviewDto,
   OnboardingRequest,
   OnboardingResultDto,
@@ -24,6 +32,7 @@ import type {
   PlatformPasswordPolicyDto,
   PlatformPrincipal,
   PlatformSettingDto,
+  PreviewMailTemplateRequest,
   ReactivateRequest,
   RecordPaymentRequest,
   StorageConnectionTestResult,
@@ -39,6 +48,8 @@ import type {
   TenantProgramsAndMenuDto,
   TenantTelemetryReportDto,
   TenantUserDto,
+  UpdateMailConfigRequest,
+  UpdateMailTemplateRequest,
   UpdatePlanRequest,
   UpdateQuotasRequest,
   UpdateTenantMenuRequest,
@@ -412,6 +423,97 @@ export const verticalsApi = {
 
   resetMenu(code: string): Promise<VerticalProfileDto> {
     return apiRequest<VerticalProfileDto>(`/api/v1/backoffice/verticals/${encodeURIComponent(code)}/menu/reset`, {
+      method: 'POST',
+    });
+  },
+};
+
+export interface MailMessageQuery {
+  status?: MailMessageStatus | '';
+  templateCode?: string;
+  recipient?: string;
+  page?: number;
+  size?: number;
+}
+
+export const mailApi = {
+  getConfig(): Promise<MailConfigDto> {
+    return apiRequest<MailConfigDto>('/api/v1/backoffice/mail/config');
+  },
+
+  updateConfig(payload: UpdateMailConfigRequest): Promise<MailConfigDto> {
+    return apiRequest<MailConfigDto>('/api/v1/backoffice/mail/config', {
+      method: 'PUT',
+      body: payload,
+    });
+  },
+
+  sendTestEmail(recipientEmail: string): Promise<MailTestResultDto> {
+    return apiRequest<MailTestResultDto>('/api/v1/backoffice/mail/test', {
+      method: 'POST',
+      body: { recipientEmail },
+    });
+  },
+
+  listTemplates(): Promise<MailTemplateDto[]> {
+    return apiRequest<MailTemplateDto[]>('/api/v1/backoffice/mail/templates');
+  },
+
+  updateTemplate(code: string, payload: UpdateMailTemplateRequest): Promise<MailTemplateDto> {
+    return apiRequest<MailTemplateDto>(`/api/v1/backoffice/mail/templates/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      body: payload,
+    });
+  },
+
+  resetTemplate(code: string): Promise<MailTemplateDto> {
+    return apiRequest<MailTemplateDto>(`/api/v1/backoffice/mail/templates/${encodeURIComponent(code)}/reset`, {
+      method: 'POST',
+    });
+  },
+
+  previewTemplate(code: string, payload: PreviewMailTemplateRequest): Promise<MailTemplatePreviewResponse> {
+    return apiRequest<MailTemplatePreviewResponse>(`/api/v1/backoffice/mail/templates/${encodeURIComponent(code)}/preview`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  sendTemplateTestEmail(code: string, recipientEmail: string): Promise<MailTestResultDto> {
+    return apiRequest<MailTestResultDto>(`/api/v1/backoffice/mail/templates/${encodeURIComponent(code)}/test`, {
+      method: 'POST',
+      body: { recipientEmail },
+    });
+  },
+
+  getQueueStats(): Promise<MailQueueStatsDto> {
+    return apiRequest<MailQueueStatsDto>('/api/v1/backoffice/mail/messages/stats');
+  },
+
+  searchMessages(query: MailMessageQuery = {}): Promise<PageResponse<MailMessageSummaryDto>> {
+    return apiRequest<PageResponse<MailMessageSummaryDto>>('/api/v1/backoffice/mail/messages', {
+      query: {
+        status: query.status || undefined,
+        templateCode: query.templateCode || undefined,
+        recipient: query.recipient || undefined,
+        page: query.page ?? 0,
+        size: query.size ?? 15,
+      },
+    });
+  },
+
+  getMessageDetail(id: string): Promise<MailMessageDetailDto> {
+    return apiRequest<MailMessageDetailDto>(`/api/v1/backoffice/mail/messages/${encodeURIComponent(id)}`);
+  },
+
+  retryMessage(id: string): Promise<MailMessageDetailDto> {
+    return apiRequest<MailMessageDetailDto>(`/api/v1/backoffice/mail/messages/${encodeURIComponent(id)}/retry`, {
+      method: 'POST',
+    });
+  },
+
+  cancelMessage(id: string): Promise<MailMessageDetailDto> {
+    return apiRequest<MailMessageDetailDto>(`/api/v1/backoffice/mail/messages/${encodeURIComponent(id)}/cancel`, {
       method: 'POST',
     });
   },

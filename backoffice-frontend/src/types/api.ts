@@ -616,3 +616,154 @@ export interface UpdateVerticalProfileRequest {
   menuSections: VerticalMenuSectionDto[];
   defaultPinnedApps?: string[];
 }
+
+export type MailProviderType = 'NOOP' | 'SMTP';
+export type MailMessageStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'RETRY_SCHEDULED' | 'FAILED' | 'CANCELLED';
+export type MailAttemptStatus = 'SUCCESS' | 'TRANSIENT_ERROR' | 'PERMANENT_ERROR';
+
+export interface MailConfigDto {
+  enabled: boolean;
+  provider: MailProviderType;
+  fromAddress: string;
+  fromName: string;
+  replyTo: string | null;
+  smtpHost: string | null;
+  smtpPort: number;
+  smtpUsername: string | null;
+  hasPassword: boolean;
+  smtpAuth: boolean;
+  smtpStarttls: boolean;
+  sandboxOverrideRecipient: string | null;
+  dailyQuotaLimit: number;
+  retryMaxAttempts: number;
+  retryInitialDelaySeconds: number;
+  retryBackoffMultiplier: number;
+  retryMaxDelaySeconds: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface UpdateMailConfigRequest {
+  enabled: boolean;
+  provider: MailProviderType;
+  fromAddress: string;
+  fromName: string;
+  replyTo: string | null;
+  smtpHost: string | null;
+  smtpPort: number;
+  smtpUsername: string | null;
+  smtpPassword: string | null;
+  clearPassword: boolean;
+  smtpAuth: boolean;
+  smtpStarttls: boolean;
+  sandboxOverrideRecipient: string | null;
+  dailyQuotaLimit: number;
+  retryMaxAttempts: number;
+  retryInitialDelaySeconds: number;
+  retryBackoffMultiplier: number;
+  retryMaxDelaySeconds: number;
+}
+
+export interface MailTemplateVariableDto {
+  key: string;
+  label: string;
+  description: string;
+  sampleValue: string;
+  urlVariable: boolean;
+}
+
+export interface MailTemplateDto {
+  code: string;
+  name: string;
+  description: string | null;
+  subjectTemplate: string;
+  htmlBody: string;
+  textBody: string | null;
+  active: boolean;
+  redactBodyInLog: boolean;
+  variables: MailTemplateVariableDto[];
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface UpdateMailTemplateRequest {
+  name: string;
+  description: string | null;
+  subjectTemplate: string;
+  htmlBody: string;
+  textBody: string | null;
+  active: boolean;
+}
+
+export interface PreviewMailTemplateRequest {
+  subjectTemplate: string | null;
+  htmlBody: string | null;
+  textBody: string | null;
+  sampleVariables?: Record<string, string>;
+}
+
+export interface MailTemplatePreviewResponse {
+  subject: string;
+  wrappedHtml: string;
+  textBody: string;
+  unknownVariables: string[];
+}
+
+export interface MailMessageSummaryDto {
+  id: string;
+  tenantId: string | null;
+  templateCode: string;
+  recipientEmail: string;
+  effectiveRecipientEmail: string;
+  subject: string;
+  containsSecret: boolean;
+  status: MailMessageStatus;
+  provider: MailProviderType | null;
+  providerMessageId: string | null;
+  attemptCount: number;
+  maxAttempts: number;
+  nextAttemptAt: string | null;
+  sentAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MailDeliveryAttemptDto {
+  id: string;
+  attemptNumber: number;
+  provider: MailProviderType;
+  status: MailAttemptStatus;
+  providerMessageId: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  durationMs: number;
+  attemptedAt: string;
+}
+
+export interface MailMessageDetailDto extends MailMessageSummaryDto {
+  htmlBody: string | null;
+  textBody: string | null;
+  retryAllowed: boolean;
+  attempts: MailDeliveryAttemptDto[];
+}
+
+export interface MailQueueStatsDto {
+  sentToday: number;
+  dailyQuotaLimit: number;
+  quotaPercent: number;
+  queuedOrRetrying: number;
+  failedLast24h: number;
+}
+
+export interface MailTestResultDto {
+  success: boolean;
+  provider: MailProviderType;
+  recipientEmail: string;
+  effectiveRecipientEmail: string;
+  providerMessageId: string | null;
+  errorCode: string | null;
+  detail: string;
+  durationMs: number;
+  testedAt: string;
+}

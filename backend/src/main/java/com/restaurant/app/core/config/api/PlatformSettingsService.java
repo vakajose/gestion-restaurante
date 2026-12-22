@@ -19,6 +19,10 @@ public interface PlatformSettingsService {
     String KEY_RATE_LIMIT_REFRESH_PER_IP = "security.rate_limit.refresh_per_ip_per_minute";
     String KEY_RATE_LIMIT_ONBOARDING_PER_IP = "security.rate_limit.onboarding_per_ip_per_hour";
     String KEY_RATE_LIMIT_CHECK_SLUG_PER_IP = "security.rate_limit.check_slug_per_ip_per_minute";
+    String KEY_HOUSEKEEPING_EVENT_PUBLICATION_DAYS = "housekeeping.event_publication_retention_days";
+    String KEY_HOUSEKEEPING_REFRESH_TOKENS_DAYS = "housekeeping.refresh_tokens_retention_days";
+    String KEY_HOUSEKEEPING_MAIL_MESSAGES_DAYS = "housekeeping.mail_messages_retention_days";
+    String KEY_HOUSEKEEPING_PASSWORD_RESET_TOKENS_DAYS = "housekeeping.password_reset_tokens_retention_days";
 
     List<PlatformSettingDto> findAll();
 

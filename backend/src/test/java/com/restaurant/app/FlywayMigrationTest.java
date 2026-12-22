@@ -1129,4 +1129,38 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V57__transactional_mail_engine_and_housekeeping.sql should create mail engine tables and housekeeping settings")
+    void v57ScriptShouldCreateMailEngineTablesAndHousekeepingSettings() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v57 = Arrays.stream(flyway.info().all())
+                .filter(m -> "57".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v57).isNotNull();
+        assertThat(v57.getScript()).isEqualTo("V57__transactional_mail_engine_and_housekeeping.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V57__transactional_mail_engine_and_housekeeping.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("mail_provider_config");
+        assertThat(sql).contains("mail_templates");
+        assertThat(sql).contains("mail_messages");
+        assertThat(sql).contains("mail_delivery_attempts");
+        assertThat(sql).contains("housekeeping.mail_messages_retention_days");
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

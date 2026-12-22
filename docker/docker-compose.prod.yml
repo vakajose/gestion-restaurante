@@ -43,6 +43,15 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-true}
       S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-}
+      APP_MAIL_ENABLED: ${APP_MAIL_ENABLED:-true}
+      APP_MAIL_PROVIDER: ${APP_MAIL_PROVIDER:-NOOP}
+      APP_MAIL_FROM_ADDRESS: ${APP_MAIL_FROM_ADDRESS:-no-reply@tecton.work}
+      APP_MAIL_FROM_NAME: ${APP_MAIL_FROM_NAME:-Tecton}
+      APP_MAIL_ENCRYPTION_KEY: ${APP_MAIL_ENCRYPTION_KEY:-}
+      APP_MAIL_SMTP_HOST: ${APP_MAIL_SMTP_HOST:-}
+      APP_MAIL_SMTP_PORT: ${APP_MAIL_SMTP_PORT:-587}
+      APP_MAIL_SMTP_USERNAME: ${APP_MAIL_SMTP_USERNAME:-}
+      APP_MAIL_SMTP_PASSWORD: ${APP_MAIL_SMTP_PASSWORD:-}
     volumes:
       - prod_backend_logs:/app/logs
       - prod_backend_uploads:/app/uploads/dishes

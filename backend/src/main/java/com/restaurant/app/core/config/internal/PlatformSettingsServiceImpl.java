@@ -186,6 +186,10 @@ class PlatformSettingsServiceImpl implements PlatformSettingsService {
             case KEY_RATE_LIMIT_REFRESH_PER_IP -> new PlatformSetting(key, "120", "NUMBER", "Máximo de renovaciones de sesión (/refresh) por minuto por IP", adminId);
             case KEY_RATE_LIMIT_ONBOARDING_PER_IP -> new PlatformSetting(key, "10", "NUMBER", "Máximo de registros (/onboarding) por hora por IP", adminId);
             case KEY_RATE_LIMIT_CHECK_SLUG_PER_IP -> new PlatformSetting(key, "60", "NUMBER", "Máximo de consultas /check-slug por minuto por IP", adminId);
+            case KEY_HOUSEKEEPING_EVENT_PUBLICATION_DAYS -> new PlatformSetting(key, "30", "NUMBER", "Días de retención para eventos completados en event_publication (7 a 365)", adminId);
+            case KEY_HOUSEKEEPING_REFRESH_TOKENS_DAYS -> new PlatformSetting(key, "7", "NUMBER", "Días de retención para refresh_tokens y platform_refresh_tokens expirados o revocados (1 a 90)", adminId);
+            case KEY_HOUSEKEEPING_MAIL_MESSAGES_DAYS -> new PlatformSetting(key, "90", "NUMBER", "Días de retención para historial terminal de mail_messages e intentos (7 a 365)", adminId);
+            case KEY_HOUSEKEEPING_PASSWORD_RESET_TOKENS_DAYS -> new PlatformSetting(key, "7", "NUMBER", "Días de retención para tokens de recuperación de contraseña expirados o usados (1 a 90)", adminId);
             default -> throw new BusinessRuleException("Parámetro de plataforma desconocido: " + key);
         };
     }
@@ -232,6 +236,10 @@ class PlatformSettingsServiceImpl implements PlatformSettingsService {
             case KEY_RATE_LIMIT_REFRESH_PER_IP -> assertRange(key, parsed, 10L, 5000L);
             case KEY_RATE_LIMIT_ONBOARDING_PER_IP -> assertRange(key, parsed, 1L, 500L);
             case KEY_RATE_LIMIT_CHECK_SLUG_PER_IP -> assertRange(key, parsed, 5L, 2000L);
+            case KEY_HOUSEKEEPING_EVENT_PUBLICATION_DAYS -> assertRange(key, parsed, 7L, 365L);
+            case KEY_HOUSEKEEPING_REFRESH_TOKENS_DAYS -> assertRange(key, parsed, 1L, 90L);
+            case KEY_HOUSEKEEPING_MAIL_MESSAGES_DAYS -> assertRange(key, parsed, 7L, 365L);
+            case KEY_HOUSEKEEPING_PASSWORD_RESET_TOKENS_DAYS -> assertRange(key, parsed, 1L, 90L);
             default -> {
                 // Otras claves numéricas ya validadas
             }

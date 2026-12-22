@@ -7,6 +7,7 @@ import { ThemeProvider } from './context/ThemeProvider';
 import { AdminsPage } from './pages/AdminsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
+import { MailPage } from './pages/MailPage';
 import { ObservabilityPage } from './pages/ObservabilityPage';
 import { PlansPage } from './pages/PlansPage';
 import { PlatformSettingsPage } from './pages/PlatformSettingsPage';
@@ -30,6 +31,7 @@ export function AppRoutes() {
           <Route path="/plans" element={<PlansPage />} />
           <Route path="/platform/verticals" element={<VerticalsPage />} />
           <Route path="/platform/settings" element={<PlatformSettingsPage />} />
+          <Route path="/platform/mail" element={<MailPage />} />
           <Route path="/platform/observability" element={<ObservabilityPage />} />
           <Route path="/platform/wiki" element={<WikiPage />} />
 

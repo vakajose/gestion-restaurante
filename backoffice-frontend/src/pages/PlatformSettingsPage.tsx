@@ -19,7 +19,7 @@ export function PlatformSettingsPage() {
   const [testingConn, setTestingConn] = useState(false);
   const [testResult, setTestResult] = useState<StorageConnectionTestResult | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'STORAGE' | 'SECURITY' | 'PLATFORM'>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'STORAGE' | 'SECURITY' | 'HOUSEKEEPING' | 'PLATFORM'>('ALL');
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -32,9 +32,14 @@ export function PlatformSettingsPage() {
       if (categoryFilter === 'SECURITY' && !setting.key.startsWith('security.')) {
         return false;
       }
+      if (categoryFilter === 'HOUSEKEEPING' && !setting.key.startsWith('housekeeping.')) {
+        return false;
+      }
       if (
         categoryFilter === 'PLATFORM' &&
-        (setting.key.startsWith('storage.') || setting.key.startsWith('security.'))
+        (setting.key.startsWith('storage.') ||
+          setting.key.startsWith('security.') ||
+          setting.key.startsWith('housekeeping.'))
       ) {
         return false;
       }
@@ -200,6 +205,7 @@ export function PlatformSettingsPage() {
                   { id: 'ALL', label: 'Todos' },
                   { id: 'STORAGE', label: 'Storage' },
                   { id: 'SECURITY', label: 'Seguridad' },
+                  { id: 'HOUSEKEEPING', label: 'Housekeeping' },
                   { id: 'PLATFORM', label: 'Plataforma' },
                 ] as const
               ).map((cat) => (

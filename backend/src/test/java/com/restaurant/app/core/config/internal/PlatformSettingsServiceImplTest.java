@@ -82,4 +82,25 @@ class PlatformSettingsServiceImplTest {
         PlatformSettingDto s3 = service.updateSetting(PlatformSettingsService.KEY_STORAGE_PROVIDER, "S3", adminId);
         assertThat(s3.value()).isEqualTo("S3");
     }
+
+    @Test
+    @DisplayName("Debe validar rangos de retención de housekeeping en platform_settings")
+    void shouldValidateHousekeepingRetentionBounds() {
+        UUID adminId = UUID.randomUUID();
+        when(repository.findById(any())).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThatThrownBy(() -> service.updateSetting(
+            PlatformSettingsService.KEY_HOUSEKEEPING_MAIL_MESSAGES_DAYS, "3", adminId
+        )).isInstanceOf(BusinessRuleException.class);
+
+        assertThatThrownBy(() -> service.updateSetting(
+            PlatformSettingsService.KEY_HOUSEKEEPING_REFRESH_TOKENS_DAYS, "120", adminId
+        )).isInstanceOf(BusinessRuleException.class);
+
+        PlatformSettingDto updated = service.updateSetting(
+            PlatformSettingsService.KEY_HOUSEKEEPING_MAIL_MESSAGES_DAYS, "45", adminId
+        );
+        assertThat(updated.value()).isEqualTo("45");
+    }
 }
