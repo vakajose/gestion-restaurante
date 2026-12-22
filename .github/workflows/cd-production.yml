@@ -171,10 +171,11 @@ jobs:
             echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
             docker rm -f restaurant-prod-caddy restaurant-prod-dozzle >/dev/null 2>&1 || true
-            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
             IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.prod.yml --env-file .env pull
             IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.prod.yml --env-file .env up -d --remove-orphans
-            docker compose -f docker/docker-compose.infra.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d --force-recreate caddy
+            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
+            docker compose -f docker/docker-compose.infra.yml --env-file .env exec -T caddy caddy validate --config /etc/caddy/Caddyfile
             echo "Esperando healthcheck /actuator/health=UP en restaurant-prod-backend..."
             for i in \$(seq 1 18); do
               if docker exec restaurant-prod-backend wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"UP"'; then
