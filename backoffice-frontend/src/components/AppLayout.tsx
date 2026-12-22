@@ -19,6 +19,7 @@ import {
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { useBranding } from '../context/brandingContext';
+import { useAppVersion } from '../hooks/useAppVersion';
 import { useTheme } from '../context/themeContext';
 import { Modal } from './Modal';
 import { StatusBadge } from './StatusBadge';
@@ -32,6 +33,7 @@ export function AppLayout() {
     continueSession,
   } = useAuth();
   const { brandName } = useBranding();
+  const appVersion = useAppVersion();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -109,6 +111,11 @@ export function AppLayout() {
         <div className="p-4 border-t border-sidebar-border text-xs text-sidebar-muted">
           <p className="font-medium text-slate-300 truncate">{admin?.fullName}</p>
           <p className="truncate">{admin?.email ?? 'Sin correo registrado'}</p>
+          {appVersion && (
+            <p data-testid="bo-app-version" className="mt-2 font-mono text-[10px] text-slate-400/80 truncate">
+              {appVersion}
+            </p>
+          )}
         </div>
       </aside>
 

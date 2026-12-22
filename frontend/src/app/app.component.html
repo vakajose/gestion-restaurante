@@ -516,6 +516,10 @@
               <span class="opacity-50">•</span>
               <span>{{ sPhone }}</span>
             }
+            @if (appVersionLabel(); as versionLabel) {
+              <span class="opacity-50">•</span>
+              <span data-testid="footer-app-version" class="font-mono text-[10px] opacity-70">{{ versionLabel }}</span>
+            }
           </div>
         </div>
       </footer>

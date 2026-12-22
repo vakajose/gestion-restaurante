@@ -40,6 +40,8 @@ spring:
       max-request-size: ${APP_MULTIPART_MAX_REQUEST_SIZE:12MB}
 
 app:
+  version: ${APP_VERSION:dev}
+  commit: ${APP_COMMIT:local}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:4200}
   storage:
     type: ${APP_STORAGE_TYPE:LOCAL}

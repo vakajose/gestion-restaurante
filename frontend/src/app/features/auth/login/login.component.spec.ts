@@ -8,6 +8,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { LoginComponent } from './login.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
+import { AppVersionService } from '../../../core/services/app-version.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   DEFAULT_RESTAURANT_VERTICAL_PROFILE,
@@ -105,6 +106,7 @@ describe('LoginComponent', () => {
         },
         { provide: AuthService, useValue: authServiceSpy },
         { provide: BranchContextService, useValue: branchContextServiceSpy },
+        { provide: AppVersionService, useValue: { label: () => '', ensureLoaded: vi.fn() } },
         { provide: VerticalProfileService, useValue: verticalProfileServiceSpy },
       ],
     }).compileComponents();

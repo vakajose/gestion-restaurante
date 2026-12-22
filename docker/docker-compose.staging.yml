@@ -64,6 +64,7 @@ services:
       APP_MAIL_SMTP_USERNAME: ${APP_MAIL_SMTP_USERNAME:-}
       APP_MAIL_SMTP_PASSWORD: ${APP_MAIL_SMTP_PASSWORD:-}
       APP_PUBLIC_BASE_URL: https://${STAGING_APP_DOMAIN}
+      APP_VERSION: ${STAGING_IMAGE_TAG:-develop}
     volumes:
       - staging_backend_logs:/app/logs
       - staging_backend_uploads:/app/uploads/dishes

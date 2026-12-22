@@ -27,6 +27,7 @@ import { FinanceService } from './core/services/finance.service';
 import { OnboardingTourService } from './core/services/onboarding-tour.service';
 import { IdleTimerService } from './core/services/idle-timer.service';
 import { PlatformBrandingService } from './core/services/platform-branding.service';
+import { AppVersionService } from './core/services/app-version.service';
 import { VerticalProfileService } from './core/services/vertical-profile.service';
 import { RightSidebarService } from './core/services/right-sidebar.service';
 import { TenantBindingService } from './features/auth/tenant-binding.service';
@@ -72,6 +73,7 @@ export class AppComponent implements OnInit {
   readonly tourService = inject(OnboardingTourService);
   readonly idleTimerService = inject(IdleTimerService);
   readonly platformBrandingService = inject(PlatformBrandingService);
+  readonly appVersionService = inject(AppVersionService, { optional: true });
   readonly verticalProfileService = inject(VerticalProfileService);
   readonly navigationRegistry = inject(NavigationRegistryService);
   readonly rightSidebarService = inject(RightSidebarService);
@@ -81,6 +83,7 @@ export class AppComponent implements OnInit {
   private readonly financeService = inject(FinanceService, { optional: true });
 
   readonly title = this.platformBrandingService.brandName;
+  readonly appVersionLabel = computed(() => this.appVersionService?.label() ?? '');
   readonly brandInitial = computed<string>(() => {
     const name = this.title().trim();
     return name.length > 0 ? name.charAt(0).toUpperCase() : 'T';

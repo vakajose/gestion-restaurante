@@ -1,6 +1,7 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PlatformBrandingService } from '../../../core/services/platform-branding.service';
+import { AppVersionService } from '../../../core/services/app-version.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { IconComponent } from '../../../shared/components/ui';
 
@@ -138,12 +139,22 @@ export interface AuthShellStepItem {
         <div class="relative z-10 w-full max-w-[560px] animate-auth-enter">
           <ng-content></ng-content>
         </div>
+
+        @if (versionLabel()) {
+          <span
+            data-testid="auth-app-version"
+            class="absolute bottom-3 right-4 text-[10px] font-mono text-bodytext/60 dark:text-darklink/60 select-none"
+          >
+            {{ versionLabel() }}
+          </span>
+        }
       </main>
     </div>
   `,
 })
 export class AuthShellComponent {
   private readonly brandingService = inject(PlatformBrandingService);
+  private readonly appVersionService = inject(AppVersionService, { optional: true });
   readonly themeService = inject(ThemeService);
 
   readonly eyebrow = input<string>('');
@@ -154,6 +165,11 @@ export class AuthShellComponent {
   readonly completedAllSteps = input<boolean>(false);
 
   readonly brandName = this.brandingService.brandName;
+  readonly versionLabel = computed(() => this.appVersionService?.label() ?? '');
+
+  constructor() {
+    this.appVersionService?.ensureLoaded();
+  }
 
   toggleTheme(): void {
     this.themeService.toggleTheme();

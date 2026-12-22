@@ -4,11 +4,13 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertBanner } from '../components/AlertBanner';
 import { useAuth } from '../context/authContext';
 import { useBranding } from '../context/brandingContext';
+import { useAppVersion } from '../hooks/useAppVersion';
 import { ApiError } from '../services/httpClient';
 
 export function LoginPage() {
   const { isAuthenticated, admin, login } = useAuth();
   const { brandName } = useBranding();
+  const appVersion = useAppVersion();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -102,6 +104,15 @@ export function LoginPage() {
             {submitting ? 'Autenticando...' : 'Ingresar al Backoffice'}
           </button>
         </form>
+
+        {appVersion && (
+          <p
+            data-testid="bo-login-version"
+            className="text-center font-mono text-[11px] text-slate-400 dark:text-slate-500 pt-1"
+          >
+            {appVersion}
+          </p>
+        )}
       </div>
     </div>
   );

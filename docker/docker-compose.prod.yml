@@ -53,6 +53,7 @@ services:
       APP_MAIL_SMTP_USERNAME: ${APP_MAIL_SMTP_USERNAME:-}
       APP_MAIL_SMTP_PASSWORD: ${APP_MAIL_SMTP_PASSWORD:-}
       APP_PUBLIC_BASE_URL: https://${APP_DOMAIN}
+      APP_VERSION: ${IMAGE_TAG:-dev}
     volumes:
       - prod_backend_logs:/app/logs
       - prod_backend_uploads:/app/uploads/dishes
