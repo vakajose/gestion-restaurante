@@ -219,4 +219,40 @@ describe('AuthService', () => {
     expect(TestBed.inject(ConfigurationService).sessionInactivityTimeoutMinutes()).toBe(12);
     freshAuth.ngOnDestroy();
   });
+
+  it('debe enviar POST /api/v1/auth/forgot-password con email y tenantIdentifier opcional', () => {
+    let responseMsg: string | undefined;
+    service.requestPasswordReset('  ana@tecton.work ', 'mi-negocio').subscribe((res) => {
+      responseMsg = res.message;
+    });
+
+    const req = httpTesting.expectOne('/api/v1/auth/forgot-password');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
+    expect(req.request.body).toEqual({
+      email: 'ana@tecton.work',
+      tenantIdentifier: 'mi-negocio',
+    });
+    req.flush({ message: 'Si el correo existe, recibirás instrucciones.' });
+    expect(responseMsg).toBe('Si el correo existe, recibirás instrucciones.');
+  });
+
+  it('debe enviar POST /api/v1/auth/reset-password con token y nueva contraseña', () => {
+    let resolvedSlug: string | null | undefined;
+    service.confirmPasswordReset(' raw-token-123 ', 'NewPassword2026!').subscribe((res) => {
+      resolvedSlug = res.tenantSlug;
+    });
+
+    const req = httpTesting.expectOne('/api/v1/auth/reset-password');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
+    expect(req.request.body).toEqual({
+      token: 'raw-token-123',
+      newPassword: 'NewPassword2026!',
+    });
+    req.flush({ message: 'Actualizada', tenantSlug: 'mi-negocio' });
+    expect(resolvedSlug).toBe('mi-negocio');
+  });
 });

@@ -5,6 +5,10 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import {
   ActiveSessionDto,
+  ConfirmPasswordResetRequest,
+  ConfirmPasswordResetResponse,
+  ForgotPasswordRequest,
+  ForgotPasswordResponse,
   LoginRequest,
   LoginResponse,
   RefreshResponse,
@@ -147,6 +151,40 @@ export class AuthService implements OnDestroy {
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
       }
     );
+  }
+
+  /**
+   * Solicita un enlace temporal de recuperación de contraseña por correo electrónico.
+   */
+  requestPasswordReset(email: string, tenantIdentifier?: string): Observable<ForgotPasswordResponse> {
+    const payload: ForgotPasswordRequest = { email: email.trim() };
+    if (tenantIdentifier && tenantIdentifier.trim().length > 0) {
+      payload.tenantIdentifier = tenantIdentifier.trim();
+    }
+    return this.http.post<ForgotPasswordResponse>('/api/v1/auth/forgot-password', payload, {
+      withCredentials: true,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-Skip-Error-Toast': 'true',
+      },
+    });
+  }
+
+  /**
+   * Confirma el restablecimiento de contraseña utilizando el token temporal enviado por correo.
+   */
+  confirmPasswordReset(token: string, newPassword: string): Observable<ConfirmPasswordResetResponse> {
+    const payload: ConfirmPasswordResetRequest = {
+      token: token.trim(),
+      newPassword,
+    };
+    return this.http.post<ConfirmPasswordResetResponse>('/api/v1/auth/reset-password', payload, {
+      withCredentials: true,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-Skip-Error-Toast': 'true',
+      },
+    });
   }
 
   /**

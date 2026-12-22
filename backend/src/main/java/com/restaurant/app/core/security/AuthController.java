@@ -1,6 +1,10 @@
 package com.restaurant.app.core.security;
 
 import com.restaurant.app.core.common.ClientIpResolver;
+import com.restaurant.app.core.security.PasswordResetService.ConfirmPasswordResetRequest;
+import com.restaurant.app.core.security.PasswordResetService.ConfirmPasswordResetResponse;
+import com.restaurant.app.core.security.PasswordResetService.ForgotPasswordRequest;
+import com.restaurant.app.core.security.PasswordResetService.ForgotPasswordResponse;
 import com.restaurant.app.core.security.RefreshTokenCookieHelper.TokenResolution;
 import com.restaurant.app.core.security.api.RolePublicApi;
 import com.restaurant.app.core.security.api.RolePublicApi.ChangePasswordRequest;
@@ -41,13 +45,14 @@ public class AuthController {
     private final SessionPublicApi sessionPublicApi;
     private final RolePublicApi rolePublicApi;
     private final RefreshTokenCookieHelper cookieHelper;
+    private final PasswordResetService passwordResetService;
 
     public AuthController(
         AuthService authService,
         SessionPublicApi sessionPublicApi,
         RolePublicApi rolePublicApi
     ) {
-        this(authService, sessionPublicApi, rolePublicApi, null);
+        this(authService, sessionPublicApi, rolePublicApi, null, null);
     }
 
     @Autowired
@@ -55,12 +60,14 @@ public class AuthController {
         AuthService authService,
         SessionPublicApi sessionPublicApi,
         RolePublicApi rolePublicApi,
-        ObjectProvider<RefreshTokenCookieHelper> cookieHelperProvider
+        ObjectProvider<RefreshTokenCookieHelper> cookieHelperProvider,
+        ObjectProvider<PasswordResetService> passwordResetServiceProvider
     ) {
         this.authService = authService;
         this.sessionPublicApi = sessionPublicApi;
         this.rolePublicApi = rolePublicApi;
         this.cookieHelper = cookieHelperProvider != null ? cookieHelperProvider.getIfAvailable() : null;
+        this.passwordResetService = passwordResetServiceProvider != null ? passwordResetServiceProvider.getIfAvailable() : null;
     }
 
     @PostMapping("/login")
@@ -167,6 +174,32 @@ public class AuthController {
         UUID userId = TenantContextHolder.getUserId();
         rolePublicApi.changeOwnPassword(userId, request);
         return ResponseEntity.ok(Map.of("message", "Contraseña actualizada exitosamente"));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(
+        @Valid @RequestBody ForgotPasswordRequest request,
+        HttpServletRequest servletRequest
+    ) {
+        if (passwordResetService == null) {
+            throw new IllegalStateException("Servicio de recuperación de contraseña no disponible");
+        }
+        String ipAddress = resolveClientIp(servletRequest);
+        String userAgent = servletRequest.getHeader("User-Agent");
+        return ResponseEntity.ok(passwordResetService.requestPasswordReset(request, ipAddress, userAgent));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ConfirmPasswordResetResponse> resetPassword(
+        @Valid @RequestBody ConfirmPasswordResetRequest request,
+        HttpServletRequest servletRequest
+    ) {
+        if (passwordResetService == null) {
+            throw new IllegalStateException("Servicio de recuperación de contraseña no disponible");
+        }
+        String ipAddress = resolveClientIp(servletRequest);
+        String userAgent = servletRequest.getHeader("User-Agent");
+        return ResponseEntity.ok(passwordResetService.confirmPasswordReset(request, ipAddress, userAgent));
     }
 
     @GetMapping("/me")

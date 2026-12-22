@@ -37,7 +37,8 @@ export function resetAuthInterceptorState(): void {
 function isPublicAuthUrl(url: string): boolean {
   return (
     url.includes('/api/v1/auth/login') ||
-    url.includes('/api/v1/auth/register') ||
+    url.includes('/api/v1/auth/forgot-password') ||
+    url.includes('/api/v1/auth/reset-password') ||
     url.includes('/api/v1/auth/onboarding') ||
     url.includes('/api/v1/auth/check-slug') ||
     url.includes('/api/v1/auth/refresh') ||

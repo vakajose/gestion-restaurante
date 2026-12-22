@@ -153,12 +153,22 @@
       </div>
 
       <div>
-        <label
-          for="password-input"
-          class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-2"
-        >
-          Contraseña
-        </label>
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <label
+            for="password-input"
+            class="block text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink"
+          >
+            Contraseña
+          </label>
+          <a
+            routerLink="/auth/forgot-password"
+            [queryParams]="boundTenant() ? { empresa: boundTenant()!.slug } : null"
+            data-testid="forgot-password-link"
+            class="text-xs font-medium text-primary hover:underline transition-colors"
+          >
+            ¿Olvidaste tu contraseña?
+          </a>
+        </div>
         <div class="relative">
           <input
             id="password-input"

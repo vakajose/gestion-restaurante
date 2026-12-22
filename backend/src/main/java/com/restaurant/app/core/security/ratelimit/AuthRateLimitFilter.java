@@ -136,6 +136,26 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                 rejectWithTooManyRequests(response, request, clientIp, null, decision.retryAfterSeconds());
                 return;
             }
+        } else if (HttpMethod.POST.matches(method) && "/api/v1/auth/forgot-password".equals(path)) {
+            RateLimitDecision decision = rateLimiter.tryConsume(
+                "forgot-password-ip:" + clientIp,
+                settingsResolver.onboardingPerIpPerHour(),
+                Duration.ofHours(1)
+            );
+            if (!decision.allowed()) {
+                rejectWithTooManyRequests(response, request, clientIp, null, decision.retryAfterSeconds());
+                return;
+            }
+        } else if (HttpMethod.POST.matches(method) && "/api/v1/auth/reset-password".equals(path)) {
+            RateLimitDecision decision = rateLimiter.tryConsume(
+                "reset-password-ip:" + clientIp,
+                settingsResolver.loginPerIpPerMinute(),
+                Duration.ofMinutes(1)
+            );
+            if (!decision.allowed()) {
+                rejectWithTooManyRequests(response, request, clientIp, null, decision.retryAfterSeconds());
+                return;
+            }
         } else if (HttpMethod.GET.matches(method)
             && ("/api/v1/auth/check-slug".equals(path) || "/api/v1/auth/onboarding/check-availability".equals(path))) {
             RateLimitDecision decision = rateLimiter.tryConsume(

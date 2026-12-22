@@ -4,6 +4,7 @@ import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.repository.BranchRepository;
 import com.restaurant.app.core.common.repository.TenantRepository;
+import com.restaurant.app.core.mail.api.MailTemplateCatalog;
 import com.restaurant.app.core.security.AppUser;
 import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.JwtService;
@@ -74,6 +75,9 @@ class OnboardingIntegrationTests {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     private MockMvc mockMvc;
 
@@ -712,5 +716,50 @@ class OnboardingIntegrationTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.key=='company.default_theme')].effectiveValue")
                 .value(org.hamcrest.Matchers.contains("ocean-dark")));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/onboarding encola correo transaccional ONBOARDING_WELCOME con enlace directo /t/:slug")
+    void onboardingEnqueuesWelcomeEmailWhenAdminEmailProvided() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String slug = "bienvenida-" + suffix;
+        String ownerEmail = "owner." + suffix + "@tecton.work";
+
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "company": { "legalName": "Cafetería Aurora %s", "slug": "%s" },
+                        "businessVertical": "RESTAURANT",
+                        "businessTemplate": "EMPTY",
+                        "adminUser": {
+                            "fullName": "Lucía Pardo",
+                            "username": "lucia_%s",
+                            "email": "%s",
+                            "password": "Password123!"
+                        }
+                    }
+                    """.formatted(suffix, slug, suffix, ownerEmail)))
+            .andExpect(status().isCreated())
+            .andReturn();
+
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        UUID tenantId = UUID.fromString(root.get("tenantId").asText());
+
+        var rows = jdbcTemplate.queryForList(
+            """
+            SELECT template_code, recipient_email, subject, text_body, idempotency_key
+            FROM mail_messages
+            WHERE tenant_id = ? AND template_code = ?
+            """,
+            tenantId,
+            MailTemplateCatalog.CODE_ONBOARDING_WELCOME
+        );
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.getFirst().get("recipient_email")).isEqualTo(ownerEmail);
+        assertThat(rows.getFirst().get("idempotency_key")).isEqualTo("onboarding-welcome:" + tenantId);
+        assertThat((String) rows.getFirst().get("subject")).contains("Cafetería Aurora " + suffix);
+        assertThat((String) rows.getFirst().get("text_body")).contains("/t/" + slug);
     }
 }

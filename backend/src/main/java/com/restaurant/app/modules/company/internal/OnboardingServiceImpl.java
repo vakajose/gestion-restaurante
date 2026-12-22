@@ -6,6 +6,8 @@ import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.BranchRepository;
 import com.restaurant.app.core.common.repository.TenantRepository;
+import com.restaurant.app.core.mail.api.MailTemplateCatalog;
+import com.restaurant.app.core.mail.api.TransactionalMailRequestedEvent;
 import com.restaurant.app.core.security.JwtService;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.UserDto;
@@ -24,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -50,6 +54,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
     private final ApplicationEventPublisher eventPublisher;
     private final JwtService jwtService;
     private final VerticalProfileCatalog verticalProfileCatalog;
+    private final String publicBaseUrl;
 
     OnboardingServiceImpl(
         TenantRepository tenantRepository,
@@ -68,7 +73,8 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             configurationPublicApi,
             eventPublisher,
             jwtService,
-            new VerticalProfileCatalog()
+            new VerticalProfileCatalog(),
+            "http://localhost:4200"
         );
     }
 
@@ -81,7 +87,8 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         ConfigurationPublicApi configurationPublicApi,
         ApplicationEventPublisher eventPublisher,
         JwtService jwtService,
-        ObjectProvider<VerticalProfileCatalog> verticalProfileCatalogProvider
+        ObjectProvider<VerticalProfileCatalog> verticalProfileCatalogProvider,
+        @Value("${app.public-base-url:http://localhost:4200}") String publicBaseUrl
     ) {
         this(
             tenantRepository,
@@ -91,7 +98,8 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             configurationPublicApi,
             eventPublisher,
             jwtService,
-            verticalProfileCatalogProvider.getIfAvailable(VerticalProfileCatalog::new)
+            verticalProfileCatalogProvider.getIfAvailable(VerticalProfileCatalog::new),
+            publicBaseUrl
         );
     }
 
@@ -103,7 +111,8 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         ConfigurationPublicApi configurationPublicApi,
         ApplicationEventPublisher eventPublisher,
         JwtService jwtService,
-        VerticalProfileCatalog verticalProfileCatalog
+        VerticalProfileCatalog verticalProfileCatalog,
+        String publicBaseUrl
     ) {
         this.tenantRepository = tenantRepository;
         this.branchRepository = branchRepository;
@@ -113,6 +122,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         this.eventPublisher = eventPublisher;
         this.jwtService = jwtService;
         this.verticalProfileCatalog = verticalProfileCatalog;
+        this.publicBaseUrl = stripTrailingSlash(publicBaseUrl);
     }
 
     @Override
@@ -251,6 +261,25 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             ? template
             : "EMPTY";
         eventPublisher.publishEvent(new TenantOnboardedEvent(tenant.getId(), branch.getId(), effectiveCatalogTemplate));
+
+        if (adminUser.email() != null && !adminUser.email().isBlank()) {
+            String ownerName = (adminUser.fullName() != null && !adminUser.fullName().isBlank())
+                ? adminUser.fullName().trim()
+                : adminUser.username();
+            String loginUrl = publicBaseUrl + "/t/" + tenant.getSlug();
+            eventPublisher.publishEvent(new TransactionalMailRequestedEvent(
+                MailTemplateCatalog.CODE_ONBOARDING_WELCOME,
+                adminUser.email().trim(),
+                tenant.getId(),
+                Map.of(
+                    "ownerName", ownerName,
+                    "tenantName", tenant.getLegalName(),
+                    "verticalLabel", verticalProfile.displayName(),
+                    "loginUrl", loginUrl
+                ),
+                "onboarding-welcome:" + tenant.getId()
+            ));
+        }
 
         // 7. Emitir sesión JWT "Ready to Sell"
         Set<String> permissions = new LinkedHashSet<>(SystemPermissions.ALL_PERMISSIONS);
@@ -568,5 +597,16 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         } catch (Exception e) {
             throw new ValidationException("Zona horaria IANA inválida: " + timezone);
         }
+    }
+
+    private static String stripTrailingSlash(String baseUrl) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            return "http://localhost:4200";
+        }
+        String trimmed = baseUrl.trim();
+        while (trimmed.endsWith("/") && trimmed.length() > 1) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
     }
 }

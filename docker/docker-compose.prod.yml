@@ -52,6 +52,7 @@ services:
       APP_MAIL_SMTP_PORT: ${APP_MAIL_SMTP_PORT:-587}
       APP_MAIL_SMTP_USERNAME: ${APP_MAIL_SMTP_USERNAME:-}
       APP_MAIL_SMTP_PASSWORD: ${APP_MAIL_SMTP_PASSWORD:-}
+      APP_PUBLIC_BASE_URL: https://${APP_DOMAIN}
     volumes:
       - prod_backend_logs:/app/logs
       - prod_backend_uploads:/app/uploads/dishes

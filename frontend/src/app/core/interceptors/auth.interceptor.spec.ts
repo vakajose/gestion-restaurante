@@ -66,6 +66,22 @@ describe('authInterceptor (Cookie HttpOnly Silent Refresh & POS Offline Safeguar
     const slugReq = httpTesting.expectOne('/api/v1/auth/check-slug?slug=test');
     expect(slugReq.request.headers.has('Authorization')).toBe(false);
     slugReq.flush({ available: true });
+
+    httpClient.post('/api/v1/auth/forgot-password', { email: 'admin@tecton.work' }).subscribe();
+    const forgotReq = httpTesting.expectOne('/api/v1/auth/forgot-password');
+    expect(forgotReq.request.headers.has('Authorization')).toBe(false);
+    expect(forgotReq.request.headers.has('X-Branch-Id')).toBe(false);
+    expect(forgotReq.request.withCredentials).toBe(true);
+    expect(forgotReq.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
+    forgotReq.flush({ message: 'ok' });
+
+    httpClient.post('/api/v1/auth/reset-password', { token: 'abc', newPassword: 'Password123' }).subscribe();
+    const resetReq = httpTesting.expectOne('/api/v1/auth/reset-password');
+    expect(resetReq.request.headers.has('Authorization')).toBe(false);
+    expect(resetReq.request.headers.has('X-Branch-Id')).toBe(false);
+    expect(resetReq.request.withCredentials).toBe(true);
+    expect(resetReq.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
+    resetReq.flush({ message: 'ok', tenantSlug: 'tecton' });
   });
 
   it('debe agregar Authorization: Bearer <token> desde RAM, withCredentials y X-Branch-Id cuando están presentes', () => {

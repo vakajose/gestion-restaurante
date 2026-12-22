@@ -54,3 +54,22 @@ export interface ProblemDetail {
   instance?: string;
   properties?: Record<string, unknown>;
 }
+
+export interface ForgotPasswordRequest {
+  email: string;
+  tenantIdentifier?: string;
+}
+
+export interface ForgotPasswordResponse {
+  message: string;
+}
+
+export interface ConfirmPasswordResetRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface ConfirmPasswordResetResponse {
+  message: string;
+  tenantSlug?: string | null;
+}
