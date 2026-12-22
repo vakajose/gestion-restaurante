@@ -21,11 +21,16 @@
 	respond @blocked_actuator 404
 }
 
+{$ROOT_DOMAIN:tecton.work}, www.{$ROOT_DOMAIN:tecton.work} {
+	redir https://{$APP_DOMAIN}{uri} permanent
+}
+
 {$API_DOMAIN} {
 	import http_hardening
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
@@ -43,6 +48,9 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
+	}
+	handle /api/* {
+		reverse_proxy backend:8080
 	}
 	handle /uploads/dishes/* {
 		reverse_proxy backend:8080
@@ -66,16 +74,34 @@
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
-	reverse_proxy backoffice-frontend:8080
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy backoffice-frontend:8080
+	}
 }
 
 {$LOGS_DOMAIN} {
+	import http_hardening
 	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
 	basic_auth {
 		{$DOZZLE_ADMIN_USER} {$DOZZLE_ADMIN_PASSWORD_HASH}
 	}

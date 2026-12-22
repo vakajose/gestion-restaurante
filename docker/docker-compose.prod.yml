@@ -18,6 +18,8 @@ services:
     image: ghcr.io/${GHCR_OWNER}/gestion-restaurante-backend:${IMAGE_TAG:-latest}
     container_name: restaurant-prod-backend
     restart: unless-stopped
+    mem_limit: 4g
+    stop_grace_period: 35s
     environment:
       SPRING_PROFILES_ACTIVE: prod
       PORT: 8080
@@ -59,8 +61,10 @@ services:
     image: ghcr.io/${GHCR_OWNER}/gestion-restaurante-erp:${IMAGE_TAG:-latest}
     container_name: restaurant-prod-erp
     restart: unless-stopped
+    mem_limit: 256m
+    stop_grace_period: 10s
     environment:
-      API_BASE_URL: https://${API_DOMAIN}
+      API_BASE_URL: ""
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q 'ok'"]
       interval: 30s
@@ -74,8 +78,10 @@ services:
     image: ghcr.io/${GHCR_OWNER}/gestion-restaurante-backoffice:${IMAGE_TAG:-latest}
     container_name: restaurant-prod-backoffice
     restart: unless-stopped
+    mem_limit: 256m
+    stop_grace_period: 10s
     environment:
-      API_BASE_URL: https://${API_DOMAIN}
+      API_BASE_URL: ""
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q 'ok'"]
       interval: 30s

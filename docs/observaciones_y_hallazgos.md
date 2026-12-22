@@ -28,7 +28,7 @@ tags:
 - **Módulo / Ruta:** Reportería y Comprobantes (`/settings/reporting`, `/reports`)
 - **Tipo:** `MEJORA`
 - **Severidad:** `MEDIA`
-- **Estado:** `PENDIENTE`
+- **Estado:** `RESUELTO (TASK-1020, TASK-1023, BUG-1012)`
 - **Descripción:** Ajustar plantillas de comprobantes/impresión para uso real de producción (actualmente genéricas/tipo mock).
 
 ### [OBS-032] Flujo Integrado Clientes + Suscripciones + POS (Sidepanel, Ventas Pendientes/Carrito y Cobro Obligatorio)

@@ -32,6 +32,18 @@
 	handle /api/* {
 		reverse_proxy backend-staging:8080
 	}
+	handle /uploads/dishes/* {
+		reverse_proxy backend-staging:8080
+	}
+	handle /uploads/customers/* {
+		reverse_proxy backend-staging:8080
+	}
+	handle /uploads/* {
+		respond 404
+	}
+	handle /actuator/* {
+		respond 404
+	}
 	handle {
 		reverse_proxy erp-frontend-staging:8080
 	}

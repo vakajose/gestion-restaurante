@@ -131,6 +131,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:${{ github.ref_name }}
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:sha-${{ github.sha }}
           build-args: |
             APK_CACHE_BUST=${{ github.run_id }}
@@ -146,7 +147,11 @@ jobs:
       name: production
       url: https://${{ vars.APP_DOMAIN }}
     steps:
-      - name: Deploy Production Stack on OCI VM 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Sync docker/ configs & Deploy Production Stack on OCI VM 1
         env:
           SSH_PRIVATE_KEY: ${{ secrets.OCI_VM1_SSH_KEY }}
           VM1_HOST: ${{ secrets.OCI_VM1_HOST }}
@@ -158,6 +163,8 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/oci_vm1
           chmod 600 ~/.ssh/oci_vm1
+          tar -czf - --exclude='docker/.env' --exclude='docker/caddy/conf.d/*.caddy' docker/ \
+            | ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" "tar -xzf - -C /opt/gestion-restaurante"
           ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" bash -s <<EOF
             set -euo pipefail
             cd /opt/gestion-restaurante
@@ -168,4 +175,15 @@ jobs:
             IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.prod.yml --env-file .env pull
             IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.prod.yml --env-file .env up -d --remove-orphans
             docker compose -f docker/docker-compose.infra.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+            echo "Esperando healthcheck /actuator/health=UP en restaurant-prod-backend..."
+            for i in \$(seq 1 18); do
+              if docker exec restaurant-prod-backend wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"UP"'; then
+                echo "Production backend HEALTHY (intento \${i})."
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "ERROR: restaurant-prod-backend no alcanzó estado UP tras 90s." >&2
+            docker logs --tail 50 restaurant-prod-backend >&2 || true
+            exit 1
           EOF

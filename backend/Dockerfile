@@ -26,7 +26,7 @@ ARG APK_CACHE_BUST=1
 RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/* \
     && addgroup -g 1001 -S appgroup \
     && adduser -u 1001 -S appuser -G appgroup \
-    && mkdir -p /app/logs /app/uploads/dishes \
+    && mkdir -p /app/logs /app/uploads/dishes /app/uploads/customers \
     && chown -R 1001:1001 /app
 
 COPY --from=builder --chown=1001:1001 /build/app.jar /app/app.jar

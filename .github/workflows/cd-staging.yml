@@ -124,7 +124,11 @@ jobs:
     environment:
       name: staging
     steps:
-      - name: Configure SSH & Deploy via Docker Compose Staging Profile
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure SSH, Sync docker/ & Deploy via Docker Compose Staging Profile
         env:
           SSH_PRIVATE_KEY: ${{ secrets.OCI_VM1_SSH_KEY }}
           VM1_HOST: ${{ secrets.OCI_VM1_HOST }}
@@ -135,6 +139,8 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/oci_vm1
           chmod 600 ~/.ssh/oci_vm1
+          tar -czf - --exclude='docker/.env' --exclude='docker/caddy/conf.d/*.caddy' docker/ \
+            | ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" "tar -xzf - -C /opt/gestion-restaurante"
           ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" bash -s <<EOF
             set -euo pipefail
             cd /opt/gestion-restaurante
@@ -146,4 +152,15 @@ jobs:
             STAGING_IMAGE_TAG="sha-${GITHUB_SHA}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env pull
             STAGING_IMAGE_TAG="sha-${GITHUB_SHA}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d --remove-orphans
             docker compose -f docker/docker-compose.infra.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+            echo "Esperando healthcheck /actuator/health=UP en restaurant-staging-backend..."
+            for i in \$(seq 1 18); do
+              if docker exec restaurant-staging-backend wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"UP"'; then
+                echo "Staging backend HEALTHY (intento \${i})."
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "ERROR: restaurant-staging-backend no alcanzó estado UP tras 90s." >&2
+            docker logs --tail 50 restaurant-staging-backend >&2 || true
+            exit 1
           EOF

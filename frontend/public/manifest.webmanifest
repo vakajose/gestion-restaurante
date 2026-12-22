@@ -1,7 +1,7 @@
 {
-  "name": "Tecton POS - Gestión de Restaurante",
-  "short_name": "Tecton POS",
-  "description": "Punto de venta y gestión operativa para restaurantes",
+  "name": "Tecton — Gestión y Punto de Venta",
+  "short_name": "Tecton",
+  "description": "Plataforma multi-rubro de punto de venta, clientes y gestión operativa",
   "start_url": "/login",
   "scope": "/",
   "display": "standalone",

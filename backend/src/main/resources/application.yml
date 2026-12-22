@@ -1,6 +1,8 @@
 spring:
   application:
     name: restaurant-pos-erp
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   profiles:
     default: dev
   threads:
@@ -73,6 +75,7 @@ app:
 
 server:
   port: ${PORT:8080}
+  shutdown: graceful
   forward-headers-strategy: framework
   tomcat:
     remoteip:
