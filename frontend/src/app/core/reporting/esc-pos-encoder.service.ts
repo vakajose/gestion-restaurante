@@ -159,10 +159,15 @@ export class EscPosEncoderService {
   }
 
   private parseHtmlRoot(html: string): Element | null {
+    if (typeof DOMParser !== 'undefined') {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      return doc.body;
+    }
     if (typeof document === 'undefined') {
       return null;
     }
-    const container = document.createElement('div');
+    const inertDoc = document.implementation.createHTMLDocument('');
+    const container = inertDoc.createElement('div');
     container.innerHTML = html;
     return container;
   }

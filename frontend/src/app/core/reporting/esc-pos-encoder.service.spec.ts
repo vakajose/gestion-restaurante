@@ -138,4 +138,25 @@ describe('EscPosEncoderService (TASK-803 / PB-008)', () => {
     expect(row2.length).toBe(48);
     expect(row1.indexOf('35.00') + '35.00'.length).toBe(row2.indexOf('5.00') + '5.00'.length);
   });
+
+  it('parsea HTML en documento inerte sin ejecutar scripts ni handlers inline y omite script/img/svg', () => {
+    const maliciousHtml = `
+      <div class="receipt">
+        <script>window.__xssExecuted = true;</script>
+        <img src="x" onerror="window.__xssExecuted = true" />
+        <svg onload="window.__xssExecuted = true"><text>ignored</text></svg>
+        <div class="center">Ticket Seguro</div>
+      </div>
+    `;
+    const bytes = service.encodeHtmlReceipt(maliciousHtml, {
+      paperFormat: 'ROLL_80MM',
+      stylePreset: 'MINIMALIST',
+      openCashDrawer: false,
+    });
+    const text = new TextDecoder('ascii').decode(bytes);
+    expect(text).toContain('Ticket Seguro');
+    expect(text).not.toContain('__xssExecuted');
+    expect(text).not.toContain('ignored');
+    expect((window as unknown as Record<string, unknown>)['__xssExecuted']).toBeUndefined();
+  });
 });
