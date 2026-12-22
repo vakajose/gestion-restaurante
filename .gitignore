@@ -79,6 +79,11 @@ docs/.obsidian/graph.json
 # 9. Otros
 oci.md
 tmp/
+__pycache__/
+*.pyc
+
+# Local customer data imports (PII — never commit generated SQL/CSV/reports)
+scripts/db/imports/
 
 # 10. Terraform / OpenTofu IaC state & secrets (TASK-609)
 **/.terraform/
