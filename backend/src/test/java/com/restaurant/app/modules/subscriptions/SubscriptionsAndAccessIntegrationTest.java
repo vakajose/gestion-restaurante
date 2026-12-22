@@ -315,7 +315,9 @@ class SubscriptionsAndAccessIntegrationTest {
                     """, branchId, qrValue, UUID.randomUUID())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.decision").value(AccessDecision.GRANTED.name()))
-            .andExpect(jsonPath("$.planName").value("Plan Mensual Pro"));
+            .andExpect(jsonPath("$.planName").value("Plan Mensual Pro"))
+            .andExpect(jsonPath("$.activePlans").isArray())
+            .andExpect(jsonPath("$.activePlans[0].endDate").isNotEmpty());
 
         // Check-In posterior por CI y Freeze/Unfreeze
         mockMvc.perform(post("/api/v1/subscriptions/{id}/freeze", monthlySub.id())

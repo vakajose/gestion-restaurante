@@ -13,6 +13,8 @@ import com.restaurant.app.modules.subscriptions.api.AccessCheckInRecordedEvent;
 import com.restaurant.app.modules.subscriptions.api.AccessCredentialDto;
 import com.restaurant.app.modules.subscriptions.api.AccessCredentialType;
 import com.restaurant.app.modules.subscriptions.api.AccessDecision;
+import com.restaurant.app.modules.subscriptions.api.AccessLabelResolver;
+import com.restaurant.app.modules.subscriptions.api.ActivePlanExpiryDto;
 import com.restaurant.app.modules.subscriptions.api.AttendanceLogDto;
 import com.restaurant.app.modules.subscriptions.api.CheckInCredentialType;
 import com.restaurant.app.modules.subscriptions.api.CheckInRequest;
@@ -316,6 +318,12 @@ class AccessControlServiceImpl {
         ));
 
         String planName = chosenPlan != null ? chosenPlan.getName() : null;
+        List<ActivePlanExpiryDto> activePlans = CheckInPolicyEngine.extractDisplayPlans(
+            candidates,
+            LocalDate.from(branchNow),
+            policyConfig.graceDays(),
+            chosenSub
+        );
         publishAccessEvent(
             log,
             customer.fullName(),
@@ -338,7 +346,10 @@ class AccessControlServiceImpl {
             outcome.daysRemaining(),
             outcome.remainingSessions(),
             outcome.expiringSoon(),
-            log.getCheckedInAt()
+            log.getCheckedInAt(),
+            AccessLabelResolver.decisionLabel(outcome.decision()),
+            AccessLabelResolver.denialReasonLabel(outcome.denialReason()),
+            activePlans
         );
     }
 

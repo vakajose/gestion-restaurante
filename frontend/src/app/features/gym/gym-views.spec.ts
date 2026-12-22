@@ -63,6 +63,7 @@ describe('Gym Feature Views Suite (N2)', () => {
       })
     ),
     deleteCustomer: vi.fn().mockReturnValue(of(void 0)),
+    uploadPhoto: vi.fn(),
   };
 
   const subscriptionMock = {
@@ -1203,5 +1204,73 @@ describe('Gym Feature Views Suite (N2)', () => {
     expect(editAddressInput).toBeTruthy();
     expect(fixture.componentInstance.address()).toBe('Calle Libertad 88');
     expect(editAddressInput.value).toBe('Calle Libertad 88');
+  });
+
+  it('MembersComponent enruta foto desde archivo y cámara por cropper WebP 1:1 antes de subir (TASK-1068)', async () => {
+    const createdMember = {
+      id: 'cust-photo-1',
+      tenantId: 't1',
+      homeBranchId: 'b1',
+      documentType: 'CI' as const,
+      documentNumber: '777888',
+      fullName: 'Lucía Flores',
+      status: 'ACTIVE' as const,
+    };
+    const updatedMember = { ...createdMember, photoUrl: '/api/v1/media/customers/cust-photo-1.webp' };
+    customerMock.createCustomer.mockReturnValue(of(createdMember));
+    customerMock.uploadPhoto = vi.fn().mockReturnValue(of(updatedMember));
+
+    const fixture = TestBed.createComponent(MembersComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // 1. En modo creación muestra botones "Subir archivo" y "Tomar foto"
+    component.openCreateDrawer();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="member-photo-input"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="member-camera-btn"]')).toBeTruthy();
+
+    // 2. Seleccionar archivo NO debe llamar a uploadPhoto directo, sino abrir el cropper WebP
+    const rawFile = new File(['heavy-bytes'], 'selfie.png', { type: 'image/png' });
+    component.onPhotoSelected({ target: { files: [rawFile], value: 'C:\\fakepath\\selfie.png' } } as unknown as Event);
+    fixture.detectChanges();
+    expect(customerMock.uploadPhoto).not.toHaveBeenCalled();
+    expect(component.cropperSourceFile()).toBe(rawFile);
+    expect(fixture.nativeElement.querySelector('[data-testid="image-cropper-modal"]')).toBeTruthy();
+
+    // 3. Al confirmar recorte en modo creación, guarda Blob pendiente sin subir aún
+    const croppedBlob = new Blob(['webp-bytes'], { type: 'image/webp' });
+    component.onMemberPhotoCropped(croppedBlob);
+    fixture.detectChanges();
+    expect(component.cropperSourceFile()).toBeNull();
+    expect(customerMock.uploadPhoto).not.toHaveBeenCalled();
+    expect(component.pendingMemberPhotoBlob()).toBe(croppedBlob);
+
+    // 4. Al guardar el nuevo socio, sube automáticamente el WebP recortado
+    component.fullName.set('Lucía Flores');
+    component.saveMember();
+    expect(customerMock.createCustomer).toHaveBeenCalled();
+    expect(customerMock.uploadPhoto).toHaveBeenCalledTimes(1);
+    const [uploadedId, uploadedFile] = customerMock.uploadPhoto.mock.calls[0] as [string, File];
+    expect(uploadedId).toBe('cust-photo-1');
+    expect(uploadedFile).toBeInstanceOf(File);
+    expect(uploadedFile.type).toBe('image/webp');
+    expect(uploadedFile.name).toMatch(/\.webp$/);
+
+    // 5. En modo edición, captura de cámara también pasa por el mismo cropper WebP y sube al confirmar
+    customerMock.uploadPhoto.mockClear();
+    const camFile = new File(['cam-frame'], 'captura.jpg', { type: 'image/jpeg' });
+    component.openCameraModal();
+    expect(component.isCameraModalOpen()).toBe(true);
+    component.onCameraPhotoCaptured(camFile);
+    expect(component.isCameraModalOpen()).toBe(false);
+    expect(component.cropperSourceFile()).toBe(camFile);
+    expect(customerMock.uploadPhoto).not.toHaveBeenCalled();
+
+    component.onMemberPhotoCropped(new Blob(['cam-webp'], { type: 'image/webp' }));
+    expect(customerMock.uploadPhoto).toHaveBeenCalledTimes(1);
+    const [, camUploadedFile] = customerMock.uploadPhoto.mock.calls[0] as [string, File];
+    expect(camUploadedFile.type).toBe('image/webp');
   });
 });

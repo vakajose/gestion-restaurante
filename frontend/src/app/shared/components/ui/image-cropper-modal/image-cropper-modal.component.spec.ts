@@ -85,4 +85,20 @@ describe('ImageCropperModalComponent', () => {
     const emittedBlob = croppedSpy.mock.calls[0][0];
     expect(emittedBlob).toBeInstanceOf(Blob);
   });
+
+  it('debe permitir personalizar título, aria-label y relación de aspecto 1:1 para avatares (TASK-1068)', () => {
+    fixture.componentRef.setInput('modalTitle', 'Encuadre y Foto del Socio');
+    fixture.componentRef.setInput('ariaLabel', 'Ajustar y Encuadrar Foto del Socio');
+    fixture.componentRef.setInput('aspectRatio', 1);
+    fixture.componentRef.setInput('outputWidth', 400);
+    fixture.componentRef.setInput('outputHeight', 400);
+    fixture.detectChanges();
+
+    const modal = fixture.nativeElement.querySelector('[data-testid="image-cropper-modal"]') as HTMLElement;
+    const viewport = fixture.nativeElement.querySelector('[data-testid="crop-viewport"]') as HTMLElement;
+    expect(modal.getAttribute('aria-label')).toBe('Ajustar y Encuadrar Foto del Socio');
+    expect(fixture.nativeElement.textContent).toContain('Encuadre y Foto del Socio');
+    expect(fixture.nativeElement.textContent).toContain('1:1 (400×400)');
+    expect(viewport.style.aspectRatio).toContain('1');
+  });
 });

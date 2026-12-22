@@ -33,6 +33,24 @@ export class ImageCropperModalComponent implements OnInit, OnDestroy {
   readonly aspectRatio = input<number>(4 / 3);
   readonly outputWidth = input<number>(400);
   readonly outputHeight = input<number>(300);
+  readonly modalTitle = input<string>('Encuadre y Recorte de Plato');
+  readonly ariaLabel = input<string>('Ajustar y Encuadrar Foto del Plato');
+  readonly subtitle = input<string>('');
+  readonly ratioLabel = input<string>('');
+
+  readonly computedRatioText = computed(() => {
+    const custom = this.ratioLabel().trim();
+    if (custom) return custom;
+    const ratio = this.aspectRatio();
+    const label = Math.abs(ratio - 1) < 0.01 ? '1:1' : Math.abs(ratio - 4 / 3) < 0.05 ? '4:3' : `${ratio.toFixed(2)}:1`;
+    return `${label} (${this.outputWidth()}×${this.outputHeight()})`;
+  });
+
+  readonly computedSubtitle = computed(() => {
+    const custom = this.subtitle().trim();
+    if (custom) return custom;
+    return `Proporción ${this.computedRatioText()} px • Compresión WebP ultraligera`;
+  });
 
   // Outputs
   readonly cropped = output<Blob>();
@@ -140,7 +158,7 @@ export class ImageCropperModalComponent implements OnInit, OnDestroy {
   centerAndFitImage(): void {
     const vp = this.cropViewport()?.nativeElement;
     const vpWidth = vp?.clientWidth || 400;
-    const vpHeight = vp?.clientHeight || 300;
+    const vpHeight = vp?.clientHeight || Math.round(vpWidth / this.aspectRatio());
 
     if (this.naturalWidth === 0 || this.naturalHeight === 0) {
       this.baseScale = 1.0;
@@ -232,7 +250,7 @@ export class ImageCropperModalComponent implements OnInit, OnDestroy {
 
     const vp = this.cropViewport()?.nativeElement;
     const vpWidth = vp?.clientWidth || 400;
-    const vpHeight = vp?.clientHeight || 300;
+    const vpHeight = vp?.clientHeight || Math.round(vpWidth / this.aspectRatio());
 
     // Ajusta el offset para que el zoom sea centrado
     const ratio = clamped / oldZoom;
@@ -267,7 +285,7 @@ export class ImageCropperModalComponent implements OnInit, OnDestroy {
   confirmCrop(): void {
     const vp = this.cropViewport()?.nativeElement;
     const vpWidth = vp?.clientWidth || 400;
-    const vpHeight = vp?.clientHeight || 300;
+    const vpHeight = vp?.clientHeight || Math.round(vpWidth / this.aspectRatio());
     const outWidth = this.outputWidth();
     const outHeight = this.outputHeight();
 

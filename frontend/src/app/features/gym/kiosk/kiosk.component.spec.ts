@@ -268,4 +268,102 @@ describe('KioskComponent UX & Preferences (TASK-1052)', () => {
     expect(component.activeResult()).toBeNull();
     expect(component.ciInput()).toBe('5');
   });
+
+  it('muestra hasta 2 planes vigentes ordenados ascendentemente con fecha dd/MM/yyyy y saldo restante (TASK-1067)', async () => {
+    const accessService = TestBed.inject(AccessControlService) as unknown as {
+      checkInWithOfflineFallback: ReturnType<typeof vi.fn>;
+    };
+    accessService.checkInWithOfflineFallback.mockResolvedValueOnce({
+      decision: 'GRANTED',
+      message: 'Bienvenido — acceso concedido',
+      customerName: 'Ana Pérez',
+      planName: 'Plan A Mensual',
+      daysRemaining: 6,
+      expiringSoon: true,
+      checkedInAt: '2026-12-22T15:50:00Z',
+      activePlans: [
+        {
+          subscriptionId: 's1',
+          planName: 'Plan A Mensual',
+          endDate: '2026-12-28',
+          daysRemaining: 6,
+          remainingSessions: null,
+          expired: false,
+        },
+        {
+          subscriptionId: 's2',
+          planName: 'Plan B Sesiones',
+          endDate: '2027-01-15',
+          daysRemaining: 25,
+          remainingSessions: 8,
+          expired: false,
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(KioskComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '123456',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'SUBMIT',
+    });
+    fixture.detectChanges();
+
+    const rows = fixture.nativeElement.querySelectorAll('[data-testid="kiosk-plan-expiry-row"]');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('Plan A Mensual');
+    expect(rows[0].textContent).toContain('Vence el 28/12/2026');
+    expect(rows[0].textContent).toContain('6 días');
+    expect(rows[1].textContent).toContain('Plan B Sesiones');
+    expect(rows[1].textContent).toContain('Vence el 15/01/2027');
+    expect(rows[1].textContent).toContain('8 sesiones');
+  });
+
+  it('muestra la fecha en que venció el plan y 0 días cuando el acceso es DENIED (TASK-1067)', async () => {
+    const accessService = TestBed.inject(AccessControlService) as unknown as {
+      checkInWithOfflineFallback: ReturnType<typeof vi.fn>;
+    };
+    accessService.checkInWithOfflineFallback.mockResolvedValueOnce({
+      decision: 'DENIED',
+      denialReason: 'SUBSCRIPTION_EXPIRED',
+      message: 'Membresía vencida',
+      customerName: 'Carlos Ruiz',
+      planName: null,
+      daysRemaining: 0,
+      expiringSoon: false,
+      checkedInAt: '2026-12-22T15:50:00Z',
+      activePlans: [
+        {
+          subscriptionId: 's-exp',
+          planName: 'Plan Full Vencido',
+          endDate: '2026-12-10',
+          daysRemaining: 0,
+          remainingSessions: null,
+          expired: true,
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(KioskComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    await component.handleExternalInputEvent({
+      credentialType: 'CI',
+      credentialValue: '654321',
+      source: 'LOCAL_BRIDGE_WS',
+      action: 'SUBMIT',
+    });
+    fixture.detectChanges();
+
+    const rows = fixture.nativeElement.querySelectorAll('[data-testid="kiosk-plan-expiry-row"]');
+    expect(rows.length).toBe(1);
+    expect(rows[0].textContent).toContain('Plan Full Vencido');
+    expect(rows[0].textContent).toContain('Venció el 10/12/2026');
+    expect(rows[0].textContent).toContain('0 días');
+  });
 });

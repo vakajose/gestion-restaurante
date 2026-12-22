@@ -3,6 +3,7 @@ package com.restaurant.app.modules.subscriptions.internal;
 import com.restaurant.app.modules.customers.api.CustomerStatus;
 import com.restaurant.app.modules.subscriptions.api.AccessDecision;
 import com.restaurant.app.modules.subscriptions.api.AccessLabelResolver;
+import com.restaurant.app.modules.subscriptions.api.ActivePlanExpiryDto;
 import com.restaurant.app.modules.subscriptions.api.BranchScope;
 import com.restaurant.app.modules.subscriptions.api.PlanMode;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionStatus;
@@ -296,6 +297,106 @@ final class CheckInPolicyEngine {
             return !nowTime.isBefore(from) && !nowTime.isAfter(to);
         }
         return !nowTime.isBefore(from) || !nowTime.isAfter(to);
+    }
+
+    private static final int MAX_DISPLAY_PLANS = 2;
+
+    /**
+     * Extrae hasta 2 planes para mostrar en la pantalla de resultado del kiosko:
+     * - Si existen planes activos o en período de gracia (excluyendo packs agotados,
+     *   salvo el plan recién consumido en este check-in), los ordena ascendentemente
+     *   por fecha de vencimiento (el más próximo a vencer primero).
+     * - Si no hay planes vigentes (p. ej. acceso denegado por vencimiento), retorna
+     *   hasta 2 planes vencidos más recientes con expired=true y daysRemaining=0.
+     */
+    static List<ActivePlanExpiryDto> extractDisplayPlans(
+        List<PlanCandidate> candidates,
+        LocalDate branchToday,
+        int graceDays,
+        CustomerSubscription chosenSub
+    ) {
+        if (candidates == null || candidates.isEmpty()) {
+            return List.of();
+        }
+
+        List<PlanCandidate> activeOrGrace = candidates.stream()
+            .filter(c -> isDisplayableActiveOrGrace(c, branchToday, graceDays, chosenSub))
+            .sorted(Comparator.comparing(c -> c.subscription().getEndDate()))
+            .limit(MAX_DISPLAY_PLANS)
+            .toList();
+
+        if (!activeOrGrace.isEmpty()) {
+            return activeOrGrace.stream()
+                .map(c -> toActivePlanExpiry(c, branchToday))
+                .toList();
+        }
+
+        return candidates.stream()
+            .filter(c -> isDisplayableExpired(c, branchToday))
+            .sorted(Comparator.comparing((PlanCandidate c) -> c.subscription().getEndDate()).reversed())
+            .limit(MAX_DISPLAY_PLANS)
+            .map(c -> new ActivePlanExpiryDto(
+                c.subscription().getId(),
+                c.plan().getName(),
+                c.subscription().getEndDate(),
+                0L,
+                c.subscription().getRemainingSessions(),
+                true
+            ))
+            .toList();
+    }
+
+    private static boolean isDisplayableActiveOrGrace(
+        PlanCandidate candidate,
+        LocalDate branchToday,
+        int graceDays,
+        CustomerSubscription chosenSub
+    ) {
+        CustomerSubscription sub = candidate.subscription();
+        SubscriptionPlan plan = candidate.plan();
+        if (sub.getStatus() == SubscriptionStatus.CANCELLED
+            || sub.getStatus() == SubscriptionStatus.SCHEDULED
+            || sub.getStatus() == SubscriptionStatus.FROZEN
+            || sub.getStartDate().isAfter(branchToday)) {
+            return false;
+        }
+        boolean isChosen = chosenSub != null && sub == chosenSub;
+        if (!isChosen && sub.getStatus() == SubscriptionStatus.EXPIRED) {
+            return false;
+        }
+        if (!isChosen
+            && plan.getPlanMode() == PlanMode.SESSION_PACK
+            && (sub.getRemainingSessions() == null || sub.getRemainingSessions() <= 0)) {
+            return false;
+        }
+        if (!branchToday.isAfter(sub.getEndDate())) {
+            return true;
+        }
+        return graceDays > 0 && !branchToday.isAfter(sub.getEndDate().plusDays(graceDays));
+    }
+
+    private static boolean isDisplayableExpired(PlanCandidate candidate, LocalDate branchToday) {
+        CustomerSubscription sub = candidate.subscription();
+        if (sub.getStatus() == SubscriptionStatus.CANCELLED
+            || sub.getStatus() == SubscriptionStatus.SCHEDULED
+            || sub.getStartDate().isAfter(branchToday)) {
+            return false;
+        }
+        return branchToday.isAfter(sub.getEndDate()) || sub.getStatus() == SubscriptionStatus.EXPIRED;
+    }
+
+    private static ActivePlanExpiryDto toActivePlanExpiry(PlanCandidate candidate, LocalDate branchToday) {
+        CustomerSubscription sub = candidate.subscription();
+        boolean pastEndDate = branchToday.isAfter(sub.getEndDate());
+        long daysRem = pastEndDate ? 0L : ChronoUnit.DAYS.between(branchToday, sub.getEndDate()) + 1;
+        return new ActivePlanExpiryDto(
+            sub.getId(),
+            candidate.plan().getName(),
+            sub.getEndDate(),
+            daysRem,
+            sub.getRemainingSessions(),
+            pastEndDate
+        );
     }
 
     private static String pickFirst(String current, String candidate) {

@@ -217,6 +217,15 @@ export interface CheckInRequest {
   clientEventId?: string | null;
 }
 
+export interface ActivePlanExpiryDto {
+  subscriptionId: string;
+  planName: string;
+  endDate: string; // YYYY-MM-DD (ADR-0006)
+  daysRemaining: number;
+  remainingSessions?: number | null;
+  expired: boolean;
+}
+
 export interface CheckInResultDto {
   logId?: string | null;
   decision: AccessDecision;
@@ -233,6 +242,7 @@ export interface CheckInResultDto {
   remainingSessions?: number | null;
   expiringSoon: boolean;
   checkedInAt: string;
+  activePlans?: ActivePlanExpiryDto[];
 }
 
 export interface AttendanceLogDto {

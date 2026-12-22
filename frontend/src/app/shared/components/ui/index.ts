@@ -9,6 +9,7 @@ export * from './toast-portal/toast-portal.component';
 export * from './theme-customizer/theme-customizer.component';
 export * from './authorization-queue/authorization-queue.component';
 export * from './image-cropper-modal/image-cropper-modal.component';
+export * from './camera-capture-modal/camera-capture-modal.component';
 export * from './emoji-picker/emoji-picker.component';
 export * from './context-help/context-help.component';
 export * from './searchable-select/searchable-select.component';

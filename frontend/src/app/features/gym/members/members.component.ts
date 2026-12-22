@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -32,8 +32,10 @@ import {
 import {
   BadgeComponent,
   ButtonComponent,
+  CameraCaptureModalComponent,
   DrawerComponent,
   IconComponent,
+  ImageCropperModalComponent,
   LifecycleImpactModalComponent,
   PageWrapperComponent,
   SearchableSelectComponent,
@@ -57,6 +59,8 @@ import {
     StepSectionComponent,
     TablePaginationComponent,
     LifecycleImpactModalComponent,
+    CameraCaptureModalComponent,
+    ImageCropperModalComponent,
   ],
   template: `
     <app-page-wrapper
@@ -317,17 +321,29 @@ import {
                     {{ member.status }}
                   </app-badge>
                 </div>
-                <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer">
-                  <app-icon name="camera" size="xs"></app-icon>
-                  <span>{{ isUploadingPhoto() ? 'Subiendo...' : 'Actualizar foto' }}</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    class="hidden"
-                    data-testid="member-photo-input"
-                    (change)="onPhotoSelected($event)"
-                  />
-                </label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer">
+                    <app-icon name="upload" size="xs"></app-icon>
+                    <span>{{ isUploadingPhoto() ? 'Subiendo...' : 'Subir archivo' }}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      class="hidden"
+                      data-testid="member-photo-input"
+                      (change)="onPhotoSelected($event)"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    data-testid="member-camera-btn"
+                    [disabled]="isUploadingPhoto()"
+                    (click)="openCameraModal()"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-primary/40 bg-lightprimary/40 text-[11px] font-semibold text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <app-icon name="camera" size="xs"></app-icon>
+                    <span>Tomar foto</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -619,8 +635,57 @@ import {
               </app-step-section>
             }
           } @else {
-            <!-- MODO CREACIÓN: Steppers Colapsables (sin scroll excesivo) -->
+            <!-- MODO CREACIÓN: Foto opcional (WebP) + Steppers Colapsables -->
             <div class="space-y-3">
+              <div class="flex items-center gap-3.5 p-3.5 rounded-xl bg-surface-muted/70 border border-border">
+                @if (pendingMemberPhotoPreviewUrl(); as preview) {
+                  <img
+                    [src]="preview"
+                    alt="Vista previa de foto del socio"
+                    class="w-14 h-14 rounded-full object-cover border-2 border-primary/40 shrink-0"
+                    data-testid="member-photo-preview"
+                  />
+                } @else {
+                  <div class="w-14 h-14 rounded-full bg-lightprimary text-primary font-bold text-base flex items-center justify-center shrink-0">
+                    {{ initials(fullName() || 'NS') }}
+                  </div>
+                }
+                <div class="min-w-0 flex-1 space-y-1">
+                  <p class="text-xs font-bold text-link">Fotografía del perfil (opcional)</p>
+                  <p class="text-[11px] text-bodytext">Se optimiza automáticamente a WebP 400&times;400.</p>
+                  <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-surface text-[11px] font-semibold text-link hover:border-primary cursor-pointer">
+                      <app-icon name="upload" size="xs"></app-icon>
+                      <span>Subir archivo</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        class="hidden"
+                        data-testid="member-photo-input"
+                        (change)="onPhotoSelected($event)"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      data-testid="member-camera-btn"
+                      (click)="openCameraModal()"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-primary/40 bg-lightprimary/40 text-[11px] font-semibold text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                    >
+                      <app-icon name="camera" size="xs"></app-icon>
+                      <span>Tomar foto</span>
+                    </button>
+                    @if (pendingMemberPhotoBlob()) {
+                      <button
+                        type="button"
+                        (click)="clearPendingPhoto()"
+                        class="px-2 py-1 rounded text-[11px] font-semibold text-error hover:bg-lighterror cursor-pointer"
+                      >
+                        Quitar
+                      </button>
+                    }
+                  </div>
+                </div>
+              </div>
               <app-step-section
                 testId="member-step-1"
                 [stepNumber]="1"
@@ -918,10 +983,31 @@ import {
         (confirmExecution)="confirmMemberLifecycle($event)"
         (cancelModal)="closeMemberLifecycle()"
       ></app-lifecycle-impact-modal>
+
+      @if (isCameraModalOpen()) {
+        <app-camera-capture-modal
+          modalTitle="Tomar Foto del Socio"
+          (captured)="onCameraPhotoCaptured($event)"
+          (cancelled)="isCameraModalOpen.set(false)"
+        ></app-camera-capture-modal>
+      }
+
+      @if (cropperSourceFile(); as file) {
+        <app-image-cropper-modal
+          [imageFile]="file"
+          [aspectRatio]="1"
+          [outputWidth]="400"
+          [outputHeight]="400"
+          modalTitle="Encuadre y Foto del Socio"
+          ariaLabel="Ajustar y Encuadrar Foto del Socio"
+          (cropped)="onMemberPhotoCropped($event)"
+          (cancelled)="onMemberCropperCancelled()"
+        ></app-image-cropper-modal>
+      }
     </app-page-wrapper>
   `,
 })
-export class MembersComponent implements OnInit {
+export class MembersComponent implements OnInit, OnDestroy {
   private readonly customerService = inject(CustomerService);
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly accessService = inject(AccessControlService);
@@ -1022,6 +1108,11 @@ export class MembersComponent implements OnInit {
   readonly isLoading = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
   readonly isUploadingPhoto = signal<boolean>(false);
+  readonly isCameraModalOpen = signal<boolean>(false);
+  readonly cropperSourceFile = signal<File | null>(null);
+  readonly pendingMemberPhotoBlob = signal<Blob | null>(null);
+  readonly pendingMemberPhotoPreviewUrl = signal<string | null>(null);
+  private pendingPhotoObjectUrl: string | null = null;
   readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<CustomerStatus | ''>('');
 
@@ -1157,6 +1248,7 @@ export class MembersComponent implements OnInit {
     this.activeQrCredential.set(null);
     this.qrDataUrl.set(null);
     this.selectedInitialPlanId.set('');
+    this.clearPendingPhoto();
     this.resetForm();
     this.isDirty.set(false);
     this.drawerOpen.set(true);
@@ -1173,6 +1265,7 @@ export class MembersComponent implements OnInit {
     this.selectedMember.set(member);
     this.activeEditSection.set(this.hasSubscriptionsModule() ? 'overview' : 'details');
     this.handoffPendingMember.set(null);
+    this.clearPendingPhoto();
     this.populateForm(member);
     this.isDirty.set(false);
     this.drawerOpen.set(true);
@@ -1182,6 +1275,11 @@ export class MembersComponent implements OnInit {
   handleDrawerClosed(): void {
     this.drawerOpen.set(false);
     this.isDirty.set(false);
+    this.clearPendingPhoto();
+  }
+
+  ngOnDestroy(): void {
+    this.revokePendingPhotoPreview();
   }
 
   markDirty(): void {
@@ -1214,6 +1312,7 @@ export class MembersComponent implements OnInit {
     };
 
     const current = this.selectedMember();
+    const pendingPhoto = !current ? this.pendingMemberPhotoBlob() : null;
     const chosenPlan =
       !current && this.selectedInitialPlanId()
         ? (this.plans().find((p) => p.id === this.selectedInitialPlanId()) ?? null)
@@ -1231,6 +1330,11 @@ export class MembersComponent implements OnInit {
         this.loadMemberDetails(saved.id);
         this.loadCustomers();
         this.notify('success', current ? 'Socio actualizado correctamente.' : 'Socio creado y pase QR emitido.');
+
+        if (pendingPhoto) {
+          this.clearPendingPhoto();
+          this.uploadCroppedMemberPhoto(saved.id, pendingPhoto, false);
+        }
 
         if (!current && chosenPlan) {
           const cartPayload = this.buildPosPayloadForCustomerPlan(saved, chosenPlan);
@@ -1408,23 +1512,86 @@ export class MembersComponent implements OnInit {
   onPhotoSelected(event: Event): void {
     const input = event.target as HTMLInputElement | null;
     const file = input?.files?.[0];
-    const current = this.selectedMember();
-    if (!file || !current) {
+    if (input) {
+      input.value = '';
+    }
+    if (!file) {
       return;
     }
+    if (!file.type.startsWith('image/')) {
+      this.notify('warning', 'Selecciona un archivo de imagen válido (PNG, JPEG o WebP).');
+      return;
+    }
+    this.cropperSourceFile.set(file);
+  }
+
+  openCameraModal(): void {
+    this.isCameraModalOpen.set(true);
+  }
+
+  onCameraPhotoCaptured(file: File): void {
+    this.isCameraModalOpen.set(false);
+    this.cropperSourceFile.set(file);
+  }
+
+  onMemberCropperCancelled(): void {
+    this.cropperSourceFile.set(null);
+  }
+
+  onMemberPhotoCropped(blob: Blob): void {
+    this.cropperSourceFile.set(null);
+    const current = this.selectedMember();
+    if (current) {
+      this.uploadCroppedMemberPhoto(current.id, blob, true);
+      return;
+    }
+    this.revokePendingPhotoPreview();
+    this.pendingMemberPhotoBlob.set(blob);
+    if (typeof URL !== 'undefined' && URL.createObjectURL) {
+      try {
+        const preview = URL.createObjectURL(blob);
+        this.pendingPhotoObjectUrl = preview;
+        this.pendingMemberPhotoPreviewUrl.set(preview);
+      } catch {
+        this.pendingMemberPhotoPreviewUrl.set(null);
+      }
+    }
+    this.markDirty();
+  }
+
+  clearPendingPhoto(): void {
+    this.revokePendingPhotoPreview();
+    this.pendingMemberPhotoBlob.set(null);
+    this.pendingMemberPhotoPreviewUrl.set(null);
+  }
+
+  private revokePendingPhotoPreview(): void {
+    if (this.pendingPhotoObjectUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+      URL.revokeObjectURL(this.pendingPhotoObjectUrl);
+      this.pendingPhotoObjectUrl = null;
+    }
+  }
+
+  private uploadCroppedMemberPhoto(customerId: string, blob: Blob, showSuccessToast: boolean): void {
+    const webpFile = new File([blob], 'member-photo.webp', {
+      type: blob.type || 'image/webp',
+    });
     this.isUploadingPhoto.set(true);
-    this.customerService.uploadPhoto(current.id, file).subscribe({
+    this.customerService.uploadPhoto(customerId, webpFile).subscribe({
       next: (updated) => {
         this.isUploadingPhoto.set(false);
-        this.selectedMember.set(updated);
+        if (this.selectedMember()?.id === updated.id) {
+          this.selectedMember.set(updated);
+        }
         this.loadCustomers();
-        this.notify('success', 'Fotografía actualizada.');
+        if (showSuccessToast) {
+          this.notify('success', 'Fotografía optimizada y actualizada.');
+        }
       },
       error: () => {
         this.isUploadingPhoto.set(false);
       },
     });
-    input.value = '';
   }
 
   regenerateQr(): void {

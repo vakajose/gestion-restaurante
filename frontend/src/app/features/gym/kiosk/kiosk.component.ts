@@ -32,7 +32,7 @@ import {
 import { StandardFocusStrategy } from './input-strategies/standard-focus.strategy';
 import { createKioskInputStrategy } from './input-strategies/kiosk-input-strategy.factory';
 import { resolveMediaUrl } from '../../../core/config/runtime-env';
-import { CheckInCredentialType, CheckInResultDto } from '../../../core/models/gym.models';
+import { ActivePlanExpiryDto, CheckInCredentialType, CheckInResultDto } from '../../../core/models/gym.models';
 import { IconComponent } from '../../../shared/components/ui';
 
 interface BarcodeDetectorLike {
@@ -180,7 +180,39 @@ interface KioskUiPrefs {
               <p class="text-sm text-bodytext">{{ res.message }}</p>
             </div>
 
-            @if (res.planName) {
+            @if (displayPlans(res).length > 0) {
+              <div class="rounded-xl bg-surface-muted border border-border divide-y divide-border text-left text-xs overflow-hidden">
+                @for (plan of displayPlans(res); track plan.subscriptionId) {
+                  <div
+                    data-testid="kiosk-plan-expiry-row"
+                    class="px-4 py-3 flex items-center justify-between gap-3"
+                  >
+                    <div class="min-w-0">
+                      <strong class="text-link text-sm block truncate">{{ plan.planName }}</strong>
+                      <span
+                        class="block mt-0.5 font-medium"
+                        [class.text-error]="plan.expired || res.decision === 'DENIED'"
+                        [class.text-bodytext]="!plan.expired && res.decision !== 'DENIED'"
+                      >
+                        {{ plan.expired || res.decision === 'DENIED' ? 'Venció el ' : 'Vence el ' }}{{ formatCalendarDate(plan.endDate) }}
+                      </span>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="text-bodytext block">
+                        {{ plan.expired || res.decision === 'DENIED' ? 'Estado' : 'Saldo' }}
+                      </span>
+                      <strong
+                        class="text-sm"
+                        [class.text-error]="plan.expired || res.decision === 'DENIED'"
+                        [class.text-primary]="!plan.expired && res.decision !== 'DENIED'"
+                      >
+                        {{ formatPlanBalance(plan, res.decision) }}
+                      </strong>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else if (res.planName) {
               <div class="p-4 rounded-xl bg-surface-muted border border-border grid grid-cols-2 gap-3 text-left text-xs">
                 <div>
                   <span class="text-bodytext block">Plan Vigente</span>
@@ -827,6 +859,28 @@ export class KioskComponent implements OnInit, OnDestroy {
 
   resolvePhoto(url?: string | null): string | null {
     return resolveMediaUrl(url);
+  }
+
+  displayPlans(res: CheckInResultDto): ActivePlanExpiryDto[] {
+    return (res.activePlans ?? []).slice(0, 2);
+  }
+
+  formatCalendarDate(isoDate?: string | null): string {
+    if (!isoDate) return '—';
+    const datePart = isoDate.slice(0, 10);
+    const parts = datePart.split('-');
+    if (parts.length !== 3) return isoDate;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  formatPlanBalance(plan: ActivePlanExpiryDto, decision: string): string {
+    if (plan.expired || decision === 'DENIED') {
+      return `${Math.max(0, plan.daysRemaining)} días`;
+    }
+    if (plan.remainingSessions !== null && plan.remainingSessions !== undefined) {
+      return plan.remainingSessions === 1 ? '1 sesión' : `${plan.remainingSessions} sesiones`;
+    }
+    return plan.daysRemaining === 1 ? '1 día' : `${plan.daysRemaining} días`;
   }
 
   decisionHeadline(decision: string): string {
