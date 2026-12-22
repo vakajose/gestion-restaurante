@@ -18,7 +18,20 @@ import {
 import { StaffMemberDto } from '../../core/models/staff.models';
 import { LifecycleImpactDto } from '../../core/models/lifecycle.models';
 
+function currentWeekMondayIso(): string {
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = monday.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  monday.setDate(monday.getDate() + diff);
+  const y = monday.getFullYear();
+  const m = String(monday.getMonth() + 1).padStart(2, '0');
+  const d = String(monday.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 describe('SchedulingComponent (TASK-1060)', () => {
+  const currentMondayIso = currentWeekMondayIso();
   let fixture: ComponentFixture<SchedulingComponent>;
   let component: SchedulingComponent;
 
@@ -87,12 +100,12 @@ describe('SchedulingComponent (TASK-1060)', () => {
   };
 
   const mockShift: CalendarShiftDto = {
-    shiftKey: 'tpl:tpl-1:2026-12-14',
+    shiftKey: `tpl:tpl-1:${currentMondayIso}`,
     templateId: 'tpl-1',
     occurrenceId: 'occ-1',
     branchId: 'branch-1',
     title: 'Turno Mañana',
-    shiftDate: '2026-12-14',
+    shiftDate: currentMondayIso,
     startTime: '06:00:00',
     endTime: '10:00:00',
     disciplineId: 'disc-1',
@@ -252,7 +265,7 @@ describe('SchedulingComponent (TASK-1060)', () => {
       expect.objectContaining({
         branchId: 'branch-1',
         templateId: 'tpl-1',
-        shiftDate: '2026-12-14',
+        shiftDate: currentMondayIso,
         coverageStatus: 'SUBSTITUTED',
         notes: 'Suplencia autorizada',
       })
