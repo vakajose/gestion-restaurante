@@ -92,3 +92,40 @@ modules.compensation ◄────────────────── m
 
 * **Positivas:** Arquitectura limpia reutilizable en Restaurante/Retail sin reescrituras; transparencia total para el negocio cliente en liquidaciones; cero contaminación de `modules.finance`; migración `V55` no destructiva de datos existentes en `coaches` y `coach_commission_entries`.
 * **Deuda consciente / Trade-offs:** La atribución de planes libres en franjas con múltiples áreas solapadas depende de marcar una disciplina abierta por defecto y de la revisión administrativa de alertas de solapamiento hasta implementar reserva/marcación por clase en Etapa 2.
+
+
+---
+
+## 7. Evolución v2 — Políticas Reutilizables (`1:N`), Historial de Asignaciones y Estrategia `SUBSCRIPTION_SESSION_SHARE` (`V60`, `TASK-1069`–`TASK-1072`)
+
+### 7.1 Separación de 3 capas (Estrategia → Política Reutilizable → Asignación Histórica)
+1. **Estrategia / Modalidad (`CompensationMode`, cerrada en código — Strategy Pattern `CompensationStrategy`):**
+   - `MANUAL_ONLY`, `FIXED_PERIOD`, `HOURLY`, `FIXED_PER_SHIFT`, `PER_ATTENDEE` y la nueva **`SUBSCRIPTION_SESSION_SHARE`** (*Participación sobre valor referencial de sesión*).
+2. **Catálogo de Políticas Reutilizables (`compensation_policies`):**
+   - Parametriza una estrategia por `tenant_id` (`name`, `compensation_mode`, `period_unit`, `rate_amount`, `config_json` JSONB, `is_active`, `deleted_at`) y puede asignarse a `N` colaboradores.
+   - Parámetros tipados en `config_json` para `SUBSCRIPTION_SESSION_SHARE`:
+     - `sessionValuationBasis`: `"EFFECTIVE_ATTENDANCES"` | `"ASSIGNED_CAPACITY"`.
+     - `workingDaysDivisor`: entero opcional (`> 0` y menor a los días calendario del plan) aplicable en `ASSIGNED_CAPACITY` sobre planes `DURATION`.
+3. **Asignaciones Históricas por Colaborador y Disciplina (`staff_policy_assignments`):**
+   - Relaciona `staff_member_id`, `discipline_id` (`NULL` = contrato general; UUID = excepción por disciplina), `policy_id`, `effective_from` y `effective_until` (`NULL` = vigente actual).
+   - Al cambiar la política de un colaborador no se sobrescribe la asignación previa: se cierra `effective_until` y se inserta la nueva asignación preservando el histórico completo.
+   - Precedencia por turno: asignación específica de `discipline_id` vigente en la fecha del turno $\rightarrow$ contrato general (`discipline_id IS NULL`).
+
+### 7.2 Estrategia `SUBSCRIPTION_SESSION_SHARE` y Prorrateo Determinístico (Opción B)
+- **Captura del precio real:** `customer_subscriptions` persiste `paid_amount NUMERIC(12,2)` (poblado en `OrderPaidEvent` con `subtotal`, o `0.00` en `CUSTOMER_ONBOARDING` / cortesías). Para suscripciones previas a `V60` o manuales sin `paid_amount`, se aplica respaldo al precio vigente del ítem vinculado en `membership_plan_triggers`, dejándolo marcado como `catalogFallbackUsed` en la evidencia.
+- **Índice parcial y consulta única (cero N+1):** `idx_attendance_logs_granted_branch_time` en `attendance_logs` y `JOIN` directo con `customer_subscriptions` + `membership_plans` expuesto vía `GrantedAttendanceRecordDto` (`SubscriptionPublicApi`).
+- **Fórmulas (`BigDecimal` escala 6 interna, `HALF_UP` escala 2 final):**
+  - **En `SESSION_PACK` (incluyendo Pase Diario de 1 sesión):** cada asistencia válida vale $\text{VRS}(S) = \frac{P}{\text{initial\_sessions}}$.
+  - **En `DURATION` con `EFFECTIVE_ATTENDANCES` (Prorrateo determinístico Opción B):**
+    $$\text{Monto del período}(S) = P \times \frac{\text{días de } S \text{ dentro de } [\text{from}, \text{to}]}{\text{días totales de } S}, \quad \text{VRS}(S) = \frac{\text{Monto del período}(S)}{\text{Asistencias válidas de } S \text{ en } [\text{from}, \text{to}]}$$
+    *(Evita sobrepagos al cruzar fin de mes sin tablas de saldos pendientes; suma exactamente $P$ a lo largo de los cortes).*
+  - **En `DURATION` con `ASSIGNED_CAPACITY` (Opción A):**
+    $$\text{Divisor} = \begin{cases} \text{workingDaysDivisor} & \text{si } 0 < \text{workingDaysDivisor} < \text{días del plan} \\ \text{días del plan} & \text{en caso contrario} \end{cases}, \quad \text{VRS}(S) = \frac{P}{\text{Divisor}}$$
+  - **Cortesías (`paid_amount = 0.00`):** se registran con `VRS = 0.00` visibles en la evidencia sin inflar el monto a pagar.
+  - **Pago del colaborador:** $\left(\sum \text{VRS}_{\text{asistencias válidas del coach}}\right) \times \frac{\% \text{ política}}{100}$.
+
+### 7.3 Evaluación al Vuelo vs Snapshot Inmutable y Flujo Simplificado de Liquidación
+- La evaluación (`GET /api/v1/compensation/evaluate`) es **100% al vuelo (solo lectura, cero escritura en BD)** y devuelve desglose por **Turno × Plan** y **Por Plan**, fecha sugerida de próximo corte (`lastPeriodTo + 1 día`) y advertencia de solapamiento contra cortes existentes.
+- Al liquidar (`POST /api/v1/compensation/settlements`), se persiste el snapshot inmutable (`policy_config_snapshot_json`, `evidence_snapshot_json`) junto con bonos (`MANUAL_BONUS`) y descuentos (`MANUAL_DEDUCTION`) manuales desglosados:
+  - **`Guardar Pendiente de Pago` (`APPROVED`):** permite editar bonos/descuentos/notas antes de la confirmación final o anular (`VOIDED`).
+  - **`Confirmar y Marcar Pagado` (`PAID`):** sella el corte de forma definitiva con `paid_at` y `paid_by`.
