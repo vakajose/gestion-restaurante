@@ -99,4 +99,41 @@ interface AttendanceLogRepository extends JpaRepository<AttendanceLog, UUID>, Jp
         @Param("branchId") UUID branchId,
         @Param("dayStart") Instant dayStart
     );
+
+    @Query("""
+        SELECT new com.restaurant.app.modules.subscriptions.internal.GrantedAttendanceProjection(
+            l.id,
+            l.customerId,
+            l.subscriptionId,
+            l.checkedInAt,
+            l.decision,
+            s.planId,
+            p.name,
+            p.planMode,
+            s.startDate,
+            s.endDate,
+            s.paidAmount,
+            s.initialSessions,
+            p.durationDays
+        )
+        FROM AttendanceLog l
+        LEFT JOIN CustomerSubscription s ON s.id = l.subscriptionId AND s.tenantId = l.tenantId
+        LEFT JOIN MemberSubscriptionPlan p ON p.id = s.planId AND p.tenantId = l.tenantId
+        WHERE l.tenantId = :tenantId
+          AND (:branchId IS NULL OR l.branchId = :branchId)
+          AND l.decision IN (
+            com.restaurant.app.modules.subscriptions.api.AccessDecision.GRANTED,
+            com.restaurant.app.modules.subscriptions.api.AccessDecision.GRANTED_GRACE,
+            com.restaurant.app.modules.subscriptions.api.AccessDecision.OFFLINE_OPTIMISTIC
+          )
+          AND l.checkedInAt >= :fromUtc
+          AND l.checkedInAt < :toExclusiveUtc
+        ORDER BY l.checkedInAt ASC
+        """)
+    List<GrantedAttendanceProjection> findGrantedWithSubscriptionMeta(
+        @Param("tenantId") UUID tenantId,
+        @Param("branchId") UUID branchId,
+        @Param("fromUtc") Instant fromUtc,
+        @Param("toExclusiveUtc") Instant toExclusiveUtc
+    );
 }

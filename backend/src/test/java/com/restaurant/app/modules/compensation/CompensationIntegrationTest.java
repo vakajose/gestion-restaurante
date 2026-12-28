@@ -312,4 +312,174 @@ class CompensationIntegrationTest {
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isNoContent());
     }
+
+    @Test
+    @DisplayName("Políticas reutilizables 1:N, historial de asignaciones sin pérdida, bonos/descuentos desglosados y Pendiente de pago editable")
+    void reusablePoliciesHistoricalAssignmentsAndEditablePendingPaymentFlow() throws Exception {
+        LocalDate refDay = LocalDate.now(ZoneId.of("America/La_Paz")).minusDays(45);
+
+        // 1. Crear colaborador
+        MvcResult staffRes = mockMvc.perform(post("/api/v1/staff")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "fullName": "Coach V2 %s",
+                        "staffCategory": "COACH",
+                        "engagementType": "INTERNAL"
+                    }
+                    """.formatted(branchId, UUID.randomUUID().toString().substring(0, 6))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String staffId = objectMapper.readTree(staffRes.getResponse().getContentAsString()).get("id").asText();
+
+        // 2. Crear 2 políticas reutilizables en catálogo (SUBSCRIPTION_SESSION_SHARE)
+        MvcResult pol1Res = mockMvc.perform(post("/api/v1/compensation/policies/catalog")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "name": "Coach 40% Sesiones Efectivas",
+                        "compensationMode": "SUBSCRIPTION_SESSION_SHARE",
+                        "rateAmount": 40.00,
+                        "config": {
+                            "sessionValuationBasis": "EFFECTIVE_ATTENDANCES"
+                        }
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.compensationMode").value("SUBSCRIPTION_SESSION_SHARE"))
+            .andExpect(jsonPath("$.config.sessionValuationBasis").value("EFFECTIVE_ATTENDANCES"))
+            .andReturn();
+        String pol1Id = objectMapper.readTree(pol1Res.getResponse().getContentAsString()).get("id").asText();
+
+        MvcResult pol2Res = mockMvc.perform(post("/api/v1/compensation/policies/catalog")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "name": "Coach 50% Días Hábiles",
+                        "compensationMode": "SUBSCRIPTION_SESSION_SHARE",
+                        "rateAmount": 50.00,
+                        "config": {
+                            "sessionValuationBasis": "ASSIGNED_CAPACITY",
+                            "workingDaysDivisor": 26
+                        }
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.config.workingDaysDivisor").value(26))
+            .andReturn();
+        String pol2Id = objectMapper.readTree(pol2Res.getResponse().getContentAsString()).get("id").asText();
+
+        // 3. Asignar Política 1 y luego cambiar a Política 2 -> historial debe conservar ambas
+        mockMvc.perform(post("/api/v1/compensation/assignments")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "staffMemberId": "%s",
+                        "policyId": "%s",
+                        "effectiveFrom": "%s"
+                    }
+                    """.formatted(branchId, staffId, pol1Id, refDay.minusDays(10))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.current").value(true));
+
+        mockMvc.perform(post("/api/v1/compensation/assignments")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "staffMemberId": "%s",
+                        "policyId": "%s",
+                        "effectiveFrom": "%s"
+                    }
+                    """.formatted(branchId, staffId, pol2Id, refDay)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.policyId").value(pol2Id))
+            .andExpect(jsonPath("$.current").value(true));
+
+        mockMvc.perform(get("/api/v1/compensation/assignments")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("staffMemberId", staffId)
+                .param("includeHistory", "true"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2));
+
+        // No se puede archivar política con asignación vigente
+        mockMvc.perform(delete("/api/v1/compensation/policies/catalog/{id}", pol2Id)
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().is4xxClientError());
+
+        // 4. Evaluar (expone política activa) y crear corte en estado APPROVED (Pendiente de pago) con bonos y descuentos
+        mockMvc.perform(get("/api/v1/compensation/evaluate")
+                .header("Authorization", "Bearer " + jwtToken)
+                .param("branchId", branchId.toString())
+                .param("staffMemberId", staffId)
+                .param("from", refDay.toString())
+                .param("to", refDay.toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.appliedPolicyName").value("Coach 50% Días Hábiles"))
+            .andExpect(jsonPath("$.appliedMode").value("SUBSCRIPTION_SESSION_SHARE"))
+            .andExpect(jsonPath("$.activeAssignments.length()").value(1));
+
+        MvcResult batchRes = mockMvc.perform(post("/api/v1/compensation/settlements")
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "branchId": "%s",
+                        "staffMemberId": "%s",
+                        "periodFrom": "%s",
+                        "periodTo": "%s",
+                        "markAsPaid": false,
+                        "notes": "Corte con bono y descuento",
+                        "manualLines": [
+                            { "itemType": "MANUAL_BONUS", "concept": "Bono asistencia", "amount": 50.00 },
+                            { "itemType": "MANUAL_DEDUCTION", "concept": "Adelanto", "amount": 20.00 }
+                        ]
+                    }
+                    """.formatted(branchId, staffId, refDay, refDay)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("APPROVED"))
+            .andExpect(jsonPath("$.statusLabel").value("Pendiente de pago"))
+            .andExpect(jsonPath("$.manualAdjustment").value(30.00))
+            .andExpect(jsonPath("$.finalAmount").value(30.00))
+            .andExpect(jsonPath("$.policyName").value("Coach 50% Días Hábiles"))
+            .andReturn();
+        String batchId = objectMapper.readTree(batchRes.getResponse().getContentAsString()).get("id").asText();
+
+        // 5. Editar bonos/descuentos mientras está Pendiente de pago (APPROVED)
+        mockMvc.perform(put("/api/v1/compensation/settlements/{id}", batchId)
+                .header("Authorization", "Bearer " + jwtToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "notes": "Ajuste final antes de transferir",
+                        "manualLines": [
+                            { "itemType": "MANUAL_BONUS", "concept": "Bono ajustado", "amount": 80.00 },
+                            { "itemType": "MANUAL_DEDUCTION", "concept": "Adelanto", "amount": 10.00 }
+                        ]
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.manualAdjustment").value(70.00))
+            .andExpect(jsonPath("$.finalAmount").value(70.00));
+
+        // 6. Consultar evidencia guardada y confirmar pago
+        mockMvc.perform(get("/api/v1/compensation/settlements/{id}", batchId)
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(2));
+
+        mockMvc.perform(patch("/api/v1/compensation/settlements/{id}/pay", batchId)
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("PAID"))
+            .andExpect(jsonPath("$.statusLabel").value("Pagado"));
+    }
 }

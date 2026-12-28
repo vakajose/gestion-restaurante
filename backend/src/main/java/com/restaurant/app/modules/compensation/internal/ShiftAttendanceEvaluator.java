@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,8 +31,19 @@ final class ShiftAttendanceEvaluator {
         int validAttendancesCount,
         int uniqueCustomersCount,
         boolean hadOverlaps,
-        List<ShiftEvaluationLineDto> lines
+        List<ShiftEvaluationLineDto> lines,
+        Map<String, List<GrantedAttendanceRecordDto>> validAttendancesByShiftKey,
+        Map<UUID, Long> globalValidAttendancesBySubscription
     ) {
+        EvaluationResult {
+            lines = lines != null ? List.copyOf(lines) : List.of();
+            validAttendancesByShiftKey = validAttendancesByShiftKey != null
+                ? Map.copyOf(validAttendancesByShiftKey)
+                : Map.of();
+            globalValidAttendancesBySubscription = globalValidAttendancesBySubscription != null
+                ? Map.copyOf(globalValidAttendancesBySubscription)
+                : Map.of();
+        }
     }
 
     private ShiftAttendanceEvaluator() {
@@ -45,14 +57,30 @@ final class ShiftAttendanceEvaluator {
         UUID filterStaffMemberId,
         UUID filterDisciplineId
     ) {
+        return evaluate(branchZone, allBranchShifts, rawAttendances, dedupWindowMinutes, filterStaffMemberId, filterDisciplineId, null);
+    }
+
+    static EvaluationResult evaluate(
+        ZoneId branchZone,
+        List<CalendarShiftDto> allBranchShifts,
+        List<GrantedAttendanceRecordDto> rawAttendances,
+        int dedupWindowMinutes,
+        UUID filterStaffMemberId,
+        UUID filterDisciplineId,
+        String filterTimeRangeLabel
+    ) {
         List<CalendarShiftDto> workedShifts = (allBranchShifts == null ? List.<CalendarShiftDto>of() : allBranchShifts).stream()
             .filter(s -> s.coverageStatus() != null && s.coverageStatus().countsAsWorkedShift())
             .toList();
 
         AttendanceDeduplicator.Result dedup = AttendanceDeduplicator.deduplicate(rawAttendances, dedupWindowMinutes);
         Set<UUID> validIds = new HashSet<>();
+        Map<UUID, Long> globalValidBySub = new HashMap<>();
         for (GrantedAttendanceRecordDto rec : dedup.validRecords()) {
             validIds.add(rec.id());
+            if (rec.subscriptionId() != null) {
+                globalValidBySub.merge(rec.subscriptionId(), 1L, Long::sum);
+            }
         }
 
         Map<LocalDate, List<CalendarShiftDto>> shiftsByDate = new HashMap<>();
@@ -83,7 +111,7 @@ final class ShiftAttendanceEvaluator {
                 ShiftAccumulator acc = accByShiftKey.get(matching.getFirst().shiftKey());
                 acc.recordRaw();
                 if (isValidDedup) {
-                    acc.recordValid(raw.customerId());
+                    acc.recordValid(raw);
                 }
                 continue;
             }
@@ -100,7 +128,7 @@ final class ShiftAttendanceEvaluator {
                 );
                 targetAcc.recordRaw();
                 if (isValidDedup) {
-                    targetAcc.recordValid(raw.customerId());
+                    targetAcc.recordValid(raw);
                 }
                 for (CalendarShiftDto peer : matching) {
                     if (!peer.shiftKey().equals(openDefaultTarget.shiftKey())) {
@@ -117,13 +145,18 @@ final class ShiftAttendanceEvaluator {
                     );
                     acc.recordRaw();
                     if (isValidDedup) {
-                        acc.recordValid(raw.customerId());
+                        acc.recordValid(raw);
                     }
                 }
             }
         }
 
+        String normalizedTimeRange = filterTimeRangeLabel != null && !filterTimeRangeLabel.isBlank()
+            ? filterTimeRangeLabel.trim()
+            : null;
+
         List<ShiftEvaluationLineDto> lines = new ArrayList<>();
+        Map<String, List<GrantedAttendanceRecordDto>> validRecordsByShiftKey = new LinkedHashMap<>();
         int totalRaw = 0;
         int totalValid = 0;
         Set<UUID> globalUniqueCustomers = new HashSet<>();
@@ -134,6 +167,10 @@ final class ShiftAttendanceEvaluator {
                 continue;
             }
             if (filterDisciplineId != null && !filterDisciplineId.equals(shift.disciplineId())) {
+                continue;
+            }
+            String timeRange = shift.startTime().format(TIME_FMT) + " - " + shift.endTime().format(TIME_FMT);
+            if (normalizedTimeRange != null && !normalizedTimeRange.equals(timeRange)) {
                 continue;
             }
             ShiftAccumulator acc = accByShiftKey.get(shift.shiftKey());
@@ -148,6 +185,7 @@ final class ShiftAttendanceEvaluator {
             totalRaw += acc.rawCount;
             totalValid += acc.validCount;
             globalUniqueCustomers.addAll(acc.uniqueCustomers);
+            validRecordsByShiftKey.put(shift.shiftKey(), List.copyOf(acc.validRecords));
 
             lines.add(new ShiftEvaluationLineDto(
                 shift.shiftKey(),
@@ -155,7 +193,7 @@ final class ShiftAttendanceEvaluator {
                 shift.shiftDate(),
                 shift.startTime(),
                 shift.endTime(),
-                shift.startTime().format(TIME_FMT) + " - " + shift.endTime().format(TIME_FMT),
+                timeRange,
                 shift.disciplineId(),
                 shift.disciplineName(),
                 shift.disciplineMode(),
@@ -179,7 +217,9 @@ final class ShiftAttendanceEvaluator {
             totalValid,
             globalUniqueCustomers.size(),
             anyOverlap,
-            List.copyOf(lines)
+            List.copyOf(lines),
+            validRecordsByShiftKey,
+            globalValidBySub
         );
     }
 
@@ -205,6 +245,7 @@ final class ShiftAttendanceEvaluator {
         int rawCount;
         int validCount;
         final Set<UUID> uniqueCustomers = new HashSet<>();
+        final List<GrantedAttendanceRecordDto> validRecords = new ArrayList<>();
         boolean overlapDetected;
         String overlapNote;
 
@@ -216,10 +257,13 @@ final class ShiftAttendanceEvaluator {
             rawCount++;
         }
 
-        void recordValid(UUID customerId) {
+        void recordValid(GrantedAttendanceRecordDto rec) {
             validCount++;
-            if (customerId != null) {
-                uniqueCustomers.add(customerId);
+            if (rec != null) {
+                validRecords.add(rec);
+                if (rec.customerId() != null) {
+                    uniqueCustomers.add(rec.customerId());
+                }
             }
         }
 

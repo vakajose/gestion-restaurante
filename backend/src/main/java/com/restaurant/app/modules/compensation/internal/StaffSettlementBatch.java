@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.compensation.internal;
 
+import com.restaurant.app.modules.compensation.api.CompensationMode;
+import com.restaurant.app.modules.compensation.api.CompensationPolicyConfigDto;
 import com.restaurant.app.modules.compensation.api.SettlementStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,6 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -82,6 +86,27 @@ class StaffSettlementBatch {
 
     @Column(name = "notes", length = 2000)
     private String notes;
+
+    @Column(name = "policy_id")
+    private UUID policyId;
+
+    @Column(name = "policy_name", length = 120)
+    private String policyName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "applied_mode", length = 40)
+    private CompensationMode appliedMode;
+
+    @Column(name = "applied_mode_label", length = 120)
+    private String appliedModeLabel;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "policy_config_snapshot_json")
+    private CompensationPolicyConfigDto policyConfigSnapshot;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "evidence_snapshot_json")
+    private SettlementEvidenceSnapshot evidenceSnapshot;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -175,6 +200,18 @@ class StaffSettlementBatch {
     void setPaidBy(UUID paidBy) { this.paidBy = paidBy; }
     String getNotes() { return notes; }
     void setNotes(String notes) { this.notes = notes; }
+    UUID getPolicyId() { return policyId; }
+    void setPolicyId(UUID policyId) { this.policyId = policyId; }
+    String getPolicyName() { return policyName; }
+    void setPolicyName(String policyName) { this.policyName = policyName; }
+    CompensationMode getAppliedMode() { return appliedMode; }
+    void setAppliedMode(CompensationMode appliedMode) { this.appliedMode = appliedMode; }
+    String getAppliedModeLabel() { return appliedModeLabel; }
+    void setAppliedModeLabel(String appliedModeLabel) { this.appliedModeLabel = appliedModeLabel; }
+    CompensationPolicyConfigDto getPolicyConfigSnapshot() { return policyConfigSnapshot; }
+    void setPolicyConfigSnapshot(CompensationPolicyConfigDto policyConfigSnapshot) { this.policyConfigSnapshot = policyConfigSnapshot; }
+    SettlementEvidenceSnapshot getEvidenceSnapshot() { return evidenceSnapshot; }
+    void setEvidenceSnapshot(SettlementEvidenceSnapshot evidenceSnapshot) { this.evidenceSnapshot = evidenceSnapshot; }
     Instant getCreatedAt() { return createdAt; }
     Instant getUpdatedAt() { return updatedAt; }
 }

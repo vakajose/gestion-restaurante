@@ -5,7 +5,10 @@ export type CompensationMode =
   | 'FIXED_PERIOD'
   | 'HOURLY'
   | 'FIXED_PER_SHIFT'
-  | 'PER_ATTENDEE';
+  | 'PER_ATTENDEE'
+  | 'SUBSCRIPTION_SESSION_SHARE';
+
+export type SessionValuationBasis = 'EFFECTIVE_ATTENDANCES' | 'ASSIGNED_CAPACITY';
 
 export type CompensationPeriodUnit = 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 
@@ -15,7 +18,76 @@ export type SettlementItemType =
   | 'SHIFT_EVALUATION'
   | 'FIXED_PERIOD'
   | 'MANUAL_ADJUSTMENT'
+  | 'MANUAL_BONUS'
+  | 'MANUAL_DEDUCTION'
   | 'LEGACY_COMMISSION';
+
+export interface CompensationPolicyConfigDto {
+  sessionValuationBasis?: SessionValuationBasis | null;
+  workingDaysDivisor?: number | null;
+}
+
+export interface CompensationPolicyDto {
+  id: string;
+  tenantId: string;
+  branchId?: string | null;
+  name: string;
+  compensationMode: CompensationMode;
+  compensationModeLabel: string;
+  periodUnit?: CompensationPeriodUnit | null;
+  periodUnitLabel?: string | null;
+  rateAmount: number;
+  config?: CompensationPolicyConfigDto | null;
+  active: boolean;
+  activeAssignmentsCount: number;
+  notes?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateCompensationPolicyRequest {
+  branchId?: string | null;
+  name: string;
+  compensationMode: CompensationMode;
+  periodUnit?: CompensationPeriodUnit | null;
+  rateAmount: number;
+  config?: CompensationPolicyConfigDto | null;
+  notes?: string | null;
+}
+
+export type UpdateCompensationPolicyRequest = CreateCompensationPolicyRequest;
+
+export interface StaffPolicyAssignmentDto {
+  id: string;
+  tenantId: string;
+  branchId?: string | null;
+  staffMemberId: string;
+  staffMemberName: string;
+  disciplineId?: string | null;
+  disciplineName: string;
+  policyId: string;
+  policyName: string;
+  compensationMode: CompensationMode;
+  compensationModeLabel: string;
+  periodUnit?: CompensationPeriodUnit | null;
+  periodUnitLabel?: string | null;
+  rateAmount: number;
+  config?: CompensationPolicyConfigDto | null;
+  effectiveFrom: string;
+  effectiveUntil?: string | null;
+  current: boolean;
+  notes?: string | null;
+  createdAt?: string;
+}
+
+export interface AssignStaffPolicyRequest {
+  branchId?: string | null;
+  staffMemberId: string;
+  disciplineId?: string | null;
+  policyId: string;
+  effectiveFrom?: string | null;
+  notes?: string | null;
+}
 
 export interface StaffCompensationPolicyDto {
   id: string;
@@ -46,6 +118,38 @@ export interface UpsertCompensationPolicyRequest {
   rateAmount: number;
   effectiveFrom?: string | null;
   notes?: string | null;
+}
+
+export interface PlanSessionBreakdownDto {
+  planId?: string | null;
+  planName: string;
+  planModeLabel: string;
+  validAttendances: number;
+  uniqueCustomers: number;
+  courtesy: boolean;
+  catalogFallbackUsed: boolean;
+  sessionReferenceValueMin: number;
+  sessionReferenceValueMax: number;
+  totalSessionValue: number;
+  percentageApplied: number;
+  calculatedCompensation: number;
+}
+
+export interface ShiftPlanBreakdownDto {
+  shiftKey: string;
+  shiftDate: string;
+  timeRangeLabel: string;
+  disciplineId?: string | null;
+  disciplineName: string;
+  policyName: string;
+  appliedMode: CompensationMode;
+  appliedModeLabel: string;
+  validAttendances: number;
+  uniqueCustomers: number;
+  totalSessionValue: number;
+  calculatedCompensation: number;
+  overlapWarning: boolean;
+  byPlan: PlanSessionBreakdownDto[];
 }
 
 export interface ShiftEvaluationLineDto {
@@ -91,6 +195,18 @@ export interface StaffEvaluationSnapshotDto {
   appliedModeLabel: string;
   suggestedAmount: number;
   lines: ShiftEvaluationLineDto[];
+  appliedPolicyId?: string | null;
+  appliedPolicyName?: string | null;
+  appliedPolicyConfig?: CompensationPolicyConfigDto | null;
+  appliedRateAmount?: number | null;
+  appliedPeriodUnit?: CompensationPeriodUnit | null;
+  activeAssignments?: StaffPolicyAssignmentDto[];
+  suggestedNextFromDate?: string | null;
+  hasOverlappingSettlement?: boolean;
+  overlappingSettlementWarning?: string | null;
+  totalSessionValue?: number;
+  planBreakdown?: PlanSessionBreakdownDto[];
+  shiftPlanBreakdown?: ShiftPlanBreakdownDto[];
 }
 
 export interface StaffSettlementItemDto {
@@ -139,6 +255,20 @@ export interface StaffSettlementBatchDto {
   createdAt?: string;
   updatedAt?: string;
   items: StaffSettlementItemDto[];
+  policyId?: string | null;
+  policyName?: string | null;
+  appliedMode?: CompensationMode | null;
+  appliedModeLabel?: string | null;
+  policyConfigSnapshot?: CompensationPolicyConfigDto | null;
+  totalSessionValue?: number;
+  planBreakdown?: PlanSessionBreakdownDto[];
+  shiftPlanBreakdown?: ShiftPlanBreakdownDto[];
+}
+
+export interface SettlementManualLineRequest {
+  itemType: 'MANUAL_BONUS' | 'MANUAL_DEDUCTION';
+  concept: string;
+  amount: number;
 }
 
 export interface CreateSettlementBatchRequest {
@@ -149,19 +279,66 @@ export interface CreateSettlementBatchRequest {
   disciplineId?: string | null;
   manualAdjustment?: number | null;
   notes?: string | null;
+  markAsPaid?: boolean | null;
+  manualLines?: SettlementManualLineRequest[];
 }
 
 export interface UpdateSettlementDraftRequest {
   manualAdjustment?: number | null;
   notes?: string | null;
+  manualLines?: SettlementManualLineRequest[];
 }
 
-export const COMPENSATION_MODE_OPTIONS: { value: CompensationMode; label: string }[] = [
-  { value: 'MANUAL_ONLY', label: 'Solo evidencia (decisión manual)' },
-  { value: 'FIXED_PERIOD', label: 'Fijo por período' },
-  { value: 'HOURLY', label: 'Por hora trabajada' },
-  { value: 'FIXED_PER_SHIFT', label: 'Fijo por turno / clase' },
-  { value: 'PER_ATTENDEE', label: 'Por asistente válido' },
+export const COMPENSATION_MODE_OPTIONS: { value: CompensationMode; label: string; description: string }[] = [
+  {
+    value: 'SUBSCRIPTION_SESSION_SHARE',
+    label: 'Participación sobre valor de sesión',
+    description: 'Calcula el valor referencial de cada sesión según la suscripción del socio y aplica el % del colaborador.',
+  },
+  {
+    value: 'PER_ATTENDEE',
+    label: 'Por asistente válido (tarifa fija)',
+    description: 'Multiplica un monto fijo en Bs. por cada asistencia válida deduplicada dentro del turno.',
+  },
+  {
+    value: 'HOURLY',
+    label: 'Por hora trabajada',
+    description: 'Multiplica las horas efectivamente cubiertas en el calendario por la tarifa por hora.',
+  },
+  {
+    value: 'FIXED_PER_SHIFT',
+    label: 'Fijo por turno / clase',
+    description: 'Asigna una tarifa plana en Bs. por cada turno o clase cubierta sin depender del aforo.',
+  },
+  {
+    value: 'FIXED_PERIOD',
+    label: 'Fijo por período',
+    description: 'Monto acordado fijo (Diario, Semanal, Quincenal o Mensual) independiente de asistencias.',
+  },
+  {
+    value: 'MANUAL_ONLY',
+    label: 'Solo evidencia (decisión manual)',
+    description: 'Entrega el respaldo de turnos, horas y asistencias para decidir manualmente el monto final.',
+  },
+];
+
+export const SESSION_VALUATION_BASIS_OPTIONS: {
+  value: SessionValuationBasis;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: 'EFFECTIVE_ATTENDANCES',
+    label: 'Entre asistencias válidas efectivas (prorrateado)',
+    description:
+      'En planes por duración, prorratea el costo del plan según los días que caen en el período y lo divide solo entre las asistencias reales del socio.',
+  },
+  {
+    value: 'ASSIGNED_CAPACITY',
+    label: 'Entre días o sesiones asignados al plan',
+    description:
+      'Divide el costo del plan entre la cantidad total de días calendario del plan (o un divisor opcional de días hábiles) para un valor de sesión constante.',
+  },
 ];
 
 export const COMPENSATION_PERIOD_OPTIONS: { value: CompensationPeriodUnit; label: string }[] = [
@@ -173,7 +350,7 @@ export const COMPENSATION_PERIOD_OPTIONS: { value: CompensationPeriodUnit; label
 
 export const SETTLEMENT_STATUS_OPTIONS: { value: SettlementStatus; label: string }[] = [
   { value: 'DRAFT', label: 'Borrador' },
-  { value: 'APPROVED', label: 'Aprobado' },
+  { value: 'APPROVED', label: 'Pendiente de pago' },
   { value: 'PAID', label: 'Pagado' },
   { value: 'VOIDED', label: 'Anulado' },
 ];

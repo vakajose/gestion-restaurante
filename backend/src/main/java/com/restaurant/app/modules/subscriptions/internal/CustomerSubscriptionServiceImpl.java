@@ -32,6 +32,8 @@ import com.restaurant.app.modules.subscriptions.api.TriggerSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -184,7 +186,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
             null,
             startDate,
             branchToday,
-            1
+            1,
+            null
         );
         return enrichDtos(tenantId, effectiveBranchId, List.of(created)).getFirst();
     }
@@ -301,6 +304,12 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                     .findByTenantIdAndCustomerIdOrderByEndDateDescCreatedAtDesc(tenantId, customerId);
                 LocalDate startDate = SubscriptionStateEngine.resolveStartDate(branchToday, startStrategy, existing);
                 int qty = Math.max(1, item.quantity()) * Math.max(1, trigger.getQuantityMultiplier());
+                BigDecimal rawPaid = item.subtotal() != null
+                    ? item.subtotal()
+                    : (item.unitPrice() != null
+                        ? item.unitPrice().multiply(BigDecimal.valueOf(Math.max(1, item.quantity())))
+                        : BigDecimal.ZERO);
+                BigDecimal paidAmount = rawPaid.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
 
                 buildAndSaveSubscription(
                     tenantId,
@@ -311,7 +320,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                     sourceItemId,
                     startDate,
                     branchToday,
-                    qty
+                    qty,
+                    paidAmount
                 );
             }
         }
@@ -378,7 +388,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                 null,
                 branchToday,
                 branchToday,
-                Math.max(1, trigger.getQuantityMultiplier())
+                Math.max(1, trigger.getQuantityMultiplier()),
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
             );
         }
     }
@@ -392,7 +403,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         UUID sourceOrderItemId,
         LocalDate startDate,
         LocalDate branchToday,
-        int quantityMultiplier
+        int quantityMultiplier,
+        BigDecimal paidAmount
     ) {
         LocalDate endDate = SubscriptionStateEngine.computeEndDate(
             plan.getPlanMode(),
@@ -412,6 +424,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         );
         sub.setSourceOrderId(sourceOrderId);
         sub.setSourceOrderItemId(sourceOrderItemId);
+        sub.setPaidAmount(paidAmount);
+        sub.setBillingDaysBasis((int) Math.max(1L, ChronoUnit.DAYS.between(startDate, endDate) + 1L));
         if (plan.getPlanMode() == PlanMode.SESSION_PACK && plan.getTotalSessions() != null) {
             int sessions = plan.getTotalSessions() * Math.max(1, quantityMultiplier);
             sub.setInitialSessions(sessions);

@@ -21,6 +21,29 @@ interface StaffSettlementBatchRepository extends JpaRepository<StaffSettlementBa
         Collection<SettlementStatus> statuses
     );
 
+    Optional<StaffSettlementBatch> findFirstByTenantIdAndStaffMemberIdAndStatusInOrderByPeriodToDesc(
+        UUID tenantId,
+        UUID staffMemberId,
+        Collection<SettlementStatus> statuses
+    );
+
+    @Query("""
+        SELECT b FROM StaffSettlementBatch b
+        WHERE b.tenantId = :tenantId
+          AND b.staffMemberId = :staffMemberId
+          AND b.status IN :statuses
+          AND b.periodFrom <= :periodTo
+          AND b.periodTo >= :periodFrom
+        ORDER BY b.periodTo DESC
+        """)
+    List<StaffSettlementBatch> findOverlappingBatches(
+        @Param("tenantId") UUID tenantId,
+        @Param("staffMemberId") UUID staffMemberId,
+        @Param("statuses") Collection<SettlementStatus> statuses,
+        @Param("periodFrom") LocalDate periodFrom,
+        @Param("periodTo") LocalDate periodTo
+    );
+
     @Query("""
         SELECT b FROM StaffSettlementBatch b
         WHERE b.tenantId = :tenantId
