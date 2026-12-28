@@ -22,7 +22,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 9** (incluyendo `PB-068` resuelto en Sprint 7 y `PB-085`–`PB-096` en Sprint 9) residen archivados en [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-112`** (`PB-001`–`PB-111` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-116`** (`PB-001`–`PB-115` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -79,6 +79,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | **PB-101** — Auditoría de Rendimiento, Pruebas de Estrés, Dimensionamiento de Capacidad y Postura de Seguridad en Infraestructura Actual | **P1** | `Especificado y Aprobado` | Sprint 10 *(Hilo A)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-101) |
 | **PB-102** — Caché de Menús Dinámicos y Permisos/Programas Efectivos por Tenant y Rubro | **P1** | `Especificado y Aprobado` | Sprint 10 *(Hilo A, tras `PB-108`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-102) |
 | **PB-105** — Gobernanza Transversal de Ciclo de Vida, Soft Delete (`deleted_at`), Impacto en Dependencias y Papelera Centralizada *(absorbe `PB-056`)* | **P1** | `Oleada 1 Cerrada · Oleadas 2–3 Especificadas` | Sprint 10 *(Hilo D: Papelera/RBAC + Oleadas 2–3)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-105) |
+| **PB-115** — Evolución del Proceso IA-Humano (SDD vs ODD), Higiene de Contexto, Compactación de Tokens y Auditoría de Pruebas | **P1** | `En Backlog` | **Sprint 11** *(Post-Salida a Producción)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-115) |
 | **PB-090** — Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | `En Backlog` | Candidato Sprint 10+ | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
 | **PB-006** — Desacoplamiento y Compatibilidad Multi-Motor SQL | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-006) |
 | **PB-013** — Evolución a Modelo de Dominio Rico (`Rich Domain Model`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-013) |

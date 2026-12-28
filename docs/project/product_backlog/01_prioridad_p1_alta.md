@@ -215,3 +215,16 @@ status: "active"
   1. Módulo agnóstico `core.notifications` orientado a eventos (`NotificationRequestedEvent`, `NotificationChannelStrategy`: `NOOP` | `TELEGRAM_BOT` vía `RestClient`), bot único de plataforma cifrado AES-256-GCM en Backoffice y backoff nativo ante HTTP `429` (`retry_after`) / desconexión ante HTTP `403`.
   2. Vinculación segura de `chat_id` por usuario/tenant/sucursal vía deep-link `t.me/<Bot>?start=<token>` (hash SHA-256, TTL 15 min) y webhook autenticado con `X-Telegram-Bot-Api-Secret-Token`.
   3. **Top 5 Casos de Uso:** MVP Sprint 11 (**#1** Cierre de Caja/Arqueo, **#2** Anulaciones/Acciones Críticas, **#3** Alertas de Plataforma SuperAdmin); Extensión v2 (**#4** Stock bajo con *cooldown*, **#5** Accesos/Vencimientos Gym y CRM).
+
+---
+
+<a id="pb-115"></a>
+### PB-115 [`INI-03`] [WORKFLOW/SDD-ODD/TOKENS]: Evolución del Proceso IA-Humano (SDD vs ODD), Higiene de Contexto y Auditoría de Pruebas
+- **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
+- **Prioridad:** `P1 - Alta` | **Estado:** `En Backlog` *(Sprint 11 — Post-Salida a Producción)*
+- **Criterio Rector:** *¿Cuánto cuesta equivocarse o retomar el contexto?* Si el cambio cruza contratos, cálculos críticos, permisos o varios módulos/equipos, se mantiene el acuerdo formal **SDD** (`ADR`/spec antes de codificar). Si es acotado y reversible, se evita ceremonia innecesaria aplicando **ODD (Organic Driven Development, Gentle-AI)** — implementando y probando directamente sin documentos durables, o dejando un registro recuperable en `odd/tasks/<feature>.md` (alcance, tareas y evidencia) para trabajos sustanciales. *Nunca* es licencia para saltarse pruebas ni asumir decisiones de negocio.
+- **Alcance:**
+  1. **Análisis SDD + ODD en el Flujo IA-Humano:** Definir matriz de decisión clara (cuándo usar SDD formal vs `odd/tasks/<feature>.md` vs Fast-Track directo) y propuesta de actualización sobre `AGENTS.md` y `.agents/rules/`.
+  2. **Escaneo de Fugas, Desactualizaciones e Inconsistencias:** Revisar documentación viva, reglas, skills, ADRs, migraciones y referencias cruzadas para detectar contenido obsoleto, contradicciones, fugas de alcance o información duplicada.
+  3. **Compactación de Contexto y Optimización de Tokens:** Identificar archivos/reglas sobrecargados y proponer una estructura más densa, modular y de carga bajo demanda para acelerar turnos y reducir consumo de tokens.
+  4. **Escáner de Pruebas (Falsas / Innecesarias):** Auditar suites de Backend, ERP Angular, Backoffice React y E2E para detectar pruebas tautológicas/falsas (que pasarían aun sin implementación real), duplicadas o de bajo valor observable.
