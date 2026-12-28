@@ -3,15 +3,20 @@ import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untrac
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
 import {
   COMPENSATION_MODE_OPTIONS,
   COMPENSATION_PERIOD_OPTIONS,
   CompensationMode,
   CompensationPeriodUnit,
+  CompensationPolicyDto,
+  SESSION_VALUATION_BASIS_OPTIONS,
   SETTLEMENT_STATUS_OPTIONS,
+  SessionValuationBasis,
+  SettlementManualLineRequest,
   SettlementStatus,
-  StaffCompensationPolicyDto,
   StaffEvaluationSnapshotDto,
+  StaffPolicyAssignmentDto,
   StaffSettlementBatchDto,
 } from '../../core/models/compensation.models';
 import { CalendarShiftDto, DisciplineDto, ShiftCoverageStatus } from '../../core/models/scheduling.models';
@@ -46,8 +51,14 @@ import {
   UiBadgeColor,
 } from '../../shared/components/ui';
 
-export type StaffTab = 'directory' | 'coverage' | 'compensation';
-export type CriticalBatchAction = 'PAY' | 'VOID';
+export type StaffTab = 'directory' | 'coverage' | 'policies' | 'compensation';
+export type CriticalBatchAction = 'PAY' | 'VOID' | 'CREATE_AND_PAY';
+export type EvidenceViewMode = 'byShiftAndPlan' | 'byPlan';
+
+interface EditableDisciplinePolicyRow {
+  disciplineId: string;
+  policyId: string;
+}
 
 function toIsoDateLocal(date: Date): string {
   const y = date.getFullYear();
@@ -96,6 +107,7 @@ export class StaffComponent implements OnInit {
   readonly categoryOptions = STAFF_CATEGORY_OPTIONS;
   readonly engagementTypeOptions = ENGAGEMENT_TYPE_OPTIONS;
   readonly compensationModeOptions = COMPENSATION_MODE_OPTIONS;
+  readonly sessionValuationBasisOptions = SESSION_VALUATION_BASIS_OPTIONS;
   readonly compensationPeriodOptions = COMPENSATION_PERIOD_OPTIONS;
   readonly settlementStatusOptions = SETTLEMENT_STATUS_OPTIONS;
 
@@ -119,6 +131,7 @@ export class StaffComponent implements OnInit {
   // ==================== Pestaña 1: Directorio ====================
   readonly staffList = signal<StaffMemberDto[]>([]);
   readonly tenantUsers = signal<UserSummaryDto[]>([]);
+  readonly allCurrentAssignments = signal<StaffPolicyAssignmentDto[]>([]);
   readonly isLoadingStaff = signal<boolean>(false);
 
   readonly filterSearch = signal<string>('');
@@ -178,7 +191,7 @@ export class StaffComponent implements OnInit {
       }))
   );
 
-  // Drawer alta/edición de colaborador
+  // Drawer alta/edición de colaborador + asignación de políticas
   readonly staffDrawerOpen = signal<boolean>(false);
   readonly staffDrawerDirty = signal<boolean>(false);
   readonly isSavingStaff = signal<boolean>(false);
@@ -192,6 +205,8 @@ export class StaffComponent implements OnInit {
   readonly formUserId = signal<string>('');
   readonly formSpecialtySummary = signal<string>('');
   readonly formNotes = signal<string>('');
+  readonly formGeneralPolicyId = signal<string>('');
+  readonly formDisciplinePolicies = signal<EditableDisciplinePolicyRow[]>([]);
 
   // Modal crítico de archivado
   readonly archiveModalOpen = signal<boolean>(false);
@@ -200,12 +215,23 @@ export class StaffComponent implements OnInit {
   readonly archiveImpact = signal<LifecycleImpactDto | null>(null);
   readonly pendingArchiveStaff = signal<StaffMemberDto | null>(null);
 
-  // ==================== Pestaña 2: Coberturas y Excepciones ====================
+  // ==================== Pestaña 2: Coberturas y Excepciones (Paginada) ====================
   readonly coverageFrom = signal<string>(toIsoDateLocal(new Date(Date.now() - 6 * 86400000)));
   readonly coverageTo = signal<string>(toIsoDateLocal(new Date()));
   readonly coverageStaffId = signal<string>('');
   readonly coverageShifts = signal<CalendarShiftDto[]>([]);
   readonly isLoadingCoverage = signal<boolean>(false);
+  readonly coveragePage = signal<number>(0);
+  readonly coveragePageSize = signal<number>(10);
+
+  readonly pagedCoverageShifts = computed<CalendarShiftDto[]>(() => {
+    const all = this.coverageShifts();
+    const size = Math.max(1, this.coveragePageSize());
+    const maxPage = Math.max(0, Math.ceil(all.length / size) - 1);
+    const current = Math.max(0, Math.min(this.coveragePage(), maxPage));
+    const start = current * size;
+    return all.slice(start, start + size);
+  });
 
   readonly coverageStats = computed(() => {
     const list = this.coverageShifts();
@@ -218,38 +244,150 @@ export class StaffComponent implements OnInit {
     };
   });
 
-  // ==================== Pestaña 3: Evaluación y Pagos ====================
+  // ==================== Pestaña 3: Catálogo de Políticas de Pago (1:N, Paginada) ====================
+  readonly catalogPolicies = signal<CompensationPolicyDto[]>([]);
+  readonly isLoadingPolicies = signal<boolean>(false);
+  readonly policySearch = signal<string>('');
+  readonly policiesActiveOnly = signal<boolean>(false);
+  readonly policiesPage = signal<number>(0);
+  readonly policiesPageSize = signal<number>(10);
+
+  readonly activeCatalogPolicies = computed<CompensationPolicyDto[]>(() =>
+    this.catalogPolicies().filter((p) => p.active)
+  );
+
+  readonly filteredCatalogPolicies = computed<CompensationPolicyDto[]>(() => {
+    const q = this.policySearch().trim().toLowerCase();
+    const onlyAct = this.policiesActiveOnly();
+    return this.catalogPolicies().filter((p) => {
+      if (onlyAct && !p.active) return false;
+      if (!q) return true;
+      return `${p.name} ${p.compensationModeLabel} ${p.notes ?? ''}`.toLowerCase().includes(q);
+    });
+  });
+
+  readonly pagedCatalogPolicies = computed<CompensationPolicyDto[]>(() => {
+    const all = this.filteredCatalogPolicies();
+    const size = Math.max(1, this.policiesPageSize());
+    const maxPage = Math.max(0, Math.ceil(all.length / size) - 1);
+    const current = Math.max(0, Math.min(this.policiesPage(), maxPage));
+    const start = current * size;
+    return all.slice(start, start + size);
+  });
+
+  // Drawer Crear/Editar Política Reutilizable
+  readonly catalogPolicyDrawerOpen = signal<boolean>(false);
+  readonly catalogPolicyDrawerDirty = signal<boolean>(false);
+  readonly isSavingCatalogPolicy = signal<boolean>(false);
+  readonly editingCatalogPolicyId = signal<string | null>(null);
+  readonly catalogPolicyName = signal<string>('');
+  readonly catalogPolicyMode = signal<CompensationMode>('SUBSCRIPTION_SESSION_SHARE');
+  readonly catalogPolicyPeriodUnit = signal<CompensationPeriodUnit>('MONTHLY');
+  readonly catalogPolicyRate = signal<number>(40);
+  readonly catalogPolicyBasis = signal<SessionValuationBasis>('EFFECTIVE_ATTENDANCES');
+  readonly catalogPolicyWorkingDays = signal<number | null>(null);
+  readonly catalogPolicyNotes = signal<string>('');
+
+  readonly selectedModeDescription = computed<string>(
+    () => this.compensationModeOptions.find((o) => o.value === this.catalogPolicyMode())?.description ?? ''
+  );
+
+  // ==================== Pestaña 4: Evaluación y Pagos ====================
   readonly disciplines = signal<DisciplineDto[]>([]);
   readonly selectedEvalStaffId = signal<string>('');
+  readonly staffPickerOpen = signal<boolean>(false);
   readonly evalFrom = signal<string>(toIsoDateLocal(new Date(Date.now() - 14 * 86400000)));
   readonly evalTo = signal<string>(toIsoDateLocal(new Date()));
   readonly evalDisciplineId = signal<string>('');
+  readonly evalTimeRange = signal<string>('');
+  readonly evidenceViewMode = signal<EvidenceViewMode>('byShiftAndPlan');
   readonly isLoadingEvaluation = signal<boolean>(false);
   readonly evaluationSnapshot = signal<StaffEvaluationSnapshotDto | null>(null);
-  readonly staffPolicies = signal<StaffCompensationPolicyDto[]>([]);
+  readonly staffAssignmentHistory = signal<StaffPolicyAssignmentDto[]>([]);
   readonly settlements = signal<StaffSettlementBatchDto[]>([]);
   readonly isLoadingSettlements = signal<boolean>(false);
+  readonly settlementsPage = signal<number>(0);
+  readonly settlementsPageSize = signal<number>(10);
 
-  // Drawer de Política de Compensación
-  readonly policyDrawerOpen = signal<boolean>(false);
-  readonly policyDrawerDirty = signal<boolean>(false);
-  readonly isSavingPolicy = signal<boolean>(false);
-  readonly policyDisciplineId = signal<string>('');
-  readonly policyMode = signal<CompensationMode>('MANUAL_ONLY');
-  readonly policyPeriodUnit = signal<CompensationPeriodUnit>('MONTHLY');
-  readonly policyRateAmount = signal<number>(0);
-  readonly policyEffectiveFrom = signal<string>(toIsoDateLocal(new Date()));
-  readonly policyNotes = signal<string>('');
+  readonly selectedEvalStaff = computed<StaffMemberDto | null>(
+    () => this.staffList().find((s) => s.id === this.selectedEvalStaffId()) ?? null
+  );
 
-  // Drawer de Borrador de Liquidación
+  readonly availableEvalTimeRanges = computed<string[]>(() => {
+    const snap = this.evaluationSnapshot();
+    if (!snap) return [];
+    const unique = new Set<string>();
+    for (const line of snap.lines) {
+      if (line.timeRangeLabel) unique.add(line.timeRangeLabel);
+    }
+    return Array.from(unique).sort();
+  });
+
+  readonly showDisciplineFilter = computed<boolean>(() => {
+    const snap = this.evaluationSnapshot();
+    if (!snap) return true;
+    const hasDisciplineOverrides = (snap.activeAssignments ?? []).some((a) => !!a.disciplineId);
+    return snap.appliedMode !== 'FIXED_PERIOD' || hasDisciplineOverrides;
+  });
+
+  readonly showTimeRangeFilter = computed<boolean>(() => {
+    const mode = this.evaluationSnapshot()?.appliedMode;
+    return (
+      mode === 'SUBSCRIPTION_SESSION_SHARE' ||
+      mode === 'PER_ATTENDEE' ||
+      mode === 'HOURLY' ||
+      mode === 'FIXED_PER_SHIFT'
+    );
+  });
+
+  readonly pagedSettlements = computed<StaffSettlementBatchDto[]>(() => {
+    const all = this.settlements();
+    const size = Math.max(1, this.settlementsPageSize());
+    const maxPage = Math.max(0, Math.ceil(all.length / size) - 1);
+    const current = Math.max(0, Math.min(this.settlementsPage(), maxPage));
+    const start = current * size;
+    return all.slice(start, start + size);
+  });
+
+  // Drawer de Asignación / Historial de Políticas del Colaborador Evaluado
+  readonly assignmentDrawerOpen = signal<boolean>(false);
+  readonly isSavingAssignment = signal<boolean>(false);
+  readonly assignDisciplineId = signal<string>('');
+  readonly assignPolicyId = signal<string>('');
+  readonly assignEffectiveFrom = signal<string>(toIsoDateLocal(new Date()));
+  readonly assignNotes = signal<string>('');
+
+  // Drawer de Liquidar Período / Editar Pendiente de Pago (con Bonos y Descuentos)
   readonly settlementDrawerOpen = signal<boolean>(false);
   readonly settlementDrawerDirty = signal<boolean>(false);
   readonly isSavingSettlement = signal<boolean>(false);
-  readonly editingSettlementBatchId = signal<string | null>(null);
-  readonly settlementAdjustment = signal<number>(0);
+  readonly editingSettlementBatch = signal<StaffSettlementBatchDto | null>(null);
+  readonly manualLines = signal<SettlementManualLineRequest[]>([]);
+  readonly newLineType = signal<'MANUAL_BONUS' | 'MANUAL_DEDUCTION'>('MANUAL_BONUS');
+  readonly newLineConcept = signal<string>('');
+  readonly newLineAmount = signal<number>(0);
   readonly settlementNotes = signal<string>('');
 
-  // Modal crítico de Pago / Anulación
+  readonly manualLinesNetTotal = computed<number>(() =>
+    this.manualLines().reduce(
+      (sum, line) => sum + (line.itemType === 'MANUAL_DEDUCTION' ? -Math.abs(line.amount) : Math.abs(line.amount)),
+      0
+    )
+  );
+
+  readonly previewSettlementFinal = computed<number>(() => {
+    const base = this.editingSettlementBatch()
+      ? this.editingSettlementBatch()!.calculatedAmount
+      : (this.evaluationSnapshot()?.suggestedAmount ?? 0);
+    return Math.max(0, Number((base + this.manualLinesNetTotal()).toFixed(2)));
+  });
+
+  // Drawer Visor de Evidencia Inmutable de Corte Histórico
+  readonly evidenceDrawerOpen = signal<boolean>(false);
+  readonly isLoadingEvidence = signal<boolean>(false);
+  readonly selectedEvidenceBatch = signal<StaffSettlementBatchDto | null>(null);
+
+  // Modal Crítico de Pago / Anulación
   readonly criticalModalOpen = signal<boolean>(false);
   readonly isSubmittingCritical = signal<boolean>(false);
   readonly pendingCriticalBatch = signal<StaffSettlementBatchDto | null>(null);
@@ -272,7 +410,7 @@ export class StaffComponent implements OnInit {
     this.lastLoadedBranchId = this.branchContextService.activeBranchId();
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const tab = params.get('tab');
-      if (tab === 'directory' || tab === 'coverage' || tab === 'compensation') {
+      if (tab === 'directory' || tab === 'coverage' || tab === 'policies' || tab === 'compensation') {
         this.activeTab.set(tab);
       }
     });
@@ -288,6 +426,8 @@ export class StaffComponent implements OnInit {
     });
     if (tab === 'coverage') {
       this.loadCoverage();
+    } else if (tab === 'policies') {
+      this.loadCatalogPolicies();
     } else if (tab === 'compensation') {
       this.loadCompensationContext();
     }
@@ -297,6 +437,10 @@ export class StaffComponent implements OnInit {
     this.loadStaff();
     this.loadTenantUsersIfAllowed();
     this.loadDisciplines();
+    if (this.canReadCompensation()) {
+      this.loadCatalogPolicies();
+      this.loadAllCurrentAssignments();
+    }
     if (this.activeTab() === 'coverage') {
       this.loadCoverage();
     } else if (this.activeTab() === 'compensation') {
@@ -313,10 +457,35 @@ export class StaffComponent implements OnInit {
         this.isLoadingStaff.set(false);
         if (!this.selectedEvalStaffId() && rows.length > 0) {
           this.selectedEvalStaffId.set(rows[0].id);
+          if (this.activeTab() === 'compensation') {
+            this.loadCompensationContext();
+          }
         }
       },
       error: () => this.isLoadingStaff.set(false),
     });
+  }
+
+  loadCatalogPolicies(): void {
+    this.isLoadingPolicies.set(true);
+    this.compensationService.listCatalogPolicies(false).subscribe({
+      next: (rows) => {
+        this.catalogPolicies.set(rows ?? []);
+        this.isLoadingPolicies.set(false);
+      },
+      error: () => this.isLoadingPolicies.set(false),
+    });
+  }
+
+  loadAllCurrentAssignments(): void {
+    this.compensationService.listAssignments(null, false).subscribe({
+      next: (rows) => this.allCurrentAssignments.set(rows ?? []),
+      error: () => undefined,
+    });
+  }
+
+  assignmentsForStaff(staffId: string): StaffPolicyAssignmentDto[] {
+    return this.allCurrentAssignments().filter((a) => a.staffMemberId === staffId && a.current);
   }
 
   private loadTenantUsersIfAllowed(): void {
@@ -337,12 +506,27 @@ export class StaffComponent implements OnInit {
     });
   }
 
+  getInitials(name?: string | null): string {
+    if (!name) return '?';
+    const parts = name.trim().split(/\s+/);
+    return (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? parts[0]?.[1] ?? '');
+  }
+
   formatDate(isoDate?: string | null): string {
     return formatStaffUiDate(isoDate);
   }
 
   formatTime(value?: string | null): string {
     return value ? value.slice(0, 5) : '—';
+  }
+
+  formatPolicyRate(mode: CompensationMode, rateAmount: number, periodUnitLabel?: string | null): string {
+    if (mode === 'MANUAL_ONLY') return 'Manual';
+    if (mode === 'SUBSCRIPTION_SESSION_SHARE') return `${rateAmount.toFixed(2)}% del valor de sesión`;
+    if (mode === 'FIXED_PERIOD') return `Bs. ${rateAmount.toFixed(2)} (${periodUnitLabel || 'Período'})`;
+    if (mode === 'HOURLY') return `Bs. ${rateAmount.toFixed(2)} / hora`;
+    if (mode === 'FIXED_PER_SHIFT') return `Bs. ${rateAmount.toFixed(2)} / turno`;
+    return `Bs. ${rateAmount.toFixed(2)} / asistente`;
   }
 
   coverageBadgeColor(status: ShiftCoverageStatus): UiBadgeColor {
@@ -364,15 +548,15 @@ export class StaffComponent implements OnInit {
       case 'PAID':
         return 'success';
       case 'APPROVED':
-        return 'info';
+        return 'warning';
       case 'VOIDED':
         return 'error';
       default:
-        return 'warning';
+        return 'info';
     }
   }
 
-  // ==================== Alta / Edición / Estado / Archivo Staff ====================
+  // ==================== Colaboradores (Alta / Edición + Políticas) ====================
 
   openCreateStaffDrawer(): void {
     this.editingStaffId.set(null);
@@ -385,6 +569,8 @@ export class StaffComponent implements OnInit {
     this.formUserId.set('');
     this.formSpecialtySummary.set('');
     this.formNotes.set('');
+    this.formGeneralPolicyId.set('');
+    this.formDisciplinePolicies.set([]);
     this.staffDrawerDirty.set(false);
     this.staffDrawerOpen.set(true);
   }
@@ -400,8 +586,33 @@ export class StaffComponent implements OnInit {
     this.formUserId.set(staff.userId ?? '');
     this.formSpecialtySummary.set(staff.specialtySummary ?? '');
     this.formNotes.set(staff.notes ?? '');
+
+    const current = this.assignmentsForStaff(staff.id);
+    const general = current.find((a) => !a.disciplineId);
+    this.formGeneralPolicyId.set(general?.policyId ?? '');
+    this.formDisciplinePolicies.set(
+      current
+        .filter((a) => !!a.disciplineId)
+        .map((a) => ({ disciplineId: a.disciplineId!, policyId: a.policyId }))
+    );
+
     this.staffDrawerDirty.set(false);
     this.staffDrawerOpen.set(true);
+  }
+
+  addDisciplinePolicyRow(): void {
+    this.formDisciplinePolicies.update((rows) => [...rows, { disciplineId: '', policyId: '' }]);
+    this.staffDrawerDirty.set(true);
+  }
+
+  updateDisciplinePolicyRow(idx: number, patch: Partial<EditableDisciplinePolicyRow>): void {
+    this.formDisciplinePolicies.update((rows) => rows.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+    this.staffDrawerDirty.set(true);
+  }
+
+  removeDisciplinePolicyRow(idx: number): void {
+    this.formDisciplinePolicies.update((rows) => rows.filter((_, i) => i !== idx));
+    this.staffDrawerDirty.set(true);
   }
 
   saveStaffMember(): void {
@@ -428,17 +639,82 @@ export class StaffComponent implements OnInit {
       : this.staffService.createStaffMember(payload);
 
     req$.subscribe({
-      next: () => {
-        this.isSavingStaff.set(false);
-        this.staffDrawerDirty.set(false);
-        this.staffDrawerOpen.set(false);
-        this.notificationService?.success(
-          existingId ? 'Ficha del colaborador actualizada.' : 'Colaborador registrado.'
-        );
-        this.loadStaff();
+      next: (savedStaff) => {
+        this.syncStaffPoliciesAfterSave(savedStaff.id, branchId).subscribe({
+          next: () => {
+            this.isSavingStaff.set(false);
+            this.staffDrawerDirty.set(false);
+            this.staffDrawerOpen.set(false);
+            this.notificationService?.success(
+              existingId ? 'Ficha y políticas del colaborador actualizadas.' : 'Colaborador registrado.'
+            );
+            this.loadStaff();
+            if (this.canReadCompensation()) {
+              this.loadAllCurrentAssignments();
+              this.loadCatalogPolicies();
+            }
+          },
+          error: () => {
+            this.isSavingStaff.set(false);
+            this.loadStaff();
+          },
+        });
       },
       error: () => this.isSavingStaff.set(false),
     });
+  }
+
+  private syncStaffPoliciesAfterSave(staffId: string, branchId: string | null) {
+    if (!this.canWriteCompensation() && !this.canWriteStaff()) {
+      return of([]);
+    }
+    const existing = this.assignmentsForStaff(staffId);
+    const ops = [];
+
+    // 1. Política general
+    const desiredGeneral = this.formGeneralPolicyId();
+    const existingGeneral = existing.find((a) => !a.disciplineId);
+    if (desiredGeneral && existingGeneral?.policyId !== desiredGeneral) {
+      ops.push(
+        this.compensationService.assignPolicy({
+          branchId,
+          staffMemberId: staffId,
+          disciplineId: null,
+          policyId: desiredGeneral,
+        })
+      );
+    } else if (!desiredGeneral && existingGeneral) {
+      ops.push(this.compensationService.endAssignment(existingGeneral.id));
+    }
+
+    // 2. Excepciones por disciplina
+    const validRows = this.formDisciplinePolicies().filter((r) => !!r.disciplineId && !!r.policyId);
+    const desiredByDisc = new Map<string, string>();
+    for (const r of validRows) {
+      desiredByDisc.set(r.disciplineId, r.policyId);
+    }
+
+    for (const oldDisc of existing.filter((a) => !!a.disciplineId)) {
+      if (!desiredByDisc.has(oldDisc.disciplineId!)) {
+        ops.push(this.compensationService.endAssignment(oldDisc.id));
+      }
+    }
+
+    for (const [discId, polId] of desiredByDisc.entries()) {
+      const prev = existing.find((a) => a.disciplineId === discId);
+      if (prev?.policyId !== polId) {
+        ops.push(
+          this.compensationService.assignPolicy({
+            branchId,
+            staffMemberId: staffId,
+            disciplineId: discId,
+            policyId: polId,
+          })
+        );
+      }
+    }
+
+    return ops.length > 0 ? forkJoin(ops) : of([]);
   }
 
   toggleStaffStatus(staff: StaffMemberDto): void {
@@ -511,10 +787,105 @@ export class StaffComponent implements OnInit {
           this.coverageShifts.set(
             [...rows].sort((a, b) => a.shiftDate.localeCompare(b.shiftDate) || a.startTime.localeCompare(b.startTime))
           );
+          this.coveragePage.set(0);
           this.isLoadingCoverage.set(false);
         },
         error: () => this.isLoadingCoverage.set(false),
       });
+  }
+
+  // ==================== Catálogo de Políticas de Pago (1:N) ====================
+
+  openCreateCatalogPolicyDrawer(): void {
+    this.editingCatalogPolicyId.set(null);
+    this.catalogPolicyName.set('');
+    this.catalogPolicyMode.set('SUBSCRIPTION_SESSION_SHARE');
+    this.catalogPolicyPeriodUnit.set('MONTHLY');
+    this.catalogPolicyRate.set(40);
+    this.catalogPolicyBasis.set('EFFECTIVE_ATTENDANCES');
+    this.catalogPolicyWorkingDays.set(null);
+    this.catalogPolicyNotes.set('');
+    this.catalogPolicyDrawerDirty.set(false);
+    this.catalogPolicyDrawerOpen.set(true);
+  }
+
+  openEditCatalogPolicyDrawer(pol: CompensationPolicyDto): void {
+    this.editingCatalogPolicyId.set(pol.id);
+    this.catalogPolicyName.set(pol.name);
+    this.catalogPolicyMode.set(pol.compensationMode);
+    this.catalogPolicyPeriodUnit.set(pol.periodUnit ?? 'MONTHLY');
+    this.catalogPolicyRate.set(pol.rateAmount);
+    this.catalogPolicyBasis.set(pol.config?.sessionValuationBasis ?? 'EFFECTIVE_ATTENDANCES');
+    this.catalogPolicyWorkingDays.set(pol.config?.workingDaysDivisor ?? null);
+    this.catalogPolicyNotes.set(pol.notes ?? '');
+    this.catalogPolicyDrawerDirty.set(false);
+    this.catalogPolicyDrawerOpen.set(true);
+  }
+
+  saveCatalogPolicy(): void {
+    if (!this.catalogPolicyName().trim() || this.isSavingCatalogPolicy()) return;
+    const branchId = this.branchContextService.activeBranchId();
+    const editingId = this.editingCatalogPolicyId();
+    const mode = this.catalogPolicyMode();
+    this.isSavingCatalogPolicy.set(true);
+
+    const payload = {
+      branchId: branchId ?? null,
+      name: this.catalogPolicyName().trim(),
+      compensationMode: mode,
+      periodUnit: mode === 'FIXED_PERIOD' ? this.catalogPolicyPeriodUnit() : null,
+      rateAmount: mode === 'MANUAL_ONLY' ? 0 : Math.max(0, Number(this.catalogPolicyRate()) || 0),
+      config:
+        mode === 'SUBSCRIPTION_SESSION_SHARE'
+          ? {
+              sessionValuationBasis: this.catalogPolicyBasis(),
+              workingDaysDivisor:
+                this.catalogPolicyBasis() === 'ASSIGNED_CAPACITY' && this.catalogPolicyWorkingDays()
+                  ? Math.max(1, Number(this.catalogPolicyWorkingDays()))
+                  : null,
+            }
+          : null,
+      notes: this.catalogPolicyNotes().trim() || null,
+    };
+
+    const req$ = editingId
+      ? this.compensationService.updateCatalogPolicy(editingId, payload)
+      : this.compensationService.createCatalogPolicy(payload);
+
+    req$.subscribe({
+      next: () => {
+        this.isSavingCatalogPolicy.set(false);
+        this.catalogPolicyDrawerDirty.set(false);
+        this.catalogPolicyDrawerOpen.set(false);
+        this.notificationService?.success(
+          editingId ? 'Política de pago actualizada.' : 'Política de pago creada en el catálogo.'
+        );
+        this.loadCatalogPolicies();
+        this.loadAllCurrentAssignments();
+        if (this.activeTab() === 'compensation' && this.selectedEvalStaffId()) {
+          this.runEvaluation();
+        }
+      },
+      error: () => this.isSavingCatalogPolicy.set(false),
+    });
+  }
+
+  toggleCatalogPolicyStatus(pol: CompensationPolicyDto): void {
+    this.compensationService.updateCatalogPolicyStatus(pol.id, !pol.active).subscribe({
+      next: () => {
+        this.notificationService?.success(!pol.active ? 'Política activada.' : 'Política desactivada.');
+        this.loadCatalogPolicies();
+      },
+    });
+  }
+
+  deleteCatalogPolicy(pol: CompensationPolicyDto): void {
+    this.compensationService.deleteCatalogPolicy(pol.id).subscribe({
+      next: () => {
+        this.notificationService?.success(`Política "${pol.name}" archivada.`);
+        this.loadCatalogPolicies();
+      },
+    });
   }
 
   // ==================== Evaluación y Pagos ====================
@@ -523,27 +894,40 @@ export class StaffComponent implements OnInit {
     this.loadSettlements();
     if (this.selectedEvalStaffId()) {
       this.runEvaluation();
-      this.loadPoliciesForSelectedStaff();
+      this.loadAssignmentHistoryForSelectedStaff();
     }
   }
 
   onEvalStaffChanged(staffId: string): void {
     this.selectedEvalStaffId.set(staffId);
+    this.staffPickerOpen.set(false);
+    this.evalDisciplineId.set('');
+    this.evalTimeRange.set('');
     if (staffId) {
       this.runEvaluation();
-      this.loadPoliciesForSelectedStaff();
+      this.loadAssignmentHistoryForSelectedStaff();
       this.loadSettlements();
     } else {
       this.evaluationSnapshot.set(null);
-      this.staffPolicies.set([]);
+      this.staffAssignmentHistory.set([]);
     }
   }
 
-  loadPoliciesForSelectedStaff(): void {
+  applySuggestedCutDate(): void {
+    const nextFrom = this.evaluationSnapshot()?.suggestedNextFromDate;
+    if (!nextFrom) return;
+    this.evalFrom.set(nextFrom);
+    if (this.evalTo() < nextFrom) {
+      this.evalTo.set(toIsoDateLocal(new Date()));
+    }
+    this.runEvaluation();
+  }
+
+  loadAssignmentHistoryForSelectedStaff(): void {
     const staffId = this.selectedEvalStaffId();
     if (!staffId) return;
-    this.compensationService.listPolicies(staffId).subscribe({
-      next: (rows) => this.staffPolicies.set(rows ?? []),
+    this.compensationService.listAssignments(staffId, true).subscribe({
+      next: (rows) => this.staffAssignmentHistory.set(rows ?? []),
       error: () => undefined,
     });
   }
@@ -560,6 +944,7 @@ export class StaffComponent implements OnInit {
         from: this.evalFrom(),
         to: this.evalTo(),
         disciplineId: this.evalDisciplineId() || null,
+        timeRangeLabel: this.evalTimeRange() || null,
       })
       .subscribe({
         next: (snap) => {
@@ -581,83 +966,142 @@ export class StaffComponent implements OnInit {
       .subscribe({
         next: (rows) => {
           this.settlements.set(rows ?? []);
+          this.settlementsPage.set(0);
           this.isLoadingSettlements.set(false);
         },
         error: () => this.isLoadingSettlements.set(false),
       });
   }
 
-  openPolicyDrawer(): void {
+  // Drawer de Asignación & Historial de Políticas del Colaborador
+  openAssignmentDrawer(): void {
     if (!this.selectedEvalStaffId()) return;
-    const current = this.staffPolicies()[0];
-    this.policyDisciplineId.set(current?.disciplineId ?? '');
-    this.policyMode.set(current?.compensationMode ?? 'MANUAL_ONLY');
-    this.policyPeriodUnit.set(current?.periodUnit ?? 'MONTHLY');
-    this.policyRateAmount.set(current?.rateAmount ?? 0);
-    this.policyEffectiveFrom.set(current?.effectiveFrom ?? toIsoDateLocal(new Date()));
-    this.policyNotes.set(current?.notes ?? '');
-    this.policyDrawerDirty.set(false);
-    this.policyDrawerOpen.set(true);
+    this.assignDisciplineId.set('');
+    this.assignPolicyId.set(this.activeCatalogPolicies()[0]?.id ?? '');
+    this.assignEffectiveFrom.set(toIsoDateLocal(new Date()));
+    this.assignNotes.set('');
+    this.loadAssignmentHistoryForSelectedStaff();
+    this.assignmentDrawerOpen.set(true);
   }
 
-  savePolicy(): void {
+  saveStaffAssignment(): void {
     const staffId = this.selectedEvalStaffId();
-    if (!staffId || this.isSavingPolicy()) return;
-    const branchId = this.branchContextService.activeBranchId();
-    this.isSavingPolicy.set(true);
+    const policyId = this.assignPolicyId();
+    if (!staffId || !policyId || this.isSavingAssignment()) return;
+
+    this.isSavingAssignment.set(true);
     this.compensationService
-      .upsertPolicy({
-        branchId: branchId ?? null,
+      .assignPolicy({
+        branchId: this.branchContextService.activeBranchId(),
         staffMemberId: staffId,
-        disciplineId: this.policyDisciplineId() || null,
-        compensationMode: this.policyMode(),
-        periodUnit: this.policyMode() === 'FIXED_PERIOD' ? this.policyPeriodUnit() : null,
-        rateAmount: Math.max(0, Number(this.policyRateAmount()) || 0),
-        effectiveFrom: this.policyEffectiveFrom() || null,
-        notes: this.policyNotes().trim() || null,
+        disciplineId: this.assignDisciplineId() || null,
+        policyId,
+        effectiveFrom: this.assignEffectiveFrom() || null,
+        notes: this.assignNotes().trim() || null,
       })
       .subscribe({
         next: () => {
-          this.isSavingPolicy.set(false);
-          this.policyDrawerDirty.set(false);
-          this.policyDrawerOpen.set(false);
-          this.notificationService?.success('Política de compensación guardada.');
-          this.loadPoliciesForSelectedStaff();
+          this.isSavingAssignment.set(false);
+          this.notificationService?.success('Política asignada. El historial anterior se conservó intacto.');
+          this.loadAllCurrentAssignments();
+          this.loadCatalogPolicies();
+          this.loadAssignmentHistoryForSelectedStaff();
           this.runEvaluation();
         },
-        error: () => this.isSavingPolicy.set(false),
+        error: () => this.isSavingAssignment.set(false),
       });
   }
 
+  endStaffAssignment(assignmentId: string): void {
+    this.compensationService.endAssignment(assignmentId).subscribe({
+      next: () => {
+        this.notificationService?.success('Asignación cerrada en el historial.');
+        this.loadAllCurrentAssignments();
+        this.loadCatalogPolicies();
+        this.loadAssignmentHistoryForSelectedStaff();
+        this.runEvaluation();
+      },
+    });
+  }
+
+  // Drawer Liquidar Período / Editar Pendiente de Pago (Bonos & Descuentos)
   openCreateSettlementDrawer(): void {
     if (!this.selectedEvalStaffId()) return;
-    this.editingSettlementBatchId.set(null);
-    this.settlementAdjustment.set(0);
+    this.editingSettlementBatch.set(null);
+    this.manualLines.set([]);
+    this.newLineType.set('MANUAL_BONUS');
+    this.newLineConcept.set('');
+    this.newLineAmount.set(0);
     this.settlementNotes.set('');
     this.settlementDrawerDirty.set(false);
     this.settlementDrawerOpen.set(true);
   }
 
   openEditSettlementDrawer(batch: StaffSettlementBatchDto): void {
-    this.editingSettlementBatchId.set(batch.id);
-    this.settlementAdjustment.set(batch.manualAdjustment ?? 0);
+    this.editingSettlementBatch.set(batch);
+    const existingLines: SettlementManualLineRequest[] = (batch.items ?? [])
+      .filter((i) => i.itemType === 'MANUAL_BONUS' || i.itemType === 'MANUAL_DEDUCTION')
+      .map((i) => ({
+        itemType: i.itemType as 'MANUAL_BONUS' | 'MANUAL_DEDUCTION',
+        concept: i.disciplineName || i.notes || i.itemTypeLabel,
+        amount: Math.abs(i.finalAmount),
+      }));
+    if (existingLines.length === 0 && batch.manualAdjustment !== 0) {
+      existingLines.push({
+        itemType: batch.manualAdjustment < 0 ? 'MANUAL_DEDUCTION' : 'MANUAL_BONUS',
+        concept: batch.notes || 'Ajuste manual',
+        amount: Math.abs(batch.manualAdjustment),
+      });
+    }
+    this.manualLines.set(existingLines);
+    this.newLineType.set('MANUAL_BONUS');
+    this.newLineConcept.set('');
+    this.newLineAmount.set(0);
     this.settlementNotes.set(batch.notes ?? '');
     this.settlementDrawerDirty.set(false);
     this.settlementDrawerOpen.set(true);
   }
 
-  saveSettlementBatch(): void {
+  addManualLine(
+    type: 'MANUAL_BONUS' | 'MANUAL_DEDUCTION' = this.newLineType(),
+    concept: string = this.newLineConcept(),
+    amount: number = this.newLineAmount()
+  ): void {
+    const cleanConcept = concept.trim();
+    const numericAmount = Number(amount);
+    if (!cleanConcept || !numericAmount || numericAmount <= 0) return;
+    this.manualLines.update((list) => [
+      ...list,
+      { itemType: type, concept: cleanConcept, amount: Number(numericAmount.toFixed(2)) },
+    ]);
+    this.newLineConcept.set('');
+    this.newLineAmount.set(0);
+    this.settlementDrawerDirty.set(true);
+  }
+
+  removeManualLine(index: number): void {
+    this.manualLines.update((list) => list.filter((_, i) => i !== index));
+    this.settlementDrawerDirty.set(true);
+  }
+
+  requestDirectPayFromDrawer(): void {
+    this.pendingCriticalBatch.set(null);
+    this.pendingCriticalAction.set('CREATE_AND_PAY');
+    this.criticalModalOpen.set(true);
+  }
+
+  saveSettlementBatch(markAsPaid = false): void {
     const branchId = this.branchContextService.activeBranchId();
     const staffId = this.selectedEvalStaffId();
-    const editingId = this.editingSettlementBatchId();
+    const editing = this.editingSettlementBatch();
     if (this.isSavingSettlement()) return;
-    if (!editingId && (!branchId || !staffId)) return;
+    if (!editing && (!branchId || !staffId)) return;
 
     this.isSavingSettlement.set(true);
-    const req$ = editingId
-      ? this.compensationService.updateSettlementDraft(editingId, {
-          manualAdjustment: Number(this.settlementAdjustment()) || 0,
+    const req$ = editing
+      ? this.compensationService.updateSettlementDraft(editing.id, {
           notes: this.settlementNotes().trim() || null,
+          manualLines: this.manualLines(),
         })
       : this.compensationService.createSettlementBatch({
           branchId: branchId!,
@@ -665,43 +1109,67 @@ export class StaffComponent implements OnInit {
           periodFrom: this.evalFrom(),
           periodTo: this.evalTo(),
           disciplineId: this.evalDisciplineId() || null,
-          manualAdjustment: Number(this.settlementAdjustment()) || 0,
+          markAsPaid,
           notes: this.settlementNotes().trim() || null,
+          manualLines: this.manualLines(),
         });
 
     req$.subscribe({
       next: () => {
         this.isSavingSettlement.set(false);
+        this.isSubmittingCritical.set(false);
         this.settlementDrawerDirty.set(false);
         this.settlementDrawerOpen.set(false);
+        this.closeCriticalBatchModal();
         this.notificationService?.success(
-          editingId ? 'Borrador de corte actualizado.' : 'Borrador de liquidación generado.'
+          editing
+            ? 'Corte pendiente actualizado.'
+            : markAsPaid
+              ? 'Liquidación confirmada y marcada como pagada.'
+              : 'Liquidación guardada como Pendiente de pago.'
         );
         this.loadSettlements();
+        this.runEvaluation();
       },
-      error: () => this.isSavingSettlement.set(false),
-    });
-  }
-
-  approveBatch(batch: StaffSettlementBatchDto): void {
-    this.compensationService.approveSettlement(batch.id).subscribe({
-      next: () => {
-        this.notificationService?.success('Liquidación aprobada.');
-        this.loadSettlements();
+      error: () => {
+        this.isSavingSettlement.set(false);
+        this.isSubmittingCritical.set(false);
       },
     });
   }
 
-  openCriticalBatchModal(batch: StaffSettlementBatchDto, action: CriticalBatchAction): void {
+  // Visor de Evidencia Inmutable
+  openEvidenceDrawer(batch: StaffSettlementBatchDto): void {
+    this.selectedEvidenceBatch.set(batch);
+    this.evidenceDrawerOpen.set(true);
+    this.isLoadingEvidence.set(true);
+    this.compensationService.getSettlementBatch(batch.id).subscribe({
+      next: (full) => {
+        this.selectedEvidenceBatch.set(full);
+        this.isLoadingEvidence.set(false);
+      },
+      error: () => this.isLoadingEvidence.set(false),
+    });
+  }
+
+  openCriticalBatchModal(batch: StaffSettlementBatchDto, action: 'PAY' | 'VOID'): void {
     this.pendingCriticalBatch.set(batch);
     this.pendingCriticalAction.set(action);
     this.criticalModalOpen.set(true);
   }
 
   confirmCriticalBatchAction(): void {
-    const batch = this.pendingCriticalBatch();
     const action = this.pendingCriticalAction();
-    if (!batch || !action || this.isSubmittingCritical()) return;
+    if (!action || this.isSubmittingCritical()) return;
+
+    if (action === 'CREATE_AND_PAY') {
+      this.isSubmittingCritical.set(true);
+      this.saveSettlementBatch(true);
+      return;
+    }
+
+    const batch = this.pendingCriticalBatch();
+    if (!batch) return;
 
     this.isSubmittingCritical.set(true);
     const req$ =
@@ -717,6 +1185,7 @@ export class StaffComponent implements OnInit {
           action === 'PAY' ? 'Liquidación marcada como pagada.' : 'Liquidación anulada.'
         );
         this.loadSettlements();
+        this.runEvaluation();
       },
       error: () => this.isSubmittingCritical.set(false),
     });
