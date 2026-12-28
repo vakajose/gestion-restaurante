@@ -5,7 +5,8 @@ public enum CompensationMode {
     FIXED_PERIOD("Fijo por período"),
     HOURLY("Por hora trabajada"),
     FIXED_PER_SHIFT("Fijo por turno / clase"),
-    PER_ATTENDEE("Por asistente válido");
+    PER_ATTENDEE("Por asistente válido"),
+    SUBSCRIPTION_SESSION_SHARE("Participación sobre valor de sesión");
 
     private final String displayName;
 

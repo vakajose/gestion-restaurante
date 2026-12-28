@@ -33,9 +33,20 @@ public record StaffSettlementBatchDto(
     String notes,
     Instant createdAt,
     Instant updatedAt,
-    List<StaffSettlementItemDto> items
+    List<StaffSettlementItemDto> items,
+    UUID policyId,
+    String policyName,
+    CompensationMode appliedMode,
+    String appliedModeLabel,
+    CompensationPolicyConfigDto policyConfigSnapshot,
+    BigDecimal totalSessionValue,
+    List<PlanSessionBreakdownDto> planBreakdown,
+    List<ShiftPlanBreakdownDto> shiftPlanBreakdown
 ) {
     public StaffSettlementBatchDto {
         items = items != null ? List.copyOf(items) : List.of();
+        planBreakdown = planBreakdown != null ? List.copyOf(planBreakdown) : List.of();
+        shiftPlanBreakdown = shiftPlanBreakdown != null ? List.copyOf(shiftPlanBreakdown) : List.of();
+        totalSessionValue = totalSessionValue != null ? totalSessionValue : BigDecimal.ZERO;
     }
 }

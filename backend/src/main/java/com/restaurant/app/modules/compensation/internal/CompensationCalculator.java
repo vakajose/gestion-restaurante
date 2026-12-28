@@ -30,6 +30,7 @@ final class CompensationCalculator {
                 .setScale(2, RoundingMode.HALF_UP);
             case PER_ATTENDEE -> safeRate.multiply(BigDecimal.valueOf(Math.max(0, validAttendancesCount)))
                 .setScale(2, RoundingMode.HALF_UP);
+            case SUBSCRIPTION_SESSION_SHARE -> BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         };
     }
 }

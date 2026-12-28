@@ -2,7 +2,7 @@ package com.restaurant.app.modules.compensation.api;
 
 public enum SettlementStatus {
     DRAFT("Borrador"),
-    APPROVED("Aprobado"),
+    APPROVED("Pendiente de pago"),
     PAID("Pagado"),
     VOIDED("Anulado");
 
