@@ -144,14 +144,16 @@ status: "active"
 <a id="pb-100"></a>
 ### PB-100 [`INI-02`] [INVENTORY/ARQ]: Redefinición Integral del Módulo de Inventario Independiente (Genérico e Integrado al POS)
 - **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro
-- **Prioridad:** `P1 - Alta (Sprint 10 — Hilo C: Solo Análisis y Spec; Sprint 11: Implementación)`
-- **Estado:** `En Análisis y Co-Diseño (Spec para Sprint 11)`
+- **Prioridad:** `P1 - Alta (Sprint 10 — Hilo C: Especificación Congelada e Implementación Fullstack)`
+- **Estado:** `Especificación Congelada (ADR-0044) — En Construcción por Bloques`
+- **ADR Vinculado:** [`ADR-0044`](../../adr/0044_standardized_inventory_categories_lots_packaging_and_ledger.md) · **Prompts UX Stitch:** [`sprint_10_inventory_stitch_prompts.md`](../sprints/sprint_10_inventory_stitch_prompts.md)
 - **Origen:** Evolución de `SPRINT-10-PRIO` y consolidación del alcance pendiente de `PB-021` (lotes, compras, mermas).
-- **Contexto:** Aunque Sprint 7/8 desacoplaron técnicamente `modules.inventory` (`InventoryBridgePort` / `ConsumptionResolverPort`), el módulo aún arrastra supuestos iniciales y requiere una **reestructuración profunda** para operar como módulo independiente y **100% genérico** en cualquier rubro (gimnasio, retail, restaurante), integrado limpiamente con POS y Catálogo.
-- **Alcance Inicial (por definir en estudio profundo):**
-  1. Modelo unificado de inventario: **productos directos vendibles**, **materias primas/insumos**, **Lote de Inventario formal (`lotCode`, fecha de ingreso, fecha de vencimiento/caducidad, costo por lote, stock remanente por lote y política FEFO/FIFO)** claramente diferenciado del documento de *"Carga Múltiple / Compra"*, **costos** (promedio ponderado / historial), **compras/recepción** (con búsqueda ágil por SKU parcial) y **mermas/ajustes**.
-  2. Integración opcional y fluida con Catálogo y POS (stock en tiempo real, descuentos por venta, reversión en cancelaciones/devoluciones).
-  3. Diseño estructural limpio que deje sentada la base extensible para **futuros activos fijos** (sin mezclar consumo operativo con depreciación/asignación).
+- **Alcance Congelado (`UC-INV-01` a `UC-INV-09`):**
+  1. **Maestro Único sin deuda legacy (`V61`):** Unificación 100% sobre `inventory_item_id` en `branch_stock`, `inventory_lots`, `kardex_movements`, `dishes` (`inventory_qty_per_sale`), `dish_recipes` y `modifiers`, retirando la pestaña/entidad duplicada *Materias Primas* de Catálogo y conservando `CATALOG_RECIPES` como capacidad funcional BOM.
+  2. **Árbol Jerárquico de Categorías tipo Plan de Cuentas (`inventory_categories`):** `parent_id + materialized_path`, políticas heredables y **4 naturalezas estándar** (`MERCHANDISE`, `RAW_MATERIAL`, `PACKAGING`, `OPERATIONAL_SUPPLY` para consumibles indirectos como carbón, magnesio o limpieza).
+  3. **Unidad Base Inmutable + Presentaciones de Compra (`inventory_item_packagings`):** Soporte `Caja × N -> Unidad Base` con código de barras opcional por unidad y por empaque.
+  4. **Lotes Formales (`inventory_lots`), Caducidad `FEFO/FIFO` y Costeo Dual Parametrizable:** `WEIGHTED_AVERAGE` (WAC por defecto) y `LOT_ACTUAL_COST` opcional, bloqueo por defecto de lotes vencidos en ventas POS (`BLOCK_AUTO_DISPATCH` / `WARN_ONLY`).
+  5. **Alta Inicial Masiva (`.xlsx` nativo al vuelo con `fastexcel` sin buckets externos + borrador local Dexie), Altas/Bajas Tipificadas, Conteo Físico Ágil (1 sesión) y Reportería Consolidada (`/reports`):** Stock Valorizado, Lotes/Costos vs WAC con Semáforo de Vencimientos y Movimientos/Consumos Operativos.
 
 ---
 
