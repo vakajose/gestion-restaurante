@@ -336,54 +336,63 @@ La pestaña **Calendario** muestra todos los turnos proyectados a partir de tus 
   },
   {
     id: 'personal-y-compensaciones',
-    title: 'Personal: Directorio, Coberturas, Evaluación y Pagos',
+    title: 'Personal: Directorio, Políticas de Pago, Evaluación y Liquidaciones',
     category: 'Personal y Horarios',
-    summary: 'Administra colaboradores internos o externos, audita sus coberturas y evalúa turnos, asistencias y cortes de pago.',
-    tags: ['personal', 'colaboradores', 'coaches', 'pagos', 'liquidaciones', 'coberturas', 'asistencia'],
+    summary: 'Administra colaboradores, crea políticas reutilizables de pago (incluyendo participación por valor de sesión), evalúa turnos y genera cortes auditables.',
+    tags: ['personal', 'colaboradores', 'coaches', 'politicas', 'pagos', 'liquidaciones', 'sesion', 'coberturas', 'asistencia'],
     verticals: ['ALL'],
     anyPermissions: ['staff:read', 'staff:write', 'compensation:read', 'compensation:write'],
     markdown: `
-# Gestión de Personal y Compensaciones Operativas
+# Gestión de Personal, Políticas de Pago y Liquidaciones
 
-Administra en un solo lugar a todo tu equipo operativo —instructores, recepcionistas, cajeros, operaciones o limpieza externa— separado de los permisos técnicos de acceso al sistema.
+Administra en un solo lugar a todo tu equipo operativo —instructores, recepcionistas, cajeros, operaciones o limpieza externa— con políticas de compensación reutilizables, evaluación transparente en vivo y cortes de pago auditables.
 
-## Nivel 1: Directorio de Colaboradores (sin complicarte)
+## Nivel 1: Directorio de Colaboradores y Asignación Directa
 En la pestaña **Colaboradores** llevas el padrón real de personas que trabajan o prestan servicio en la sucursal:
 
 1. Pulsa **Nuevo colaborador** para abrir el formulario lateral y completa nombre, documento, contacto y especialidad o área.
 2. Elige su **Categoría operativa** (*Instructor / Coach*, *Recepción*, *Caja / Mostrador*, *Operaciones / Cocina*, *Limpieza / Mantenimiento* u *Otro rol operativo*) y su **Tipo de vínculo**:
    - **Personal interno:** parte de tu equipo habitual.
    - **Externo / Tercerizado:** proveedores de servicio recurrente o instructores invitados por clase (separados de compras de mercadería).
-3. **Usuario del sistema opcional:** si el colaborador además opera el software (por ejemplo, un cajero o recepcionista), puedes enlazarlo en **Usuario del ERP vinculado**. Quienes no usan pantallas (por ejemplo, un instructor o personal de limpieza) se registran sin cuenta de acceso.
-4. Si una persona deja de trabajar temporalmente o de forma permanente, usa **Desactivar** para conservar todo su historial, o **Archivar** para enviarla a **Papelera** en **Empresa** (el sistema bloqueará el archivo si aún tiene cortes sin liquidar).
+3. **Usuario del sistema opcional:** si el colaborador además opera el software (por ejemplo, un cajero o recepcionista), puedes enlazarlo en **Usuario del ERP vinculado**. Quienes no usan pantallas se registran sin cuenta de acceso.
+4. **Políticas de Pago asignadas:** desde la misma ficha de alta o edición puedes seleccionar su **Política general** (aplica a todos sus turnos) y, si corresponde, añadir **Excepciones por disciplina** (por ejemplo, una política para *Musculación Abierta* y otra distinta para *Spinning*). Cada cambio conserva el historial previo sin sobrescribir acuerdos anteriores.
+5. Si una persona deja de trabajar temporalmente o de forma permanente, usa **Desactivar** para pausar su perfil sin perder datos, o **Archivar** para enviarla a **Papelera** en **Empresa** (el sistema bloqueará el archivo si aún tiene cortes pendientes de pago).
 
-## Nivel 2: Auditar Coberturas y Excepciones antes de liquidar
-La pestaña **Coberturas y Excepciones** reúne el historial real de turnos de **Horarios y Turnos** filtrado por colaborador y cualquier rango de fechas (por ejemplo, una quincena o un mes completo):
+## Nivel 2: Catálogo Reutilizable en Políticas de Pago
+La pestaña **Políticas de Pago** separa la **regla de cálculo** de la persona, para que configures cada esquema una sola vez y puedas asignarlo a varios colaboradores:
 
-- Muestra contadores rápidos de **Programados**, **Cubiertos**, **Suplencias** (indicando quién era el titular original), **Ausencias** y **Cancelados**.
-- Sirve para confirmar de un vistazo que no falte cargar ninguna suplencia ni ausencia antes de calcular montos a pagar. Si necesitas corregir algún día, utiliza el enlace **Ir a Horarios y Turnos**.
+1. Pulsa **Nueva política de pago**, dale un nombre claro (ejemplo: *Coach 40% Sesiones Efectivas*, *Recepción Mensual Fijo* o *Clase Spinning por Turno*) y elige una de las **6 estrategias de cálculo**:
+   - **Solo evidencia (decisión manual):** muestra turnos, horas y asistencias reales para que decidas e ingreses el monto manualmente al liquidar.
+   - **Fijo por período:** acuerdo **Diario**, **Semanal**, **Quincenal** o **Mensual** independiente de la asistencia (ideal para recepción, caja o limpieza).
+   - **Por hora trabajada:** tarifa por cada hora de turno cubierto (ideal para personal de planta por franjas horarias).
+   - **Fijo por turno / clase:** monto fijo por cada clase o visita cubierta, sin importar cuántos socios asistan.
+   - **Por asistente válido:** tarifa fija multiplicada por cada asistencia válida registrada en los turnos del colaborador.
+   - **Participación sobre valor de sesión:** calcula automáticamente el valor referencial de cada sesión asistida según el precio real pagado por cada socio en su membresía y aplica un **porcentaje para el colaborador** (ejemplo: **40%**).
+2. **Opciones de la estrategia Participación sobre valor de sesión:**
+   - **Dividir entre asistencias válidas efectivas (prorrateado por período):** en planes por duración (por ejemplo, mensualidad de Bs. 200), prorratea el monto del plan correspondiente a los días cubiertos dentro del período evaluado y lo divide entre las asistencias válidas reales del socio en ese período. Si el socio asistió a distintos horarios con diferentes instructores, cada instructor recibe exactamente la parte proporcional de las sesiones atendidas en sus turnos.
+   - **Dividir entre días o sesiones asignados al plan:** reparte el precio pagado entre toda la duración o sesiones del plan, haya asistido o no el socio (valor referencial estable por sesión). Opcionalmente puedes indicar un **Divisor de días hábiles** menor a la duración del plan (ejemplo: 26 días hábiles al mes en lugar de 30 días calendario).
+   - **Planes por sesiones y pases de 1 día:** el valor de cada sesión corresponde al precio pagado dividido entre las sesiones incluidas del plan (en un pase de 1 día equivale al 100% del precio pagado).
+   - **Pruebas gratuitas y cortesías:** las asistencias con costo cero aparecen claramente identificadas con la etiqueta **Cortesía** (valor Bs. 0.00) para que siempre quede constancia de que el colaborador atendió a esos socios, sin distorsionar el cálculo monetario.
+3. Si una política ya no se usará en nuevos acuerdos, puedes **Desactivar** el registro (sin afectar asignaciones históricas) o **Archivar** cuando ya no tenga colaboradores asignados.
 
-## Nivel 3: Evaluar Asistencias y Configurar Modalidades de Pago
-Desde la pestaña **Evaluación y Pagos** puedes respaldar con datos objetivos cuánto corresponde pagar a un colaborador:
+## Nivel 3: Auditar Coberturas y Evaluar en Vivo
+- En **Coberturas y Excepciones** (con paginación para períodos largos) verificas **Programados**, **Cubiertos**, **Suplencias** (indicando quién era el titular), **Ausencias** y **Cancelados** antes de liquidar.
+- En **Evaluación y Pagos**:
+  1. La cabecera destacada muestra claramente al **colaborador en evaluación**, su **estrategia y política vigentes** (más cualquier excepción por disciplina) y permite cambiar de colaborador o abrir su **Historial de políticas**.
+  2. Usa los filtros adaptativos (**Desde / Hasta**, **Disciplina**, **Horario / Turno** según la estrategia) o el atajo **Desde último corte** para iniciar justo el día siguiente al último pago registrado.
+  3. **Cálculo en vivo sin guardar borradores:** puedes consultar y recalcular todos los días que quieras; el sistema calcula sobre datos reales sin generar registros innecesarios hasta que decidas liquidar.
+  4. **Ventana anti-rebote automática:** si un socio marca dos veces seguidas en pocos minutos (ejemplo: 07:00 y 07:05), ambas entradas quedan en la bitácora, pero se cuenta **una sola asistencia válida** dentro de la ventana configurada en **Parámetros del Sistema** (por defecto, **60 minutos**).
+  5. **Evidencia transparente:** cuando aplica **Participación sobre valor de sesión**, puedes alternar entre la vista **Por Turno y Plan** y **Consolidado por Plan** para revisar cuántas asistencias tuvo cada plan, el valor referencial de sesión, cortesías, alertas de **Solapamiento** y el monto asignado al colaborador.
 
-1. Selecciona al **Colaborador**, define el rango **Desde / Hasta** (y opcionalmente una disciplina) y pulsa **Evaluar**.
-2. El tablero muestra **Turnos cubiertos**, **Horas trabajadas**, **Asistencias válidas frente a marcaciones totales**, **Socios únicos** y el **Monto sugerido**, además del detalle turno por turno.
-3. **Ventana anti-rebote automática:** si un socio pasa su credencial dos veces en pocos minutos (por ejemplo, a las 07:00 y a las 07:05 por duda), ambas marcaciones quedan guardadas en la bitácora de accesos, pero en la evaluación del colaborador el sistema cuenta **una sola asistencia válida** dentro de la ventana configurada en **Parámetros del Sistema** (por defecto, **60 minutos**).
-4. En el botón **Configurar política** puedes elegir entre **5 modalidades de cálculo**:
-   - **Solo evidencia (decisión manual):** ejemplo recomendado al inicio; te entrega turnos, horas y asistencias reales para que tú ingreses el monto final manualmente en el borrador.
-   - **Fijo por período:** ejemplo para recepcionista, cajero o limpieza con acuerdo **Diario**, **Semanal**, **Quincenal** o **Mensual**, independiente de la asistencia.
-   - **Por hora trabajada:** ejemplo para un instructor de planta que cubre un bloque de 4 horas cada mañana con una tarifa por hora.
-   - **Fijo por turno / clase:** ejemplo para clases dirigidas (como *Spinning*) o limpiezas por visita, pagando un monto fijo por cada turno cubierto.
-   - **Por asistente válido:** ejemplo donde se multiplica la tarifa acordada por cada asistencia válida (ya filtrada por la ventana anti-rebote) registrada en sus turnos.
+## Nivel 4: Liquidar Período, Bonos/Descuentos y Evidencia Histórica
+1. Pulsa **Liquidar período** para abrir el panel de cierre con el monto calculado y el desglose listo para revisar.
+2. Si necesitas agregar incentivos o restar adelantos, añade líneas individuales de **Bono (+)** o **Descuento (−)** con su concepto exacto; el **Total final** se actualiza al instante.
+3. Elige cómo registrar el corte:
+   - **Guardar Pendiente de Pago:** congela la foto y la evidencia del período en estado **Pendiente de pago**. Mientras permanezca en ese estado puedes pulsar **Editar** para ajustar bonos, descuentos o notas antes del desembolso final.
+   - **Confirmar y Marcar Pagado:** solicita confirmación en una ventana crítica y cierra el corte directamente como **Pagado**.
+4. Desde la tabla paginada de **Cortes de Liquidación**, pulsa **Ver evidencia** en cualquier corte histórico para consultar en detalle la política que estaba vigente en ese momento, el desglose por turno y por plan, y todos los bonos o descuentos aplicados. También puedes **Anular** un corte pendiente si corresponde rehacer el período.
 
-## Nivel 4: Flujo formal de Liquidaciones y Configuraciones Avanzadas
-- **Política general y excepciones por disciplina:** puedes definir una tarifa general para todo el colaborador y, adicionalmente, configurar otra política específica para una disciplina concreta cuando cobre distinto por esa clase.
-- **Cortes auditables paso a paso:**
-  1. Pulsa **Generar borrador de corte** para congelar la foto de ese período en estado **Borrador**.
-  2. Mientras esté en **Borrador**, usa **Editar ajuste** si deseas sumar un bono o restar un adelanto/descuento dejando una nota justificativa.
-  3. Un responsable autorizado pulsa **Aprobar** para dejar firme el monto (**Aprobado**).
-  4. Al realizar el desembolso, pulsa **Marcar pagado** y confirma en la ventana de verificación (**Pagado**), o usa **Anular** si corresponde descartar un borrador o corte aprobado antes de pagarlo.
-- **Cómo interpreta el sistema las alertas:** si un bloque tuvo **Solapamiento** con otra disciplina en el mismo horario, aparecerá marcado tanto en el resumen como en la fila de ese turno para que lo tomes en cuenta antes de aprobar el corte.
+> CONSEJO: Si en un período ya existe un corte activo que se cruza con las fechas elegidas, el sistema te mostrará una advertencia visible antes de liquidar para evitar pagos duplicados por error.
 
 > IMPORTANTE: Las **Evaluaciones y Liquidaciones** de Personal funcionan de forma independiente a la caja diaria del Punto de Venta, para que puedas usar únicamente el directorio, solo el respaldo de asistencias, o todo el flujo de pagos según lo que necesite tu negocio.
     `.trim(),
