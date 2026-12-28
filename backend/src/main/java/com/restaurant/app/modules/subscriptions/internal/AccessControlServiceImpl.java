@@ -2,6 +2,8 @@ package com.restaurant.app.modules.subscriptions.internal;
 
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
+import com.restaurant.app.modules.catalog.api.ComboDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
@@ -16,6 +18,7 @@ import com.restaurant.app.modules.subscriptions.api.AccessDecision;
 import com.restaurant.app.modules.subscriptions.api.AccessLabelResolver;
 import com.restaurant.app.modules.subscriptions.api.ActivePlanExpiryDto;
 import com.restaurant.app.modules.subscriptions.api.AttendanceLogDto;
+import com.restaurant.app.modules.subscriptions.api.CatalogItemKind;
 import com.restaurant.app.modules.subscriptions.api.CheckInCredentialType;
 import com.restaurant.app.modules.subscriptions.api.CheckInRequest;
 import com.restaurant.app.modules.subscriptions.api.CheckInResultDto;
@@ -26,6 +29,8 @@ import com.restaurant.app.modules.subscriptions.api.OfflineCheckInBatchRequest;
 import com.restaurant.app.modules.subscriptions.api.OfflineCheckInSyncResultDto;
 import com.restaurant.app.modules.subscriptions.api.PlanMode;
 import com.restaurant.app.modules.subscriptions.api.SubscriptionStatus;
+import com.restaurant.app.modules.subscriptions.api.TriggerSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -33,6 +38,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,6 +48,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -60,10 +68,12 @@ class AccessControlServiceImpl {
     private final CustomerSubscriptionRepository subscriptionRepository;
     private final SubscriptionPlanRepository planRepository;
     private final SubscriptionPlanBranchRepository planBranchRepository;
+    private final SubscriptionPlanTriggerRepository triggerRepository;
     private final AttendanceLogRepository attendanceLogRepository;
     private final CustomerPublicApi customerPublicApi;
     private final BranchPublicApi branchPublicApi;
     private final ConfigurationPublicApi configurationPublicApi;
+    private final ObjectProvider<CatalogPublicApi> catalogPublicApiProvider;
     private final ApplicationEventPublisher eventPublisher;
 
     AccessControlServiceImpl(
@@ -71,20 +81,24 @@ class AccessControlServiceImpl {
         CustomerSubscriptionRepository subscriptionRepository,
         SubscriptionPlanRepository planRepository,
         SubscriptionPlanBranchRepository planBranchRepository,
+        SubscriptionPlanTriggerRepository triggerRepository,
         AttendanceLogRepository attendanceLogRepository,
         CustomerPublicApi customerPublicApi,
         BranchPublicApi branchPublicApi,
         ConfigurationPublicApi configurationPublicApi,
+        ObjectProvider<CatalogPublicApi> catalogPublicApiProvider,
         ApplicationEventPublisher eventPublisher
     ) {
         this.credentialRepository = credentialRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
         this.planBranchRepository = planBranchRepository;
+        this.triggerRepository = triggerRepository;
         this.attendanceLogRepository = attendanceLogRepository;
         this.customerPublicApi = customerPublicApi;
         this.branchPublicApi = branchPublicApi;
         this.configurationPublicApi = configurationPublicApi;
+        this.catalogPublicApiProvider = catalogPublicApiProvider;
         this.eventPublisher = eventPublisher;
     }
 
@@ -587,17 +601,92 @@ class AccessControlServiceImpl {
         Instant fromUtc,
         Instant toExclusiveUtc
     ) {
-        return attendanceLogRepository.searchAnalyticsRange(tenantId, branchId, fromUtc, toExclusiveUtc).stream()
-            .filter(log -> isGranted(log.getDecision()))
-            .sorted(Comparator.comparing(AttendanceLog::getCheckedInAt))
-            .map(log -> new GrantedAttendanceRecordDto(
-                log.getId(),
-                log.getCustomerId(),
-                log.getSubscriptionId(),
-                log.getCheckedInAt(),
-                log.getDecision()
-            ))
+        List<GrantedAttendanceProjection> rows = attendanceLogRepository.findGrantedWithSubscriptionMeta(
+            tenantId,
+            branchId,
+            fromUtc,
+            toExclusiveUtc
+        );
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+
+        Set<UUID> fallbackPlanIds = rows.stream()
+            .filter(r -> r.subscriptionPaidAmount() == null && r.planId() != null)
+            .map(GrantedAttendanceProjection::planId)
+            .collect(Collectors.toSet());
+
+        Map<UUID, BigDecimal> fallbackPricesByPlan = resolveCatalogFallbackPrices(tenantId, branchId, fallbackPlanIds);
+
+        return rows.stream()
+            .map(r -> {
+                BigDecimal paidAmount = r.subscriptionPaidAmount();
+                boolean fallbackUsed = false;
+                if (paidAmount == null && r.planId() != null) {
+                    BigDecimal fallback = fallbackPricesByPlan.get(r.planId());
+                    if (fallback != null) {
+                        paidAmount = fallback;
+                        fallbackUsed = true;
+                    } else {
+                        paidAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                    }
+                }
+                return new GrantedAttendanceRecordDto(
+                    r.id(),
+                    r.customerId(),
+                    r.subscriptionId(),
+                    r.checkedInAt(),
+                    r.decision(),
+                    r.planId(),
+                    r.planName(),
+                    r.planMode(),
+                    r.subscriptionStartDate(),
+                    r.subscriptionEndDate(),
+                    paidAmount,
+                    r.subscriptionInitialSessions(),
+                    r.planDurationDays(),
+                    fallbackUsed
+                );
+            })
             .toList();
+    }
+
+    private Map<UUID, BigDecimal> resolveCatalogFallbackPrices(UUID tenantId, UUID branchId, Set<UUID> planIds) {
+        Map<UUID, BigDecimal> result = new HashMap<>();
+        if (planIds == null || planIds.isEmpty()) {
+            return result;
+        }
+        CatalogPublicApi catalogApi = catalogPublicApiProvider != null ? catalogPublicApiProvider.getIfAvailable() : null;
+        if (catalogApi == null) {
+            return result;
+        }
+        List<SubscriptionPlanTrigger> triggers = triggerRepository.findByTenantIdAndPlanIdIn(tenantId, planIds);
+        for (SubscriptionPlanTrigger trigger : triggers) {
+            if (!trigger.isActive()
+                || trigger.getTriggerSource() != TriggerSource.CATALOG_ITEM
+                || trigger.getCatalogItemId() == null
+                || result.containsKey(trigger.getPlanId())) {
+                continue;
+            }
+            BigDecimal resolvedPrice = null;
+            if (trigger.getCatalogItemKind() == CatalogItemKind.COMBO) {
+                resolvedPrice = catalogApi.findComboById(trigger.getCatalogItemId())
+                    .map(ComboDto::basePrice)
+                    .orElse(null);
+            } else {
+                try {
+                    resolvedPrice = catalogApi.getEffectiveDishPrice(trigger.getCatalogItemId(), branchId);
+                } catch (RuntimeException ignored) {
+                    resolvedPrice = catalogApi.findDishById(trigger.getCatalogItemId())
+                        .map(d -> d.salePrice())
+                        .orElse(null);
+                }
+            }
+            if (resolvedPrice != null) {
+                result.put(trigger.getPlanId(), resolvedPrice.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+        return result;
     }
 
     private boolean matchesAnalyticsFilters(

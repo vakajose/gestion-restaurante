@@ -13,6 +13,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -61,6 +62,12 @@ class CustomerSubscription {
 
     @Column(name = "used_count", nullable = false)
     private int usedCount = 0;
+
+    @Column(name = "paid_amount", precision = 12, scale = 2)
+    private BigDecimal paidAmount;
+
+    @Column(name = "billing_days_basis")
+    private Integer billingDaysBasis;
 
     @Column(name = "cancelled_reason", length = 200)
     private String cancelledReason;
@@ -138,6 +145,10 @@ class CustomerSubscription {
     void setRemainingSessions(Integer remainingSessions) { this.remainingSessions = remainingSessions; }
     int getUsedCount() { return usedCount; }
     void setUsedCount(int usedCount) { this.usedCount = usedCount; }
+    BigDecimal getPaidAmount() { return paidAmount; }
+    void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
+    Integer getBillingDaysBasis() { return billingDaysBasis; }
+    void setBillingDaysBasis(Integer billingDaysBasis) { this.billingDaysBasis = billingDaysBasis; }
     String getCancelledReason() { return cancelledReason; }
     void setCancelledReason(String cancelledReason) { this.cancelledReason = cancelledReason; }
     UUID getCancelledBy() { return cancelledBy; }

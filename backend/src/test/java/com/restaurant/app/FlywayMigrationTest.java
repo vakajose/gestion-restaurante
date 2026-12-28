@@ -1229,4 +1229,41 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V60__compensation_policies_and_subscription_session_share.sql should create reusable policies, historical assignments, paid_amount and partial index")
+    void v60ScriptShouldCreateCompensationPoliciesAndSubscriptionPaidAmount() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v60 = Arrays.stream(flyway.info().all())
+                .filter(m -> "60".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v60).isNotNull();
+        assertThat(v60.getScript()).isEqualTo("V60__compensation_policies_and_subscription_session_share.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V60__compensation_policies_and_subscription_session_share.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("ALTER TABLE customer_subscriptions");
+        assertThat(sql).containsIgnoringCase("ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(12,2)");
+        assertThat(sql).containsIgnoringCase("idx_attendance_logs_granted_branch_time");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS compensation_policies");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS staff_policy_assignments");
+        assertThat(sql).containsIgnoringCase("uq_staff_policy_assignment_open");
+        assertThat(sql).containsIgnoringCase("evidence_snapshot_json JSONB");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }
