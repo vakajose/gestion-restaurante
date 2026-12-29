@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   InventoryItemDto,
   InventoryLotDto,
+  KardexMovementDto,
   MOVEMENT_REASON_OPTIONS,
   MovementReason,
 } from '../../../core/models/inventory.models';
@@ -36,14 +37,6 @@ import { TablePaginationComponent } from '../../../shared/components/ui/table-pa
               <h2 class="text-base font-bold text-link">Kardex Auditado y Bajas Operativas</h2>
               <p class="text-xs text-bodytext">Libro mayor de movimientos, consumos internos y mermas.</p>
             </div>
-            <app-button
-              variant="primary"
-              size="sm"
-              data-testid="open-writeoff-drawer-btn"
-              (btnClick)="openDrawer()"
-            >
-              + Registrar Baja / Ajuste
-            </app-button>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -104,9 +97,9 @@ import { TablePaginationComponent } from '../../../shared/components/ui/table-pa
                   <td class="px-3 py-2.5 font-mono text-[11px] text-bodytext">{{ m.lotCode || '—' }}</td>
                   <td
                     class="px-3 py-2.5 text-right tabular-nums font-bold"
-                    [ngClass]="m.quantity < 0 ? 'text-error' : 'text-success'"
+                    [ngClass]="getMovementQuantityClass(m)"
                   >
-                    {{ m.quantity > 0 ? '+' : '' }}{{ m.quantity | number:'1.0-4' }} {{ m.unit }}
+                    {{ getMovementSignPrefix(m) }}{{ getMovementDisplayQuantity(m) | number:'1.0-4' }} {{ m.unit }}
                   </td>
                   <td class="px-3 py-2.5 text-right tabular-nums">{{ m.balanceQuantity | number:'1.0-4' }}</td>
                   <td class="px-3 py-2.5 text-right tabular-nums font-semibold">Bs {{ m.totalCost | number:'1.2-2' }}</td>
@@ -141,6 +134,7 @@ import { TablePaginationComponent } from '../../../shared/components/ui/table-pa
         title="Registrar Baja o Ajuste Operativo"
         subtitle="Salidas no comerciales o altas excepcionales sin factura de compra."
         width="md"
+        [hasFooter]="true"
         (closed)="drawerOpen.set(false)"
       >
         <div class="space-y-4 text-xs">
@@ -258,7 +252,7 @@ import { TablePaginationComponent } from '../../../shared/components/ui/table-pa
               rows="2"
               data-testid="adj-notes-input"
               [(ngModel)]="notes"
-              placeholder="Ej. Entrega semanal de magnesio para zona de pesas"
+              placeholder="Ej. Consumo interno operativo o reposición de área"
               class="form-control text-xs"
             ></textarea>
           </div>
@@ -445,6 +439,73 @@ export class InventoryKardexTabComponent {
       case 'CANCELLATION_REVERSAL': return 'Anulación';
       default: return type;
     }
+  }
+
+  private readonly outboundTypes = new Set([
+    'SALE_OUT',
+    'SALE_CONSUMPTION',
+    'OPERATIONAL_CONSUMPTION',
+    'EXPIRED_WRITE_OFF',
+    'WASTE_DAMAGE',
+    'WASTE_ADJUSTMENT',
+    'WASTE_OUT',
+    'INTERNAL_CAPITALIZATION',
+    'ADJUSTMENT_OUT',
+    'TRANSFER_OUT',
+  ]);
+
+  private readonly inboundTypes = new Set([
+    'PURCHASE_IN',
+    'INITIAL_STOCK',
+    'INITIAL_INVENTORY',
+    'FOUND_SURPLUS',
+    'SUPPLIER_BONUS',
+    'RETURN_IN',
+    'CANCELLATION_REVERSAL',
+    'ADJUSTMENT_IN',
+    'TRANSFER_IN',
+  ]);
+
+  private readonly outboundReasons = new Set([
+    'OPERATIONAL_CONSUMPTION',
+    'EXPIRED_WRITE_OFF',
+    'WASTE_DAMAGE',
+    'INTERNAL_CAPITALIZATION',
+  ]);
+
+  private readonly inboundReasons = new Set([
+    'PURCHASE',
+    'FOUND_SURPLUS',
+    'SUPPLIER_BONUS',
+  ]);
+
+  getMovementDirection(movement: Pick<KardexMovementDto, 'movementType' | 'movementReason' | 'quantity'>): 'IN' | 'OUT' | 'NEUTRAL' {
+    if ((movement.quantity ?? 0) < 0) return 'OUT';
+    const type = (movement.movementType ?? '').toUpperCase();
+    if (this.outboundTypes.has(type) || type.endsWith('_OUT')) return 'OUT';
+    if (this.inboundTypes.has(type) || type.endsWith('_IN')) return 'IN';
+    const reason = (movement.movementReason ?? '').toUpperCase();
+    if (this.outboundReasons.has(reason)) return 'OUT';
+    if (this.inboundReasons.has(reason)) return 'IN';
+    return 'NEUTRAL';
+  }
+
+  getMovementDisplayQuantity(movement: Pick<KardexMovementDto, 'quantity'>): number {
+    return Math.abs(movement.quantity ?? 0);
+  }
+
+  getMovementSignPrefix(movement: Pick<KardexMovementDto, 'movementType' | 'movementReason' | 'quantity'>): string {
+    const dir = this.getMovementDirection(movement);
+    if (dir === 'OUT') return '-';
+    if (dir === 'IN') return '+';
+    return '';
+  }
+
+  getMovementQuantityClass(movement: Pick<KardexMovementDto, 'movementType' | 'movementReason' | 'quantity'>): string {
+    const dir = this.getMovementDirection(movement);
+    if (dir === 'OUT') return 'text-error';
+    if (dir === 'IN') return 'text-success';
+    return 'text-link';
   }
 
   getMovementColor(type: string): 'success' | 'primary' | 'warning' | 'error' | 'neutral' {

@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { AuthPage } from './pages/auth.page';
 
 test.describe('Catálogo Comercial PB-100 (Zero-Legacy)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.locator('[data-testid="demo-admin-btn"]').click();
-    await page.locator('[data-testid="login-submit-btn"]').click();
-    await page.waitForURL('**/apps', { timeout: 15000 });
+    const auth = new AuthPage(page);
+    await auth.loginAsAdmin();
   });
 
   test('debe navegar al Catálogo y mostrar las 6 pestañas comerciales sin Materias Primas', async ({ page }) => {

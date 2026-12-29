@@ -391,6 +391,7 @@ export interface InventoryStockRow {
           [title]="editingItem() ? 'Editar Artículo de Inventario' : 'Nuevo Artículo de Inventario'"
           [subtitle]="editingItem() ? ('SKU: ' + editingItem()!.code) : 'Configuración progresiva: lo básico primero, empaques y lotes opcionales.'"
           width="md"
+          [hasFooter]="true"
           (closed)="closeItemDrawer()"
         >
           <div class="space-y-3">
@@ -443,7 +444,7 @@ export interface InventoryStockRow {
                     type="text"
                     data-testid="item-name-input"
                     [(ngModel)]="itemForm.name"
-                    placeholder="Ej. Creatina Monohidratada 300g"
+                    placeholder="Ej. Agua Mineral 500ml o Insumo Base"
                     class="form-control text-xs"
                   />
                 </div>
@@ -715,6 +716,7 @@ export interface InventoryStockRow {
           [title]="editingCategory() ? 'Editar Categoría' : 'Nueva Categoría de Inventario'"
           subtitle="Estructura jerárquica tipo plan de cuentas."
           width="md"
+          [hasFooter]="true"
           (closed)="categoryDrawerOpen.set(false)"
         >
           <div class="space-y-3 text-xs">

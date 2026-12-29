@@ -423,7 +423,7 @@ SELECT
     FALSE,
     FALSE,
     'NONE',
-    COALESCE(cand.is_available, TRUE),
+    COALESCE(cand.is_active, TRUE),
     cand.deleted_at,
     cand.deleted_by,
     COALESCE(cand.created_at, NOW()),

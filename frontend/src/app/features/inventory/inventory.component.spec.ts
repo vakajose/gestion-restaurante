@@ -179,6 +179,49 @@ const mockKardex: KardexMovementDto[] = [
     notes: 'Recepción inicial',
     movementDate: '2026-12-01T12:00:00Z',
   },
+  {
+    id: 'mov-2',
+    inventoryItemId: 'item-2',
+    itemCode: 'INS-001',
+    itemName: 'Avena Integral',
+    unit: 'GRAM',
+    movementType: 'OPERATIONAL_CONSUMPTION',
+    movementReason: 'OPERATIONAL_CONSUMPTION',
+    quantity: 0.1,
+    unitCost: 50,
+    totalCost: 5,
+    balanceQuantity: 1.9,
+    notes: 'Consumo interno QA',
+    movementDate: '2026-12-02T12:00:00Z',
+  },
+  {
+    id: 'mov-3',
+    inventoryItemId: 'item-1',
+    itemCode: 'SUP-001',
+    itemName: 'Proteína Whey 2lb',
+    unit: 'UNIT',
+    movementType: 'SALE_OUT',
+    quantity: 2,
+    unitCost: 220,
+    totalCost: 440,
+    balanceQuantity: 10,
+    notes: 'Venta POS',
+    movementDate: '2026-12-02T13:00:00Z',
+  },
+  {
+    id: 'mov-4',
+    inventoryItemId: 'item-2',
+    itemCode: 'INS-001',
+    itemName: 'Avena Integral',
+    unit: 'GRAM',
+    movementType: 'ADJUSTMENT_OUT',
+    quantity: -0.5,
+    unitCost: 50,
+    totalCost: 25,
+    balanceQuantity: 1.4,
+    notes: 'Ajuste salida firmado',
+    movementDate: '2026-12-02T14:00:00Z',
+  },
 ];
 
 const mockBatchLoads: InventoryBatchLoadDto[] = [
@@ -364,20 +407,48 @@ describe('InventoryComponent (PB-100 / ADR-0044)', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="extension-count-history"]')).toBeTruthy();
   });
 
-  it('deriva una baja desde Stock hacia Kardex y Bajas abriendo el drawer plano preseleccionado', () => {
+  it('deriva una baja desde Stock hacia Kardex y Bajas abriendo el drawer plano preseleccionado con su botón de confirmación', () => {
     component.onRequestWriteOff(mockItems[0]);
     fixture.detectChanges();
 
     expect(component.activeTab()).toBe('kardex');
     expect(component.kardexTabRef()?.drawerOpen()).toBe(true);
     expect(component.kardexTabRef()?.selectedItemId()).toBe('item-1');
+    expect(fixture.nativeElement.querySelector('[data-testid="confirm-writeoff-btn"]')).toBeTruthy();
   });
 
-  it('permite abrir el drawer de nuevo artículo desde el botón principal de Stock', () => {
+  it('permite abrir el drawer de nuevo artículo desde el botón principal de Stock con botón Guardar visible', () => {
     component.triggerNewItem();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Nuevo Artículo');
     expect(component.stockTabRef()?.itemDrawerOpen()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="save-item-btn"]')).toBeTruthy();
+  });
+
+  it('muestra signo negativo y color error para salidas de Kardex incluso si el backend envía magnitud positiva', () => {
+    component.setTab('kardex');
+    fixture.detectChanges();
+
+    const rows = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="kardex-table"] tbody tr')
+    ) as HTMLTableRowElement[];
+    expect(rows.length).toBe(4);
+
+    const purchaseCell = rows[0].cells[4];
+    expect(purchaseCell.textContent?.trim()).toBe('+12 UNIT');
+    expect(purchaseCell.classList.contains('text-success')).toBe(true);
+
+    const opConsumptionCell = rows[1].cells[4];
+    expect(opConsumptionCell.textContent?.trim()).toBe('-0.1 GRAM');
+    expect(opConsumptionCell.classList.contains('text-error')).toBe(true);
+
+    const saleCell = rows[2].cells[4];
+    expect(saleCell.textContent?.trim()).toBe('-2 UNIT');
+    expect(saleCell.classList.contains('text-error')).toBe(true);
+
+    const signedOutCell = rows[3].cells[4];
+    expect(signedOutCell.textContent?.trim()).toBe('-0.5 GRAM');
+    expect(signedOutCell.classList.contains('text-error')).toBe(true);
   });
 });

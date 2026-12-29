@@ -110,7 +110,7 @@ En **Catálogo** administras todo lo que vendes en cada sucursal y decides cómo
 ## Productos, Servicios y Categorías
 - Toda empresa cuenta con la categoría base **General** y puede crear categorías propias con icono y prefijo de código.
 - Todos los insumos, suplementos, empaques y mercadería física viven en un único lugar (**Inventario y Almacén**). En **Catálogo** solo decides cómo se vende cada opción:
-  - **Producto Físico Directo:** Crea la ficha en almacén en un solo paso o vincula un artículo existente indicando cuántas unidades descuenta cada venta (por ejemplo, **1** para unidad individual o **6** para un *six-pack*).
+  - **Producto Físico Directo:** Crea la ficha en almacén en un solo paso o vincula un artículo existente indicando cuántas unidades descuenta cada venta (por ejemplo, **1** para unidad individual o **6** para un six-pack).
   - **Producto Elaborado:** Arma la receta directamente con artículos del almacén, revisa en vivo el **costo base y el margen estimado**, y si falta algún insumo puedes crearlo ahí mismo sin salir del catálogo.
   - **Servicio / Intangible:** Planes, pases diarios, asesorías o atenciones que nunca descuentan almacén físico.
 

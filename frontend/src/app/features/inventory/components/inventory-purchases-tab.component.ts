@@ -136,7 +136,7 @@ export interface PurchaseGridLine {
               </div>
               <div>
                 <label for="purSupplier" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Proveedor</label>
-                <input id="purSupplier" type="text" [(ngModel)]="supplierName" placeholder="Ej. Distribuidora Fitness" class="form-control text-xs" />
+                <input id="purSupplier" type="text" [(ngModel)]="supplierName" placeholder="Ej. Distribuidora Central S.R.L." class="form-control text-xs" />
               </div>
               <div>
                 <label for="purNotes" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Notas (Opc.)</label>

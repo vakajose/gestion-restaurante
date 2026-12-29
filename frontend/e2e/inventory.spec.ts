@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { AuthPage } from './pages/auth.page';
 
 test.describe('Inventario y Almacén PB-100 (4 Pestañas y Extensiones)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.locator('[data-testid="demo-admin-btn"]').click();
-    await page.locator('[data-testid="login-submit-btn"]').click();
-    await page.waitForURL('**/apps', { timeout: 15000 });
+    const auth = new AuthPage(page);
+    await auth.loginAsAdmin();
   });
 
   test('debe mostrar exactamente las 4 pestañas operativas de Inventario', async ({ page }) => {
@@ -19,8 +18,13 @@ test.describe('Inventario y Almacén PB-100 (4 Pestañas y Extensiones)', () => 
     await expect(page.locator('[data-testid="tab-batch-history"]')).toHaveCount(0);
   });
 
-  test('debe abrir el Importador de Catálogo Inicial (.xlsx) y volver a Stock y Artículos', async ({ page }) => {
+  test('debe abrir el Importador de Catálogo Inicial (.xlsx), verificar footer de Nuevo Artículo y volver a Stock', async ({ page }) => {
     await page.goto('/inventory');
+    await page.locator('[data-testid="create-inventory-item-btn"] button').click();
+    await expect(page.locator('[data-testid="item-master-drawer"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="save-item-btn"]')).toBeVisible();
+    await page.locator('[data-testid="ui-drawer-close-btn"]').click();
+
     await page.locator('[data-testid="open-bulk-onboarding-btn"] button').click();
 
     await expect(page.locator('[data-testid="extension-bulk-onboarding"]')).toBeVisible({ timeout: 10000 });
@@ -45,9 +49,11 @@ test.describe('Inventario y Almacén PB-100 (4 Pestañas y Extensiones)', () => 
     await page.locator('[data-testid="tab-kardex"]').click();
 
     await expect(page.locator('[data-testid="kardex-table"]')).toBeVisible({ timeout: 10000 });
-    await page.locator('[data-testid="open-writeoff-drawer-btn"]').click();
+    await expect(page.locator('[data-testid="open-writeoff-drawer-btn"]')).toHaveCount(1);
+    await page.locator('[data-testid="open-writeoff-drawer-btn"] button').click();
     await expect(page.locator('[data-testid="writeoff-drawer"]')).toBeVisible();
     await expect(page.locator('[data-testid="adj-dir-out"]')).toBeVisible();
     await expect(page.locator('[data-testid="adj-dir-in"]')).toBeVisible();
+    await expect(page.locator('[data-testid="confirm-writeoff-btn"]')).toBeVisible();
   });
 });
