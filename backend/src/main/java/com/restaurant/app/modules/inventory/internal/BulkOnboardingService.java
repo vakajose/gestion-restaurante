@@ -280,9 +280,7 @@ class BulkOnboardingService {
                     line.expirationDate(),
                     "INITIAL_STOCK",
                     null,
-                    "Alta masiva inicial",
-                    null,
-                    null
+                    "Alta masiva inicial"
                 ));
             }
 

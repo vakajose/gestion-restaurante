@@ -437,15 +437,15 @@ class AgnosticPosAndCatalogIntegrationTest {
                 .content(batchBody))
             .andExpect(status().isCreated());
 
-        MvcResult ingRes = mockMvc.perform(get("/api/v1/catalog/ingredients")
+        MvcResult ingRes = mockMvc.perform(get("/api/v1/inventory/items")
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isOk())
             .andReturn();
-        JsonNode ingredientsNode = objectMapper.readTree(ingRes.getResponse().getContentAsString());
-        assertThat(ingredientsNode)
+        JsonNode itemsNode = objectMapper.readTree(ingRes.getResponse().getContentAsString());
+        assertThat(itemsNode)
             .anySatisfy(node -> {
                 assertThat(node.get("name").asText()).isEqualTo("Proteína Isolate Test");
-                assertThat(node.get("inventoryCode").asText()).isEqualTo(rawCode);
+                assertThat(node.get("code").asText()).isEqualTo(rawCode);
                 assertThat(node.get("currentStock").decimalValue()).isEqualByComparingTo("750");
             });
 
@@ -506,6 +506,6 @@ class AgnosticPosAndCatalogIntegrationTest {
             .andExpect(status().isCreated())
             .andReturn();
         JsonNode mgNode = objectMapper.readTree(mgRes.getResponse().getContentAsString());
-        assertThat(mgNode.get("modifiers").get(0).get("ingredientId").asText()).isNotBlank();
+        assertThat(mgNode.get("modifiers").get(0).get("inventoryItemId").asText()).isNotBlank();
     }
 }

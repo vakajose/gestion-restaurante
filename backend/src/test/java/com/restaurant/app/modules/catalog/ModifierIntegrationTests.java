@@ -10,7 +10,7 @@ import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierRequest;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
+import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
 import com.restaurant.app.modules.inventory.api.InventoryPublicApi;
@@ -80,7 +80,7 @@ class ModifierIntegrationTests {
     private UUID tenantId;
     private UUID branchId;
     private UUID demoDishId;
-    private IngredientDto cheeseIngredient;
+    private StockBalanceDto cheeseItem;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -114,11 +114,11 @@ class ModifierIntegrationTests {
         DishPriceDto dish = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId).getFirst();
         this.demoDishId = dish.dishId();
 
-        List<IngredientDto> ings = catalogPublicApi.getAllIngredients(tenantId);
-        this.cheeseIngredient = ings.stream()
-                .filter(i -> i.name().toLowerCase().contains("queso") || i.name().toLowerCase().contains("carne") || i.name().toLowerCase().contains("pan"))
+        List<StockBalanceDto> stock = inventoryPublicApi.getBranchStockSummary(tenantId, branchId);
+        this.cheeseItem = stock.stream()
+                .filter(i -> i.itemName().toLowerCase().contains("queso") || i.itemName().toLowerCase().contains("carne") || i.itemName().toLowerCase().contains("pan"))
                 .findFirst()
-                .orElse(ings.getFirst());
+                .orElse(stock.getFirst());
 
         TenantContextHolder.set(new TenantContext(tenantId, branchId, UUID.randomUUID(), "admin", "ADMIN"));
     }
@@ -141,13 +141,13 @@ class ModifierIntegrationTests {
                     {
                         "name": "Extra Queso Cheddar",
                         "additionalPrice": 6.50,
-                        "ingredientId": "%s",
+                        "inventoryItemId": "%s",
                         "quantityConsumed": 0.0500,
                         "sortOrder": 1
                     }
                 ]
             }
-            """, cheeseIngredient.id());
+            """, cheeseItem.inventoryItemId());
 
         MvcResult createResult = mockMvc.perform(post("/api/v1/catalog/modifier-groups")
                         .header("Authorization", "Bearer " + jwtToken)
@@ -184,7 +184,7 @@ class ModifierIntegrationTests {
                 0,
                 2,
                 false,
-                List.of(new CreateModifierRequest("Porción Extra", BigDecimal.valueOf(5.00), cheeseIngredient.id(), BigDecimal.valueOf(0.0400), 1))
+                List.of(new CreateModifierRequest("Porción Extra", BigDecimal.valueOf(5.00), cheeseItem.inventoryItemId(), BigDecimal.valueOf(0.0400), 1))
         );
         ModifierGroupDto group = catalogPublicApi.createModifierGroup(tenantId, groupReq);
         catalogPublicApi.assignModifierGroupsToDish(tenantId, demoDishId, List.of(group.id()));
@@ -193,7 +193,7 @@ class ModifierIntegrationTests {
         BigDecimal initialStockQty = BigDecimal.valueOf(2.0000);
         try {
             inventoryPublicApi.registerInitialStock(tenantId, branchId, new InitialStockRequest(
-                    cheeseIngredient.id(),
+                    cheeseItem.inventoryItemId(),
                     initialStockQty,
                     BigDecimal.valueOf(10.00)
             ));
@@ -201,7 +201,7 @@ class ModifierIntegrationTests {
             // Ya inicializado previamente en demo data
         }
 
-        BigDecimal beforeStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseIngredient.id()).orElse(BigDecimal.ZERO);
+        BigDecimal beforeStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(BigDecimal.ZERO);
 
         // 3. Venta en POS de 2 unidades del plato con el modificador extra seleccionado
         UUID clientTxId = UUID.randomUUID();
@@ -209,7 +209,7 @@ class ModifierIntegrationTests {
                 group.modifiers().getFirst().id(),
                 "Porción Extra",
                 BigDecimal.valueOf(5.00),
-                cheeseIngredient.id(),
+                cheeseItem.inventoryItemId(),
                 BigDecimal.valueOf(0.0400)
         );
 
@@ -243,14 +243,14 @@ class ModifierIntegrationTests {
 
         // 4. Aguardar ejecución asíncrona del listener en Spring Modulith
         for (int i = 0; i < 20; i++) {
-            BigDecimal currentStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseIngredient.id()).orElse(beforeStock);
+            BigDecimal currentStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(beforeStock);
             if (currentStock.compareTo(beforeStock) < 0) {
                 break;
             }
             Thread.sleep(100);
         }
 
-        BigDecimal afterStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseIngredient.id()).orElse(beforeStock);
+        BigDecimal afterStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(beforeStock);
         // Cantidad extra consumida: 0.0400 * 2 = 0.0800
         assertThat(afterStock).isLessThan(beforeStock);
 
@@ -277,7 +277,7 @@ class ModifierIntegrationTests {
         ModifierGroupDto group = catalogPublicApi.createModifierGroup(tenantId, groupReq);
         catalogPublicApi.assignModifierGroupsToDish(tenantId, demoDishId, List.of(group.id()));
 
-        BigDecimal beforeStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseIngredient.id()).orElse(BigDecimal.ZERO);
+        BigDecimal beforeStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(BigDecimal.ZERO);
 
         // 2. Venta en POS
         SelectedModifierRequest modSelection = new SelectedModifierRequest(

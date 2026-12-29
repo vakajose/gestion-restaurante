@@ -72,4 +72,18 @@ class RestaurantModularityTests {
 
         rule.check(productionClasses);
     }
+
+    @Test
+    void posShouldNotDependOnInventoryDirectly() {
+        JavaClasses productionClasses = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.restaurant.app");
+
+        ArchRule rule = noClasses()
+            .that().resideInAPackage("com.restaurant.app.modules.pos..")
+            .should().dependOnClassesThat().resideInAPackage("com.restaurant.app.modules.inventory..")
+            .because("POS must stay decoupled from Inventory and communicate strictly via core.inventory.api.StockAvailabilityPort and domain events");
+
+        rule.check(productionClasses);
+    }
 }

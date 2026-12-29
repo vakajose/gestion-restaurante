@@ -7,7 +7,7 @@ import java.math.BigDecimal;
  */
 public record TenantInventoryMetricsDto(
     long stockRecordsCount,
-    long distinctIngredientsCount,
+    long distinctItemsCount,
     BigDecimal totalUnitsOnHand,
     BigDecimal totalValuation
 ) {

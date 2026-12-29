@@ -1,6 +1,7 @@
 package com.restaurant.app.modules.pos.internal;
 
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.inventory.api.StockAvailabilityPort;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -70,6 +72,8 @@ class OrderPriceOverrideAndDiscountTest {
     private ConfigurationPublicApi configurationPublicApi;
     @Mock
     private TenantEntitlementService tenantEntitlementService;
+    @Mock
+    private ObjectProvider<StockAvailabilityPort> stockAvailabilityPortProvider;
 
     private OrderServiceImpl orderService;
 
@@ -92,7 +96,8 @@ class OrderPriceOverrideAndDiscountTest {
             dailyMenuPublicApi,
             userPublicApi,
             configurationPublicApi,
-            tenantEntitlementService
+            tenantEntitlementService,
+            stockAvailabilityPortProvider
         );
 
         lenient().when(branchPublicApi.getBranchById(tenantId, branchId)).thenReturn(

@@ -44,5 +44,7 @@ interface DishRepository extends JpaRepository<Dish, UUID> {
 
     List<Dish> findByTenantIdAndCategoryIdAndDeletedAtIsNull(UUID tenantId, UUID categoryId);
 
+    List<Dish> findByTenantIdAndInventoryItemIdAndDeletedAtIsNull(UUID tenantId, UUID inventoryItemId);
+
     List<Dish> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
 }

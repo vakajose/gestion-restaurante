@@ -75,7 +75,7 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             List.of("catalog:read", "catalog:write")),
         seed("CATALOG_CATEGORIES", "CATALOG_ITEMS", "/catalog", Map.of("tab", "categories"), "Categorías", "Categ.", "tag", "nav-catalog-categories", false, "CATALOG", 64,
             List.of("catalog:read", "catalog:write")),
-        seed("CATALOG_RECIPES", "CATALOG_ITEMS", "/catalog", Map.of("tab", "ingredients"), "Materias Primas", "Mat. Primas", "box-minimalistic", "nav-catalog-ingredients", false, "CATALOG", 65,
+        seed("CATALOG_RECIPES", "CATALOG_ITEMS", "/catalog", Map.of("tab", "dishes"), "Recetas y Composición (BOM)", "Recetas BOM", "box-minimalistic", "nav-catalog-recipes", false, "CATALOG", 65,
             List.of("catalog:read", "catalog:write")),
         seed("CATALOG_RULES", "CATALOG_ITEMS", "/catalog", Map.of("tab", "rules"), "Reglas de Precios", "Reglas", "bolt", "nav-catalog-rules", false, "CATALOG", 66,
             List.of("catalog:read", "catalog:write", "pricing:delete")),

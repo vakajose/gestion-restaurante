@@ -63,7 +63,7 @@ class StockAvailabilityService implements StockAvailabilityPort {
             return new StockAvailabilityResult(true, List.of(), List.of());
         }
 
-        String modeStr = tenantConfigService.getString(tenantId, "INVENTORY_DEDUCTION_MODE", "AUTOMATIC_PERMISSIVE");
+        String modeStr = resolveDeductionMode(tenantId, branchId);
         if ("MANUAL_ISOLATED".equalsIgnoreCase(modeStr)) {
             return new StockAvailabilityResult(true, List.of(), List.of());
         }
@@ -159,13 +159,20 @@ class StockAvailabilityService implements StockAvailabilityPort {
             String label = item != null ? item.getName() : (agg.label() != null ? agg.label() : itemId.toString());
 
             BigDecimal effectiveStock;
+            BigDecimal expiredQty = BigDecimal.ZERO;
             if (item != null && item.isTrackLots() && item.isTrackExpiration()
                 && expiredLotPolicy == ExpiredLotPolicy.BLOCK_AUTO_DISPATCH) {
                 List<InventoryLot> lots = activeLotsByItemId.getOrDefault(itemId, List.of());
-                effectiveStock = lots.stream()
-                    .filter(l -> l.getExpirationDate() == null || !l.getExpirationDate().isBefore(branchToday))
-                    .map(InventoryLot::getCurrentQuantity)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal nonExpiredQty = BigDecimal.ZERO;
+                for (InventoryLot lot : lots) {
+                    BigDecimal q = lot.getCurrentQuantity() != null ? lot.getCurrentQuantity() : BigDecimal.ZERO;
+                    if (lot.getExpirationDate() != null && lot.getExpirationDate().isBefore(branchToday)) {
+                        expiredQty = expiredQty.add(q);
+                    } else {
+                        nonExpiredQty = nonExpiredQty.add(q);
+                    }
+                }
+                effectiveStock = nonExpiredQty;
             } else {
                 effectiveStock = stock != null && stock.getCurrentQuantity() != null
                     ? stock.getCurrentQuantity()
@@ -175,7 +182,9 @@ class StockAvailabilityService implements StockAvailabilityPort {
             if (effectiveStock.compareTo(agg.needed()) < 0) {
                 String msg = "Stock insuficiente para '" + label + "'. Requerido: " + agg.needed()
                     + ", disponible: " + effectiveStock;
-                if (!agg.allowNegative()) {
+                boolean blockedByExpiredOnly = expiredQty.compareTo(BigDecimal.ZERO) > 0
+                    && !isExplicitAllowNegativeTrue(tenantId, branchId);
+                if (!agg.allowNegative() || blockedByExpiredOnly) {
                     deficitMessages.add(msg);
                 } else {
                     warningMessages.add(msg);
@@ -193,7 +202,7 @@ class StockAvailabilityService implements StockAvailabilityPort {
         Map<UUID, DemandAggregation> demandByItemId
     ) {
         for (ConsumptionLine line : lines) {
-            UUID targetItemId = line.inventoryItemId() != null ? line.inventoryItemId() : line.ingredientId();
+            UUID targetItemId = line.inventoryItemId();
             if (targetItemId == null || line.quantityPerUnit() == null
                 || line.quantityPerUnit().compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
@@ -208,10 +217,36 @@ class StockAvailabilityService implements StockAvailabilityPort {
         }
     }
 
-    private boolean resolveAllowNegative(UUID tenantId, UUID branchId, String modeStr) {
-        if ("AUTOMATIC_STRICT".equalsIgnoreCase(modeStr)) {
-            return false;
+    private String resolveDeductionMode(UUID tenantId, UUID branchId) {
+        String configMode = null;
+        ConfigurationPublicApi configApi = configurationPublicApiProvider != null
+            ? configurationPublicApiProvider.getIfAvailable()
+            : null;
+        if (configApi != null) {
+            try {
+                configMode = configApi.getString(SystemParameter.INVENTORY_DEDUCTION_MODE, branchId, tenantId);
+            } catch (Exception ignored) {
+                // fallback below
+            }
         }
+        String legacyMode = tenantConfigService.getString(tenantId, "INVENTORY_DEDUCTION_MODE", null);
+        if (configMode != null && !"AUTOMATIC_PERMISSIVE".equalsIgnoreCase(configMode)) {
+            return configMode;
+        }
+        if (legacyMode != null && !legacyMode.isBlank()) {
+            return legacyMode;
+        }
+        return configMode != null ? configMode : "AUTOMATIC_PERMISSIVE";
+    }
+
+    private boolean resolveAllowNegative(UUID tenantId, UUID branchId, String modeStr) {
+        if ("AUTOMATIC_PERMISSIVE".equalsIgnoreCase(modeStr)) {
+            return true;
+        }
+        return isExplicitAllowNegativeTrue(tenantId, branchId);
+    }
+
+    private boolean isExplicitAllowNegativeTrue(UUID tenantId, UUID branchId) {
         ConfigurationPublicApi configApi = configurationPublicApiProvider != null
             ? configurationPublicApiProvider.getIfAvailable()
             : null;
@@ -219,10 +254,10 @@ class StockAvailabilityService implements StockAvailabilityPort {
             try {
                 return configApi.getBoolean(SystemParameter.INVENTORY_ALLOW_NEGATIVE_STOCK, branchId, tenantId);
             } catch (Exception ignored) {
-                // fallback below
+                return false;
             }
         }
-        return "AUTOMATIC_PERMISSIVE".equalsIgnoreCase(modeStr);
+        return false;
     }
 
     private record DemandAggregation(BigDecimal needed, boolean allowNegative, String label) {

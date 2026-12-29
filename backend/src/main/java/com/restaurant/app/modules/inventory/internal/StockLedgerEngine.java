@@ -101,9 +101,7 @@ class StockLedgerEngine {
             expirationDate,
             "INITIAL_STOCK",
             null,
-            "Carga de stock inicial",
-            null,
-            null
+            "Carga de stock inicial"
         );
         List<InboundResult> results = processInboundBatch(tenantId, branchId, List.of(cmd), null, userId);
         return results.getFirst();
@@ -144,12 +142,6 @@ class StockLedgerEngine {
                 throw new EntityNotFoundException("Ítem de inventario", cmd.inventoryItemId());
             }
             BranchStock stock = lockedStocks.get(cmd.inventoryItemId());
-            if (cmd.legacyIngredientId() != null && stock.getIngredientId() == null) {
-                stock.setIngredientId(cmd.legacyIngredientId());
-            }
-            if (cmd.legacyDishId() != null && stock.getDishId() == null) {
-                stock.setDishId(cmd.legacyDishId());
-            }
 
             BigDecimal qty = cmd.quantity().setScale(4, RoundingMode.HALF_UP);
             BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
@@ -207,8 +199,7 @@ class StockLedgerEngine {
             KardexMovement movement = new KardexMovement(
                 tenantId,
                 branchId,
-                cmd.legacyIngredientId() != null ? cmd.legacyIngredientId() : stock.getIngredientId(),
-                cmd.legacyDishId() != null ? cmd.legacyDishId() : stock.getDishId(),
+                item.getId(),
                 cmd.movementType(),
                 qty,
                 resolvedUnitCost,
@@ -218,7 +209,6 @@ class StockLedgerEngine {
                 Instant.now(),
                 userId
             );
-            movement.setInventoryItemId(item.getId());
             movement.setLotId(affectedLot != null ? affectedLot.getId() : null);
             movement.setMovementReason(cmd.movementReason() != null ? cmd.movementReason().name() : null);
             movement.setNotes(trimToNull(cmd.notes(), 500));
@@ -353,8 +343,7 @@ class StockLedgerEngine {
                 KardexMovement movement = new KardexMovement(
                     tenantId,
                     branchId,
-                    stock.getIngredientId(),
-                    stock.getDishId(),
+                    item.getId(),
                     cmd.movementType(),
                     vs.quantity(),
                     vs.unitCost(),
@@ -364,7 +353,6 @@ class StockLedgerEngine {
                     Instant.now(),
                     userId
                 );
-                movement.setInventoryItemId(item.getId());
                 movement.setLotId(vs.lotId());
                 movement.setMovementReason(cmd.movementReason() != null ? cmd.movementReason().name() : null);
                 movement.setNotes(trimToNull(cmd.notes(), 500));
@@ -451,9 +439,7 @@ class StockLedgerEngine {
                         expirationDate,
                         "PHYSICAL_COUNT_ADJUSTMENT",
                         null,
-                        cmd.notes(),
-                        null,
-                        null
+                        cmd.notes()
                     )),
                     sessionId,
                     userId
@@ -767,6 +753,192 @@ class StockLedgerEngine {
     private record IndexedCommand<T>(int index, T command) {
     }
 
+    void processOrderReversalBatch(
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        Map<UUID, BigDecimal> qtyByItemId,
+        String movementType,
+        UUID userId
+    ) {
+        if (qtyByItemId == null || qtyByItemId.isEmpty()) {
+            return;
+        }
+        Set<UUID> sortedItemIds = new TreeSet<>(qtyByItemId.keySet());
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
+        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
+        Map<UUID, InventoryItem> itemsById = loadItemsMap(tenantId, sortedItemIds);
+
+        LocalDate branchToday = resolveBranchToday(branchId);
+        ValuationMethod valuationMethod = resolveValuationMethod(tenantId);
+        boolean anyCostChanged = false;
+
+        for (UUID itemId : sortedItemIds) {
+            BigDecimal qtyToRestore = qtyByItemId.get(itemId);
+            if (qtyToRestore == null || qtyToRestore.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            qtyToRestore = qtyToRestore.setScale(4, RoundingMode.HALF_UP);
+            InventoryItem item = itemsById.get(itemId);
+            if (item == null) {
+                continue;
+            }
+            BranchStock stock = lockedStocks.get(itemId);
+            BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+            BigDecimal prevAvgCost = stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+            BigDecimal runningQty = prevQty;
+
+            if (item.isTrackLots()) {
+                List<KardexMovement> outboundLotMovs = kardexMovementRepository
+                    .findByTenantIdAndBranchIdAndReferenceIdAndInventoryItemIdAndLotIdIsNotNullOrderByMovementDateDesc(
+                        tenantId, branchId, orderId, itemId
+                    );
+                BigDecimal remaining = qtyToRestore;
+                for (KardexMovement prevMov : outboundLotMovs) {
+                    if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                        break;
+                    }
+                    if (!"SALE_OUT".equals(prevMov.getMovementType()) && !"SALE_CONSUMPTION".equals(prevMov.getMovementType())) {
+                        continue;
+                    }
+                    BigDecimal restoreSlice = prevMov.getQuantity().min(remaining).setScale(4, RoundingMode.HALF_UP);
+                    InventoryLot lot = inventoryLotRepository.findByIdAndTenantIdForUpdate(tenantId, prevMov.getLotId())
+                        .orElse(null);
+                    if (lot != null) {
+                        lot.setCurrentQuantity(lot.getCurrentQuantity().add(restoreSlice).setScale(4, RoundingMode.HALF_UP));
+                        if (lot.getCurrentQuantity().compareTo(BigDecimal.ZERO) > 0) {
+                            lot.setStatus(InventoryLotStatus.ACTIVE);
+                        }
+                        inventoryLotRepository.saveAndFlush(lot);
+                        BigDecimal movUnitCost = valuationMethod == ValuationMethod.LOT_ACTUAL_COST
+                            ? lot.getUnitCost()
+                            : prevAvgCost;
+                        runningQty = runningQty.add(restoreSlice).setScale(4, RoundingMode.HALF_UP);
+                        KardexMovement rev = new KardexMovement(
+                            tenantId,
+                            branchId,
+                            itemId,
+                            movementType,
+                            restoreSlice,
+                            movUnitCost,
+                            movUnitCost.multiply(restoreSlice).setScale(2, RoundingMode.HALF_UP),
+                            runningQty,
+                            orderId,
+                            Instant.now(),
+                            userId
+                        );
+                        rev.setLotId(lot.getId());
+                        kardexMovementRepository.save(rev);
+                        remaining = remaining.subtract(restoreSlice).setScale(4, RoundingMode.HALF_UP);
+                    }
+                }
+                if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+                    InventoryLot autoLot = upsertLotOnInbound(
+                        tenantId, branchId, item, remaining, prevAvgCost,
+                        prevAvgCost.multiply(remaining), null, null, branchToday, null
+                    );
+                    runningQty = runningQty.add(remaining).setScale(4, RoundingMode.HALF_UP);
+                    KardexMovement rev = new KardexMovement(
+                        tenantId, branchId, itemId, movementType, remaining, prevAvgCost,
+                        prevAvgCost.multiply(remaining).setScale(2, RoundingMode.HALF_UP),
+                        runningQty, orderId, Instant.now(), userId
+                    );
+                    rev.setLotId(autoLot.getId());
+                    kardexMovementRepository.save(rev);
+                }
+
+                BigDecimal newAvgCost = prevAvgCost;
+                if (valuationMethod == ValuationMethod.LOT_ACTUAL_COST) {
+                    List<InventoryLot> activeLots = inventoryLotRepository
+                        .findByTenantIdAndBranchIdAndInventoryItemIdAndCurrentQuantityGreaterThanOrderByCreatedAtAsc(
+                            tenantId, branchId, itemId, BigDecimal.ZERO
+                        );
+                    newAvgCost = computeLotsWeightedAverage(activeLots, prevAvgCost);
+                    if (newAvgCost.compareTo(prevAvgCost) != 0) {
+                        anyCostChanged = true;
+                    }
+                }
+                stock.setCurrentQuantity(runningQty);
+                stock.setAverageUnitCost(newAvgCost);
+                branchStockRepository.saveAndFlush(stock);
+                syncInventoryItemTotals(tenantId, item, valuationMethod == ValuationMethod.LOT_ACTUAL_COST ? newAvgCost : null);
+            } else {
+                runningQty = prevQty.add(qtyToRestore).setScale(4, RoundingMode.HALF_UP);
+                stock.setCurrentQuantity(runningQty);
+                branchStockRepository.saveAndFlush(stock);
+                KardexMovement rev = new KardexMovement(
+                    tenantId, branchId, itemId, movementType, qtyToRestore, prevAvgCost,
+                    prevAvgCost.multiply(qtyToRestore).setScale(2, RoundingMode.HALF_UP),
+                    runningQty, orderId, Instant.now(), userId
+                );
+                kardexMovementRepository.save(rev);
+                syncInventoryItemTotals(tenantId, item, null);
+            }
+        }
+        if (anyCostChanged) {
+            publishCostChanged(tenantId, branchId);
+        }
+    }
+
+    void recordWasteAuditBatch(
+        UUID tenantId,
+        UUID branchId,
+        UUID orderId,
+        Map<UUID, BigDecimal> qtyByItemId,
+        String movementType,
+        UUID userId
+    ) {
+        if (qtyByItemId == null || qtyByItemId.isEmpty()) {
+            return;
+        }
+        Set<UUID> sortedItemIds = new TreeSet<>(qtyByItemId.keySet());
+        Map<UUID, BranchStock> stocks = branchStockRepository
+            .findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, sortedItemIds)
+            .stream()
+            .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a));
+
+        for (UUID itemId : sortedItemIds) {
+            BigDecimal wasteQty = qtyByItemId.get(itemId);
+            if (wasteQty == null || wasteQty.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            wasteQty = wasteQty.setScale(4, RoundingMode.HALF_UP);
+            BranchStock stock = stocks.get(itemId);
+            BigDecimal currentQty = stock != null && stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+            BigDecimal unitCost = stock != null && stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+            KardexMovement wasteMov = new KardexMovement(
+                tenantId,
+                branchId,
+                itemId,
+                movementType,
+                wasteQty,
+                unitCost,
+                unitCost.multiply(wasteQty).setScale(2, RoundingMode.HALF_UP),
+                currentQty,
+                orderId,
+                Instant.now(),
+                userId
+            );
+            kardexMovementRepository.save(wasteMov);
+        }
+    }
+
+    private BigDecimal computeLotsWeightedAverage(List<InventoryLot> activeLots, BigDecimal fallback) {
+        BigDecimal totalQty = BigDecimal.ZERO;
+        BigDecimal totalValue = BigDecimal.ZERO;
+        for (InventoryLot lot : activeLots) {
+            if (lot.getCurrentQuantity() != null && lot.getCurrentQuantity().compareTo(BigDecimal.ZERO) > 0) {
+                totalQty = totalQty.add(lot.getCurrentQuantity());
+                BigDecimal lotCost = lot.getUnitCost() != null ? lot.getUnitCost() : BigDecimal.ZERO;
+                totalValue = totalValue.add(lot.getCurrentQuantity().multiply(lotCost));
+            }
+        }
+        if (totalQty.compareTo(BigDecimal.ZERO) <= 0) {
+            return fallback;
+        }
+        return totalValue.divide(totalQty, 4, RoundingMode.HALF_UP);
+    }
+
     record InboundCommand(
         UUID inventoryItemId,
         BigDecimal quantity,
@@ -776,9 +948,7 @@ class StockLedgerEngine {
         LocalDate expirationDate,
         String movementType,
         MovementReason movementReason,
-        String notes,
-        UUID legacyIngredientId,
-        UUID legacyDishId
+        String notes
     ) {
     }
 

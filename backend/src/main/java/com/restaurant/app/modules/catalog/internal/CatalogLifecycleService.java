@@ -43,7 +43,6 @@ class CatalogLifecycleService {
     private final DishRepository dishRepository;
     private final ComboRepository comboRepository;
     private final CategoryRepository categoryRepository;
-    private final IngredientRepository ingredientRepository;
     private final DishRecipeRepository dishRecipeRepository;
     private final ModifierGroupRepository modifierGroupRepository;
     private final DailyMenuRepository dailyMenuRepository;
@@ -58,7 +57,6 @@ class CatalogLifecycleService {
         DishRepository dishRepository,
         ComboRepository comboRepository,
         CategoryRepository categoryRepository,
-        IngredientRepository ingredientRepository,
         DishRecipeRepository dishRecipeRepository,
         ModifierGroupRepository modifierGroupRepository,
         DailyMenuRepository dailyMenuRepository,
@@ -72,7 +70,6 @@ class CatalogLifecycleService {
         this.dishRepository = dishRepository;
         this.comboRepository = comboRepository;
         this.categoryRepository = categoryRepository;
-        this.ingredientRepository = ingredientRepository;
         this.dishRecipeRepository = dishRecipeRepository;
         this.modifierGroupRepository = modifierGroupRepository;
         this.dailyMenuRepository = dailyMenuRepository;
@@ -95,7 +92,6 @@ class CatalogLifecycleService {
             case DISH -> evaluateDishImpact(tenantId, entityId, action);
             case COMBO -> evaluateComboImpact(tenantId, entityId, action);
             case CATEGORY -> evaluateCategoryImpact(tenantId, entityId, action);
-            case INGREDIENT -> evaluateIngredientImpact(tenantId, entityId, action);
             case MODIFIER_GROUP -> evaluateModifierGroupImpact(tenantId, entityId, action);
             case DAILY_MENU -> evaluateDailyMenuImpact(tenantId, entityId, action);
             default -> throw new IllegalArgumentException("Tipo de entidad no soportado en Catálogo: " + entityType);
@@ -193,13 +189,6 @@ class CatalogLifecycleService {
                     null, c.getDeletedAt(), c.getDeletedBy()
                 )));
         }
-        if (typeFilter == null || typeFilter == LifecycleEntityType.INGREDIENT) {
-            ingredientRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
-                .forEach(i -> items.add(new ArchivedEntityDto(
-                    LifecycleEntityType.INGREDIENT, i.getId(), i.getUnitOfMeasure(), i.getName(),
-                    null, i.getDeletedAt(), i.getDeletedBy()
-                )));
-        }
         if (typeFilter == null || typeFilter == LifecycleEntityType.MODIFIER_GROUP) {
             modifierGroupRepository.findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(tenantId)
                 .forEach(mg -> items.add(new ArchivedEntityDto(
@@ -235,7 +224,6 @@ class CatalogLifecycleService {
             case DISH -> restoreDish(tenantId, entityId);
             case COMBO -> restoreCombo(tenantId, entityId);
             case CATEGORY -> restoreCategory(tenantId, entityId);
-            case INGREDIENT -> restoreIngredient(tenantId, entityId);
             case MODIFIER_GROUP -> restoreModifierGroup(tenantId, entityId);
             case DAILY_MENU -> restoreDailyMenu(tenantId, entityId);
             default -> throw new IllegalArgumentException("Tipo de entidad no soportado para restaurar: " + entityType);
@@ -316,18 +304,6 @@ class CatalogLifecycleService {
         return catalogService.toCategoryDto(saved);
     }
 
-    private Object restoreIngredient(UUID tenantId, UUID ingredientId) {
-        Ingredient ing = ingredientRepository.findByIdAndTenantId(ingredientId, tenantId)
-            .orElseThrow(() -> new EntityNotFoundException("Materia prima", ingredientId));
-        if (!ing.isDeleted()) {
-            throw new BusinessRuleException("La materia prima no se encuentra archivada.");
-        }
-        ing.restorePaused();
-        Ingredient saved = ingredientRepository.save(ing);
-        catalogService.invalidateCatalogCache(tenantId, null);
-        return catalogService.toIngredientDto(saved);
-    }
-
     private Object restoreModifierGroup(UUID tenantId, UUID groupId) {
         ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(groupId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Grupo de complementos", groupId));
@@ -400,7 +376,6 @@ class CatalogLifecycleService {
             case DISH -> applyDishResolution(tenantId, entityId, action, impact, strategy);
             case COMBO -> applyComboResolution(tenantId, entityId, action);
             case CATEGORY -> applyCategoryResolution(tenantId, entityId, impact, request);
-            case INGREDIENT -> applyIngredientResolution(tenantId, entityId, action, impact, request);
             case MODIFIER_GROUP -> applyModifierGroupResolution(tenantId, entityId, impact, strategy);
             case DAILY_MENU -> { /* limpieza en markEntityDeleted */ }
             default -> { /* sin acción local */ }
@@ -469,47 +444,6 @@ class CatalogLifecycleService {
         for (Combo c : comboRepository.findByTenantIdAndCategoryIdAndDeletedAtIsNull(tenantId, categoryId)) {
             c.setCategoryId(request.targetCategoryId());
             comboRepository.save(c);
-        }
-    }
-
-    private void applyIngredientResolution(
-        UUID tenantId,
-        UUID ingredientId,
-        LifecycleAction action,
-        LifecycleImpactDto impact,
-        LifecycleExecutionRequest request
-    ) {
-        LifecycleResolutionStrategy strategy = request.resolution();
-        if (strategy == LifecycleResolutionStrategy.PAUSE_STRICT_DEPENDENTS
-            || strategy == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS) {
-            for (LifecycleDependencyDto dep : impact.strictDependents()) {
-                if ("DISH".equals(dep.entityType())) {
-                    pauseDishAndNotify(tenantId, dep.entityId());
-                }
-            }
-        }
-        if (action == LifecycleAction.DELETE || strategy == LifecycleResolutionStrategy.DETACH_AND_CONTINUE) {
-            for (Dish d : dishRepository.findByTenantId(tenantId)) {
-                if (dishRecipeRepository.existsByDishIdAndIngredientId(d.getId(), ingredientId)) {
-                    List<DishRecipe> kept = dishRecipeRepository.findByDishId(d.getId()).stream()
-                        .filter(r -> !ingredientId.equals(r.getIngredientId()))
-                        .toList();
-                    dishRecipeRepository.deleteByDishId(d.getId());
-                    dishRecipeRepository.saveAll(kept);
-                }
-            }
-            for (ModifierGroup group : modifierGroupRepository.findAllWithModifiersByTenantId(tenantId)) {
-                boolean changed = false;
-                for (Modifier mod : group.getModifiers()) {
-                    if (ingredientId.equals(mod.getIngredientId())) {
-                        mod.setIngredientId(null);
-                        changed = true;
-                    }
-                }
-                if (changed) {
-                    modifierGroupRepository.save(group);
-                }
-            }
         }
     }
 
@@ -599,14 +533,6 @@ class CatalogLifecycleService {
                 categoryRepository.save(cat);
                 catalogService.invalidateCatalogCache(tenantId, null);
             }
-            case INGREDIENT -> {
-                Ingredient ing = ingredientRepository.findByIdAndTenantId(entityId, tenantId)
-                    .filter(item -> !item.isDeleted())
-                    .orElseThrow(() -> new EntityNotFoundException("Materia prima", entityId));
-                ing.markDeleted(actorId);
-                ingredientRepository.save(ing);
-                catalogService.invalidateCatalogCache(tenantId, null);
-            }
             case MODIFIER_GROUP -> {
                 ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(entityId, tenantId)
                     .filter(item -> !item.isDeleted())
@@ -675,15 +601,6 @@ class CatalogLifecycleService {
                 Category saved = categoryRepository.save(cat);
                 catalogService.invalidateCatalogCache(tenantId, null);
                 yield catalogService.toCategoryDto(saved);
-            }
-            case INGREDIENT -> {
-                Ingredient ing = ingredientRepository.findByIdAndTenantId(entityId, tenantId)
-                    .filter(item -> !item.isDeleted())
-                    .orElseThrow(() -> new EntityNotFoundException("Materia prima", entityId));
-                ing.setActive(isActive);
-                Ingredient saved = ingredientRepository.save(ing);
-                catalogService.invalidateCatalogCache(tenantId, null);
-                yield catalogService.toIngredientDto(saved);
             }
             case MODIFIER_GROUP -> {
                 ModifierGroup group = modifierGroupRepository.findByIdAndTenantId(entityId, tenantId)
@@ -766,6 +683,9 @@ class CatalogLifecycleService {
             LifecycleEntityType.DISH, dish.getId(), dish.getName(), action
         );
         acc.putAttribute("dishCode", dish.getCode());
+        if (dish.getInventoryItemId() != null) {
+            acc.putAttribute("inventoryItemId", dish.getInventoryItemId());
+        }
 
         List<Dish> activeTenantDishes = dishRepository.findByTenantId(tenantId).stream()
             .filter(d -> d.isActive() && !d.isDeleted())
@@ -1001,68 +921,6 @@ class CatalogLifecycleService {
                 "Mueve todos los vendibles y combos de esta categoría a la categoría destino antes de continuar.",
                 true,
                 "CATEGORY"
-            ));
-        }
-
-        return acc.build();
-    }
-
-    private LifecycleImpactDto evaluateIngredientImpact(UUID tenantId, UUID ingredientId, LifecycleAction action) {
-        Ingredient ing = ingredientRepository.findByIdAndTenantId(ingredientId, tenantId)
-            .filter(i -> !i.isDeleted())
-            .orElseThrow(() -> new EntityNotFoundException("Materia prima", ingredientId));
-
-        LifecycleImpactAccumulator acc = new LifecycleImpactAccumulator(
-            LifecycleEntityType.INGREDIENT, ing.getId(), ing.getName(), action
-        );
-        if (ing.getInventoryItemId() != null) {
-            acc.putAttribute("inventoryItemId", ing.getInventoryItemId());
-        }
-
-        for (Dish dish : dishRepository.findByTenantId(tenantId)) {
-            if (dishRecipeRepository.existsByDishIdAndIngredientId(dish.getId(), ingredientId)) {
-                if (dish.getInventoryStrategy() == InventoryStrategy.RECIPE_BOM_STRICT && dish.isActive()) {
-                    acc.addStrictDependent(
-                        "DISH", dish.getId(), dish.getName(),
-                        "Usa esta materia prima en receta BOM estricta (" + dish.getCode() + ").",
-                        "Pausar vendibles afectados o retirar la materia prima de sus recetas."
-                    );
-                } else {
-                    acc.addCompatibleDependent(
-                        "DISH", dish.getId(), dish.getName(),
-                        "Referencia esta materia prima en receta.",
-                        "Puede continuar tras retirar la línea de receta."
-                    );
-                }
-            }
-        }
-
-        for (ModifierGroup group : modifierGroupRepository.findAllWithModifiersByTenantId(tenantId)) {
-            boolean usedInModifier = group.getModifiers().stream()
-                .anyMatch(m -> ingredientId.equals(m.getIngredientId()));
-            if (usedInModifier) {
-                acc.addCompatibleDependent(
-                    "MODIFIER_GROUP", group.getId(), group.getName(),
-                    "Tiene complementos vinculados a esta materia prima.",
-                    "Los complementos quedarán sin descuento automático de insumo."
-                );
-            }
-        }
-
-        contributeCrossModuleImpact(tenantId, LifecycleEntityType.INGREDIENT, ingredientId, action, acc);
-
-        if (acc.hasStrictDependents()) {
-            acc.addResolution(new LifecycleResolutionOptionDto(
-                LifecycleResolutionStrategy.PAUSE_STRICT_DEPENDENTS,
-                "Pausar vendibles elaborados afectados",
-                "Pausa automáticamente los vendibles con receta BOM estricta que usan esta materia prima."
-            ));
-        }
-        if (acc.hasStrictDependents() || acc.hasCompatibleDependents()) {
-            acc.addResolution(new LifecycleResolutionOptionDto(
-                LifecycleResolutionStrategy.DETACH_AND_CONTINUE,
-                "Quitar de recetas y continuar",
-                "Elimina esta materia prima de las recetas/complementos afectados sin pausar los vendibles."
             ));
         }
 

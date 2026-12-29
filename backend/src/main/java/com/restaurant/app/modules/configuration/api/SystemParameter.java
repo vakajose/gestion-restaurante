@@ -28,7 +28,6 @@ public enum SystemParameter {
     POS_DELIVERY_FEE_DEFAULT("pos.delivery_fee_default"),
     CATALOG_SCOPE_MODE("catalog.scope_mode"),
     FINANCE_AUTO_OPEN_FULL_CATALOG_SESSION("finance.auto_open_full_catalog_session"),
-    INVENTORY_AUTO_SYNC_FROM_CATALOG("inventory.auto_sync_from_catalog"),
     POS_ALLOW_MANUAL_PRICE_OVERRIDE("pos.allow_manual_price_override"),
     POS_ORDER_MODE_VISIBILITY("pos.order_mode_visibility"),
     POS_ENABLED_ORDER_MODES("pos.enabled_order_modes"),

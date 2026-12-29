@@ -57,31 +57,24 @@ class BranchStockEnsureHelper {
                     BranchStock created = new BranchStock(
                         tenantId,
                         branchId,
-                        null,
-                        null,
+                        itemId,
                         BigDecimal.ZERO,
                         BigDecimal.ZERO
                     );
-                    created.setInventoryItemId(itemId);
                     branchStockRepository.saveAndFlush(created);
                 }
             });
         } catch (DataIntegrityViolationException ex) {
-            // Dos causas posibles:
-            // 1) Otro worker concurrente insertó la fila primero (ya visible tras rollback de REQUIRES_NEW)
-            // 2) El Tenant/Branch/InventoryItem fue creado en una transacción externa aún no confirmada (ej. test @Transactional)
             if (branchStockRepository
                 .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, itemId)
                 .isEmpty()) {
                 BranchStock fallback = new BranchStock(
                     tenantId,
                     branchId,
-                    null,
-                    null,
+                    itemId,
                     BigDecimal.ZERO,
                     BigDecimal.ZERO
                 );
-                fallback.setInventoryItemId(itemId);
                 branchStockRepository.saveAndFlush(fallback);
             }
         }

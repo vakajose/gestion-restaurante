@@ -83,14 +83,14 @@ class TenantUsageSnapshotReader {
         long activeBranches = branchPublicApi.countBranchesByTenant(tenantId, true);
         long activeUsers = userPublicApi.countUsersByTenant(tenantId, true);
         long activeDishes = catalogPublicApi.countDishesByTenant(tenantId, true);
-        long totalIngredients = catalogPublicApi.countIngredientsByTenant(tenantId);
+        long totalItems = inventoryPublicApi.countItemsByTenant(tenantId);
         long monthlyOrders = countOrdersCurrentMonth(tenantId, zoneId);
 
         Map<QuotaResource, Long> map = new EnumMap<>(QuotaResource.class);
         map.put(QuotaResource.BRANCHES, activeBranches);
         map.put(QuotaResource.USERS, activeUsers);
         map.put(QuotaResource.DISHES, activeDishes);
-        map.put(QuotaResource.INVENTORY_ITEMS, totalIngredients);
+        map.put(QuotaResource.INVENTORY_ITEMS, totalItems);
         map.put(QuotaResource.MONTHLY_ORDERS, monthlyOrders);
         return map;
     }
@@ -106,7 +106,7 @@ class TenantUsageSnapshotReader {
         long totalUsers = userPublicApi.countUsersByTenant(tenantId, false);
         long activeDishes = catalogPublicApi.countDishesByTenant(tenantId, true);
         long totalDishes = catalogPublicApi.countDishesByTenant(tenantId, false);
-        long totalIngredients = catalogPublicApi.countIngredientsByTenant(tenantId);
+        long totalItems = inventoryPublicApi.countItemsByTenant(tenantId);
         long monthlyOrders = countOrdersCurrentMonth(tenantId, zoneId);
         TenantInventoryMetricsDto inv = inventoryPublicApi.getTenantInventoryMetrics(tenantId);
 
@@ -117,10 +117,10 @@ class TenantUsageSnapshotReader {
             totalUsers,
             activeDishes,
             totalDishes,
-            totalIngredients,
+            totalItems,
             monthlyOrders,
             inv.stockRecordsCount(),
-            inv.distinctIngredientsCount(),
+            inv.distinctItemsCount(),
             inv.totalUnitsOnHand(),
             inv.totalValuation(),
             branches,

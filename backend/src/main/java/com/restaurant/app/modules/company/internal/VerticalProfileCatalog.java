@@ -436,6 +436,16 @@ class VerticalProfileCatalog {
                     hasLegacyCoaches = true;
                     continue;
                 }
+                if ("catalog".equals(item.id()) && item.children() != null) {
+                    List<VerticalMenuChildDto> children = item.children().stream()
+                        .filter(c -> !"catalog-ingredients".equals(c.id()) && !"nav-catalog-ingredients".equals(c.testId()))
+                        .toList();
+                    item = new VerticalMenuItemDto(
+                        item.id(), item.label(), item.shortLabel(), item.icon(), item.route(), item.queryParams(),
+                        item.testId(), item.exactRoute(), item.defaultExpanded(), item.visible(), item.requiredCapability(),
+                        item.permissions(), item.anyPermissions(), item.roles(), children, item.programCode()
+                    );
+                }
                 if ("company".equals(item.id()) && item.children() != null) {
                     List<VerticalMenuChildDto> children = item.children().stream()
                         .map(c -> "users".equals(c.id()) && "Personal".equalsIgnoreCase(c.label())
@@ -941,20 +951,6 @@ class VerticalProfileCatalog {
                                 "CATALOG_MODIFIERS"
                             ),
                             new VerticalMenuChildDto(
-                                "catalog-ingredients",
-                                "Materias Primas",
-                                "/catalog",
-                                Map.of("tab", "ingredients"),
-                                "nav-catalog-ingredients",
-                                false,
-                                true,
-                                "hasRecipes",
-                                List.of(),
-                                List.of(),
-                                List.of(),
-                                "CATALOG_RECIPES"
-                            ),
-                            new VerticalMenuChildDto(
                                 "catalog-rules",
                                 "Reglas Automáticas",
                                 "/catalog",
@@ -1267,20 +1263,6 @@ class VerticalProfileCatalog {
                                 "CATALOG_CATEGORIES"
                             ),
                             new VerticalMenuChildDto(
-                                "catalog-ingredients",
-                                ingredientPlural,
-                                "/catalog",
-                                Map.of("tab", "ingredients"),
-                                "nav-catalog-ingredients",
-                                false,
-                                true,
-                                "hasRecipes",
-                                List.of(),
-                                List.of(),
-                                List.of(),
-                                "CATALOG_RECIPES"
-                            ),
-                            new VerticalMenuChildDto(
                                 "catalog-rules",
                                 "Reglas de Precios",
                                 "/catalog",
@@ -1527,7 +1509,6 @@ class VerticalProfileCatalog {
                             new VerticalMenuChildDto("catalog-combos", "Combos", "/catalog", Map.of("tab", "combos"), "nav-catalog-combos", false, true, null, List.of(), List.of(), List.of(), "CATALOG_COMBOS"),
                             new VerticalMenuChildDto("catalog-modifiers", "Complementos", "/catalog", Map.of("tab", "modifiers"), "nav-catalog-modifiers", false, true, null, List.of(), List.of(), List.of(), "CATALOG_MODIFIERS"),
                             new VerticalMenuChildDto("catalog-categories", "Categorías", "/catalog", Map.of("tab", "categories"), "nav-catalog-categories", false, true, null, List.of(), List.of(), List.of(), "CATALOG_CATEGORIES"),
-                            new VerticalMenuChildDto("catalog-ingredients", "Materia Prima", "/catalog", Map.of("tab", "ingredients"), "nav-catalog-ingredients", false, true, null, List.of(), List.of(), List.of(), "CATALOG_RECIPES"),
                             new VerticalMenuChildDto("catalog-rules", "Reglas Automaticas", "/catalog", Map.of("tab", "rules"), "nav-catalog-rules", false, true, null, List.of(), List.of(), List.of(), "CATALOG_RULES")
                         ),
                         null

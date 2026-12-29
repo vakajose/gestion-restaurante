@@ -151,6 +151,22 @@ class InventoryItemAndBatchLoadIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Salsa Demi-Glace Premium"))
             .andExpect(jsonPath("$.minStock").value(4.0));
+
+        // ADR-0044: PUT no permite sobrescribir currentStock manualmente (400 Bad Request)
+        mockMvc.perform(put("/api/v1/inventory/items/" + itemId)
+                .header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(String.format("""
+                    {
+                        "code": "%s",
+                        "name": "Salsa Demi-Glace Premium",
+                        "unit": "LITER",
+                        "itemType": "PRE_ELABORATED",
+                        "currentStock": 999.0000,
+                        "minStock": 4.0000
+                    }
+                    """, code)))
+            .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -176,23 +192,27 @@ class InventoryItemAndBatchLoadIntegrationTest {
             .andReturn();
         UUID rawItemId = UUID.fromString(objectMapper.readTree(itemRes.getResponse().getContentAsString()).get("id").asText());
 
-        // 2. Insumo sincronizado desde catálogo para verificar actualización paralela en BranchStock y Kardex
+        // 2. Segundo artículo en Maestro Único para verificar actualización paralela en BranchStock y Kardex
         String linkedCode = "AZU-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase();
-        MvcResult ingRes = mockMvc.perform(post("/api/v1/catalog/ingredients")
+        MvcResult linkedRes = mockMvc.perform(post("/api/v1/inventory/items")
                 .header("Authorization", adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(String.format("""
                     {
+                        "code": "%s",
                         "name": "Azúcar Refinada %s",
-                        "unitOfMeasure": "KG",
-                        "minStockAlert": 2.0,
-                        "inventoryCode": "%s"
+                        "unit": "KG",
+                        "itemType": "RAW",
+                        "itemNature": "RAW_MATERIAL",
+                        "baseUnitCost": 0,
+                        "currentStock": 0,
+                        "minStock": 2.0
                     }
-                    """, UUID.randomUUID().toString().substring(0, 4), linkedCode)))
+                    """, linkedCode, UUID.randomUUID().toString().substring(0, 4))))
             .andExpect(status().isCreated())
             .andReturn();
-        JsonNode ingJson = objectMapper.readTree(ingRes.getResponse().getContentAsString());
-        UUID linkedIngredientId = UUID.fromString(ingJson.get("id").asText());
+        JsonNode linkedJson = objectMapper.readTree(linkedRes.getResponse().getContentAsString());
+        UUID linkedItemId = UUID.fromString(linkedJson.get("id").asText());
 
         // Primera carga: stock previo <= 0 -> usa unitCost directo (10 KG a total 100.00 => unitCost = 10.0000)
         MvcResult batch1 = mockMvc.perform(post("/api/v1/inventory/batch-loads")
@@ -252,16 +272,16 @@ class InventoryItemAndBatchLoadIntegrationTest {
             .andExpect(jsonPath("$.currentStock").value(20.0))
             .andExpect(jsonPath("$.baseUnitCost").value(15.0));
 
-        // Verificar actualización paralela de BranchStock y KardexMovement para el insumo vinculado
+        // Verificar actualización paralela de BranchStock y KardexMovement para el artículo vinculado
         List<StockBalanceDto> summary = inventoryPublicApi.getBranchStockSummary(tenantId, branchId);
         StockBalanceDto linkedStock = summary.stream()
-            .filter(s -> linkedIngredientId.equals(s.ingredientId()))
+            .filter(s -> linkedItemId.equals(s.inventoryItemId()))
             .findFirst()
             .orElseThrow();
         assertThat(linkedStock.currentQuantity()).isEqualByComparingTo(new BigDecimal("5.0000"));
         assertThat(linkedStock.averageUnitCost()).isEqualByComparingTo(new BigDecimal("8.0000"));
 
-        List<KardexMovementDto> kardex = inventoryPublicApi.getKardexMovements(tenantId, branchId, linkedIngredientId);
+        List<KardexMovementDto> kardex = inventoryPublicApi.getKardexMovements(tenantId, branchId, linkedItemId);
         assertThat(kardex).anyMatch(m -> "PURCHASE_IN".equals(m.movementType())
             && m.quantity().compareTo(new BigDecimal("5.0000")) == 0
             && batch1Id.equals(m.referenceId()));

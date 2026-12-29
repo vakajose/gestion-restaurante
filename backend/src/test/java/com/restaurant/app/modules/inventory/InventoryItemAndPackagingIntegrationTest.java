@@ -167,7 +167,7 @@ class InventoryItemAndPackagingIntegrationTest {
         // Verificar que currentStock=24 en POST creó movimiento INITIAL_STOCK en Kardex
         List<KardexMovementDto> movements = inventoryPublicApi.getKardexMovements(tenantId, branchId, null);
         assertThat(movements).anyMatch(m -> "INITIAL_STOCK".equals(m.movementType())
-            && "Cerveza Artesanal 330ml".equals(m.ingredientName())
+            && "Cerveza Artesanal 330ml".equals(m.itemName())
             && m.quantity().compareTo(new java.math.BigDecimal("24.0000")) == 0);
 
         // 2. Crear ítems con las otras 3 naturalezas

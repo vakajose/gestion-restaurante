@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,60 +18,19 @@ class CatalogBridgeAdapter implements CatalogBridgePort {
 
     private final DishRepository dishRepository;
     private final CategoryRepository categoryRepository;
-    private final IngredientRepository ingredientRepository;
     private final ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider;
     private final CatalogCacheSupport catalogCacheSupport;
 
     CatalogBridgeAdapter(
         DishRepository dishRepository,
         CategoryRepository categoryRepository,
-        IngredientRepository ingredientRepository,
         ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider,
         CatalogCacheSupport catalogCacheSupport
     ) {
         this.dishRepository = dishRepository;
         this.categoryRepository = categoryRepository;
-        this.ingredientRepository = ingredientRepository;
         this.dailyMenuServiceProvider = dailyMenuServiceProvider;
         this.catalogCacheSupport = catalogCacheSupport;
-    }
-
-    @Override
-    public void createOrLinkRawMaterialFromInventory(
-        UUID tenantId,
-        UUID inventoryItemId,
-        String name,
-        String unit,
-        BigDecimal minStock
-    ) {
-        if (tenantId == null || inventoryItemId == null || name == null || name.isBlank()) {
-            return;
-        }
-        if (ingredientRepository.findByTenantIdAndInventoryItemId(tenantId, inventoryItemId).isPresent()) {
-            return;
-        }
-
-        String normalizedName = name.trim();
-        Optional<Ingredient> byName = ingredientRepository.findByTenantIdAndNameIgnoreCase(tenantId, normalizedName);
-        if (byName.isPresent()) {
-            Ingredient existing = byName.get();
-            if (existing.getInventoryItemId() == null) {
-                existing.setInventoryItemId(inventoryItemId);
-                ingredientRepository.save(existing);
-                invalidateCache(tenantId, null);
-            }
-            return;
-        }
-
-        String normalizedUnit = (unit != null && !unit.isBlank())
-            ? unit.trim().toUpperCase(Locale.ROOT)
-            : "UND";
-        BigDecimal safeMinStock = minStock != null ? minStock : BigDecimal.ZERO;
-
-        Ingredient ingredient = new Ingredient(tenantId, normalizedName, normalizedUnit, safeMinStock);
-        ingredient.setInventoryItemId(inventoryItemId);
-        ingredientRepository.save(ingredient);
-        invalidateCache(tenantId, null);
     }
 
     @Override
@@ -95,9 +53,17 @@ class CatalogBridgeAdapter implements CatalogBridgePort {
             if (existing.isDeleted()) {
                 return Optional.empty();
             }
+            boolean dirty = false;
             if (existing.getItemType() == CatalogItemType.PHYSICAL_PRODUCT
                 && existing.getInventoryStrategy() != InventoryStrategy.DISH_AS_INVENTORY_UNIT) {
                 existing.setInventoryStrategy(InventoryStrategy.DISH_AS_INVENTORY_UNIT);
+                dirty = true;
+            }
+            if (inventoryItemId != null && !inventoryItemId.equals(existing.getInventoryItemId())) {
+                existing.setInventoryItemId(inventoryItemId);
+                dirty = true;
+            }
+            if (dirty) {
                 dishRepository.save(existing);
                 invalidateCache(tenantId, existing.getBranchId());
             }
@@ -126,6 +92,8 @@ class CatalogBridgeAdapter implements CatalogBridgePort {
         );
         dish.setItemType(CatalogItemType.PHYSICAL_PRODUCT);
         dish.setInventoryStrategy(InventoryStrategy.DISH_AS_INVENTORY_UNIT);
+        dish.setInventoryItemId(inventoryItemId);
+        dish.setInventoryQtyPerSale(BigDecimal.ONE);
         Dish saved = dishRepository.save(dish);
 
         DailyMenuServiceImpl dailyMenuService = dailyMenuServiceProvider != null

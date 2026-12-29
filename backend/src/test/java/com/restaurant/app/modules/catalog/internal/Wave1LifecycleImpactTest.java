@@ -14,8 +14,8 @@ import com.restaurant.app.modules.catalog.api.CreateCategoryRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboItemOptionRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboItemRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboRequest;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
 import com.restaurant.app.modules.catalog.api.CreateDishRequest;
-import com.restaurant.app.modules.catalog.api.CreateIngredientRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierRequest;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
@@ -61,6 +61,9 @@ class Wave1LifecycleImpactTest {
 
     @Autowired
     private DailyMenuPublicApi dailyMenuPublicApi;
+
+    @Autowired
+    private InventoryBridgePort inventoryBridgePort;
 
     @Autowired
     private TenantRepository tenantRepository;
@@ -234,41 +237,31 @@ class Wave1LifecycleImpactTest {
     }
 
     @Test
-    @DisplayName("TASK-1026: Evaluar relación bidireccional Ingredient <-> InventoryItem con stock y receta BOM")
-    void shouldEvaluateBidirectionalIngredientAndInventoryItemImpact() throws Exception {
+    @DisplayName("TASK-1026/TASK-1076: Evaluar impacto de InventoryItem sobre receta BOM y stock remanente")
+    void shouldEvaluateInventoryItemImpactWithBomAndStock() throws Exception {
         var cat = catalogService.createCategory(new CreateCategoryRequest("Elaborados", "chef", 1));
-        var ing = catalogService.createIngredient(new CreateIngredientRequest(
-            "Harina 000", "KG", new BigDecimal("5.00"), true, "RAW-HAR-1"
-        ));
+        UUID itemId = inventoryBridgePort.createOrFindRawMaterialItem(tenantId, "Harina 000", "KG", new BigDecimal("5.00")).orElseThrow().id();
         DishDto pizza = catalogService.createDish(new CreateDishRequest(
             cat.id(), branchId, "PIZ-1", "Pizza Masa Madre", null, new BigDecimal("65.00"), true,
             List.of(), InventoryStrategy.RECIPE_BOM_STRICT, null, null, CatalogItemType.PHYSICAL_PRODUCT
         ));
-        catalogService.setDishRecipe(pizza.id(), List.of(new DishRecipeItemRequest(ing.id(), new BigDecimal("0.35"))));
+        catalogService.setDishRecipe(pizza.id(), List.of(new DishRecipeItemRequest(itemId, new BigDecimal("0.35"))));
 
-        // Ajustar stock en branch_stock para el inventoryItem vinculado (si no existe fila aún, insertarla)
+        // Ajustar stock en branch_stock para el inventoryItem (si no existe fila aún, insertarla)
         int updatedRows = jdbcTemplate.update(
-            "UPDATE branch_stock SET current_quantity = ?, inventory_item_id = ? WHERE tenant_id = ? AND branch_id = ? AND ingredient_id = ?",
-            new BigDecimal("12.0000"), ing.inventoryItemId(), tenantId, branchId, ing.id()
+            "UPDATE branch_stock SET current_quantity = ? WHERE tenant_id = ? AND branch_id = ? AND inventory_item_id = ?",
+            new BigDecimal("12.0000"), tenantId, branchId, itemId
         );
         if (updatedRows == 0) {
             jdbcTemplate.update(
-                "INSERT INTO branch_stock (id, tenant_id, branch_id, ingredient_id, inventory_item_id, current_quantity, average_unit_cost, last_updated, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                UUID.randomUUID(), tenantId, branchId, ing.id(), ing.inventoryItemId(), new BigDecimal("12.0000"), new BigDecimal("8.5000"), Instant.now(), 0L
+                "INSERT INTO branch_stock (id, tenant_id, branch_id, inventory_item_id, current_quantity, average_unit_cost, last_updated, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID(), tenantId, branchId, itemId, new BigDecimal("12.0000"), new BigDecimal("8.5000"), Instant.now(), 0L
             );
         }
         entityManager.flush();
         entityManager.clear();
 
-        mockMvc.perform(get("/api/v1/catalog/ingredients/{id}/lifecycle-impact", ing.id())
-                .param("action", "DELETE")
-                .header("Authorization", "Bearer " + jwtToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.hasLinkedInventory").value(true))
-            .andExpect(jsonPath("$.strictDependents[*].entityName").value(hasItem("Pizza Masa Madre")))
-            .andExpect(jsonPath("$.warnings", hasSize(1)));
-
-        mockMvc.perform(get("/api/v1/inventory/items/{id}/lifecycle-impact", ing.inventoryItemId())
+        mockMvc.perform(get("/api/v1/inventory/items/{id}/lifecycle-impact", itemId)
                 .param("action", "DELETE")
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isOk())

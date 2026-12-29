@@ -56,8 +56,39 @@ public record CreateDishRequest(
     @DecimalMin(value = "0.0000", inclusive = true, message = "El costo base no puede ser negativo")
     BigDecimal baseUnitCost,
 
-    Integer sortOrder
+    Integer sortOrder,
+
+    UUID inventoryItemId,
+
+    @DecimalMin(value = "0.0001", inclusive = true, message = "La cantidad de inventario por venta debe ser mayor a 0")
+    BigDecimal inventoryQtyPerSale
 ) {
+    public CreateDishRequest(
+        UUID categoryId,
+        UUID branchId,
+        String code,
+        String name,
+        String description,
+        BigDecimal salePrice,
+        Boolean isActive,
+        List<DishRecipeItemRequest> recipeItems,
+        InventoryStrategy inventoryStrategy,
+        Boolean allowNegativeStockOverride,
+        String imageUrl,
+        CatalogItemType itemType,
+        Boolean syncToInventory,
+        String inventoryUnit,
+        BigDecimal initialStock,
+        BigDecimal minStock,
+        BigDecimal baseUnitCost,
+        Integer sortOrder
+    ) {
+        this(
+            categoryId, branchId, code, name, description, salePrice, isActive, recipeItems,
+            inventoryStrategy, allowNegativeStockOverride, imageUrl, itemType, syncToInventory,
+            inventoryUnit, initialStock, minStock, baseUnitCost, sortOrder, null, null
+        );
+    }
     public CreateDishRequest(
         UUID categoryId,
         UUID branchId,
@@ -217,5 +248,11 @@ public record CreateDishRequest(
 
     public int resolvedSortOrder() {
         return sortOrder != null && sortOrder >= 0 ? sortOrder : 100;
+    }
+
+    public BigDecimal resolvedInventoryQtyPerSale() {
+        return inventoryQtyPerSale != null && inventoryQtyPerSale.compareTo(BigDecimal.ZERO) > 0
+            ? inventoryQtyPerSale
+            : BigDecimal.ONE;
     }
 }

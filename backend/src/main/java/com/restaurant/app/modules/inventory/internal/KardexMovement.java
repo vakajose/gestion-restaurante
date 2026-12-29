@@ -26,13 +26,7 @@ class KardexMovement {
     @Column(name = "branch_id", nullable = false)
     private UUID branchId;
 
-    @Column(name = "ingredient_id")
-    private UUID ingredientId;
-
-    @Column(name = "dish_id")
-    private UUID dishId;
-
-    @Column(name = "inventory_item_id")
+    @Column(name = "inventory_item_id", nullable = false)
     private UUID inventoryItemId;
 
     @Column(name = "lot_id")
@@ -75,7 +69,7 @@ class KardexMovement {
     KardexMovement(
         UUID tenantId,
         UUID branchId,
-        UUID ingredientId,
+        UUID inventoryItemId,
         String movementType,
         BigDecimal quantity,
         BigDecimal unitCost,
@@ -87,35 +81,7 @@ class KardexMovement {
     ) {
         this.tenantId = tenantId;
         this.branchId = branchId;
-        this.ingredientId = ingredientId;
-        this.movementType = movementType;
-        this.quantity = quantity;
-        this.unitCost = unitCost != null ? unitCost : BigDecimal.ZERO;
-        this.totalCost = totalCost != null ? totalCost : BigDecimal.ZERO;
-        this.balanceQuantity = balanceQuantity;
-        this.referenceId = referenceId;
-        this.movementDate = movementDate != null ? movementDate : Instant.now();
-        this.createdBy = createdBy;
-    }
-
-    KardexMovement(
-        UUID tenantId,
-        UUID branchId,
-        UUID ingredientId,
-        UUID dishId,
-        String movementType,
-        BigDecimal quantity,
-        BigDecimal unitCost,
-        BigDecimal totalCost,
-        BigDecimal balanceQuantity,
-        UUID referenceId,
-        Instant movementDate,
-        UUID createdBy
-    ) {
-        this.tenantId = tenantId;
-        this.branchId = branchId;
-        this.ingredientId = ingredientId;
-        this.dishId = dishId;
+        this.inventoryItemId = inventoryItemId;
         this.movementType = movementType;
         this.quantity = quantity;
         this.unitCost = unitCost != null ? unitCost : BigDecimal.ZERO;
@@ -148,22 +114,6 @@ class KardexMovement {
 
     public void setBranchId(UUID branchId) {
         this.branchId = branchId;
-    }
-
-    public UUID getIngredientId() {
-        return ingredientId;
-    }
-
-    public void setIngredientId(UUID ingredientId) {
-        this.ingredientId = ingredientId;
-    }
-
-    public UUID getDishId() {
-        return dishId;
-    }
-
-    public void setDishId(UUID dishId) {
-        this.dishId = dishId;
     }
 
     public UUID getInventoryItemId() {

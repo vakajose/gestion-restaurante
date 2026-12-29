@@ -4,7 +4,6 @@ public enum LifecycleEntityType {
     DISH,
     COMBO,
     CATEGORY,
-    INGREDIENT,
     MODIFIER_GROUP,
     DAILY_MENU,
     INVENTORY_CATEGORY,

@@ -21,7 +21,6 @@ class CatalogRecycleBinContributor implements RecycleBinContributor {
         LifecycleEntityType.DISH,
         LifecycleEntityType.COMBO,
         LifecycleEntityType.CATEGORY,
-        LifecycleEntityType.INGREDIENT,
         LifecycleEntityType.MODIFIER_GROUP,
         LifecycleEntityType.DAILY_MENU
     );
@@ -87,7 +86,6 @@ class CatalogRecycleBinContributor implements RecycleBinContributor {
             case DISH -> "Vendible / Producto";
             case COMBO -> "Combo";
             case CATEGORY -> "Categoría";
-            case INGREDIENT -> "Materia Prima";
             case MODIFIER_GROUP -> "Complemento";
             case DAILY_MENU -> "Lista de Venta";
             default -> entityType.name();

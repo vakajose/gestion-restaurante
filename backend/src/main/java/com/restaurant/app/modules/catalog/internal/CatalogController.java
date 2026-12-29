@@ -14,13 +14,10 @@ import com.restaurant.app.modules.catalog.api.ComboDto;
 import com.restaurant.app.modules.catalog.api.CreateCategoryRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboRequest;
 import com.restaurant.app.modules.catalog.api.CreateDishRequest;
-import com.restaurant.app.modules.catalog.api.CreateIngredientRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
 import com.restaurant.app.modules.catalog.api.DishDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
-import com.restaurant.app.modules.catalog.api.LinkIngredientInventoryRequest;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
 import com.restaurant.app.modules.catalog.api.UpdateDishInventoryStrategyRequest;
@@ -134,92 +131,6 @@ class CatalogController {
             LifecycleEntityType.CATEGORY,
             categoryId
         ));
-    }
-
-    // -------------------------------------------------------------------------
-    // Ingredients
-    // -------------------------------------------------------------------------
-
-    @GetMapping("/ingredients")
-    public ResponseEntity<List<IngredientDto>> getIngredients() {
-        return ResponseEntity.ok(catalogService.getIngredients());
-    }
-
-    @PostMapping("/ingredients")
-    public ResponseEntity<IngredientDto> createIngredient(@Valid @RequestBody CreateIngredientRequest request) {
-        IngredientDto created = catalogService.createIngredient(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
-    }
-
-    @PutMapping("/ingredients/{ingredientId}")
-    public ResponseEntity<IngredientDto> updateIngredient(
-        @PathVariable UUID ingredientId,
-        @Valid @RequestBody CreateIngredientRequest request
-    ) {
-        return ResponseEntity.ok(catalogService.updateIngredient(ingredientId, request));
-    }
-
-    @GetMapping("/ingredients/{ingredientId}/lifecycle-impact")
-    public ResponseEntity<LifecycleImpactDto> getIngredientLifecycleImpact(
-        @PathVariable UUID ingredientId,
-        @RequestParam(defaultValue = "DELETE") LifecycleAction action
-    ) {
-        UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.INGREDIENT, ingredientId, action));
-    }
-
-    @DeleteMapping("/ingredients/{ingredientId}")
-    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
-    public ResponseEntity<Void> deleteIngredient(
-        @PathVariable UUID ingredientId,
-        @RequestBody(required = false) LifecycleExecutionRequest request
-    ) {
-        catalogLifecycleService.executeDelete(
-            TenantContextHolder.getRequiredTenantId(),
-            TenantContextHolder.getUserId(),
-            TenantContextHolder.getUsername(),
-            LifecycleEntityType.INGREDIENT,
-            ingredientId,
-            request
-        );
-        return ResponseEntity.noContent().build();
-    }
-
-    @PatchMapping("/ingredients/{ingredientId}/status")
-    public ResponseEntity<Object> updateIngredientStatus(
-        @PathVariable UUID ingredientId,
-        @Valid @RequestBody LifecycleStatusUpdateRequest request
-    ) {
-        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
-            TenantContextHolder.getRequiredTenantId(),
-            TenantContextHolder.getUserId(),
-            TenantContextHolder.getUsername(),
-            LifecycleEntityType.INGREDIENT,
-            ingredientId,
-            Boolean.TRUE.equals(request.isActive()),
-            request.execution()
-        ));
-    }
-
-    @PostMapping("/ingredients/{ingredientId}/restore")
-    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
-    public ResponseEntity<Object> restoreIngredient(@PathVariable UUID ingredientId) {
-        return ResponseEntity.ok(catalogLifecycleService.restore(
-            TenantContextHolder.getRequiredTenantId(),
-            TenantContextHolder.getUserId(),
-            TenantContextHolder.getUsername(),
-            LifecycleEntityType.INGREDIENT,
-            ingredientId
-        ));
-    }
-
-    @PostMapping("/ingredients/{ingredientId}/link-inventory")
-    @PreAuthorize("hasAuthority('catalog:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
-    public ResponseEntity<IngredientDto> linkIngredientToInventory(
-        @PathVariable UUID ingredientId,
-        @Valid @RequestBody(required = false) LinkIngredientInventoryRequest request
-    ) {
-        return ResponseEntity.ok(catalogService.linkIngredientToInventory(ingredientId, request));
     }
 
     // -------------------------------------------------------------------------

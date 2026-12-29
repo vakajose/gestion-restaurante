@@ -93,9 +93,7 @@ class InventoryAdjustmentService {
                     request.expirationDate(),
                     reason.name(),
                     reason,
-                    request.notes(),
-                    null,
-                    null
+                    request.notes()
                 )),
                 null,
                 userId

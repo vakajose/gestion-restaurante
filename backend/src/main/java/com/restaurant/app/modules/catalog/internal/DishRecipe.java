@@ -21,8 +21,8 @@ class DishRecipe {
     @Column(name = "dish_id", nullable = false)
     private UUID dishId;
 
-    @Column(name = "ingredient_id", nullable = false)
-    private UUID ingredientId;
+    @Column(name = "inventory_item_id", nullable = false)
+    private UUID inventoryItemId;
 
     @Column(name = "quantity", nullable = false, precision = 12, scale = 4)
     private BigDecimal quantity;
@@ -30,9 +30,9 @@ class DishRecipe {
     DishRecipe() {
     }
 
-    DishRecipe(UUID dishId, UUID ingredientId, BigDecimal quantity) {
+    DishRecipe(UUID dishId, UUID inventoryItemId, BigDecimal quantity) {
         this.dishId = dishId;
-        this.ingredientId = ingredientId;
+        this.inventoryItemId = inventoryItemId;
         this.quantity = quantity;
     }
 
@@ -52,12 +52,12 @@ class DishRecipe {
         this.dishId = dishId;
     }
 
-    public UUID getIngredientId() {
-        return ingredientId;
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
     }
 
-    public void setIngredientId(UUID ingredientId) {
-        this.ingredientId = ingredientId;
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
     }
 
     public BigDecimal getQuantity() {

@@ -8,7 +8,6 @@ import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
 import com.restaurant.app.core.inventory.api.CatalogBridgePort;
 import com.restaurant.app.core.inventory.api.CreateDirectSellableInventoryCommand;
-import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
 import com.restaurant.app.core.inventory.api.InventoryBridgePort;
 import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
 import com.restaurant.app.core.inventory.api.InventoryItemRef;
@@ -330,8 +329,7 @@ class InventoryItemService implements InventoryBridgePort {
 
         BranchStock stock = branchStockRepository
             .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, effectiveBranchId, saved.getId())
-            .orElseGet(() -> new BranchStock(tenantId, effectiveBranchId, null, null, BigDecimal.ZERO, unitCost));
-        stock.setInventoryItemId(saved.getId());
+            .orElseGet(() -> new BranchStock(tenantId, effectiveBranchId, saved.getId(), BigDecimal.ZERO, unitCost));
         stock.setCurrentQuantity(initialQty);
         stock.setAverageUnitCost(unitCost);
         branchStockRepository.save(stock);
@@ -366,8 +364,7 @@ class InventoryItemService implements InventoryBridgePort {
             KardexMovement movement = new KardexMovement(
                 tenantId,
                 effectiveBranchId,
-                null,
-                null,
+                saved.getId(),
                 "INITIAL_STOCK",
                 initialQty,
                 unitCost,
@@ -377,7 +374,6 @@ class InventoryItemService implements InventoryBridgePort {
                 Instant.now(),
                 TenantContextHolder.getUserId()
             );
-            movement.setInventoryItemId(saved.getId());
             movement.setLotId(lotId);
             kardexRepo.save(movement);
         }
@@ -405,17 +401,6 @@ class InventoryItemService implements InventoryBridgePort {
             ? saved.getBranchId()
             : TenantContextHolder.getBranchId();
 
-        if ("RAW_MATERIAL".equals(target)) {
-            catalogBridge.createOrLinkRawMaterialFromInventory(
-                tenantId,
-                saved.getId(),
-                saved.getName(),
-                saved.getUnit(),
-                saved.getMinStock()
-            );
-            return;
-        }
-
         if ("DIRECT_SELLABLE".equals(target)) {
             Optional<UUID> dishIdOpt = catalogBridge.createDirectSellableFromInventory(
                 tenantId,
@@ -430,7 +415,6 @@ class InventoryItemService implements InventoryBridgePort {
                 upsertDirectSellableBranchStock(
                     tenantId,
                     effectiveBranchId,
-                    dishIdOpt.get(),
                     saved.getId(),
                     saved.getCurrentStock(),
                     saved.getBaseUnitCost()
@@ -442,7 +426,6 @@ class InventoryItemService implements InventoryBridgePort {
     private void upsertDirectSellableBranchStock(
         UUID tenantId,
         UUID branchId,
-        UUID dishId,
         UUID inventoryItemId,
         BigDecimal initialQty,
         BigDecimal unitCost
@@ -452,20 +435,19 @@ class InventoryItemService implements InventoryBridgePort {
         Optional<BranchStock> byItem = branchStockRepository
             .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, inventoryItemId);
         if (byItem.isPresent()) {
-            BranchStock stock = byItem.get();
-            if (stock.getDishId() == null) {
-                stock.setDishId(dishId);
-                branchStockRepository.save(stock);
-            }
             return;
         }
 
-        BranchStock stock = branchStockRepository
-            .findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId)
-            .orElseGet(() -> new BranchStock(tenantId, branchId, null, dishId, BigDecimal.ZERO, safeCost));
-        stock.setInventoryItemId(inventoryItemId);
-        stock.setCurrentQuantity(safeQty);
-        stock.setAverageUnitCost(safeCost);
+        StockLedgerEngine engine = stockLedgerEngineProvider != null ? stockLedgerEngineProvider.getIfAvailable() : null;
+        if (engine != null && safeQty.compareTo(BigDecimal.ZERO) > 0) {
+            InventoryItem item = inventoryItemRepository.findByIdAndTenantId(inventoryItemId, tenantId).orElse(null);
+            if (item != null) {
+                engine.recordInitialStock(tenantId, branchId, item, safeQty, safeCost, null, null, TenantContextHolder.getUserId());
+                return;
+            }
+        }
+
+        BranchStock stock = new BranchStock(tenantId, branchId, inventoryItemId, safeQty, safeCost);
         branchStockRepository.save(stock);
 
         if (safeQty.compareTo(BigDecimal.ZERO) > 0) {
@@ -476,8 +458,7 @@ class InventoryItemService implements InventoryBridgePort {
                 KardexMovement movement = new KardexMovement(
                     tenantId,
                     branchId,
-                    null,
-                    dishId,
+                    inventoryItemId,
                     "INITIAL_STOCK",
                     safeQty,
                     safeCost,
@@ -485,9 +466,8 @@ class InventoryItemService implements InventoryBridgePort {
                     safeQty,
                     null,
                     Instant.now(),
-                    null
+                    TenantContextHolder.getUserId()
                 );
-                movement.setInventoryItemId(inventoryItemId);
                 kardexRepo.save(movement);
             }
         }
@@ -600,83 +580,51 @@ class InventoryItemService implements InventoryBridgePort {
     }
 
     @Override
-    public Optional<InventoryItemRef> createOrLinkCatalogItem(CreateInventoryBridgeItemCommand cmd) {
-        if (cmd == null || cmd.tenantId() == null || cmd.name() == null || cmd.name().isBlank()
-            || cmd.unit() == null || cmd.unit().isBlank()) {
+    public Optional<InventoryItemRef> createOrFindRawMaterialItem(
+        UUID tenantId,
+        String name,
+        String unit,
+        BigDecimal minStock
+    ) {
+        if (tenantId == null || name == null || name.isBlank() || unit == null || unit.isBlank()) {
             return Optional.empty();
         }
-
-        UUID tenantId = cmd.tenantId();
-        UUID branchId = cmd.branchId();
-        UUID legacyIngredientId = cmd.legacyIngredientId();
-
-        List<BranchStock> existingStocks = legacyIngredientId != null
-            ? branchStockRepository.findByTenantIdAndIngredientId(tenantId, legacyIngredientId)
-            : List.of();
-
-        for (BranchStock bs : existingStocks) {
-            if (bs.getInventoryItemId() != null) {
-                Optional<InventoryItem> existingItemOpt = inventoryItemRepository
-                    .findByIdAndTenantId(bs.getInventoryItemId(), tenantId);
-                if (existingItemOpt.isPresent()) {
-                    InventoryItem existingItem = existingItemOpt.get();
-                    syncBranchStocksForIngredient(tenantId, branchId, legacyIngredientId, existingItem.getId(), existingStocks);
-                    return Optional.of(toRef(existingItem));
-                }
-            }
+        String normalizedName = name.trim();
+        Optional<InventoryItem> existing = inventoryItemRepository.findByTenantIdAndDeletedAtIsNull(tenantId).stream()
+            .filter(i -> i.getName() != null && i.getName().equalsIgnoreCase(normalizedName))
+            .findFirst();
+        if (existing.isPresent()) {
+            return Optional.of(toRef(existing.get()));
         }
 
-        String resolvedCode;
-        if (cmd.suggestedCode() != null && !cmd.suggestedCode().isBlank()) {
-            String candidate = normalizeCode(cmd.suggestedCode());
-            resolvedCode = inventoryItemRepository.existsByTenantIdAndCodeIgnoreCase(tenantId, candidate)
-                ? generateNextSkuCode(tenantId)
-                : candidate;
-        } else {
-            resolvedCode = generateNextSkuCode(tenantId);
+        InventoryCategoryRepository catRepo = categoryRepositoryProvider != null
+            ? categoryRepositoryProvider.getIfAvailable()
+            : null;
+        UUID rawCategoryId = null;
+        if (catRepo != null) {
+            rawCategoryId = catRepo.findByTenantIdAndCodeIgnoreCaseAndDeletedAtIsNull(tenantId, "20")
+                .map(InventoryCategory::getId)
+                .orElse(null);
         }
 
-        BigDecimal initialStock = BigDecimal.ZERO;
-        BigDecimal initialCost = BigDecimal.ZERO;
-        if (!existingStocks.isEmpty()) {
-            for (BranchStock bs : existingStocks) {
-                if (bs.getCurrentQuantity() != null) {
-                    initialStock = initialStock.add(bs.getCurrentQuantity());
-                }
-                if (branchId != null && branchId.equals(bs.getBranchId())
-                    && bs.getAverageUnitCost() != null
-                    && bs.getAverageUnitCost().compareTo(BigDecimal.ZERO) > 0) {
-                    initialCost = bs.getAverageUnitCost();
-                }
-            }
-            if (initialCost.compareTo(BigDecimal.ZERO) == 0) {
-                initialCost = existingStocks.stream()
-                    .map(BranchStock::getAverageUnitCost)
-                    .filter(cost -> cost != null && cost.compareTo(BigDecimal.ZERO) > 0)
-                    .findFirst()
-                    .orElse(BigDecimal.ZERO);
-            }
-        }
-
-        InventoryItem newItem = new InventoryItem(
+        InventoryItem created = new InventoryItem(
             tenantId,
             null,
-            resolvedCode,
-            truncate(cmd.name().trim(), 150),
-            truncate(cmd.unit().trim(), 30),
+            generateNextSkuCode(tenantId),
+            truncate(normalizedName, 150),
+            truncate(unit.trim().toUpperCase(Locale.ROOT), 30),
             InventoryItemType.RAW,
-            scaleCost(initialCost),
-            scaleStock(initialStock),
-            scaleStock(cmd.minStock()),
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            scaleStock(minStock),
             true
         );
-
-        InventoryItem saved = inventoryItemRepository.save(newItem);
-
-        if (legacyIngredientId != null) {
-            syncBranchStocksForIngredient(tenantId, branchId, legacyIngredientId, saved.getId(), existingStocks);
-        }
-
+        created.setCategoryId(rawCategoryId);
+        created.setItemNature(InventoryItemNature.RAW_MATERIAL);
+        created.setTrackLots(false);
+        created.setTrackExpiration(false);
+        created.setRotationPolicy(RotationPolicy.NONE);
+        InventoryItem saved = inventoryItemRepository.save(created);
         return Optional.of(toRef(saved));
     }
 
@@ -730,6 +678,14 @@ class InventoryItemService implements InventoryBridgePort {
         BigDecimal baseUnitCost = scaleCost(cmd.baseUnitCost());
 
         if (item == null) {
+            InventoryCategoryRepository catRepo = categoryRepositoryProvider != null
+                ? categoryRepositoryProvider.getIfAvailable()
+                : null;
+            UUID merchCategoryId = catRepo != null
+                ? catRepo.findByTenantIdAndCodeIgnoreCaseAndDeletedAtIsNull(tenantId, "10")
+                    .map(InventoryCategory::getId)
+                    .orElse(null)
+                : null;
             String resolvedCode = (cmd.suggestedCode() != null && !cmd.suggestedCode().isBlank())
                 ? normalizeCode(cmd.suggestedCode())
                 : generateNextSkuCode(tenantId);
@@ -741,10 +697,15 @@ class InventoryItemService implements InventoryBridgePort {
                 unit,
                 InventoryItemType.FINISHED_GOOD,
                 baseUnitCost,
-                initialStock,
+                BigDecimal.ZERO,
                 minStock,
                 true
             );
+            item.setCategoryId(merchCategoryId);
+            item.setItemNature(InventoryItemNature.MERCHANDISE);
+            item.setTrackLots(false);
+            item.setTrackExpiration(false);
+            item.setRotationPolicy(RotationPolicy.NONE);
             item = inventoryItemRepository.save(item);
         }
 
@@ -752,10 +713,9 @@ class InventoryItemService implements InventoryBridgePort {
             upsertDirectSellableBranchStock(
                 tenantId,
                 branchId,
-                cmd.dishId(),
                 item.getId(),
-                item.getCurrentStock(),
-                item.getBaseUnitCost()
+                initialStock,
+                baseUnitCost
             );
         }
         return Optional.of(toRef(item));
@@ -847,35 +807,6 @@ class InventoryItemService implements InventoryBridgePort {
             }
         }
         return result;
-    }
-
-    private void syncBranchStocksForIngredient(
-        UUID tenantId,
-        UUID branchId,
-        UUID legacyIngredientId,
-        UUID inventoryItemId,
-        List<BranchStock> existingStocks
-    ) {
-        boolean branchAlreadyExists = false;
-        for (BranchStock bs : existingStocks) {
-            if (branchId != null && branchId.equals(bs.getBranchId())) {
-                branchAlreadyExists = true;
-            }
-            if (!inventoryItemId.equals(bs.getInventoryItemId())) {
-                bs.setInventoryItemId(inventoryItemId);
-                branchStockRepository.save(bs);
-            }
-        }
-
-        if (branchId != null && !branchAlreadyExists) {
-            Optional<BranchStock> directStockOpt = branchStockRepository
-                .findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, legacyIngredientId);
-            BranchStock stock = directStockOpt.orElseGet(() ->
-                new BranchStock(tenantId, branchId, legacyIngredientId, null, BigDecimal.ZERO, BigDecimal.ZERO)
-            );
-            stock.setInventoryItemId(inventoryItemId);
-            branchStockRepository.save(stock);
-        }
     }
 
     String generateNextSkuCode(UUID tenantId) {

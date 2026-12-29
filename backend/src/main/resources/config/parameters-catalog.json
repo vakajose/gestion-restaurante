@@ -501,22 +501,6 @@
     "options": []
   },
   {
-    "key": "inventory.auto_sync_from_catalog",
-    "name": "Sincronización Automática de Materias Primas a Inventario",
-    "description": "Define si al crear una materia prima en el catálogo se genera y vincula automáticamente su ítem en el maestro de inventario.",
-    "category": "INVENTORY",
-    "type": "BOOLEAN",
-    "defaultValue": "true",
-    "allowedScope": "BRANCH",
-    "criticality": "MEDIUM",
-    "requiresRestart": false,
-    "help": {
-      "impact": "Habilita el puente automático Materia Prima -> Inventario para que cada componente nuevo cuente con SKU y control de stock inmediato.",
-      "example": "Actívalo para operar composiciones (BOM) y compras en lote de inmediato; desactívalo si el catálogo se gestiona separado de almacén."
-    },
-    "options": []
-  },
-  {
     "key": "pos.allow_manual_price_override",
     "name": "Permitir Modificación Manual de Precio (Precio Libre)",
     "description": "Permite a los usuarios autorizados modificar manualmente el precio unitario final de ítems en POS.",

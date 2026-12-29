@@ -4,8 +4,6 @@ import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.inventory.api.CatalogBridgePort;
-import com.restaurant.app.core.inventory.api.CatalogItemRef;
-import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.BatchLoadItemRequest;
@@ -45,7 +43,6 @@ class InventoryBatchLoadService {
     private final InventoryBatchLoadItemRepository batchLoadItemRepository;
     private final InventoryItemPackagingRepository packagingRepository;
     private final StockLedgerEngine stockLedgerEngine;
-    private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
     private final ObjectProvider<CatalogBridgePort> catalogBridgePortProvider;
 
@@ -56,7 +53,6 @@ class InventoryBatchLoadService {
         InventoryBatchLoadItemRepository batchLoadItemRepository,
         InventoryItemPackagingRepository packagingRepository,
         StockLedgerEngine stockLedgerEngine,
-        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider,
         ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
         ObjectProvider<CatalogBridgePort> catalogBridgePortProvider
@@ -66,7 +62,6 @@ class InventoryBatchLoadService {
         this.batchLoadItemRepository = batchLoadItemRepository;
         this.packagingRepository = packagingRepository;
         this.stockLedgerEngine = stockLedgerEngine;
-        this.consumptionResolverProvider = consumptionResolverProvider;
         this.branchPublicApiProvider = branchPublicApiProvider;
         this.catalogBridgePortProvider = catalogBridgePortProvider;
     }
@@ -121,9 +116,6 @@ class InventoryBatchLoadService {
         List<PreparedBatchLine> preparedLines = new ArrayList<>(request.items().size());
         List<StockLedgerEngine.InboundCommand> ledgerCommands = new ArrayList<>(request.items().size());
 
-        ConsumptionResolverPort resolver = consumptionResolverProvider != null
-            ? consumptionResolverProvider.getIfAvailable()
-            : null;
         CatalogBridgePort catalogBridge = catalogBridgePortProvider != null
             ? catalogBridgePortProvider.getIfAvailable()
             : null;
@@ -176,25 +168,8 @@ class InventoryBatchLoadService {
             String catalogTarget = line.catalogTarget() != null
                 ? line.catalogTarget().trim().toUpperCase(Locale.ROOT)
                 : "INVENTORY_ONLY";
-            if (catalogBridge != null && "RAW_MATERIAL".equals(catalogTarget)) {
-                catalogBridge.createOrLinkRawMaterialFromInventory(
-                    tenantId,
-                    item.getId(),
-                    item.getName(),
-                    item.getUnit(),
-                    item.getMinStock()
-                );
-            }
-
-            UUID linkedIngredientId = resolver != null
-                ? resolver.findCatalogItemByInventoryItemId(tenantId, item.getId())
-                    .map(CatalogItemRef::ingredientId)
-                    .orElse(null)
-                : null;
-
-            UUID directDishId = null;
             if (catalogBridge != null && "DIRECT_SELLABLE".equals(catalogTarget)) {
-                directDishId = catalogBridge.createDirectSellableFromInventory(
+                catalogBridge.createDirectSellableFromInventory(
                     tenantId,
                     branchId,
                     item.getId(),
@@ -202,7 +177,7 @@ class InventoryBatchLoadService {
                     item.getName(),
                     line.catalogCategoryId(),
                     line.catalogSalePrice()
-                ).orElse(null);
+                );
             }
 
             preparedLines.add(new PreparedBatchLine(
@@ -225,9 +200,7 @@ class InventoryBatchLoadService {
                 resolvedExpiration,
                 "PURCHASE_IN",
                 null,
-                request.documentNumber() != null ? "Doc: " + request.documentNumber().trim() : null,
-                linkedIngredientId,
-                directDishId
+                request.documentNumber() != null ? "Doc: " + request.documentNumber().trim() : null
             ));
         }
 

@@ -8,4 +8,6 @@ import java.util.UUID;
 interface ModifierRepository extends JpaRepository<Modifier, UUID> {
 
     List<Modifier> findByTenantIdAndModifierGroupIdOrderBySortOrderAsc(UUID tenantId, UUID groupId);
+
+    List<Modifier> findByTenantIdAndInventoryItemId(UUID tenantId, UUID inventoryItemId);
 }

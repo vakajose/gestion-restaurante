@@ -16,7 +16,7 @@ public record SelectedModifierRequest(
     @JsonProperty("unitPrice")
     @JsonAlias({"additionalPrice", "unitPrice"})
     BigDecimal unitPrice,
-    UUID ingredientId,
+    UUID inventoryItemId,
     BigDecimal quantityConsumed
 ) {
     public SelectedModifierRequest {

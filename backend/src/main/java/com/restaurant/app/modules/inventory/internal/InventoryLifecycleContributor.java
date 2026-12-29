@@ -1,6 +1,5 @@
 package com.restaurant.app.modules.inventory.internal;
 
-import com.restaurant.app.core.inventory.api.CatalogItemRef;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.core.lifecycle.api.LifecycleAction;
 import com.restaurant.app.core.lifecycle.api.LifecycleDependencyContributor;
@@ -14,7 +13,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,9 +50,7 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
         if (tenantId == null || entityId == null) {
             return;
         }
-        if (entityType == LifecycleEntityType.INGREDIENT) {
-            contributeForIngredient(tenantId, entityId, accumulator);
-        } else if (entityType == LifecycleEntityType.DISH) {
+        if (entityType == LifecycleEntityType.DISH) {
             contributeForDish(tenantId, entityId, accumulator);
         } else if (entityType == LifecycleEntityType.BRANCH && action == LifecycleAction.DISABLE) {
             contributeForBranch(tenantId, entityId, accumulator);
@@ -72,48 +68,24 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
         }
     }
 
-    private void contributeForIngredient(UUID tenantId, UUID ingredientId, LifecycleImpactAccumulator accumulator) {
+    private void contributeForDish(UUID tenantId, UUID dishId, LifecycleImpactAccumulator accumulator) {
         UUID invItemId = accumulator.getAttribute("inventoryItemId", UUID.class);
-        Optional<InventoryItem> linkedItem = invItemId != null
-            ? inventoryItemRepository.findByIdAndTenantId(invItemId, tenantId).filter(i -> !i.isDeleted())
-            : Optional.empty();
-
-        linkedItem.ifPresent(item -> accumulator.markLinkedInventory(item.getName() + " (" + item.getCode() + ")"));
-
-        Map<UUID, BranchStock> combined = new LinkedHashMap<>();
+        Optional<InventoryItem> itemOpt = Optional.empty();
         if (invItemId != null) {
-            branchStockRepository.findByTenantIdAndInventoryItemId(tenantId, invItemId)
-                .forEach(bs -> combined.put(bs.getId(), bs));
+            itemOpt = inventoryItemRepository.findByIdAndTenantId(invItemId, tenantId).filter(i -> !i.isDeleted());
         }
-        branchStockRepository.findByTenantIdAndIngredientId(tenantId, ingredientId)
-            .forEach(bs -> combined.putIfAbsent(bs.getId(), bs));
-
-        int beforeWarnings = accumulator.build().warnings().size();
-        appendPositiveStockWarnings(tenantId, List.copyOf(combined.values()), accumulator);
-        if (accumulator.build().warnings().size() == beforeWarnings && linkedItem.isPresent()) {
-            InventoryItem item = linkedItem.get();
-            if (item.getCurrentStock() != null && item.getCurrentStock().compareTo(BigDecimal.ZERO) > 0) {
-                accumulator.addWarning(
-                    "Stock maestro registrado en almacén: " + item.getCurrentStock().stripTrailingZeros().toPlainString() + " " + item.getUnit() + "."
-                );
+        if (itemOpt.isEmpty()) {
+            String dishCode = accumulator.getAttribute("dishCode", String.class);
+            if (dishCode != null && !dishCode.isBlank()) {
+                itemOpt = inventoryItemRepository.findByTenantIdAndCodeIgnoreCase(tenantId, dishCode.trim())
+                    .filter(i -> !i.isDeleted());
             }
         }
-    }
-
-    private void contributeForDish(UUID tenantId, UUID dishId, LifecycleImpactAccumulator accumulator) {
-        List<BranchStock> dishStocks = branchStockRepository.findByTenantIdAndDishId(tenantId, dishId);
-        appendPositiveStockWarnings(tenantId, dishStocks, accumulator);
-
-        String dishCode = accumulator.getAttribute("dishCode", String.class);
-        if (dishCode != null && !dishCode.isBlank()) {
-            inventoryItemRepository.findByTenantIdAndCodeIgnoreCase(tenantId, dishCode.trim())
-                .filter(i -> !i.isDeleted())
-                .ifPresent(item -> {
-                    accumulator.markLinkedInventory(item.getName() + " (" + item.getCode() + ")");
-                    List<BranchStock> invStocks = branchStockRepository.findByTenantIdAndInventoryItemId(tenantId, item.getId());
-                    appendPositiveStockWarnings(tenantId, invStocks, accumulator);
-                });
-        }
+        itemOpt.ifPresent(item -> {
+            accumulator.markLinkedInventory(item.getName() + " (" + item.getCode() + ")");
+            List<BranchStock> invStocks = branchStockRepository.findByTenantIdAndInventoryItemId(tenantId, item.getId());
+            appendPositiveStockWarnings(tenantId, invStocks, accumulator);
+        });
     }
 
     @Override
@@ -127,6 +99,9 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
         if (tenantId == null || entityId == null || request == null || !Boolean.TRUE.equals(request.applyToLinkedInventory())) {
             return;
         }
+        if (entityType != LifecycleEntityType.DISH) {
+            return;
+        }
         ConsumptionResolverPort resolver = consumptionResolverProvider != null
             ? consumptionResolverProvider.getIfAvailable()
             : null;
@@ -134,12 +109,9 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
             return;
         }
 
-        Optional<InventoryItem> targetOpt = Optional.empty();
-        if (entityType == LifecycleEntityType.INGREDIENT) {
-            targetOpt = resolver.findCatalogItemById(entityId)
-                .map(CatalogItemRef::inventoryItemId)
-                .flatMap(invId -> inventoryItemRepository.findByIdAndTenantId(invId, tenantId));
-        } else if (entityType == LifecycleEntityType.DISH) {
+        Optional<InventoryItem> targetOpt = resolver.findLinkedInventoryItemId(tenantId, entityId)
+            .flatMap(invId -> inventoryItemRepository.findByIdAndTenantId(invId, tenantId));
+        if (targetOpt.isEmpty()) {
             targetOpt = resolver.findSellableCode(entityId)
                 .flatMap(code -> inventoryItemRepository.findByTenantIdAndCodeIgnoreCase(tenantId, code.trim()));
         }

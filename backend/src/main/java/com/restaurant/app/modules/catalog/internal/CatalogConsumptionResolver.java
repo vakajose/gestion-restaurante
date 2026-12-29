@@ -1,11 +1,13 @@
 package com.restaurant.app.modules.catalog.internal;
 
 import com.restaurant.app.core.inventory.api.CatalogConsumptionPolicy;
-import com.restaurant.app.core.inventory.api.CatalogItemRef;
 import com.restaurant.app.core.inventory.api.ConsumptionLine;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
+import com.restaurant.app.core.inventory.api.InventoryItemSnapshot;
 import com.restaurant.app.core.inventory.api.SellableConsumptionSpec;
 import com.restaurant.app.modules.catalog.api.InventoryStrategy;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Component
 @Transactional(readOnly = true)
@@ -22,16 +23,16 @@ class CatalogConsumptionResolver implements ConsumptionResolverPort {
 
     private final DishRepository dishRepository;
     private final DishRecipeRepository dishRecipeRepository;
-    private final IngredientRepository ingredientRepository;
+    private final ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider;
 
     CatalogConsumptionResolver(
         DishRepository dishRepository,
         DishRecipeRepository dishRecipeRepository,
-        IngredientRepository ingredientRepository
+        ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider
     ) {
         this.dishRepository = dishRepository;
         this.dishRecipeRepository = dishRecipeRepository;
-        this.ingredientRepository = ingredientRepository;
+        this.inventoryBridgePortProvider = inventoryBridgePortProvider;
     }
 
     @Override
@@ -48,35 +49,38 @@ class CatalogConsumptionResolver implements ConsumptionResolverPort {
         }
 
         Dish dish = dishOpt.get();
+        UUID effectiveTenantId = tenantId != null ? tenantId : dish.getTenantId();
         CatalogConsumptionPolicy policy = mapStrategy(dish.getInventoryStrategy());
         List<ConsumptionLine> lines = new ArrayList<>();
 
         if (policy == CatalogConsumptionPolicy.BOM_RECIPE) {
             List<DishRecipe> recipes = dishRecipeRepository.findByDishId(dish.getId());
             if (!recipes.isEmpty()) {
-                List<UUID> ingIds = recipes.stream().map(DishRecipe::getIngredientId).distinct().toList();
-                Map<UUID, Ingredient> ingredientMap = ingredientRepository.findAllById(ingIds).stream()
-                    .collect(Collectors.toMap(Ingredient::getId, i -> i, (a, b) -> a));
+                List<UUID> itemIds = recipes.stream()
+                    .map(DishRecipe::getInventoryItemId)
+                    .distinct()
+                    .toList();
+                InventoryBridgePort bridge = inventoryBridgePortProvider != null
+                    ? inventoryBridgePortProvider.getIfAvailable()
+                    : null;
+                Map<UUID, InventoryItemSnapshot> snapshots = bridge != null
+                    ? bridge.getInventorySnapshots(effectiveTenantId, itemIds)
+                    : Map.of();
                 for (DishRecipe recipe : recipes) {
-                    Ingredient ing = ingredientMap.get(recipe.getIngredientId());
-                    if (ing != null) {
-                        lines.add(new ConsumptionLine(
-                            ing.getInventoryItemId(),
-                            ing.getId(),
-                            null,
-                            ing.getName(),
-                            recipe.getQuantity()
-                        ));
-                    }
+                    InventoryItemSnapshot snap = snapshots.get(recipe.getInventoryItemId());
+                    String name = snap != null && snap.name() != null ? snap.name() : "Insumo";
+                    lines.add(new ConsumptionLine(
+                        recipe.getInventoryItemId(),
+                        name,
+                        recipe.getQuantity()
+                    ));
                 }
             }
-        } else if (policy == CatalogConsumptionPolicy.DIRECT_UNIT) {
+        } else if (policy == CatalogConsumptionPolicy.DIRECT_UNIT && dish.getInventoryItemId() != null) {
             lines.add(new ConsumptionLine(
-                null,
-                null,
-                dish.getId(),
+                dish.getInventoryItemId(),
                 dish.getName(),
-                java.math.BigDecimal.ONE
+                dish.getInventoryQtyPerSale()
             ));
         }
 
@@ -89,33 +93,6 @@ class CatalogConsumptionResolver implements ConsumptionResolverPort {
     }
 
     @Override
-    public List<CatalogItemRef> listCatalogItems(UUID tenantId) {
-        if (tenantId == null) {
-            return List.of();
-        }
-        return ingredientRepository.findByTenantIdOrderByNameAsc(tenantId).stream()
-            .map(this::toRef)
-            .toList();
-    }
-
-    @Override
-    public Optional<CatalogItemRef> findCatalogItemById(UUID ingredientId) {
-        if (ingredientId == null) {
-            return Optional.empty();
-        }
-        return ingredientRepository.findById(ingredientId).map(this::toRef);
-    }
-
-    @Override
-    public Optional<CatalogItemRef> findCatalogItemByInventoryItemId(UUID tenantId, UUID inventoryItemId) {
-        if (tenantId == null || inventoryItemId == null) {
-            return Optional.empty();
-        }
-        return ingredientRepository.findByTenantIdAndInventoryItemId(tenantId, inventoryItemId)
-            .map(this::toRef);
-    }
-
-    @Override
     public Optional<String> findSellableCode(UUID sellableId) {
         if (sellableId == null) {
             return Optional.empty();
@@ -123,14 +100,15 @@ class CatalogConsumptionResolver implements ConsumptionResolverPort {
         return dishRepository.findById(sellableId).map(Dish::getCode);
     }
 
-    private CatalogItemRef toRef(Ingredient ing) {
-        return new CatalogItemRef(
-            ing.getId(),
-            ing.getInventoryItemId(),
-            ing.getName(),
-            ing.getUnitOfMeasure(),
-            ing.getMinStockAlert()
-        );
+    @Override
+    public Optional<UUID> findLinkedInventoryItemId(UUID tenantId, UUID sellableId) {
+        if (sellableId == null) {
+            return Optional.empty();
+        }
+        Optional<Dish> dishOpt = tenantId != null
+            ? dishRepository.findByIdAndTenantId(sellableId, tenantId)
+            : dishRepository.findById(sellableId);
+        return dishOpt.map(Dish::getInventoryItemId);
     }
 
     private CatalogConsumptionPolicy mapStrategy(InventoryStrategy strategy) {
