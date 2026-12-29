@@ -22,12 +22,12 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 10 (`v1.0.0` en producción)** — incluyendo `PB-099`, `PB-100`, `PB-101`, `PB-102`, `PB-103` (v1), `PB-104`, `PB-105`, `PB-106` y `PB-108` — residen archivados en [`docs/project/sprints/sprint_10_backlog.md`](../sprints/sprint_10_backlog.md) y [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-120`** (`PB-001`–`PB-119` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-121`** (`PB-001`–`PB-120` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
-| 🔴 **P0 (Crítica / Inmediata)** | Capacitación del primer cliente y branding productivo (`PB-117` Wiki Usuario Final + `PB-118` Logo/Favicon) | [**`00_prioridad_p0_critica.md`**](./00_prioridad_p0_critica.md) |
-| 🟠 **P1 (Alta)** | Sprint 11 Short Releases: Landing Page + SEO (`PB-119`), Telegram (`PB-107`), Optimización de Contexto/Pruebas/Estrategia Agéntica (`PB-115`), PG 19 (`PB-116`), Personal/Horarios Etapa 2 y BI/Multi-Sucursal | [**`01_prioridad_p1_alta.md`**](./01_prioridad_p1_alta.md) |
+| 🔴 **P0 (Crítica / Inmediata)** | Capacitación del primer cliente y compatibilidad de nuevos planes combinados (`PB-117` Wiki + `PB-120` Planes Multi-Disciplina y Compensación) | [**`00_prioridad_p0_critica.md`**](./00_prioridad_p0_critica.md) |
+| 🟠 **P1 (Alta)** | Sprint 11 Short Releases: Branding/Logo (`PB-118`), Landing Page + SEO (`PB-119`), Telegram (`PB-107`), Optimización de Contexto/Pruebas/Estrategia Agéntica (`PB-115`), PG 19 (`PB-116`), Personal/Horarios Etapa 2 y BI/Multi-Sucursal | [**`01_prioridad_p1_alta.md`**](./01_prioridad_p1_alta.md) |
 | 🟡 **P2 (Media)** | Seguimiento Fitness, PWA, Idempotencia, Carga Masiva CSV, Fiscal, Web/SEO complementario y Deuda Arquitectónica | [**`02_prioridad_p2_media.md`**](./02_prioridad_p2_media.md) |
 | 🟢 **P3 (Baja / Futuro)** | Salón Interactivo, KDS Cocina, Reservas, Proveedores/CxP y Automatización ECA | [**`03_prioridad_p3_baja_futuro.md`**](./03_prioridad_p3_baja_futuro.md) |
 
@@ -41,7 +41,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-117** — Rediseño de Wiki y Manuales para Usuario Final (Investigación de Estrategias + Formato Visual/Multimedia) | **P0** | `En Curso` | **Sprint 11 (Prioridad #1)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-117) |
-| **PB-118** — Identidad Visual y Branding Tecton (Logo #3 optimizado, Favicons multi-tamaño y aplicación en ERP/Backoffice) | **P0** | `Pendiente` | **Sprint 11 (Prioridad #2)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-118) |
+| **PB-120** — Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | **P0** | `En Co-Diseño (Propuesta Lista)` | **Sprint 11 (Prioridad #2)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-120) |
+| **PB-118** — Identidad Visual y Branding Tecton (Logo #3 optimizado, Favicons multi-tamaño y aplicación en ERP/Backoffice) | **P1** | `Pendiente` | **Sprint 11 (Prioridad #3)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-118) |
 | **PB-109** — Personal Multi-Vertical y Compensación Operativa *(Etapa 2: marcación estricta y tramos avanzados)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-109) |
 | **PB-110** — Horarios, Turnos y Disciplinas *(Etapa 2: vínculo formal Planes ↔ Disciplinas)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-110) |
 | **PB-097** — Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | `En Backlog` | Candidato Sprint 11+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
@@ -90,7 +91,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-119** — Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Google Stitch) | **P1** | `Pendiente` | **Sprint 11 (Prioridad #3)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-119) |
+| **PB-119** — Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Google Stitch) | **P1** | `Pendiente` | **Sprint 11 (Prioridad #4)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-119) |
 | **PB-024** — Panel de Analítica, Métricas de Negocio y Rentabilidad Neta (`modules.analytics`) | **P1** | `En Backlog` | Candidato Sprint 11+ | [Ver en P1](./01_prioridad_p1_alta.md#pb-024) |
 | **PB-005** — Consolidación Financiera y Reportería Multi-Sucursal | **P1** | `En Backlog` | Futuro | [Ver en P1](./01_prioridad_p1_alta.md#pb-005) |
 | **PB-007** — Facturación Electrónica Oficial | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-007) |

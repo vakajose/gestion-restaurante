@@ -29,24 +29,31 @@ last_updated: "2026-12-29"
 
 ## 🔴 Bloque 1 (Prioridad #1 — Capacitación Primer Cliente) — Wiki y Manuales de Usuario Final (`PB-117`)
 
-- [ ] **TASK-1103 [WIKI/RESEARCH/LEARN] [DOCS] (`PB-117`):** Investigar estrategias exitosas de escritura, estructuración y presentación de manuales/wikis para usuarios finales en productos de referencia (ej. Diátaxis, VS Code Release Notes, Stripe/Linear/Notion/Intercom) y definir en co-diseño el estándar visual/multimedia del proyecto *(retomando luego Cambios 1 y 4 de `/learn`)* .
+- [ ] **TASK-1103 [WIKI/RESEARCH/LEARN] [DOCS] (`PB-117`):** Investigar estrategias exitosas de escritura, estructuración y presentación de manuales/wikis para usuarios finales en productos de referencia (ej. Diátaxis, VS Code Release Notes, Stripe/Linear/Notion/Intercom) y definir en co-diseño el estándar visual/multimedia del proyecto *(retomando luego Cambios 1 y 4 de `/learn`)*.
 - [ ] **TASK-1104 [WIKI/UX/MEDIA] [FRONTEND] (`PB-117`):** Rediseñar y enriquecer los flujos principales de la Wiki In-App (`/help/wiki`) aplicando el estándar definido (capturas, recursos visuales/multimedia optimizados y guías escaneables listas para capacitación con el primer cliente).
 
 ---
 
-## 🔴 Bloque 2 (Prioridad #2 — Identidad Visual) — Logo #3 y Favicons (`PB-118`)
+## 🔴 Bloque 2 (Prioridad #2 Inmediata — Post-Capacitación) — Planes Multi-Disciplina, Multi-Ingreso y Atribución de Compensaciones (`PB-120` / `PB-109` / `PB-110`)
+
+- [ ] **TASK-1111 [COMPENSATION/SCHEDULING/GYM] [ARQ/SDD] (`PB-120`, `PB-109`, `PB-110`, [`ADR-0041`](./adr/0041_staff_scheduling_and_operational_compensation.md)):** Análisis forense y co-diseño de alternativas para **Planes Combinados Multi-Disciplina** (ej. *CrossFit + Musculación* con área abierta sin horario fijo) y **Planes Full con múltiples ingresos diarios**: vínculo `Plan ↔ Disciplinas` (Capa 0), motor pluggable `AttendanceAttributionStrategy` (`PRIORITY_CASCADE`, `PREFERRED_SCHEDULE_MATCH`, `BEHAVIORAL_INFERENCE` + `EXPLICIT_CAPTURE`/`MANUAL_OVERRIDE`), deduplicación por `(socio, disciplina)` y valorización justa (*Plan Revenue Split* + *Multi-Access Cap* en `SUBSCRIPTION_SESSION_SHARE`). Propuesta en [`sprint_11_multidiscipline_compensation_proposal.md`](./project/sprints/sprint_11_multidiscipline_compensation_proposal.md) *(pendiente validación comercial con el cliente)*.
+- [ ] **TASK-1112 [COMPENSATION/SCHEDULING/GYM] [FULLSTACK] (`PB-120`, *bloqueada hasta cierre de `TASK-1111`*):** Implementación del vínculo `membership_plan_disciplines`, las estrategias seleccionadas de `AttendanceAttributionStrategy`, deduplicación por disciplina y reglas de valorización (*Plan Revenue Split* y tope multi-ingreso) en Backend y UI ERP (`/subscriptions/plans`, `/subscriptions/reception`, `/subscriptions/kiosk`, `/staff`).
+
+---
+
+## 🟠 Bloque 3 (Prioridad #3 — Identidad Visual) — Logo #3 y Favicons (`PB-118`)
 
 - [ ] **TASK-1105 [BRANDING/ASSETS] [FRONTEND/BACKOFFICE] (`PB-118`):** Optimizar y comprimir el **Logo #3** (fuente en `/tmp`), generar el set completo de favicons e iconos PWA (`favicon.ico`, `apple-touch-icon`, `192×192`, `512×512`) y configurarlos en ERP (`frontend/`) y Backoffice (`backoffice-frontend/`).
 
 ---
 
-## 🟠 Bloque 3 (Prioridad #3 — Presencia Digital) — Landing Page y SEO (`PB-119`, `PB-065`)
+## 🟠 Bloque 4 (Prioridad #4 — Presencia Digital) — Landing Page y SEO (`PB-119`, `PB-065`)
 
 - [ ] **TASK-1106 [LANDING/SEO/UX] [FRONTEND/INFRA] (`PB-119`, `PB-065`):** Diseñar y construir la Landing Page comercial de **`tecton.work`** con SEO técnico (`sitemap.xml`, `robots.txt`, Open Graph/`og:image`, structured data y Core Web Vitals) apoyándose en **`modern-web-guidance-plugin`** y **Google Stitch**.
 
 ---
 
-## 🟠 Bloque 4 — Optimización de Contexto, Auditoría de Pruebas y Estrategia Agéntica (`PB-115`)
+## 🟠 Bloque 5 — Optimización de Contexto, Auditoría de Pruebas, Datos Locales y Estrategia Agéntica (`PB-115`)
 
 - [ ] **TASK-1101 [CONTEXT/TOKENS] [DOCS/ALL] (`PB-115` — Estudio 1):** Estudio profundo del contexto del proyecto para sintetizar/resumir áreas donde no se requiere detalle completo en cada turno, ahorrar tokens sin perder información relevante y limpiar fugas, duplicaciones o desactualizaciones en docs/reglas/skills/ADRs.
 - [ ] **TASK-1107 [QA/TESTS/AUDIT] [ALL] (`PB-115` — Estudio 2):** Escaneo profundo de pruebas módulo por módulo (Backend, ERP Angular, Backoffice React y E2E) para detectar y depurar pruebas falsas/tautológicas, deprecadas o innecesarias y agilizar el procedimiento de testing.
@@ -55,7 +62,7 @@ last_updated: "2026-12-29"
 
 ---
 
-## 🟡 Bloque 5 — Cola Desplazada / Post-Go-Live (`v1.1.x`)
+## 🟡 Bloque 6 — Cola Desplazada / Post-Go-Live (`v1.1.x`)
 
 - [ ] **TASK-1063 [DOCKER/SEC] [DEVOPS] *(trasladada de Sprint 10)*:** Migrar la imagen base archivada `nginxinc/nginx-unprivileged` hacia `nginx/nginx-unprivileged` en `frontend/Dockerfile` y `backoffice-frontend/Dockerfile`, y retirar las excepciones temporales de `.trivyignore` cuando Alpine publique `busybox >= 1.37.0-r35`.
 - [ ] **TASK-1109 [NOTIFICATIONS/TELEGRAM] [ALL] (`PB-107`, [`ADR-0043`](./adr/0043_agnostic_notifications_and_telegram_bot.md)):** Implementar MVP de `core.notifications` con canal `TELEGRAM_BOT` (configuración cifrada en Backoffice, vinculación por deep-link y Top 3 alertas MVP: Cierre de Caja, Anulaciones/Acciones Críticas y Alertas Plataforma).

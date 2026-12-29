@@ -25,7 +25,7 @@ status: "active"
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado | Planificación |
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-117** | `INI-01` | Rediseño de Wiki y Manuales para Usuario Final (Investigación de Estrategias + Formato Visual/Multimedia) | `En Curso` | **Sprint 11 (Prioridad #1)** |
-| **PB-118** | `INI-01` | Identidad Visual y Branding Tecton (Logo #3 optimizado, Favicons multi-tamaño y aplicación en ERP/Backoffice) | `Pendiente` | **Sprint 11 (Prioridad #2)** |
+| **PB-120** | `INI-01` | Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | `En Co-Diseño` | **Sprint 11 (Prioridad #2)** |
 
 ---
 
@@ -43,11 +43,13 @@ status: "active"
 
 ---
 
-<a id="pb-118"></a>
-### PB-118 [`INI-01`] [BRANDING/ASSETS/UX]: Identidad Visual y Branding Tecton (Logo #3 + Favicons)
+<a id="pb-120"></a>
+### PB-120 [`INI-01`] [COMPENSATION/SCHEDULING/GYM]: Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización
 - **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Experiencia Operativa y Capacitación de Clientes
-- **Prioridad:** `P0 - Crítica (Inmediata — Sprint 11)`
-- **Estado:** `Pendiente`
-- **Alcance Acordado:**
-  1. Procesar el archivo fuente del **Logo #3** desde `/tmp`: optimizar tamaño/peso (`WebP`/`PNG`/`SVG`), generar set completo de favicons (`favicon.ico`, `apple-touch-icon`, iconos PWA `192×192`/`512×512`).
-  2. Configurar el logo y los favicons en **ERP (`frontend/`)** y **Backoffice (`backoffice-frontend/`)**, verificando contraste en modo claro/oscuro y carga rápida sin penalizar el bundle.
+- **Prioridad:** `P0 - Crítica (Inmediata post-capacitación — Sprint 11)`
+- **Estado:** `En Co-Diseño (Propuesta de alternativas lista en sprint_11_multidiscipline_compensation_proposal.md)`
+- **Contexto:** El primer cliente lanza área abierta de *Musculación* (sin horario fijo) coexistiendo con clases de *CrossFit*, junto con un **Plan Combinado (`CrossFit 1/día + Musculación libre`)** y **Plan Full multi-ingreso diario**. Se requiere resolver la atribución justa a coaches y la valorización de sesiones sin fricción innecesaria al socio.
+- **Alcance Acordado (Fase 1–2 Co-Diseño → Fase 3 Build tras validación con cliente):**
+  1. **Capa 0 Estructural:** Vínculo `Plan ↔ Disciplinas` (`membership_plan_disciplines`) con cupo diario por disciplina, prioridad de atribución y reparto económico opcional (*Plan Revenue Split*), eliminando ambigüedad en planes mono-disciplina.
+  2. **Capa 1 Strategy Pattern (`AttendanceAttributionStrategy`):** Alternativas pluggables (`PRIORITY_CASCADE`, `PREFERRED_SCHEDULE_MATCH`, `BEHAVIORAL_INFERENCE`) + precedencia universal de captura/reclasificación explícita (`EXPLICIT_CAPTURE` / `MANUAL_OVERRIDE`).
+  3. **Capa 2 Valorización y Deduplicación:** Deduplicación acotada a `(socio, disciplina)` y tope configurable multi-ingreso diario (`DAILY_BUDGET_SPLIT` / `PERIOD_CAP`) en `ASSIGNED_CAPACITY` + *Plan Revenue Split* en `SUBSCRIPTION_SESSION_SHARE`.
