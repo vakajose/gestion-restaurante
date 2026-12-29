@@ -26,35 +26,6 @@ export interface NextDishCodeResponse {
   suggestedSequence: number;
 }
 
-export interface IngredientDto {
-  id: string;
-  tenantId?: string;
-  name: string;
-  unitOfMeasure: UnitOfMeasure | string;
-  minStockAlert: number;
-  inventoryItemId?: string | null;
-  linkedToInventory?: boolean;
-  createdAt?: string;
-  inventoryCode?: string | null;
-  currentStock?: number | null;
-  inventoryMinStock?: number | null;
-  baseUnitCost?: number | null;
-  lowStock?: boolean | null;
-  isActive?: boolean;
-}
-
-export interface CreateIngredientRequest {
-  name: string;
-  unitOfMeasure: UnitOfMeasure | string;
-  minStockAlert: number;
-  syncToInventory?: boolean | null;
-  inventoryCode?: string | null;
-}
-
-export interface LinkIngredientInventoryRequest {
-  inventoryCode?: string | null;
-}
-
 export interface DishDto {
   id: string;
   tenantId?: string;
@@ -79,6 +50,8 @@ export interface DishDto {
   minStock?: number;
   baseUnitCost?: number;
   sortOrder?: number;
+  inventoryItemId?: string | null;
+  inventoryQtyPerSale?: number | null;
 }
 
 export interface CreateDishRequest {
@@ -100,6 +73,8 @@ export interface CreateDishRequest {
   minStock?: number;
   baseUnitCost?: number;
   sortOrder?: number;
+  inventoryItemId?: string | null;
+  inventoryQtyPerSale?: number | null;
 }
 
 export interface DishPriceDto {
@@ -128,8 +103,9 @@ export interface ModifierDto {
   groupId?: string;
   name: string;
   additionalPrice: number;
-  ingredientId?: string | null;
+  inventoryItemId?: string | null;
   quantityConsumed?: number;
+  isActive?: boolean;
   sortOrder: number;
 }
 
@@ -146,10 +122,9 @@ export interface ModifierGroupDto {
 export interface CreateModifierRequest {
   name: string;
   additionalPrice: number;
-  ingredientId?: string | null;
+  inventoryItemId?: string | null;
   quantityConsumed?: number;
   sortOrder?: number;
-  inventoryItemId?: string | null;
 }
 
 export interface CreateModifierGroupRequest {
@@ -161,8 +136,9 @@ export interface CreateModifierGroupRequest {
 }
 
 export interface RecipeIngredientDto {
-  ingredientId: string;
-  ingredientName: string;
+  inventoryItemId: string;
+  itemCode?: string;
+  itemName: string;
   unitOfMeasure: UnitOfMeasure | string;
   quantity: number;
 }
@@ -174,7 +150,7 @@ export interface DishRecipeDto {
 }
 
 export interface DishRecipeItemRequest {
-  ingredientId: string;
+  inventoryItemId: string;
   quantity: number;
 }
 

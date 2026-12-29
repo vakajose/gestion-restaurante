@@ -80,7 +80,6 @@ const SUBTAB_KEYWORDS: Record<string, string> = {
   combos: 'combos paquetes agrupados promociones',
   modifiers: 'complementos extras modificadores opciones',
   categories: 'categorias familias clasificacion orden',
-  ingredients: 'insumos ingredientes materias primas recetas',
   rules: 'reglas precios tarifas listas descuentos',
   stock: 'stock existencias inventario articulos categorias minimo',
   'batch-load': 'compras lotes recepcion mercaderia factura vencimiento',
@@ -619,7 +618,6 @@ export class NavigationRegistryService {
   private buildFallbackSections(labels: Record<string, string>): NavSection[] {
     const sellablePlural = labels['sellablePlural'] || 'Platos';
     const menuPlural = labels['menuPlural'] || 'Menús del Día';
-    const ingredientPlural = labels['ingredientPlural'] || 'Insumos';
 
     return [
       {
@@ -750,15 +748,6 @@ export class NavigationRegistryService {
                 queryParams: { tab: 'categories' },
                 testId: 'nav-catalog-categories',
                 programCode: 'CATALOG_CATEGORIES',
-              },
-              {
-                id: 'catalog-ingredients',
-                label: ingredientPlural,
-                route: '/catalog',
-                queryParams: { tab: 'ingredients' },
-                testId: 'nav-catalog-ingredients',
-                requiredCapability: 'hasRecipes',
-                programCode: 'CATALOG_RECIPES',
               },
               {
                 id: 'catalog-rules',

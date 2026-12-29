@@ -8,12 +8,10 @@ import {
   CloneDishRequest,
   CreateCategoryRequest,
   CreateDishRequest,
-  CreateIngredientRequest,
   DishDto,
   DishPriceDto,
   DishRecipeDto,
   DishRecipeItemRequest,
-  IngredientDto,
   ComboDto,
   DailyMenuDto,
   ShiftMenuDto,
@@ -78,46 +76,6 @@ describe('CatalogService', () => {
     req.flush(mockCategory);
 
     expect(result).toEqual(mockCategory);
-  });
-
-  it('debe obtener los ingredientes con getIngredients()', () => {
-    const mockIngredients: IngredientDto[] = [
-      { id: 'ing-1', name: 'Carne de Res', unitOfMeasure: 'KG', minStockAlert: 5.0 },
-      { id: 'ing-2', name: 'Aceite de Oliva', unitOfMeasure: 'LITER', minStockAlert: 2.0 },
-    ];
-
-    let result: IngredientDto[] | undefined;
-    service.getIngredients().subscribe((res) => (result = res));
-
-    const req = httpTesting.expectOne('/api/v1/catalog/ingredients');
-    expect(req.request.method).toBe('GET');
-    req.flush(mockIngredients);
-
-    expect(result).toEqual(mockIngredients);
-  });
-
-  it('debe registrar un ingrediente con createIngredient()', () => {
-    const createReq: CreateIngredientRequest = {
-      name: 'Papas Criollas',
-      unitOfMeasure: 'KG',
-      minStockAlert: 10,
-    };
-    const mockCreated: IngredientDto = {
-      id: 'ing-3',
-      name: 'Papas Criollas',
-      unitOfMeasure: 'KG',
-      minStockAlert: 10,
-    };
-
-    let result: IngredientDto | undefined;
-    service.createIngredient(createReq).subscribe((res) => (result = res));
-
-    const req = httpTesting.expectOne('/api/v1/catalog/ingredients');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(createReq);
-    req.flush(mockCreated);
-
-    expect(result).toEqual(mockCreated);
   });
 
   it('debe obtener los platos sin branchId', () => {
@@ -206,8 +164,8 @@ describe('CatalogService', () => {
       dishId: 'dish-1',
       dishName: 'Hamburguesa Clásica',
       items: [
-        { ingredientId: 'ing-1', ingredientName: 'Carne Molida', unitOfMeasure: 'KG', quantity: 0.2 },
-        { ingredientId: 'ing-2', ingredientName: 'Pan de Hamburguesa', unitOfMeasure: 'UNIT', quantity: 1.0 },
+        { inventoryItemId: 'inv-1', itemCode: 'CAR-01', itemName: 'Carne Molida', unitOfMeasure: 'KG', quantity: 0.2 },
+        { inventoryItemId: 'inv-2', itemCode: 'PAN-01', itemName: 'Pan de Hamburguesa', unitOfMeasure: 'UNIT', quantity: 1.0 },
       ],
     };
 
@@ -223,15 +181,15 @@ describe('CatalogService', () => {
 
   it('debe actualizar la receta con updateDishRecipe()', () => {
     const items: DishRecipeItemRequest[] = [
-      { ingredientId: 'ing-1', quantity: 0.25 },
-      { ingredientId: 'ing-2', quantity: 1.0 },
+      { inventoryItemId: 'inv-1', quantity: 0.25 },
+      { inventoryItemId: 'inv-2', quantity: 1.0 },
     ];
     const mockRecipe: DishRecipeDto = {
       dishId: 'dish-1',
       dishName: 'Hamburguesa Clásica',
       items: [
-        { ingredientId: 'ing-1', ingredientName: 'Carne Molida', unitOfMeasure: 'KG', quantity: 0.25 },
-        { ingredientId: 'ing-2', ingredientName: 'Pan de Hamburguesa', unitOfMeasure: 'UNIT', quantity: 1.0 },
+        { inventoryItemId: 'inv-1', itemCode: 'CAR-01', itemName: 'Carne Molida', unitOfMeasure: 'KG', quantity: 0.25 },
+        { inventoryItemId: 'inv-2', itemCode: 'PAN-01', itemName: 'Pan de Hamburguesa', unitOfMeasure: 'UNIT', quantity: 1.0 },
       ],
     };
 
@@ -270,7 +228,7 @@ describe('CatalogService', () => {
       newCode: 'PL01-CBBA',
       newName: 'Hamburguesa Cochabambina',
       newSalePrice: 38.0,
-      customRecipe: [{ ingredientId: 'ing-1', quantity: 0.3 }],
+      customRecipe: [{ inventoryItemId: 'inv-1', quantity: 0.3 }],
     };
     const mockCloned: DishDto = {
       id: 'dish-cloned-1',
@@ -476,50 +434,6 @@ describe('CatalogService', () => {
       id: 'dish-1',
       name: 'Agua Mineral',
       inventoryStrategy: 'COMMERCIAL_NO_INVENTORY',
-    });
-  });
-
-  it('debe crear insumo con syncToInventory/inventoryCode y vincular insumo existente con linkIngredientToInventory()', () => {
-    const createReq: CreateIngredientRequest = {
-      name: 'Aceite de Oliva',
-      unitOfMeasure: 'LITER',
-      minStockAlert: 2,
-      syncToInventory: true,
-      inventoryCode: 'ACE-01',
-    };
-
-    service.createIngredient(createReq).subscribe((res) => {
-      expect(res.linkedToInventory).toBe(true);
-      expect(res.inventoryItemId).toBe('inv-100');
-    });
-
-    const createCall = httpTesting.expectOne('/api/v1/catalog/ingredients');
-    expect(createCall.request.method).toBe('POST');
-    expect(createCall.request.body).toEqual(createReq);
-    createCall.flush({
-      id: 'ing-99',
-      name: 'Aceite de Oliva',
-      unitOfMeasure: 'LITER',
-      minStockAlert: 2,
-      inventoryItemId: 'inv-100',
-      linkedToInventory: true,
-    });
-
-    service.linkIngredientToInventory('ing-55').subscribe((res) => {
-      expect(res.linkedToInventory).toBe(true);
-      expect(res.inventoryItemId).toBe('inv-55');
-    });
-
-    const linkCall = httpTesting.expectOne('/api/v1/catalog/ingredients/ing-55/link-inventory');
-    expect(linkCall.request.method).toBe('POST');
-    expect(linkCall.request.body).toEqual({});
-    linkCall.flush({
-      id: 'ing-55',
-      name: 'Sal Marina',
-      unitOfMeasure: 'KG',
-      minStockAlert: 1,
-      inventoryItemId: 'inv-55',
-      linkedToInventory: true,
     });
   });
 

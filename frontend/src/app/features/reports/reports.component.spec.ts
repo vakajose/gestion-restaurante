@@ -102,6 +102,70 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
         ],
       })
     ),
+    getInventoryLotsReport: vi.fn().mockReturnValue(
+      of({
+        branchId: 'b1',
+        totalActiveLots: 2,
+        expiredLotsCount: 1,
+        expiredValue: 220,
+        expiringSoonCount: 1,
+        expiringSoonValue: 440,
+        totalLotValuation: 660,
+        totalWacValuation: 640,
+        lots: [
+          {
+            lotId: 'lot-1',
+            branchId: 'b1',
+            inventoryItemId: 'item-1',
+            itemCode: 'SUP-001',
+            itemName: 'Proteína Whey 1kg',
+            unit: 'UNIT',
+            lotCode: 'LOTE-A',
+            receivedDate: '2026-10-01',
+            expirationDate: '2027-01-15',
+            daysToExpiration: 17,
+            expirySemaphore: 'WARNING',
+            currentQuantity: 2,
+            lotUnitCost: 220,
+            wacUnitCost: 210,
+            lotTotalValue: 440,
+            wacTotalValue: 420,
+            status: 'ACTIVE',
+          },
+        ],
+      })
+    ),
+    getInventoryMovementsReport: vi.fn().mockReturnValue(
+      of({
+        branchId: 'b1',
+        fromInclusive: '2026-12-01T04:00:00Z',
+        toExclusive: '2026-12-15T04:00:00Z',
+        purchasesTotalValue: 1000,
+        posSalesTotalValue: 450,
+        operationalConsumptionTotalValue: 120,
+        wasteAndExpiredTotalValue: 80,
+        countAdjustmentNetValue: -20,
+        otherTotalValue: 0,
+        movements: [
+          {
+            movementId: 'mov-1',
+            branchId: 'b1',
+            inventoryItemId: 'item-1',
+            itemCode: 'SUP-001',
+            itemName: 'Proteína Whey 1kg',
+            unit: 'UNIT',
+            movementType: 'ADJUSTMENT_OUT',
+            movementReason: 'EXPIRED_WRITE_OFF',
+            quantity: 1,
+            unitCost: 80,
+            totalCost: 80,
+            balanceQuantity: 5,
+            movementDate: '2026-12-05T15:00:00Z',
+            notes: 'Lote vencido',
+          },
+        ],
+      })
+    ),
   };
 
   const reportingMock = {
@@ -257,11 +321,29 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
       }
     );
 
-    // Al cambiar a Stock debe aclarar que consulta Inventario y no Catálogo
+    // Al cambiar a Stock debe mostrar Existencias y Valorización y habilitar las 3 pestañas de Inventario
     const stockTab = fixture.nativeElement.querySelector('[data-testid="reports-tab-stock"]') as HTMLButtonElement;
-    expect(stockTab.textContent).toContain('Stock Actual de Inventario');
+    expect(stockTab.textContent).toContain('Existencias y Valorización');
     stockTab.click();
     fixture.detectChanges();
-    expect(descBanner.textContent).toContain('almacén e inventario');
+    expect(descBanner.textContent).toContain('valorización');
+
+    // Cambiar a Lotes, Vencimientos y Costos Duales
+    const lotsTab = fixture.nativeElement.querySelector('[data-testid="reports-tab-inventory-lots"]') as HTMLButtonElement;
+    lotsTab.click();
+    fixture.detectChanges();
+    expect(reportsMock.getInventoryLotsReport).toHaveBeenCalled();
+    const lotsTable = fixture.nativeElement.querySelector('[data-testid="reports-lots-table"]') as HTMLElement;
+    expect(lotsTable.textContent).toContain('LOTE-A');
+    expect(lotsTable.textContent).toContain('Por vencer');
+    expect(lotsTable.textContent).toContain('220.00');
+    expect(lotsTable.textContent).toContain('210.00');
+
+    // Cambiar a Movimientos y Mermas
+    const movTab = fixture.nativeElement.querySelector('[data-testid="reports-tab-inventory-movements"]') as HTMLButtonElement;
+    movTab.click();
+    fixture.detectChanges();
+    expect(reportsMock.getInventoryMovementsReport).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-testid="reports-movements-table"]')?.textContent).toContain('EXPIRED_WRITE_OFF');
   });
 });

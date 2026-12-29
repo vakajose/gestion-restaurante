@@ -14,17 +14,14 @@ import {
   CreateComboRequest,
   CreateDailyMenuRequest,
   CreateDishRequest,
-  CreateIngredientRequest,
   CreateModifierGroupRequest,
   DailyMenuDto,
   DishDto,
   DishPriceDto,
   DishRecipeDto,
   DishRecipeItemRequest,
-  IngredientDto,
   InstantiateShiftMenuRequest,
   InventoryStrategy,
-  LinkIngredientInventoryRequest,
   ModifierGroupDto,
   NextDishCodeResponse,
   ShiftMenuDto,
@@ -75,50 +72,6 @@ export class CatalogService {
     return this.http.delete<void>(
       `${this.baseUrl}/categories/${categoryId}`,
       request ? { body: request } : undefined
-    );
-  }
-
-  /**
-   * Obtiene el listado de ingredientes/insumos del maestro
-   */
-  getIngredients(): Observable<IngredientDto[]> {
-    return this.http.get<IngredientDto[]>(`${this.baseUrl}/ingredients`);
-  }
-
-  /**
-   * Registra un nuevo ingrediente con su unidad de medida y stock de alerta
-   */
-  createIngredient(req: CreateIngredientRequest): Observable<IngredientDto> {
-    return this.http.post<IngredientDto>(`${this.baseUrl}/ingredients`, req);
-  }
-
-  /**
-   * Actualiza un ingrediente o insumo maestro existente
-   */
-  updateIngredient(ingredientId: string, req: CreateIngredientRequest): Observable<IngredientDto> {
-    return this.http.put<IngredientDto>(`${this.baseUrl}/ingredients/${ingredientId}`, req);
-  }
-
-  /**
-   * Elimina suavemente un ingrediente con resolución opcional de dependencias
-   */
-  deleteIngredient(ingredientId: string, request?: LifecycleExecutionRequest): Observable<void> {
-    return this.http.delete<void>(
-      `${this.baseUrl}/ingredients/${ingredientId}`,
-      request ? { body: request } : undefined
-    );
-  }
-
-  /**
-   * Vincula un insumo existente del catálogo a su ítem de inventario (1 clic)
-   */
-  linkIngredientToInventory(
-    ingredientId: string,
-    req?: LinkIngredientInventoryRequest
-  ): Observable<IngredientDto> {
-    return this.http.post<IngredientDto>(
-      `${this.baseUrl}/ingredients/${ingredientId}/link-inventory`,
-      req ?? {}
     );
   }
 
@@ -505,8 +458,6 @@ export class CatalogService {
         return 'combos';
       case 'CATEGORY':
         return 'categories';
-      case 'INGREDIENT':
-        return 'ingredients';
       case 'MODIFIER_GROUP':
         return 'modifier-groups';
       case 'DAILY_MENU':

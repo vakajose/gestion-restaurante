@@ -16,8 +16,19 @@ import {
   AccessReportDto,
   AccessReportFilterParams,
   CoachCommissionsReportDto,
+  InventoryLotReportDto,
+  InventoryMovementReportDto,
   StockReportDto,
 } from '../../core/models/reports.models';
+import {
+  INVENTORY_NATURE_OPTIONS,
+  InventoryCategoryDto,
+  InventoryItemNature,
+  InventoryLotStatus,
+  MOVEMENT_REASON_OPTIONS,
+  MovementReason,
+} from '../../core/models/inventory.models';
+import { InventoryService } from '../../core/services/inventory.service';
 import { AccessDecision, CustomerDirectoryItemDto } from '../../core/models/gym.models';
 import { StaffMemberDto } from '../../core/models/staff.models';
 import {
@@ -30,9 +41,11 @@ import {
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
+  TablePaginationComponent,
+  UiBadgeColor,
 } from '../../shared/components/ui';
 
-type ReportTabId = 'access' | 'coaches' | 'stock';
+type ReportTabId = 'access' | 'coaches' | 'stock' | 'inventory-lots' | 'inventory-movements';
 
 interface ReportDefinition {
   id: ReportTabId;
@@ -84,10 +97,24 @@ const REPORT_MODULES: ReportModuleGroup[] = [
     reports: [
       {
         id: 'stock',
-        label: 'Stock Actual de Inventario',
+        label: 'Existencias y Valorización',
         testId: 'reports-tab-stock',
         summary:
-          'Consulta existencias reales, costos promedio y valorización de almacén e inventario por sucursal (independiente del catálogo comercial de venta). Sirve para anticipar reposiciones y controlar insumos con stock mínimo o agotado.',
+          'Consulta existencias reales, costo promedio y valorización por categoría y naturaleza (por sucursal o consolidado multi-sucursal). Sirve para anticipar reposiciones y controlar artículos críticos.',
+      },
+      {
+        id: 'inventory-lots',
+        label: 'Lotes, Vencimientos y Costos',
+        testId: 'reports-tab-inventory-lots',
+        summary:
+          'Audita lotes activos, fechas de vencimiento con semáforo de 4 estados y comparativa dual entre costo real del lote y costo promedio ponderado (CPP).',
+      },
+      {
+        id: 'inventory-movements',
+        label: 'Movimientos y Mermas',
+        testId: 'reports-tab-inventory-movements',
+        summary:
+          'Desglosa compras, ventas POS, consumo operativo interno, mermas/vencimientos y ajustes de conteo físico en un rango de fechas según la zona horaria de la sucursal.',
       },
     ],
   },
@@ -164,6 +191,7 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
     IconComponent,
     InteractiveBarChartComponent,
     SearchableSelectComponent,
+    TablePaginationComponent,
   ],
   template: `
     <app-page-wrapper
@@ -236,7 +264,7 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
 
       <!-- Barra de Filtros en Vivo -->
       <section class="tecton-card p-3.5 mb-5 flex flex-wrap items-end gap-3 text-xs">
-        @if (activeTab() !== 'stock') {
+        @if (activeTab() === 'inventory-movements' || activeTab() === 'access' || activeTab() === 'coaches') {
           <div>
             <label for="reports-filter-from" class="font-semibold text-bodytext block mb-1">Desde</label>
             <input
@@ -349,14 +377,168 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
           </div>
         }
         @if (activeTab() === 'stock') {
+          <div>
+            <label for="rep-stock-cat" class="font-semibold text-bodytext block mb-1">Categoría</label>
+            <select
+              id="rep-stock-cat"
+              data-testid="reports-stock-category"
+              [ngModel]="invCategoryId()"
+              (ngModelChange)="invCategoryId.set($event); stockPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todas las categorías</option>
+              @for (cat of inventoryCategories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.code }} · {{ cat.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="rep-stock-nature" class="font-semibold text-bodytext block mb-1">Naturaleza</label>
+            <select
+              id="rep-stock-nature"
+              data-testid="reports-stock-nature"
+              [ngModel]="invNature()"
+              (ngModelChange)="invNature.set($event); stockPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todas</option>
+              @for (opt of natureOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
           <label class="inline-flex items-center gap-2 cursor-pointer py-1.5 font-semibold text-link">
             <input
               type="checkbox"
+              data-testid="reports-stock-low-only"
               [ngModel]="lowStockOnly()"
-              (ngModelChange)="lowStockOnly.set(!!$event); loadActiveTab()"
+              (ngModelChange)="lowStockOnly.set(!!$event); stockPage.set(0); loadActiveTab()"
             />
-            <span>Mostrar solo stock bajo o agotado</span>
+            <span>Solo stock bajo o agotado</span>
           </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer py-1.5 font-semibold text-link">
+            <input
+              type="checkbox"
+              data-testid="reports-stock-consolidated"
+              [ngModel]="stockConsolidated()"
+              (ngModelChange)="stockConsolidated.set(!!$event); stockPage.set(0); loadActiveTab()"
+            />
+            <span>Consolidado multi-sucursal</span>
+          </label>
+        }
+        @if (activeTab() === 'inventory-lots') {
+          <div>
+            <label for="rep-lot-cat" class="font-semibold text-bodytext block mb-1">Categoría</label>
+            <select
+              id="rep-lot-cat"
+              [ngModel]="invCategoryId()"
+              (ngModelChange)="invCategoryId.set($event); lotsPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todas</option>
+              @for (cat of inventoryCategories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.code }} · {{ cat.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="rep-lot-nature" class="font-semibold text-bodytext block mb-1">Naturaleza</label>
+            <select
+              id="rep-lot-nature"
+              [ngModel]="invNature()"
+              (ngModelChange)="invNature.set($event); lotsPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todas</option>
+              @for (opt of natureOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="rep-lot-status" class="font-semibold text-bodytext block mb-1">Estado Lote</label>
+            <select
+              id="rep-lot-status"
+              [ngModel]="lotStatus()"
+              (ngModelChange)="lotStatus.set($event); lotsPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todos</option>
+              <option value="ACTIVE">Activos</option>
+              <option value="EXPIRED">Vencidos</option>
+              <option value="EXHAUSTED">Agotados</option>
+              <option value="BLOCKED">Bloqueados</option>
+            </select>
+          </div>
+          <div>
+            <label for="rep-lot-days" class="font-semibold text-bodytext block mb-1">Por vencer en</label>
+            <select
+              id="rep-lot-days"
+              data-testid="reports-lots-expiring-days"
+              [ngModel]="expiringWithinDays()"
+              (ngModelChange)="expiringWithinDays.set($event); lotsPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Cualquier fecha</option>
+              <option value="30">Próximos 30 días</option>
+              <option value="60">Próximos 60 días</option>
+              <option value="90">Próximos 90 días</option>
+            </select>
+          </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer py-1.5 font-semibold text-error">
+            <input
+              type="checkbox"
+              data-testid="reports-lots-expired-only"
+              [ngModel]="expiredLotsOnly()"
+              (ngModelChange)="expiredLotsOnly.set(!!$event); lotsPage.set(0); loadActiveTab()"
+            />
+            <span>Solo vencidos</span>
+          </label>
+        }
+        @if (activeTab() === 'inventory-movements') {
+          <div>
+            <label for="rep-mov-cat" class="font-semibold text-bodytext block mb-1">Categoría</label>
+            <select
+              id="rep-mov-cat"
+              [ngModel]="invCategoryId()"
+              (ngModelChange)="invCategoryId.set($event); movPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todas</option>
+              @for (cat of inventoryCategories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.code }} · {{ cat.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="rep-mov-nature" class="font-semibold text-bodytext block mb-1">Naturaleza</label>
+            <select
+              id="rep-mov-nature"
+              [ngModel]="invNature()"
+              (ngModelChange)="invNature.set($event); movPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todas</option>
+              @for (opt of natureOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="rep-mov-reason" class="font-semibold text-bodytext block mb-1">Motivo</label>
+            <select
+              id="rep-mov-reason"
+              data-testid="reports-movements-reason"
+              [ngModel]="movementReasonFilter()"
+              (ngModelChange)="movementReasonFilter.set($event); movPage.set(0); loadActiveTab()"
+              class="px-2.5 py-1.5 rounded border border-border bg-surface text-link"
+            >
+              <option value="">Todos los motivos</option>
+              @for (opt of reasonOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
         }
       </section>
 
@@ -557,9 +739,12 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
-                  @for (item of s.items; track item.id) {
+                  @for (item of pagedStockItems(); track item.inventoryItemId + (item.id || '')) {
                     <tr>
-                      <td class="px-3 py-2.5 font-bold">{{ item.itemName }}</td>
+                      <td class="px-3 py-2.5">
+                        <span class="font-mono text-[11px] text-primary block">{{ item.itemCode }}</span>
+                        <span class="font-bold">{{ item.itemName }}</span>
+                      </td>
                       <td class="px-3 py-2.5 text-right font-mono">{{ item.currentQuantity }} {{ item.unit }}</td>
                       <td class="px-3 py-2.5 text-right font-mono">{{ item.minStock }}</td>
                       <td class="px-3 py-2.5 text-right font-mono">Bs. {{ item.totalValue | number:'1.2-2' }}</td>
@@ -577,6 +762,201 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
                 </tbody>
               </table>
             </div>
+            <div class="p-3 border-t border-border">
+              <app-table-pagination
+                [totalItems]="s.items.length"
+                [page]="stockPage()"
+                [pageSize]="reportPageSize()"
+                testId="reports-stock-pagination"
+                (pageChange)="stockPage.set($event)"
+                (pageSizeChange)="reportPageSize.set($event); stockPage.set(0)"
+              />
+            </div>
+          </section>
+        }
+      }
+
+      <!-- VISTA 4: LOTES, VENCIMIENTOS Y COSTOS DUALES (PB-100 / ADR-0044) -->
+      @if (activeTab() === 'inventory-lots') {
+        @if (lotsReport(); as lr) {
+          <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Lotes Activos</span>
+              <strong class="text-2xl font-bold text-primary">{{ lr.totalActiveLots }}</strong>
+            </div>
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Vencidos ({{ lr.expiredLotsCount }})</span>
+              <strong class="text-2xl font-bold text-error">Bs. {{ lr.expiredValue | number:'1.2-2' }}</strong>
+            </div>
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Por Vencer ({{ lr.expiringSoonCount }})</span>
+              <strong class="text-2xl font-bold text-warning">Bs. {{ lr.expiringSoonValue | number:'1.2-2' }}</strong>
+            </div>
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Val. Lote vs CPP</span>
+              <strong class="text-lg font-bold text-link dark:text-white block">Bs. {{ lr.totalLotValuation | number:'1.2-2' }}</strong>
+              <span class="text-[11px] text-bodytext">CPP: Bs. {{ lr.totalWacValuation | number:'1.2-2' }}</span>
+            </div>
+          </section>
+
+          <section class="tecton-card overflow-hidden">
+            <div class="p-3.5 border-b border-border">
+              <h3 class="text-sm font-bold text-link dark:text-white">Comparativa Dual de Costos por Lote (Lote vs CPP)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs" data-testid="reports-lots-table">
+                <thead>
+                  <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                    <th class="px-3 py-2.5">Artículo / Lote</th>
+                    <th class="px-3 py-2.5">Vencimiento</th>
+                    <th class="px-3 py-2.5 text-right">Stock</th>
+                    <th class="px-3 py-2.5 text-right">Costo Lote</th>
+                    <th class="px-3 py-2.5 text-right">Costo CPP</th>
+                    <th class="px-3 py-2.5 text-right">Delta (Bs.)</th>
+                    <th class="px-3 py-2.5">Semáforo</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  @for (row of pagedLotRows(); track row.lotId) {
+                    <tr>
+                      <td class="px-3 py-2.5">
+                        <span class="font-bold block">{{ row.itemCode }} · {{ row.itemName }}</span>
+                        <span class="font-mono text-[11px] text-bodytext">Lote: {{ row.lotCode }}</span>
+                      </td>
+                      <td class="px-3 py-2.5 font-mono">
+                        {{ row.expirationDate || 'Sin venc.' }}
+                        @if (row.daysToExpiration !== undefined && row.daysToExpiration !== null) {
+                          <span class="block text-[10px] text-bodytext">({{ row.daysToExpiration }} d)</span>
+                        }
+                      </td>
+                      <td class="px-3 py-2.5 text-right font-mono">{{ row.currentQuantity }} {{ row.unit }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono font-semibold">Bs. {{ row.lotUnitCost | number:'1.2-2' }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-bodytext">Bs. {{ row.wacUnitCost | number:'1.2-2' }}</td>
+                      <td
+                        class="px-3 py-2.5 text-right font-mono font-bold"
+                        [ngClass]="(row.lotTotalValue - row.wacTotalValue) >= 0 ? 'text-primary' : 'text-warning'"
+                      >
+                        {{ (row.lotTotalValue - row.wacTotalValue) >= 0 ? '+' : '' }}{{ (row.lotTotalValue - row.wacTotalValue) | number:'1.2-2' }}
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <app-badge [color]="getExpiryBadgeColor(row.expirySemaphore)">
+                          {{ getExpiryLabel(row.expirySemaphore) }}
+                        </app-badge>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="7" class="px-4 py-6 text-center text-bodytext">No se encontraron lotes con los filtros actuales.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="p-3 border-t border-border">
+              <app-table-pagination
+                [totalItems]="lr.lots.length"
+                [page]="lotsPage()"
+                [pageSize]="reportPageSize()"
+                testId="reports-lots-pagination"
+                (pageChange)="lotsPage.set($event)"
+                (pageSizeChange)="reportPageSize.set($event); lotsPage.set(0)"
+              />
+            </div>
+          </section>
+        }
+      }
+
+      <!-- VISTA 5: MOVIMIENTOS Y MERMAS (PB-100 / ADR-0044) -->
+      @if (activeTab() === 'inventory-movements') {
+        @if (movementsReport(); as mr) {
+          <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Compras</span>
+              <strong class="text-lg font-bold text-success">Bs. {{ mr.purchasesTotalValue | number:'1.2-2' }}</strong>
+            </div>
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Ventas POS</span>
+              <strong class="text-lg font-bold text-primary">Bs. {{ mr.posSalesTotalValue | number:'1.2-2' }}</strong>
+            </div>
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Consumo Operativo</span>
+              <strong class="text-lg font-bold text-link dark:text-white">Bs. {{ mr.operationalConsumptionTotalValue | number:'1.2-2' }}</strong>
+            </div>
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Mermas / Vencidos</span>
+              <strong class="text-lg font-bold text-error">Bs. {{ mr.wasteAndExpiredTotalValue | number:'1.2-2' }}</strong>
+            </div>
+            <div class="tecton-card p-3.5">
+              <span class="text-[11px] uppercase font-semibold text-bodytext block">Ajustes Conteo</span>
+              <strong class="text-lg font-bold text-warning">Bs. {{ mr.countAdjustmentNetValue | number:'1.2-2' }}</strong>
+            </div>
+          </section>
+
+          <div class="mb-5">
+            <app-interactive-bar-chart
+              title="Desglose Valorizado de Movimientos"
+              subtitle="Totales en Bs. según categoría operativa en el período"
+              [data]="movementsChartData()"
+              [series]="movementsChartSeries"
+              valuePrefix="Bs. "
+              [decimals]="2"
+            ></app-interactive-bar-chart>
+          </div>
+
+          <section class="tecton-card overflow-hidden">
+            <div class="p-3.5 border-b border-border">
+              <h3 class="text-sm font-bold text-link dark:text-white">Detalle de Movimientos Valorizados</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs" data-testid="reports-movements-table">
+                <thead>
+                  <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                    <th class="px-3 py-2.5">Fecha</th>
+                    <th class="px-3 py-2.5">Artículo</th>
+                    <th class="px-3 py-2.5">Tipo / Motivo</th>
+                    <th class="px-3 py-2.5 text-right">Cantidad</th>
+                    <th class="px-3 py-2.5 text-right">Valor (Bs.)</th>
+                    <th class="px-3 py-2.5">Notas</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  @for (row of pagedMovementRows(); track row.movementId) {
+                    <tr>
+                      <td class="px-3 py-2.5 font-mono whitespace-nowrap">{{ row.movementDate | date:'dd/MM/yyyy HH:mm' }}</td>
+                      <td class="px-3 py-2.5">
+                        <span class="font-bold block">{{ row.itemCode }} · {{ row.itemName }}</span>
+                        @if (row.lotCode) {
+                          <span class="text-[10px] font-mono text-bodytext">Lote: {{ row.lotCode }}</span>
+                        }
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <span class="font-semibold block">{{ row.movementType }}</span>
+                        @if (row.movementReason) {
+                          <span class="text-[10px] text-bodytext">{{ row.movementReason }}</span>
+                        }
+                      </td>
+                      <td class="px-3 py-2.5 text-right font-mono">{{ row.quantity }} {{ row.unit }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono font-semibold">Bs. {{ row.totalCost | number:'1.2-2' }}</td>
+                      <td class="px-3 py-2.5 text-bodytext">{{ row.notes || '—' }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="6" class="px-4 py-6 text-center text-bodytext">Sin movimientos en el período seleccionado.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="p-3 border-t border-border">
+              <app-table-pagination
+                [totalItems]="mr.movements.length"
+                [page]="movPage()"
+                [pageSize]="reportPageSize()"
+                testId="reports-movements-pagination"
+                (pageChange)="movPage.set($event)"
+                (pageSizeChange)="reportPageSize.set($event); movPage.set(0)"
+              />
+            </div>
           </section>
         }
       }
@@ -586,6 +966,7 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
 export class ReportsComponent implements OnInit {
   private readonly reportsService = inject(ReportsService);
   private readonly staffService = inject(StaffService);
+  private readonly inventoryService = inject(InventoryService, { optional: true });
   private readonly customerService = inject(CustomerService, { optional: true });
   private readonly branchContextService = inject(BranchContextService);
   private readonly companyService = inject(CompanyService, { optional: true });
@@ -595,6 +976,8 @@ export class ReportsComponent implements OnInit {
   readonly reportModules = REPORT_MODULES;
   readonly hoursOfDay = HOURS_OF_DAY;
   readonly decisionOptions = DECISION_OPTIONS;
+  readonly natureOptions = INVENTORY_NATURE_OPTIONS;
+  readonly reasonOptions = MOVEMENT_REASON_OPTIONS;
 
   readonly activeTab = signal<ReportTabId>('access');
   readonly fromDate = signal<string>(new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10));
@@ -605,12 +988,42 @@ export class ReportsComponent implements OnInit {
   readonly selectedDecision = signal<AccessDecision | ''>('');
   readonly selectedCoachId = signal<string>('');
   readonly lowStockOnly = signal<boolean>(false);
+  readonly stockConsolidated = signal<boolean>(false);
+  readonly invCategoryId = signal<string>('');
+  readonly invNature = signal<InventoryItemNature | ''>('');
+  readonly lotStatus = signal<InventoryLotStatus | ''>('');
+  readonly expiringWithinDays = signal<string>('');
+  readonly expiredLotsOnly = signal<boolean>(false);
+  readonly movementReasonFilter = signal<MovementReason | ''>('');
+  readonly reportPageSize = signal<number>(20);
+  readonly stockPage = signal<number>(0);
+  readonly lotsPage = signal<number>(0);
+  readonly movPage = signal<number>(0);
 
   readonly coachesList = signal<StaffMemberDto[]>([]);
+  readonly inventoryCategories = signal<InventoryCategoryDto[]>([]);
   readonly customersDirectory = signal<CustomerDirectoryItemDto[]>([]);
   readonly accessReport = signal<AccessReportDto | null>(null);
   readonly coachReport = signal<CoachCommissionsReportDto | null>(null);
   readonly stockReport = signal<StockReportDto | null>(null);
+  readonly lotsReport = signal<InventoryLotReportDto | null>(null);
+  readonly movementsReport = signal<InventoryMovementReportDto | null>(null);
+
+  readonly pagedStockItems = computed(() => {
+    const items = this.stockReport()?.items ?? [];
+    const start = this.stockPage() * this.reportPageSize();
+    return items.slice(start, start + this.reportPageSize());
+  });
+  readonly pagedLotRows = computed(() => {
+    const rows = this.lotsReport()?.lots ?? [];
+    const start = this.lotsPage() * this.reportPageSize();
+    return rows.slice(start, start + this.reportPageSize());
+  });
+  readonly pagedMovementRows = computed(() => {
+    const rows = this.movementsReport()?.movements ?? [];
+    const start = this.movPage() * this.reportPageSize();
+    return rows.slice(start, start + this.reportPageSize());
+  });
 
   readonly activeReportMeta = computed<ReportDefinition>(() => {
     const tab = this.activeTab();
@@ -657,6 +1070,21 @@ export class ReportsComponent implements OnInit {
   readonly stockChartSeries: BarChartSeries[] = [
     { key: 'qty', label: 'Cantidad Disponible', colorClass: 'fill-primary', dotClass: 'bg-primary' },
   ];
+  readonly movementsChartSeries: BarChartSeries[] = [
+    { key: 'amount', label: 'Valor (Bs.)', colorClass: 'fill-primary', dotClass: 'bg-primary' },
+  ];
+
+  readonly movementsChartData = computed<BarChartPoint[]>(() => {
+    const mr = this.movementsReport();
+    if (!mr) return [];
+    return [
+      { label: 'Compras', values: { amount: mr.purchasesTotalValue } },
+      { label: 'Ventas POS', values: { amount: mr.posSalesTotalValue } },
+      { label: 'Consumo', values: { amount: mr.operationalConsumptionTotalValue } },
+      { label: 'Mermas', values: { amount: mr.wasteAndExpiredTotalValue } },
+      { label: 'Conteo', values: { amount: Math.abs(mr.countAdjustmentNetValue) } },
+    ];
+  });
 
   readonly accessChartData = computed<BarChartPoint[]>(() =>
     (this.accessReport()?.dailySeries ?? []).map((d) => ({
@@ -696,7 +1124,37 @@ export class ReportsComponent implements OnInit {
       next: (list) => this.customersDirectory.set(list ?? []),
       error: () => undefined,
     });
+    this.inventoryService?.loadCategories?.(true)?.subscribe({
+      next: (cats) => this.inventoryCategories.set(cats ?? []),
+      error: () => undefined,
+    });
     this.loadActiveTab();
+  }
+
+  getExpiryBadgeColor(semaphore: string): UiBadgeColor {
+    switch (semaphore) {
+      case 'EXPIRED':
+        return 'error';
+      case 'WARNING':
+        return 'warning';
+      case 'OK':
+        return 'success';
+      default:
+        return 'neutral';
+    }
+  }
+
+  getExpiryLabel(semaphore: string): string {
+    switch (semaphore) {
+      case 'EXPIRED':
+        return 'Vencido';
+      case 'WARNING':
+        return 'Por vencer';
+      case 'OK':
+        return 'Vigente';
+      default:
+        return 'Sin vencimiento';
+    }
   }
 
   formatHour(hour: number): string {
@@ -750,7 +1208,48 @@ export class ReportsComponent implements OnInit {
         });
       return;
     }
-    this.reportsService.getStockReport(branchId, this.lowStockOnly()).subscribe({
+    if (tab === 'inventory-lots') {
+      this.reportsService
+        .getInventoryLotsReport({
+          branchId,
+          categoryId: this.invCategoryId() || null,
+          itemNature: this.invNature() || null,
+          status: this.lotStatus() || null,
+          expiringWithinDays: this.expiringWithinDays() ? Number(this.expiringWithinDays()) : null,
+          expiredOnly: this.expiredLotsOnly(),
+        })
+        .subscribe({
+          next: (res) => this.lotsReport.set(res),
+        });
+      return;
+    }
+    if (tab === 'inventory-movements') {
+      this.reportsService
+        .getInventoryMovementsReport({
+          branchId,
+          from: this.fromDate(),
+          to: this.toDate(),
+          categoryId: this.invCategoryId() || null,
+          itemNature: this.invNature() || null,
+          movementReason: this.movementReasonFilter() || null,
+        })
+        .subscribe({
+          next: (res) => this.movementsReport.set(res),
+        });
+      return;
+    }
+    const hasExtraStockFilters =
+      Boolean(this.invCategoryId()) || Boolean(this.invNature()) || this.stockConsolidated();
+    const stock$ = hasExtraStockFilters
+      ? this.reportsService.getStockReport({
+          branchId,
+          categoryId: this.invCategoryId() || null,
+          itemNature: this.invNature() || null,
+          lowStockOnly: this.lowStockOnly(),
+          consolidated: this.stockConsolidated(),
+        })
+      : this.reportsService.getStockReport(branchId, this.lowStockOnly());
+    stock$.subscribe({
       next: (res) => this.stockReport.set(res),
     });
   }
@@ -808,6 +1307,49 @@ export class ReportsComponent implements OnInit {
           row.totalCommission.toFixed(2),
         ]),
       };
+    } else if (tab === 'inventory-lots') {
+      const lr = this.lotsReport();
+      kpis = [
+        { label: 'Lotes Activos', value: String(lr?.totalActiveLots ?? 0) },
+        { label: 'Vencidos (Bs.)', value: (lr?.expiredValue ?? 0).toFixed(2) },
+        { label: 'Por Vencer (Bs.)', value: (lr?.expiringSoonValue ?? 0).toFixed(2) },
+        { label: 'Val. Lote / CPP', value: `${(lr?.totalLotValuation ?? 0).toFixed(2)} / ${(lr?.totalWacValuation ?? 0).toFixed(2)}` },
+      ];
+      payload = {
+        title: 'Reporte de Lotes, Vencimientos y Costos Duales',
+        subtitle: branchName,
+        columns: ['Artículo', 'Lote', 'Vencimiento', 'Cantidad', 'Costo Lote', 'Costo CPP', 'Estado'],
+        rows: (lr?.lots ?? []).map((row) => [
+          `${row.itemCode} · ${row.itemName}`,
+          row.lotCode,
+          row.expirationDate || 'Sin venc.',
+          `${row.currentQuantity} ${row.unit}`,
+          row.lotUnitCost.toFixed(2),
+          row.wacUnitCost.toFixed(2),
+          this.getExpiryLabel(row.expirySemaphore),
+        ]),
+      };
+    } else if (tab === 'inventory-movements') {
+      const mr = this.movementsReport();
+      kpis = [
+        { label: 'Compras (Bs.)', value: (mr?.purchasesTotalValue ?? 0).toFixed(2) },
+        { label: 'Ventas POS (Bs.)', value: (mr?.posSalesTotalValue ?? 0).toFixed(2) },
+        { label: 'Consumo Op. (Bs.)', value: (mr?.operationalConsumptionTotalValue ?? 0).toFixed(2) },
+        { label: 'Mermas (Bs.)', value: (mr?.wasteAndExpiredTotalValue ?? 0).toFixed(2) },
+      ];
+      payload = {
+        title: 'Reporte de Movimientos y Mermas de Inventario',
+        subtitle: `${branchName} · Rango ${this.fromDate()} a ${this.toDate()}`,
+        columns: ['Fecha', 'Artículo', 'Tipo', 'Motivo', 'Cantidad', 'Valor (Bs.)'],
+        rows: (mr?.movements ?? []).map((row) => [
+          row.movementDate,
+          `${row.itemCode} · ${row.itemName}`,
+          row.movementType,
+          row.movementReason || '—',
+          `${row.quantity} ${row.unit}`,
+          row.totalCost.toFixed(2),
+        ]),
+      };
     } else {
       const s = this.stockReport();
       kpis = [
@@ -817,10 +1359,11 @@ export class ReportsComponent implements OnInit {
         { label: 'Valorizado', value: `Bs. ${(s?.totalInventoryValue ?? 0).toFixed(2)}` },
       ];
       payload = {
-        title: 'Reporte de Stock Actual de Inventario',
-        subtitle: `${branchName}${this.lowStockOnly() ? ' · Solo stock bajo/agotado' : ''}`,
-        columns: ['Ítem', 'Cantidad', 'Unidad', 'Mínimo Alerta', 'Valor (Bs.)'],
+        title: 'Reporte de Existencias y Valorización de Inventario',
+        subtitle: `${this.stockConsolidated() ? 'Consolidado Multi-Sucursal' : branchName}${this.lowStockOnly() ? ' · Solo stock bajo/agotado' : ''}`,
+        columns: ['Código', 'Artículo', 'Cantidad', 'Unidad', 'Mínimo', 'Valor (Bs.)'],
         rows: (s?.items ?? []).map((i) => [
+          i.itemCode,
           i.itemName,
           String(i.currentQuantity),
           i.unit,

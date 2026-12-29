@@ -130,7 +130,7 @@ export class OnboardingTourService {
 
     const orderSlipLabel = labels['orderSlipLabel'] || 'Ticket de Venta';
     const sellablePlural = labels['sellablePlural'] || 'Productos / Servicios';
-    const ingredientPlural = labels['ingredientPlural'] || 'Materias Primas';
+    const ingredientPlural = labels['ingredientPlural'] || 'Artículos de Inventario';
 
     return [
       {
@@ -189,7 +189,7 @@ export class OnboardingTourService {
         title: `Hito 4: Inventario, ${ingredientPlural} y Kardex`,
         subtitle: `Control de Stock Opcional y Costos (/inventory)`,
         description:
-          `El Kardex es opcional para empezar: puedes vender ítems sin descuento por composición, o vincular ${ingredientPlural.toLowerCase()} para descontar stock automáticamente en cada venta y controlar costos reales y mermas.`,
+          `El Kardex es opcional para empezar: puedes vender ítems sin descuento por composición, o vincular artículos de ${ingredientPlural.toLowerCase()} para descontar stock automáticamente en cada venta y controlar costos reales y mermas.`,
         icon: '📦',
         route: '/inventory',
         queryParams: { tab: 'kardex' },

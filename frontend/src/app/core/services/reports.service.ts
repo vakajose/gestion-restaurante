@@ -5,7 +5,12 @@ import {
   AccessReportDto,
   AccessReportFilterParams,
   CoachCommissionsReportDto,
+  InventoryLotReportDto,
+  InventoryLotReportFilterParams,
+  InventoryMovementReportDto,
+  InventoryMovementReportFilterParams,
   StockReportDto,
+  StockReportFilterParams,
 } from '../models/reports.models';
 
 @Injectable({
@@ -50,10 +55,51 @@ export class ReportsService {
     return this.http.get<CoachCommissionsReportDto>(`${this.baseUrl}/coach-commissions`, { params });
   }
 
-  getStockReport(branchId?: string | null, lowStockOnly = false): Observable<StockReportDto> {
+  getStockReport(
+    branchIdOrFilters?: string | StockReportFilterParams | null,
+    lowStockOnly = false
+  ): Observable<StockReportDto> {
     let params = new HttpParams();
-    if (branchId) params = params.set('branchId', branchId);
-    params = params.set('lowStockOnly', String(lowStockOnly));
+    if (typeof branchIdOrFilters === 'object' && branchIdOrFilters !== null) {
+      const f = branchIdOrFilters;
+      if (f.branchId && !f.consolidated) params = params.set('branchId', f.branchId);
+      if (f.categoryId) params = params.set('categoryId', f.categoryId);
+      if (f.itemNature) params = params.set('itemNature', f.itemNature);
+      params = params.set('lowStockOnly', String(Boolean(f.lowStockOnly)));
+      if (f.consolidated) params = params.set('consolidated', 'true');
+    } else {
+      if (branchIdOrFilters) params = params.set('branchId', branchIdOrFilters);
+      params = params.set('lowStockOnly', String(lowStockOnly));
+    }
     return this.http.get<StockReportDto>(`${this.baseUrl}/stock`, { params });
+  }
+
+  getInventoryLotsReport(
+    filters: InventoryLotReportFilterParams = {}
+  ): Observable<InventoryLotReportDto> {
+    let params = new HttpParams();
+    if (filters.branchId) params = params.set('branchId', filters.branchId);
+    if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
+    if (filters.itemNature) params = params.set('itemNature', filters.itemNature);
+    if (filters.status) params = params.set('status', filters.status);
+    if (filters.expiringWithinDays !== undefined && filters.expiringWithinDays !== null) {
+      params = params.set('expiringWithinDays', String(filters.expiringWithinDays));
+    }
+    if (filters.expiredOnly) params = params.set('expiredOnly', 'true');
+    return this.http.get<InventoryLotReportDto>(`${this.baseUrl}/inventory-lots`, { params });
+  }
+
+  getInventoryMovementsReport(
+    filters: InventoryMovementReportFilterParams = {}
+  ): Observable<InventoryMovementReportDto> {
+    let params = new HttpParams();
+    if (filters.branchId) params = params.set('branchId', filters.branchId);
+    if (filters.from) params = params.set('from', filters.from);
+    if (filters.to) params = params.set('to', filters.to);
+    if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
+    if (filters.itemNature) params = params.set('itemNature', filters.itemNature);
+    if (filters.movementType) params = params.set('movementType', filters.movementType);
+    if (filters.movementReason) params = params.set('movementReason', filters.movementReason);
+    return this.http.get<InventoryMovementReportDto>(`${this.baseUrl}/inventory-movements`, { params });
   }
 }

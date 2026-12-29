@@ -799,7 +799,7 @@ describe('PosComponent', () => {
             name: 'Extra Cheddar',
             additionalPrice: 5.0,
             unitPrice: 5.0,
-            ingredientId: undefined,
+            inventoryItemId: undefined,
             quantityConsumed: 0.05,
           },
         ]
@@ -855,7 +855,7 @@ describe('PosComponent', () => {
             name: 'Extra Cheddar',
             additionalPrice: 5.0,
             unitPrice: 5.0,
-            ingredientId: undefined,
+            inventoryItemId: undefined,
             quantityConsumed: 0.05,
           },
         ]
