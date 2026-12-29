@@ -35,11 +35,12 @@ status: "active"
 ### PB-117 [`INI-01`] [WIKI/UX/ONBOARDING]: Rediseño de Wiki y Manuales para Usuario Final
 - **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Experiencia Operativa y Capacitación de Clientes
 - **Prioridad:** `P0 - Crítica (Capacitación inmediata con primer cliente)`
-- **Estado:** `En Curso (Fase 1: Investigación de estrategias exitosas de documentación end-user)`
+- **Estado:** `En Curso (Fase 2 completada: Estándar y 6 pantallas Stitch aprobadas en TASK-1103; lista para construcción TASK-1104 / 1111 / 1112)`
 - **Contexto:** La Wiki In-App (`/help/wiki`) actual es funcional pero excesivamente textual y poco amigable para usuarios finales no técnicos durante capacitaciones.
 - **Alcance Acordado:**
-  1. **Estudio de Estrategias de Documentación End-User:** Investigar enfoques probados en productos modernos (ej. Diátaxis, VS Code Release Notes, Notion/Linear/Stripe/Intercom Help Centers) para elegir la estructura, tono y patrón visual óptimo (y luego estandarizarlo vía `/learn`).
-  2. **Rediseño Prioritario de Flujos Principales:** Aplicar el estándar elegido a los flujos clave de capacitación del cliente (arranque/navegación, caja y POS, socios/recepción/kiosco, catálogo e inventario) incorporando recursos visuales/multimedia optimizados.
+  1. **Estándar y Diseño (`TASK-1103` ✅):** Investigación de referentes (Diátaxis adaptado, Notion, Intercom, Linear, Square POS), 6 pantallas en Stitch (`PowerFit Gym POS & Attendance`) y especificación en [`docs/sdd/06_wiki_end_user_standard.md`](../../sdd/06_wiki_end_user_standard.md).
+  2. **Capacitación Inmediata (`TASK-1104`, `TASK-1111`, `TASK-1112`):** Rediseño shell/parser con navegación de subnivel en Topbar y scroll interno por componente, Checklist de Primer Día auto-ocultable, capturas Playwright `.webp`, diagramas SVG a color, micro-clips puntuales y guías completas de *Empieza aquí* y *Operación por Área*.
+  3. **Fases Posteriores (`TASK-1113`, `TASK-1114`):** Referencia granular de parámetros (tabla filtrable + vista rápida) y futuro asistente IA contextual agnóstico al proveedor (configurable en Backoffice con control de créditos).
 
 ---
 
