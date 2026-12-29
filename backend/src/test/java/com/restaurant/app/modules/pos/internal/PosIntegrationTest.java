@@ -439,9 +439,7 @@ class PosIntegrationTest {
                 SystemParameter.POS_MIXED_PAYMENT_ENABLED,
                 ParameterScope.BRANCH,
                 tenantId,
-                branchId,
-                null,
-                "Restaurar pago mixto tras prueba"
+                branchId
             );
         }
     }
