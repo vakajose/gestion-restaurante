@@ -164,76 +164,13 @@
     </app-card>
   </div>
 
-  <!-- Pestañas de Auditoría -->
-  <div class="flex border-b border-border space-x-6 overflow-x-auto">
-    <button
-      data-testid="tab-shifts"
-      type="button"
-      (click)="activeTab.set('shifts')"
-      [class]="activeTab() === 'shifts'
-        ? 'border-primary text-primary font-semibold'
-        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-    >
-      <app-icon name="chart-square" size="sm"></app-icon>
-      <span>Turnos y Arqueos</span>
-      <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-medium bg-canvas text-gray-700 dark:text-gray-300">
-        {{ filteredShifts().length }}
-      </span>
-    </button>
-
-    <button
-      data-testid="tab-sessions"
-      type="button"
-      (click)="activeTab.set('sessions')"
-      [class]="activeTab() === 'sessions'
-        ? 'border-primary text-primary font-semibold'
-        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-    >
-      <app-icon name="receipt-list" size="sm"></app-icon>
-      <span>Jornadas</span>
-      @if (activeServiceSession()) {
-        <app-badge color="success" [pill]="true" size="sm">Activa</app-badge>
-      }
-    </button>
-
-    <button
-      data-testid="tab-expenses"
-      type="button"
-      (click)="activeTab.set('expenses')"
-      [class]="activeTab() === 'expenses'
-        ? 'border-primary text-primary font-semibold'
-        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer"
-    >
-      <app-icon name="wallet-money" size="sm"></app-icon>
-      <span>Auditoría de Gastos de Caja Menor</span>
-      @if (financeService.pendingApprovalCount() > 0) {
-        <app-badge color="warning" [pill]="true" size="sm">
-          {{ financeService.pendingApprovalCount() }}
-        </app-badge>
-      }
-    </button>
-
-    <button
-      data-testid="tab-authorizations"
-      type="button"
-      (click)="activeTab.set('authorizations')"
-      [class]="activeTab() === 'authorizations'
-        ? 'border-primary text-primary font-semibold'
-        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2 cursor-pointer"
-    >
-      <app-icon name="shield-user" size="sm"></app-icon>
-      <span>Bandeja de Autorizaciones</span>
-      @if (financeService.pendingAuthorizationCount() > 0) {
-        <app-badge color="warning" [pill]="true" size="sm">
-          {{ financeService.pendingAuthorizationCount() }}
-        </app-badge>
-      }
-    </button>
-  </div>
+  <!-- Pestañas de Auditoría (Design System v3.2 · proyectadas al Topbar) -->
+  <app-module-context-chips
+    [items]="contextTabs()"
+    [activeKey]="activeTab()"
+    ariaLabel="Secciones de Finanzas y Auditoría"
+    (tabChange)="onContextTabChange($event)"
+  ></app-module-context-chips>
 
   <!-- ========================================================================= -->
   <!-- TAB 0: JORNADAS OPERATIVAS Y CONSOLIDACIÓN DE SUCURSAL (TASK-812) -->

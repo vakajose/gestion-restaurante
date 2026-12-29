@@ -17,30 +17,13 @@
       </p>
     </div>
 
-    <!-- Pestañas Consolidadas de Empresa (ADR-0040) -->
-    <div
-      role="tablist"
-      aria-label="Secciones de Empresa"
-      class="flex flex-wrap bg-lightprimary dark:bg-dark p-1 rounded-xl border border-border dark:border-darkborder self-start gap-1"
-    >
-      @for (tab of visibleTabs(); track tab.tabKey) {
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === tab.tabKey"
-          [attr.data-testid]="tab.testId"
-          (click)="selectTab(tab.tabKey)"
-          [class.bg-white]="activeTab() === tab.tabKey"
-          [class.dark:bg-darkcard]="activeTab() === tab.tabKey"
-          [class.text-primary]="activeTab() === tab.tabKey"
-          [class.shadow-sm]="activeTab() === tab.tabKey"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all text-bodytext dark:text-darklink hover:text-link cursor-pointer"
-        >
-          <app-icon [name]="tab.icon" size="xs"></app-icon>
-          <span>{{ tab.label }}</span>
-        </button>
-      }
-    </div>
+    <!-- Pestañas Consolidadas de Empresa (Design System v3.2 · proyectadas al Topbar) -->
+    <app-module-context-chips
+      [items]="contextTabs()"
+      [activeKey]="activeTab()"
+      ariaLabel="Secciones de Empresa"
+      (tabChange)="onContextTabChange($event)"
+    ></app-module-context-chips>
   </div>
 
   <!-- Feedback Alert (Éxito / Error) -->

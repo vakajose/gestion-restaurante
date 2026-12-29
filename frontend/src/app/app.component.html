@@ -305,14 +305,14 @@
 
     <!-- Main Layout -->
     <div class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-      <!-- Topbar Transparente con Botones Flotantes Independientes alineados al margen (Design System v3.1 / Stitch) -->
+      <!-- Topbar Transparente Adaptativo de 3 Zonas (Design System v3.2 / Stitch Toolbar Standard) -->
       <header
         data-testid="app-topbar"
-        class="sticky top-0 z-30 h-14 bg-transparent shrink-0 pointer-events-none px-4 sm:px-6 pt-2 flex items-center"
+        class="sticky top-0 z-30 min-h-14 bg-transparent shrink-0 pointer-events-none px-4 sm:px-6 pt-2 pb-1 flex items-center"
       >
-        <div class="max-w-[1536px] mx-auto w-full flex items-center justify-between gap-3">
-          <!-- Flotantes Izquierdos (cada elemento con su propio contorno y sombra) -->
-          <div class="flex items-center gap-2.5 min-w-0">
+        <div class="max-w-[1536px] mx-auto w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-3">
+          <!-- Zona Izquierda: Menú, Volver a Aplicaciones (compacto con tabs), Sucursal y Caja (solo POS/Caja) -->
+          <div class="flex items-center gap-2 min-w-0 shrink-0 order-1">
             <button
               type="button"
               data-testid="sidebar-toggle-btn"
@@ -329,11 +329,19 @@
               <a
                 routerLink="/apps"
                 data-testid="topbar-apps-back-btn"
-                class="pointer-events-auto hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-surface shadow-sm hover:border-primary text-link hover:text-primary text-xs font-semibold transition-all shrink-0"
+                class="pointer-events-auto inline-flex items-center justify-center rounded-full border border-border bg-surface shadow-sm hover:border-primary text-link hover:text-primary text-xs font-semibold transition-all shrink-0"
+                [ngClass]="
+                  topbarContext.hasContext()
+                    ? 'w-9 h-9'
+                    : 'hidden sm:inline-flex gap-1.5 h-9 px-3'
+                "
                 title="Volver al hub de Aplicaciones"
+                aria-label="Volver al hub de Aplicaciones"
               >
                 <app-icon name="arrow-left" size="xs"></app-icon>
-                <span>Aplicaciones</span>
+                @if (!topbarContext.hasContext()) {
+                  <span>Aplicaciones</span>
+                }
               </a>
             }
 
@@ -343,12 +351,16 @@
                   type="button"
                   data-testid="branch-selector-btn"
                   (click)="toggleBranchDropdown()"
-                  class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-surface shadow-sm hover:border-primary text-link text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                  class="inline-flex items-center gap-2 h-9 px-3 rounded-full border border-border bg-surface shadow-sm hover:border-primary text-link text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                   aria-haspopup="true"
                   [attr.aria-expanded]="isBranchDropdownOpen()"
                 >
                   <span class="w-2 h-2 rounded-full bg-[#16a34a] dark:bg-emerald-400 shrink-0"></span>
-                  <span class="truncate max-w-[170px]" data-testid="active-branch-name">
+                  <span
+                    class="truncate"
+                    [ngClass]="topbarContext.hasContext() ? 'max-w-[120px] xl:max-w-[160px]' : 'max-w-[170px]'"
+                    data-testid="active-branch-name"
+                  >
                     {{ branchContextService.activeBranch()?.name ?? 'Seleccionar sucursal' }}
                   </span>
                   <app-icon name="alt-arrow-down" size="xs"></app-icon>
@@ -396,21 +408,25 @@
                 }
               </div>
             } @else if (branchContextService.activeBranch(); as branch) {
-              <div class="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-border shadow-sm shrink-0">
-                <span class="w-2 h-2 rounded-full bg-[#16a34a] dark:bg-emerald-400"></span>
-                <span data-testid="single-branch-name" class="font-semibold text-link text-xs">
+              <div class="pointer-events-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-surface border border-border shadow-sm shrink-0">
+                <span class="w-2 h-2 rounded-full bg-[#16a34a] dark:bg-emerald-400 shrink-0"></span>
+                <span
+                  data-testid="single-branch-name"
+                  class="font-semibold text-link text-xs truncate"
+                  [ngClass]="topbarContext.hasContext() ? 'max-w-[120px] xl:max-w-[160px]' : 'max-w-[170px]'"
+                >
                   {{ branch.name }}
                 </span>
               </div>
             }
 
-            <!-- Visor flotante independiente de Turno / Caja -->
+            <!-- Visor flotante de Turno / Caja (solo en /pos y /cash-control) -->
             @if (canSeeShiftIndicator()) {
               @if (hasOpenShift()) {
                 <a
                   routerLink="/cash-control"
                   data-testid="topbar-shift-pill"
-                  class="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-lightsuccess border border-success/30 text-success shadow-sm text-xs font-semibold shrink-0 hover:border-success transition-colors"
+                  class="pointer-events-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-lightsuccess border border-success/30 text-success shadow-sm text-xs font-semibold shrink-0 hover:border-success transition-colors"
                   title="Turno activo · Ir a Control de Caja"
                 >
                   <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -420,7 +436,7 @@
                 <a
                   routerLink="/cash-control"
                   data-testid="topbar-shift-pill"
-                  class="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-lighterror border border-error/30 text-error shadow-sm text-xs font-semibold shrink-0 hover:border-error transition-colors"
+                  class="pointer-events-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-lighterror border border-error/30 text-error shadow-sm text-xs font-semibold shrink-0 hover:border-error transition-colors"
                   title="Caja cerrada · Abrir turno en Control de Caja"
                 >
                   <span class="w-2 h-2 rounded-full bg-rose-500"></span>
@@ -430,17 +446,38 @@
             }
           </div>
 
-          <!-- Flotantes Derechos (cada elemento circular o cápsula independiente) -->
-          <div class="flex items-center gap-2 shrink-0">
+          <!-- Zona Central: Navegación Contextual de Pestañas / Subniveles del Módulo Activo -->
+          @if (topbarContext.config(); as ctx) {
+            <div
+              data-testid="topbar-context-slot"
+              class="pointer-events-auto order-3 w-full md:order-2 md:w-auto md:flex-1 min-w-0 flex justify-start md:justify-center"
+            >
+              <app-module-context-chips
+                [isHostInstance]="true"
+                [portalToTopbar]="false"
+                [items]="ctx.items"
+                [activeKey]="ctx.activeKey"
+                [ariaLabel]="ctx.ariaLabel"
+                [activeExtension]="ctx.activeExtension"
+                (tabChange)="ctx.onTabChange($event)"
+                (exitExtension)="ctx.onExitExtension()"
+              />
+            </div>
+          }
+
+          <!-- Zona Derecha: Tour Guiado, Temas, Claro/Oscuro y Accesos (colapso por densidad) -->
+          <div class="flex items-center gap-2 shrink-0 order-2 md:order-3">
             <button
               type="button"
               data-testid="restart-tour-btn"
               (click)="restartTour()"
-              class="pointer-events-auto px-3 py-1.5 rounded-full bg-lightprimary border border-primary/25 shadow-sm hover:bg-primary text-primary-soft-text hover:text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              class="pointer-events-auto rounded-full bg-lightprimary border border-primary/25 shadow-sm hover:bg-primary text-primary-soft-text hover:text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+              [ngClass]="topbarActionButtonClasses()"
               title="Iniciar Tour Guiado del Sistema"
+              aria-label="Iniciar Tour Guiado del Sistema"
             >
               <app-icon name="academic-cap" size="sm"></app-icon>
-              <span class="hidden md:inline">Tour Guiado</span>
+              <span [ngClass]="topbarLabelVisibilityClass()">Tour Guiado</span>
             </button>
 
             <div class="pointer-events-auto">
@@ -451,7 +488,7 @@
               type="button"
               data-testid="theme-toggle-btn"
               (click)="toggleTheme()"
-              class="pointer-events-auto w-9 h-9 rounded-full bg-surface border border-border shadow-sm text-bodytext hover:text-primary hover:border-primary transition-colors cursor-pointer flex items-center justify-center"
+              class="pointer-events-auto w-9 h-9 rounded-full bg-surface border border-border shadow-sm text-bodytext hover:text-primary hover:border-primary transition-colors cursor-pointer flex items-center justify-center shrink-0"
               title="Cambiar modo claro/oscuro"
               aria-label="Cambiar tema de la aplicación"
             >
@@ -463,7 +500,8 @@
                 type="button"
                 data-testid="live-attendance-toggle-btn"
                 (click)="toggleLiveAttendance()"
-                class="pointer-events-auto px-3 py-1.5 rounded-full border shadow-sm text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                class="pointer-events-auto relative rounded-full border shadow-sm text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                [ngClass]="topbarActionButtonClasses()"
                 [class.bg-primary]="rightSidebarService.isLiveAttendanceOpen()"
                 [class.text-white]="rightSidebarService.isLiveAttendanceOpen()"
                 [class.border-primary]="rightSidebarService.isLiveAttendanceOpen()"
@@ -471,10 +509,14 @@
                 [class.text-link]="!rightSidebarService.isLiveAttendanceOpen()"
                 [class.border-border]="!rightSidebarService.isLiveAttendanceOpen()"
                 [class.hover:border-primary]="!rightSidebarService.isLiveAttendanceOpen()"
-                title="Abrir panel de Ingresos en Vivo"
+                title="Abrir panel de Accesos en Vivo"
+                aria-label="Abrir panel de Accesos en Vivo"
               >
-                <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
-                <span class="hidden md:inline">En Vivo</span>
+                <span class="relative inline-flex items-center justify-center">
+                  <app-icon name="qr-code" size="sm"></app-icon>
+                  <span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-success live-dot-pulse ring-2 ring-surface"></span>
+                </span>
+                <span [ngClass]="topbarLabelVisibilityClass()">Accesos</span>
               </button>
             }
           </div>

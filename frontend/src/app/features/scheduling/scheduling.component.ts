@@ -25,8 +25,9 @@ import {
   BadgeComponent,
   ButtonComponent,
   DrawerComponent,
-  IconComponent,
   LifecycleImpactModalComponent,
+  ModuleContextChipsComponent,
+  ModuleContextTab,
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
@@ -89,11 +90,11 @@ export function formatUiDate(isoDate?: string | null): string {
     ButtonComponent,
     BadgeComponent,
     DrawerComponent,
-    IconComponent,
     SearchableSelectComponent,
     StepSectionComponent,
     TablePaginationComponent,
     LifecycleImpactModalComponent,
+    ModuleContextChipsComponent,
   ],
   templateUrl: './scheduling.component.html',
 })
@@ -116,6 +117,15 @@ export class SchedulingComponent implements OnInit {
   readonly canDelete = computed<boolean>(() => this.authService?.hasPermission?.('scheduling:delete') ?? true);
 
   readonly activeTab = signal<SchedulingTab>('calendar');
+  readonly contextTabs: ModuleContextTab[] = [
+    { key: 'calendar', label: 'Calendario', icon: 'calendar', testId: 'scheduling-tab-calendar' },
+    { key: 'templates', label: 'Plantillas de Turnos', icon: 'clock', testId: 'scheduling-tab-templates' },
+    { key: 'catalog', label: 'Disciplinas y Salones', icon: 'fitness', testId: 'scheduling-tab-catalog' },
+  ];
+
+  onContextTabChange(key: string): void {
+    this.setTab(key as SchedulingTab);
+  }
   readonly calendarViewMode = signal<CalendarViewMode>('week');
   readonly weekStartIso = signal<string>(toIsoDateLocal(startOfWeekMonday(new Date())));
 

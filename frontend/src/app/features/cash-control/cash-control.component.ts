@@ -31,6 +31,8 @@ import {
   FormFieldComponent,
   IconComponent,
   AuthorizationQueueComponent,
+  ModuleContextChipsComponent,
+  ModuleContextTab,
 } from '../../shared/components/ui';
 
 @Component({
@@ -49,6 +51,7 @@ import {
     FormFieldComponent,
     IconComponent,
     AuthorizationQueueComponent,
+    ModuleContextChipsComponent,
   ],
   templateUrl: './cash-control.component.html',
 })
@@ -86,8 +89,37 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined
   );
 
-  // Navegación de pestañas
+  // Navegación de pestañas (proyectada al Topbar Contextual)
   readonly activeTab = signal<'orders' | 'expenses' | 'authorizations'>('orders');
+  readonly contextTabs = computed<ModuleContextTab[]>(() => [
+    {
+      key: 'orders',
+      label: 'Ventas y Pedidos',
+      icon: 'receipt-list',
+      badge: this.filteredOrders().length || null,
+      testId: 'tab-orders',
+    },
+    {
+      key: 'expenses',
+      label: 'Gastos Caja Menor',
+      icon: 'wallet-money',
+      badge: this.financeService.pendingApprovalCount() || null,
+      testId: 'tab-expenses',
+    },
+    {
+      key: 'authorizations',
+      label: 'Autorizaciones',
+      icon: 'shield-user',
+      badge: this.financeService.pendingAuthorizationCount() || null,
+      testId: 'tab-authorizations',
+    },
+  ]);
+
+  onContextTabChange(key: string): void {
+    if (key === 'orders' || key === 'expenses' || key === 'authorizations') {
+      this.activeTab.set(key);
+    }
+  }
 
   // Turno seleccionado (para multi-cajero)
   readonly selectedShiftId = signal<string | null>(null);

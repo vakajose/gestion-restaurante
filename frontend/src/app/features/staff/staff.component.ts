@@ -44,6 +44,8 @@ import {
   IconComponent,
   LifecycleImpactModalComponent,
   ModalComponent,
+  ModuleContextChipsComponent,
+  ModuleContextTab,
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
@@ -89,6 +91,7 @@ export function formatStaffUiDate(isoDate?: string | null): string {
     TablePaginationComponent,
     LifecycleImpactModalComponent,
     ModalComponent,
+    ModuleContextChipsComponent,
   ],
   templateUrl: './staff.component.html',
 })
@@ -127,6 +130,23 @@ export class StaffComponent implements OnInit {
   );
 
   readonly activeTab = signal<StaffTab>('directory');
+  readonly contextTabs = computed<ModuleContextTab[]>(() => {
+    const tabs: ModuleContextTab[] = [
+      { key: 'directory', label: 'Colaboradores', icon: 'users-group', testId: 'staff-tab-directory' },
+      { key: 'coverage', label: 'Coberturas', icon: 'calendar', testId: 'staff-tab-coverage' },
+    ];
+    if (this.canReadCompensation()) {
+      tabs.push(
+        { key: 'policies', label: 'Políticas de Pago', icon: 'tune', testId: 'staff-tab-policies' },
+        { key: 'compensation', label: 'Evaluación y Pagos', icon: 'banknote', testId: 'staff-tab-compensation' }
+      );
+    }
+    return tabs;
+  });
+
+  onContextTabChange(key: string): void {
+    this.setTab(key as StaffTab);
+  }
 
   // ==================== Pestaña 1: Directorio ====================
   readonly staffList = signal<StaffMemberDto[]>([]);
