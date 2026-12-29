@@ -39,6 +39,7 @@ status: "active"
 | **PB-033** | `INI-02` | Modelo de Inventario Parametrizable (Almacén General Centralizado vs Sucursal) | `En Backlog` | Post-`PB-100` |
 | **PB-024** | `INI-04` | Panel de Analítica, Métricas de Negocio y Rentabilidad Neta (`modules.analytics`) | `En Backlog` | Post-`PB-100` |
 | **PB-005** | `INI-04` | Consolidación Financiera y Reportería Multi-Sucursal | `En Backlog` | Futuro |
+| **PB-116** | `INI-03` | Análisis de Explotación de Capacidades Nativas de PostgreSQL 19 | `En Backlog` | **Sprint 11+ (Post-Go-Live)** |
 
 ---
 
@@ -230,3 +231,19 @@ status: "active"
   2. **Escaneo de Fugas, Desactualizaciones e Inconsistencias:** Revisar documentación viva, reglas, skills, ADRs, migraciones y referencias cruzadas para detectar contenido obsoleto, contradicciones, fugas de alcance o información duplicada.
   3. **Compactación de Contexto y Optimización de Tokens:** Identificar archivos/reglas sobrecargados y proponer una estructura más densa, modular y de carga bajo demanda para acelerar turnos y reducir consumo de tokens.
   4. **Escáner de Pruebas (Falsas / Innecesarias):** Auditar suites de Backend, ERP Angular, Backoffice React y E2E para detectar pruebas tautológicas/falsas (que pasarían aun sin implementación real), duplicadas o de bajo valor observable.
+
+---
+
+<a id="pb-116"></a>
+### PB-116 [`INI-03`] [DB/PG19/ARQ]: Análisis de Explotación de Capacidades Nativas de PostgreSQL 19
+- **Iniciativa:** `INI-03` — Rendimiento, Capacidad de Infraestructura, Seguridad y Resiliencia
+- **Prioridad:** `P1 - Alta` | **Estado:** `En Backlog` *(Sprint 11+ — Post-Salida a Producción)*
+- **Contexto:** Una vez actualizado el motor base de los entornos Docker a `postgres:19-alpine` (`TASK-1081`, compatible con Flyway `12.4.0`, PostgreSQL JDBC `42.7.13`, Hibernate `7.4.5.Final` y Testcontainers `2.0.5`), este hito cubre la evaluación técnica costo-beneficio de adoptar progresivamente características nativas de **PG 17, 18 y 19** donde generen impacto real en el ERP multi-tenant.
+- **Puntos de Análisis:**
+  1. **UUIDv7 (`uuidv7()` nativo, PG 18+):** Evaluar su adopción para nuevas entidades y tablas de alto volumen (POS, Kardex, `event_publication`, auditoría) frente a UUID v4 aleatorio para reducir fragmentación de índices B-Tree y mejorar velocidad de inserción.
+  2. **Async I/O auto-escalable (`io_min_workers` / `io_max_workers`, PG 18–19):** Validar tuning en VM 2 OCI (`1 OCPU / 4 GB RAM`) y medir impacto en reportes consolidados, scans fríos y `VACUUM`.
+  3. **B-Tree Skip Scans (PG 18+):** Revisar índices compuestos multi-tenant `(tenant_id, branch_id, ...)` y consultas de `modules.backoffice` o reportes transversales para simplificar o aprovechar índices existentes sin duplicarlos.
+  4. **Mantenimiento y almacenamiento (PG 19):** Evaluar rutinas programadas con `REPACK (CONCURRENTLY)` nativo sobre tablas de alta rotación (órdenes POS, `event_publication`, telemetría) y beneficios de compresión **LZ4 por defecto en TOAST** para columnas grandes (`TEXT`/`JSONB`).
+  5. **Idempotencia atómica (`INSERT ... ON CONFLICT DO SELECT`, PG 19):** Evaluar simplificación de flujos *get-or-create* y sincronización offline POS por `client_transaction_id`.
+  6. **SQL/JSON y uso selectivo de `jsonb` (PG 17–19):** Definir criterio arquitectónico y casos de uso concretos para `JSON_TABLE()`, métodos de texto en `jsonpath` (`lower()`, `upper()`, `btrim()`, `replace()`, `split_part()`) y `COPY ... TO` JSON — aprovechando `jsonb` en **atributos variables por vertical/rubro**, **configuraciones dinámicas por `tenant`/`branch`** y **snapshots inmutables/auditoría**, manteniendo estrictamente relacionales Kardex, finanzas, `tenant_id`/`branch_id` e integridad referencial.
+  7. **Backups incrementales (`pg_basebackup`, PG 17+):** Evaluar conveniencia frente al esquema actual de backups lógicos GPG hacia OCI Object Storage.

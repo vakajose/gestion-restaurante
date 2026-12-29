@@ -1,5 +1,5 @@
 # ==============================================================================
-# VM 2 — Servidor Dedicado de Base de Datos PostgreSQL 16 (OCI VCN Privada)
+# VM 2 — Servidor Dedicado de Base de Datos PostgreSQL 19 (OCI VCN Privada)
 # Ejecutar únicamente en VM 2 (sin IP pública en el puerto 5432)
 # Uso: docker compose -f docker/postgres-vm2/docker-compose.db.yml up -d
 # ==============================================================================
@@ -12,7 +12,7 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: restaurant-vm2-postgres
     restart: unless-stopped
     shm_size: "1gb"
@@ -26,7 +26,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
       TZ: "UTC"
     volumes:
-      - vm2_pg_data:/var/lib/postgresql/data
+      # PG 18+ usa /var/lib/postgresql (subdirectorio por versión mayor: 19/docker)
+      - vm2_pg_data:/var/lib/postgresql
       - ./postgresql.conf:/etc/postgresql/postgresql.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]

@@ -13,7 +13,7 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: restaurant-testing-db
     environment:
       POSTGRES_DB: ${TESTING_DB_NAME:-restaurant_testing}
@@ -23,7 +23,7 @@ services:
     ports:
       - "5432:5432"
     tmpfs:
-      - /var/lib/postgresql/data:rw,size=512m
+      - /var/lib/postgresql:rw,size=512m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${TESTING_DB_USER:-postgres} -d ${TESTING_DB_NAME:-restaurant_testing}"]
       interval: 5s

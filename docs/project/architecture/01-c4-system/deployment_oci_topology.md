@@ -50,7 +50,7 @@ flowchart TB
 
             subgraph PRIV["Subred Privada: 10.0.1.0/24 — NSG: nsg-erp-db"]
                 VM2["VM 2: Ampere A1 (1 OCPU / 4 GB RAM / 60 GB)<br/>Oracle Linux 9 aarch64 + IP Privada 10.0.1.20<br/>SIN IP Pública | firewalld estricto<br/>Ingress: 5432 y 22 SOLO desde nsg-erp-apps"]
-                PG16["PostgreSQL 16 (Docker)<br/>erp_prod (app_prod)<br/>erp_staging (app_staging)<br/>pg_hba.conf: 10.0.0.10/32"]
+                PG19["PostgreSQL 19 (Docker)<br/>erp_prod (app_prod)<br/>erp_staging (app_staging)<br/>pg_hba.conf: 10.0.0.10/32"]
                 BAK["Cron 03:00 UTC + AWS CLI v2 + GPG<br/>(scripts/db/backup-postgres-s3.sh)"]
             end
         end
@@ -72,7 +72,7 @@ flowchart TB
     VM1 -->|"S3 API (core.storage)"| B_MEDIA_P
     VM1 -->|"S3 API (Staging)"| B_MEDIA_S
     VM2 -->|"Backups .sql.gz.gpg"| SGW --> B_BAK
-    VM2 -->|"Pull postgres:16-alpine / dnf"| NAT
+    VM2 -->|"Pull postgres:19-alpine / dnf"| NAT
 ```
 
 ---

@@ -2,7 +2,7 @@
 
 ## 1. Alcance y Stack Real (3 Aplicaciones)
 - **Host / OS:** WSL2 sobre Linux Fedora (`dnf`); cliente local `psql` para diagnósticos PostgreSQL.
-- **Backend (`backend/`):** Java 25 LTS (Amazon Corretto), Spring Boot 4.1.x, Spring Modulith 2.1.x, PostgreSQL 16, Flyway (`V1`–`V59`), Maven.
+- **Backend (`backend/`):** Java 25 LTS (Amazon Corretto), Spring Boot 4.1.x, Spring Modulith 2.1.x, PostgreSQL 19, Flyway (`V1`–`V59`), Maven.
 - **ERP Multi-Vertical (`frontend/`):** Angular 22 (`provideZonelessChangeDetection()`, `ReactiveFormsModule` / `FormsModule` con Signals, Standalone Components), Design System v3.1 (4 familias / 8 temas `60-30-10`: Tecton, Forest, Océano, Burdeos; SVG offline `<app-icon>`), Dexie.js (`PENDING` | `SYNCED` | `FAILED`).
 - **Backoffice SaaS (`backoffice-frontend/`):** React 19 LTS, TypeScript, Vite, React Router, Tailwind CSS 3.4, Lucide React, Vitest + React Testing Library.
 - **Aislamiento Multi-Tenant y Plataforma:** Toda entidad operativa exige `tenant_id` (UUID) y `branch_id` (UUID) vía `TenantContextHolder` (JWT). El plano plataforma (`modules.backoffice`) opera segregado por audiencia JWT `platform-backoffice`.
