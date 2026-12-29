@@ -89,13 +89,14 @@ describe('ReportsComponent (TASK-1009 / PB-103 Screen-First)', () => {
         items: [
           {
             id: 'sb-1',
-            ingredientId: 'ing-1',
-            ingredientName: 'Proteína Whey 1kg',
-            unitOfMeasure: 'UNIT',
+            inventoryItemId: 'item-1',
+            itemCode: 'SUP-001',
+            itemName: 'Proteína Whey 1kg',
+            unit: 'UNIT',
             currentQuantity: 2,
             averageUnitCost: 220,
             totalValue: 440,
-            minStockAlert: 5,
+            minStock: 5,
             isLowStock: true,
           },
         ],

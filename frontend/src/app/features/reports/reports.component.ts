@@ -559,9 +559,9 @@ export function buildPrintableReportHtml(payload: PrintableReportPayload): strin
                 <tbody class="divide-y divide-border">
                   @for (item of s.items; track item.id) {
                     <tr>
-                      <td class="px-3 py-2.5 font-bold">{{ item.ingredientName }}</td>
-                      <td class="px-3 py-2.5 text-right font-mono">{{ item.currentQuantity }} {{ item.unitOfMeasure }}</td>
-                      <td class="px-3 py-2.5 text-right font-mono">{{ item.minStockAlert }}</td>
+                      <td class="px-3 py-2.5 font-bold">{{ item.itemName }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono">{{ item.currentQuantity }} {{ item.unit }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono">{{ item.minStock }}</td>
                       <td class="px-3 py-2.5 text-right font-mono">Bs. {{ item.totalValue | number:'1.2-2' }}</td>
                       <td class="px-3 py-2.5">
                         <app-badge [color]="item.currentQuantity <= 0 ? 'error' : item.isLowStock ? 'warning' : 'success'">
@@ -681,7 +681,7 @@ export class ReportsComponent implements OnInit {
 
   readonly stockChartData = computed<BarChartPoint[]>(() =>
     (this.stockReport()?.items ?? []).slice(0, 10).map((s) => ({
-      label: s.ingredientName.slice(0, 12),
+      label: s.itemName.slice(0, 12),
       values: { qty: s.currentQuantity },
     }))
   );
@@ -821,10 +821,10 @@ export class ReportsComponent implements OnInit {
         subtitle: `${branchName}${this.lowStockOnly() ? ' · Solo stock bajo/agotado' : ''}`,
         columns: ['Ítem', 'Cantidad', 'Unidad', 'Mínimo Alerta', 'Valor (Bs.)'],
         rows: (s?.items ?? []).map((i) => [
-          i.ingredientName,
+          i.itemName,
           String(i.currentQuantity),
-          i.unitOfMeasure,
-          String(i.minStockAlert),
+          i.unit,
+          String(i.minStock),
           i.totalValue.toFixed(2),
         ]),
       };

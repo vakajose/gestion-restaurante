@@ -446,6 +446,43 @@ class VerticalProfileCatalog {
                         item.permissions(), item.anyPermissions(), item.roles(), children, item.programCode()
                     );
                 }
+                if ("inventory".equals(item.id()) && item.children() != null) {
+                    List<VerticalMenuChildDto> children = item.children().stream()
+                        .map(c -> {
+                            if ("inventory-batch-history".equals(c.id()) || "INVENTORY_BATCH_HISTORY".equals(c.programCode())) {
+                                return new VerticalMenuChildDto(
+                                    "inventory-counts", "Conteo Físico", "/inventory", Map.of("tab", "counts"),
+                                    "nav-inventory-counts", false, c.visible(), c.requiredCapability(),
+                                    c.permissions(), c.anyPermissions(), c.roles(), "INVENTORY_COUNTS"
+                                );
+                            }
+                            if ("inventory-stock".equals(c.id()) && "Stock Actual".equalsIgnoreCase(c.label())) {
+                                return new VerticalMenuChildDto(
+                                    c.id(), "Stock y Artículos", c.route(), c.queryParams(), c.testId(), c.exactRoute(),
+                                    c.visible(), c.requiredCapability(), c.permissions(), c.anyPermissions(), c.roles(), c.programCode()
+                                );
+                            }
+                            if ("inventory-batch-load".equals(c.id()) && "Cargar Compra / Lotes".equalsIgnoreCase(c.label())) {
+                                return new VerticalMenuChildDto(
+                                    c.id(), "Compras y Lotes", c.route(), c.queryParams(), c.testId(), c.exactRoute(),
+                                    c.visible(), c.requiredCapability(), c.permissions(), c.anyPermissions(), c.roles(), c.programCode()
+                                );
+                            }
+                            if ("inventory-kardex".equals(c.id()) && "Movimientos y Kardex".equalsIgnoreCase(c.label())) {
+                                return new VerticalMenuChildDto(
+                                    c.id(), "Kardex y Bajas", c.route(), c.queryParams(), c.testId(), c.exactRoute(),
+                                    c.visible(), c.requiredCapability(), c.permissions(), c.anyPermissions(), c.roles(), c.programCode()
+                                );
+                            }
+                            return c;
+                        })
+                        .toList();
+                    item = new VerticalMenuItemDto(
+                        item.id(), item.label(), item.shortLabel(), item.icon(), item.route(), item.queryParams(),
+                        item.testId(), item.exactRoute(), item.defaultExpanded(), item.visible(), item.requiredCapability(),
+                        item.permissions(), item.anyPermissions(), item.roles(), children, item.programCode()
+                    );
+                }
                 if ("company".equals(item.id()) && item.children() != null) {
                     List<VerticalMenuChildDto> children = item.children().stream()
                         .map(c -> "users".equals(c.id()) && "Personal".equalsIgnoreCase(c.label())
@@ -985,7 +1022,7 @@ class VerticalProfileCatalog {
                         List.of(
                             new VerticalMenuChildDto(
                                 "inventory-stock",
-                                "Stock Actual",
+                                "Stock y Artículos",
                                 "/inventory",
                                 Map.of("tab", "stock"),
                                 "nav-inventory-stock",
@@ -999,7 +1036,7 @@ class VerticalProfileCatalog {
                             ),
                             new VerticalMenuChildDto(
                                 "inventory-batch-load",
-                                "Cargar Compra / Lotes",
+                                "Compras y Lotes",
                                 "/inventory",
                                 Map.of("tab", "batch-load"),
                                 "nav-inventory-batch-load",
@@ -1012,22 +1049,22 @@ class VerticalProfileCatalog {
                                 "INVENTORY_BATCH_LOAD"
                             ),
                             new VerticalMenuChildDto(
-                                "inventory-batch-history",
-                                "Bitácora de Lotes",
+                                "inventory-counts",
+                                "Conteo Físico",
                                 "/inventory",
-                                Map.of("tab", "batch-history"),
-                                "nav-inventory-batch-history",
+                                Map.of("tab", "counts"),
+                                "nav-inventory-counts",
                                 false,
                                 true,
                                 null,
                                 List.of(),
                                 List.of(),
                                 List.of(),
-                                "INVENTORY_BATCH_HISTORY"
+                                "INVENTORY_COUNTS"
                             ),
                             new VerticalMenuChildDto(
                                 "inventory-kardex",
-                                "Movimientos y Kardex",
+                                "Kardex y Bajas",
                                 "/inventory",
                                 Map.of("tab", "kardex"),
                                 "nav-inventory-kardex",
@@ -1297,7 +1334,7 @@ class VerticalProfileCatalog {
                         List.of(
                             new VerticalMenuChildDto(
                                 "inventory-stock",
-                                "Stock Actual",
+                                "Stock y Artículos",
                                 "/inventory",
                                 Map.of("tab", "stock"),
                                 "nav-inventory-stock",
@@ -1311,7 +1348,7 @@ class VerticalProfileCatalog {
                             ),
                             new VerticalMenuChildDto(
                                 "inventory-batch-load",
-                                "Cargar Compra / Lotes",
+                                "Compras y Lotes",
                                 "/inventory",
                                 Map.of("tab", "batch-load"),
                                 "nav-inventory-batch-load",
@@ -1324,22 +1361,22 @@ class VerticalProfileCatalog {
                                 "INVENTORY_BATCH_LOAD"
                             ),
                             new VerticalMenuChildDto(
-                                "inventory-batch-history",
-                                "Bitácora de Lotes",
+                                "inventory-counts",
+                                "Conteo Físico",
                                 "/inventory",
-                                Map.of("tab", "batch-history"),
-                                "nav-inventory-batch-history",
+                                Map.of("tab", "counts"),
+                                "nav-inventory-counts",
                                 false,
                                 true,
                                 null,
                                 List.of(),
                                 List.of(),
                                 List.of(),
-                                "INVENTORY_BATCH_HISTORY"
+                                "INVENTORY_COUNTS"
                             ),
                             new VerticalMenuChildDto(
                                 "inventory-kardex",
-                                "Movimientos y Kardex",
+                                "Kardex y Bajas",
                                 "/inventory",
                                 Map.of("tab", "kardex"),
                                 "nav-inventory-kardex",
@@ -1529,10 +1566,10 @@ class VerticalProfileCatalog {
                         List.of("inventory:read", "inventory:stock_initial", "inventory:purchase", "inventory:adjust"),
                         List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
                         List.of(
-                            new VerticalMenuChildDto("inventory-stock", "Stock Actual", "/inventory", Map.of("tab", "stock"), "nav-inventory-stock", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_STOCK"),
-                            new VerticalMenuChildDto("inventory-batch-load", "Cargar Compra / Lotes", "/inventory", Map.of("tab", "batch-load"), "nav-inventory-batch-load", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_BATCH_LOAD"),
-                            new VerticalMenuChildDto("inventory-batch-history", "Bitácora de Lotes", "/inventory", Map.of("tab", "batch-history"), "nav-inventory-batch-history", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_BATCH_HISTORY"),
-                            new VerticalMenuChildDto("inventory-kardex", "Movimientos y Kardex", "/inventory", Map.of("tab", "kardex"), "nav-inventory-kardex", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_KARDEX")
+                            new VerticalMenuChildDto("inventory-stock", "Stock y Artículos", "/inventory", Map.of("tab", "stock"), "nav-inventory-stock", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_STOCK"),
+                            new VerticalMenuChildDto("inventory-batch-load", "Compras y Lotes", "/inventory", Map.of("tab", "batch-load"), "nav-inventory-batch-load", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_BATCH_LOAD"),
+                            new VerticalMenuChildDto("inventory-counts", "Conteo Físico", "/inventory", Map.of("tab", "counts"), "nav-inventory-counts", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_COUNTS"),
+                            new VerticalMenuChildDto("inventory-kardex", "Kardex y Bajas", "/inventory", Map.of("tab", "kardex"), "nav-inventory-kardex", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_KARDEX")
                         ),
                         null
                     )

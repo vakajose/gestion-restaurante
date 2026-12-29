@@ -45,6 +45,18 @@ export interface CachedPricingRule extends PricingRuleDto {
   branchId?: string | null;
 }
 
+export type InventoryDraftType = 'BULK_ONBOARDING' | 'PURCHASE_RECEIPT' | 'PHYSICAL_COUNT';
+
+export interface LocalInventoryDraftEntity {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  draftType: InventoryDraftType;
+  payloadJson: string;
+  rowCount: number;
+  updatedAt: string;
+}
+
 export class RestaurantPosDb extends Dexie {
   cachedCategories!: Table<ScopedCachedCategory, string>;
   cachedProducts!: Table<ScopedCachedProduct, string>;
@@ -55,6 +67,7 @@ export class RestaurantPosDb extends Dexie {
   activeShift!: Table<ActiveShiftEntity, string>;
   cachedCustomers!: Table<CachedCustomerEntity, string>;
   pendingAttendanceLogs!: Table<PendingAttendanceEntity, number>;
+  inventoryDrafts!: Table<LocalInventoryDraftEntity, string>;
 
   constructor(options?: DexieOptions) {
     super('RestaurantPosDb', options);
@@ -91,6 +104,10 @@ export class RestaurantPosDb extends Dexie {
     this.version(6).stores({
       cachedProducts: 'id, tenantId, branchId, categoryId, code, name, salePrice, isAvailable, sortOrder',
       cachedCombos: 'id, tenantId, branchId, categoryId, code, name, isActive, sortOrder',
+    });
+
+    this.version(7).stores({
+      inventoryDrafts: 'id, tenantId, branchId, draftType, updatedAt',
     });
   }
 }
