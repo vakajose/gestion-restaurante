@@ -39,6 +39,7 @@ services:
       - "443:443/udp"
     environment:
       ACME_EMAIL: ${ACME_EMAIL}
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-tecton.work}
       API_DOMAIN: ${API_DOMAIN}
       APP_DOMAIN: ${APP_DOMAIN}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN}

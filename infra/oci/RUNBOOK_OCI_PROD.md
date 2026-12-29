@@ -4,21 +4,22 @@
 > Por lo tanto, ya existen y están operativos en OCI (`us-ashburn-1` / `cmp-erp`):
 > - Gobernanza CIS (`ops-erp`, `svc-erp-s3`, Budget `$1.00 USD`).
 > - VCN Zero-Trust (`vcn-erp`), `VM 1` (`129.80.29.124` / `10.0.0.10`) y `VM 2` (`10.0.1.20` privada).
-> - PostgreSQL 16 en `VM 2` con base `erp_prod` (`app_prod`), `pg_hba.conf` estricto y `cron` diario de backup GPG hacia `erp-db-backups`.
-> - Buckets S3 `erp-media-prod` y `erp-db-backups`.
+> - PostgreSQL **19** (`postgres:19-alpine`) en `VM 2` con bases `erp_prod` (`app_prod`) y `erp_staging` (`app_staging`), `pg_hba.conf` estricto y `cron` diario de backup GPG (`0 3 * * *`) hacia `erp-db-backups`.
+> - Buckets S3 `erp-media-prod`, `erp-media-staging` y `erp-db-backups`.
 
-Este Runbook cubre **únicamente los pasos diferenciales** para promover el sistema a **Producción 24/7** con dominio propio y nombre definitivo de la aplicación.
+Este Runbook cubre **únicamente los pasos diferenciales** para promover el sistema a **Producción 24/7** en **`tecton.work`**.
 
 ---
 
-## 📋 Checklist Rápido de Go-Live Producción
+## 📋 Checklist Rápido de Go-Live Producción (`v1.0.0`)
 
-- [ ] **P1. Tareas Pre-Producción cerradas:** `TASK-705` *(ex `TASK-641`)* (Lifecycle Policy `> 30d` en `erp-db-backups`), `TASK-706` *(ex `TASK-642`)* (Branding/título definitivo desde Backoffice) y `TASK-643` (Auditoría OWASP Top 10 / DAST end-to-end).
-- [ ] **P2. Dominio propio y DNS configurados:** Registros `A` (`app`, `admin`, `api`, `logs`) apuntando a `129.80.29.124`.
-- [ ] **P3. `.env` de `VM 1` actualizado para Producción:** `IMAGE_TAG=latest`, dominios reales, `CORS_ALLOWED_ORIGINS` y `ACME_EMAIL`.
-- [ ] **P4. Variables y Aprobación en GitHub:** `OCI_PROD_DEPLOY_ENABLED=true`, `APP_DOMAIN` definitivo y `Required reviewers` en `Environment: production`.
-- [ ] **P5. Liberación GitFlow (`main` + Tag `vX.Y.Z`):** PR hacia `main`, tag SemVer final, aprobación manual en `cd-production.yml`.
-- [ ] **P6. Certificación Go-Live y Limpieza Staging:** HTTPS verde, `SuperAdmin` operativo, prueba S3 `erp-media-prod`, *Restore Drill* y apagado de `--profile staging`.
+- [x] **P1. Auditoría de Seguridad Delta (`TASK-1040`):** Escaneo completo SpotBugs/FindSecBugs, `npm audit`, Trivy FS/Misconfig y Gitleaks (`318` commits, `0` leaks) registrado en [`docs/security/owasp_sprint9_10_delta_audit.md`](../../docs/security/owasp_sprint9_10_delta_audit.md).
+- [x] **P2. Dominio propio y DNS (`TASK-1032`):** Registros `A` (`@`, `www`, `app`, `admin`, `api`, `logs`) en Spaceship apuntando a `129.80.29.124` y dominio autenticado en Brevo.
+- [ ] **P3. `.env` de `VM 1` actualizado para Producción (`TASK-1043`):** Dominios `tecton.work`, `ROOT_DOMAIN`, `JWT_SECRET`/`PLATFORM_JWT_SECRET` distintos, buckets S3 separados (`erp-media-prod` vs `STAGING_S3_BUCKET=erp-media-staging`) y bloque `APP_MAIL_*` (Brevo SMTP + `APP_MAIL_ENCRYPTION_KEY`).
+- [ ] **P4. Monitoreo y Backups (`TASK-1042`):** Monitor 24/7 en `https://api.tecton.work/actuator/health`, verificación de `cron` diario en `VM 2` y regla Lifecycle `> 30 días` en `erp-db-backups`.
+- [ ] **P5. Variables y Aprobación en GitHub (`TASK-1043`):** `OCI_PROD_DEPLOY_ENABLED=true`, `APP_DOMAIN=app.tecton.work` y `Required reviewers` en `Environment: production`.
+- [ ] **P6. Liberación GitFlow (`main` + Tag `v1.0.0`):** PR hacia `main`, tag SemVer final, aprobación manual en `cd-production.yml`.
+- [ ] **P7. Certificación Go-Live (`TASK-1041` / `TASK-1043`):** HTTPS verde, `SuperAdmin` operativo (cambio de clave inicial), prueba S3 `erp-media-prod`, envío real Brevo, *Restore Drill* en `VM 2`, cookies *same-origin* en móvil/Safari, y decisión de mantener Staging en modo liviano (`~1.1 GB` cap) o apagarlo.
 
 ---
 
@@ -51,18 +52,40 @@ Una vez comprado tu dominio definitivo (ej. `miapp.com` en Cloudflare Registrar,
 
 ### PASO P3 — Actualizar `/opt/gestion-restaurante/.env` en `VM 1`
 Conéctate a `VM 1` (`ssh oci-vm1`) y edita `/opt/gestion-restaurante/.env`:
-1. Verifica **`IMAGE_TAG=latest`** *(a partir del primer release a `main`, `docker-compose.prod.yml` usará `:latest` / `:sha-...` desacoplada de `docker-compose.infra.yml` y `docker-compose.staging.yml` mediante la red externa `restaurant_edge`)*.
-2. Actualiza los dominios de Producción y CORS:
+1. Verifica los dominios de Producción, redirección raíz y CORS:
    ```env
-   ACME_EMAIL=ops@<tu-dominio>
-   APP_DOMAIN=app.<tu-dominio>
-   ADMIN_DOMAIN=admin.<tu-dominio>
-   API_DOMAIN=api.<tu-dominio>
-   LOGS_DOMAIN=logs.<tu-dominio>
-   CORS_ALLOWED_ORIGINS=https://app.<tu-dominio>,https://admin.<tu-dominio>
+   ACME_EMAIL=ops@tecton.work
+   ROOT_DOMAIN=tecton.work
+   APP_DOMAIN=app.tecton.work
+   ADMIN_DOMAIN=admin.tecton.work
+   API_DOMAIN=api.tecton.work
+   LOGS_DOMAIN=logs.tecton.work
+   CORS_ALLOWED_ORIGINS=https://app.tecton.work,https://admin.tecton.work
    ```
-3. Verifica que `PROD_DB_NAME=erp_prod`, `S3_BUCKET=erp-media-prod` y `BACKUP_S3_BUCKET=erp-db-backups` estén correctos.
-4. *(Opcional recomendado)* Verifica que en `VM 1` esté activa la infra compartida (`docker-compose.infra.yml`) y siga apagado el stack de Staging si no lo estás usando en ese momento.
+2. Confirma que `JWT_SECRET` y `PLATFORM_JWT_SECRET` sean **distintos** (`openssl rand -base64 48`). En `prod`, `application-prod.yml` exige `PLATFORM_JWT_SECRET` sin fallback (*fail-fast*).
+3. **Separa explícitamente los buckets S3** para no mezclar imágenes de prueba con producción:
+   ```env
+   APP_STORAGE_TYPE=S3
+   S3_BUCKET=erp-media-prod
+   S3_PUBLIC_BASE_URL=https://<TU_NAMESPACE>.compat.objectstorage.us-ashburn-1.oraclecloud.com/erp-media-prod
+   STAGING_S3_BUCKET=erp-media-staging
+   STAGING_S3_PUBLIC_BASE_URL=https://<TU_NAMESPACE>.compat.objectstorage.us-ashburn-1.oraclecloud.com/erp-media-staging
+   BACKUP_S3_BUCKET=erp-db-backups
+   ```
+4. Agrega el bloque del **motor transaccional de correo (Brevo SMTP)**:
+   ```env
+   APP_MAIL_ENABLED=true
+   APP_MAIL_PROVIDER=SMTP
+   APP_MAIL_FROM_ADDRESS=no-reply@tecton.work
+   APP_MAIL_FROM_NAME=Tecton
+   APP_MAIL_ENCRYPTION_KEY=<minimo_32_caracteres_aleatorios>
+   APP_MAIL_SMTP_HOST=smtp-relay.brevo.com
+   APP_MAIL_SMTP_PORT=587
+   APP_MAIL_SMTP_USERNAME=<tu_login_smtp_brevo>
+   APP_MAIL_SMTP_PASSWORD=<tu_clave_smtp_brevo>
+   ```
+5. Verifica `PROD_DB_NAME=erp_prod` y `PROD_DB_USER=app_prod`. (`IMAGE_TAG` y `APP_COMMIT` los inyecta automáticamente `cd-production.yml` con el tag `vX.Y.Z` y el commit exacto).
+6. **Coexistencia liviana con Staging en `VM 1` (8 GB RAM):** `docker-compose.staging.yml` limita Staging a `1g` (`backend-staging` con `SerialGC`) + `64m` por cada frontend (`~1.1 GB` tope total / `~400 MB` RSS en reposo), permitiendo mantenerlo encendido durante las pruebas iniciales junto a Producción. Al concluir QA puedes apagarlo con el paso final.
 
 ---
 

@@ -71,6 +71,9 @@
 	handle /api/* {
 		reverse_proxy backend-staging:8080
 	}
+	handle /actuator/* {
+		respond 404
+	}
 	handle {
 		reverse_proxy backoffice-frontend-staging:8080
 	}

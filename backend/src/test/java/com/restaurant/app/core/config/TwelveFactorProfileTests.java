@@ -41,6 +41,7 @@ class TwelveFactorProfileTests {
         assertThat(prod.getProperty("spring.flyway.clean-disabled")).isEqualTo("true");
         assertThat(prod.getProperty("spring.flyway.baseline-on-migrate")).isEqualTo("false");
         assertThat(prod.getProperty("restaurant.security.jwt.secret")).isEqualTo("${JWT_SECRET}");
+        assertThat(prod.getProperty("restaurant.security.platform-jwt.secret")).isEqualTo("${PLATFORM_JWT_SECRET}");
         assertThat(prod.getProperty("app.cors.allowed-origins")).isEqualTo("${CORS_ALLOWED_ORIGINS}");
     }
 

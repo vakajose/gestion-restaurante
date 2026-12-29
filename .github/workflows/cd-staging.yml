@@ -140,7 +140,8 @@ jobs:
           VM1_HOST: ${{ secrets.OCI_VM1_HOST }}
           VM1_USER: ${{ secrets.OCI_VM1_USER }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ inputs.image_tag || format('sha-{0}', github.sha) }}
+          TARGET_TAG: ${{ inputs.image_tag || (github.event_name == 'push' && github.ref_name) || format('sha-{0}', github.sha) }}
+          TARGET_COMMIT: ${{ github.sha }}
         run: |
           trap 'rm -rf ~/.ssh' EXIT
           mkdir -p ~/.ssh
@@ -155,8 +156,8 @@ jobs:
             docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
             docker rm -f restaurant-prod-caddy restaurant-prod-dozzle >/dev/null 2>&1 || true
             cp docker/caddy/conf.d/staging.caddy.template docker/caddy/conf.d/staging.caddy
-            STAGING_IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env pull
-            STAGING_IMAGE_TAG="${TARGET_TAG}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d --remove-orphans
+            STAGING_IMAGE_TAG="${TARGET_TAG}" STAGING_APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env pull
+            STAGING_IMAGE_TAG="${TARGET_TAG}" STAGING_APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d --remove-orphans
             docker compose -f docker/docker-compose.infra.yml --env-file .env up -d --force-recreate caddy
             docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
             docker compose -f docker/docker-compose.infra.yml --env-file .env exec -T caddy caddy validate --config /etc/caddy/Caddyfile

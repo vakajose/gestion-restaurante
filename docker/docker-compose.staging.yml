@@ -28,12 +28,13 @@ services:
     container_name: restaurant-staging-backend
     profiles: ["staging"]
     restart: "no"
-    mem_limit: 2g
+    mem_limit: 1g
     stop_grace_period: 35s
     environment:
       SPRING_PROFILES_ACTIVE: staging
       PORT: 8080
       LOG_PATH: /app/logs
+      JAVA_OPTS: ${STAGING_JAVA_OPTS:-"-Xms128m -Xmx640m -XX:MaxMetaspaceSize=192m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"}
       SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_PRIVATE_HOST}:${DB_PORT:-5432}/${STAGING_DB_NAME:-erp_staging}
       SPRING_DATASOURCE_USERNAME: ${STAGING_DB_USER:-app_staging}
       SPRING_DATASOURCE_PASSWORD: ${STAGING_DB_PASSWORD}
@@ -65,6 +66,7 @@ services:
       APP_MAIL_SMTP_PASSWORD: ${APP_MAIL_SMTP_PASSWORD:-}
       APP_PUBLIC_BASE_URL: https://${STAGING_APP_DOMAIN}
       APP_VERSION: ${STAGING_IMAGE_TAG:-develop}
+      APP_COMMIT: ${STAGING_APP_COMMIT:-local}
     volumes:
       - staging_backend_logs:/app/logs
       - staging_backend_uploads:/app/uploads/dishes
@@ -84,7 +86,7 @@ services:
     container_name: restaurant-staging-erp
     profiles: ["staging"]
     restart: "no"
-    mem_limit: 256m
+    mem_limit: 64m
     environment:
       API_BASE_URL: ""
     healthcheck:
@@ -101,7 +103,7 @@ services:
     container_name: restaurant-staging-backoffice
     profiles: ["staging"]
     restart: "no"
-    mem_limit: 256m
+    mem_limit: 64m
     environment:
       API_BASE_URL: ""
     healthcheck:
