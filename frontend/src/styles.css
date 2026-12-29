@@ -973,3 +973,83 @@ html, body {
 .driver-popover.tecton-driver-popover .driver-popover-arrow-side-bottom.driver-popover-arrow {
   border-color: var(--bg-surface);
 }
+
+/* ==========================================================================
+   TOPBAR CONTEXTUAL CHIPS & MODERN ENTRY TRANSITIONS (Design System v3.2)
+   ========================================================================== */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ctx-chips-tabs {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition:
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      translate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @starting-style {
+    .ctx-chips-tabs {
+      opacity: 0;
+      translate: -8px 0;
+      scale: 0.98;
+    }
+  }
+
+  .ctx-chips-ext-shell {
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @starting-style {
+    .ctx-chips-ext-shell {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  .ctx-chips-ext-back {
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      opacity 210ms cubic-bezier(0.22, 1, 0.36, 1),
+      translate 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @starting-style {
+    .ctx-chips-ext-back {
+      opacity: 0;
+      translate: -10px 0;
+    }
+  }
+
+  .ctx-chips-ext-pill {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition:
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+      translate 240ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+      scale 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms;
+  }
+
+  @starting-style {
+    .ctx-chips-ext-pill {
+      opacity: 0;
+      translate: 12px 0;
+      scale: 0.95;
+    }
+  }
+}

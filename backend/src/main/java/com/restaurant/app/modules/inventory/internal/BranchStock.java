@@ -16,7 +16,10 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "branch_stock", uniqueConstraints = {
-    @UniqueConstraint(name = "uq_branch_ingredient", columnNames = {"branch_id", "ingredient_id"})
+    @UniqueConstraint(
+        name = "uq_branch_stock_tenant_branch_item",
+        columnNames = {"tenant_id", "branch_id", "inventory_item_id"}
+    )
 })
 class BranchStock {
 
@@ -30,13 +33,7 @@ class BranchStock {
     @Column(name = "branch_id", nullable = false)
     private UUID branchId;
 
-    @Column(name = "ingredient_id")
-    private UUID ingredientId;
-
-    @Column(name = "dish_id")
-    private UUID dishId;
-
-    @Column(name = "inventory_item_id")
+    @Column(name = "inventory_item_id", nullable = false)
     private UUID inventoryItemId;
 
     @Column(name = "current_quantity", nullable = false, precision = 12, scale = 4)
@@ -56,15 +53,10 @@ class BranchStock {
     BranchStock() {
     }
 
-    BranchStock(UUID tenantId, UUID branchId, UUID ingredientId, BigDecimal currentQuantity, BigDecimal averageUnitCost) {
-        this(tenantId, branchId, ingredientId, null, currentQuantity, averageUnitCost);
-    }
-
-    BranchStock(UUID tenantId, UUID branchId, UUID ingredientId, UUID dishId, BigDecimal currentQuantity, BigDecimal averageUnitCost) {
+    BranchStock(UUID tenantId, UUID branchId, UUID inventoryItemId, BigDecimal currentQuantity, BigDecimal averageUnitCost) {
         this.tenantId = tenantId;
         this.branchId = branchId;
-        this.ingredientId = ingredientId;
-        this.dishId = dishId;
+        this.inventoryItemId = inventoryItemId;
         this.currentQuantity = currentQuantity != null ? currentQuantity : BigDecimal.ZERO;
         this.averageUnitCost = averageUnitCost != null ? averageUnitCost : BigDecimal.ZERO;
     }
@@ -91,22 +83,6 @@ class BranchStock {
 
     public void setBranchId(UUID branchId) {
         this.branchId = branchId;
-    }
-
-    public UUID getIngredientId() {
-        return ingredientId;
-    }
-
-    public void setIngredientId(UUID ingredientId) {
-        this.ingredientId = ingredientId;
-    }
-
-    public UUID getDishId() {
-        return dishId;
-    }
-
-    public void setDishId(UUID dishId) {
-        this.dishId = dishId;
     }
 
     public UUID getInventoryItemId() {

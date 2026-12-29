@@ -34,8 +34,8 @@ public class Modifier {
     @Column(name = "additional_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal additionalPrice = BigDecimal.ZERO;
 
-    @Column(name = "ingredient_id")
-    private UUID ingredientId;
+    @Column(name = "inventory_item_id")
+    private UUID inventoryItemId;
 
     @Column(name = "quantity_consumed", precision = 12, scale = 4)
     private BigDecimal quantityConsumed = BigDecimal.ZERO;
@@ -50,11 +50,11 @@ public class Modifier {
     }
 
     public Modifier(UUID tenantId, String name, BigDecimal additionalPrice,
-                    UUID ingredientId, BigDecimal quantityConsumed, int sortOrder) {
+                    UUID inventoryItemId, BigDecimal quantityConsumed, int sortOrder) {
         this.tenantId = tenantId;
         this.name = name;
         this.additionalPrice = additionalPrice != null ? additionalPrice : BigDecimal.ZERO;
-        this.ingredientId = ingredientId;
+        this.inventoryItemId = inventoryItemId;
         this.quantityConsumed = quantityConsumed != null ? quantityConsumed : BigDecimal.ZERO;
         this.sortOrder = sortOrder;
         this.isActive = true;
@@ -96,12 +96,12 @@ public class Modifier {
         this.additionalPrice = additionalPrice;
     }
 
-    public UUID getIngredientId() {
-        return ingredientId;
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
     }
 
-    public void setIngredientId(UUID ingredientId) {
-        this.ingredientId = ingredientId;
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
     }
 
     public BigDecimal getQuantityConsumed() {

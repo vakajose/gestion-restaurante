@@ -500,8 +500,8 @@ class PosServiceTest {
 
         UUID inactiveDishId = UUID.randomUUID();
         jdbcTemplate.update(
-            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, sale_price, is_active, inventory_strategy, item_type, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            inactiveDishId, testTenant.getId(), testBranch.getId(), catId, "INACT-1", "Plato Pausado", new BigDecimal("25.00"), false, "COMMERCIAL_NO_INVENTORY", "PHYSICAL_PRODUCT", java.time.Instant.now(), 0L
+            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, sale_price, is_active, inventory_strategy, inventory_qty_per_sale, item_type, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            inactiveDishId, testTenant.getId(), testBranch.getId(), catId, "INACT-1", "Plato Pausado", new BigDecimal("25.00"), false, "COMMERCIAL_NO_INVENTORY", BigDecimal.ONE, "PHYSICAL_PRODUCT", java.time.Instant.now(), 0L
         );
 
         CreateOrderRequest request = new CreateOrderRequest(

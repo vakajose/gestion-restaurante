@@ -11,7 +11,7 @@ public record OrderItemModifierDto(
     String modifierName,
     @JsonProperty("unitPrice")
     BigDecimal unitPrice,
-    UUID ingredientId,
+    UUID inventoryItemId,
     BigDecimal quantityConsumed
 ) {
     public OrderItemModifierDto {

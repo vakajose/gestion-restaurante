@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -41,6 +42,27 @@ class InventoryBatchLoadItem {
 
     @Column(name = "kardex_movement_id")
     private UUID kardexMovementId;
+
+    @Column(name = "packaging_id")
+    private UUID packagingId;
+
+    @Column(name = "packaging_name", length = 80)
+    private String packagingName;
+
+    @Column(name = "packaging_factor", nullable = false, precision = 14, scale = 4)
+    private BigDecimal packagingFactor = BigDecimal.ONE;
+
+    @Column(name = "entered_quantity", precision = 14, scale = 4)
+    private BigDecimal enteredQuantity;
+
+    @Column(name = "lot_code", length = 80)
+    private String lotCode;
+
+    @Column(name = "expiration_date")
+    private LocalDate expirationDate;
+
+    @Column(name = "lot_id")
+    private UUID lotId;
 
     InventoryBatchLoadItem() {
     }
@@ -135,5 +157,61 @@ class InventoryBatchLoadItem {
 
     public void setKardexMovementId(UUID kardexMovementId) {
         this.kardexMovementId = kardexMovementId;
+    }
+
+    public UUID getPackagingId() {
+        return packagingId;
+    }
+
+    public void setPackagingId(UUID packagingId) {
+        this.packagingId = packagingId;
+    }
+
+    public String getPackagingName() {
+        return packagingName;
+    }
+
+    public void setPackagingName(String packagingName) {
+        this.packagingName = packagingName;
+    }
+
+    public BigDecimal getPackagingFactor() {
+        return packagingFactor;
+    }
+
+    public void setPackagingFactor(BigDecimal packagingFactor) {
+        this.packagingFactor = packagingFactor;
+    }
+
+    public BigDecimal getEnteredQuantity() {
+        return enteredQuantity;
+    }
+
+    public void setEnteredQuantity(BigDecimal enteredQuantity) {
+        this.enteredQuantity = enteredQuantity;
+    }
+
+    public String getLotCode() {
+        return lotCode;
+    }
+
+    public void setLotCode(String lotCode) {
+        this.lotCode = lotCode;
+    }
+
+    public LocalDate getExpirationDate() {
+        return expirationDate;
+    }
+
+    public void setExpirationDate(LocalDate expirationDate) {
+        this.expirationDate = expirationDate;
+    }
+
+    public UUID getLotId() {
+        return lotId;
+    }
+
+    public void setLotId(UUID lotId) {
+        this.lotId = lotId;
     }
 }

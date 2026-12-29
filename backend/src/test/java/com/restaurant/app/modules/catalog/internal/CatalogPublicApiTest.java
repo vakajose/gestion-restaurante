@@ -15,12 +15,11 @@ import com.restaurant.app.modules.catalog.api.CategoryDto;
 import com.restaurant.app.modules.catalog.api.CloneDishRequest;
 import com.restaurant.app.modules.catalog.api.CreateCategoryRequest;
 import com.restaurant.app.modules.catalog.api.CreateDishRequest;
-import com.restaurant.app.modules.catalog.api.CreateIngredientRequest;
 import com.restaurant.app.modules.catalog.api.DishDto;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -60,7 +59,7 @@ class CatalogPublicApiTest {
     private CategoryRepository categoryRepository;
 
     @Autowired
-    private IngredientRepository ingredientRepository;
+    private InventoryBridgePort inventoryBridgePort;
 
     @Autowired
     private DishRepository dishRepository;
@@ -95,6 +94,10 @@ class CatalogPublicApiTest {
         TenantContextHolder.clear();
     }
 
+    private UUID createInventoryItem(String name, String unit, BigDecimal minStock) {
+        return inventoryBridgePort.createOrFindRawMaterialItem(testTenant.getId(), name, unit, minStock).orElseThrow().id();
+    }
+
     @Test
     @DisplayName("Debe crear categorías y listar ordenadas por sortOrder y nombre")
     void shouldCreateAndListCategories() {
@@ -110,27 +113,21 @@ class CatalogPublicApiTest {
     }
 
     @Test
-    @DisplayName("Debe crear ingredientes y validar unicidad")
-    void shouldCreateAndListIngredients() {
-        IngredientDto ing = catalogService.createIngredient(
-            new CreateIngredientRequest("Tomate", "KG", new BigDecimal("1.5000"))
-        );
+    @DisplayName("Debe crear/reutilizar artículos en el Maestro Único de Inventario vía InventoryBridgePort")
+    void shouldCreateOrFindInventoryItemsViaBridge() {
+        UUID itemId = createInventoryItem("Tomate", "KG", new BigDecimal("1.5000"));
+        UUID sameId = createInventoryItem("Tomate", "KG", BigDecimal.ZERO);
 
-        assertThat(ing.id()).isNotNull();
-        assertThat(ing.name()).isEqualTo("Tomate");
-        assertThat(ing.unitOfMeasure()).isEqualTo("KG");
-
-        assertThatThrownBy(() -> catalogService.createIngredient(
-            new CreateIngredientRequest("Tomate", "KG", BigDecimal.ZERO)
-        )).isInstanceOf(ResourceConflictException.class);
+        assertThat(itemId).isNotNull();
+        assertThat(sameId).isEqualTo(itemId);
     }
 
     @Test
     @DisplayName("Debe crear plato maestro con su receta (BOM) y recuperarla")
     void shouldCreateDishWithRecipe() {
         CategoryDto cat = catalogService.createCategory(new CreateCategoryRequest("Pizzas", "pizza", 1));
-        IngredientDto ingHarina = catalogService.createIngredient(new CreateIngredientRequest("Harina", "KG", BigDecimal.ONE));
-        IngredientDto ingQueso = catalogService.createIngredient(new CreateIngredientRequest("Queso Mozzarella", "KG", BigDecimal.ONE));
+        UUID ingHarina = createInventoryItem("Harina", "KG", BigDecimal.ONE);
+        UUID ingQueso = createInventoryItem("Queso Mozzarella", "KG", BigDecimal.ONE);
 
         DishDto dish = catalogService.createDish(new CreateDishRequest(
             cat.id(),
@@ -141,8 +138,8 @@ class CatalogPublicApiTest {
             new BigDecimal("45.00"),
             true,
             List.of(
-                new DishRecipeItemRequest(ingHarina.id(), new BigDecimal("0.2500")),
-                new DishRecipeItemRequest(ingQueso.id(), new BigDecimal("0.1800"))
+                new DishRecipeItemRequest(ingHarina, new BigDecimal("0.2500")),
+                new DishRecipeItemRequest(ingQueso, new BigDecimal("0.1800"))
             )
         ));
 
@@ -154,14 +151,14 @@ class CatalogPublicApiTest {
         Optional<DishRecipeDto> recipeOpt = catalogPublicApi.getRecipeByDishId(dish.id());
         assertThat(recipeOpt).isPresent();
         assertThat(recipeOpt.get().items()).hasSize(2);
-        assertThat(recipeOpt.get().items()).extracting("ingredientName").containsExactlyInAnyOrder("Harina", "Queso Mozzarella");
+        assertThat(recipeOpt.get().items()).extracting("itemName").containsExactlyInAnyOrder("Harina", "Queso Mozzarella");
     }
 
     @Test
-    @DisplayName("Debe validar actualización de receta (BOM) rechazando ingredientes duplicados o inexistentes")
+    @DisplayName("Debe validar actualización de receta (BOM) rechazando artículos duplicados o inexistentes")
     void shouldUpdateRecipeAndValidateIntegrity() {
         CategoryDto cat = catalogService.createCategory(new CreateCategoryRequest("Pastas", "pasta", 1));
-        IngredientDto ingPasta = catalogService.createIngredient(new CreateIngredientRequest("Pasta", "KG", BigDecimal.ONE));
+        UUID ingPasta = createInventoryItem("Pasta", "KG", BigDecimal.ONE);
 
         DishDto dish = catalogService.createDish(new CreateDishRequest(
             cat.id(), null, "PASTA-01", "Pasta Carbonara", "Con panceta y huevo", new BigDecimal("38.00"), true, null
@@ -169,8 +166,8 @@ class CatalogPublicApiTest {
 
         // Duplicados
         assertThatThrownBy(() -> catalogService.setDishRecipe(dish.id(), List.of(
-            new DishRecipeItemRequest(ingPasta.id(), new BigDecimal("0.2000")),
-            new DishRecipeItemRequest(ingPasta.id(), new BigDecimal("0.1000"))
+            new DishRecipeItemRequest(ingPasta, new BigDecimal("0.2000")),
+            new DishRecipeItemRequest(ingPasta, new BigDecimal("0.1000"))
         ))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("duplicados");
 
         // Inexistente
@@ -180,7 +177,7 @@ class CatalogPublicApiTest {
 
         // Actualización válida
         DishRecipeDto updatedRecipe = catalogService.setDishRecipe(dish.id(), List.of(
-            new DishRecipeItemRequest(ingPasta.id(), new BigDecimal("0.2200"))
+            new DishRecipeItemRequest(ingPasta, new BigDecimal("0.2200"))
         ));
         assertThat(updatedRecipe.items()).hasSize(1);
         assertThat(updatedRecipe.items().getFirst().quantity()).isEqualByComparingTo("0.2200");
@@ -242,7 +239,7 @@ class CatalogPublicApiTest {
     @DisplayName("Debe clonar plato con trazabilidad (cloned_from_id) y duplicar su receta")
     void shouldCloneDishWithTraceabilityAndRecipe() {
         CategoryDto cat = catalogService.createCategory(new CreateCategoryRequest("Carnes", "meat", 1));
-        IngredientDto ingCarne = catalogService.createIngredient(new CreateIngredientRequest("Bife de Chorizo", "KG", BigDecimal.ONE));
+        UUID ingCarne = createInventoryItem("Bife de Chorizo", "KG", BigDecimal.ONE);
 
         DishDto original = catalogService.createDish(new CreateDishRequest(
             cat.id(),
@@ -252,7 +249,7 @@ class CatalogPublicApiTest {
             "Corte premium a la parrilla",
             new BigDecimal("60.00"),
             true,
-            List.of(new DishRecipeItemRequest(ingCarne.id(), new BigDecimal("0.4000")))
+            List.of(new DishRecipeItemRequest(ingCarne, new BigDecimal("0.4000")))
         ));
 
         // Clonar plato para Sucursal Sur con nuevo código y precio ajustado
@@ -274,7 +271,7 @@ class CatalogPublicApiTest {
         Optional<DishRecipeDto> clonedRecipe = catalogPublicApi.getRecipeByDishId(cloned.id());
         assertThat(clonedRecipe).isPresent();
         assertThat(clonedRecipe.get().items()).hasSize(1);
-        assertThat(clonedRecipe.get().items().getFirst().ingredientId()).isEqualTo(ingCarne.id());
+        assertThat(clonedRecipe.get().items().getFirst().inventoryItemId()).isEqualTo(ingCarne);
         assertThat(clonedRecipe.get().items().getFirst().quantity()).isEqualByComparingTo("0.4000");
     }
 
@@ -282,9 +279,9 @@ class CatalogPublicApiTest {
     @DisplayName("Debe clonar plato con receta personalizada diferenciada")
     void shouldCloneDishWithCustomRecipe() {
         CategoryDto cat = catalogService.createCategory(new CreateCategoryRequest("Sándwiches", "sandwich", 1));
-        IngredientDto ingPan = catalogService.createIngredient(new CreateIngredientRequest("Pan Baguette", "UNIT", BigDecimal.ONE));
-        IngredientDto ingJamon = catalogService.createIngredient(new CreateIngredientRequest("Jamón Serrano", "KG", BigDecimal.ONE));
-        IngredientDto ingQueso = catalogService.createIngredient(new CreateIngredientRequest("Queso Brie", "KG", BigDecimal.ONE));
+        UUID ingPan = createInventoryItem("Pan Baguette", "UNIT", BigDecimal.ONE);
+        UUID ingJamon = createInventoryItem("Jamón Serrano", "KG", BigDecimal.ONE);
+        UUID ingQueso = createInventoryItem("Queso Brie", "KG", BigDecimal.ONE);
 
         DishDto original = catalogService.createDish(new CreateDishRequest(
             cat.id(),
@@ -295,8 +292,8 @@ class CatalogPublicApiTest {
             new BigDecimal("25.00"),
             true,
             List.of(
-                new DishRecipeItemRequest(ingPan.id(), BigDecimal.ONE),
-                new DishRecipeItemRequest(ingJamon.id(), new BigDecimal("0.1000"))
+                new DishRecipeItemRequest(ingPan, BigDecimal.ONE),
+                new DishRecipeItemRequest(ingJamon, new BigDecimal("0.1000"))
             )
         ));
 
@@ -307,9 +304,9 @@ class CatalogPublicApiTest {
             "Sándwich Serrano con Brie",
             new BigDecimal("30.00"),
             List.of(
-                new DishRecipeItemRequest(ingPan.id(), BigDecimal.ONE),
-                new DishRecipeItemRequest(ingJamon.id(), new BigDecimal("0.1000")),
-                new DishRecipeItemRequest(ingQueso.id(), new BigDecimal("0.0500"))
+                new DishRecipeItemRequest(ingPan, BigDecimal.ONE),
+                new DishRecipeItemRequest(ingJamon, new BigDecimal("0.1000")),
+                new DishRecipeItemRequest(ingQueso, new BigDecimal("0.0500"))
             )
         ));
 

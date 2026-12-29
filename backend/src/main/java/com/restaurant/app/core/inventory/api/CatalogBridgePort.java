@@ -6,17 +6,9 @@ import java.util.UUID;
 
 /**
  * Puerto SPI implementado por modules.catalog para crear o vincular
- * ítems vendibles y materias primas desde el módulo de Inventario.
+ * ítems vendibles directos desde el módulo de Inventario.
  */
 public interface CatalogBridgePort {
-
-    void createOrLinkRawMaterialFromInventory(
-        UUID tenantId,
-        UUID inventoryItemId,
-        String name,
-        String unit,
-        BigDecimal minStock
-    );
 
     Optional<UUID> createDirectSellableFromInventory(
         UUID tenantId,

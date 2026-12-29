@@ -15,7 +15,12 @@ import { TenantAccessCardComponent } from '../auth/tenant-access-card/tenant-acc
 import { CompanyRecycleBinComponent } from './recycle-bin/company-recycle-bin.component';
 import { UsersComponent } from '../users/users.component';
 import { RolesComponent } from '../users/roles/roles.component';
-import { IconComponent, LifecycleImpactModalComponent, SolarIconName } from '../../shared/components/ui';
+import {
+  LifecycleImpactModalComponent,
+  ModuleContextChipsComponent,
+  ModuleContextTab,
+  SolarIconName,
+} from '../../shared/components/ui';
 import { LifecycleImpactDto } from '../../core/models/lifecycle.models';
 
 export type CompanyTab = 'company' | 'branches' | 'users' | 'roles' | 'trash';
@@ -48,8 +53,8 @@ const COMPANY_TAB_META: Record<CompanyTab, { defaultLabel: string; icon: SolarIc
     CompanyRecycleBinComponent,
     UsersComponent,
     RolesComponent,
-    IconComponent,
     LifecycleImpactModalComponent,
+    ModuleContextChipsComponent,
   ],
   templateUrl: './company.component.html',
 })
@@ -82,6 +87,19 @@ export class CompanyComponent implements OnInit {
   readonly companyLogoUrl = computed(
     () => (this.company() as (TenantDto & { logoUrl?: string | null }) | null)?.logoUrl ?? null
   );
+
+  readonly contextTabs = computed<ModuleContextTab[]>(() =>
+    this.visibleTabs().map((t) => ({
+      key: t.tabKey,
+      label: t.label,
+      icon: t.icon,
+      testId: t.testId,
+    }))
+  );
+
+  onContextTabChange(key: string): void {
+    this.selectTab(key as CompanyTab);
+  }
 
   readonly visibleTabs = computed<CompanyTabDescriptor[]>(() => {
     const user = this.authService.currentUser();

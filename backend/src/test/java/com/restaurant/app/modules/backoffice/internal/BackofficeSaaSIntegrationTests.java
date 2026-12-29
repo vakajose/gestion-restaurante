@@ -370,6 +370,34 @@ class BackofficeSaaSIntegrationTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalPendingBalance").value(0));
 
+        // Cargar stock inicial para la receta de demoDish (template TRADITIONAL opera en AUTOMATIC_STRICT)
+        catalogPublicApi.getRecipeByDishId(demoDish.dishId()).ifPresent(recipe -> {
+            if (!recipe.items().isEmpty()) {
+                String itemsJson = recipe.items().stream()
+                    .map(ri -> """
+                        {"inventoryItemId": "%s", "quantity": 1000.0000, "unitCost": 1.0000}
+                        """.formatted(ri.inventoryItemId()))
+                    .collect(java.util.stream.Collectors.joining(","));
+                try {
+                    mockMvc.perform(post("/api/v1/inventory/batch-loads")
+                            .header("Authorization", "Bearer " + erpToken)
+                            .header("X-Branch-Id", branchId.toString())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                {
+                                    "documentType": "RECEIPT",
+                                    "documentNumber": "INIT-SAAS-1",
+                                    "supplierName": "Seed Test",
+                                    "items": [%s]
+                                }
+                                """.formatted(itemsJson)))
+                        .andExpect(status().isCreated());
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        });
+
         // ---------------------------------------------------------------------
         // D. Abrir caja + Modos de Suspensión: POS_AND_SHIFT_ONLY vs TOTAL
         // ---------------------------------------------------------------------

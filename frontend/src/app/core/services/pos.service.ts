@@ -766,7 +766,7 @@ export class PosService {
             name: m.name || m.modifierName || '',
             additionalPrice: m.additionalPrice ?? m.unitPrice ?? 0,
             unitPrice: m.unitPrice ?? m.additionalPrice ?? 0,
-            ingredientId: m.ingredientId ?? null,
+            inventoryItemId: m.inventoryItemId ?? null,
             quantityConsumed: m.quantityConsumed ?? 0,
           })),
         };

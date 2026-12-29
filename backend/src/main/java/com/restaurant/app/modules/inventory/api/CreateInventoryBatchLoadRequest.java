@@ -23,10 +23,31 @@ public record CreateInventoryBatchLoadRequest(
 
     String notes,
 
-    @NotEmpty(message = "Debe incluir al menos una línea de ítem en la carga")
-    List<@Valid BatchLoadItemRequest> items
+    List<@Valid BatchLoadItemRequest> items,
+
+    UUID clientBatchId
 ) {
     public CreateInventoryBatchLoadRequest {
+        if (items == null || items.isEmpty()) {
+            // Validation handled via @NotEmpty on canonical accessor or constructor check
+        }
         items = items == null ? List.of() : List.copyOf(items);
+    }
+
+    public CreateInventoryBatchLoadRequest(
+        UUID branchId,
+        String documentType,
+        String documentNumber,
+        String supplierName,
+        String notes,
+        List<BatchLoadItemRequest> items
+    ) {
+        this(branchId, documentType, documentNumber, supplierName, notes, items, null);
+    }
+
+    @NotEmpty(message = "Debe incluir al menos una línea de ítem en la carga")
+    @Override
+    public List<BatchLoadItemRequest> items() {
+        return items;
     }
 }

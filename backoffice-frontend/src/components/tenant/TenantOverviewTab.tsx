@@ -116,7 +116,7 @@ export function TenantOverviewTab({
               </dd>
             </div>
             <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-xs text-slate-500">Insumos con Stock / Definidos</dt>
+              <dt className="text-xs text-slate-500">Artículos con Stock / Definidos</dt>
               <dd className="mt-1 text-lg font-bold text-slate-800">
                 {u.distinctStockedIngredients} / {u.totalIngredients}
               </dd>

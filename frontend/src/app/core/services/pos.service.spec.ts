@@ -469,7 +469,7 @@ describe('PosService', () => {
           modifierId: 'mod-1',
           modifierName: 'Extra Queso',
           additionalPrice: 5.0,
-          ingredientId: 'ing-1',
+          inventoryItemId: 'inv-1',
           quantityConsumed: 0.05,
         },
       ]);

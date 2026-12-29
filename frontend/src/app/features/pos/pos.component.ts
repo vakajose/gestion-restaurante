@@ -1642,7 +1642,7 @@ export class PosComponent implements OnInit {
             name: mod.name,
             additionalPrice: mod.additionalPrice,
             unitPrice: mod.additionalPrice,
-            ingredientId: mod.ingredientId,
+            inventoryItemId: mod.inventoryItemId,
             quantityConsumed: mod.quantityConsumed,
           },
         ];
@@ -1663,7 +1663,7 @@ export class PosComponent implements OnInit {
           name: mod.name,
           additionalPrice: mod.additionalPrice,
           unitPrice: mod.additionalPrice,
-          ingredientId: mod.ingredientId,
+          inventoryItemId: mod.inventoryItemId,
           quantityConsumed: mod.quantityConsumed,
         },
       ];
@@ -2034,7 +2034,7 @@ export class PosComponent implements OnInit {
             name: mod.name,
             additionalPrice: mod.additionalPrice,
             unitPrice: mod.additionalPrice,
-            ingredientId: mod.ingredientId,
+            inventoryItemId: mod.inventoryItemId,
             quantityConsumed: mod.quantityConsumed,
           },
         ];

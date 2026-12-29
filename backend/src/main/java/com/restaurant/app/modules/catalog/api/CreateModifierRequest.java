@@ -8,24 +8,13 @@ public record CreateModifierRequest(
     @NotBlank(message = "El nombre del modificador es obligatorio")
     String name,
     BigDecimal additionalPrice,
-    UUID ingredientId,
+    UUID inventoryItemId,
     BigDecimal quantityConsumed,
-    Integer sortOrder,
-    UUID inventoryItemId
+    Integer sortOrder
 ) {
     public CreateModifierRequest {
         additionalPrice = additionalPrice != null ? additionalPrice : BigDecimal.ZERO;
         quantityConsumed = quantityConsumed != null ? quantityConsumed : BigDecimal.ZERO;
         sortOrder = sortOrder != null ? sortOrder : 0;
-    }
-
-    public CreateModifierRequest(
-        String name,
-        BigDecimal additionalPrice,
-        UUID ingredientId,
-        BigDecimal quantityConsumed,
-        Integer sortOrder
-    ) {
-        this(name, additionalPrice, ingredientId, quantityConsumed, sortOrder, null);
     }
 }

@@ -22,7 +22,7 @@ import com.restaurant.app.modules.catalog.api.DailyMenuDto;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.modules.catalog.api.DishDto;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
+import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.PriceMode;
 import com.restaurant.app.modules.catalog.api.ShiftMenuDto;
@@ -207,36 +207,36 @@ class DynamicComboCategoryAndFullMenuIntegrationTests {
             .andExpect(jsonPath("$.suggestedSequence").value(seq + 1))
             .andExpect(jsonPath("$.nextCode").value(prefix + "-" + (seq + 1)));
 
-        // 2. Crear grupo de modificadores con insumo para asociar al combo
+        // 2. Crear grupo de modificadores con artículo de inventario para asociar al combo
         setTenantContext(branchId);
-        IngredientDto ing = catalogPublicApi.getAllIngredients(tenantId).getFirst();
+        StockBalanceDto ing = inventoryPublicApi.getBranchStockSummary(tenantId, branchId).getFirst();
         inventoryPublicApi.adjustStock(
             tenantId,
             branchId,
-            new StockAdjustmentRequest(ing.id(), new BigDecimal("100.00"), new BigDecimal("10.00"), "Stock inicial combo cat"),
+            new StockAdjustmentRequest(ing.inventoryItemId(), new BigDecimal("100.00"), new BigDecimal("10.00"), "Stock inicial combo cat"),
             adminUserId
         );
-        // Asegurar stock para ingredientes de recetas del burger y papas en esta sucursal
+        // Asegurar stock para artículos de recetas del burger y papas en esta sucursal
         for (var dId : List.of(burger.dishId(), fries.dishId(), coke.dishId())) {
             catalogPublicApi.getRecipeByDishId(dId).ifPresent(recipe -> {
                 for (var ri : recipe.items()) {
                     inventoryPublicApi.adjustStock(
                         tenantId,
                         branchId,
-                        new StockAdjustmentRequest(ri.ingredientId(), new BigDecimal("100.00"), new BigDecimal("5.00"), "Stock receta combo"),
+                        new StockAdjustmentRequest(ri.inventoryItemId(), new BigDecimal("100.00"), new BigDecimal("5.00"), "Stock receta combo"),
                         adminUserId
                     );
                 }
             });
         }
-        BigDecimal stockBeforeMod = inventoryPublicApi.getAvailableStock(tenantId, branchId, ing.id()).orElse(BigDecimal.ZERO);
+        BigDecimal stockBeforeMod = inventoryPublicApi.getAvailableStock(tenantId, branchId, ing.inventoryItemId()).orElse(BigDecimal.ZERO);
 
         ModifierGroupDto comboModGroup = catalogPublicApi.createModifierGroup(tenantId, new CreateModifierGroupRequest(
             "Salsas de Combo",
             0,
             2,
             false,
-            List.of(new CreateModifierRequest("Salsa Ahumada Extra", new BigDecimal("4.50"), ing.id(), new BigDecimal("0.2500"), 1))
+            List.of(new CreateModifierRequest("Salsa Ahumada Extra", new BigDecimal("4.50"), ing.inventoryItemId(), new BigDecimal("0.2500"), 1))
         ));
 
         // 3. Validar rechazo si CATEGORY no envía categoryId o max < min
@@ -326,7 +326,7 @@ class DynamicComboCategoryAndFullMenuIntegrationTests {
                 null,
                 createdCombo.id(),
                 List.of(),
-                List.of(new SelectedModifierRequest(mod.id(), mod.name(), mod.additionalPrice(), mod.ingredientId(), mod.quantityConsumed())),
+                List.of(new SelectedModifierRequest(mod.id(), mod.name(), mod.additionalPrice(), mod.inventoryItemId(), mod.quantityConsumed())),
                 null,
                 List.of(
                     new OrderItemSelectionRequest("Guarniciones", fries.dishId(), 1, BigDecimal.ZERO),
@@ -343,7 +343,7 @@ class DynamicComboCategoryAndFullMenuIntegrationTests {
         // Esperar deducción asíncrona del modificador del combo en Kardex
         BigDecimal stockAfterMod = stockBeforeMod;
         for (int i = 0; i < 30; i++) {
-            stockAfterMod = inventoryPublicApi.getAvailableStock(tenantId, branchId, ing.id()).orElse(stockBeforeMod);
+            stockAfterMod = inventoryPublicApi.getAvailableStock(tenantId, branchId, ing.inventoryItemId()).orElse(stockBeforeMod);
             if (stockAfterMod.compareTo(stockBeforeMod) < 0) {
                 break;
             }

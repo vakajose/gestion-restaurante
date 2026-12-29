@@ -9,4 +9,6 @@ import java.util.UUID;
 interface InventoryBatchLoadRepository extends JpaRepository<InventoryBatchLoad, UUID>, JpaSpecificationExecutor<InventoryBatchLoad> {
 
     Optional<InventoryBatchLoad> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    Optional<InventoryBatchLoad> findByTenantIdAndClientBatchId(UUID tenantId, UUID clientBatchId);
 }

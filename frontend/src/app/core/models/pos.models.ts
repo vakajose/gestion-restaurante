@@ -42,7 +42,7 @@ export interface SelectedModifierRequest {
   name?: string;
   additionalPrice: number;
   unitPrice?: number;
-  ingredientId?: string | null;
+  inventoryItemId?: string | null;
   quantityConsumed?: number;
 }
 

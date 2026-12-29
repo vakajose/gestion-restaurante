@@ -6,7 +6,7 @@ import java.util.UUID;
 public record ModifierItemSummary(
     UUID modifierId,
     String name,
-    UUID ingredientId,
+    UUID inventoryItemId,
     BigDecimal quantityConsumed
 ) {
     public ModifierItemSummary {

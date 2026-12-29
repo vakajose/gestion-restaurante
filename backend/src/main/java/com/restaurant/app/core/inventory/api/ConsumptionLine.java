@@ -5,8 +5,6 @@ import java.util.UUID;
 
 public record ConsumptionLine(
     UUID inventoryItemId,
-    UUID ingredientId,
-    UUID dishId,
     String itemName,
     BigDecimal quantityPerUnit
 ) {

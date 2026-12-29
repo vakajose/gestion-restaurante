@@ -186,9 +186,9 @@ public class ComboIntegrationTests {
         ComboDto combo = combos.stream().filter(c -> c.code().equals("COMBO-CLASICO-01")).findFirst().orElseThrow();
 
         List<StockBalanceDto> stockBefore = inventoryPublicApi.getBranchStockSummary(tenantId, branchId);
-        StockBalanceDto carneBefore = stockBefore.stream().filter(s -> s.ingredientName().toLowerCase().contains("carne")).findFirst().orElseThrow();
-        StockBalanceDto papasBefore = stockBefore.stream().filter(s -> s.ingredientName().toLowerCase().contains("papas")).findFirst().orElseThrow();
-        StockBalanceDto cokeBefore = stockBefore.stream().filter(s -> s.ingredientName().toLowerCase().contains("coca")).findFirst().orElseThrow();
+        StockBalanceDto carneBefore = stockBefore.stream().filter(s -> s.itemName().toLowerCase().contains("carne")).findFirst().orElseThrow();
+        StockBalanceDto papasBefore = stockBefore.stream().filter(s -> s.itemName().toLowerCase().contains("papas")).findFirst().orElseThrow();
+        StockBalanceDto cokeBefore = stockBefore.stream().filter(s -> s.itemName().toLowerCase().contains("coca")).findFirst().orElseThrow();
 
         // Platos componentes del combo: Hamburguesa (0.150 KG carne) + Papas (0.250 KG papas) + Coca (1 UNIT)
         // Vender 2 combos
@@ -222,7 +222,7 @@ public class ComboIntegrationTests {
         // Esperar a que el listener asíncrono de Spring Modulith complete la deducción
         for (int i = 0; i < 30; i++) {
             List<StockBalanceDto> current = inventoryPublicApi.getBranchStockSummary(tenantId, branchId);
-            StockBalanceDto carne = current.stream().filter(s -> s.ingredientName().toLowerCase().contains("carne")).findFirst().orElseThrow();
+            StockBalanceDto carne = current.stream().filter(s -> s.itemName().toLowerCase().contains("carne")).findFirst().orElseThrow();
             if (carne.currentQuantity().compareTo(carneBefore.currentQuantity()) < 0) {
                 break;
             }
@@ -236,9 +236,9 @@ public class ComboIntegrationTests {
         // 2 combos -> 2 * 0.250 = 0.500 KG papas
         // 2 combos -> 2 * 1.0 = 2 UNIT coca
         List<StockBalanceDto> stockAfter = inventoryPublicApi.getBranchStockSummary(tenantId, branchId);
-        StockBalanceDto carneAfter = stockAfter.stream().filter(s -> s.ingredientName().toLowerCase().contains("carne")).findFirst().orElseThrow();
-        StockBalanceDto papasAfter = stockAfter.stream().filter(s -> s.ingredientName().toLowerCase().contains("papas")).findFirst().orElseThrow();
-        StockBalanceDto cokeAfter = stockAfter.stream().filter(s -> s.ingredientName().toLowerCase().contains("coca")).findFirst().orElseThrow();
+        StockBalanceDto carneAfter = stockAfter.stream().filter(s -> s.itemName().toLowerCase().contains("carne")).findFirst().orElseThrow();
+        StockBalanceDto papasAfter = stockAfter.stream().filter(s -> s.itemName().toLowerCase().contains("papas")).findFirst().orElseThrow();
+        StockBalanceDto cokeAfter = stockAfter.stream().filter(s -> s.itemName().toLowerCase().contains("coca")).findFirst().orElseThrow();
 
         assertThat(carneAfter.currentQuantity()).isEqualByComparingTo(carneBefore.currentQuantity().subtract(new BigDecimal("0.3000")));
         assertThat(papasAfter.currentQuantity()).isEqualByComparingTo(papasBefore.currentQuantity().subtract(new BigDecimal("0.5000")));

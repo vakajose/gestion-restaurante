@@ -108,4 +108,84 @@ describe('ReportsService (TASK-1009)', () => {
       recentLogs: [],
     });
   });
+
+  it('consulta reportes de inventario consolidado, lotes duales y movimientos valorizados (PB-100)', () => {
+    service
+      .getStockReport({
+        branchId: 'b-1',
+        categoryId: 'cat-1',
+        itemNature: 'MERCHANDISE',
+        lowStockOnly: false,
+        consolidated: true,
+      })
+      .subscribe((res) => {
+        expect(res.consolidated).toBe(true);
+      });
+    const stockReq = httpMock.expectOne(
+      '/api/v1/reports/stock?categoryId=cat-1&itemNature=MERCHANDISE&lowStockOnly=false&consolidated=true'
+    );
+    expect(stockReq.request.method).toBe('GET');
+    stockReq.flush({
+      branchId: null,
+      totalItems: 5,
+      healthyCount: 5,
+      lowStockCount: 0,
+      outOfStockCount: 0,
+      totalInventoryValue: 500,
+      items: [],
+      consolidated: true,
+    });
+
+    service
+      .getInventoryLotsReport({
+        branchId: 'b-1',
+        expiringWithinDays: 30,
+        expiredOnly: false,
+      })
+      .subscribe((res) => {
+        expect(res.totalActiveLots).toBe(2);
+      });
+    const lotsReq = httpMock.expectOne(
+      '/api/v1/reports/inventory-lots?branchId=b-1&expiringWithinDays=30'
+    );
+    expect(lotsReq.request.method).toBe('GET');
+    lotsReq.flush({
+      branchId: 'b-1',
+      totalActiveLots: 2,
+      expiredLotsCount: 0,
+      expiredValue: 0,
+      expiringSoonCount: 1,
+      expiringSoonValue: 120,
+      totalLotValuation: 400,
+      totalWacValuation: 390,
+      lots: [],
+    });
+
+    service
+      .getInventoryMovementsReport({
+        branchId: 'b-1',
+        from: '2026-12-01',
+        to: '2026-12-15',
+        movementReason: 'EXPIRED_WRITE_OFF',
+      })
+      .subscribe((res) => {
+        expect(res.wasteAndExpiredTotalValue).toBe(80);
+      });
+    const movReq = httpMock.expectOne(
+      '/api/v1/reports/inventory-movements?branchId=b-1&from=2026-12-01&to=2026-12-15&movementReason=EXPIRED_WRITE_OFF'
+    );
+    expect(movReq.request.method).toBe('GET');
+    movReq.flush({
+      branchId: 'b-1',
+      fromInclusive: '2026-12-01T04:00:00Z',
+      toExclusive: '2026-12-16T04:00:00Z',
+      purchasesTotalValue: 0,
+      posSalesTotalValue: 0,
+      operationalConsumptionTotalValue: 0,
+      wasteAndExpiredTotalValue: 80,
+      countAdjustmentNetValue: 0,
+      otherTotalValue: 0,
+      movements: [],
+    });
+  });
 });

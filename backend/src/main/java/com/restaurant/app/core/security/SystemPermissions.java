@@ -29,7 +29,7 @@ public final class SystemPermissions {
     public static final String USERS_WRITE = "users:write";
     public static final String ROLES_MANAGE = "roles:manage";
 
-    // 3. Catálogo y Materias Primas
+    // 3. Catálogo y Composición (BOM)
     public static final String CATALOG_READ = "catalog:read";
     public static final String CATALOG_WRITE = "catalog:write";
     public static final String CATALOG_DELETE = "catalog:delete";
@@ -121,7 +121,7 @@ public final class SystemPermissions {
 
         // INVENTORY
         new PermissionCatalogItemDto(INVENTORY_READ, "Consultar Existencias y Kardex", "Permite visualizar el inventario actual y el historial del Kardex", "INVENTORY"),
-        new PermissionCatalogItemDto(INVENTORY_STOCK_INITIAL, "Cargar Inventario Inicial", "Permite registrar saldos iniciales de ítems y materias primas en almacén", "INVENTORY"),
+        new PermissionCatalogItemDto(INVENTORY_STOCK_INITIAL, "Cargar Inventario Inicial", "Permite registrar saldos iniciales de artículos de inventario en almacén", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_PURCHASE, "Registrar Compras a Proveedores", "Permite ingresar facturas de compra y recepción de lotes", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_ADJUST, "Ajustes y Mermas de Almacén", "Permite registrar bajas por merma o conteos físicos", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_DELETE, "Archivar Ítems de Inventario", "Permite enviar artículos de inventario a la Papelera tras evaluar impacto", "INVENTORY"),
@@ -135,9 +135,9 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(REPORTS_VIEW, "Analítica Operativa", "Permite visualizar tableros e indicadores de ventas", "REPORTS"),
 
         // CATALOG
-        new PermissionCatalogItemDto(CATALOG_READ, "Ver Catálogo", "Permite consultar categorías, productos, servicios, combos y materias primas", "CATALOG"),
+        new PermissionCatalogItemDto(CATALOG_READ, "Ver Catálogo", "Permite consultar categorías, productos, servicios, combos y complementos", "CATALOG"),
         new PermissionCatalogItemDto(CATALOG_WRITE, "Administrar Catálogo y Precios", "Permite crear o editar productos, servicios, composiciones (BOM), complementos y precios", "CATALOG"),
-        new PermissionCatalogItemDto(CATALOG_DELETE, "Archivar Elementos de Catálogo", "Permite enviar vendibles, combos, categorías, materias primas, complementos o listas a la Papelera", "CATALOG"),
+        new PermissionCatalogItemDto(CATALOG_DELETE, "Archivar Elementos de Catálogo", "Permite enviar vendibles, combos, categorías, complementos o listas a la Papelera", "CATALOG"),
         new PermissionCatalogItemDto(PRICING_DELETE, "Archivar Reglas y Promociones", "Permite enviar reglas de precios y promociones comerciales a la Papelera", "CATALOG"),
 
         // ADMIN / USERS / COMPANY / CONFIG

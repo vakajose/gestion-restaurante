@@ -122,3 +122,20 @@ stateDiagram-v2
 
 - **Breakpoints:** `xs` (`<640px`), `sm` (`640–767px`), `md` (`768–1023px`), `lg` (`1024–1279px`: split POS 65%/35%), `xl` (`>=1280px`).
 - **Pautas Táctiles (WCAG 2.2):** Target mínimo $44 \times 44\text{ px}$ (`min-h-[44px] min-w-[44px]`), zona inferior del pulgar en móvil (`pb-[env(safe-area-inset-bottom,12px)]`).
+
+---
+
+## 7. Topbar Contextual Adaptativo y `<app-module-context-chips>` (v3.2 · `TASK-1080`)
+
+A partir de v3.2, toda aplicación con navegación interna por pestañas proyecta sus pestañas al **centro del Topbar transparente global** (`AppComponent`) a través de `TopbarContextService` y `<app-module-context-chips>`:
+
+- **Arquitectura de 3 Zonas en el Topbar:**
+  - **Izquierda:** Botón menú (`36×36`), botón **Volver a Aplicaciones** (`← Aplicaciones` amplio sin pestañas; colapsado a flecha circular `36×36` cuando existen pestañas en el Topbar), **Sucursal activa** (siempre legible) e **Indicador de Caja** (`Turno Abierto` / `Caja Cerrada`) **visible exclusivamente en `/pos` y `/cash-control`**.
+  - **Centro:** `<app-module-context-chips>` con altura uniforme `h-8` (`32px`) para pestañas de nivel 1, botón `← Volver a ...` y píldora de subnivel/extensión activa (badges `h-5`), con scroll horizontal sin barras visibles (`.no-scrollbar`) y transiciones `@starting-style` respetando `prefers-reduced-motion`.
+  - **Derecha:** **Tour Guiado**, Selector de temas (`36×36`), Claro/Oscuro (`36×36`) y **Accesos** (renombrado desde *En Vivo*, visible solo con recurso/permiso `ACCESS_RECEPTION`/`ACCESS_KIOSK`).
+- **Colapso Adaptativo por Densidad (`TopbarDensityTier`):**
+  - `none` (`0` pestañas): textos `Tour Guiado` y `Accesos` visibles desde `md` (`>=768px`).
+  - `moderate` (`1–3` pestañas o extensión activa): textos visibles desde `xl` (`>=1280px`), ícono circular debajo.
+  - `dense` (`4–5` pestañas: Inventario, Empresa, Personal, Finanzas): textos visibles desde `2xl` (`>=1536px`), ícono circular debajo.
+  - `ultra` (`6+` pestañas: Catálogo): íconos circulares compactos (`36×36`) para maximizar el aire de las pestañas centradas.
+- **Módulos estandarizados:** `/inventory`, `/catalog`, `/cash-control`, `/company`, `/staff`, `/finance` y `/scheduling` (fallback automático inline en tests unitarios aislados cuando `AppComponent` no está montado).

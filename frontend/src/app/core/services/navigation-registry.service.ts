@@ -63,7 +63,7 @@ const APP_DESCRIPTIONS_BY_ID: Record<string, string> = {
   staff: 'Directorio de colaboradores, coberturas y evaluación de compensaciones.',
   scheduling: 'Calendario semanal y cronológico de turnos, disciplinas y salones.',
   catalog: 'Platos, productos, categorías, combos, complementos y precios.',
-  inventory: 'Control de stock, compras por lotes, materias primas y kardex.',
+  inventory: 'Stock y artículos, compras y lotes FEFO/FIFO, conteo físico y kardex.',
   finance: 'Conciliación de ingresos, egresos y flujo de caja.',
   'reports-center': 'Indicadores de ventas, asistencia y rendimiento operativo.',
   company: 'Empresa, sucursales, usuarios, roles y papelera por pestañas.',
@@ -80,12 +80,11 @@ const SUBTAB_KEYWORDS: Record<string, string> = {
   combos: 'combos paquetes agrupados promociones',
   modifiers: 'complementos extras modificadores opciones',
   categories: 'categorias familias clasificacion orden',
-  ingredients: 'insumos ingredientes materias primas recetas',
   rules: 'reglas precios tarifas listas descuentos',
-  stock: 'stock existencias inventario actual minimo',
-  'batch-load': 'cargar compra lotes ingreso mercaderia vencimiento',
-  'batch-history': 'bitacora historial lotes compras vencimientos',
-  kardex: 'kardex movimientos ajustes entradas salidas auditoria',
+  stock: 'stock existencias inventario articulos categorias minimo',
+  'batch-load': 'compras lotes recepcion mercaderia factura vencimiento',
+  counts: 'conteo fisico auditoria inventario ciego discrepancias',
+  kardex: 'kardex movimientos bajas mermas ajustes entradas salidas auditoria',
   company: 'empresa datos fiscales nit razon social slug enlace',
   branches: 'sucursales locales sedes direccion huso horario',
   users: 'usuarios cuentas acceso sistema claves equipo',
@@ -619,7 +618,6 @@ export class NavigationRegistryService {
   private buildFallbackSections(labels: Record<string, string>): NavSection[] {
     const sellablePlural = labels['sellablePlural'] || 'Platos';
     const menuPlural = labels['menuPlural'] || 'Menús del Día';
-    const ingredientPlural = labels['ingredientPlural'] || 'Insumos';
 
     return [
       {
@@ -752,15 +750,6 @@ export class NavigationRegistryService {
                 programCode: 'CATALOG_CATEGORIES',
               },
               {
-                id: 'catalog-ingredients',
-                label: ingredientPlural,
-                route: '/catalog',
-                queryParams: { tab: 'ingredients' },
-                testId: 'nav-catalog-ingredients',
-                requiredCapability: 'hasRecipes',
-                programCode: 'CATALOG_RECIPES',
-              },
-              {
                 id: 'catalog-rules',
                 label: 'Reglas de Precios',
                 route: '/catalog',
@@ -783,7 +772,7 @@ export class NavigationRegistryService {
             children: [
               {
                 id: 'inventory-stock',
-                label: 'Stock Actual',
+                label: 'Stock y Artículos',
                 route: '/inventory',
                 queryParams: { tab: 'stock' },
                 testId: 'nav-inventory-stock',
@@ -791,23 +780,23 @@ export class NavigationRegistryService {
               },
               {
                 id: 'inventory-batch-load',
-                label: 'Cargar Compra / Lotes',
+                label: 'Compras y Lotes',
                 route: '/inventory',
                 queryParams: { tab: 'batch-load' },
                 testId: 'nav-inventory-batch-load',
                 programCode: 'INVENTORY_BATCH_LOAD',
               },
               {
-                id: 'inventory-batch-history',
-                label: 'Bitácora de Lotes',
+                id: 'inventory-counts',
+                label: 'Conteo Físico',
                 route: '/inventory',
-                queryParams: { tab: 'batch-history' },
-                testId: 'nav-inventory-batch-history',
-                programCode: 'INVENTORY_BATCH_HISTORY',
+                queryParams: { tab: 'counts' },
+                testId: 'nav-inventory-counts',
+                programCode: 'INVENTORY_COUNTS',
               },
               {
                 id: 'inventory-kardex',
-                label: 'Movimientos y Kardex',
+                label: 'Kardex y Bajas',
                 route: '/inventory',
                 queryParams: { tab: 'kardex' },
                 testId: 'nav-inventory-kardex',

@@ -5,11 +5,13 @@ import com.restaurant.app.core.audit.api.AuditSeverity;
 import com.restaurant.app.core.audit.api.TenantAuditEvent;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.core.common.exception.InsufficientStockException;
 import com.restaurant.app.core.common.exception.ShiftRequiredException;
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.inventory.api.StockAvailabilityPort;
 import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
@@ -49,6 +51,7 @@ import com.restaurant.app.modules.pos.api.OrderPaymentDto;
 import com.restaurant.app.modules.pos.api.SelectedModifierRequest;
 import com.restaurant.app.modules.pos.api.SyncOrdersRequest;
 import com.restaurant.app.modules.pos.api.SyncOrdersResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -91,6 +94,7 @@ class OrderServiceImpl implements PosPublicApi {
     private final UserPublicApi userPublicApi;
     private final ConfigurationPublicApi configurationPublicApi;
     private final TenantEntitlementService tenantEntitlementService;
+    private final ObjectProvider<StockAvailabilityPort> stockAvailabilityPortProvider;
 
     OrderServiceImpl(
         OrderRepository orderRepository,
@@ -104,7 +108,8 @@ class OrderServiceImpl implements PosPublicApi {
         DailyMenuPublicApi dailyMenuPublicApi,
         UserPublicApi userPublicApi,
         ConfigurationPublicApi configurationPublicApi,
-        TenantEntitlementService tenantEntitlementService
+        TenantEntitlementService tenantEntitlementService,
+        ObjectProvider<StockAvailabilityPort> stockAvailabilityPortProvider
     ) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
@@ -118,6 +123,7 @@ class OrderServiceImpl implements PosPublicApi {
         this.userPublicApi = userPublicApi;
         this.configurationPublicApi = configurationPublicApi;
         this.tenantEntitlementService = tenantEntitlementService;
+        this.stockAvailabilityPortProvider = stockAvailabilityPortProvider;
     }
 
     record CreateOrderResult(OrderDto order, boolean isNew) {
@@ -309,7 +315,7 @@ class OrderServiceImpl implements PosPublicApi {
                         modReq.modifierId(),
                         modReq.name(),
                         modPrice,
-                        modReq.ingredientId(),
+                        modReq.inventoryItemId(),
                         modReq.quantityConsumed()
                     );
                     itemModifiers.add(oim);
@@ -466,6 +472,53 @@ class OrderServiceImpl implements PosPublicApi {
 
         if (totalAmount.compareTo(BigDecimal.ZERO) < 0) {
             totalAmount = BigDecimal.ZERO;
+        }
+
+        // 5.1b. Validación preventiva de stock efectivo vendible (Bloquea antes de consumir cupos o persistir orden)
+        StockAvailabilityPort stockAvailabilityPort = stockAvailabilityPortProvider != null
+            ? stockAvailabilityPortProvider.getIfAvailable()
+            : null;
+        if (stockAvailabilityPort != null) {
+            List<StockAvailabilityPort.SellableStockDemand> demands = new ArrayList<>();
+            for (CreateOrderItemRequest itemReq : request.items()) {
+                List<UUID> compIds = List.of();
+                if (itemReq.comboId() != null) {
+                    compIds = resolveComboUnitComponentDishIds(
+                        itemReq.comboId(),
+                        itemReq.selections(),
+                        itemReq.componentDishIds(),
+                        comboCache
+                    );
+                } else if (itemReq.selections() != null && !itemReq.selections().isEmpty()) {
+                    compIds = itemReq.selections().stream()
+                        .map(OrderItemSelectionRequest::selectedDishId)
+                        .filter(java.util.Objects::nonNull)
+                        .toList();
+                } else if (itemReq.componentDishIds() != null && !itemReq.componentDishIds().isEmpty()) {
+                    compIds = itemReq.componentDishIds();
+                }
+                List<StockAvailabilityPort.ModifierStockDemand> modDemands = itemReq.selectedModifiers() != null
+                    ? itemReq.selectedModifiers().stream()
+                        .filter(m -> m.inventoryItemId() != null && m.quantityConsumed() != null
+                            && m.quantityConsumed().compareTo(BigDecimal.ZERO) > 0)
+                        .map(m -> new StockAvailabilityPort.ModifierStockDemand(
+                            m.inventoryItemId(), m.name(), m.quantityConsumed()
+                        ))
+                        .toList()
+                    : List.of();
+                demands.add(new StockAvailabilityPort.SellableStockDemand(
+                    itemReq.dishId(),
+                    null,
+                    itemReq.quantity(),
+                    compIds,
+                    modDemands
+                ));
+            }
+            StockAvailabilityPort.StockAvailabilityResult availResult = stockAvailabilityPort
+                .checkSellableAvailability(tenantId, request.branchId(), demands);
+            if (!availResult.available()) {
+                throw new InsufficientStockException(String.join("; ", availResult.deficitMessages()));
+            }
         }
 
         // 5.2. Invariante de Control Atómico de Cupos de Menú Diario (ADR-0015 / PB-034)
@@ -736,7 +789,7 @@ class OrderServiceImpl implements PosPublicApi {
                 List<UUID> componentDishIds = resolveComponentDishIds(item);
 
                 List<ModifierItemSummary> modSummaries = item.getModifiers().stream()
-                    .map(m -> new ModifierItemSummary(m.getModifierId(), m.getModifierName(), m.getIngredientId(), m.getQuantityConsumed()))
+                    .map(m -> new ModifierItemSummary(m.getModifierId(), m.getModifierName(), m.getInventoryItemId(), m.getQuantityConsumed()))
                     .toList();
 
                 return new OrderItemSummary(
@@ -841,7 +894,7 @@ class OrderServiceImpl implements PosPublicApi {
                             m.getModifierId(),
                             m.getModifierName(),
                             m.getUnitPrice(),
-                            m.getIngredientId(),
+                            m.getInventoryItemId(),
                             m.getQuantityConsumed()
                         ))
                         .toList()
@@ -1024,7 +1077,7 @@ class OrderServiceImpl implements PosPublicApi {
                         .map(m -> new ModifierItemSummary(
                             m.getModifierId(),
                             m.getModifierName(),
-                            m.getIngredientId(),
+                            m.getInventoryItemId(),
                             m.getQuantityConsumed()
                         ))
                         .toList()

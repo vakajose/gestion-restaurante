@@ -1,8 +1,5 @@
 package com.restaurant.app.modules.inventory.internal;
 
-import com.restaurant.app.core.inventory.api.CatalogItemRef;
-import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
-import com.restaurant.app.core.inventory.api.CreateInventoryBridgeItemCommand;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
@@ -19,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Component
@@ -30,25 +28,25 @@ class InventoryDataInitializer implements CommandLineRunner {
 
     private final CompanyPublicApi companyPublicApi;
     private final BranchPublicApi branchPublicApi;
-    private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
+    private final InventoryItemRepository inventoryItemRepository;
     private final BranchStockRepository branchStockRepository;
     private final KardexService kardexService;
-    private final InventoryItemService inventoryItemService;
+    private final ObjectProvider<InventoryCategorySeeder> categorySeederProvider;
 
     InventoryDataInitializer(
         CompanyPublicApi companyPublicApi,
         BranchPublicApi branchPublicApi,
-        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
+        InventoryItemRepository inventoryItemRepository,
         BranchStockRepository branchStockRepository,
         KardexService kardexService,
-        InventoryItemService inventoryItemService
+        ObjectProvider<InventoryCategorySeeder> categorySeederProvider
     ) {
         this.companyPublicApi = companyPublicApi;
         this.branchPublicApi = branchPublicApi;
-        this.consumptionResolverProvider = consumptionResolverProvider;
+        this.inventoryItemRepository = inventoryItemRepository;
         this.branchStockRepository = branchStockRepository;
         this.kardexService = kardexService;
-        this.inventoryItemService = inventoryItemService;
+        this.categorySeederProvider = categorySeederProvider;
     }
 
     @Override
@@ -66,16 +64,17 @@ class InventoryDataInitializer implements CommandLineRunner {
         }
 
         TenantDto tenant = tenantOpt.get();
+        InventoryCategorySeeder seeder = categorySeederProvider != null ? categorySeederProvider.getIfAvailable() : null;
+        if (seeder != null) {
+            seeder.seedDefaultsIfEmpty(tenant.id());
+        }
         List<BranchDto> branches = branchPublicApi.getBranchesByTenant(tenant.id());
         if (branches.isEmpty()) {
             return;
         }
 
-        ConsumptionResolverPort resolver = consumptionResolverProvider != null
-            ? consumptionResolverProvider.getIfAvailable()
-            : null;
-        List<CatalogItemRef> ingredients = resolver != null ? resolver.listCatalogItems(tenant.id()) : List.of();
-        if (ingredients.isEmpty()) {
+        List<InventoryItem> items = inventoryItemRepository.findByTenantIdAndDeletedAtIsNull(tenant.id());
+        if (items.isEmpty()) {
             return;
         }
 
@@ -88,11 +87,11 @@ class InventoryDataInitializer implements CommandLineRunner {
 
             log.info("Seeding demo inventory and initial Kardex for branch '{}' of tenant '{}'...", branch.name(), tenant.legalName());
 
-            for (CatalogItemRef ing : ingredients) {
+            for (InventoryItem item : items) {
                 BigDecimal qty;
                 BigDecimal cost;
 
-                String name = ing.name().toLowerCase();
+                String name = item.getName().toLowerCase(Locale.ROOT);
                 if (name.contains("carne") || name.contains("medallón")) {
                     qty = new BigDecimal("100.0000");
                     cost = new BigDecimal("25.00");
@@ -119,26 +118,11 @@ class InventoryDataInitializer implements CommandLineRunner {
                 kardexService.registerInitialStock(
                     tenant.id(),
                     branch.id(),
-                    new InitialStockRequest(ing.ingredientId(), qty, cost)
+                    new InitialStockRequest(item.getId(), qty, cost)
                 );
             }
 
-            log.info("Initial demo stock successfully seeded for {} ingredients in branch '{}'.", ingredients.size(), branch.name());
-        }
-
-        // Asegurar sincronización idempotente hacia inventory_items (master agnóstico V27)
-        for (CatalogItemRef ing : ingredients) {
-            inventoryItemService.createOrLinkCatalogItem(
-                new CreateInventoryBridgeItemCommand(
-                    tenant.id(),
-                    null,
-                    ing.ingredientId(),
-                    null,
-                    ing.name(),
-                    ing.unitOfMeasure(),
-                    ing.minStockAlert()
-                )
-            );
+            log.info("Initial demo stock successfully seeded for {} items in branch '{}'.", items.size(), branch.name());
         }
     }
 }

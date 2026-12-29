@@ -60,7 +60,22 @@ class VerticalProfileMenuContractTest {
                 .containsExactly("company", "branches", "users", "roles", "trash");
 
             assertThat(allItems.stream().map(VerticalMenuItemDto::id))
-                .contains("parameters", "reporting", "help-wiki");
+                .contains("parameters", "reporting", "help-wiki")
+                .doesNotContain("catalog-ingredients");
+            assertThat(allItems.stream().map(VerticalMenuItemDto::testId))
+                .doesNotContain("nav-catalog-ingredients");
+            assertThat(allItems.stream()
+                .flatMap(item -> item.children() != null ? item.children().stream() : java.util.stream.Stream.empty())
+                .map(c -> c.id()))
+                .doesNotContain("catalog-ingredients");
+            assertThat(allItems.stream()
+                .flatMap(item -> item.children() != null ? item.children().stream() : java.util.stream.Stream.empty())
+                .map(c -> c.testId()))
+                .doesNotContain("nav-catalog-ingredients");
+            if (profile.capabilities().hasRecipes()) {
+                assertThat(ProgramRegistryService.defaultProgramsForVertical(vertical))
+                    .contains("CATALOG_RECIPES");
+            }
         }
 
         assertThat(SystemPermissions.ALL_PERMISSIONS).contains(SystemPermissions.COMPANY_RECYCLE_BIN);

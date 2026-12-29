@@ -6,6 +6,9 @@ import java.util.Optional;
 public enum SystemParameter {
     INVENTORY_DEDUCTION_MODE("inventory.deduction_mode"),
     INVENTORY_ALLOW_NEGATIVE_STOCK("inventory.allow_negative_stock"),
+    INVENTORY_VALUATION_METHOD("inventory.valuation_method"),
+    INVENTORY_EXPIRED_LOT_POLICY("inventory.expired_lot_policy"),
+    INVENTORY_DEFAULT_EXPIRY_ALERT_DAYS("inventory.default_expiry_alert_days"),
     POS_DISPLAY_DISH_IMAGES("pos.display_dish_images"),
     POS_DEFAULT_ORDER_MODE("pos.default_order_mode"),
     POS_ALLOW_SCHEDULED_PICKUP("pos.allow_scheduled_pickup"),
@@ -25,7 +28,6 @@ public enum SystemParameter {
     POS_DELIVERY_FEE_DEFAULT("pos.delivery_fee_default"),
     CATALOG_SCOPE_MODE("catalog.scope_mode"),
     FINANCE_AUTO_OPEN_FULL_CATALOG_SESSION("finance.auto_open_full_catalog_session"),
-    INVENTORY_AUTO_SYNC_FROM_CATALOG("inventory.auto_sync_from_catalog"),
     POS_ALLOW_MANUAL_PRICE_OVERRIDE("pos.allow_manual_price_override"),
     POS_ORDER_MODE_VISIBILITY("pos.order_mode_visibility"),
     POS_ENABLED_ORDER_MODES("pos.enabled_order_modes"),

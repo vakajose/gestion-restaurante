@@ -18,8 +18,8 @@ import com.restaurant.app.modules.catalog.api.CreateComboItemRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboRequest;
 import com.restaurant.app.modules.catalog.api.CreateDailyMenuItemRequest;
 import com.restaurant.app.modules.catalog.api.CreateDailyMenuRequest;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
 import com.restaurant.app.modules.catalog.api.CreateDishRequest;
-import com.restaurant.app.modules.catalog.api.CreateIngredientRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierRequest;
 import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
@@ -72,6 +72,9 @@ class Wave1LifecycleExecutionIntegrationTest {
 
     @Autowired
     private DailyMenuPublicApi dailyMenuPublicApi;
+
+    @Autowired
+    private InventoryBridgePort inventoryBridgePort;
 
     @Autowired
     private DishRepository dishRepository;
@@ -224,22 +227,20 @@ class Wave1LifecycleExecutionIntegrationTest {
     }
 
     @Test
-    @DisplayName("TASK-1027: Soft delete de materia prima con DETACH_AND_CONTINUE y propagación opcional a inventario + restore")
-    void shouldSoftDeleteIngredientPropagateToInventoryAndRestore() throws Exception {
+    @DisplayName("TASK-1027/TASK-1076: Soft delete de artículo de inventario con DETACH_AND_CONTINUE limpia receta y restaura pausado")
+    void shouldSoftDeleteInventoryItemDetachRecipeAndRestore() throws Exception {
         var cat = catalogService.createCategory(new CreateCategoryRequest("Panadería", "bread", 1));
-        var ing = catalogService.createIngredient(new CreateIngredientRequest(
-            "Levadura Fresca", "GRAM", new BigDecimal("100"), true, "RAW-LEV-1"
-        ));
+        UUID itemId = inventoryBridgePort.createOrFindRawMaterialItem(tenantId, "Levadura Fresca", "GRAM", new BigDecimal("100")).orElseThrow().id();
         DishDto bread = catalogService.createDish(new CreateDishRequest(
             cat.id(), branchId, "PAN-1", "Pan Artesanal", null, new BigDecimal("12.00"), true,
             List.of(), InventoryStrategy.RECIPE_BOM_STRICT, null, null, CatalogItemType.PHYSICAL_PRODUCT
         ));
-        catalogService.setDishRecipe(bread.id(), List.of(new DishRecipeItemRequest(ing.id(), new BigDecimal("20"))));
+        catalogService.setDishRecipe(bread.id(), List.of(new DishRecipeItemRequest(itemId, new BigDecimal("20"))));
 
         LifecycleExecutionRequest execReq = new LifecycleExecutionRequest(
             LifecycleResolutionStrategy.DETACH_AND_CONTINUE, null, null, true
         );
-        mockMvc.perform(delete("/api/v1/catalog/ingredients/{id}", ing.id())
+        mockMvc.perform(delete("/api/v1/inventory/items/{id}", itemId)
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(execReq)))
@@ -251,14 +252,14 @@ class Wave1LifecycleExecutionIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items").isEmpty());
 
-        // El ítem de inventario vinculado quedó archivado
+        // El ítem de inventario quedó archivado
         mockMvc.perform(get("/api/v1/inventory/items/archived")
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[*].id").value(hasItem(ing.inventoryItemId().toString())));
+            .andExpect(jsonPath("$[*].id").value(hasItem(itemId.toString())));
 
         // Restaurar el ítem de inventario lo deja pausado (isActive=false)
-        mockMvc.perform(post("/api/v1/inventory/items/{id}/restore", ing.inventoryItemId())
+        mockMvc.perform(post("/api/v1/inventory/items/{id}/restore", itemId)
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.isActive").value(false));

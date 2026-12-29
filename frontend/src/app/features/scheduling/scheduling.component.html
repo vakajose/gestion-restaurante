@@ -52,53 +52,13 @@
     }
   </div>
 
-  <!-- Navegación interna por pestañas -->
-  <div class="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-3">
-    <button
-      type="button"
-      data-testid="scheduling-tab-calendar"
-      (click)="setTab('calendar')"
-      class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-      [class]="
-        activeTab() === 'calendar'
-          ? 'bg-primary text-white shadow-sm'
-          : 'bg-surface border border-border text-bodytext hover:border-primary hover:text-link'
-      "
-    >
-      <app-icon name="calendar" size="xs"></app-icon>
-      <span>Calendario</span>
-    </button>
-
-    <button
-      type="button"
-      data-testid="scheduling-tab-templates"
-      (click)="setTab('templates')"
-      class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-      [class]="
-        activeTab() === 'templates'
-          ? 'bg-primary text-white shadow-sm'
-          : 'bg-surface border border-border text-bodytext hover:border-primary hover:text-link'
-      "
-    >
-      <app-icon name="clock" size="xs"></app-icon>
-      <span>Plantillas de Turnos</span>
-    </button>
-
-    <button
-      type="button"
-      data-testid="scheduling-tab-catalog"
-      (click)="setTab('catalog')"
-      class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
-      [class]="
-        activeTab() === 'catalog'
-          ? 'bg-primary text-white shadow-sm'
-          : 'bg-surface border border-border text-bodytext hover:border-primary hover:text-link'
-      "
-    >
-      <app-icon name="fitness" size="xs"></app-icon>
-      <span>Disciplinas y Salones</span>
-    </button>
-  </div>
+  <!-- Navegación interna por pestañas (Design System v3.2 · proyectada al Topbar) -->
+  <app-module-context-chips
+    [items]="contextTabs"
+    [activeKey]="activeTab()"
+    ariaLabel="Secciones de Horarios y Turnos"
+    (tabChange)="onContextTabChange($event)"
+  ></app-module-context-chips>
 
   <!-- PESTAÑA 1: CALENDARIO SEMANAL Y CRONOLÓGICO -->
   @if (activeTab() === 'calendar') {

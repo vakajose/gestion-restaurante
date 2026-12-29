@@ -7,7 +7,7 @@ import {
   LifecycleImpactDto,
   LifecycleResolutionStrategy,
 } from '../../../../core/models/lifecycle.models';
-import { CategoryDto, IngredientDto } from '../../../../core/models/catalog.models';
+import { CategoryDto } from '../../../../core/models/catalog.models';
 import { ModalComponent } from '../modal/modal.component';
 import { IconComponent } from '../icon/icon.component';
 import { UiButtonVariant } from '../button/button.component';
@@ -326,7 +326,7 @@ export class LifecycleImpactModalComponent {
   readonly isLoadingImpact = input<boolean>(false);
   readonly isSubmitting = input<boolean>(false);
   readonly reassignCategories = input<CategoryDto[]>([]);
-  readonly reassignIngredients = input<IngredientDto[]>([]);
+  readonly reassignIngredients = input<{ id: string; name: string }[]>([]);
   readonly eligibleRoles = input<{ id: string; name: string }[]>([]);
   readonly eligibleTemplates = input<{ id: string; name: string }[]>([]);
   readonly allowDependentSelection = input<boolean>(false);

@@ -6,14 +6,22 @@ import java.util.UUID;
 
 public record StockBalanceDto(
     UUID id,
-    UUID ingredientId,
-    String ingredientName,
-    String unitOfMeasure,
+    UUID inventoryItemId,
+    String itemCode,
+    String itemName,
+    String unit,
+    UUID categoryId,
+    String categoryName,
+    InventoryItemNature itemNature,
     BigDecimal currentQuantity,
     BigDecimal averageUnitCost,
     BigDecimal totalValue,
-    BigDecimal minStockAlert,
+    BigDecimal minStock,
     boolean isLowStock,
+    BigDecimal availableNonExpiredQuantity,
+    BigDecimal expiredQuantity,
+    BigDecimal expiringSoonQuantity,
+    int activeLotsCount,
     Instant lastUpdated
 ) {
 }

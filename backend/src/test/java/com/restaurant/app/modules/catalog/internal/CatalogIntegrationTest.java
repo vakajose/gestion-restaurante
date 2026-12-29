@@ -83,9 +83,13 @@ class CatalogIntegrationTest {
     }
 
     @Test
-    @DisplayName("Debe listar los ingredientes demo inicializados")
-    void shouldListDemoIngredients() throws Exception {
+    @DisplayName("TASK-1076: Ruta eliminada /api/v1/catalog/ingredients responde 404 y el Maestro Único en /api/v1/inventory/items lista los insumos demo")
+    void shouldListDemoInventoryItemsAndReturn404ForLegacyIngredientsEndpoint() throws Exception {
         mockMvc.perform(get("/api/v1/catalog/ingredients")
+                .header("Authorization", "Bearer " + jwtToken))
+            .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/v1/inventory/items")
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[*].name").value(org.hamcrest.Matchers.hasItems(
@@ -126,7 +130,7 @@ class CatalogIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.dishName").value("Hamburguesa Clásica"))
             .andExpect(jsonPath("$.items", hasSize(3)))
-            .andExpect(jsonPath("$.items[*].ingredientName").value(org.hamcrest.Matchers.hasItems(
+            .andExpect(jsonPath("$.items[*].itemName").value(org.hamcrest.Matchers.hasItems(
                 "Carne de Res molida", "Pan de Hamburguesa", "Queso Cheddar"
             )));
     }
@@ -195,7 +199,7 @@ class CatalogIntegrationTest {
             .andExpect(jsonPath("$.salePrice").value(32.50));
 
         // 5. Asignar receta (PUT recipe)
-        MvcResult ingsResult = mockMvc.perform(get("/api/v1/catalog/ingredients")
+        MvcResult ingsResult = mockMvc.perform(get("/api/v1/inventory/items")
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isOk())
             .andReturn();
@@ -205,7 +209,7 @@ class CatalogIntegrationTest {
         String recipeJson = String.format("""
             [
                 {
-                    "ingredientId": "%s",
+                    "inventoryItemId": "%s",
                     "quantity": 0.2000
                 }
             ]
@@ -522,42 +526,47 @@ class CatalogIntegrationTest {
     }
 
     @Test
-    @DisplayName("TASK-635: Debe permitir crear, actualizar y eliminar insumos (bloqueando borrado si está en receta)")
-    void shouldUpdateAndDeleteIngredientSafely() throws Exception {
-        String createJson = """
+    @DisplayName("TASK-635/TASK-1076: Debe permitir crear, actualizar y archivar artículos en el Maestro Único (/api/v1/inventory/items)")
+    void shouldUpdateAndDeleteInventoryItemSafely() throws Exception {
+        String code = "PIM-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String createJson = String.format("""
             {
+                "code": "%s",
                 "name": "Pimienta Negra Molida",
-                "unitOfMeasure": "GRAM",
-                "minStockAlert": 50
+                "unit": "GRAM",
+                "itemNature": "RAW_MATERIAL",
+                "minStock": 50
             }
-            """;
+            """, code);
 
-        MvcResult created = mockMvc.perform(post("/api/v1/catalog/ingredients")
+        MvcResult created = mockMvc.perform(post("/api/v1/inventory/items")
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(createJson))
             .andExpect(status().isCreated())
             .andReturn();
 
-        String ingId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText();
+        String itemId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText();
 
-        String updateJson = """
+        String updateJson = String.format("""
             {
+                "code": "%s",
                 "name": "Pimienta Negra Selecta",
-                "unitOfMeasure": "GRAM",
-                "minStockAlert": 100
+                "unit": "GRAM",
+                "itemNature": "RAW_MATERIAL",
+                "minStock": 100
             }
-            """;
+            """, code);
 
-        mockMvc.perform(put("/api/v1/catalog/ingredients/" + ingId)
+        mockMvc.perform(put("/api/v1/inventory/items/" + itemId)
                 .header("Authorization", "Bearer " + jwtToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(updateJson))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Pimienta Negra Selecta"))
-            .andExpect(jsonPath("$.minStockAlert").value(100));
+            .andExpect(jsonPath("$.minStock").value(100));
 
-        mockMvc.perform(delete("/api/v1/catalog/ingredients/" + ingId)
+        mockMvc.perform(delete("/api/v1/inventory/items/" + itemId)
                 .header("Authorization", "Bearer " + jwtToken))
             .andExpect(status().isNoContent());
     }

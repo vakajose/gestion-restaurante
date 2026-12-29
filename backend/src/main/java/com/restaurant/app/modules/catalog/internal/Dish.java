@@ -79,6 +79,12 @@ class Dish {
     @Column(name = "image_url", length = 500)
     private String imageUrl;
 
+    @Column(name = "inventory_item_id")
+    private UUID inventoryItemId;
+
+    @Column(name = "inventory_qty_per_sale", nullable = false, precision = 12, scale = 4)
+    private BigDecimal inventoryQtyPerSale = BigDecimal.ONE;
+
     @jakarta.persistence.ManyToMany(fetch = jakarta.persistence.FetchType.LAZY)
     @jakarta.persistence.JoinTable(
         name = "dish_modifier_groups",
@@ -237,6 +243,26 @@ class Dish {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
+    }
+
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
+    }
+
+    public BigDecimal getInventoryQtyPerSale() {
+        return inventoryQtyPerSale != null && inventoryQtyPerSale.compareTo(BigDecimal.ZERO) > 0
+            ? inventoryQtyPerSale
+            : BigDecimal.ONE;
+    }
+
+    public void setInventoryQtyPerSale(BigDecimal inventoryQtyPerSale) {
+        this.inventoryQtyPerSale = (inventoryQtyPerSale != null && inventoryQtyPerSale.compareTo(BigDecimal.ZERO) > 0)
+            ? inventoryQtyPerSale
+            : BigDecimal.ONE;
     }
 
     public com.restaurant.app.modules.catalog.api.CatalogItemType getItemType() {

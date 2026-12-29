@@ -1,7 +1,7 @@
 <app-page-wrapper
   title="Catálogo"
   emoji="🛍️"
-  subtitle="Gestión de productos, servicios, listas de venta, categorías, combos, complementos y materias primas por sucursal."
+  subtitle="Gestión de productos, servicios, listas de venta, categorías, combos, complementos y reglas de precios por sucursal."
 >
   <div pageActions class="flex items-center gap-2 flex-wrap" data-tour="catalog-section">
     @if (activeTab() === 'dishes') {
@@ -56,46 +56,20 @@
         <app-icon name="plus" size="xs"></app-icon>
         <span>Nuevo Grupo de Extras</span>
       </button>
-    } @else if (activeTab() === 'ingredients') {
-      <button
-        type="button"
-        data-testid="create-ingredient-btn"
-        (click)="openCreateIngredientModal()"
-        class="btn"
-      >
-        <app-icon name="plus" size="xs"></app-icon>
-        <span>Nueva Materia Prima</span>
-      </button>
     }
   </div>
+
+<!-- Pestañas Flotantes Contextuales (Design System v3.2 · proyectadas al Topbar) -->
+<app-module-context-chips
+  [items]="contextChipItems()"
+  [activeKey]="activeTab()"
+  [activeExtension]="catalogContextExtension()"
+  ariaLabel="Secciones de Catálogo"
+  (tabChange)="onTabChipChange($event)"
+  (exitExtension)="closeComboModal()"
+></app-module-context-chips>
 
 <div class="space-y-6">
-
-  <!-- Pestañas Superiores dinámicas sincronizadas con el Menú Nivel 2 -->
-  <div role="tablist" aria-label="Secciones de Catálogo" class="border-b border-border dark:border-darkborder flex flex-wrap gap-2">
-    @for (tab of visibleTabs(); track tab.tabKey) {
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="activeTab() === tab.tabKey"
-        [attr.data-testid]="'tab-' + tab.tabKey"
-        (click)="setTab(tab.tabKey)"
-        class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 cursor-pointer"
-        [ngClass]="activeTab() === tab.tabKey ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-      >
-        <span>{{ getTabEmoji(tab.tabKey) }}</span>
-        <span>{{ tab.label }}</span>
-        @if (getTabBadgeCount(tab.tabKey); as badgeCount) {
-          <span
-            class="rounded-full px-2 py-0.5 text-xs font-bold"
-            [ngClass]="getTabBadgeClass(tab.tabKey)"
-          >
-            {{ badgeCount }}
-          </span>
-        }
-      </button>
-    }
-  </div>
 
   <!-- ========================================================================= -->
   <!-- TAB: Menús (Embebido sin duplicar UI)                                     -->
@@ -372,192 +346,6 @@
             (pageChange)="dishesPage.set($event)"
             (pageSizeChange)="dishesPageSize.set($event); dishesPage.set(0)"
           />
-        }
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- TAB 2: Materias Primas (Sincronización en vivo con Inventario)            -->
-  <!-- ========================================================================= -->
-  @if (activeTab() === 'ingredients') {
-    <div class="card tecton-tab-enter">
-      <div class="card-body p-5 sm:p-6 space-y-4">
-        <!-- Buscador de Materias Primas -->
-        <div class="flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div class="relative w-full sm:w-80">
-            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-bodytext/60">
-              🔍
-            </span>
-            <input
-              type="text"
-              data-testid="ingredient-search-input"
-              [ngModel]="searchIngredientQuery()"
-              (ngModelChange)="searchIngredientQuery.set($event)"
-              placeholder="Buscar materia prima, SKU o unidad..."
-              class="form-control pl-9 text-sm"
-            />
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <p class="text-xs text-bodytext/70 dark:text-darklink/70">
-              {{ filteredIngredients().length }} materias primas registradas
-            </p>
-            @if (hasInventoryAccess()) {
-              <a
-                routerLink="/inventory"
-                class="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-                data-testid="link-inventory-from-ingredients"
-              >
-                <span>📦 Ir a Inventario para Stock y Lotes &rarr;</span>
-              </a>
-            }
-          </div>
-        </div>
-
-        <!-- Tabla de Materias Primas -->
-        @if (filteredIngredients().length === 0) {
-          <div class="py-12 text-center text-bodytext dark:text-darklink">
-            <span class="text-4xl block mb-2">🧪</span>
-            <p class="text-base font-semibold">No hay materias primas registradas</p>
-            <p class="text-xs text-bodytext/70 mt-1">Haga clic en "Nueva Materia Prima" para registrar componentes base para productos elaborados.</p>
-          </div>
-        } @else {
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-border dark:border-darkborder text-xs font-bold uppercase text-bodytext/70 dark:text-darklink/70">
-                  <th class="py-3 px-3">Materia Prima</th>
-                  <th class="py-3 px-3">Unidad</th>
-                  <th class="py-3 px-3">Stock en Vivo</th>
-                  <th class="py-3 px-3">Alerta Mínima</th>
-                  <th class="py-3 px-3">Estado Inventario</th>
-                  <th class="py-3 px-3 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y border-border dark:divide-darkborder text-sm">
-                @for (ing of filteredIngredients(); track ing.id) {
-                  <tr class="hover:bg-lightgray/50 dark:hover:bg-dark/40 transition-colors" [attr.data-testid]="'ingredient-row-' + ing.id">
-                    <td class="py-3 px-3 font-semibold text-link dark:text-white">
-                      <div class="flex items-center gap-1.5">
-                        <span>{{ ing.name }}</span>
-                        @if (ing.isActive === false) {
-                          <app-badge color="neutral" size="sm" [dot]="true">
-                            Deshabilitado
-                          </app-badge>
-                        }
-                      </div>
-                      @if (ing.inventoryCode) {
-                        <span class="text-[11px] font-mono text-primary">{{ ing.inventoryCode }}</span>
-                      }
-                    </td>
-                    <td class="py-3 px-3 whitespace-nowrap">
-                      <span class="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-lightsecondary text-secondary">
-                        {{ ing.unitOfMeasure }}
-                      </span>
-                    </td>
-                    <td class="py-3 px-3 whitespace-nowrap" [attr.data-testid]="'ingredient-live-stock-' + ing.id">
-                      @if (isIngredientLinked(ing) && ing.currentStock !== undefined && ing.currentStock !== null) {
-                        <div class="font-mono font-bold text-sm" [ngClass]="ing.lowStock ? 'text-error' : 'text-link dark:text-white'">
-                          {{ ing.currentStock | number:'1.2-4' }} {{ ing.unitOfMeasure }}
-                        </div>
-                        @if (ing.baseUnitCost !== undefined && ing.baseUnitCost !== null) {
-                          <div class="text-[11px] text-bodytext/70 font-mono">
-                            Costo: Bs. {{ ing.baseUnitCost | number:'1.2-2' }}
-                          </div>
-                        }
-                      } @else {
-                        <span class="text-xs text-bodytext/60 italic">—</span>
-                      }
-                    </td>
-                    <td class="py-3 px-3 whitespace-nowrap">
-                      <span class="px-2 py-0.5 rounded text-xs font-semibold bg-lightwarning text-warning">
-                        ⚠️ Min: {{ (ing.inventoryMinStock ?? ing.minStockAlert) }} {{ ing.unitOfMeasure }}
-                      </span>
-                    </td>
-                    <td class="py-3 px-3 whitespace-nowrap">
-                      @if (isIngredientLinked(ing)) {
-                        <app-badge
-                          color="success"
-                          size="sm"
-                          [dot]="true"
-                          [attr.data-testid]="'ingredient-status-badge-' + ing.id"
-                        >
-                          Vinculado a Inventario
-                        </app-badge>
-                      } @else {
-                        <app-badge
-                          color="neutral"
-                          size="sm"
-                          [dot]="true"
-                          [attr.data-testid]="'ingredient-status-badge-' + ing.id"
-                        >
-                          Solo Catálogo
-                        </app-badge>
-                      }
-                    </td>
-                    <td class="py-3 px-3 text-right whitespace-nowrap">
-                      <div class="inline-flex items-center gap-1.5">
-                        @if (hasInventoryAccess() && !isIngredientLinked(ing)) {
-                          <app-button
-                            variant="soft-primary"
-                            size="xs"
-                            [loading]="linkingIngredientId() === ing.id"
-                            [disabled]="linkingIngredientId() === ing.id"
-                            [attr.data-testid]="'link-ingredient-btn-' + ing.id"
-                            (btnClick)="linkIngredientToInventory(ing)"
-                          >
-                            Vincular a Inventario
-                          </app-button>
-                        }
-                        <button
-                          type="button"
-                          data-testid="edit-ingredient-btn"
-                          (click)="openEditIngredientModal(ing)"
-                          class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer inline-flex items-center gap-1"
-                          title="Editar materia prima"
-                        >
-                          <app-icon name="pen-new-square" size="xs"></app-icon>
-                          <span>Editar</span>
-                        </button>
-                        @if (ing.isActive === false) {
-                          <button
-                            type="button"
-                            (click)="reactivateEntity('INGREDIENT', ing.id, ing.name)"
-                            class="btn-light-primary px-2 py-1 text-xs cursor-pointer inline-flex items-center gap-1"
-                            title="Habilitar materia prima"
-                          >
-                            <app-icon name="check-circle" size="xs"></app-icon>
-                            <span>Habilitar</span>
-                          </button>
-                        } @else {
-                          <button
-                            type="button"
-                            (click)="openLifecycleAction('INGREDIENT', ing.id, ing.name, 'DISABLE')"
-                            class="px-2 py-1 text-xs rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer inline-flex items-center gap-1"
-                            title="Deshabilitar materia prima"
-                          >
-                            <app-icon name="power" size="xs"></app-icon>
-                            <span>Deshabilitar</span>
-                          </button>
-                        }
-                        @if (canDeleteCatalog()) {
-                          <button
-                            type="button"
-                            data-testid="delete-ingredient-btn"
-                            (click)="requestDeleteIngredient(ing)"
-                            class="px-2 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center"
-                            title="Archivar materia prima"
-                          >
-                            <app-icon name="trash-bin" size="xs"></app-icon>
-                          </button>
-                        }
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
         }
       </div>
     </div>
@@ -1475,18 +1263,70 @@
 
               @if (trackPreparedBom()) {
                 <div class="pt-2 border-t border-border/70 dark:border-darkborder space-y-2.5">
-                  <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext block">Composición de Materias Primas</span>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext">Receta desde Maestro de Inventario</span>
+                    @if (hasInventoryAccess()) {
+                      <button
+                        type="button"
+                        data-testid="toggle-quick-inv-item-btn"
+                        (click)="showQuickInventoryItemForm.set(!showQuickInventoryItemForm())"
+                        class="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                      >
+                        {{ showQuickInventoryItemForm() ? 'Cerrar ficha rápida' : '+ Crear insumo rápido en Inventario' }}
+                      </button>
+                    }
+                  </div>
+
+                  @if (showQuickInventoryItemForm()) {
+                    <div
+                      data-testid="quick-inv-item-form"
+                      class="p-2.5 rounded-lg border border-primary/30 bg-lightprimary/20 grid grid-cols-2 sm:grid-cols-4 gap-2"
+                    >
+                      <input
+                        type="text"
+                        data-testid="quick-inv-name-input"
+                        [(ngModel)]="quickInvItem.name"
+                        placeholder="Nombre del insumo"
+                        class="form-control text-xs col-span-2"
+                      />
+                      <select [(ngModel)]="quickInvItem.unit" class="form-control text-xs">
+                        @for (unit of availableUnits; track unit) {
+                          <option [value]="unit">{{ unit }}</option>
+                        }
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        [(ngModel)]="quickInvItem.baseUnitCost"
+                        placeholder="Costo unit."
+                        class="form-control text-xs font-mono"
+                      />
+                      <div class="col-span-2 sm:col-span-4 flex justify-end gap-2">
+                        <button
+                          type="button"
+                          data-testid="save-quick-inv-item-btn"
+                          [disabled]="isCreatingQuickItem()"
+                          (click)="createQuickInventoryItemForBom()"
+                          class="btn text-xs py-1 px-3 cursor-pointer"
+                        >
+                          {{ isCreatingQuickItem() ? 'Creando...' : 'Crear y agregar a receta' }}
+                        </button>
+                      </div>
+                    </div>
+                  }
+
                   <div class="flex flex-col sm:flex-row gap-2">
                     <div class="flex-1 min-w-0">
                       <app-searchable-select
-                        [options]="ingredientSelectOptions()"
-                        [value]="newRecipeIngredientId"
-                        (valueChange)="newRecipeIngredientId = $event"
+                        [options]="inventoryItemSelectOptions()"
+                        [value]="newRecipeInventoryItemId"
+                        (valueChange)="newRecipeInventoryItemId = $event"
                         [compact]="true"
                         [allowClear]="true"
-                        placeholder="Buscar insumo por nombre..."
-                        searchPlaceholder="Buscar insumo..."
-                        testId="dish-bom-ingredient-select"
+                        placeholder="Buscar artículo o insumo en Inventario..."
+                        searchPlaceholder="Buscar por SKU o nombre..."
+                        testId="dish-bom-item-select"
                       />
                     </div>
                     <div class="w-full sm:w-24">
@@ -1512,15 +1352,16 @@
 
                   @if (editingRecipeItems().length === 0) {
                     <p class="text-[11px] text-bodytext/70 italic">
-                      Sin materias primas agregadas todavía.
+                      Sin insumos agregados todavía.
                     </p>
                   } @else {
                     <div class="divide-y divide-border dark:divide-darkborder border border-border dark:border-darkborder rounded-md overflow-hidden bg-surface dark:bg-dark">
-                      @for (item of editingRecipeItems(); track item.ingredientId; let i = $index) {
-                        <div class="p-2 flex items-center justify-between text-xs">
-                          <span class="font-medium text-link dark:text-white">{{ getIngredientName(item.ingredientId) }}</span>
-                          <div class="flex items-center gap-2">
-                            <span class="font-bold text-primary font-mono">{{ item.quantity }} {{ getIngredientUnit(item.ingredientId) }}</span>
+                      @for (item of editingRecipeItems(); track item.inventoryItemId; let i = $index) {
+                        <div class="p-2 flex items-center justify-between text-xs gap-2">
+                          <span class="font-medium text-link dark:text-white truncate">{{ getInventoryItemName(item.inventoryItemId) }}</span>
+                          <div class="flex items-center gap-3 shrink-0">
+                            <span class="font-bold text-primary font-mono">{{ item.quantity }} {{ getInventoryItemUnit(item.inventoryItemId) }}</span>
+                            <span class="text-[11px] text-bodytext font-mono">Bs. {{ getRecipeLineCost(item.inventoryItemId, item.quantity) | number:'1.2-2' }}</span>
                             <button
                               type="button"
                               data-testid="remove-recipe-item-btn"
@@ -1533,6 +1374,29 @@
                           </div>
                         </div>
                       }
+                    </div>
+
+                    <div
+                      data-testid="dish-bom-margin-strip"
+                      class="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-2.5 text-center text-xs"
+                    >
+                      <div>
+                        <span class="block text-[10px] uppercase text-bodytext">Costo Base (CPP)</span>
+                        <span class="font-mono font-bold text-link">Bs. {{ recipeEstimatedCost() | number:'1.2-2' }}</span>
+                      </div>
+                      <div>
+                        <span class="block text-[10px] uppercase text-bodytext">Precio Venta</span>
+                        <span class="font-mono font-bold text-primary">Bs. {{ (newDishForm.salePrice || 0) | number:'1.2-2' }}</span>
+                      </div>
+                      <div>
+                        <span class="block text-[10px] uppercase text-bodytext">Margen</span>
+                        <span
+                          class="font-mono font-bold"
+                          [ngClass]="(recipeEstimatedMarginPct() ?? 0) >= 30 ? 'text-success' : 'text-warning'"
+                        >
+                          {{ recipeEstimatedMarginPct() !== null ? (recipeEstimatedMarginPct() + '%') : '—' }}
+                        </span>
+                      </div>
                     </div>
                   }
                 </div>
@@ -1549,51 +1413,119 @@
                     (ngModelChange)="onToggleDirectUnitStock($event)"
                     class="w-4 h-4 rounded text-primary focus:ring-primary"
                   />
-                  <span>Controlar stock físico por unidad en Inventario</span>
+                  <span>Controlar stock físico en Inventario</span>
                 </label>
 
-                @if (trackDirectUnitStock() && !editingDishId()) {
-                  <div
-                    data-testid="dish-1click-inventory-box"
-                    class="pt-2 border-t border-border/70 dark:border-darkborder space-y-2.5"
-                  >
-                    <label class="flex items-start gap-2 text-xs text-link dark:text-white cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        data-testid="dish-sync-inventory-checkbox"
-                        [(ngModel)]="newDishForm.syncToInventory"
-                        class="w-4 h-4 mt-0.5 rounded text-primary border-border focus:ring-primary"
-                      />
-                      <span>
-                        <strong class="block">Crear también en Inventario en 1-clic (Opcional)</strong>
-                        <span class="text-[11px] text-bodytext dark:text-darklink">
-                          Genera automáticamente la ficha de almacén y stock inicial sin ir al módulo de Inventario.
-                        </span>
-                      </span>
-                    </label>
+                @if (trackDirectUnitStock()) {
+                  <div class="pt-2 border-t border-border/70 dark:border-darkborder space-y-3">
+                    @if (!editingDishId()) {
+                      <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface border border-border text-xs">
+                        <button
+                          type="button"
+                          data-testid="direct-mode-create-btn"
+                          (click)="onDirectLinkModeChange('CREATE_NEW')"
+                          class="py-1.5 rounded-md font-semibold cursor-pointer"
+                          [ngClass]="directLinkMode() === 'CREATE_NEW' ? 'bg-lightprimary text-primary font-bold' : 'text-bodytext'"
+                        >
+                          Crear ficha nueva (1-clic)
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="direct-mode-link-btn"
+                          (click)="onDirectLinkModeChange('LINK_EXISTING')"
+                          class="py-1.5 rounded-md font-semibold cursor-pointer"
+                          [ngClass]="directLinkMode() === 'LINK_EXISTING' ? 'bg-lightprimary text-primary font-bold' : 'text-bodytext'"
+                        >
+                          Vincular artículo existente
+                        </button>
+                      </div>
+                    }
 
-                    @if (newDishForm.syncToInventory) {
-                      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                    @if (directLinkMode() === 'LINK_EXISTING' || editingDishId()) {
+                      <div data-testid="dish-existing-inventory-box" class="space-y-2.5">
                         <div>
-                          <label for="newDishInvUnit" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Unidad</label>
-                          <select id="newDishInvUnit" [(ngModel)]="newDishForm.inventoryUnit" class="form-control text-xs">
-                            @for (unit of availableUnits; track unit) {
-                              <option [value]="unit">{{ unit }}</option>
-                            }
-                          </select>
+                          <span class="text-[11px] font-semibold uppercase text-bodytext block mb-1">
+                            Artículo en Maestro de Inventario
+                          </span>
+                          <app-searchable-select
+                            [options]="inventoryItemSelectOptions()"
+                            [value]="newDishForm.inventoryItemId || ''"
+                            (valueChange)="newDishForm.inventoryItemId = $event || null"
+                            [compact]="true"
+                            [allowClear]="true"
+                            placeholder="Seleccionar artículo existente..."
+                            searchPlaceholder="Buscar por SKU o nombre..."
+                            testId="dish-link-inventory-select"
+                          />
                         </div>
-                        <div>
-                          <label for="newDishInitialStock" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Stock Inicial</label>
-                          <input id="newDishInitialStock" type="number" min="0" step="1" data-testid="dish-initial-stock-input" [(ngModel)]="newDishForm.initialStock" class="form-control text-xs font-mono" />
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                          <div>
+                            <label for="dishQtyPerSale" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">
+                              Unidades por venta (Pack × N)
+                            </label>
+                            <input
+                              id="dishQtyPerSale"
+                              type="number"
+                              min="0.0001"
+                              step="1"
+                              data-testid="dish-qty-per-sale-input"
+                              [(ngModel)]="newDishForm.inventoryQtyPerSale"
+                              class="form-control text-xs font-mono"
+                            />
+                          </div>
+                          @if (newDishForm.inventoryItemId) {
+                            <div
+                              data-testid="dish-deduction-preview"
+                              class="sm:col-span-2 px-3 py-2 rounded-lg bg-lightprimary/40 border border-primary/20 text-[11px] text-link"
+                            >
+                              Al vender <strong>1 unidad</strong> se descontarán
+                              <strong>{{ newDishForm.inventoryQtyPerSale || 1 }} {{ getInventoryItemUnit(newDishForm.inventoryItemId) }}</strong>
+                              de <strong>{{ getInventoryItemName(newDishForm.inventoryItemId) }}</strong>.
+                            </div>
+                          }
                         </div>
-                        <div>
-                          <label for="newDishMinStock" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Stock Mín.</label>
-                          <input id="newDishMinStock" type="number" min="0" step="1" [(ngModel)]="newDishForm.minStock" class="form-control text-xs font-mono" />
-                        </div>
-                        <div>
-                          <label for="newDishBaseCost" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Costo Unit.</label>
-                          <input id="newDishBaseCost" type="number" min="0" step="0.1" [(ngModel)]="newDishForm.baseUnitCost" class="form-control text-xs font-mono" />
-                        </div>
+                      </div>
+                    } @else {
+                      <div data-testid="dish-1click-inventory-box" class="space-y-2.5">
+                        <label class="flex items-start gap-2 text-xs text-link dark:text-white cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            data-testid="dish-sync-inventory-checkbox"
+                            [(ngModel)]="newDishForm.syncToInventory"
+                            class="w-4 h-4 mt-0.5 rounded text-primary border-border focus:ring-primary"
+                          />
+                          <span>
+                            <strong class="block">Crear también en Inventario en 1-clic</strong>
+                            <span class="text-[11px] text-bodytext dark:text-darklink">
+                              Genera automáticamente la ficha de almacén y stock inicial sin salir del Catálogo.
+                            </span>
+                          </span>
+                        </label>
+
+                        @if (newDishForm.syncToInventory) {
+                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                            <div>
+                              <label for="newDishInvUnit" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Unidad</label>
+                              <select id="newDishInvUnit" [(ngModel)]="newDishForm.inventoryUnit" class="form-control text-xs">
+                                @for (unit of availableUnits; track unit) {
+                                  <option [value]="unit">{{ unit }}</option>
+                                }
+                              </select>
+                            </div>
+                            <div>
+                              <label for="newDishInitialStock" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Stock Inicial</label>
+                              <input id="newDishInitialStock" type="number" min="0" step="1" data-testid="dish-initial-stock-input" [(ngModel)]="newDishForm.initialStock" class="form-control text-xs font-mono" />
+                            </div>
+                            <div>
+                              <label for="newDishMinStock" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Stock Mín.</label>
+                              <input id="newDishMinStock" type="number" min="0" step="1" [(ngModel)]="newDishForm.minStock" class="form-control text-xs font-mono" />
+                            </div>
+                            <div>
+                              <label for="newDishBaseCost" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Costo Unit.</label>
+                              <input id="newDishBaseCost" type="number" min="0" step="0.1" [(ngModel)]="newDishForm.baseUnitCost" class="form-control text-xs font-mono" />
+                            </div>
+                          </div>
+                        }
                       </div>
                     }
                   </div>
@@ -1828,133 +1760,6 @@
   </app-drawer>
 
   <!-- ========================================================================= -->
-  <!-- SIDEBAR RELATIVO: Crear / Editar Materia Prima                            -->
-  <!-- ========================================================================= -->
-  <app-drawer
-    pageDrawer
-    data-testid="ingredient-drawer"
-    [isOpen]="showCreateIngredientModal()"
-    [title]="editingIngredientId() ? 'Editar Materia Prima' : 'Nueva Materia Prima'"
-    subtitle="Define una materia prima para composición de productos elaborados y control de stock."
-    [hasFooter]="true"
-    (closed)="closeCreateIngredientModal()"
-  >
-    <div class="space-y-4">
-      @if (formErrorMessage(); as formErr) {
-        <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span>⚠️</span>
-            <span>{{ formErr }}</span>
-          </div>
-          <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
-        </div>
-      }
-      <div>
-        <label for="newIngName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-          Nombre de la Materia Prima *
-        </label>
-        <input
-          id="newIngName"
-          type="text"
-          data-testid="ingredient-name-input"
-          [(ngModel)]="newIngredientForm.name"
-          placeholder="Ej. Proteína Whey / Harina / Grano de Café"
-          class="form-control"
-        />
-      </div>
-
-      <div>
-        <label for="newIngUnit" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-          Unidad de Medida *
-        </label>
-        <select
-          id="newIngUnit"
-          data-testid="ingredient-unit-select"
-          [(ngModel)]="newIngredientForm.unitOfMeasure"
-          class="form-control"
-        >
-          @for (unit of availableUnits; track unit) {
-            <option [value]="unit">{{ unit }}</option>
-          }
-        </select>
-      </div>
-
-      <div>
-        <label for="newIngMinStock" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-          Stock Mínimo de Alerta *
-        </label>
-        <input
-          id="newIngMinStock"
-          type="number"
-          data-testid="ingredient-minstock-input"
-          [(ngModel)]="newIngredientForm.minStockAlert"
-          min="0"
-          step="0.1"
-          class="form-control"
-        />
-      </div>
-
-      @if (!editingIngredientId() && hasInventoryAccess()) {
-        <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-3">
-          <label class="flex items-start gap-2.5 text-xs text-link dark:text-white cursor-pointer select-none">
-            <input
-              type="checkbox"
-              data-testid="ingredient-sync-checkbox"
-              [(ngModel)]="newIngredientForm.syncToInventory"
-              class="w-4 h-4 mt-0.5 rounded text-primary border-border focus:ring-primary"
-            />
-            <span>
-              <strong class="block">Crear y sincronizar automáticamente en Inventario</strong>
-              <span class="text-[11px] text-bodytext dark:text-darklink">
-                Genera el ítem en el módulo independiente de Inventario para compras en lote y control de stock en vivo.
-              </span>
-            </span>
-          </label>
-
-          @if (newIngredientForm.syncToInventory) {
-            <div>
-              <label
-                for="newIngInventoryCode"
-                class="text-[11px] font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block"
-              >
-                Código SKU en Inventario (Opcional)
-              </label>
-              <input
-                id="newIngInventoryCode"
-                type="text"
-                maxlength="50"
-                data-testid="ingredient-inventory-code-input"
-                [(ngModel)]="newIngredientForm.inventoryCode"
-                placeholder="Auto (INV-XXXX) si se deja vacío"
-                class="form-control text-xs font-mono uppercase"
-              />
-            </div>
-          }
-        </div>
-      }
-    </div>
-
-    <div drawerFooter class="flex items-center justify-end gap-2">
-      <button type="button" (click)="closeCreateIngredientModal()" class="btn-light-primary text-xs">
-        Cancelar
-      </button>
-      <button
-        type="button"
-        data-testid="save-ingredient-btn"
-        (click)="saveIngredient()"
-        [disabled]="isActionLoading()"
-        class="btn text-xs"
-      >
-        @if (isActionLoading()) {
-          <span>Guardando...</span>
-        } @else {
-          <span>{{ editingIngredientId() ? 'Guardar Cambios' : 'Registrar Materia Prima' }}</span>
-        }
-      </button>
-    </div>
-  </app-drawer>
-
-  <!-- ========================================================================= -->
   <!-- SIDEBAR RELATIVO: Crear / Editar Categoría                                -->
   <!-- ========================================================================= -->
   <app-drawer
@@ -2124,27 +1929,18 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 [attr.data-testid]="'modifier-kardex-select-' + mIdx"
-                [ngModel]="getModifierKardexValue(mod)"
-                (ngModelChange)="onModifierKardexChange(mod, $event)"
+                [ngModel]="mod.inventoryItemId || ''"
+                (ngModelChange)="onModifierInventoryItemChange(mod, $event)"
                 class="form-control text-xs cursor-pointer"
               >
                 <option value="">Sin descuento Kardex vinculado</option>
-                @if (ingredients().length > 0) {
-                  <optgroup label="Materias Primas (Catálogo)">
-                    @for (ing of ingredients(); track ing.id) {
-                      <option [value]="'ING:' + ing.id">{{ ing.name }} ({{ ing.unitOfMeasure }})</option>
-                    }
-                  </optgroup>
-                }
                 @if (hasInventoryAccess() && inventoryItems().length > 0) {
-                  <optgroup label="Ítems Directos (Inventario)">
-                    @for (inv of inventoryItems(); track inv.id) {
-                      <option [value]="'INV:' + inv.id">{{ inv.code }} — {{ inv.name }} ({{ inv.unit }})</option>
-                    }
-                  </optgroup>
+                  @for (inv of inventoryItems(); track inv.id) {
+                    <option [value]="inv.id">{{ inv.code }} — {{ inv.name }} ({{ inv.unit }})</option>
+                  }
                 }
               </select>
-              @if (mod.ingredientId || mod.inventoryItemId) {
+              @if (mod.inventoryItemId) {
                 <input type="number" step="0.01" min="0" [(ngModel)]="mod.quantityConsumed" placeholder="Cant. a descontar" class="form-control text-xs" />
               }
             </div>
@@ -2161,30 +1957,6 @@
     </div>
   </app-drawer>
 </app-page-wrapper>
-
-<!-- MODAL: Confirmar Eliminación de Materia Prima -->
-@if (ingredientPendingDelete(); as ingDel) {
-  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder animate-scale-up">
-      <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Materia Prima</h3>
-      <p class="text-sm text-bodytext dark:text-darklink mb-5">
-        ¿Estás seguro de eliminar la materia prima <strong>"{{ ingDel.name }}"</strong>? Si forma parte de composiciones existentes, la operación será bloqueada.
-      </p>
-      <div class="flex items-center justify-end gap-2">
-        <button type="button" (click)="cancelDeleteIngredient()" class="btn-light-primary text-xs">Cancelar</button>
-        <button
-          type="button"
-          data-testid="confirm-delete-ingredient-btn"
-          (click)="confirmDeleteIngredient()"
-          [disabled]="isActionLoading()"
-          class="btn bg-error text-white hover:bg-error/90 text-xs"
-        >
-          Eliminar
-        </button>
-      </div>
-    </div>
-  </div>
-}
 
 <!-- MODAL: Confirmar Eliminación de Categoría -->
 @if (categoryPendingDelete(); as catDel) {
@@ -2269,7 +2041,6 @@
   [isLoadingImpact]="isLoadingLifecycleImpact()"
   [isSubmitting]="isActionLoading()"
   [reassignCategories]="categories()"
-  [reassignIngredients]="ingredients()"
   (confirmExecution)="onLifecycleConfirm($event)"
   (cancelModal)="closeLifecycleModal()"
 />

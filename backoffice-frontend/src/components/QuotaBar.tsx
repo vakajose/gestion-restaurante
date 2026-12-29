@@ -4,7 +4,7 @@ const RESOURCE_LABELS: Record<QuotaResource, string> = {
   BRANCHES: 'Sucursales Activas',
   USERS: 'Usuarios Activos',
   DISHES: 'Productos / Servicios en Catálogo',
-  INVENTORY_ITEMS: 'Insumos de Inventario',
+  INVENTORY_ITEMS: 'Artículos de Inventario',
   MONTHLY_ORDERS: 'Órdenes del Mes',
 };
 

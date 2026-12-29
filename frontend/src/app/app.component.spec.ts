@@ -10,6 +10,7 @@ import { AuthService } from './core/services/auth.service';
 import { BranchContextService } from './core/services/branch-context.service';
 import { FinanceService } from './core/services/finance.service';
 import { VerticalProfileService } from './core/services/vertical-profile.service';
+import { TopbarContextService } from './core/services/topbar-context.service';
 import { UserDto } from './core/models/auth.models';
 import { BranchDto } from './core/models/company.models';
 
@@ -455,7 +456,7 @@ describe('AppComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="main-sidebar"]')).toBeTruthy();
     });
 
-    it('debe mostrar topbar-shift-pill independiente y enlace Kiosco con target="_blank" (TASK-918)', () => {
+    it('debe mostrar topbar-shift-pill independiente en /pos y /cash-control y enlace Kiosco con target="_blank" (TASK-918)', async () => {
       const fixture = TestBed.createComponent(AppComponent);
       const authService = TestBed.inject(AuthService);
       const financeService = TestBed.inject(FinanceService);
@@ -504,6 +505,12 @@ describe('AppComponent', () => {
         ],
       });
       financeService.currentShift.set(null);
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/inventory');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-shift-pill"]')).toBeNull();
+
+      await router.navigateByUrl('/pos');
       fixture.detectChanges();
 
       const shiftPill = fixture.nativeElement.querySelector('[data-testid="topbar-shift-pill"]') as HTMLElement;
@@ -580,6 +587,63 @@ describe('AppComponent', () => {
         (rolesAlias!.redirectTo as () => unknown)()
       );
       expect(router.serializeUrl(urlTree as never)).toBe('/company?tab=roles');
+    });
+
+    it('debe colapsar Volver a Aplicaciones a solo flecha, mostrar Accesos y ajustar densidad del Topbar con tabs contextuales', async () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      const verticalProfile = TestBed.inject(VerticalProfileService);
+      const topbarContext = TestBed.inject(TopbarContextService);
+      const router = TestBed.inject(Router);
+
+      authService.currentUser.set(mockUser);
+      verticalProfile.profile.set({
+        ...verticalProfile.profile(),
+        effectiveProgramCodes: ['ACCESS_RECEPTION'],
+      });
+      await router.navigateByUrl('/inventory');
+      fixture.detectChanges();
+
+      const liveBtn = fixture.nativeElement.querySelector(
+        '[data-testid="live-attendance-toggle-btn"]'
+      ) as HTMLButtonElement;
+      expect(liveBtn).toBeTruthy();
+      expect(liveBtn.textContent).toContain('Accesos');
+      expect(liveBtn.textContent).not.toContain('En Vivo');
+
+      const backBtnBefore = fixture.nativeElement.querySelector(
+        '[data-testid="topbar-apps-back-btn"]'
+      ) as HTMLElement;
+      expect(backBtnBefore.textContent).toContain('Aplicaciones');
+
+      const owner = Symbol('catalog-6-tabs');
+      topbarContext.register(owner, {
+        items: [
+          { key: '1', label: 'Uno' },
+          { key: '2', label: 'Dos' },
+          { key: '3', label: 'Tres' },
+          { key: '4', label: 'Cuatro' },
+          { key: '5', label: 'Cinco' },
+          { key: '6', label: 'Seis' },
+        ],
+        activeKey: '1',
+        ariaLabel: 'Catálogo',
+        activeExtension: null,
+        onTabChange: () => undefined,
+        onExitExtension: () => undefined,
+      });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-context-slot"]')).toBeTruthy();
+      const backBtnAfter = fixture.nativeElement.querySelector(
+        '[data-testid="topbar-apps-back-btn"]'
+      ) as HTMLElement;
+      expect(backBtnAfter.textContent?.trim()).toBe('');
+      expect(fixture.componentInstance.topbarLabelVisibilityClass()).toBe('hidden');
+
+      topbarContext.unregister(owner);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="topbar-context-slot"]')).toBeNull();
     });
   });
 });

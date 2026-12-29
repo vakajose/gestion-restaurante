@@ -26,17 +26,20 @@ class KardexMovement {
     @Column(name = "branch_id", nullable = false)
     private UUID branchId;
 
-    @Column(name = "ingredient_id")
-    private UUID ingredientId;
-
-    @Column(name = "dish_id")
-    private UUID dishId;
-
-    @Column(name = "inventory_item_id")
+    @Column(name = "inventory_item_id", nullable = false)
     private UUID inventoryItemId;
+
+    @Column(name = "lot_id")
+    private UUID lotId;
 
     @Column(name = "movement_type", nullable = false, length = 30)
     private String movementType;
+
+    @Column(name = "movement_reason", length = 40)
+    private String movementReason;
+
+    @Column(name = "notes", length = 500)
+    private String notes;
 
     @Column(name = "quantity", nullable = false, precision = 12, scale = 4)
     private BigDecimal quantity;
@@ -66,7 +69,7 @@ class KardexMovement {
     KardexMovement(
         UUID tenantId,
         UUID branchId,
-        UUID ingredientId,
+        UUID inventoryItemId,
         String movementType,
         BigDecimal quantity,
         BigDecimal unitCost,
@@ -78,35 +81,7 @@ class KardexMovement {
     ) {
         this.tenantId = tenantId;
         this.branchId = branchId;
-        this.ingredientId = ingredientId;
-        this.movementType = movementType;
-        this.quantity = quantity;
-        this.unitCost = unitCost != null ? unitCost : BigDecimal.ZERO;
-        this.totalCost = totalCost != null ? totalCost : BigDecimal.ZERO;
-        this.balanceQuantity = balanceQuantity;
-        this.referenceId = referenceId;
-        this.movementDate = movementDate != null ? movementDate : Instant.now();
-        this.createdBy = createdBy;
-    }
-
-    KardexMovement(
-        UUID tenantId,
-        UUID branchId,
-        UUID ingredientId,
-        UUID dishId,
-        String movementType,
-        BigDecimal quantity,
-        BigDecimal unitCost,
-        BigDecimal totalCost,
-        BigDecimal balanceQuantity,
-        UUID referenceId,
-        Instant movementDate,
-        UUID createdBy
-    ) {
-        this.tenantId = tenantId;
-        this.branchId = branchId;
-        this.ingredientId = ingredientId;
-        this.dishId = dishId;
+        this.inventoryItemId = inventoryItemId;
         this.movementType = movementType;
         this.quantity = quantity;
         this.unitCost = unitCost != null ? unitCost : BigDecimal.ZERO;
@@ -141,22 +116,6 @@ class KardexMovement {
         this.branchId = branchId;
     }
 
-    public UUID getIngredientId() {
-        return ingredientId;
-    }
-
-    public void setIngredientId(UUID ingredientId) {
-        this.ingredientId = ingredientId;
-    }
-
-    public UUID getDishId() {
-        return dishId;
-    }
-
-    public void setDishId(UUID dishId) {
-        this.dishId = dishId;
-    }
-
     public UUID getInventoryItemId() {
         return inventoryItemId;
     }
@@ -165,12 +124,36 @@ class KardexMovement {
         this.inventoryItemId = inventoryItemId;
     }
 
+    public UUID getLotId() {
+        return lotId;
+    }
+
+    public void setLotId(UUID lotId) {
+        this.lotId = lotId;
+    }
+
     public String getMovementType() {
         return movementType;
     }
 
     public void setMovementType(String movementType) {
         this.movementType = movementType;
+    }
+
+    public String getMovementReason() {
+        return movementReason;
+    }
+
+    public void setMovementReason(String movementReason) {
+        this.movementReason = movementReason;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
     public BigDecimal getQuantity() {

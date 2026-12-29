@@ -373,11 +373,11 @@ class DailyMenuAndServiceSessionIntegrationTests {
                 inventoryPublicApi.adjustStock(
                     tenantId,
                     isolatedBranchId,
-                    new StockAdjustmentRequest(ri.ingredientId(), new BigDecimal("500.00"), new BigDecimal("10.00"), "Stock inicial recipe1"),
+                    new StockAdjustmentRequest(ri.inventoryItemId(), new BigDecimal("500.00"), new BigDecimal("10.00"), "Stock inicial recipe1"),
                     adminUserId
                 );
             }
-            trackedIngredientId = recipe1.get().items().getFirst().ingredientId();
+            trackedIngredientId = recipe1.get().items().getFirst().inventoryItemId();
             initialIngredientStock = inventoryPublicApi.getAvailableStock(tenantId, isolatedBranchId, trackedIngredientId)
                 .orElse(BigDecimal.ZERO);
         }
@@ -386,7 +386,7 @@ class DailyMenuAndServiceSessionIntegrationTests {
                 inventoryPublicApi.adjustStock(
                     tenantId,
                     isolatedBranchId,
-                    new StockAdjustmentRequest(ri.ingredientId(), new BigDecimal("500.00"), new BigDecimal("10.00"), "Stock inicial recipe2"),
+                    new StockAdjustmentRequest(ri.inventoryItemId(), new BigDecimal("500.00"), new BigDecimal("10.00"), "Stock inicial recipe2"),
                     adminUserId
                 );
             }

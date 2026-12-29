@@ -5,11 +5,16 @@ import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.analytics.api.AccessReportDto;
 import com.restaurant.app.modules.analytics.api.CoachCommissionsReportDto;
 import com.restaurant.app.modules.analytics.api.StockReportDto;
-import com.restaurant.app.modules.compensation.api.CompensationPublicApi;
-import com.restaurant.app.modules.compensation.api.CompensationReportSnapshotDto;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
+import com.restaurant.app.modules.compensation.api.CompensationPublicApi;
+import com.restaurant.app.modules.compensation.api.CompensationReportSnapshotDto;
+import com.restaurant.app.modules.inventory.api.InventoryItemNature;
+import com.restaurant.app.modules.inventory.api.InventoryLotReportDto;
+import com.restaurant.app.modules.inventory.api.InventoryLotStatus;
+import com.restaurant.app.modules.inventory.api.InventoryMovementReportDto;
 import com.restaurant.app.modules.inventory.api.InventoryPublicApi;
+import com.restaurant.app.modules.inventory.api.MovementReason;
 import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.subscriptions.api.AccessAnalyticsSnapshotDto;
 import com.restaurant.app.modules.subscriptions.api.AccessDecision;
@@ -22,7 +27,11 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -167,17 +176,36 @@ class AnalyticsReportService {
 
     @Transactional(readOnly = true)
     public StockReportDto getStockReport(UUID branchId, boolean lowStockOnly) {
+        return getStockReport(branchId, null, null, lowStockOnly, false);
+    }
+
+    @Transactional(readOnly = true)
+    public StockReportDto getStockReport(
+        UUID branchId,
+        UUID categoryId,
+        InventoryItemNature itemNature,
+        boolean lowStockOnly,
+        boolean consolidated
+    ) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        UUID effectiveBranchId = resolveBranchId(tenantId, branchId);
-        if (effectiveBranchId == null) {
-            return new StockReportDto(null, 0, 0, 0, 0, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), List.of());
+        UUID effectiveBranchId = consolidated ? null : resolveBranchId(tenantId, branchId);
+        if (!consolidated && effectiveBranchId == null) {
+            return new StockReportDto(
+                null, 0, 0, 0, 0, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), List.of(), false, List.of(), List.of()
+            );
         }
 
-        List<StockBalanceDto> all = inventoryPublicApi.getBranchStockSummary(tenantId, effectiveBranchId);
+        List<StockBalanceDto> all = inventoryPublicApi.getStockSummary(
+            tenantId, effectiveBranchId, categoryId, itemNature, false, consolidated
+        );
         long outOfStock = 0;
         long lowStock = 0;
         long healthy = 0;
         BigDecimal totalValue = BigDecimal.ZERO;
+
+        Map<InventoryItemNature, long[]> natureCounts = new EnumMap<>(InventoryItemNature.class);
+        Map<InventoryItemNature, BigDecimal> natureValues = new EnumMap<>(InventoryItemNature.class);
+        Map<String, StockReportDto.CategoryValuationSummary> catMap = new LinkedHashMap<>();
 
         for (StockBalanceDto row : all) {
             BigDecimal qty = row.currentQuantity() != null ? row.currentQuantity() : BigDecimal.ZERO;
@@ -190,7 +218,38 @@ class AnalyticsReportService {
             } else {
                 healthy++;
             }
+
+            if (row.itemNature() != null) {
+                natureCounts.computeIfAbsent(row.itemNature(), k -> new long[1])[0]++;
+                natureValues.merge(row.itemNature(), val, BigDecimal::add);
+            }
+
+            String catKey = row.categoryId() != null ? row.categoryId().toString() : "NONE";
+            String catName = row.categoryName() != null ? row.categoryName() : "Sin categoría";
+            StockReportDto.CategoryValuationSummary prev = catMap.get(catKey);
+            if (prev == null) {
+                catMap.put(catKey, new StockReportDto.CategoryValuationSummary(row.categoryId(), catName, 1, val));
+            } else {
+                catMap.put(catKey, new StockReportDto.CategoryValuationSummary(
+                    row.categoryId(), catName, prev.itemsCount() + 1, prev.totalValue().add(val)
+                ));
+            }
         }
+
+        List<StockReportDto.NatureValuationSummary> byNature = new ArrayList<>();
+        for (Map.Entry<InventoryItemNature, long[]> e : natureCounts.entrySet()) {
+            byNature.add(new StockReportDto.NatureValuationSummary(
+                e.getKey(),
+                e.getValue()[0],
+                natureValues.getOrDefault(e.getKey(), BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)
+            ));
+        }
+
+        List<StockReportDto.CategoryValuationSummary> byCategory = catMap.values().stream()
+            .map(c -> new StockReportDto.CategoryValuationSummary(
+                c.categoryId(), c.categoryName(), c.itemsCount(), c.totalValue().setScale(2, RoundingMode.HALF_UP)
+            ))
+            .toList();
 
         List<StockBalanceDto> filtered = lowStockOnly
             ? all.stream().filter(r -> r.isLowStock() || (r.currentQuantity() != null && r.currentQuantity().compareTo(BigDecimal.ZERO) <= 0)).toList()
@@ -203,7 +262,65 @@ class AnalyticsReportService {
             lowStock,
             outOfStock,
             totalValue.setScale(2, RoundingMode.HALF_UP),
-            filtered
+            filtered,
+            consolidated,
+            byNature,
+            byCategory
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public InventoryLotReportDto getInventoryLotsReport(
+        UUID branchId,
+        UUID categoryId,
+        InventoryItemNature itemNature,
+        InventoryLotStatus status,
+        Integer expiringWithinDays,
+        boolean expiredOnly
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        UUID effectiveBranchId = resolveBranchId(tenantId, branchId);
+        if (effectiveBranchId == null) {
+            return new InventoryLotReportDto(
+                null, 0, 0, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                0, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                List.of()
+            );
+        }
+        return inventoryPublicApi.getInventoryLotsReport(
+            tenantId, effectiveBranchId, categoryId, itemNature, status, expiringWithinDays, expiredOnly
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public InventoryMovementReportDto getInventoryMovementsReport(
+        UUID branchId,
+        LocalDate from,
+        LocalDate to,
+        UUID categoryId,
+        InventoryItemNature itemNature,
+        String movementType,
+        MovementReason movementReason
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        UUID effectiveBranchId = resolveBranchId(tenantId, branchId);
+        String timezone = resolveBranchTimezone(effectiveBranchId);
+        ZoneId zone = toZoneId(timezone);
+
+        LocalDate today = LocalDate.now(zone);
+        LocalDate effectiveTo = to != null ? to : today;
+        LocalDate effectiveFrom = from != null ? from : effectiveTo.minusDays(29);
+        if (effectiveFrom.isAfter(effectiveTo)) {
+            throw new ValidationException("La fecha inicial no puede ser posterior a la fecha final.");
+        }
+
+        Instant fromInstant = effectiveFrom.atStartOfDay(zone).toInstant();
+        Instant toExclusive = effectiveTo.plusDays(1).atStartOfDay(zone).toInstant();
+
+        return inventoryPublicApi.getInventoryMovementsReport(
+            tenantId, effectiveBranchId, fromInstant, toExclusive, categoryId, itemNature, movementType, movementReason
         );
     }
 

@@ -168,7 +168,7 @@ describe('NavigationRegistryService (Menú Dinámico por Rubro)', () => {
                   id: 'catalog-recipes-tab',
                   label: 'Insumos (Revocado)',
                   route: '/catalog',
-                  queryParams: { tab: 'ingredients' },
+                  queryParams: { tab: 'dishes' },
                   visible: true,
                   programCode: 'CATALOG_RECIPES',
                 },

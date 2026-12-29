@@ -34,6 +34,8 @@ import {
   FormFieldComponent,
   IconComponent,
   AuthorizationQueueComponent,
+  ModuleContextChipsComponent,
+  ModuleContextTab,
 } from '../../shared/components/ui';
 
 @Component({
@@ -53,6 +55,7 @@ import {
     FormFieldComponent,
     IconComponent,
     AuthorizationQueueComponent,
+    ModuleContextChipsComponent,
     ShiftDetailModalComponent,
     ShiftSalesDetailViewComponent,
   ],
@@ -73,6 +76,42 @@ export class FinanceComponent implements OnInit {
   );
 
   readonly activeTab = signal<'sessions' | 'shifts' | 'expenses' | 'authorizations'>('shifts');
+  readonly contextTabs = computed<ModuleContextTab[]>(() => [
+    {
+      key: 'shifts',
+      label: 'Turnos y Arqueos',
+      icon: 'chart-square',
+      badge: this.filteredShifts().length || null,
+      testId: 'tab-shifts',
+    },
+    {
+      key: 'sessions',
+      label: 'Jornadas',
+      icon: 'receipt-list',
+      badge: this.activeServiceSession() ? 'Activa' : null,
+      testId: 'tab-sessions',
+    },
+    {
+      key: 'expenses',
+      label: 'Gastos Caja Menor',
+      icon: 'wallet-money',
+      badge: this.financeService.pendingApprovalCount() || null,
+      testId: 'tab-expenses',
+    },
+    {
+      key: 'authorizations',
+      label: 'Autorizaciones',
+      icon: 'shield-user',
+      badge: this.financeService.pendingAuthorizationCount() || null,
+      testId: 'tab-authorizations',
+    },
+  ]);
+
+  onContextTabChange(key: string): void {
+    if (key === 'sessions' || key === 'shifts' || key === 'expenses' || key === 'authorizations') {
+      this.activeTab.set(key);
+    }
+  }
   readonly expenseFilter = signal<string>('ALL');
   readonly isSubmitting = signal<boolean>(false);
   readonly feedbackMessage = signal<{ type: 'success' | 'error'; text: string } | null>(null);

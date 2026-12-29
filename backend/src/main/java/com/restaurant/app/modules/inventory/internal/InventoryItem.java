@@ -1,6 +1,8 @@
 package com.restaurant.app.modules.inventory.internal;
 
+import com.restaurant.app.modules.inventory.api.InventoryItemNature;
 import com.restaurant.app.modules.inventory.api.InventoryItemType;
+import com.restaurant.app.modules.inventory.api.RotationPolicy;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -34,8 +36,14 @@ class InventoryItem {
     @Column(name = "branch_id")
     private UUID branchId;
 
+    @Column(name = "category_id")
+    private UUID categoryId;
+
     @Column(name = "code", nullable = false, length = 50)
     private String code;
+
+    @Column(name = "barcode", length = 80)
+    private String barcode;
 
     @Column(name = "name", nullable = false, length = 150)
     private String name;
@@ -46,6 +54,23 @@ class InventoryItem {
     @Enumerated(EnumType.STRING)
     @Column(name = "item_type", nullable = false, length = 25)
     private InventoryItemType itemType = InventoryItemType.RAW;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_nature", nullable = false, length = 30)
+    private InventoryItemNature itemNature = InventoryItemNature.RAW_MATERIAL;
+
+    @Column(name = "track_lots", nullable = false)
+    private boolean trackLots = false;
+
+    @Column(name = "track_expiration", nullable = false)
+    private boolean trackExpiration = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rotation_policy", nullable = false, length = 10)
+    private RotationPolicy rotationPolicy = RotationPolicy.NONE;
+
+    @Column(name = "expiry_alert_days")
+    private Integer expiryAlertDays;
 
     @Column(name = "base_unit_cost", nullable = false, precision = 12, scale = 4)
     private BigDecimal baseUnitCost = BigDecimal.ZERO;
@@ -98,6 +123,9 @@ class InventoryItem {
         this.name = name;
         this.unit = unit;
         this.itemType = itemType != null ? itemType : InventoryItemType.RAW;
+        this.itemNature = this.itemType == InventoryItemType.FINISHED_GOOD
+            ? InventoryItemNature.MERCHANDISE
+            : InventoryItemNature.RAW_MATERIAL;
         this.baseUnitCost = baseUnitCost != null ? baseUnitCost : BigDecimal.ZERO;
         this.currentStock = currentStock != null ? currentStock : BigDecimal.ZERO;
         this.minStock = minStock != null ? minStock : BigDecimal.ZERO;
@@ -128,12 +156,28 @@ class InventoryItem {
         this.branchId = branchId;
     }
 
+    public UUID getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(UUID categoryId) {
+        this.categoryId = categoryId;
+    }
+
     public String getCode() {
         return code;
     }
 
     public void setCode(String code) {
         this.code = code;
+    }
+
+    public String getBarcode() {
+        return barcode;
+    }
+
+    public void setBarcode(String barcode) {
+        this.barcode = barcode;
     }
 
     public String getName() {
@@ -158,6 +202,46 @@ class InventoryItem {
 
     public void setItemType(InventoryItemType itemType) {
         this.itemType = itemType;
+    }
+
+    public InventoryItemNature getItemNature() {
+        return itemNature;
+    }
+
+    public void setItemNature(InventoryItemNature itemNature) {
+        this.itemNature = itemNature;
+    }
+
+    public boolean isTrackLots() {
+        return trackLots;
+    }
+
+    public void setTrackLots(boolean trackLots) {
+        this.trackLots = trackLots;
+    }
+
+    public boolean isTrackExpiration() {
+        return trackExpiration;
+    }
+
+    public void setTrackExpiration(boolean trackExpiration) {
+        this.trackExpiration = trackExpiration;
+    }
+
+    public RotationPolicy getRotationPolicy() {
+        return rotationPolicy;
+    }
+
+    public void setRotationPolicy(RotationPolicy rotationPolicy) {
+        this.rotationPolicy = rotationPolicy;
+    }
+
+    public Integer getExpiryAlertDays() {
+        return expiryAlertDays;
+    }
+
+    public void setExpiryAlertDays(Integer expiryAlertDays) {
+        this.expiryAlertDays = expiryAlertDays;
     }
 
     public BigDecimal getBaseUnitCost() {

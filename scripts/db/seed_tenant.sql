@@ -122,20 +122,20 @@ BEGIN
         (v_cat_sides, v_tenant_id, 'Guarniciones & Entradas', '🍟', 2, 'GUA', NOW()),
         (v_cat_drinks, v_tenant_id, 'Bebidas y Refrescos', '🥤', 3, 'BEB', NOW());
 
-    -- 7. Insumos Base
-    INSERT INTO ingredients (id, tenant_id, name, unit_of_measure, min_stock_alert, created_at)
+    -- 7. Artículos de Inventario (Maestro Único V61)
+    INSERT INTO inventory_items (id, tenant_id, code, name, unit, item_type, item_nature, base_unit_cost, current_stock, min_stock, is_active, created_at, updated_at, version)
     VALUES
-        (v_ing_carne, v_tenant_id, 'Carne de Res Molida Especial', 'KG', 10.00, NOW()),
-        (v_ing_pan, v_tenant_id, 'Pan Brioche Artesanal', 'UNIT', 20.00, NOW()),
-        (v_ing_queso, v_tenant_id, 'Queso Cheddar Madurado', 'KG', 5.00, NOW()),
-        (v_ing_papas, v_tenant_id, 'Papas Rústicas', 'KG', 15.00, NOW()),
-        (v_ing_gaseosa, v_tenant_id, 'Gaseosa Personal 500ml', 'UNIT', 20.00, NOW());
+        (v_ing_carne, v_tenant_id, 'CAS-ING-01', 'Carne de Res Molida Especial', 'KG', 'RAW', 'RAW_MATERIAL', 30.0000, 0.0000, 10.0000, TRUE, NOW(), NOW(), 0),
+        (v_ing_pan, v_tenant_id, 'CAS-ING-02', 'Pan Brioche Artesanal', 'UNIT', 'RAW', 'RAW_MATERIAL', 2.5000, 0.0000, 20.0000, TRUE, NOW(), NOW(), 0),
+        (v_ing_queso, v_tenant_id, 'CAS-ING-03', 'Queso Cheddar Madurado', 'KG', 'RAW', 'RAW_MATERIAL', 45.0000, 0.0000, 5.0000, TRUE, NOW(), NOW(), 0),
+        (v_ing_papas, v_tenant_id, 'CAS-ING-04', 'Papas Rústicas', 'KG', 'RAW', 'RAW_MATERIAL', 8.0000, 0.0000, 15.0000, TRUE, NOW(), NOW(), 0),
+        (v_ing_gaseosa, v_tenant_id, 'CAS-ING-05', 'Gaseosa Personal 500ml', 'UNIT', 'RAW', 'MERCHANDISE', 6.0000, 0.0000, 20.0000, TRUE, NOW(), NOW(), 0);
 
     -- 8. Modificadores
     INSERT INTO modifier_groups (id, tenant_id, name, min_selectable, max_selectable, is_required, created_at)
     VALUES (v_mod_group_coc, v_tenant_id, 'Cocción de la Carne', 1, 1, TRUE, NOW());
 
-    INSERT INTO modifiers (id, tenant_id, group_id, name, additional_price, ingredient_id, quantity_consumed, is_active, sort_order)
+    INSERT INTO modifiers (id, tenant_id, group_id, name, additional_price, inventory_item_id, quantity_consumed, is_active, sort_order)
     VALUES
         (v_mod_coc_medio, v_tenant_id, v_mod_group_coc, 'Término Medio', 0.00, NULL, 0, TRUE, 1),
         (v_mod_coc_bien, v_tenant_id, v_mod_group_coc, 'Bien Cocido', 0.00, NULL, 0, TRUE, 2);
@@ -150,7 +150,7 @@ BEGIN
     INSERT INTO dish_modifier_groups (id, dish_id, group_id, sort_order)
     VALUES (gen_random_uuid(), v_dish_burger, v_mod_group_coc, 1);
 
-    INSERT INTO dish_recipes (id, dish_id, ingredient_id, quantity)
+    INSERT INTO dish_recipes (id, dish_id, inventory_item_id, quantity)
     VALUES
         (gen_random_uuid(), v_dish_burger, v_ing_carne, 0.1800),
         (gen_random_uuid(), v_dish_burger, v_ing_pan, 1.0000),
@@ -167,8 +167,8 @@ BEGIN
         (gen_random_uuid(), v_menu_id, v_dish_burger, 'MAIN', 25, NULL, TRUE, 2),
         (gen_random_uuid(), v_menu_id, v_dish_gaseosa, 'BEVERAGE', 25, NULL, FALSE, 3);
 
-    -- 11. Stock Inicial de Insumos (Ambas sucursales)
-    INSERT INTO branch_stock (id, tenant_id, branch_id, ingredient_id, current_quantity, average_unit_cost, last_updated, version)
+    -- 11. Stock Inicial de Artículos (Ambas sucursales)
+    INSERT INTO branch_stock (id, tenant_id, branch_id, inventory_item_id, current_quantity, average_unit_cost, last_updated, version)
     VALUES
         (gen_random_uuid(), v_tenant_id, v_branch1_id, v_ing_carne, 80.0000, 30.00, NOW(), 0),
         (gen_random_uuid(), v_tenant_id, v_branch1_id, v_ing_pan, 120.0000, 2.50, NOW(), 0),

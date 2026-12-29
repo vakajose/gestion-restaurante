@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -30,6 +31,7 @@ import { PlatformBrandingService } from './core/services/platform-branding.servi
 import { AppVersionService } from './core/services/app-version.service';
 import { VerticalProfileService } from './core/services/vertical-profile.service';
 import { RightSidebarService } from './core/services/right-sidebar.service';
+import { TopbarContextService } from './core/services/topbar-context.service';
 import { TenantBindingService } from './features/auth/tenant-binding.service';
 import {
   AppLauncherItem,
@@ -41,6 +43,7 @@ import {
   BadgeComponent,
   IconComponent,
   LiveAttendanceSidebarComponent,
+  ModuleContextChipsComponent,
   ThemeCustomizerComponent,
   ToastPortalComponent,
 } from './shared/components/ui';
@@ -50,6 +53,7 @@ import { BranchDto, TenantDto } from './core/models/company.models';
   selector: 'app-root',
   standalone: true,
   imports: [
+    NgClass,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -58,6 +62,7 @@ import { BranchDto, TenantDto } from './core/models/company.models';
     InactivityWarningModalComponent,
     IconComponent,
     BadgeComponent,
+    ModuleContextChipsComponent,
     ToastPortalComponent,
     ThemeCustomizerComponent,
   ],
@@ -77,6 +82,7 @@ export class AppComponent implements OnInit {
   readonly verticalProfileService = inject(VerticalProfileService);
   readonly navigationRegistry = inject(NavigationRegistryService);
   readonly rightSidebarService = inject(RightSidebarService);
+  readonly topbarContext = inject(TopbarContextService);
   private readonly companyService = inject(CompanyService, { optional: true });
   private readonly configurationService = inject(ConfigurationService, { optional: true });
   private readonly tenantBindingService = inject(TenantBindingService, { optional: true });
@@ -133,8 +139,21 @@ export class AppComponent implements OnInit {
   private lastLoadedCompanyTenantId: string | null = null;
   private lastLoadedShiftBranchKey: string | null = null;
 
+  readonly isShiftRelevantRoute = computed<boolean>(() => {
+    const clean = (this.currentUrl() || '').split('?')[0].split('#')[0];
+    return (
+      clean === '/pos' ||
+      clean.startsWith('/pos/') ||
+      clean === '/cash-control' ||
+      clean.startsWith('/cash-control/')
+    );
+  });
+
   readonly hasOpenShift = computed<boolean>(() => !!this.financeService?.hasOpenShift?.());
   readonly canSeeShiftIndicator = computed<boolean>(() => {
+    if (!this.isShiftRelevantRoute()) {
+      return false;
+    }
     const user = this.authService.currentUser();
     if (!user || !this.financeService) {
       return false;
@@ -150,6 +169,32 @@ export class AppComponent implements OnInit {
       typeof this.authService.hasPrivilege === 'function' &&
       this.authService.hasPrivilege(['pos:access', 'finance:shifts'])
     );
+  });
+
+  readonly topbarLabelVisibilityClass = computed<string>(() => {
+    switch (this.topbarContext.densityTier()) {
+      case 'none':
+        return 'hidden md:inline';
+      case 'moderate':
+        return 'hidden xl:inline';
+      case 'dense':
+        return 'hidden 2xl:inline';
+      case 'ultra':
+        return 'hidden';
+    }
+  });
+
+  readonly topbarActionButtonClasses = computed<string>(() => {
+    switch (this.topbarContext.densityTier()) {
+      case 'none':
+        return 'w-9 h-9 md:w-auto md:px-3 justify-center';
+      case 'moderate':
+        return 'w-9 h-9 xl:w-auto xl:px-3 justify-center';
+      case 'dense':
+        return 'w-9 h-9 2xl:w-auto 2xl:px-3 justify-center';
+      case 'ultra':
+        return 'w-9 h-9 justify-center';
+    }
   });
 
   /**
@@ -183,6 +228,7 @@ export class AppComponent implements OnInit {
   });
 
   constructor() {
+    this.topbarContext.registerHost(this.destroyRef);
     this.currentUrl.set(this.router.url || '');
     this.isFullscreenShell.set(this.resolveFullscreenShell());
     this.router.events

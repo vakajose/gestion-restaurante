@@ -30,7 +30,7 @@ final class CatalogMapper {
                 m.getId(),
                 m.getName(),
                 m.getAdditionalPrice(),
-                m.getIngredientId(),
+                m.getInventoryItemId(),
                 m.getQuantityConsumed(),
                 m.isActive(),
                 m.getSortOrder()

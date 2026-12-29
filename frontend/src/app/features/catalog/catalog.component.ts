@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
@@ -14,12 +14,14 @@ import { resolveMediaUrl } from '../../core/config/runtime-env';
 import { resolveCategoryEmoji } from '../../shared/utils/category-icon.utils';
 import {
   BadgeComponent,
-  ButtonComponent,
   DrawerComponent,
   EmojiPickerComponent,
   IconComponent,
   ImageCropperModalComponent,
   LifecycleImpactModalComponent,
+  ModuleContextChipsComponent,
+  ModuleContextExtension,
+  ModuleContextTab,
   PageWrapperComponent,
   SearchableSelectComponent,
   SearchableSelectOption,
@@ -49,20 +51,18 @@ import {
   CreateComboItemRequest,
   CreateComboRequest,
   CreateDishRequest,
-  CreateIngredientRequest,
   CreateModifierGroupRequest,
   CreateModifierRequest,
   DishPriceDto,
   DishRecipeDto,
   DishRecipeItemRequest,
-  IngredientDto,
   InventoryStrategy,
   ModifierGroupDto,
   UnitOfMeasure,
 } from '../../core/models/catalog.models';
 import { PricingRulesPanelComponent } from './pricing-rules/pricing-rules-panel.component';
 
-export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifiers' | 'ingredients' | 'rules';
+export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifiers' | 'rules';
 
 @Component({
   selector: 'app-catalog',
@@ -70,15 +70,14 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
   imports: [
     CommonModule,
     FormsModule,
-    RouterLink,
     ImageCropperModalComponent,
     EmojiPickerComponent,
     DailyMenusComponent,
     BadgeComponent,
-    ButtonComponent,
     DrawerComponent,
     IconComponent,
     LifecycleImpactModalComponent,
+    ModuleContextChipsComponent,
     PageWrapperComponent,
     PricingRulesPanelComponent,
     SearchableSelectComponent,
@@ -115,7 +114,6 @@ export class CatalogComponent implements OnInit {
     { tabKey: 'categories', label: 'Categorías' },
     { tabKey: 'combos', label: 'Combos' },
     { tabKey: 'modifiers', label: 'Complementos' },
-    { tabKey: 'ingredients', label: 'Materias Primas' },
     { tabKey: 'rules', label: 'Reglas' },
   ];
 
@@ -133,6 +131,26 @@ export class CatalogComponent implements OnInit {
       }
     }
     return this.defaultCatalogTabs;
+  });
+
+  readonly contextChipItems = computed<ModuleContextTab[]>(() =>
+    this.visibleTabs().map((tab) => ({
+      key: tab.tabKey,
+      label: tab.label,
+      badge: this.getTabBadgeCount(tab.tabKey),
+      testId: `tab-${tab.tabKey}`,
+    }))
+  );
+
+  readonly catalogContextExtension = computed<ModuleContextExtension | null>(() => {
+    if (this.activeTab() === 'combos' && this.isComboEditorOpen()) {
+      return {
+        label: this.editingComboId() ? 'Editar Combo' : 'Nuevo Combo',
+        backLabel: 'Volver a Combos',
+        testId: 'extension-combo-editor',
+      };
+    }
+    return null;
   });
 
   readonly hasRecipesProgram = computed<boolean>(() => {
@@ -165,10 +183,18 @@ export class CatalogComponent implements OnInit {
     );
   });
 
-  // Puente Materia Prima -> Inventario (TASK-712 / TASK-915)
+  // Puente Directo / BOM -> Maestro Único de Inventario (PB-100 / ADR-0044)
   readonly autoSyncFromCatalogDefault = signal<boolean>(true);
-  readonly linkingIngredientId = signal<string | null>(null);
   readonly inventoryItems = signal<InventoryItemDto[]>([]);
+  readonly directLinkMode = signal<'CREATE_NEW' | 'LINK_EXISTING'>('CREATE_NEW');
+  readonly showQuickInventoryItemForm = signal<boolean>(false);
+  readonly isCreatingQuickItem = signal<boolean>(false);
+  quickInvItem = {
+    name: '',
+    unit: 'KG' as string,
+    baseUnitCost: 0,
+    minStock: 1,
+  };
   readonly showModifiersHelp = signal<boolean>(false);
 
   // Contexto multi-sucursal (TASK-632)
@@ -190,7 +216,6 @@ export class CatalogComponent implements OnInit {
   readonly combos = signal<ComboDto[]>([]);
   readonly modifierGroups = signal<ModifierGroupDto[]>([]);
   readonly categories = signal<CategoryDto[]>([]);
-  readonly ingredients = signal<IngredientDto[]>([]);
 
   // Filtros y búsqueda
   readonly searchDishQuery = signal<string>('');
@@ -199,12 +224,11 @@ export class CatalogComponent implements OnInit {
   readonly selectedStatusFilter = signal<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
   readonly selectedDishIds = signal<Set<string>>(new Set());
   readonly dishesPage = signal<number>(0);
-  readonly dishesPageSize = signal<number>(10);
+  readonly dishesPageSize = signal<number>(20);
   readonly activeDishes = computed(() => this.dishes().filter((d) => d.isActive !== false));
   readonly dishDrawerStep = signal<1 | 2 | 3>(1);
   readonly searchComboQuery = signal<string>('');
   readonly searchModifierQuery = signal<string>('');
-  readonly searchIngredientQuery = signal<string>('');
 
   // Estados de carga y feedback
   readonly isLoading = signal<boolean>(false);
@@ -220,7 +244,6 @@ export class CatalogComponent implements OnInit {
   readonly showRecipeModal = signal<boolean>(false);
   readonly showOverrideModal = signal<boolean>(false);
   readonly showCloneModal = signal<boolean>(false);
-  readonly showCreateIngredientModal = signal<boolean>(false);
   readonly showCreateCategoryModal = signal<boolean>(false);
 
   // Ciclo de vida y pre-flight de impacto (TASK-1028 / ADR-0039)
@@ -239,14 +262,16 @@ export class CatalogComponent implements OnInit {
   readonly isSuggestingComboCode = signal<boolean>(false);
   readonly comboPriceManuallySet = signal<boolean>(false);
 
-  // Opciones para selectores buscables (<app-searchable-select>, TASK-809)
-  readonly ingredientSelectOptions = computed<SearchableSelectOption[]>(() =>
-    this.ingredients().map((ing) => ({
-      value: ing.id,
-      label: ing.name,
-      code: null,
-      sublabel: `Unidad: ${ing.unitOfMeasure} · Min: ${ing.minStockAlert}`,
-    }))
+  // Opciones para selectores buscables sobre Maestro Único de Inventario (PB-100)
+  readonly inventoryItemSelectOptions = computed<SearchableSelectOption[]>(() =>
+    this.inventoryItems()
+      .filter((inv) => inv.isActive !== false)
+      .map((inv) => ({
+        value: inv.id,
+        label: inv.name,
+        code: inv.code,
+        sublabel: `${inv.unit} · Stock: ${Number(inv.currentStock ?? 0)} · CPP: Bs. ${Number(inv.baseUnitCost ?? 0).toFixed(2)}`,
+      }))
   );
 
   readonly dishSelectOptions = computed<SearchableSelectOption[]>(() =>
@@ -277,7 +302,20 @@ export class CatalogComponent implements OnInit {
   // Datos contextuales de modales
   readonly selectedDish = signal<DishPriceDto | null>(null);
   readonly currentRecipe = signal<DishRecipeDto | null>(null);
-  readonly editingRecipeItems = signal<{ ingredientId: string; quantity: number }[]>([]);
+  readonly editingRecipeItems = signal<{ inventoryItemId: string; quantity: number }[]>([]);
+  readonly recipeEstimatedCost = computed<number>(() =>
+    Number(
+      this.editingRecipeItems()
+        .reduce((acc, row) => acc + this.getRecipeLineCost(row.inventoryItemId, row.quantity), 0)
+        .toFixed(2)
+    )
+  );
+  readonly recipeEstimatedMarginPct = computed<number | null>(() => {
+    const price = Number(this.newDishForm.salePrice || 0);
+    if (price <= 0) return null;
+    const cost = this.recipeEstimatedCost();
+    return Number((((price - cost) / price) * 100).toFixed(1));
+  });
   readonly initialDishInventoryStrategy = signal<InventoryStrategy>('RECIPE_BOM_STRICT');
   readonly updatingStrategyDishId = signal<string | null>(null);
 
@@ -327,12 +365,8 @@ export class CatalogComponent implements OnInit {
     minStock: 1,
     baseUnitCost: 0,
     sortOrder: 100,
-  };
-
-  newIngredientForm: CreateIngredientRequest = {
-    name: '',
-    unitOfMeasure: 'KG',
-    minStockAlert: 1,
+    inventoryItemId: null,
+    inventoryQtyPerSale: 1,
   };
 
   newCategoryForm: CreateCategoryRequest = {
@@ -400,8 +434,6 @@ export class CatalogComponent implements OnInit {
         return '🍱';
       case 'modifiers':
         return '🧂';
-      case 'ingredients':
-        return '📦';
       case 'rules':
         return '⚡';
     }
@@ -417,8 +449,6 @@ export class CatalogComponent implements OnInit {
         return this.combos().length;
       case 'modifiers':
         return this.modifierGroups().length;
-      case 'ingredients':
-        return this.ingredients().length;
       default:
         return null;
     }
@@ -430,14 +460,12 @@ export class CatalogComponent implements OnInit {
         return 'bg-lightgray text-bodytext';
       case 'modifiers':
         return 'bg-lightwarning text-warning';
-      case 'ingredients':
-        return 'bg-lightsecondary text-secondary';
       default:
         return 'bg-lightprimary text-primary';
     }
   }
 
-  newRecipeIngredientId = '';
+  newRecipeInventoryItemId = '';
   newRecipeQuantity = 1;
 
   readonly availableUnits: UnitOfMeasure[] = ['KG', 'GRAM', 'LITER', 'ML', 'UNIT'];
@@ -611,19 +639,6 @@ export class CatalogComponent implements OnInit {
     this.selectedDishIds.set(new Set());
   }
 
-  // Materias primas filtradas reactivamente
-  readonly filteredIngredients = computed(() => {
-    const query = this.searchIngredientQuery().toLowerCase().trim();
-    return this.ingredients().filter((ing) => {
-      return (
-        !query ||
-        ing.name.toLowerCase().includes(query) ||
-        ing.unitOfMeasure.toLowerCase().includes(query) ||
-        (ing.inventoryCode || '').toLowerCase().includes(query)
-      );
-    });
-  });
-
   ngOnInit(): void {
     const initialTab = this.route?.snapshot?.data?.['initialTab'] as CatalogTab | undefined;
     if (initialTab && this.isValidCatalogTab(initialTab)) {
@@ -638,8 +653,14 @@ export class CatalogComponent implements OnInit {
     this.loadInitialData();
   }
 
+  onTabChipChange(key: string): void {
+    if (this.isValidCatalogTab(key)) {
+      this.setTab(key);
+    }
+  }
+
   private isValidCatalogTab(tab: string): tab is CatalogTab {
-    return ['dishes', 'menus', 'categories', 'combos', 'modifiers', 'ingredients', 'rules'].includes(tab);
+    return ['dishes', 'menus', 'categories', 'combos', 'modifiers', 'rules'].includes(tab);
   }
 
   setTab(tab: CatalogTab): void {
@@ -656,15 +677,15 @@ export class CatalogComponent implements OnInit {
     this.showCreateDishModal.set(false);
     this.showCreateCategoryModal.set(false);
     this.showModifierGroupModal.set(false);
-    this.showCreateIngredientModal.set(false);
     this.showCloneModal.set(false);
+    this.showQuickInventoryItemForm.set(false);
   }
 
   loadInitialData(): void {
     this.isLoading.set(true);
     this.clearAlerts();
 
-    // Cargar categorías e insumos para poblar selectores
+    // Cargar categorías para poblar selectores
     this.catalogService.getCategories().subscribe({
       next: (cats) => {
         this.categories.set(cats);
@@ -673,11 +694,6 @@ export class CatalogComponent implements OnInit {
         }
       },
       error: (err) => this.showError('Error al cargar las categorías', err),
-    });
-
-    this.catalogService.getIngredients().subscribe({
-      next: (ings) => this.ingredients.set(ings),
-      error: (err) => this.showError('Error al cargar los ingredientes', err),
     });
 
     this.refreshDishes();
@@ -760,13 +776,6 @@ export class CatalogComponent implements OnInit {
     });
   }
 
-  refreshIngredients(): void {
-    this.catalogService.getIngredients().subscribe({
-      next: (ings) => this.ingredients.set(ings),
-      error: (err) => this.showError('Error al actualizar ingredientes', err),
-    });
-  }
-
   refreshCategories(): void {
     this.catalogService.getCategories().subscribe({
       next: (cats) => this.categories.set(cats),
@@ -782,8 +791,6 @@ export class CatalogComponent implements OnInit {
   readonly selectedSellableArchetype = signal<'PHYSICAL_DIRECT' | 'PHYSICAL_PREPARED' | 'SERVICE'>('PHYSICAL_DIRECT');
   readonly trackDirectUnitStock = signal<boolean>(true);
   readonly trackPreparedBom = signal<boolean>(true);
-  readonly editingIngredientId = signal<string | null>(null);
-  readonly ingredientPendingDelete = signal<IngredientDto | null>(null);
   readonly editingCategoryId = signal<string | null>(null);
   readonly categoryPendingDelete = signal<CategoryDto | null>(null);
 
@@ -819,7 +826,11 @@ export class CatalogComponent implements OnInit {
       minStock: 1,
       baseUnitCost: 0,
       sortOrder: 100,
+      inventoryItemId: null,
+      inventoryQtyPerSale: 1,
     };
+    this.directLinkMode.set('CREATE_NEW');
+    this.showQuickInventoryItemForm.set(false);
     this.selectedDishItemType.set('PHYSICAL_PRODUCT');
     this.selectedSellableArchetype.set(defaultArchetype);
     this.trackDirectUnitStock.set(defaultStrategy === 'DISH_AS_INVENTORY_UNIT');
@@ -864,7 +875,11 @@ export class CatalogComponent implements OnInit {
       minStock: 1,
       baseUnitCost: 0,
       sortOrder: dish.sortOrder ?? 100,
+      inventoryItemId: null,
+      inventoryQtyPerSale: 1,
     };
+    this.directLinkMode.set('LINK_EXISTING');
+    this.showQuickInventoryItemForm.set(false);
     this.selectedDishItemType.set(itemType);
     this.selectedSellableArchetype.set(archetype);
     this.trackDirectUnitStock.set(currentStrategy === 'DISH_AS_INVENTORY_UNIT');
@@ -873,6 +888,18 @@ export class CatalogComponent implements OnInit {
     this.isCodeManuallyEdited.set(true);
     this.selectedDishModifierGroupIds.set((dish.modifierGroups || []).map((g) => g.id));
     this.showCreateDishModal.set(true);
+
+    if (typeof this.catalogService.getDishById === 'function') {
+      this.catalogService.getDishById(dish.dishId).subscribe({
+        next: (fullDish) => {
+          if (fullDish) {
+            this.newDishForm.inventoryItemId = fullDish.inventoryItemId ?? null;
+            this.newDishForm.inventoryQtyPerSale = Number(fullDish.inventoryQtyPerSale ?? 1);
+          }
+        },
+        error: () => undefined,
+      });
+    }
 
     this.catalogService.getModifierGroupsForDish(dish.dishId).subscribe({
       next: (groups) => {
@@ -891,7 +918,7 @@ export class CatalogComponent implements OnInit {
           this.currentRecipe.set(recipe);
           this.editingRecipeItems.set(
             (recipe?.items || []).map((it) => ({
-              ingredientId: it.ingredientId,
+              inventoryItemId: it.inventoryItemId,
               quantity: it.quantity,
             }))
           );
@@ -1108,11 +1135,22 @@ export class CatalogComponent implements OnInit {
 
     const editId = this.editingDishId();
     const bomItemsToPersist: DishRecipeItemRequest[] = this.editingRecipeItems().map((it) => ({
-      ingredientId: it.ingredientId,
+      inventoryItemId: it.inventoryItemId,
       quantity: Number(it.quantity),
     }));
     if (!editId && this.newDishForm.inventoryStrategy === 'RECIPE_BOM_STRICT' && bomItemsToPersist.length > 0) {
       this.newDishForm.recipeItems = bomItemsToPersist;
+    }
+    if (this.newDishForm.inventoryStrategy === 'DISH_AS_INVENTORY_UNIT') {
+      if (this.directLinkMode() === 'LINK_EXISTING' && this.newDishForm.inventoryItemId) {
+        this.newDishForm.syncToInventory = false;
+        this.newDishForm.inventoryQtyPerSale = Math.max(0.0001, Number(this.newDishForm.inventoryQtyPerSale) || 1);
+      } else {
+        this.newDishForm.inventoryItemId = null;
+        this.newDishForm.inventoryQtyPerSale = 1;
+      }
+    } else {
+      this.newDishForm.inventoryItemId = null;
     }
 
     this.isActionLoading.set(true);
@@ -1225,7 +1263,7 @@ export class CatalogComponent implements OnInit {
         this.currentRecipe.set(recipe);
         this.editingRecipeItems.set(
           recipe.items.map((it) => ({
-            ingredientId: it.ingredientId,
+            inventoryItemId: it.inventoryItemId,
             quantity: it.quantity,
           }))
         );
@@ -1252,26 +1290,79 @@ export class CatalogComponent implements OnInit {
   }
 
   addRecipeItem(): void {
-    if (!this.newRecipeIngredientId || this.newRecipeQuantity <= 0) {
-      this.showError('Seleccione un ingrediente y cantidad válida');
+    if (!this.newRecipeInventoryItemId || this.newRecipeQuantity <= 0) {
+      this.showError('Seleccione un artículo de inventario y una cantidad válida');
       return;
     }
     this.formErrorMessage.set(null);
 
     const current = [...this.editingRecipeItems()];
-    const existingIndex = current.findIndex((i) => i.ingredientId === this.newRecipeIngredientId);
+    const existingIndex = current.findIndex((i) => i.inventoryItemId === this.newRecipeInventoryItemId);
 
     if (existingIndex >= 0) {
       current[existingIndex].quantity = this.newRecipeQuantity;
     } else {
       current.push({
-        ingredientId: this.newRecipeIngredientId,
+        inventoryItemId: this.newRecipeInventoryItemId,
         quantity: this.newRecipeQuantity,
       });
     }
 
     this.editingRecipeItems.set(current);
+    this.newRecipeInventoryItemId = '';
     this.newRecipeQuantity = 1;
+  }
+
+  onDirectLinkModeChange(mode: 'CREATE_NEW' | 'LINK_EXISTING'): void {
+    this.directLinkMode.set(mode);
+    if (mode === 'LINK_EXISTING') {
+      this.newDishForm.syncToInventory = false;
+      if (!this.newDishForm.inventoryQtyPerSale || this.newDishForm.inventoryQtyPerSale <= 0) {
+        this.newDishForm.inventoryQtyPerSale = 1;
+      }
+    } else {
+      this.newDishForm.inventoryItemId = null;
+      this.newDishForm.inventoryQtyPerSale = 1;
+      this.newDishForm.syncToInventory = true;
+    }
+  }
+
+  createQuickInventoryItemForBom(): void {
+    const name = this.quickInvItem.name.trim();
+    if (!name || !this.inventoryService) {
+      this.showError('Ingresa el nombre del insumo para crearlo en Inventario.');
+      return;
+    }
+    this.isCreatingQuickItem.set(true);
+    this.inventoryService
+      .createItem({
+        branchId: this.activeBranchId() || null,
+        name,
+        unit: this.quickInvItem.unit || 'KG',
+        itemType: 'RAW',
+        itemNature: 'RAW_MATERIAL',
+        baseUnitCost: Math.max(0, Number(this.quickInvItem.baseUnitCost) || 0),
+        minStock: Math.max(0, Number(this.quickInvItem.minStock) || 0),
+        currentStock: 0,
+        isActive: true,
+      })
+      .subscribe({
+        next: (created) => {
+          this.isCreatingQuickItem.set(false);
+          this.inventoryItems.update((list) => [...list, created]);
+          this.editingRecipeItems.update((rows) => [
+            ...rows,
+            { inventoryItemId: created.id, quantity: 1 },
+          ]);
+          this.quickInvItem = { name: '', unit: 'KG', baseUnitCost: 0, minStock: 1 };
+          this.showQuickInventoryItemForm.set(false);
+          this.showSuccess(`Insumo "${created.name}" (${created.code}) creado y agregado a la receta.`);
+        },
+        error: (err) => {
+          this.isCreatingQuickItem.set(false);
+          this.showError(err?.error?.detail || 'No se pudo crear el insumo rápido.', err);
+        },
+      });
   }
 
   removeRecipeItem(index: number): void {
@@ -1286,7 +1377,7 @@ export class CatalogComponent implements OnInit {
 
     this.isActionLoading.set(true);
     const items: DishRecipeItemRequest[] = this.editingRecipeItems().map((it) => ({
-      ingredientId: it.ingredientId,
+      inventoryItemId: it.inventoryItemId,
       quantity: Number(it.quantity),
     }));
 
@@ -1430,144 +1521,10 @@ export class CatalogComponent implements OnInit {
   }
 
   // ---------------------------------------------------------------------------
-  // Insumos y Categorías
+  // Categorías
   // ---------------------------------------------------------------------------
-  isIngredientLinked(ing: IngredientDto): boolean {
-    return Boolean(ing.linkedToInventory || ing.inventoryItemId);
-  }
-
-  linkIngredientToInventory(ing: IngredientDto): void {
-    if (this.isIngredientLinked(ing)) return;
-    this.clearAlerts();
-    this.linkingIngredientId.set(ing.id);
-
-    this.catalogService.linkIngredientToInventory(ing.id).subscribe({
-      next: (updated) => {
-        this.linkingIngredientId.set(null);
-        this.ingredients.update((list) =>
-          list.map((item) => (item.id === updated.id ? updated : item))
-        );
-        this.showSuccess(`Insumo "${updated.name}" vinculado a Inventario correctamente.`);
-      },
-      error: (err) => {
-        this.linkingIngredientId.set(null);
-        const detail =
-          err?.problemDetail?.detail ||
-          err?.error?.detail ||
-          'No se pudo vincular el insumo con Inventario.';
-        this.showError(detail, err);
-      },
-    });
-  }
-
-  openCreateIngredientModal(): void {
-    this.closeAllDrawers();
-    this.clearAlerts();
-    this.editingIngredientId.set(null);
-    this.newIngredientForm = {
-      name: '',
-      unitOfMeasure: 'KG',
-      minStockAlert: 1,
-      syncToInventory: this.autoSyncFromCatalogDefault(),
-      inventoryCode: '',
-    };
-    this.showCreateIngredientModal.set(true);
-  }
-
-  openEditIngredientModal(ing: IngredientDto): void {
-    this.closeAllDrawers();
-    this.clearAlerts();
-    this.editingIngredientId.set(ing.id);
-    this.newIngredientForm = {
-      name: ing.name,
-      unitOfMeasure: ing.unitOfMeasure,
-      minStockAlert: ing.minStockAlert,
-    };
-    this.showCreateIngredientModal.set(true);
-  }
-
-  closeCreateIngredientModal(): void {
-    this.editingIngredientId.set(null);
-    this.showCreateIngredientModal.set(false);
-    this.formErrorMessage.set(null);
-  }
-
-  saveIngredient(): void {
-    if (!this.newIngredientForm.name.trim()) {
-      this.showError('El nombre del insumo es obligatorio.');
-      return;
-    }
-    if (this.newIngredientForm.minStockAlert < 0) {
-      this.showError('El stock de alerta no puede ser negativo.');
-      return;
-    }
-
-    if (this.newIngredientForm.syncToInventory === false) {
-      this.newIngredientForm.inventoryCode = null;
-    } else if (typeof this.newIngredientForm.inventoryCode === 'string') {
-      const trimmedCode = this.newIngredientForm.inventoryCode.trim();
-      this.newIngredientForm.inventoryCode = trimmedCode ? trimmedCode : null;
-    }
-
-    this.isActionLoading.set(true);
-    const editId = this.editingIngredientId();
-    const req$ = editId
-      ? this.catalogService.updateIngredient(editId, this.newIngredientForm)
-      : this.catalogService.createIngredient(this.newIngredientForm);
-    const verb = editId ? 'actualizado' : 'registrado';
-
-    req$.subscribe({
-      next: (saved) => {
-        this.isActionLoading.set(false);
-        this.closeCreateIngredientModal();
-        this.showSuccess(`Insumo "${saved.name}" ${verb} correctamente.`);
-        this.refreshIngredients();
-      },
-      error: (err) => {
-        this.isActionLoading.set(false);
-        const detail =
-          err?.problemDetail?.detail ||
-          err?.error?.detail ||
-          (editId ? 'Error al actualizar insumo.' : 'Error al registrar insumo.');
-        this.showError(detail, err);
-      },
-    });
-  }
-
   requestDeleteDish(dish: DishPriceDto): void {
     this.openLifecycleAction('DISH', dish.dishId, dish.name, 'DELETE');
-  }
-
-  requestDeleteIngredient(ing: IngredientDto): void {
-    this.openLifecycleAction('INGREDIENT', ing.id, ing.name, 'DELETE');
-  }
-
-  cancelDeleteIngredient(): void {
-    this.ingredientPendingDelete.set(null);
-  }
-
-  confirmDeleteIngredient(): void {
-    if (this.pendingLifecycleTarget()?.entityType === 'INGREDIENT') {
-      this.onLifecycleConfirm({});
-      return;
-    }
-    const ing = this.ingredientPendingDelete();
-    if (!ing) return;
-
-    this.isActionLoading.set(true);
-    this.catalogService.deleteIngredient(ing.id).subscribe({
-      next: () => {
-        this.isActionLoading.set(false);
-        this.ingredientPendingDelete.set(null);
-        this.showSuccess(`Insumo "${ing.name}" eliminado correctamente.`);
-        this.refreshIngredients();
-      },
-      error: (err) => {
-        this.isActionLoading.set(false);
-        this.ingredientPendingDelete.set(null);
-        this.showError(err?.problemDetail?.detail || err?.error?.detail || 'No se pudo eliminar el insumo.', err);
-      },
-    });
   }
 
   openCreateCategoryModal(): void {
@@ -2166,7 +2123,7 @@ export class CatalogComponent implements OnInit {
       minSelectable: 0,
       maxSelectable: 3,
       isRequired: false,
-      modifiers: [{ name: '', additionalPrice: 0, ingredientId: null, inventoryItemId: null, quantityConsumed: 0, sortOrder: 1 }],
+      modifiers: [{ name: '', additionalPrice: 0, inventoryItemId: null, quantityConsumed: 0, sortOrder: 1 }],
     };
     this.showModifierGroupModal.set(true);
   }
@@ -2183,8 +2140,7 @@ export class CatalogComponent implements OnInit {
       modifiers: (group.modifiers || []).map((m, idx) => ({
         name: m.name,
         additionalPrice: m.additionalPrice,
-        ingredientId: m.ingredientId ?? null,
-        inventoryItemId: null,
+        inventoryItemId: m.inventoryItemId ?? null,
         quantityConsumed: m.quantityConsumed ?? 0,
         sortOrder: m.sortOrder ?? idx + 1,
       })),
@@ -2204,7 +2160,6 @@ export class CatalogComponent implements OnInit {
       {
         name: '',
         additionalPrice: 0,
-        ingredientId: null,
         inventoryItemId: null,
         quantityConsumed: 0,
         sortOrder: this.modifierGroupForm.modifiers.length + 1,
@@ -2212,33 +2167,12 @@ export class CatalogComponent implements OnInit {
     ];
   }
 
-  getModifierKardexValue(mod: CreateModifierRequest): string {
-    if (mod.ingredientId) return `ING:${mod.ingredientId}`;
-    if (mod.inventoryItemId) return `INV:${mod.inventoryItemId}`;
-    return '';
-  }
-
-  onModifierKardexChange(mod: CreateModifierRequest, rawValue: string): void {
-    if (!rawValue) {
-      mod.ingredientId = null;
-      mod.inventoryItemId = null;
+  onModifierInventoryItemChange(mod: CreateModifierRequest, itemId: string): void {
+    mod.inventoryItemId = itemId || null;
+    if (!itemId) {
       mod.quantityConsumed = 0;
-      return;
-    }
-    if (rawValue.startsWith('INV:')) {
-      mod.ingredientId = null;
-      mod.inventoryItemId = rawValue.slice(4);
-      if (!mod.quantityConsumed || mod.quantityConsumed <= 0) {
-        mod.quantityConsumed = 1;
-      }
-      return;
-    }
-    if (rawValue.startsWith('ING:')) {
-      mod.inventoryItemId = null;
-      mod.ingredientId = rawValue.slice(4);
-      if (!mod.quantityConsumed || mod.quantityConsumed <= 0) {
-        mod.quantityConsumed = 1;
-      }
+    } else if (!mod.quantityConsumed || mod.quantityConsumed <= 0) {
+      mod.quantityConsumed = 1;
     }
   }
 
@@ -2263,13 +2197,12 @@ export class CatalogComponent implements OnInit {
       maxSelectable: Math.max(1, Number(this.modifierGroupForm.maxSelectable) || 1),
       isRequired: Boolean(this.modifierGroupForm.isRequired),
       modifiers: validMods.map((m, idx) => {
-        const hasKardexLink = Boolean(m.ingredientId || m.inventoryItemId);
+        const hasLink = Boolean(m.inventoryItemId);
         return {
           name: m.name.trim(),
           additionalPrice: Math.max(0, Number(m.additionalPrice) || 0),
-          ingredientId: m.ingredientId || null,
-          inventoryItemId: m.ingredientId ? null : (m.inventoryItemId || null),
-          quantityConsumed: hasKardexLink ? Math.max(0, Number(m.quantityConsumed) || 0) : 0,
+          inventoryItemId: m.inventoryItemId || null,
+          quantityConsumed: hasLink ? Math.max(0, Number(m.quantityConsumed) || 0) : 0,
           sortOrder: idx + 1,
         };
       }),
@@ -2434,10 +2367,6 @@ export class CatalogComponent implements OnInit {
           return reqArg
             ? this.catalogService.deleteCategory(target.entityId, reqArg)
             : this.catalogService.deleteCategory(target.entityId);
-        case 'INGREDIENT':
-          return reqArg
-            ? this.catalogService.deleteIngredient(target.entityId, reqArg)
-            : this.catalogService.deleteIngredient(target.entityId);
         case 'MODIFIER_GROUP':
           return reqArg
             ? this.catalogService.deleteModifierGroup(target.entityId, reqArg)
@@ -2501,19 +2430,29 @@ export class CatalogComponent implements OnInit {
     this.refreshDishes();
     this.refreshCombos();
     this.refreshCategories();
-    this.refreshIngredients();
     this.refreshModifierGroups();
+    this.refreshInventoryItemsForSelectors();
   }
 
-  // Helpers de búsqueda y formato
-  getIngredientName(id: string): string {
-    const ing = this.ingredients().find((i) => i.id === id);
-    return ing ? ing.name : 'Insumo desconocido';
+  // Helpers de búsqueda y formato sobre Maestro Único de Inventario (PB-100)
+  getInventoryItemById(id: string | null | undefined): InventoryItemDto | undefined {
+    if (!id) return undefined;
+    return this.inventoryItems().find((i) => i.id === id);
   }
 
-  getIngredientUnit(id: string): string {
-    const ing = this.ingredients().find((i) => i.id === id);
-    return ing ? ing.unitOfMeasure : '';
+  getInventoryItemName(id: string | null | undefined): string {
+    const item = this.getInventoryItemById(id);
+    return item ? `${item.code} · ${item.name}` : 'Artículo no encontrado';
+  }
+
+  getInventoryItemUnit(id: string | null | undefined): string {
+    return this.getInventoryItemById(id)?.unit ?? '';
+  }
+
+  getRecipeLineCost(inventoryItemId: string, quantity: number): number {
+    const item = this.getInventoryItemById(inventoryItemId);
+    const unitCost = Number(item?.baseUnitCost ?? 0);
+    return Number((unitCost * (Number(quantity) || 0)).toFixed(2));
   }
 
   showSuccess(msg: string): void {

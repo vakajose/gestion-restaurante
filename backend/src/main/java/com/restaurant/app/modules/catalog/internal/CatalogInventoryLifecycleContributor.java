@@ -10,29 +10,30 @@ import com.restaurant.app.modules.catalog.api.InventoryStrategy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
+import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
 class CatalogInventoryLifecycleContributor implements LifecycleDependencyContributor {
 
-    private final IngredientRepository ingredientRepository;
     private final DishRecipeRepository dishRecipeRepository;
     private final DishRepository dishRepository;
+    private final ModifierRepository modifierRepository;
     private final CatalogCacheSupport catalogCacheSupport;
     private final ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider;
 
     CatalogInventoryLifecycleContributor(
-        IngredientRepository ingredientRepository,
         DishRecipeRepository dishRecipeRepository,
         DishRepository dishRepository,
+        ModifierRepository modifierRepository,
         CatalogCacheSupport catalogCacheSupport,
         ObjectProvider<DailyMenuServiceImpl> dailyMenuServiceProvider
     ) {
-        this.ingredientRepository = ingredientRepository;
         this.dishRecipeRepository = dishRecipeRepository;
         this.dishRepository = dishRepository;
+        this.modifierRepository = modifierRepository;
         this.catalogCacheSupport = catalogCacheSupport;
         this.dailyMenuServiceProvider = dailyMenuServiceProvider;
     }
@@ -49,52 +50,63 @@ class CatalogInventoryLifecycleContributor implements LifecycleDependencyContrib
             return;
         }
 
-        Optional<Ingredient> linkedOpt = ingredientRepository.findByTenantIdAndInventoryItemId(tenantId, entityId);
-        if (linkedOpt.isPresent()) {
-            Ingredient ing = linkedOpt.get();
-            accumulator.addCompatibleDependent(
-                "INGREDIENT",
-                ing.getId(),
-                ing.getName(),
-                "Materia prima en Catálogo vinculada a este artículo de almacén.",
-                "Se desvinculará o pausará en Catálogo."
-            );
-
-            List<Dish> dishes = dishRepository.findByTenantId(tenantId);
-            for (Dish dish : dishes) {
-                if (dishRecipeRepository.existsByDishIdAndIngredientId(dish.getId(), ing.getId())) {
+        List<DishRecipe> recipes = dishRecipeRepository.findByInventoryItemId(entityId);
+        Set<UUID> seenDishIds = new HashSet<>();
+        for (DishRecipe recipe : recipes) {
+            dishRepository.findByIdAndTenantId(recipe.getDishId(), tenantId)
+                .filter(d -> !d.isDeleted())
+                .ifPresent(dish -> {
+                    seenDishIds.add(dish.getId());
                     if (dish.getInventoryStrategy() == InventoryStrategy.RECIPE_BOM_STRICT && dish.isActive()) {
                         accumulator.addStrictDependent(
                             "DISH",
                             dish.getId(),
                             dish.getName(),
-                            "Vendible elaborado (BOM estricto) consume esta materia prima.",
-                            "Pausar el vendible o quitar la materia prima de su receta."
+                            "Vendible elaborado (BOM estricto) consume este artículo de inventario.",
+                            "Pausar el vendible o quitar el artículo de su receta."
                         );
                     } else {
                         accumulator.addCompatibleDependent(
                             "DISH",
                             dish.getId(),
                             dish.getName(),
-                            "Vendible referencia este insumo en su receta.",
+                            "Vendible referencia este artículo en su receta.",
                             "El vendible puede continuar con ajuste."
                         );
                     }
+                });
+        }
+
+        for (Dish dish : dishRepository.findByTenantIdAndInventoryItemIdAndDeletedAtIsNull(tenantId, entityId)) {
+            if (seenDishIds.add(dish.getId())) {
+                if (dish.getInventoryStrategy() == InventoryStrategy.DISH_AS_INVENTORY_UNIT && dish.isActive()) {
+                    accumulator.addStrictDependent(
+                        "DISH",
+                        dish.getId(),
+                        dish.getName(),
+                        "Vendible directo en Catálogo vinculado a este artículo de almacén.",
+                        "Pausar también el vendible o desvincularlo."
+                    );
+                } else {
+                    accumulator.addCompatibleDependent(
+                        "DISH",
+                        dish.getId(),
+                        dish.getName(),
+                        "Vendible en Catálogo referencia este artículo.",
+                        "Se desvinculará al continuar."
+                    );
                 }
             }
         }
 
-        String inventoryCode = accumulator.getAttribute("inventoryCode", String.class);
-        if (inventoryCode != null && !inventoryCode.isBlank()) {
-            dishRepository.findFirstByTenantIdAndCodeIgnoreCase(tenantId, inventoryCode.trim())
-                .filter(d -> !d.isDeleted() && d.isActive() && d.getInventoryStrategy() == InventoryStrategy.DISH_AS_INVENTORY_UNIT)
-                .ifPresent(dish -> accumulator.addStrictDependent(
-                    "DISH",
-                    dish.getId(),
-                    dish.getName(),
-                    "Vendible directo en Catálogo sincronizado por código con este artículo de almacén.",
-                    "Pausar también el vendible en Catálogo."
-                ));
+        for (Modifier mod : modifierRepository.findByTenantIdAndInventoryItemId(tenantId, entityId)) {
+            accumulator.addCompatibleDependent(
+                "MODIFIER",
+                mod.getId(),
+                mod.getName(),
+                "Complemento/extra en Catálogo descuenta este artículo de inventario.",
+                "Se desvinculará del descuento automático al continuar."
+            );
         }
     }
 
@@ -109,31 +121,47 @@ class CatalogInventoryLifecycleContributor implements LifecycleDependencyContrib
         if (tenantId == null || entityId == null || entityType != LifecycleEntityType.INVENTORY_ITEM || request == null) {
             return;
         }
-        Optional<Ingredient> linkedOpt = ingredientRepository.findByTenantIdAndInventoryItemId(tenantId, entityId);
-        if (linkedOpt.isEmpty()) {
-            return;
-        }
-        Ingredient ing = linkedOpt.get();
+        DailyMenuServiceImpl dm = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
         if (request.resolution() == LifecycleResolutionStrategy.PAUSE_STRICT_DEPENDENTS
             || request.resolution() == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS) {
-            DailyMenuServiceImpl dm = dailyMenuServiceProvider != null ? dailyMenuServiceProvider.getIfAvailable() : null;
-            for (Dish dish : dishRepository.findByTenantId(tenantId)) {
-                if (dishRecipeRepository.existsByDishIdAndIngredientId(dish.getId(), ing.getId())
-                    && (dish.getInventoryStrategy() == InventoryStrategy.RECIPE_BOM_STRICT
-                        || request.resolution() == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS)) {
-                    dish.setActive(false);
-                    Dish saved = dishRepository.save(dish);
-                    if (dm != null) {
-                        dm.onDishUpdated(saved);
-                    }
-                    if (catalogCacheSupport != null) {
-                        catalogCacheSupport.evictTenantOrBranch(tenantId, saved.getBranchId());
-                    }
-                }
+            Set<UUID> affectedDishIds = new HashSet<>();
+            for (DishRecipe recipe : dishRecipeRepository.findByInventoryItemId(entityId)) {
+                affectedDishIds.add(recipe.getDishId());
+            }
+            for (Dish directDish : dishRepository.findByTenantIdAndInventoryItemIdAndDeletedAtIsNull(tenantId, entityId)) {
+                affectedDishIds.add(directDish.getId());
+            }
+            for (UUID dishId : affectedDishIds) {
+                dishRepository.findByIdAndTenantId(dishId, tenantId)
+                    .filter(d -> !d.isDeleted())
+                    .ifPresent(dish -> {
+                        boolean isStrict = dish.getInventoryStrategy() == InventoryStrategy.RECIPE_BOM_STRICT
+                            || dish.getInventoryStrategy() == InventoryStrategy.DISH_AS_INVENTORY_UNIT;
+                        if (isStrict || request.resolution() == LifecycleResolutionStrategy.PAUSE_ALL_DEPENDENTS) {
+                            dish.setActive(false);
+                            Dish saved = dishRepository.save(dish);
+                            if (dm != null) {
+                                dm.onDishUpdated(saved);
+                            }
+                            if (catalogCacheSupport != null) {
+                                catalogCacheSupport.evictTenantOrBranch(tenantId, saved.getBranchId());
+                            }
+                        }
+                    });
             }
         } else if (request.resolution() == LifecycleResolutionStrategy.DETACH_AND_CONTINUE) {
-            ing.setInventoryItemId(null);
-            ingredientRepository.save(ing);
+            dishRecipeRepository.deleteByInventoryItemId(entityId);
+            for (Dish directDish : dishRepository.findByTenantIdAndInventoryItemIdAndDeletedAtIsNull(tenantId, entityId)) {
+                directDish.setInventoryItemId(null);
+                Dish saved = dishRepository.save(directDish);
+                if (catalogCacheSupport != null) {
+                    catalogCacheSupport.evictTenantOrBranch(tenantId, saved.getBranchId());
+                }
+            }
+            for (Modifier mod : modifierRepository.findByTenantIdAndInventoryItemId(tenantId, entityId)) {
+                mod.setInventoryItemId(null);
+                modifierRepository.save(mod);
+            }
         }
     }
 }
