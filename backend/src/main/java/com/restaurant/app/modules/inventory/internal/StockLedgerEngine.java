@@ -1,0 +1,834 @@
+package com.restaurant.app.modules.inventory.internal;
+
+import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.core.common.exception.InsufficientStockException;
+import com.restaurant.app.core.common.exception.ResourceConflictException;
+import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
+import com.restaurant.app.modules.company.api.BranchPublicApi;
+import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
+import com.restaurant.app.modules.configuration.api.SystemParameter;
+import com.restaurant.app.modules.inventory.api.InventoryLotStatus;
+import com.restaurant.app.modules.inventory.api.MovementReason;
+import com.restaurant.app.modules.inventory.api.RotationPolicy;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@Transactional
+class StockLedgerEngine {
+
+    private static final String DEFAULT_TIMEZONE = "America/La_Paz";
+
+    private final InventoryItemRepository inventoryItemRepository;
+    private final BranchStockRepository branchStockRepository;
+    private final InventoryLotRepository inventoryLotRepository;
+    private final KardexMovementRepository kardexMovementRepository;
+    private final BranchStockEnsureHelper branchStockEnsureHelper;
+    private final List<LotAllocationStrategy> lotAllocationStrategies;
+    private final List<StockValuationStrategy> valuationStrategies;
+    private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
+    private final ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider;
+    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+
+    StockLedgerEngine(
+        InventoryItemRepository inventoryItemRepository,
+        BranchStockRepository branchStockRepository,
+        InventoryLotRepository inventoryLotRepository,
+        KardexMovementRepository kardexMovementRepository,
+        BranchStockEnsureHelper branchStockEnsureHelper,
+        List<LotAllocationStrategy> lotAllocationStrategies,
+        List<StockValuationStrategy> valuationStrategies,
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider,
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+    ) {
+        this.inventoryItemRepository = inventoryItemRepository;
+        this.branchStockRepository = branchStockRepository;
+        this.inventoryLotRepository = inventoryLotRepository;
+        this.kardexMovementRepository = kardexMovementRepository;
+        this.branchStockEnsureHelper = branchStockEnsureHelper;
+        this.lotAllocationStrategies = lotAllocationStrategies != null ? List.copyOf(lotAllocationStrategies) : List.of();
+        this.valuationStrategies = valuationStrategies != null ? List.copyOf(valuationStrategies) : List.of();
+        this.branchPublicApiProvider = branchPublicApiProvider;
+        this.configurationPublicApiProvider = configurationPublicApiProvider;
+        this.eventPublisherProvider = eventPublisherProvider;
+    }
+
+    InboundResult recordInitialStock(
+        UUID tenantId,
+        UUID branchId,
+        InventoryItem item,
+        BigDecimal quantity,
+        BigDecimal unitCost,
+        String lotCode,
+        LocalDate expirationDate,
+        UUID userId
+    ) {
+        if (kardexMovementRepository.existsByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, item.getId())) {
+            throw new ResourceConflictException(
+                "El artículo '" + item.getCode() + "' ya cuenta con movimientos registrados en esta sucursal."
+            );
+        }
+        BigDecimal qty = quantity.setScale(4, RoundingMode.HALF_UP);
+        BigDecimal cost = unitCost != null ? unitCost.setScale(4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        InboundCommand cmd = new InboundCommand(
+            item.getId(),
+            qty,
+            cost,
+            cost.multiply(qty),
+            lotCode,
+            expirationDate,
+            "INITIAL_STOCK",
+            null,
+            "Carga de stock inicial",
+            null,
+            null
+        );
+        List<InboundResult> results = processInboundBatch(tenantId, branchId, List.of(cmd), null, userId);
+        return results.getFirst();
+    }
+
+    List<InboundResult> processInboundBatch(
+        UUID tenantId,
+        UUID branchId,
+        List<InboundCommand> commands,
+        UUID referenceId,
+        UUID userId
+    ) {
+        if (commands == null || commands.isEmpty()) {
+            return List.of();
+        }
+
+        Set<UUID> sortedItemIds = commands.stream()
+            .map(InboundCommand::inventoryItemId)
+            .collect(Collectors.toCollection(TreeSet::new));
+
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
+        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
+        Map<UUID, InventoryItem> itemsById = loadItemsMap(tenantId, sortedItemIds);
+
+        LocalDate branchToday = resolveBranchToday(branchId);
+        ValuationMethod valuationMethod = resolveValuationMethod(tenantId);
+        StockValuationStrategy valuationStrategy = getValuationStrategy(valuationMethod);
+
+        // Orden determinístico por inventoryItemId ASC preservando secuencia relativa de líneas del mismo ítem
+        List<IndexedCommand<InboundCommand>> ordered = indexAndSortInbound(commands);
+        Map<Integer, InboundResult> resultsByIndex = new HashMap<>();
+
+        boolean anyCostUpdated = false;
+        for (IndexedCommand<InboundCommand> entry : ordered) {
+            InboundCommand cmd = entry.command();
+            InventoryItem item = itemsById.get(cmd.inventoryItemId());
+            if (item == null) {
+                throw new EntityNotFoundException("Ítem de inventario", cmd.inventoryItemId());
+            }
+            BranchStock stock = lockedStocks.get(cmd.inventoryItemId());
+            if (cmd.legacyIngredientId() != null && stock.getIngredientId() == null) {
+                stock.setIngredientId(cmd.legacyIngredientId());
+            }
+            if (cmd.legacyDishId() != null && stock.getDishId() == null) {
+                stock.setDishId(cmd.legacyDishId());
+            }
+
+            BigDecimal qty = cmd.quantity().setScale(4, RoundingMode.HALF_UP);
+            BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+            BigDecimal prevAvgCost = stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+
+            BigDecimal resolvedUnitCost;
+            if (cmd.unitCost() != null) {
+                resolvedUnitCost = cmd.unitCost().setScale(4, RoundingMode.HALF_UP);
+            } else if (prevAvgCost.compareTo(BigDecimal.ZERO) > 0) {
+                resolvedUnitCost = prevAvgCost;
+            } else {
+                resolvedUnitCost = item.getBaseUnitCost() != null ? item.getBaseUnitCost() : BigDecimal.ZERO;
+            }
+            BigDecimal exactLineValue = cmd.exactLineValue() != null
+                ? cmd.exactLineValue()
+                : resolvedUnitCost.multiply(qty);
+
+            InventoryLot affectedLot = null;
+            if (item.isTrackLots()) {
+                affectedLot = upsertLotOnInbound(
+                    tenantId,
+                    branchId,
+                    item,
+                    qty,
+                    resolvedUnitCost,
+                    exactLineValue,
+                    cmd.lotCode(),
+                    cmd.expirationDate(),
+                    branchToday,
+                    referenceId
+                );
+            }
+
+            List<InventoryLot> activeLotsAfter = (valuationMethod == ValuationMethod.LOT_ACTUAL_COST && item.isTrackLots())
+                ? inventoryLotRepository.findByTenantIdAndBranchIdAndInventoryItemIdAndCurrentQuantityGreaterThanOrderByCreatedAtAsc(
+                    tenantId, branchId, item.getId(), BigDecimal.ZERO
+                )
+                : List.of();
+
+            StockValuationStrategy.InboundValuationResult valResult = valuationStrategy.valueInbound(
+                prevQty,
+                prevAvgCost,
+                qty,
+                resolvedUnitCost,
+                exactLineValue,
+                activeLotsAfter
+            );
+
+            BigDecimal newBranchQty = prevQty.add(qty).setScale(4, RoundingMode.HALF_UP);
+            stock.setCurrentQuantity(newBranchQty);
+            stock.setAverageUnitCost(valResult.newAverageUnitCost());
+            branchStockRepository.saveAndFlush(stock);
+
+            BigDecimal totalCost = exactLineValue.setScale(2, RoundingMode.HALF_UP);
+            KardexMovement movement = new KardexMovement(
+                tenantId,
+                branchId,
+                cmd.legacyIngredientId() != null ? cmd.legacyIngredientId() : stock.getIngredientId(),
+                cmd.legacyDishId() != null ? cmd.legacyDishId() : stock.getDishId(),
+                cmd.movementType(),
+                qty,
+                resolvedUnitCost,
+                totalCost,
+                newBranchQty,
+                referenceId,
+                Instant.now(),
+                userId
+            );
+            movement.setInventoryItemId(item.getId());
+            movement.setLotId(affectedLot != null ? affectedLot.getId() : null);
+            movement.setMovementReason(cmd.movementReason() != null ? cmd.movementReason().name() : null);
+            movement.setNotes(trimToNull(cmd.notes(), 500));
+            KardexMovement savedMovement = kardexMovementRepository.save(movement);
+
+            syncInventoryItemTotals(tenantId, item, valResult.newAverageUnitCost());
+            anyCostUpdated = true;
+
+            resultsByIndex.put(entry.index(), new InboundResult(
+                item.getId(),
+                savedMovement.getId(),
+                affectedLot != null ? affectedLot.getId() : null,
+                affectedLot != null ? affectedLot.getLotCode() : null,
+                affectedLot != null ? affectedLot.getExpirationDate() : cmd.expirationDate(),
+                resolvedUnitCost,
+                totalCost,
+                newBranchQty,
+                valResult.newAverageUnitCost()
+            ));
+        }
+
+        if (anyCostUpdated) {
+            publishCostChanged(tenantId, branchId);
+        }
+
+        List<InboundResult> orderedResults = new ArrayList<>(commands.size());
+        for (int i = 0; i < commands.size(); i++) {
+            orderedResults.add(resultsByIndex.get(i));
+        }
+        return orderedResults;
+    }
+
+    List<OutboundResult> processOutboundBatch(
+        UUID tenantId,
+        UUID branchId,
+        List<OutboundCommand> commands,
+        UUID referenceId,
+        UUID userId
+    ) {
+        if (commands == null || commands.isEmpty()) {
+            return List.of();
+        }
+
+        Set<UUID> sortedItemIds = commands.stream()
+            .map(OutboundCommand::inventoryItemId)
+            .collect(Collectors.toCollection(TreeSet::new));
+
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
+        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
+        Map<UUID, InventoryItem> itemsById = loadItemsMap(tenantId, sortedItemIds);
+
+        LocalDate branchToday = resolveBranchToday(branchId);
+        ValuationMethod valuationMethod = resolveValuationMethod(tenantId);
+        ExpiredLotPolicy expiredLotPolicy = resolveExpiredLotPolicy(tenantId, branchId);
+        StockValuationStrategy valuationStrategy = getValuationStrategy(valuationMethod);
+
+        List<IndexedCommand<OutboundCommand>> ordered = indexAndSortOutbound(commands);
+        Map<Integer, OutboundResult> resultsByIndex = new HashMap<>();
+
+        boolean anyCostChanged = false;
+        for (IndexedCommand<OutboundCommand> entry : ordered) {
+            OutboundCommand cmd = entry.command();
+            InventoryItem item = itemsById.get(cmd.inventoryItemId());
+            if (item == null) {
+                throw new EntityNotFoundException("Ítem de inventario", cmd.inventoryItemId());
+            }
+            BranchStock stock = lockedStocks.get(cmd.inventoryItemId());
+            BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+            BigDecimal prevAvgCost = stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
+            BigDecimal neededQty = cmd.quantity().setScale(4, RoundingMode.HALF_UP);
+
+            LotAllocationStrategy.LotAllocationResult allocation = allocateOutboundSlices(
+                tenantId,
+                branchId,
+                item,
+                stock,
+                cmd,
+                neededQty,
+                branchToday,
+                expiredLotPolicy
+            );
+
+            // Descontar en lotes asignados
+            Map<UUID, InventoryLot> lockedLotsMap = new HashMap<>();
+            if (item.isTrackLots()) {
+                List<InventoryLot> activeLots = inventoryLotRepository.findActiveLotsForUpdate(tenantId, branchId, item.getId());
+                for (InventoryLot l : activeLots) {
+                    lockedLotsMap.put(l.getId(), l);
+                }
+                if (cmd.explicitLotId() != null && !lockedLotsMap.containsKey(cmd.explicitLotId())) {
+                    inventoryLotRepository.findByIdAndTenantIdForUpdate(tenantId, cmd.explicitLotId())
+                        .ifPresent(l -> lockedLotsMap.put(l.getId(), l));
+                }
+            }
+
+            boolean isExpiredWriteOff = cmd.movementReason() == MovementReason.EXPIRED_WRITE_OFF;
+            for (LotAllocationStrategy.LotSlice slice : allocation.slices()) {
+                if (slice.lotId() != null) {
+                    InventoryLot lot = lockedLotsMap.get(slice.lotId());
+                    if (lot != null) {
+                        BigDecimal rem = lot.getCurrentQuantity().subtract(slice.quantity()).setScale(4, RoundingMode.HALF_UP);
+                        lot.setCurrentQuantity(rem.max(BigDecimal.ZERO));
+                        if (lot.getCurrentQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                            lot.setStatus(isExpiredWriteOff ? InventoryLotStatus.WRITTEN_OFF : InventoryLotStatus.DEPLETED);
+                        }
+                        inventoryLotRepository.saveAndFlush(lot);
+                    }
+                }
+            }
+
+            List<InventoryLot> remainingActiveLots = (valuationMethod == ValuationMethod.LOT_ACTUAL_COST && item.isTrackLots())
+                ? lockedLotsMap.values().stream()
+                    .filter(l -> l.getCurrentQuantity() != null && l.getCurrentQuantity().compareTo(BigDecimal.ZERO) > 0)
+                    .toList()
+                : List.of();
+
+            StockValuationStrategy.OutboundValuationResult valResult = valuationStrategy.valueOutbound(
+                prevAvgCost,
+                allocation.slices(),
+                remainingActiveLots
+            );
+
+            if (valResult.newAverageUnitCost().compareTo(prevAvgCost) != 0) {
+                anyCostChanged = true;
+            }
+
+            BigDecimal runningBalance = prevQty;
+            List<UUID> movementIds = new ArrayList<>();
+            List<UUID> lotIds = new ArrayList<>();
+            for (StockValuationStrategy.ValuedSlice vs : valResult.valuedSlices()) {
+                runningBalance = runningBalance.subtract(vs.quantity()).setScale(4, RoundingMode.HALF_UP);
+                KardexMovement movement = new KardexMovement(
+                    tenantId,
+                    branchId,
+                    stock.getIngredientId(),
+                    stock.getDishId(),
+                    cmd.movementType(),
+                    vs.quantity(),
+                    vs.unitCost(),
+                    vs.totalCost(),
+                    runningBalance,
+                    referenceId,
+                    Instant.now(),
+                    userId
+                );
+                movement.setInventoryItemId(item.getId());
+                movement.setLotId(vs.lotId());
+                movement.setMovementReason(cmd.movementReason() != null ? cmd.movementReason().name() : null);
+                movement.setNotes(trimToNull(cmd.notes(), 500));
+                KardexMovement savedMov = kardexMovementRepository.save(movement);
+                movementIds.add(savedMov.getId());
+                if (vs.lotId() != null) {
+                    lotIds.add(vs.lotId());
+                }
+            }
+
+            stock.setCurrentQuantity(runningBalance);
+            stock.setAverageUnitCost(valResult.newAverageUnitCost());
+            branchStockRepository.saveAndFlush(stock);
+
+            BigDecimal updatedCostForItem = valuationMethod == ValuationMethod.LOT_ACTUAL_COST
+                ? valResult.newAverageUnitCost()
+                : null;
+            syncInventoryItemTotals(tenantId, item, updatedCostForItem);
+
+            resultsByIndex.put(entry.index(), new OutboundResult(
+                item.getId(),
+                movementIds,
+                lotIds,
+                runningBalance,
+                valResult.newAverageUnitCost(),
+                allocation.warnings()
+            ));
+        }
+
+        if (anyCostChanged) {
+            publishCostChanged(tenantId, branchId);
+        }
+
+        List<OutboundResult> orderedResults = new ArrayList<>(commands.size());
+        for (int i = 0; i < commands.size(); i++) {
+            orderedResults.add(resultsByIndex.get(i));
+        }
+        return orderedResults;
+    }
+
+    Map<UUID, UUID> applyPhysicalCountAdjustments(
+        UUID tenantId,
+        UUID branchId,
+        List<CountAdjustmentCommand> commands,
+        UUID sessionId,
+        UUID userId
+    ) {
+        if (commands == null || commands.isEmpty()) {
+            return Map.of();
+        }
+
+        Set<UUID> sortedItemIds = commands.stream()
+            .map(CountAdjustmentCommand::inventoryItemId)
+            .collect(Collectors.toCollection(TreeSet::new));
+
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
+        lockBranchStocks(tenantId, branchId, sortedItemIds);
+
+        List<CountAdjustmentCommand> sortedCommands = commands.stream()
+            .sorted(Comparator.comparing(CountAdjustmentCommand::inventoryItemId)
+                .thenComparing(CountAdjustmentCommand::lotId, Comparator.nullsFirst(Comparator.naturalOrder())))
+            .toList();
+
+        Map<UUID, UUID> movementIdByLineId = new LinkedHashMap<>();
+        for (CountAdjustmentCommand cmd : sortedCommands) {
+            if (cmd.varianceQuantity().compareTo(BigDecimal.ZERO) > 0) {
+                String lotCode = null;
+                LocalDate expirationDate = null;
+                if (cmd.lotId() != null) {
+                    InventoryLot lot = inventoryLotRepository.findByIdAndTenantIdForUpdate(tenantId, cmd.lotId())
+                        .orElseThrow(() -> new EntityNotFoundException("Lote de inventario", cmd.lotId()));
+                    lotCode = lot.getLotCode();
+                    expirationDate = lot.getExpirationDate();
+                }
+                List<InboundResult> res = processInboundBatch(
+                    tenantId,
+                    branchId,
+                    List.of(new InboundCommand(
+                        cmd.inventoryItemId(),
+                        cmd.varianceQuantity(),
+                        cmd.unitCostSnapshot(),
+                        cmd.varianceQuantity().multiply(cmd.unitCostSnapshot()),
+                        lotCode,
+                        expirationDate,
+                        "PHYSICAL_COUNT_ADJUSTMENT",
+                        null,
+                        cmd.notes(),
+                        null,
+                        null
+                    )),
+                    sessionId,
+                    userId
+                );
+                movementIdByLineId.put(cmd.countLineId(), res.getFirst().kardexMovementId());
+            } else if (cmd.varianceQuantity().compareTo(BigDecimal.ZERO) < 0) {
+                List<OutboundResult> res = processOutboundBatch(
+                    tenantId,
+                    branchId,
+                    List.of(new OutboundCommand(
+                        cmd.inventoryItemId(),
+                        cmd.varianceQuantity().abs(),
+                        cmd.lotId(),
+                        "PHYSICAL_COUNT_ADJUSTMENT",
+                        null,
+                        cmd.notes(),
+                        false,
+                        true
+                    )),
+                    sessionId,
+                    userId
+                );
+                movementIdByLineId.put(cmd.countLineId(), res.getFirst().kardexMovementIds().getFirst());
+            }
+        }
+        return movementIdByLineId;
+    }
+
+    private LotAllocationStrategy.LotAllocationResult allocateOutboundSlices(
+        UUID tenantId,
+        UUID branchId,
+        InventoryItem item,
+        BranchStock stock,
+        OutboundCommand cmd,
+        BigDecimal neededQty,
+        LocalDate branchToday,
+        ExpiredLotPolicy expiredLotPolicy
+    ) {
+        if (cmd.explicitLotId() != null) {
+            InventoryLot lot = inventoryLotRepository.findByIdAndTenantIdForUpdate(tenantId, cmd.explicitLotId())
+                .orElseThrow(() -> new EntityNotFoundException("Lote de inventario", cmd.explicitLotId()));
+            if (!branchId.equals(lot.getBranchId()) || !item.getId().equals(lot.getInventoryItemId())) {
+                throw new EntityNotFoundException("Lote de inventario", cmd.explicitLotId());
+            }
+            if (lot.getCurrentQuantity().compareTo(neededQty) < 0) {
+                throw new InsufficientStockException(
+                    "Stock insuficiente en el lote '" + lot.getLotCode() + "'. Requerido: " + neededQty
+                    + ", disponible: " + lot.getCurrentQuantity()
+                );
+            }
+            boolean isExpired = lot.getExpirationDate() != null && lot.getExpirationDate().isBefore(branchToday);
+            return new LotAllocationStrategy.LotAllocationResult(
+                List.of(new LotAllocationStrategy.LotSlice(
+                    lot.getId(),
+                    lot.getLotCode(),
+                    neededQty,
+                    lot.getUnitCost(),
+                    false,
+                    isExpired
+                )),
+                List.of()
+            );
+        }
+
+        if (!item.isTrackLots()) {
+            BigDecimal currentQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
+            if (currentQty.compareTo(neededQty) < 0 && !cmd.allowNegative()) {
+                throw new InsufficientStockException(
+                    "Stock insuficiente para '" + item.getName() + "'. Requerido: " + neededQty
+                    + ", disponible: " + currentQty
+                );
+            }
+            LotAllocationStrategy noLotStrategy = getLotAllocationStrategy(RotationPolicy.NONE);
+            return noLotStrategy.allocate(new LotAllocationStrategy.LotAllocationContext(
+                item, List.of(), neededQty, branchToday, expiredLotPolicy, cmd.allowNegative(), cmd.allowExpiredExplicitly()
+            ));
+        }
+
+        List<InventoryLot> lockedActiveLots = inventoryLotRepository.findActiveLotsForUpdate(tenantId, branchId, item.getId());
+        if (cmd.movementReason() == MovementReason.EXPIRED_WRITE_OFF) {
+            List<InventoryLot> expiredLots = lockedActiveLots.stream()
+                .filter(l -> l.getExpirationDate() != null && l.getExpirationDate().isBefore(branchToday))
+                .sorted(Comparator.comparing(InventoryLot::getExpirationDate)
+                    .thenComparing(InventoryLot::getReceivedDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(InventoryLot::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+            BigDecimal totalExpired = expiredLots.stream()
+                .map(InventoryLot::getCurrentQuantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (totalExpired.compareTo(neededQty) < 0) {
+                throw new InsufficientStockException(
+                    "No existe suficiente stock vencido para dar de baja en '" + item.getName()
+                    + "'. Solicitado: " + neededQty + ", vencido disponible: " + totalExpired
+                );
+            }
+            List<LotAllocationStrategy.LotSlice> slices = new ArrayList<>();
+            BigDecimal rem = neededQty;
+            for (InventoryLot lot : expiredLots) {
+                if (rem.compareTo(BigDecimal.ZERO) <= 0) {
+                    break;
+                }
+                BigDecimal take = lot.getCurrentQuantity().min(rem).setScale(4, RoundingMode.HALF_UP);
+                slices.add(new LotAllocationStrategy.LotSlice(
+                    lot.getId(), lot.getLotCode(), take, lot.getUnitCost(), false, true
+                ));
+                rem = rem.subtract(take).setScale(4, RoundingMode.HALF_UP);
+            }
+            return new LotAllocationStrategy.LotAllocationResult(slices, List.of());
+        }
+
+        RotationPolicy policy = item.getRotationPolicy() != null && item.getRotationPolicy() != RotationPolicy.NONE
+            ? item.getRotationPolicy()
+            : (item.isTrackExpiration() ? RotationPolicy.FEFO : RotationPolicy.FIFO);
+        LotAllocationStrategy strategy = getLotAllocationStrategy(policy);
+        return strategy.allocate(new LotAllocationStrategy.LotAllocationContext(
+            item,
+            lockedActiveLots,
+            neededQty,
+            branchToday,
+            expiredLotPolicy,
+            cmd.allowNegative(),
+            cmd.allowExpiredExplicitly()
+        ));
+    }
+
+    private InventoryLot upsertLotOnInbound(
+        UUID tenantId,
+        UUID branchId,
+        InventoryItem item,
+        BigDecimal qty,
+        BigDecimal unitCost,
+        BigDecimal exactLineValue,
+        String requestedLotCode,
+        LocalDate expirationDate,
+        LocalDate branchToday,
+        UUID batchLoadId
+    ) {
+        String effectiveLotCode = (requestedLotCode != null && !requestedLotCode.isBlank())
+            ? truncate(requestedLotCode.trim().toUpperCase(Locale.ROOT), 80)
+            : "AUTO-" + DateTimeFormatter.BASIC_ISO_DATE.format(branchToday);
+
+        InventoryLot existing = inventoryLotRepository
+            .findByTenantIdAndBranchIdAndInventoryItemIdAndLotCodeIgnoreCaseForUpdate(
+                tenantId, branchId, item.getId(), effectiveLotCode
+            )
+            .orElse(null);
+
+        if (existing != null) {
+            BigDecimal prevLotQty = existing.getCurrentQuantity() != null ? existing.getCurrentQuantity() : BigDecimal.ZERO;
+            BigDecimal prevLotCost = existing.getUnitCost() != null ? existing.getUnitCost() : BigDecimal.ZERO;
+            BigDecimal newLotQty = prevLotQty.add(qty).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal updatedLotCost = prevLotQty.compareTo(BigDecimal.ZERO) > 0
+                ? prevLotQty.multiply(prevLotCost).add(exactLineValue).divide(newLotQty, 4, RoundingMode.HALF_UP)
+                : unitCost;
+
+            existing.setInitialQuantity(existing.getInitialQuantity().add(qty).setScale(4, RoundingMode.HALF_UP));
+            existing.setCurrentQuantity(newLotQty);
+            existing.setUnitCost(updatedLotCost);
+            if (expirationDate != null && existing.getExpirationDate() == null) {
+                existing.setExpirationDate(expirationDate);
+            }
+            existing.setStatus(InventoryLotStatus.ACTIVE);
+            if (batchLoadId != null) {
+                existing.setBatchLoadId(batchLoadId);
+            }
+            return inventoryLotRepository.saveAndFlush(existing);
+        }
+
+        InventoryLot created = new InventoryLot(
+            tenantId,
+            branchId,
+            item.getId(),
+            effectiveLotCode,
+            branchToday,
+            expirationDate,
+            unitCost,
+            qty,
+            qty,
+            InventoryLotStatus.ACTIVE,
+            batchLoadId
+        );
+        return inventoryLotRepository.saveAndFlush(created);
+    }
+
+    private void syncInventoryItemTotals(UUID tenantId, InventoryItem item, BigDecimal updatedUnitCost) {
+        BigDecimal totalAcrossBranches = branchStockRepository
+            .sumQuantityByTenantIdAndInventoryItemId(tenantId, item.getId());
+        item.setCurrentStock(totalAcrossBranches != null
+            ? totalAcrossBranches.setScale(4, RoundingMode.HALF_UP)
+            : BigDecimal.ZERO);
+        if (updatedUnitCost != null) {
+            item.setBaseUnitCost(updatedUnitCost.setScale(4, RoundingMode.HALF_UP));
+        }
+        inventoryItemRepository.save(item);
+    }
+
+    private Map<UUID, BranchStock> lockBranchStocks(UUID tenantId, UUID branchId, Set<UUID> sortedItemIds) {
+        List<BranchStock> locked = branchStockRepository
+            .findAllForUpdateByTenantIdAndBranchIdAndInventoryItemIdInOrderByInventoryItemIdAsc(
+                tenantId, branchId, sortedItemIds
+            );
+        return locked.stream()
+            .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a, LinkedHashMap::new));
+    }
+
+    private Map<UUID, InventoryItem> loadItemsMap(UUID tenantId, Set<UUID> itemIds) {
+        return inventoryItemRepository.findByTenantIdAndIdIn(tenantId, itemIds).stream()
+            .collect(Collectors.toMap(InventoryItem::getId, i -> i, (a, b) -> a));
+    }
+
+    private List<IndexedCommand<InboundCommand>> indexAndSortInbound(List<InboundCommand> commands) {
+        List<IndexedCommand<InboundCommand>> indexed = new ArrayList<>(commands.size());
+        for (int i = 0; i < commands.size(); i++) {
+            indexed.add(new IndexedCommand<>(i, commands.get(i)));
+        }
+        indexed.sort(Comparator.comparing((IndexedCommand<InboundCommand> c) -> c.command().inventoryItemId())
+            .thenComparingInt(IndexedCommand::index));
+        return indexed;
+    }
+
+    private List<IndexedCommand<OutboundCommand>> indexAndSortOutbound(List<OutboundCommand> commands) {
+        List<IndexedCommand<OutboundCommand>> indexed = new ArrayList<>(commands.size());
+        for (int i = 0; i < commands.size(); i++) {
+            indexed.add(new IndexedCommand<>(i, commands.get(i)));
+        }
+        indexed.sort(Comparator.comparing((IndexedCommand<OutboundCommand> c) -> c.command().inventoryItemId())
+            .thenComparingInt(IndexedCommand::index));
+        return indexed;
+    }
+
+    private LotAllocationStrategy getLotAllocationStrategy(RotationPolicy policy) {
+        return lotAllocationStrategies.stream()
+            .filter(s -> s.supports(policy))
+            .findFirst()
+            .orElseGet(NoLotAllocationStrategy::new);
+    }
+
+    private StockValuationStrategy getValuationStrategy(ValuationMethod method) {
+        return valuationStrategies.stream()
+            .filter(s -> s.supports(method))
+            .findFirst()
+            .orElseGet(WeightedAverageValuationStrategy::new);
+    }
+
+    LocalDate resolveBranchToday(UUID branchId) {
+        String tz = DEFAULT_TIMEZONE;
+        BranchPublicApi branchApi = branchPublicApiProvider != null ? branchPublicApiProvider.getIfAvailable() : null;
+        if (branchApi != null && branchId != null) {
+            try {
+                String resolved = branchApi.getBranchTimezone(branchId);
+                if (resolved != null && !resolved.isBlank()) {
+                    tz = resolved;
+                }
+            } catch (Exception ignored) {
+                tz = DEFAULT_TIMEZONE;
+            }
+        }
+        return LocalDate.now(ZoneId.of(tz));
+    }
+
+    ValuationMethod resolveValuationMethod(UUID tenantId) {
+        ConfigurationPublicApi configApi = configurationPublicApiProvider != null
+            ? configurationPublicApiProvider.getIfAvailable()
+            : null;
+        if (configApi == null) {
+            return ValuationMethod.WEIGHTED_AVERAGE;
+        }
+        try {
+            return ValuationMethod.fromString(
+                configApi.getString(SystemParameter.INVENTORY_VALUATION_METHOD, null, tenantId)
+            );
+        } catch (Exception ignored) {
+            return ValuationMethod.WEIGHTED_AVERAGE;
+        }
+    }
+
+    ExpiredLotPolicy resolveExpiredLotPolicy(UUID tenantId, UUID branchId) {
+        ConfigurationPublicApi configApi = configurationPublicApiProvider != null
+            ? configurationPublicApiProvider.getIfAvailable()
+            : null;
+        if (configApi == null) {
+            return ExpiredLotPolicy.BLOCK_AUTO_DISPATCH;
+        }
+        try {
+            return ExpiredLotPolicy.fromString(
+                configApi.getString(SystemParameter.INVENTORY_EXPIRED_LOT_POLICY, branchId, tenantId)
+            );
+        } catch (Exception ignored) {
+            return ExpiredLotPolicy.BLOCK_AUTO_DISPATCH;
+        }
+    }
+
+    private void publishCostChanged(UUID tenantId, UUID branchId) {
+        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
+        if (publisher != null) {
+            publisher.publishEvent(new InventoryCostChangedEvent(tenantId, branchId));
+        }
+    }
+
+    private String trimToNull(String val, int maxLen) {
+        if (val == null || val.isBlank()) {
+            return null;
+        }
+        return truncate(val.trim(), maxLen);
+    }
+
+    private String truncate(String val, int maxLen) {
+        return val.length() > maxLen ? val.substring(0, maxLen) : val;
+    }
+
+    private record IndexedCommand<T>(int index, T command) {
+    }
+
+    record InboundCommand(
+        UUID inventoryItemId,
+        BigDecimal quantity,
+        BigDecimal unitCost,
+        BigDecimal exactLineValue,
+        String lotCode,
+        LocalDate expirationDate,
+        String movementType,
+        MovementReason movementReason,
+        String notes,
+        UUID legacyIngredientId,
+        UUID legacyDishId
+    ) {
+    }
+
+    record InboundResult(
+        UUID inventoryItemId,
+        UUID kardexMovementId,
+        UUID lotId,
+        String lotCode,
+        LocalDate expirationDate,
+        BigDecimal unitCost,
+        BigDecimal totalCost,
+        BigDecimal newBalance,
+        BigDecimal newAverageUnitCost
+    ) {
+    }
+
+    record OutboundCommand(
+        UUID inventoryItemId,
+        BigDecimal quantity,
+        UUID explicitLotId,
+        String movementType,
+        MovementReason movementReason,
+        String notes,
+        boolean allowNegative,
+        boolean allowExpiredExplicitly
+    ) {
+    }
+
+    record OutboundResult(
+        UUID inventoryItemId,
+        List<UUID> kardexMovementIds,
+        List<UUID> affectedLotIds,
+        BigDecimal newBalance,
+        BigDecimal newAverageUnitCost,
+        List<String> warnings
+    ) {
+        OutboundResult {
+            kardexMovementIds = kardexMovementIds != null ? List.copyOf(kardexMovementIds) : List.of();
+            affectedLotIds = affectedLotIds != null ? List.copyOf(affectedLotIds) : List.of();
+            warnings = warnings != null ? List.copyOf(warnings) : List.of();
+        }
+    }
+
+    record CountAdjustmentCommand(
+        UUID countLineId,
+        UUID inventoryItemId,
+        UUID lotId,
+        BigDecimal varianceQuantity,
+        BigDecimal unitCostSnapshot,
+        String notes
+    ) {
+    }
+}

@@ -16,4 +16,15 @@ interface KardexMovementRepository extends JpaRepository<KardexMovement, UUID> {
     List<KardexMovement> findByTenantIdAndBranchIdAndInventoryItemIdOrderByMovementDateDesc(UUID tenantId, UUID branchId, UUID inventoryItemId);
 
     boolean existsByTenantIdAndBranchIdAndIngredientId(UUID tenantId, UUID branchId, UUID ingredientId);
+
+    boolean existsByTenantIdAndBranchIdAndInventoryItemId(UUID tenantId, UUID branchId, UUID inventoryItemId);
+
+    boolean existsByTenantIdAndInventoryItemId(UUID tenantId, UUID inventoryItemId);
+
+    List<KardexMovement> findByTenantIdAndBranchIdAndReferenceIdAndInventoryItemIdAndLotIdIsNotNullOrderByMovementDateDesc(
+        UUID tenantId,
+        UUID branchId,
+        UUID referenceId,
+        UUID inventoryItemId
+    );
 }

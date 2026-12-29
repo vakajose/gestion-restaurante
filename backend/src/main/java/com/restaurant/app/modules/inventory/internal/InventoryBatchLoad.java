@@ -47,6 +47,9 @@ class InventoryBatchLoad {
     @Column(name = "loaded_by")
     private UUID loadedBy;
 
+    @Column(name = "client_batch_id")
+    private UUID clientBatchId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -154,6 +157,14 @@ class InventoryBatchLoad {
 
     public void setLoadedBy(UUID loadedBy) {
         this.loadedBy = loadedBy;
+    }
+
+    public UUID getClientBatchId() {
+        return clientBatchId;
+    }
+
+    public void setClientBatchId(UUID clientBatchId) {
+        this.clientBatchId = clientBatchId;
     }
 
     public Instant getCreatedAt() {

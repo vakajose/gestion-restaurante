@@ -1266,4 +1266,44 @@ class FlywayMigrationTest {
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
     }
+
+    @Test
+    @DisplayName("V61__standardized_inventory_categories_lots_and_counts.sql should create categories, packagings, lots, counts and unify inventory")
+    void v61ScriptShouldCreateCategoriesLotsCountsAndUnifyInventory() throws Exception {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+
+        MigrationInfo v61 = Arrays.stream(flyway.info().all())
+                .filter(m -> "61".equals(m.getVersion().getVersion()))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(v61).isNotNull();
+        assertThat(v61.getScript()).isEqualTo("V61__standardized_inventory_categories_lots_and_counts.sql");
+
+        ClassPathResource resource = new ClassPathResource("db/migration/V61__standardized_inventory_categories_lots_and_counts.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_categories");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_item_packagings");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_lots");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_count_sessions");
+        assertThat(sql).containsIgnoringCase("CREATE TABLE IF NOT EXISTS inventory_count_lines");
+        assertThat(sql).containsIgnoringCase("materialized_path");
+        assertThat(sql).containsIgnoringCase("uq_branch_stock_tenant_branch_item");
+        assertThat(sql).containsIgnoringCase("uq_dish_recipe_item");
+        assertThat(sql).containsIgnoringCase("DROP TABLE IF EXISTS ingredients");
+        assertThat(sql).doesNotContain("DO $$");
+
+        long openParens = sql.chars().filter(ch -> ch == '(').count();
+        long closeParens = sql.chars().filter(ch -> ch == ')').count();
+        assertThat(openParens).isEqualTo(closeParens);
+    }
 }

@@ -117,7 +117,10 @@ class SystemParameterCatalog {
             }
             case INTEGER -> {
                 try {
-                    Integer.parseInt(trimmed);
+                    int parsed = Integer.parseInt(trimmed);
+                    if ("inventory.default_expiry_alert_days".equalsIgnoreCase(def.key()) && parsed < 0) {
+                        throw new ValidationException("Los días de alerta de vencimiento no pueden ser negativos");
+                    }
                 } catch (NumberFormatException e) {
                     throw new ValidationException("El valor para '" + def.key() + "' debe ser un número entero válido");
                 }

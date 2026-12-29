@@ -34,6 +34,7 @@ class InventoryDataInitializer implements CommandLineRunner {
     private final BranchStockRepository branchStockRepository;
     private final KardexService kardexService;
     private final InventoryItemService inventoryItemService;
+    private final ObjectProvider<InventoryCategorySeeder> categorySeederProvider;
 
     InventoryDataInitializer(
         CompanyPublicApi companyPublicApi,
@@ -41,7 +42,8 @@ class InventoryDataInitializer implements CommandLineRunner {
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         BranchStockRepository branchStockRepository,
         KardexService kardexService,
-        InventoryItemService inventoryItemService
+        InventoryItemService inventoryItemService,
+        ObjectProvider<InventoryCategorySeeder> categorySeederProvider
     ) {
         this.companyPublicApi = companyPublicApi;
         this.branchPublicApi = branchPublicApi;
@@ -49,6 +51,7 @@ class InventoryDataInitializer implements CommandLineRunner {
         this.branchStockRepository = branchStockRepository;
         this.kardexService = kardexService;
         this.inventoryItemService = inventoryItemService;
+        this.categorySeederProvider = categorySeederProvider;
     }
 
     @Override
@@ -66,6 +69,10 @@ class InventoryDataInitializer implements CommandLineRunner {
         }
 
         TenantDto tenant = tenantOpt.get();
+        InventoryCategorySeeder seeder = categorySeederProvider != null ? categorySeederProvider.getIfAvailable() : null;
+        if (seeder != null) {
+            seeder.seedDefaultsIfEmpty(tenant.id());
+        }
         List<BranchDto> branches = branchPublicApi.getBranchesByTenant(tenant.id());
         if (branches.isEmpty()) {
             return;

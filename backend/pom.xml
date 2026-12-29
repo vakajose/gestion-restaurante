@@ -117,6 +117,18 @@
             <version>1.85</version>
         </dependency>
 
+        <!-- Native Excel Generation & Streaming Reader (PB-100) -->
+        <dependency>
+            <groupId>org.dhatim</groupId>
+            <artifactId>fastexcel</artifactId>
+            <version>0.20.4</version>
+        </dependency>
+        <dependency>
+            <groupId>org.dhatim</groupId>
+            <artifactId>fastexcel-reader</artifactId>
+            <version>0.20.4</version>
+        </dependency>
+
         <!-- S3-Compatible Object Storage (OCI Object Storage / MinIO / R2 / AWS S3) -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>

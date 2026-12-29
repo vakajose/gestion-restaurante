@@ -6,7 +6,6 @@ import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.inventory.api.CatalogBridgePort;
 import com.restaurant.app.core.inventory.api.CatalogItemRef;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
-import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.BatchLoadItemRequest;
@@ -27,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -43,65 +43,19 @@ class InventoryBatchLoadService {
     private final InventoryItemRepository inventoryItemRepository;
     private final InventoryBatchLoadRepository batchLoadRepository;
     private final InventoryBatchLoadItemRepository batchLoadItemRepository;
-    private final BranchStockRepository branchStockRepository;
-    private final KardexMovementRepository kardexMovementRepository;
+    private final InventoryItemPackagingRepository packagingRepository;
+    private final StockLedgerEngine stockLedgerEngine;
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
-    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
     private final ObjectProvider<CatalogBridgePort> catalogBridgePortProvider;
-
-    InventoryBatchLoadService(
-        InventoryItemRepository inventoryItemRepository,
-        InventoryBatchLoadRepository batchLoadRepository,
-        InventoryBatchLoadItemRepository batchLoadItemRepository,
-        BranchStockRepository branchStockRepository,
-        KardexMovementRepository kardexMovementRepository,
-        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
-        ObjectProvider<BranchPublicApi> branchPublicApiProvider
-    ) {
-        this(
-            inventoryItemRepository,
-            batchLoadRepository,
-            batchLoadItemRepository,
-            branchStockRepository,
-            kardexMovementRepository,
-            consumptionResolverProvider,
-            branchPublicApiProvider,
-            null,
-            null
-        );
-    }
-
-    InventoryBatchLoadService(
-        InventoryItemRepository inventoryItemRepository,
-        InventoryBatchLoadRepository batchLoadRepository,
-        InventoryBatchLoadItemRepository batchLoadItemRepository,
-        BranchStockRepository branchStockRepository,
-        KardexMovementRepository kardexMovementRepository,
-        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
-        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
-        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
-    ) {
-        this(
-            inventoryItemRepository,
-            batchLoadRepository,
-            batchLoadItemRepository,
-            branchStockRepository,
-            kardexMovementRepository,
-            consumptionResolverProvider,
-            branchPublicApiProvider,
-            eventPublisherProvider,
-            null
-        );
-    }
 
     @Autowired
     InventoryBatchLoadService(
         InventoryItemRepository inventoryItemRepository,
         InventoryBatchLoadRepository batchLoadRepository,
         InventoryBatchLoadItemRepository batchLoadItemRepository,
-        BranchStockRepository branchStockRepository,
-        KardexMovementRepository kardexMovementRepository,
+        InventoryItemPackagingRepository packagingRepository,
+        StockLedgerEngine stockLedgerEngine,
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider,
         ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
@@ -110,11 +64,10 @@ class InventoryBatchLoadService {
         this.inventoryItemRepository = inventoryItemRepository;
         this.batchLoadRepository = batchLoadRepository;
         this.batchLoadItemRepository = batchLoadItemRepository;
-        this.branchStockRepository = branchStockRepository;
-        this.kardexMovementRepository = kardexMovementRepository;
+        this.packagingRepository = packagingRepository;
+        this.stockLedgerEngine = stockLedgerEngine;
         this.consumptionResolverProvider = consumptionResolverProvider;
         this.branchPublicApiProvider = branchPublicApiProvider;
-        this.eventPublisherProvider = eventPublisherProvider;
         this.catalogBridgePortProvider = catalogBridgePortProvider;
     }
 
@@ -139,6 +92,17 @@ class InventoryBatchLoadService {
             throw new ValidationException("El tipo de documento es obligatorio");
         }
 
+        if (request.clientBatchId() != null) {
+            Optional<InventoryBatchLoad> existingOpt = batchLoadRepository
+                .findByTenantIdAndClientBatchId(tenantId, request.clientBatchId());
+            if (existingOpt.isPresent()) {
+                InventoryBatchLoad existing = existingOpt.get();
+                List<InventoryBatchLoadItem> existingItems = batchLoadItemRepository
+                    .findByBatchLoadIdOrderByItemCodeAsc(existing.getId());
+                return toDto(existing, existingItems);
+            }
+        }
+
         InventoryBatchLoad header = new InventoryBatchLoad(
             tenantId,
             branchId,
@@ -150,43 +114,68 @@ class InventoryBatchLoadService {
             request.items().size(),
             userId
         );
+        header.setClientBatchId(request.clientBatchId());
         InventoryBatchLoad savedHeader = batchLoadRepository.save(header);
 
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        List<InventoryBatchLoadItem> savedItems = new ArrayList<>();
+        LocalDate branchToday = stockLedgerEngine.resolveBranchToday(branchId);
+        List<PreparedBatchLine> preparedLines = new ArrayList<>(request.items().size());
+        List<StockLedgerEngine.InboundCommand> ledgerCommands = new ArrayList<>(request.items().size());
+
+        ConsumptionResolverPort resolver = consumptionResolverProvider != null
+            ? consumptionResolverProvider.getIfAvailable()
+            : null;
+        CatalogBridgePort catalogBridge = catalogBridgePortProvider != null
+            ? catalogBridgePortProvider.getIfAvailable()
+            : null;
 
         for (BatchLoadItemRequest line : request.items()) {
             InventoryItem item = resolveAndValidateItem(tenantId, branchId, line);
-            BigDecimal qty = line.quantity().setScale(4, RoundingMode.HALF_UP);
-            if (qty.compareTo(BigDecimal.ZERO) <= 0) {
+            BigDecimal enteredQty = line.quantity().setScale(4, RoundingMode.HALF_UP);
+            if (enteredQty.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ValidationException("La cantidad para '" + item.getCode() + "' debe ser mayor a 0");
             }
 
-            ResolvedLineCosts costs = resolveCosts(item.getCode(), qty, line.totalCost(), line.unitCost());
-
-            BigDecimal prevStock = item.getCurrentStock() != null ? item.getCurrentStock() : BigDecimal.ZERO;
-            BigDecimal prevCost = item.getBaseUnitCost() != null ? item.getBaseUnitCost() : BigDecimal.ZERO;
-            BigDecimal newStock = prevStock.add(qty).setScale(4, RoundingMode.HALF_UP);
-
-            BigDecimal newBaseUnitCost;
-            if (prevStock.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal previousValue = prevStock.multiply(prevCost);
-                newBaseUnitCost = previousValue.add(costs.exactLineValue())
-                    .divide(newStock, 4, RoundingMode.HALF_UP);
+            InventoryItemPackaging packaging = null;
+            BigDecimal factor = BigDecimal.ONE;
+            BigDecimal baseQty;
+            ResolvedLineCosts costs;
+            if (line.packagingId() != null) {
+                packaging = packagingRepository
+                    .findByIdAndTenantIdAndInventoryItemId(line.packagingId(), tenantId, item.getId())
+                    .orElseThrow(() -> new EntityNotFoundException("Presentación de inventario", line.packagingId()));
+                if (!packaging.isActive()) {
+                    throw new BusinessRuleException("La presentación '" + packaging.getName() + "' está inactiva");
+                }
+                factor = packaging.getFactorToBase();
+                PackagingConverter.ConversionResult conv = PackagingConverter.toBaseUnits(
+                    enteredQty,
+                    line.unitCost(),
+                    line.totalCost(),
+                    factor
+                );
+                baseQty = conv.baseQuantity();
+                costs = new ResolvedLineCosts(conv.baseUnitCost(), conv.totalCost(), conv.exactLineValue());
             } else {
-                newBaseUnitCost = costs.unitCost();
+                baseQty = enteredQty;
+                costs = resolveCosts(item.getCode(), baseQty, line.totalCost(), line.unitCost());
             }
 
-            item.setCurrentStock(newStock);
-            item.setBaseUnitCost(newBaseUnitCost);
-            inventoryItemRepository.save(item);
+            String resolvedLotCode = null;
+            LocalDate resolvedExpiration = line.expirationDate();
+            if (item.isTrackLots()) {
+                resolvedLotCode = (line.lotCode() != null && !line.lotCode().isBlank())
+                    ? truncate(line.lotCode().trim().toUpperCase(Locale.ROOT), 80)
+                    : "AUTO-" + DateTimeFormatter.BASIC_ISO_DATE.format(branchToday);
+                if (item.isTrackExpiration() && resolvedExpiration == null) {
+                    throw new ValidationException(
+                        "El artículo '" + item.getCode() + "' requiere fecha de vencimiento."
+                    );
+                }
+            }
 
             String catalogTarget = line.catalogTarget() != null
                 ? line.catalogTarget().trim().toUpperCase(Locale.ROOT)
                 : "INVENTORY_ONLY";
-            CatalogBridgePort catalogBridge = catalogBridgePortProvider != null
-                ? catalogBridgePortProvider.getIfAvailable()
-                : null;
             if (catalogBridge != null && "RAW_MATERIAL".equals(catalogTarget)) {
                 catalogBridge.createOrLinkRawMaterialFromInventory(
                     tenantId,
@@ -197,14 +186,11 @@ class InventoryBatchLoadService {
                 );
             }
 
-            UUID linkedIngredientId = syncBranchStockIfLinked(
-                tenantId,
-                branchId,
-                item,
-                qty,
-                costs.unitCost(),
-                costs.exactLineValue()
-            );
+            UUID linkedIngredientId = resolver != null
+                ? resolver.findCatalogItemByInventoryItemId(tenantId, item.getId())
+                    .map(CatalogItemRef::ingredientId)
+                    .orElse(null)
+                : null;
 
             UUID directDishId = null;
             if (catalogBridge != null && "DIRECT_SELLABLE".equals(catalogTarget)) {
@@ -217,57 +203,74 @@ class InventoryBatchLoadService {
                     line.catalogCategoryId(),
                     line.catalogSalePrice()
                 ).orElse(null);
-                if (directDishId != null) {
-                    syncDirectSellableBranchStock(
-                        tenantId,
-                        branchId,
-                        directDishId,
-                        item.getId(),
-                        qty,
-                        costs.unitCost(),
-                        costs.exactLineValue()
-                    );
-                }
             }
 
-            KardexMovement movement = new KardexMovement(
-                tenantId,
-                branchId,
-                linkedIngredientId,
-                directDishId,
-                "PURCHASE_IN",
-                qty,
+            preparedLines.add(new PreparedBatchLine(
+                item,
+                enteredQty,
+                baseQty,
+                costs,
+                packaging,
+                factor,
+                resolvedLotCode,
+                resolvedExpiration
+            ));
+
+            ledgerCommands.add(new StockLedgerEngine.InboundCommand(
+                item.getId(),
+                baseQty,
                 costs.unitCost(),
-                costs.totalCost(),
-                newStock,
-                savedHeader.getId(),
-                Instant.now(),
-                userId
-            );
-            movement.setInventoryItemId(item.getId());
-            KardexMovement savedMovement = kardexMovementRepository.save(movement);
+                costs.exactLineValue(),
+                resolvedLotCode,
+                resolvedExpiration,
+                "PURCHASE_IN",
+                null,
+                request.documentNumber() != null ? "Doc: " + request.documentNumber().trim() : null,
+                linkedIngredientId,
+                directDishId
+            ));
+        }
+
+        List<StockLedgerEngine.InboundResult> ledgerResults = stockLedgerEngine.processInboundBatch(
+            tenantId,
+            branchId,
+            ledgerCommands,
+            savedHeader.getId(),
+            userId
+        );
+
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        List<InventoryBatchLoadItem> savedItems = new ArrayList<>(preparedLines.size());
+        for (int i = 0; i < preparedLines.size(); i++) {
+            PreparedBatchLine prep = preparedLines.get(i);
+            StockLedgerEngine.InboundResult res = ledgerResults.get(i);
 
             InventoryBatchLoadItem batchItem = new InventoryBatchLoadItem(
                 savedHeader.getId(),
-                item.getId(),
-                item.getCode(),
-                item.getName(),
-                qty,
-                costs.totalCost(),
-                costs.unitCost(),
-                savedMovement.getId()
+                prep.item().getId(),
+                prep.item().getCode(),
+                prep.item().getName(),
+                prep.baseQty(),
+                prep.costs().totalCost(),
+                prep.costs().unitCost(),
+                res.kardexMovementId()
             );
+            if (prep.packaging() != null) {
+                batchItem.setPackagingId(prep.packaging().getId());
+                batchItem.setPackagingName(prep.packaging().getName());
+            }
+            batchItem.setPackagingFactor(prep.factor());
+            batchItem.setEnteredQuantity(prep.enteredQty());
+            batchItem.setLotId(res.lotId());
+            batchItem.setLotCode(res.lotCode() != null ? res.lotCode() : prep.lotCode());
+            batchItem.setExpirationDate(res.expirationDate() != null ? res.expirationDate() : prep.expirationDate());
+
             savedItems.add(batchLoadItemRepository.save(batchItem));
-            totalAmount = totalAmount.add(costs.totalCost());
+            totalAmount = totalAmount.add(prep.costs().totalCost());
         }
 
         savedHeader.setTotalAmount(totalAmount.setScale(2, RoundingMode.HALF_UP));
         savedHeader = batchLoadRepository.save(savedHeader);
-
-        ApplicationEventPublisher publisher = eventPublisherProvider != null ? eventPublisherProvider.getIfAvailable() : null;
-        if (publisher != null) {
-            publisher.publishEvent(new InventoryCostChangedEvent(tenantId, branchId));
-        }
 
         return toDto(savedHeader, savedItems);
     }
@@ -331,10 +334,12 @@ class InventoryBatchLoadService {
         InventoryItem item;
         if (line.inventoryItemId() != null) {
             item = inventoryItemRepository.findByIdAndTenantId(line.inventoryItemId(), tenantId)
+                .filter(i -> !i.isDeleted())
                 .orElseThrow(() -> new EntityNotFoundException("Ítem de inventario", line.inventoryItemId()));
         } else if (line.itemCode() != null && !line.itemCode().isBlank()) {
             String code = line.itemCode().trim();
             item = inventoryItemRepository.findByTenantIdAndCodeIgnoreCase(tenantId, code)
+                .filter(i -> !i.isDeleted())
                 .orElseThrow(() -> new EntityNotFoundException("Ítem de inventario", "código", code));
         } else {
             throw new ValidationException("Cada línea debe especificar itemCode o inventoryItemId");
@@ -387,89 +392,6 @@ class InventoryBatchLoadService {
         return new ResolvedLineCosts(unit, total, rawTotalCost);
     }
 
-    private UUID syncBranchStockIfLinked(
-        UUID tenantId,
-        UUID branchId,
-        InventoryItem item,
-        BigDecimal qty,
-        BigDecimal resolvedUnitCost,
-        BigDecimal exactLineValue
-    ) {
-        ConsumptionResolverPort resolver = consumptionResolverProvider != null
-            ? consumptionResolverProvider.getIfAvailable()
-            : null;
-        Optional<CatalogItemRef> linkedIngOpt = resolver != null
-            ? resolver.findCatalogItemByInventoryItemId(tenantId, item.getId())
-            : Optional.empty();
-        UUID linkedIngredientId = linkedIngOpt.map(CatalogItemRef::ingredientId).orElse(null);
-
-        Optional<BranchStock> stockOpt = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, item.getId());
-
-        if (stockOpt.isEmpty() && linkedIngredientId != null) {
-            stockOpt = branchStockRepository
-                .findByTenantIdAndBranchIdAndIngredientId(tenantId, branchId, linkedIngredientId);
-        }
-
-        if (stockOpt.isPresent()) {
-            BranchStock stock = stockOpt.get();
-            if (stock.getInventoryItemId() == null) {
-                stock.setInventoryItemId(item.getId());
-            }
-            if (linkedIngredientId == null && stock.getIngredientId() != null) {
-                linkedIngredientId = stock.getIngredientId();
-            }
-
-            BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
-            BigDecimal prevCost = stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
-            BigDecimal newQty = prevQty.add(qty).setScale(4, RoundingMode.HALF_UP);
-
-            BigDecimal newAvgCost = prevQty.compareTo(BigDecimal.ZERO) > 0
-                ? prevQty.multiply(prevCost).add(exactLineValue).divide(newQty, 4, RoundingMode.HALF_UP)
-                : resolvedUnitCost;
-
-            stock.setCurrentQuantity(newQty);
-            stock.setAverageUnitCost(newAvgCost);
-            branchStockRepository.save(stock);
-        } else if (linkedIngredientId != null) {
-            BranchStock created = new BranchStock(tenantId, branchId, linkedIngredientId, null, qty, resolvedUnitCost);
-            created.setInventoryItemId(item.getId());
-            branchStockRepository.save(created);
-        }
-
-        return linkedIngredientId;
-    }
-
-    private void syncDirectSellableBranchStock(
-        UUID tenantId,
-        UUID branchId,
-        UUID dishId,
-        UUID inventoryItemId,
-        BigDecimal qty,
-        BigDecimal resolvedUnitCost,
-        BigDecimal exactLineValue
-    ) {
-        Optional<BranchStock> stockOpt = branchStockRepository
-            .findByTenantIdAndBranchIdAndDishId(tenantId, branchId, dishId);
-        if (stockOpt.isPresent()) {
-            BranchStock stock = stockOpt.get();
-            stock.setInventoryItemId(inventoryItemId);
-            BigDecimal prevQty = stock.getCurrentQuantity() != null ? stock.getCurrentQuantity() : BigDecimal.ZERO;
-            BigDecimal prevCost = stock.getAverageUnitCost() != null ? stock.getAverageUnitCost() : BigDecimal.ZERO;
-            BigDecimal newQty = prevQty.add(qty).setScale(4, RoundingMode.HALF_UP);
-            BigDecimal newAvgCost = prevQty.compareTo(BigDecimal.ZERO) > 0
-                ? prevQty.multiply(prevCost).add(exactLineValue).divide(newQty, 4, RoundingMode.HALF_UP)
-                : resolvedUnitCost;
-            stock.setCurrentQuantity(newQty);
-            stock.setAverageUnitCost(newAvgCost);
-            branchStockRepository.save(stock);
-        } else {
-            BranchStock created = new BranchStock(tenantId, branchId, null, dishId, qty, resolvedUnitCost);
-            created.setInventoryItemId(inventoryItemId);
-            branchStockRepository.save(created);
-        }
-    }
-
     private void validateBranchOwnership(UUID tenantId, UUID branchId) {
         BranchPublicApi branchApi = branchPublicApiProvider != null ? branchPublicApiProvider.getIfAvailable() : null;
         if (branchApi == null) {
@@ -503,7 +425,14 @@ class InventoryBatchLoadService {
                 i.getQuantity(),
                 i.getTotalCost(),
                 i.getUnitCost(),
-                i.getKardexMovementId()
+                i.getKardexMovementId(),
+                i.getPackagingId(),
+                i.getPackagingName(),
+                i.getPackagingFactor(),
+                i.getEnteredQuantity(),
+                i.getLotId(),
+                i.getLotCode(),
+                i.getExpirationDate()
             ))
             .toList();
 
@@ -519,8 +448,21 @@ class InventoryBatchLoadService {
             header.getItemCount(),
             header.getLoadedBy(),
             header.getCreatedAt(),
-            itemDtos
+            itemDtos,
+            header.getClientBatchId()
         );
+    }
+
+    private record PreparedBatchLine(
+        InventoryItem item,
+        BigDecimal enteredQty,
+        BigDecimal baseQty,
+        ResolvedLineCosts costs,
+        InventoryItemPackaging packaging,
+        BigDecimal factor,
+        String lotCode,
+        LocalDate expirationDate
+    ) {
     }
 
     private record ResolvedLineCosts(

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 public record BatchLoadItemRequest(
@@ -28,7 +29,14 @@ public record BatchLoadItemRequest(
     UUID catalogCategoryId,
 
     @DecimalMin(value = "0.00", inclusive = true, message = "El precio de venta no puede ser negativo")
-    BigDecimal catalogSalePrice
+    BigDecimal catalogSalePrice,
+
+    UUID packagingId,
+
+    @Size(max = 80, message = "El código de lote no puede superar 80 caracteres")
+    String lotCode,
+
+    LocalDate expirationDate
 ) {
     public BatchLoadItemRequest(
         UUID inventoryItemId,
@@ -37,6 +45,19 @@ public record BatchLoadItemRequest(
         BigDecimal totalCost,
         BigDecimal unitCost
     ) {
-        this(inventoryItemId, itemCode, quantity, totalCost, unitCost, null, null, null);
+        this(inventoryItemId, itemCode, quantity, totalCost, unitCost, null, null, null, null, null, null);
+    }
+
+    public BatchLoadItemRequest(
+        UUID inventoryItemId,
+        String itemCode,
+        BigDecimal quantity,
+        BigDecimal totalCost,
+        BigDecimal unitCost,
+        String catalogTarget,
+        UUID catalogCategoryId,
+        BigDecimal catalogSalePrice
+    ) {
+        this(inventoryItemId, itemCode, quantity, totalCost, unitCost, catalogTarget, catalogCategoryId, catalogSalePrice, null, null, null);
     }
 }

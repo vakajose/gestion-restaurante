@@ -48,6 +48,76 @@
     "options": []
   },
   {
+    "key": "inventory.valuation_method",
+    "name": "Método de Costeo y Valorización de Inventario",
+    "description": "Define si las salidas de inventario se valorizan al costo promedio ponderado o al costo real específico de cada lote despachado.",
+    "category": "INVENTORY",
+    "type": "ENUM",
+    "defaultValue": "WEIGHTED_AVERAGE",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Determina el método contable con el que Kardex y los reportes valorizan consumos, ventas y mermas.",
+      "example": "WEIGHTED_AVERAGE usa el promedio móvil de la sucursal; LOT_ACTUAL_COST registra cada salida al costo de compra del lote asignado."
+    },
+    "options": [
+      {
+        "value": "WEIGHTED_AVERAGE",
+        "label": "Costo Promedio Ponderado",
+        "description": "Valoriza salidas y existencias usando el promedio ponderado móvil de la sucursal."
+      },
+      {
+        "value": "LOT_ACTUAL_COST",
+        "label": "Costo Real Específico del Lote",
+        "description": "Valoriza cada salida al costo unitario real del lote asignado (FEFO/FIFO)."
+      }
+    ]
+  },
+  {
+    "key": "inventory.expired_lot_policy",
+    "name": "Política de Lotes Vencidos en Despacho Automático",
+    "description": "Determina si el sistema bloquea la descarga automática (FEFO/FIFO) de lotes cuya fecha de vencimiento ya pasó en la zona horaria de la sucursal.",
+    "category": "INVENTORY",
+    "type": "ENUM",
+    "defaultValue": "BLOCK_AUTO_DISPATCH",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Protege la inocuidad alimentaria impidiendo despachar mercadería caducada en ventas POS o salidas automáticas.",
+      "example": "Con BLOCK_AUTO_DISPATCH los lotes vencidos solo pueden descargarse mediante baja tipificada (EXPIRED_WRITE_OFF)."
+    },
+    "options": [
+      {
+        "value": "BLOCK_AUTO_DISPATCH",
+        "label": "Bloquear descarga automática de lotes vencidos",
+        "description": "Excluye lotes vencidos en ventas y consumos automáticos; exige baja manual por vencimiento."
+      },
+      {
+        "value": "WARN_ONLY",
+        "label": "Permitir descarga con advertencia",
+        "description": "Permite continuar operando emitiendo advertencia cuando solo queda stock vencido."
+      }
+    ]
+  },
+  {
+    "key": "inventory.default_expiry_alert_days",
+    "name": "Días de Alerta Preventiva de Vencimiento",
+    "description": "Cantidad de días previos a la fecha de vencimiento para marcar lotes en estado de alerta ámbar (Por Vencer).",
+    "category": "INVENTORY",
+    "type": "INTEGER",
+    "defaultValue": "30",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Activa el semáforo preventivo en el control de lotes y reportes de inventario cuando no se define un umbral específico en la categoría o artículo.",
+      "example": "Con 30 días, un lote que vence dentro de las próximas 4 semanas se resalta para priorizar su rotación."
+    },
+    "options": []
+  },
+  {
     "key": "pos.display_dish_images",
     "name": "Mostrar Imágenes en Pantalla POS",
     "description": "Alterna entre botonera visual con imágenes o cuadrícula compacta de alta velocidad para mostrador.",

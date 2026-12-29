@@ -37,7 +37,7 @@ class SystemParameterCatalogTest {
                 new TypeReference<List<SystemParameterCatalog.ParameterDefinition>>() {}
             );
 
-            assertThat(catalog).as("El catálogo debe contener exactamente 47 parámetros").hasSize(47);
+            assertThat(catalog).as("El catálogo debe contener exactamente 50 parámetros").hasSize(50);
 
             Set<String> catalogKeys = catalog.stream()
                 .map(SystemParameterCatalog.ParameterDefinition::key)
@@ -280,5 +280,48 @@ class SystemParameterCatalogTest {
         assertThat(wsUrlDef.type()).isEqualTo(ParameterType.STRING);
         assertThat(wsUrlDef.defaultValue()).isEqualTo("ws://127.0.0.1:18765/ws");
         assertThat(wsUrlDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+    }
+
+    @Test
+    @DisplayName("Parámetros estandarizados de inventario: valuation_method, expired_lot_policy y default_expiry_alert_days >= 0")
+    void validateStandardizedInventoryParameters() {
+        SystemParameterCatalog.ParameterDefinition valuationDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.INVENTORY_VALUATION_METHOD.getKey())
+            .orElseThrow();
+        assertThat(valuationDef.category()).isEqualTo(ParameterCategory.INVENTORY);
+        assertThat(valuationDef.type()).isEqualTo(ParameterType.ENUM);
+        assertThat(valuationDef.defaultValue()).isEqualTo("WEIGHTED_AVERAGE");
+        assertThat(valuationDef.allowedScope()).isEqualTo(ParameterScope.TENANT);
+        assertThat(valuationDef.criticality()).isEqualTo(ParameterCriticality.HIGH);
+        assertThat(valuationDef.options()).extracting(ParameterOptionDto::value)
+            .containsExactly("WEIGHTED_AVERAGE", "LOT_ACTUAL_COST");
+        SystemParameterCatalog.validate(valuationDef, ParameterScope.TENANT, "LOT_ACTUAL_COST");
+        assertThatThrownBy(() -> SystemParameterCatalog.validate(valuationDef, ParameterScope.BRANCH, "WEIGHTED_AVERAGE"))
+            .isInstanceOf(BusinessRuleException.class);
+
+        SystemParameterCatalog.ParameterDefinition expiredPolicyDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.INVENTORY_EXPIRED_LOT_POLICY.getKey())
+            .orElseThrow();
+        assertThat(expiredPolicyDef.category()).isEqualTo(ParameterCategory.INVENTORY);
+        assertThat(expiredPolicyDef.type()).isEqualTo(ParameterType.ENUM);
+        assertThat(expiredPolicyDef.defaultValue()).isEqualTo("BLOCK_AUTO_DISPATCH");
+        assertThat(expiredPolicyDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+        assertThat(expiredPolicyDef.criticality()).isEqualTo(ParameterCriticality.HIGH);
+        assertThat(expiredPolicyDef.options()).extracting(ParameterOptionDto::value)
+            .containsExactly("BLOCK_AUTO_DISPATCH", "WARN_ONLY");
+        SystemParameterCatalog.validate(expiredPolicyDef, ParameterScope.BRANCH, "WARN_ONLY");
+
+        SystemParameterCatalog.ParameterDefinition alertDaysDef = SystemParameterCatalog
+            .getDefinition(SystemParameter.INVENTORY_DEFAULT_EXPIRY_ALERT_DAYS.getKey())
+            .orElseThrow();
+        assertThat(alertDaysDef.category()).isEqualTo(ParameterCategory.INVENTORY);
+        assertThat(alertDaysDef.type()).isEqualTo(ParameterType.INTEGER);
+        assertThat(alertDaysDef.defaultValue()).isEqualTo("30");
+        assertThat(alertDaysDef.allowedScope()).isEqualTo(ParameterScope.BRANCH);
+        SystemParameterCatalog.validate(alertDaysDef, ParameterScope.BRANCH, "0");
+        SystemParameterCatalog.validate(alertDaysDef, ParameterScope.BRANCH, "45");
+        assertThatThrownBy(() -> SystemParameterCatalog.validate(alertDaysDef, ParameterScope.BRANCH, "-1"))
+            .isInstanceOf(ValidationException.class)
+            .hasMessageContaining("negativos");
     }
 }

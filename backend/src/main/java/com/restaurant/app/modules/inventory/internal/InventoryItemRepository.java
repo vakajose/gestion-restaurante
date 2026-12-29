@@ -20,6 +20,18 @@ interface InventoryItemRepository extends JpaRepository<InventoryItem, UUID>, Jp
 
     boolean existsByTenantIdAndCodeIgnoreCaseAndIdNot(UUID tenantId, String code, UUID id);
 
+    boolean existsByTenantIdAndBarcodeIgnoreCaseAndDeletedAtIsNull(UUID tenantId, String barcode);
+
+    boolean existsByTenantIdAndBarcodeIgnoreCaseAndDeletedAtIsNullAndIdNot(UUID tenantId, String barcode, UUID id);
+
+    long countByTenantIdAndDeletedAtIsNull(UUID tenantId);
+
+    List<InventoryItem> findByTenantIdAndDeletedAtIsNull(UUID tenantId);
+
+    List<InventoryItem> findByTenantIdAndCategoryIdAndDeletedAtIsNull(UUID tenantId, UUID categoryId);
+
+    boolean existsByTenantIdAndCategoryIdAndDeletedAtIsNull(UUID tenantId, UUID categoryId);
+
     List<InventoryItem> findByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);
 
     @Query("SELECT i.code FROM InventoryItem i WHERE i.tenantId = :tenantId AND UPPER(i.code) LIKE UPPER(:prefixPattern)")
