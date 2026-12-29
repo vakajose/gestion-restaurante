@@ -1,0 +1,175 @@
+name: CD Staging (GHCR + OCI On-Demand)
+
+# Regla TASK-610: Staging Nube se dispara únicamente por tag de pre-release (ej. v0.6.0-rc.1 o v0.6.0-staging.1)
+# Nunca al pushear a develop ni a ramas release/* (reservadas para testing-local)
+on:
+  push:
+    tags:
+      - 'v*-rc.*'
+      - 'v*-staging.*'
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: 'Target Docker platform (default OCI Ampere ARM64)'
+        required: false
+        default: 'linux/arm64'
+      image_tag:
+        description: 'Tag GHCR ya publicado para ejecutar solo deploy sin rebuild (ej. staging o sha-...)'
+        required: false
+        default: ''
+
+concurrency:
+  group: cd-staging-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+permissions:
+  contents: read
+
+jobs:
+  security-gate:
+    name: DevSecOps Static & Dependency Audit
+    if: github.event_name != 'workflow_dispatch' || inputs.image_tag == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Quick DevSecOps audit & Frontend prod npm audit
+        run: |
+          ./scripts/security/run-security-scan.sh --quick
+          (cd frontend && npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high)
+          (cd backoffice-frontend && npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high)
+
+  build-scan-push:
+    name: Build, Trivy Scan & Push (${{ matrix.component }})
+    if: github.event_name != 'workflow_dispatch' || inputs.image_tag == ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - component: backend
+            context: backend
+            image_suffix: gestion-restaurante-backend
+          - component: erp-frontend
+            context: frontend
+            image_suffix: gestion-restaurante-erp
+          - component: backoffice-frontend
+            context: backoffice-frontend
+            image_suffix: gestion-restaurante-backoffice
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU (ARM64 emulation)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image locally for Trivy audit
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: ${{ inputs.platforms || 'linux/arm64' }}
+          load: true
+          tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:staging-scan
+          build-args: |
+            APK_CACHE_BUST=${{ github.run_id }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+      - name: Scan image with Trivy (HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:staging-scan
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+          trivyignores: .trivyignore
+
+      - name: Push Staging tags to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: ${{ inputs.platforms || 'linux/arm64' }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:staging
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:sha-${{ github.sha }}
+          build-args: |
+            APK_CACHE_BUST=${{ github.run_id }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+
+  deploy-staging:
+    name: Deploy Ephemeral Staging to OCI VM 1
+    needs: [security-gate, build-scan-push]
+    if: always() && (needs.security-gate.result == 'success' || needs.security-gate.result == 'skipped') && (needs.build-scan-push.result == 'success' || needs.build-scan-push.result == 'skipped') && vars.OCI_STAGING_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure SSH, Sync docker/ & Deploy via Docker Compose Staging Profile
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.OCI_VM1_SSH_KEY }}
+          VM1_HOST: ${{ secrets.OCI_VM1_HOST }}
+          VM1_USER: ${{ secrets.OCI_VM1_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ inputs.image_tag || (github.event_name == 'push' && github.ref_name) || format('sha-{0}', github.sha) }}
+          TARGET_COMMIT: ${{ github.sha }}
+        run: |
+          trap 'rm -rf ~/.ssh' EXIT
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/oci_vm1
+          chmod 600 ~/.ssh/oci_vm1
+          tar -czf - --exclude='docker/.env' --exclude='docker/caddy/conf.d/*.caddy' docker/ \
+            | ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" "tar -xzf - -C /opt/gestion-restaurante"
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" bash -s <<EOF
+            set -euo pipefail
+            cd /opt/gestion-restaurante
+            echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
+            docker rm -f restaurant-prod-caddy restaurant-prod-dozzle >/dev/null 2>&1 || true
+            cp docker/caddy/conf.d/staging.caddy.template docker/caddy/conf.d/staging.caddy
+            STAGING_IMAGE_TAG="${TARGET_TAG}" STAGING_APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env pull
+            STAGING_IMAGE_TAG="${TARGET_TAG}" STAGING_APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d --remove-orphans
+            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d --force-recreate caddy
+            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
+            docker compose -f docker/docker-compose.infra.yml --env-file .env exec -T caddy caddy validate --config /etc/caddy/Caddyfile
+            echo "Esperando healthcheck /actuator/health=UP en restaurant-staging-backend..."
+            for i in \$(seq 1 18); do
+              if docker exec restaurant-staging-backend wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"UP"'; then
+                echo "Staging backend HEALTHY (intento \${i})."
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "ERROR: restaurant-staging-backend no alcanzó estado UP tras 90s." >&2
+            docker logs --tail 50 restaurant-staging-backend >&2 || true
+            exit 1
+          EOF

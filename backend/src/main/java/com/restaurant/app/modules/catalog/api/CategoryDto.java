@@ -9,6 +9,15 @@ public record CategoryDto(
     String name,
     String icon,
     int sortOrder,
-    Instant createdAt
+    String codePrefix,
+    Instant createdAt,
+    boolean isActive
 ) {
+    public CategoryDto(UUID id, UUID tenantId, String name, String icon, int sortOrder, String codePrefix, Instant createdAt) {
+        this(id, tenantId, name, icon, sortOrder, codePrefix, createdAt, true);
+    }
+
+    public CategoryDto(UUID id, UUID tenantId, String name, String icon, int sortOrder, Instant createdAt) {
+        this(id, tenantId, name, icon, sortOrder, "CAT", createdAt, true);
+    }
 }

@@ -1,5 +1,11 @@
 package com.restaurant.app.modules.catalog.internal;
 
+import com.restaurant.app.core.lifecycle.api.ArchivedEntityDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleAction;
+import com.restaurant.app.core.lifecycle.api.LifecycleEntityType;
+import com.restaurant.app.core.lifecycle.api.LifecycleExecutionRequest;
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
+import com.restaurant.app.core.lifecycle.api.LifecycleStatusUpdateRequest;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.BranchOverrideRequest;
 import com.restaurant.app.modules.catalog.api.CategoryDto;
@@ -8,20 +14,23 @@ import com.restaurant.app.modules.catalog.api.ComboDto;
 import com.restaurant.app.modules.catalog.api.CreateCategoryRequest;
 import com.restaurant.app.modules.catalog.api.CreateComboRequest;
 import com.restaurant.app.modules.catalog.api.CreateDishRequest;
-import com.restaurant.app.modules.catalog.api.CreateIngredientRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
 import com.restaurant.app.modules.catalog.api.DishDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
+import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
+import com.restaurant.app.modules.catalog.api.UpdateDishInventoryStrategyRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -40,9 +49,11 @@ import java.util.UUID;
 class CatalogController {
 
     private final CatalogServiceImpl catalogService;
+    private final CatalogLifecycleService catalogLifecycleService;
 
-    CatalogController(CatalogServiceImpl catalogService) {
+    CatalogController(CatalogServiceImpl catalogService, CatalogLifecycleService catalogLifecycleService) {
         this.catalogService = catalogService;
+        this.catalogLifecycleService = catalogLifecycleService;
     }
 
     // -------------------------------------------------------------------------
@@ -60,19 +71,66 @@ class CatalogController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    // -------------------------------------------------------------------------
-    // Ingredients
-    // -------------------------------------------------------------------------
-
-    @GetMapping("/ingredients")
-    public ResponseEntity<List<IngredientDto>> getIngredients() {
-        return ResponseEntity.ok(catalogService.getIngredients());
+    @PutMapping("/categories/{categoryId}")
+    public ResponseEntity<CategoryDto> updateCategory(
+        @PathVariable UUID categoryId,
+        @Valid @RequestBody CreateCategoryRequest request
+    ) {
+        return ResponseEntity.ok(catalogService.updateCategory(categoryId, request));
     }
 
-    @PostMapping("/ingredients")
-    public ResponseEntity<IngredientDto> createIngredient(@Valid @RequestBody CreateIngredientRequest request) {
-        IngredientDto created = catalogService.createIngredient(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    @GetMapping("/categories/{categoryId}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getCategoryLifecycleImpact(
+        @PathVariable UUID categoryId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.CATEGORY, categoryId, action));
+    }
+
+    @DeleteMapping("/categories/{categoryId}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Void> deleteCategory(
+        @PathVariable UUID categoryId,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.CATEGORY,
+            categoryId,
+            request
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/categories/{categoryId}/status")
+    public ResponseEntity<Object> updateCategoryStatus(
+        @PathVariable UUID categoryId,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.CATEGORY,
+            categoryId,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/categories/{categoryId}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Object> restoreCategory(@PathVariable UUID categoryId) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.CATEGORY,
+            categoryId
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -80,23 +138,90 @@ class CatalogController {
     // -------------------------------------------------------------------------
 
     @GetMapping("/dishes")
-    public ResponseEntity<?> getDishes(@RequestParam(required = false) UUID branchId) {
+    public ResponseEntity<?> getDishes(
+        @RequestParam(required = false) UUID branchId,
+        @RequestParam(defaultValue = "false") boolean includeInactive,
+        @RequestParam(defaultValue = "false") boolean activeMenuOnly
+    ) {
         if (branchId != null) {
             UUID tenantId = TenantContextHolder.getTenantId();
-            return ResponseEntity.ok(catalogService.getActiveMenuForBranch(tenantId, branchId));
+            if (activeMenuOnly) {
+                return ResponseEntity.ok(catalogService.getActiveMenuForBranch(tenantId, branchId));
+            }
+            return ResponseEntity.ok(catalogService.getCatalogDishesForBranch(tenantId, branchId, includeInactive));
         }
         return ResponseEntity.ok(catalogService.getDishes());
     }
 
     @PostMapping("/dishes")
     public ResponseEntity<DishDto> createDish(@Valid @RequestBody CreateDishRequest request) {
-        DishDto created = catalogService.createDish(request);
+        DishDto created = catalogService.createDishForScopeDefault(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping("/dishes/next-code")
+    public ResponseEntity<NextDishCodeResponse> suggestNextDishCode(@RequestParam UUID categoryId) {
+        NextDishCodeResponse response = catalogService.suggestNextDishCode(categoryId);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/dishes/{dishId}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getDishLifecycleImpact(
+        @PathVariable UUID dishId,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.DISH, dishId, action));
     }
 
     @GetMapping("/dishes/{dishId}")
     public ResponseEntity<DishDto> getDishById(@PathVariable UUID dishId) {
         return ResponseEntity.ok(catalogService.getDishById(dishId));
+    }
+
+    @DeleteMapping("/dishes/{dishId}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Void> deleteDish(
+        @PathVariable UUID dishId,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DISH,
+            dishId,
+            request
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/dishes/{dishId}/status")
+    public ResponseEntity<Object> updateDishStatus(
+        @PathVariable UUID dishId,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DISH,
+            dishId,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/dishes/{dishId}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Object> restoreDish(@PathVariable UUID dishId) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.DISH,
+            dishId
+        ));
     }
 
     @PutMapping("/dishes/{dishId}")
@@ -105,6 +230,25 @@ class CatalogController {
         @Valid @RequestBody CreateDishRequest request
     ) {
         DishDto updated = catalogService.updateDish(dishId, request);
+        return ResponseEntity.ok(updated);
+    }
+
+    @PatchMapping("/dishes/{dishId}/inventory-strategy")
+    @PreAuthorize("hasAuthority('catalog:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<DishDto> updateDishInventoryStrategy(
+        @PathVariable UUID dishId,
+        @Valid @RequestBody UpdateDishInventoryStrategyRequest request
+    ) {
+        DishDto updated = catalogService.updateDishInventoryStrategy(dishId, request.inventoryStrategy());
+        return ResponseEntity.ok(updated);
+    }
+
+    @PostMapping(value = "/dishes/{dishId}/image", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DishDto> uploadDishImage(
+        @PathVariable UUID dishId,
+        @RequestParam("file") org.springframework.web.multipart.MultipartFile file
+    ) {
+        DishDto updated = catalogService.uploadDishImage(dishId, file);
         return ResponseEntity.ok(updated);
     }
 
@@ -156,8 +300,16 @@ class CatalogController {
     // -------------------------------------------------------------------------
 
     @GetMapping("/combos")
-    public ResponseEntity<List<ComboDto>> getCombos(@RequestParam(value = "branchId", required = false) UUID branchId) {
-        return ResponseEntity.ok(catalogService.getCombos(branchId));
+    public ResponseEntity<List<ComboDto>> getCombos(
+        @RequestParam(value = "branchId", required = false) UUID branchId,
+        @RequestParam(value = "includeInactive", defaultValue = "false") boolean includeInactive
+    ) {
+        return ResponseEntity.ok(catalogService.getCombos(branchId, includeInactive));
+    }
+
+    @GetMapping("/combos/next-code")
+    public ResponseEntity<NextDishCodeResponse> suggestNextComboCode(@RequestParam UUID categoryId) {
+        return ResponseEntity.ok(catalogService.suggestNextComboCode(categoryId));
     }
 
     @PostMapping("/combos")
@@ -171,6 +323,68 @@ class CatalogController {
         return catalogService.findComboById(id)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/combos/{id}")
+    public ResponseEntity<ComboDto> updateCombo(
+        @PathVariable UUID id,
+        @Valid @RequestBody CreateComboRequest request
+    ) {
+        return ResponseEntity.ok(catalogService.updateCombo(id, request));
+    }
+
+    @GetMapping("/combos/{id}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getComboLifecycleImpact(
+        @PathVariable UUID id,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.COMBO, id, action));
+    }
+
+    @DeleteMapping("/combos/{id}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Void> deleteCombo(
+        @PathVariable UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.COMBO,
+            id,
+            request
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/combos/{id}/status")
+    public ResponseEntity<Object> updateComboStatus(
+        @PathVariable UUID id,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.COMBO,
+            id,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/combos/{id}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Object> restoreCombo(@PathVariable UUID id) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.COMBO,
+            id
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -190,7 +404,99 @@ class CatalogController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    @PutMapping("/modifier-groups/{id}")
+    public ResponseEntity<ModifierGroupDto> updateModifierGroup(
+        @PathVariable UUID id,
+        @Valid @RequestBody CreateModifierGroupRequest request
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogService.updateModifierGroup(tenantId, id, request));
+    }
+
+    @GetMapping("/modifier-groups/{id}/lifecycle-impact")
+    public ResponseEntity<LifecycleImpactDto> getModifierGroupLifecycleImpact(
+        @PathVariable UUID id,
+        @RequestParam(defaultValue = "DELETE") LifecycleAction action
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.evaluateImpact(tenantId, LifecycleEntityType.MODIFIER_GROUP, id, action));
+    }
+
+    @DeleteMapping("/modifier-groups/{id}")
+    @PreAuthorize("hasAnyAuthority('catalog:delete', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Void> deleteModifierGroup(
+        @PathVariable UUID id,
+        @RequestBody(required = false) LifecycleExecutionRequest request
+    ) {
+        catalogLifecycleService.executeDelete(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.MODIFIER_GROUP,
+            id,
+            request
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/modifier-groups/{id}/status")
+    public ResponseEntity<Object> updateModifierGroupStatus(
+        @PathVariable UUID id,
+        @Valid @RequestBody LifecycleStatusUpdateRequest request
+    ) {
+        return ResponseEntity.ok(catalogLifecycleService.updateStatus(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.MODIFIER_GROUP,
+            id,
+            Boolean.TRUE.equals(request.isActive()),
+            request.execution()
+        ));
+    }
+
+    @PostMapping("/modifier-groups/{id}/restore")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<Object> restoreModifierGroup(@PathVariable UUID id) {
+        return ResponseEntity.ok(catalogLifecycleService.restore(
+            TenantContextHolder.getRequiredTenantId(),
+            TenantContextHolder.getUserId(),
+            TenantContextHolder.getUsername(),
+            LifecycleEntityType.MODIFIER_GROUP,
+            id
+        ));
+    }
+
+    // -------------------------------------------------------------------------
+    // Archived & Restore (TASK-1027 / ADR-0039)
+    // -------------------------------------------------------------------------
+
+    @GetMapping("/archived")
+    @PreAuthorize("hasAnyAuthority('company:recycle_bin', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<List<ArchivedEntityDto>> listArchived(
+        @RequestParam(required = false) LifecycleEntityType type,
+        @RequestParam(required = false) String q
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(catalogLifecycleService.listArchived(tenantId, type, q));
+    }
+
+    @GetMapping("/dishes/{dishId}/modifier-groups")
+    public ResponseEntity<List<ModifierGroupDto>> getModifierGroupsForDish(@PathVariable UUID dishId) {
+        return ResponseEntity.ok(catalogService.getModifierGroupsForDish(dishId));
+    }
+
     @PostMapping("/dishes/{dishId}/modifier-groups")
+    public ResponseEntity<Void> assignModifierGroupsToDishPost(
+        @PathVariable UUID dishId,
+        @RequestBody List<UUID> groupIds
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        catalogService.assignModifierGroupsToDish(tenantId, dishId, groupIds);
+        return ResponseEntity.ok().build();
+    }
+
+    @PutMapping("/dishes/{dishId}/modifier-groups")
     public ResponseEntity<Void> assignModifierGroupsToDish(
         @PathVariable UUID dishId,
         @RequestBody List<UUID> groupIds

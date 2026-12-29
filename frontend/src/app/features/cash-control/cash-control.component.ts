@@ -1,0 +1,910 @@
+import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
+import { Component, OnInit, OnDestroy, computed, inject, signal, DestroyRef, effect, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterModule } from '@angular/router';
+import { interval, Subscription, firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { AuthService } from '../../core/services/auth.service';
+import { BranchContextService } from '../../core/services/branch-context.service';
+import { FinanceService } from '../../core/services/finance.service';
+import { PosService } from '../../core/services/pos.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { PlatformBrandingService } from '../../core/services/platform-branding.service';
+import { CompanyService } from '../../core/services/company.service';
+import { VerticalProfileService } from '../../core/services/vertical-profile.service';
+import {
+  ReportPrintService,
+  FALLBACK_POS_RECEIPT_TEMPLATE,
+  FALLBACK_SHIFT_SUMMARY_TEMPLATE,
+} from '../../core/reporting/report-print.service';
+import { ReportingService } from '../../core/reporting/reporting.service';
+import { ReportTemplate, formatCompactReceiptTemplateLabel } from '../../core/reporting/reporting.models';
+import { CashShiftDto, ExpenseDto, ExpenseType, formatExpenseTypeLabel } from '../../core/models/finance.models';
+import { OrderDto, CancellationReason, RefundMethod } from '../../core/models/pos.models';
+
+import {
+  CardComponent,
+  ButtonComponent,
+  BadgeComponent,
+  ModalComponent,
+  FormFieldComponent,
+  IconComponent,
+  AuthorizationQueueComponent,
+  ColumnPickerComponent,
+  ModuleContextChipsComponent,
+  ModuleContextTab,
+  TableColumnDef,
+  loadPersistedColumns,
+  savePersistedColumns,
+} from '../../shared/components/ui';
+
+@Component({
+  selector: 'app-cash-control',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    DecimalPipe,
+    DatePipe,
+    CardComponent,
+    ButtonComponent,
+    BadgeComponent,
+    ModalComponent,
+    FormFieldComponent,
+    IconComponent,
+    AuthorizationQueueComponent,
+    ColumnPickerComponent,
+    ModuleContextChipsComponent,
+  ],
+  templateUrl: './cash-control.component.html',
+})
+export class CashControlComponent implements OnInit, OnDestroy {
+  readonly financeService = inject(FinanceService);
+  readonly posService = inject(PosService);
+  readonly authService = inject(AuthService);
+  readonly branchContextService = inject(BranchContextService);
+  readonly notifService = inject(NotificationService);
+  readonly reportPrintService = inject(ReportPrintService);
+  readonly verticalProfileService = inject(VerticalProfileService);
+  readonly cancellationPolicy = this.verticalProfileService.defaultCancellationPolicy;
+  readonly cancelStockDisposition = signal<'RESTOCK' | 'WASTE'>('RESTOCK');
+  readonly reportingService = inject(ReportingService, { optional: true });
+  readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
+  readonly companyService = inject(CompanyService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+
+  // Plantillas de Impresión y Reimpresión (PB-075 / TASK-716)
+  readonly availableReceiptTemplates = signal<ReportTemplate[]>([]);
+  readonly selectedReceiptTemplateId = signal<string>('');
+  readonly isPrintingReceipt = signal<boolean>(false);
+
+  readonly selectedReceiptTemplateTitle = computed(() => {
+    const id = this.selectedReceiptTemplateId();
+    const match = this.availableReceiptTemplates().find((t) => t.id === id);
+    return match ? `${match.name} (${match.paperFormat})` : 'Seleccionar Plantilla de Impresión';
+  });
+
+  getCompactReceiptTemplateLabel(tpl: ReportTemplate): string {
+    return formatCompactReceiptTemplateLabel(tpl, this.availableReceiptTemplates());
+  }
+
+  readonly currentBranchId = computed(() =>
+    this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || undefined
+  );
+
+  // Navegación de pestañas (proyectada al Topbar Contextual)
+  readonly activeTab = signal<'orders' | 'expenses' | 'authorizations'>('orders');
+  readonly contextTabs = computed<ModuleContextTab[]>(() => [
+    {
+      key: 'orders',
+      label: 'Ventas y Pedidos',
+      icon: 'receipt-list',
+      badge: this.filteredOrders().length || null,
+      testId: 'tab-orders',
+    },
+    {
+      key: 'expenses',
+      label: 'Gastos Caja Menor',
+      icon: 'wallet-money',
+      badge: this.financeService.pendingApprovalCount() || null,
+      testId: 'tab-expenses',
+    },
+    {
+      key: 'authorizations',
+      label: 'Autorizaciones',
+      icon: 'shield-user',
+      badge: this.financeService.pendingAuthorizationCount() || null,
+      testId: 'tab-authorizations',
+    },
+  ]);
+
+  onContextTabChange(key: string): void {
+    if (key === 'orders' || key === 'expenses' || key === 'authorizations') {
+      this.activeTab.set(key);
+    }
+  }
+
+  // Selector dinámico de columnas visibles (Design System v3.2)
+  readonly hasServiceModalities = computed<boolean>(
+    () => this.verticalProfileService.capabilities().hasServiceModalities
+  );
+  readonly orderColumnDefs = computed<TableColumnDef[]>(() => [
+    { key: 'time', label: 'Hora', defaultVisible: true },
+    { key: 'ticket', label: 'Ticket #', locked: true },
+    { key: 'modality', label: 'Modalidad', defaultVisible: this.hasServiceModalities() },
+    { key: 'customer', label: 'Cliente', defaultVisible: true },
+    { key: 'cashier', label: 'Cajero', defaultVisible: true },
+    { key: 'payment', label: 'Método de Pago', defaultVisible: true },
+    { key: 'items', label: 'Ítems', defaultVisible: true },
+    { key: 'total', label: 'Total', locked: true },
+    { key: 'actions', label: 'Acciones', locked: true },
+  ]);
+  private readonly ordersColsStorageKey = computed<string>(
+    () => `tecton_table_cols:cash-control-orders:${this.authService.currentUser()?.id || 'anon'}`
+  );
+  readonly visibleOrderColumns = signal<Set<string>>(
+    new Set(['time', 'ticket', 'customer', 'cashier', 'payment', 'items', 'total', 'actions'])
+  );
+  private readonly syncOrderColsEffect = effect(() => {
+    const key = this.ordersColsStorageKey();
+    const defs = this.orderColumnDefs();
+    untracked(() => {
+      this.visibleOrderColumns.set(loadPersistedColumns(key, defs));
+    });
+  });
+
+  isOrderColVisible(key: string): boolean {
+    const col = this.orderColumnDefs().find((c) => c.key === key);
+    if (col?.locked) return true;
+    return this.visibleOrderColumns().has(key);
+  }
+
+  onVisibleOrderColumnsChange(next: Set<string>): void {
+    this.visibleOrderColumns.set(next);
+    savePersistedColumns(this.ordersColsStorageKey(), next);
+  }
+
+  // Turno seleccionado (para multi-cajero)
+  readonly selectedShiftId = signal<string | null>(null);
+
+  // Filtros de Comandas
+  readonly filterCashier = signal<string>('ALL'); // 'ALL' | 'MINE' | cashierId
+  readonly filterPaymentMethod = signal<string>('ALL'); // 'ALL' | 'CASH' | 'CARD' | 'QR' | 'TRANSFER'
+  readonly filterOrderType = signal<string>('ALL'); // 'ALL' | 'DINE_IN' | 'TAKEOUT' | 'SCHEDULED_PICKUP' | 'DELIVERY'
+  readonly searchQuery = signal<string>('');
+
+  // Filtros de Gastos
+  readonly expenseFilter = signal<string>('ALL'); // 'ALL' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED'
+
+  // Modal: Detalle de Comanda
+  readonly isDetailModalOpen = signal<boolean>(false);
+  readonly selectedOrder = signal<OrderDto | null>(null);
+
+  // Estados de Formulario / Acciones
+  readonly isSubmitting = signal<boolean>(false);
+
+  // Modal: Abrir Turno
+  readonly showOpenShiftModal = signal<boolean>(false);
+  readonly initialCashInput = signal<number>(200);
+
+  // Modal: Cerrar Turno / Arqueo
+  readonly showCloseShiftModal = signal<boolean>(false);
+  readonly actualCashInput = signal<number>(0);
+  readonly closingNotes = signal<string>('');
+
+  // Modal: Nuevo Gasto Menor
+  readonly showNewExpenseModal = signal<boolean>(false);
+  readonly expenseDesc = signal<string>('');
+  readonly expenseAmount = signal<number>(0);
+  readonly expenseType = signal<ExpenseType>('DAILY_OPERATIONAL');
+  readonly expensePaidDrawer = signal<boolean>(true);
+  readonly expenseEvidence = signal<string>('');
+  readonly expenseDate = signal<string>(new Date().toISOString().substring(0, 10));
+
+  // Modal: Cancelación de Comanda (ADR-0019 / TASK-504)
+  readonly showCancelOrderModal = signal<boolean>(false);
+  readonly orderToCancel = signal<OrderDto | null>(null);
+  readonly cancelReason = signal<CancellationReason>('CUSTOMER_RETRACTED');
+  readonly cancelRefundMethod = signal<RefundMethod>('CASH');
+  readonly cancelWasPrepared = signal<boolean>(false);
+  readonly cancelNotes = signal<string>('');
+  readonly supervisorPin = signal<string>('');
+  readonly isSubmittingCancel = signal<boolean>(false);
+  readonly authIdToResolve = signal<string | null>(null);
+
+  private autoRefreshSub?: Subscription;
+
+  // Permisos y Usuario
+  readonly currentUser = computed(() => this.authService.currentUser());
+
+  readonly canApprove = computed(() => {
+    const role = this.currentUser()?.role || '';
+    return ['ADMIN_TENANT', 'BRANCH_MANAGER'].includes(role);
+  });
+
+  // Turno Activo Efectivo (prioriza el seleccionado o el currentShift del usuario)
+  readonly activeShift = computed<CashShiftDto | null>(() => {
+    const selId = this.selectedShiftId();
+    if (selId) {
+      const found = this.financeService.activeShifts().find((s) => s.id === selId);
+      if (found) return found;
+    }
+    return this.financeService.currentShift();
+  });
+
+  readonly hasActiveShift = computed<boolean>(() => {
+    const shift = this.activeShift();
+    return Boolean(shift && shift.status === 'OPEN');
+  });
+
+  getShiftPaymentBreakdown(shift: CashShiftDto | null | undefined): {
+    CASH: number;
+    QR: number;
+    CARD: number;
+    TRANSFER: number;
+  } {
+    if (!shift) {
+      return { CASH: 0, QR: 0, CARD: 0, TRANSFER: 0 };
+    }
+    const map = shift.salesByPaymentMethod;
+    if (map && Object.keys(map).length > 0) {
+      return {
+        CASH: Number(map['CASH'] ?? shift.totalCashSales ?? 0),
+        QR: Number(map['QR'] ?? 0),
+        CARD: Number(map['CARD'] ?? shift.totalCardSales ?? 0),
+        TRANSFER: Number(map['TRANSFER'] ?? 0),
+      };
+    }
+    return {
+      CASH: Number(shift.totalCashSales ?? 0),
+      QR: Number(shift.totalOtherSales ?? 0),
+      CARD: Number(shift.totalCardSales ?? 0),
+      TRANSFER: 0,
+    };
+  }
+
+  // Diferencia calculada para el arqueo ciego
+  readonly liveDifference = computed<number>(() => {
+    const expected = this.financeService.expectedDrawerCash();
+    const actual = this.actualCashInput() || 0;
+    return Number((actual - expected).toFixed(2));
+  });
+
+  // Lista de comandas filtradas reactivamente
+  readonly filteredOrders = computed<OrderDto[]>(() => {
+    let list = this.financeService.shiftOrders();
+    const cashier = this.filterCashier();
+    const currentUserId = this.currentUser()?.id;
+    const currentUsername = this.currentUser()?.username;
+
+    if (cashier === 'MINE') {
+      list = list.filter(
+        (o) => (currentUserId && o.cashierId === currentUserId) || (currentUsername && o.cashierId === currentUsername)
+      );
+    } else if (cashier !== 'ALL') {
+      list = list.filter((o) => o.cashierId === cashier || o.cashierName === cashier);
+    }
+
+    const method = this.filterPaymentMethod();
+    if (method !== 'ALL') {
+      list = list.filter((o) => o.paymentMethod?.toUpperCase() === method.toUpperCase());
+    }
+
+    const orderType = this.filterOrderType();
+    if (orderType !== 'ALL') {
+      list = list.filter((o) => (o.orderType || 'DINE_IN').toUpperCase() === orderType.toUpperCase());
+    }
+
+    const query = this.searchQuery().trim().toLowerCase();
+    if (query) {
+      list = list.filter(
+        (o) =>
+          o.ticketNumber?.toLowerCase().includes(query) ||
+          o.id?.toLowerCase().includes(query) ||
+          (o.notes && o.notes.toLowerCase().includes(query))
+      );
+    }
+
+    return list;
+  });
+
+  // Lista de gastos filtrados
+  readonly filteredExpenses = computed<ExpenseDto[]>(() => {
+    const list = this.financeService.expenses();
+    const filter = this.expenseFilter();
+    if (filter === 'ALL') {
+      return list;
+    }
+    return list.filter((e) => e.approvalStatus === filter);
+  });
+
+  readonly formatExpenseType = formatExpenseTypeLabel;
+
+  readonly localPendingOrders = computed(() =>
+    typeof this.posService.pendingOrders === 'function' ? this.posService.pendingOrders() : []
+  );
+
+  // Opciones únicas de cajeros que tienen ventas o turnos
+  readonly availableCashiers = computed<{ id: string; label: string }[]>(() => {
+    const map = new Map<string, string>();
+    for (const ord of this.financeService.shiftOrders()) {
+      const id = ord.cashierId || ord.cashierName;
+      if (id && !map.has(id)) {
+        map.set(id, ord.cashierName || ord.cashierId || 'Cajero');
+      }
+    }
+    for (const sh of this.financeService.activeShifts()) {
+      const id = sh.openedBy || sh.openedByName;
+      if (id && !map.has(id)) {
+        map.set(id, sh.openedByName || sh.openedBy || 'Cajero');
+      }
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  });
+
+  constructor() {
+    effect(() => {
+      const branchId = this.currentBranchId();
+      if (branchId) {
+        untracked(() => this.refreshAll());
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    this.refreshAll();
+    this.loadReceiptTemplates();
+
+    // Auto-refresh silencioso cada 30 segundos
+    this.autoRefreshSub = interval(30000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.silentRefresh();
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.autoRefreshSub?.unsubscribe();
+  }
+
+  /**
+   * Refresco completo de datos.
+   */
+  refreshAll(): void {
+    const branchId = this.currentBranchId();
+    if (!branchId) return;
+
+    this.financeService.loadCurrentShift(branchId).subscribe((shift) => {
+      if (shift && !this.selectedShiftId()) {
+        this.selectedShiftId.set(shift.id);
+      }
+      this.loadShiftOrders(this.activeShift()?.id);
+    });
+
+    this.financeService.loadActiveShifts(branchId).subscribe();
+    this.financeService.loadExpenses(branchId).subscribe();
+    this.financeService.loadAuthorizations(branchId).subscribe();
+    void this.posService.refreshPendingCount?.();
+  }
+
+  async syncLocalPendingOrders(): Promise<void> {
+    try {
+      const res = await this.posService.syncPendingOrders();
+      if (res && res.totalProcessed > 0) {
+        this.notifService.success(`Se sincronizaron ${res.totalProcessed} ventas locales pendientes.`);
+        this.refreshAll();
+      } else {
+        this.notifService.info('No hay ventas pendientes por sincronizar.');
+      }
+    } catch {
+      this.notifService.error('No se pudieron sincronizar las ventas locales pendientes.');
+    }
+  }
+
+  /**
+   * Refresco silencioso periódico sin spinner de pantalla completa.
+   */
+  silentRefresh(): void {
+    const branchId = this.currentBranchId();
+    if (!branchId) return;
+
+    this.financeService.loadCurrentShift(branchId).subscribe(() => {
+      this.loadShiftOrders(this.activeShift()?.id);
+    });
+    this.financeService.loadActiveShifts(branchId).subscribe();
+    this.financeService.loadExpenses(branchId).subscribe();
+    this.financeService.loadAuthorizations(branchId).subscribe();
+    void this.posService.refreshPendingCount?.();
+  }
+
+  /**
+   * Cambia el turno enfocado (para vista multi-cajero).
+   */
+  selectShift(shiftId: string): void {
+    this.selectedShiftId.set(shiftId);
+    this.loadShiftOrders(shiftId);
+  }
+
+  /**
+   * Carga las órdenes correspondientes a un turno específico.
+   */
+  loadShiftOrders(shiftId?: string): void {
+    const targetShiftId = shiftId || this.activeShift()?.id;
+    if (!targetShiftId) {
+      this.financeService.shiftOrders.set([]);
+      return;
+    }
+    this.financeService.loadShiftOrders(targetShiftId).subscribe();
+  }
+
+  // --- Acciones de Apertura y Cierre ---
+
+  openOpenShiftModal(): void {
+    this.initialCashInput.set(200);
+    this.showOpenShiftModal.set(true);
+  }
+
+  closeOpenShiftModal(): void {
+    this.showOpenShiftModal.set(false);
+  }
+
+  confirmOpenShift(): void {
+    const branchId = this.currentUser()?.branchId;
+    if (!branchId) {
+      this.notifService.error('No hay una sucursal activa asignada.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.financeService.openShift({ branchId, initialCash: this.initialCashInput() }).subscribe({
+      next: (newShift) => {
+        this.isSubmitting.set(false);
+        this.showOpenShiftModal.set(false);
+        this.selectedShiftId.set(newShift.id);
+        this.notifService.success('Turno de caja abierto correctamente.');
+        this.refreshAll();
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        const msg = err.error?.detail || err.error?.message || 'Error al abrir el turno de caja.';
+        this.notifService.error(msg);
+      },
+    });
+  }
+
+  openCloseShiftModal(): void {
+    const expected = this.financeService.expectedDrawerCash();
+    this.actualCashInput.set(expected);
+    this.closingNotes.set('');
+    this.showCloseShiftModal.set(true);
+  }
+
+  closeCloseShiftModal(): void {
+    this.showCloseShiftModal.set(false);
+  }
+
+  confirmCloseShift(): void {
+    const shift = this.activeShift();
+    if (!shift) return;
+
+    this.isSubmitting.set(true);
+    this.financeService
+      .closeShift(shift.id, {
+        actualCash: this.actualCashInput(),
+        notes: this.closingNotes(),
+      })
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.showCloseShiftModal.set(false);
+          this.selectedShiftId.set(null);
+          this.notifService.success('Turno cerrado y arqueo asentado con éxito.');
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          const msg = err.error?.detail || err.error?.message || 'Error al cerrar el turno.';
+          this.notifService.error(msg);
+        },
+      });
+  }
+
+  // --- Modal de Detalle de Comanda ---
+
+  viewOrderDetail(order: OrderDto): void {
+    this.selectedOrder.set(order);
+    this.isDetailModalOpen.set(true);
+  }
+
+  closeDetailModal(): void {
+    this.isDetailModalOpen.set(false);
+    this.selectedOrder.set(null);
+  }
+
+  loadReceiptTemplates(): void {
+    if (!this.reportingService) return;
+    const branchId = this.currentBranchId();
+    this.reportingService.getTemplates('POS', 'SALES_RECEIPT').subscribe({
+      next: (templates) => {
+        const activeTemplates = (templates || []).filter((t) => t.isActive);
+        this.availableReceiptTemplates.set(activeTemplates);
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (defaultTpl) => {
+            if (defaultTpl) {
+              this.selectedReceiptTemplateId.set(defaultTpl.id);
+            } else if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+          error: () => {
+            if (activeTemplates.length > 0) {
+              this.selectedReceiptTemplateId.set(activeTemplates[0].id);
+            }
+          },
+        });
+      },
+      error: () => {
+        this.reportingService?.resolveTemplate('POS', 'SALES_RECEIPT', branchId || undefined).subscribe({
+          next: (tpl) => {
+            if (tpl) {
+              this.availableReceiptTemplates.set([tpl]);
+              this.selectedReceiptTemplateId.set(tpl.id);
+            }
+          },
+        });
+      },
+    });
+  }
+
+  async printOrder(order: OrderDto): Promise<void> {
+    try {
+      this.isPrintingReceipt.set(true);
+      this.notifService.info(`Enviando a impresión ticket #${order.ticketNumber}...`);
+
+      let template: ReportTemplate | undefined;
+      const selectedId = this.selectedReceiptTemplateId();
+      if (selectedId) {
+        template = this.availableReceiptTemplates().find((t) => t.id === selectedId);
+      }
+
+      if (!template && this.reportingService) {
+        const branchId = this.currentBranchId() || undefined;
+        try {
+          template = await firstValueFrom(
+            this.reportingService.resolveTemplate('POS', 'SALES_RECEIPT', branchId)
+          );
+        } catch {
+          template = FALLBACK_POS_RECEIPT_TEMPLATE;
+        }
+      }
+
+      if (!template) {
+        template = FALLBACK_POS_RECEIPT_TEMPLATE;
+      }
+
+      const company = this.companyService?.currentCompany?.() ?? null;
+      const branch =
+        typeof this.branchContextService.activeBranch === 'function'
+          ? this.branchContextService.activeBranch()
+          : null;
+      const brandName = company?.legalName || this.platformBrandingService?.brandName() || 'Tecton';
+      const companyName = company?.legalName || this.currentUser()?.tenantSlug || undefined;
+      const branchName = branch?.name;
+      const cashierName = order.cashierName || this.currentUser()?.fullName || this.currentUser()?.username;
+
+      const printData = this.reportPrintService.buildSalesReceiptData(order, {
+        brandName,
+        companyName,
+        branchName,
+        cashierName,
+        company,
+        branch,
+      });
+
+      await this.reportPrintService.printReceipt(template, printData);
+
+      let updatedCount = (order.receiptPrintCount ?? 0) + 1;
+      let updatedLastPrintedAt = new Date().toISOString();
+      if (order.id) {
+        try {
+          const updatedOrder = await firstValueFrom(this.posService.recordOrderPrint(order.id));
+          updatedCount = updatedOrder.receiptPrintCount ?? updatedCount;
+          updatedLastPrintedAt = updatedOrder.lastPrintedAt ?? updatedLastPrintedAt;
+        } catch {
+          // Registro no bloqueante si falla red u offline
+        }
+      }
+      this.applyOrderPrintMetadata(order.id, updatedCount, updatedLastPrintedAt);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al imprimir ticket.';
+      this.notifService.error(msg);
+    } finally {
+      this.isPrintingReceipt.set(false);
+    }
+  }
+
+  async printShiftSummary(): Promise<void> {
+    const shift = this.activeShift();
+    if (!shift) return;
+
+    try {
+      this.isPrintingReceipt.set(true);
+      const branchId = this.currentBranchId();
+      let template: ReportTemplate = FALLBACK_SHIFT_SUMMARY_TEMPLATE;
+
+      if (this.reportingService) {
+        try {
+          template = await firstValueFrom(
+            this.reportingService.resolveTemplate('FINANCE', 'SHIFT_SUMMARY', branchId)
+          );
+        } catch {
+          template = FALLBACK_SHIFT_SUMMARY_TEMPLATE;
+        }
+      }
+
+      const company = this.companyService?.currentCompany?.() ?? null;
+      const branch =
+        typeof this.branchContextService.activeBranch === 'function'
+          ? this.branchContextService.activeBranch()
+          : null;
+      const data = this.reportPrintService.buildShiftSummaryData(shift, {
+        company,
+        branch,
+        cashierName: this.currentUser()?.fullName || this.currentUser()?.username,
+      });
+
+      await this.reportPrintService.printDocument(
+        template,
+        data as unknown as Record<string, unknown>,
+        `Resumen Turno #${data.shiftCode}`
+      );
+      this.notifService.success(`Resumen del turno #${data.shiftCode} enviado a impresión.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al imprimir resumen de turno.';
+      this.notifService.error(msg);
+    } finally {
+      this.isPrintingReceipt.set(false);
+    }
+  }
+
+  private applyOrderPrintMetadata(
+    orderId: string,
+    receiptPrintCount: number,
+    lastPrintedAt: string
+  ): void {
+    this.financeService.shiftOrders.update((orders) =>
+      orders.map((item) =>
+        item.id === orderId ? { ...item, receiptPrintCount, lastPrintedAt } : item
+      )
+    );
+    const currentSelected = this.selectedOrder();
+    if (currentSelected && currentSelected.id === orderId) {
+      this.selectedOrder.set({
+        ...currentSelected,
+        receiptPrintCount,
+        lastPrintedAt,
+      });
+    }
+  }
+
+  // --- Acciones de Gastos Menores ---
+
+  openNewExpenseModal(): void {
+    this.expenseDesc.set('');
+    this.expenseAmount.set(0);
+    this.expenseType.set('DAILY_OPERATIONAL');
+    this.expensePaidDrawer.set(true);
+    this.expenseEvidence.set('');
+    this.expenseDate.set(new Date().toISOString().substring(0, 10));
+    this.showNewExpenseModal.set(true);
+  }
+
+  closeNewExpenseModal(): void {
+    this.showNewExpenseModal.set(false);
+  }
+
+  confirmNewExpense(): void {
+    const branchId = this.currentUser()?.branchId;
+    if (!branchId) return;
+
+    if (!this.expenseDesc().trim() || this.expenseAmount() <= 0) {
+      this.notifService.warning('Complete la descripción y un monto mayor a 0.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.financeService
+      .createExpense({
+        branchId,
+        cashShiftId: this.activeShift()?.id,
+        expenseType: this.expenseType(),
+        description: this.expenseDesc().trim(),
+        amount: this.expenseAmount(),
+        paidFromCashDrawer: this.expensePaidDrawer(),
+        evidenceUrl: this.expenseEvidence().trim() || undefined,
+        expenseDate: this.expenseDate(),
+      })
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.showNewExpenseModal.set(false);
+          this.notifService.success('Gasto registrado correctamente.');
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          const msg = err.error?.detail || err.error?.message || 'Error al registrar el gasto.';
+          this.notifService.error(msg);
+        },
+      });
+  }
+
+  approveExpense(expense: ExpenseDto): void {
+    this.isSubmitting.set(true);
+    this.financeService
+      .approveExpense(expense.id, {
+        status: 'APPROVED',
+        approvalNotes: 'Aprobado por administración de sucursal',
+      })
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.notifService.success(`Gasto "${expense.description}" aprobado.`);
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          const msg = err.error?.detail || 'Error al aprobar el gasto.';
+          this.notifService.error(msg);
+        },
+      });
+  }
+
+  rejectExpense(expense: ExpenseDto): void {
+    this.isSubmitting.set(true);
+    this.financeService
+      .approveExpense(expense.id, {
+        status: 'REJECTED',
+        approvalNotes: 'Gasto rechazado en revisión de turno',
+      })
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.notifService.success(`Gasto "${expense.description}" rechazado.`);
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          const msg = err.error?.detail || 'Error al rechazar el gasto.';
+          this.notifService.error(msg);
+        },
+      });
+  }
+
+  // --- Modal y Lógica de Cancelación de Pedidos (ADR-0019) ---
+
+  openCancelOrderModal(order: OrderDto): void {
+    this.orderToCancel.set(order);
+    this.cancelReason.set('CUSTOMER_RETRACTED');
+    this.cancelRefundMethod.set(order.paymentMethod?.toUpperCase() === 'CASH' ? 'CASH' : 'DIGITAL');
+    this.cancelWasPrepared.set(false);
+    this.cancelStockDisposition.set('RESTOCK');
+    this.cancelNotes.set('');
+    this.supervisorPin.set('');
+    this.authIdToResolve.set(null);
+    this.showCancelOrderModal.set(true);
+  }
+
+  closeCancelOrderModal(): void {
+    this.showCancelOrderModal.set(false);
+    this.orderToCancel.set(null);
+    this.supervisorPin.set('');
+    this.authIdToResolve.set(null);
+  }
+
+  appendPinDigit(digit: string): void {
+    if (this.supervisorPin().length < 6) {
+      this.supervisorPin.update((p) => p + digit);
+    }
+  }
+
+  clearPin(): void {
+    this.supervisorPin.set('');
+  }
+
+  removePinLastDigit(): void {
+    this.supervisorPin.update((p) => p.slice(0, -1));
+  }
+
+  confirmCancelWithPin(): void {
+    const order = this.orderToCancel();
+    if (!order) return;
+    const pin = this.supervisorPin().trim();
+    if (pin.length < 4) {
+      this.notifService.warning('Ingrese un PIN de supervisor de 4 a 6 dígitos.');
+      return;
+    }
+
+    this.isSubmittingCancel.set(true);
+    const activePolicy = this.cancellationPolicy();
+    const basePayload = {
+      cancellationReason: this.cancelReason(),
+      cancellationNotes: this.cancelNotes().trim() || undefined,
+      refundMethod: this.cancelRefundMethod(),
+      wasPrepared: this.cancelWasPrepared(),
+      supervisorPin: pin,
+      authorizationRequestId: this.authIdToResolve() || undefined,
+    };
+    const requestPayload =
+      activePolicy === 'KITCHEN_PREP_CHECK'
+        ? basePayload
+        : {
+            ...basePayload,
+            cancellationPolicy: activePolicy as 'RESTOCK_OR_DAMAGE' | 'NO_PHYSICAL_IMPACT',
+            stockDisposition:
+              activePolicy === 'NO_PHYSICAL_IMPACT'
+                ? ('NONE' as const)
+                : this.cancelStockDisposition(),
+          };
+
+    this.posService.cancelOrder(order.id, requestPayload)
+      .subscribe({
+        next: (res) => {
+          this.isSubmittingCancel.set(false);
+          this.notifService.success(`Venta #${res.ticketNumber} cancelada exitosamente.`);
+          this.closeCancelOrderModal();
+          this.closeDetailModal();
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmittingCancel.set(false);
+          const msg = err.error?.detail || err.error?.message || 'Error al cancelar la orden con PIN.';
+          this.notifService.error(msg);
+        },
+      });
+  }
+
+  sendToRemoteQueue(): void {
+    const order = this.orderToCancel();
+    const branchId = this.currentBranchId();
+    if (!order || !branchId) return;
+
+    this.isSubmittingCancel.set(true);
+    this.financeService
+      .createAuthorization({
+        branchId,
+        cashShiftId: this.activeShift()?.id,
+        requestType: 'ORDER_CANCELLATION',
+        referenceId: order.id,
+        amount: order.totalAmount,
+        justification: `Cancelación venta #${order.ticketNumber} (${this.cancelReason()}). ${this.cancelNotes() || ''}`.trim(),
+      })
+      .subscribe({
+        next: () => {
+          this.isSubmittingCancel.set(false);
+          this.notifService.info('Solicitud de cancelación enviada a la cola remota de supervisión.');
+          this.closeCancelOrderModal();
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmittingCancel.set(false);
+          const msg = err.error?.detail || err.error?.message || 'Error al enviar a la cola de autorización.';
+          this.notifService.error(msg);
+        },
+      });
+  }
+
+  onCashierRequestPin(authId: string): void {
+    const auth = this.financeService.authorizations().find((a) => a.id === authId);
+    if (!auth) return;
+    const order = this.financeService.shiftOrders().find((o) => o.id === auth.referenceId);
+    if (order) {
+      this.openCancelOrderModal(order);
+      this.authIdToResolve.set(authId);
+    } else {
+      this.notifService.info(`Autorización #${authId.substring(0, 8)}: Ingrese PIN en la consola.`);
+    }
+  }
+}

@@ -1,10 +1,17 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  convertToParamMap,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { authGuard, guestGuard, roleGuard, permissionGuard } from './auth.guard';
+import { authGuard, entryRedirectGuard, guestGuard, roleGuard, permissionGuard } from './auth.guard';
 import { AuthService } from '../services/auth.service';
 import { UserDto } from '../models/auth.models';
+import { BOUND_TENANT_STORAGE_KEY } from '../../features/auth/tenant-binding.service';
 
 describe('Auth Guards', () => {
   let authService: AuthService;
@@ -35,6 +42,7 @@ describe('Auth Guards', () => {
           provide: Router,
           useValue: {
             parseUrl: vi.fn((url: string) => url as unknown as UrlTree),
+            createUrlTree: vi.fn((commands: string[]) => commands.join('/') as unknown as UrlTree),
           },
         },
       ],
@@ -63,6 +71,19 @@ describe('Auth Guards', () => {
       expect(router.parseUrl).toHaveBeenCalledWith('/auth/login');
       expect(result).toBe('/auth/login' as unknown as UrlTree);
     });
+
+    it('debe redirigir forzadamente a /profile cuando mustChangePassword es true y la ruta no es /profile (TASK-628)', () => {
+      authService.currentUser.set({ ...mockUser, mustChangePassword: true });
+
+      const companyState = { url: '/company' } as RouterStateSnapshot;
+      const blocked = TestBed.runInInjectionContext(() => authGuard(mockRoute, companyState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/profile');
+      expect(blocked).toBe('/profile' as unknown as UrlTree);
+
+      const profileState = { url: '/profile' } as RouterStateSnapshot;
+      const allowed = TestBed.runInInjectionContext(() => authGuard(mockRoute, profileState));
+      expect(allowed).toBe(true);
+    });
   });
 
   describe('guestGuard', () => {
@@ -73,8 +94,20 @@ describe('Auth Guards', () => {
       expect(result).toBe(true);
     });
 
-    it('debe redirigir a /pos si el usuario ya está autenticado', () => {
+    it('debe redirigir a /apps si el usuario multi-app ya está autenticado', () => {
       authService.currentUser.set(mockUser);
+
+      const result = TestBed.runInInjectionContext(() => guestGuard(mockRoute, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/apps');
+      expect(result).toBe('/apps' as unknown as UrlTree);
+    });
+
+    it('debe redirigir directo a /pos si el usuario autenticado solo tiene 1 app operativa', () => {
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access'],
+      });
 
       const result = TestBed.runInInjectionContext(() => guestGuard(mockRoute, mockState));
       expect(router.parseUrl).toHaveBeenCalledWith('/pos');
@@ -94,16 +127,30 @@ describe('Auth Guards', () => {
       expect(result).toBe(true);
     });
 
-    it('debe denegar y redirigir a /pos si el rol no coincide', () => {
-      authService.currentUser.set({ ...mockUser, role: 'CASHIER' });
+    it('debe denegar y redirigir a la ruta post-login (/pos si 1 app o /apps si múltiples) cuando el rol no coincide', () => {
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access'],
+      });
 
       const route = {
         data: { roles: ['ADMIN_TENANT', 'BRANCH_MANAGER'] },
       } as unknown as ActivatedRouteSnapshot;
 
-      const result = TestBed.runInInjectionContext(() => roleGuard(route, mockState));
+      const singleAppResult = TestBed.runInInjectionContext(() => roleGuard(route, mockState));
       expect(router.parseUrl).toHaveBeenCalledWith('/pos');
-      expect(result).toBe('/pos' as unknown as UrlTree);
+      expect(singleAppResult).toBe('/pos' as unknown as UrlTree);
+
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access', 'company:read'],
+      });
+
+      const multiAppResult = TestBed.runInInjectionContext(() => roleGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/apps');
+      expect(multiAppResult).toBe('/apps' as unknown as UrlTree);
     });
 
     it('debe redirigir a /auth/login si no está autenticado', () => {
@@ -162,6 +209,78 @@ describe('Auth Guards', () => {
       } as unknown as ActivatedRouteSnapshot;
 
       const result = TestBed.runInInjectionContext(() => permissionGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/pos');
+      expect(result).toBe('/pos' as unknown as UrlTree);
+    });
+  });
+
+  describe('entryRedirectGuard (PB-083)', () => {
+    it('debe redirigir a /onboarding si no está autenticado y no hay slug ni localStorage', () => {
+      authService.currentUser.set(null);
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/onboarding');
+      expect(result).toBe('/onboarding' as unknown as UrlTree);
+    });
+
+    it('debe redirigir a /auth/login si existe empresa vinculada en localStorage', () => {
+      authService.currentUser.set(null);
+      localStorage.setItem(
+        BOUND_TENANT_STORAGE_KEY,
+        JSON.stringify({ slug: 'mi-restaurante', commercialName: 'Mi Restaurante' })
+      );
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/auth/login');
+      expect(result).toBe('/auth/login' as unknown as UrlTree);
+    });
+
+    it('debe redirigir a /auth/login conservando queryParams si viene ?empresa=<slug>', () => {
+      authService.currentUser.set(null);
+      const route = {
+        queryParamMap: convertToParamMap({ empresa: 'bella-italia' }),
+        queryParams: { empresa: 'bella-italia' },
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.createUrlTree).toHaveBeenCalledWith(['/auth/login'], {
+        queryParams: { empresa: 'bella-italia' },
+      });
+      expect(result).toBe('/auth/login' as unknown as UrlTree);
+    });
+
+    it('debe redirigir a /apps si el usuario multi-app ya está autenticado', () => {
+      authService.currentUser.set(mockUser);
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
+      expect(router.parseUrl).toHaveBeenCalledWith('/apps');
+      expect(result).toBe('/apps' as unknown as UrlTree);
+    });
+
+    it('debe redirigir directo a /pos en entryRedirectGuard si solo posee 1 app operativa', () => {
+      authService.currentUser.set({
+        ...mockUser,
+        role: 'CASHIER',
+        permissions: ['pos:access'],
+      });
+      const route = {
+        queryParamMap: convertToParamMap({}),
+        queryParams: {},
+      } as unknown as ActivatedRouteSnapshot;
+
+      const result = TestBed.runInInjectionContext(() => entryRedirectGuard(route, mockState));
       expect(router.parseUrl).toHaveBeenCalledWith('/pos');
       expect(result).toBe('/pos' as unknown as UrlTree);
     });

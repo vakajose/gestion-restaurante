@@ -1,59 +1,88 @@
 ---
-title: "Bóveda de Procesos de Negocio y Manual de Operaciones"
-category: "business-process"
+title: "Mapa Maestro de Procesos de Negocio (ERP Restaurante)"
+category: "business-processes-moc"
+module: "erp"
 tags:
-  - manual-operativo
-  - procesos-de-negocio
-  - restaurant-management
-  - sdd
-last_updated: "2026-10-27"
+  - business-processes
+  - moc
+  - pos
+  - caja
+  - kardex
+  - administracion
+  - obsidian
+last_updated: "2026-11-17"
 status: "verified"
 ---
 
-# 📖 Manual de Procesos y Operaciones del Restaurante
+# 🏛️ Mapa de Procesos de Negocio (`docs/business-processes/`)
 
-Bienvenido al **Manual de Procesos de Negocio** del Sistema de Gestión de Restaurante (POS + ERP). Este compendio documenta cómo opera el restaurante en la vida real, cómo interactúan el cliente, el cajero, el cocinero y el administrador con el sistema, y cuáles son las políticas y reglas operativas que garantizan la rentabilidad y el orden del negocio.
+> ⬅️ **Índice:** [Bóveda Central (`docs/README.md`)](../README.md) | [Manuales del Restaurante](../manuals/restaurante/README.md) | [Manuales de Plataforma](../manuals/plataforma/operacion_backoffice_saas.md)
 
-Diseñado con un enfoque **100% de negocio y libre de jerga técnica**, este manual es la herramienta ideal para:
-- **Demostración y venta comercial** a nuevos restaurantes y franquicias.
-- **Inducción y capacitación rápida** de nuevos colaboradores (cajeros, encargados, administradores).
-- **Manual de consulta operativa diaria** y auditoría de procedimientos.
+Documentación funcional y operativa verificada contra el comportamiento real de la plataforma. Cada proceso detalla actores, precondiciones, reglas configurables, flujos reales vigentes y alcance previsto para futuras versiones.
 
 ---
 
-## 🗺️ Mapa Macro de Procesos del Restaurante
+## 🗺️ Visión General de los Flujos Operativos
 
 ```mermaid
 flowchart LR
-    subgraph MacroProcesos ["Ciclo Operativo Diario del Restaurante"]
-        P1["<b>1. Apertura de Jornada</b><br/>Fondo Inicial (Float) y Preparación"]
-        P2["<b>2. Servicio y Mostrador (POS)</b><br/>Combos, Extras, Happy Hour y Cobro"]
-        P3["<b>3. Cocina y Producción</b><br/>Preparación y Despacho de Pedidos"]
-        P4["<b>4. Caja Chica y Gastos</b><br/>Compras Urgentes y Doble Autorización"]
-        P5["<b>5. Cierre y Arqueo</b><br/>Conteo Físico, Cuadre y Auditoría"]
+    subgraph Admin["4. Administración y Personal"]
+        P41["01. Parametrización Operativa (20 Reglas)"]
+        P42["02. Alta de Empresa y Onboarding (3 Pasos)"]
+        P43["03. Roles, Sucursales y Privilegios"]
+        P44["04. Sesiones, Refresh y Seguridad"]
     end
 
-    P1 --> P2
-    P2 --> P3
-    P2 --> P4
-    P4 --> P5
-    P2 --> P5
+    subgraph Cocina["3. Cocina e Inventario"]
+        P31["01. Insumos, Recetas y Kardex"]
+    end
+
+    subgraph POS["1. POS y Atención"]
+        P11["01. Venta POS, Combos, Menú del Día y Delivery"]
+        P12["02. UX Móvil POS e Inventario"]
+    end
+
+    subgraph Fin["2. Caja y Finanzas"]
+        P21["01. Turno en Vivo, Arqueo y Finanzas"]
+        P22["02. Gastos, Anulaciones y Autorizaciones"]
+    end
+
+    P42 --> P41
+    P43 --> P44
+    P41 --> P21
+    P31 --> P11
+    P21 --> P11
+    P11 --> P22
+    P22 --> P21
+    P11 --> P31
 ```
 
 ---
 
-## 📚 Catálogo de Procesos Documentados
+## 📂 Inventario de Procesos Documentados
 
-| # | Documento de Proceso | Foco de Negocio | Estado |
-|:---:|---|---|:---:|
-| **01** | [**`01_flujo_jornada_y_arqueo_caja.md`**](./01_flujo_jornada_y_arqueo_caja.md) | **Ciclo de Turno, Control de Efectivo y Arqueo Final:**<br>Protocolo de apertura de gaveta con fondo inicial (*Float*), acumulación de ventas en efectivo, compras menores de emergencia, autorización administrativa, conteo físico de billetes y dictamen de cuadre exacto ($0.00$ diferencia). | 🟢 **Publicado** |
-| **02** | [**`02_flujo_atencion_y_venta_pos.md`**](./02_flujo_atencion_y_venta_pos.md) | **Protocolo de Mostrador, Combos y Venta en POS:**<br>Flujo de atención al comensal, personalización con modificadores y extras con cargo, promociones automáticas Happy Hour según huso local, cobro multiformato (Efectivo/Tarjeta/QR) y resiliencia offline ininterrumpida. | 🟢 **Publicado** |
-| **03** | [**`03_flujo_gastos_y_autorizaciones.md`**](./03_flujo_gastos_y_autorizaciones.md) | **Circuito de Caja Menor, Compras Urgentes y Doble Autorización:**<br>Mecanismo anti-fraude para compras urgentes de insumos, solicitud digital por cajero con restricción de autoaprobación y autorización remota en 1 clic por el administrador. | 🟢 **Publicado** |
-| **04** | [**`04_flujo_recetas_y_kardex.md`**](./04_flujo_recetas_y_kardex.md) | **Fichas Técnicas (BOM), Combos y Deducción en Kardex:**<br>Control de Food Cost, formulación de recetas, deducción recursiva de ingredientes por venta de platos y combos, apertura de stock inicial y auditoría en libro mayor de Kardex. | 🟢 **Publicado** |
+### 1. Punto de Venta y Atención al Cliente (`01-pos-y-atencion/`)
+- [**`01_flujo_atencion_y_venta_pos.md`**](./01-pos-y-atencion/01_flujo_atencion_y_venta_pos.md): Ciclo completo de venta en `Punto de Venta (POS)` (catálogo aislado por sucursal, fotos 4:3, extras, combos dinámicos y `Menús del Día`, modalidades `En Sala`/`Para Llevar`/`Recoger`/`Delivery`, 4 medios de pago, tickets en hora local y alcance real del modo offline).
+- [**`02_flujo_atencion_movil_y_conteo_inventario.md`**](./01-pos-y-atencion/02_flujo_atencion_movil_y_conteo_inventario.md): Operación responsive móvil (`< 768 px`) para venta ágil en POS (`Galería`/`Compacto`/`Lista`, carrito flotante) y control de existencias mediante acordeones con semáforo en `Inventario y Kardex`.
+
+### 2. Caja, Gastos y Finanzas (`02-caja-y-finanzas/`)
+- [**`01_flujo_jornada_y_arqueo_caja.md`**](./02-caja-y-finanzas/01_flujo_jornada_y_arqueo_caja.md): Separación operativa entre `Control de Caja` (turno en vivo) y `Finanzas y Arqueos` (auditoría histórica, `Consolidar`/`Reabrir` y CSV), políticas de apertura y concurrencia, fórmula exacta de arqueo descontando devoluciones en efectivo y `Jornada de Servicio de Hoy`.
+- [**`02_flujo_gastos_y_autorizaciones.md`**](./02-caja-y-finanzas/02_flujo_gastos_y_autorizaciones.md): Gastos menores con tope de caja chica, evidencia por texto/URL y control dual (`ADMIN_TENANT` auto-aprueba vs cola pendiente); anulación de pedidos con PIN presencial o `Enviar a Cola Remota`, devolución `CASH`/`DIGITAL` y política de mermas/reservas.
+
+### 3. Cocina, Recetas e Inventario (`03-cocina-e-inventario/`)
+- [**`01_flujo_recetas_y_kardex.md`**](./03-cocina-e-inventario/01_flujo_recetas_y_kardex.md): Alta de insumos y recetas en `Catálogo y Recetas`, carga única de stock inicial con calculadora bidireccional en `Inventario y Kardex`, movimientos reales (`INITIAL_STOCK`, `SALE_OUT`, `SALE_CONSUMPTION`, `PHYSICAL_COUNT_ADJUSTMENT`, `WASTE_ADJUSTMENT`, `CANCELLATION_REVERSAL`), 3 modos de deducción y alcance futuro de compras/traspasos.
+
+### 4. Administración, Onboarding y Seguridad (`04-administracion-y-personal/`)
+- [**`01_flujo_parametrizacion_operativa_empresa.md`**](./04-administracion-y-personal/01_flujo_parametrizacion_operativa_empresa.md): Catálogo completo de los **20 parámetros** (`TENANT`/`BRANCH`, `HIGH`/`MEDIUM`/`LOW`), validación crítica por contraseña y motivo, propagación inmediata y distinción entre reglas conectadas hoy vs pendientes de enlace dinámico en UI.
+- [**`02_flujo_alta_empresa_y_onboarding.md`**](./04-administracion-y-personal/02_flujo_alta_empresa_y_onboarding.md): Auto-registro en **3 pasos** (`Empresa y Admin`, `Sucursal y Mapa` con 6 ciudades bolivianas, `Perfil Operativo` incluyendo `EMPTY` y catálogo demo opcional), alta asistida desde Backoffice (`PENDING_ACTIVATION`) y transición al `Tour Guiado`.
+- [**`03_flujo_gestion_roles_y_privilegios.md`**](./04-administracion-y-personal/03_flujo_gestion_roles_y_privilegios.md): Diferencia real entre `Gestión de Personal` (alta/edición rápida con los 4 roles base) y `Roles y Privilegios` (roles personalizados, multi-sucursal, vigencias temporales y reseteo de clave), incluyendo validación `security.require_user_email`.
+- [**`04_flujo_ciclo_vida_sesiones_y_seguridad.md`**](./04-administracion-y-personal/04_flujo_ciclo_vida_sesiones_y_seguridad.md): Acceso con JWT + Refresh Token, cambio obligatorio de contraseña (`mustChangePassword` redirigiendo a `/profile`), PIN de supervisor, cierre de sesiones activas y estado actual del temporizador de inactividad en navegador (`30 min` + aviso `120 s`).
 
 ---
 
-## 💡 Cómo Utilizar esta Documentación
+## Relacionado
 
-1. **Lectura Digital Interactiva:** En **Obsidian** o GitHub, los diagramas Mermaid se renderizan de forma interactiva con zoom y navegación clara.
-2. **Exportación a PDF Profesional:** Cada archivo cuenta con formato estandarizado en GitHub Flavored Markdown (alertas visuales, tablas estilizadas, fórmulas matemáticas en KaTeX y diagramas vectoriales), listo para imprimir o exportar como folleto de capacitación o propuesta comercial.
+- [Manuales de Usuario para Restaurantes](../manuals/restaurante/README.md)
+- [Manuales de Plataforma y Backoffice SaaS](../manuals/plataforma/operacion_backoffice_saas.md)
+- [Arquitectura Viva y Diagramas Mermaid](../project/architecture/README.md)
+- [Sub-Bóveda del Backoffice SaaS](../backoffice/README.md)

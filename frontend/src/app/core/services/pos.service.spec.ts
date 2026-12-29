@@ -12,35 +12,62 @@ import {
   PendingOrderEntity,
   SyncOrdersResponse,
 } from '../models/pos.models';
-import { DishPriceDto } from '../models/catalog.models';
-import { RestaurantPosDb } from '../db/app.database';
+import { DishPriceDto, ComboDto, ShiftMenuDto } from '../models/catalog.models';
+import {
+  RestaurantPosDb,
+  type CachedCombo,
+  type CachedShiftMenu,
+} from '../db/app.database';
+
+function createScopedPosTableMock<T extends { id: string }>(initial: T[] = []) {
+  const data: T[] = [...initial];
+  return {
+    data,
+    async bulkPut(items: T[]) {
+      for (const item of items) {
+        const idx = data.findIndex((existing) => existing.id === item.id);
+        if (idx >= 0) {
+          data[idx] = { ...item };
+        } else {
+          data.push({ ...item });
+        }
+      }
+    },
+    async bulkDelete(ids: string[]) {
+      for (let i = data.length - 1; i >= 0; i--) {
+        if (ids.includes(data[i].id)) {
+          data.splice(i, 1);
+        }
+      }
+    },
+    where(field: string) {
+      return {
+        equals(val: unknown) {
+          return {
+            async toArray() {
+              return data.filter(
+                (row) => (row as unknown as Record<string, unknown>)[field] === val
+              );
+            },
+          };
+        },
+      };
+    },
+    async toArray() {
+      return [...data];
+    },
+    async clear() {
+      data.length = 0;
+    },
+  };
+}
 
 function createMockPosDb(): RestaurantPosDb {
   const mock = {
-    cachedCategories: {
-      data: [] as CachedCategory[],
-      async bulkPut(items: CachedCategory[]) {
-        this.data = [...items];
-      },
-      async toArray() {
-        return [...this.data];
-      },
-      async clear() {
-        this.data = [];
-      },
-    },
-    cachedProducts: {
-      data: [] as CachedProduct[],
-      async bulkPut(items: CachedProduct[]) {
-        this.data = [...items];
-      },
-      async toArray() {
-        return [...this.data];
-      },
-      async clear() {
-        this.data = [];
-      },
-    },
+    cachedCategories: createScopedPosTableMock<CachedCategory & { tenantId?: string; branchId?: string }>(),
+    cachedProducts: createScopedPosTableMock<CachedProduct & { tenantId?: string; branchId?: string }>(),
+    cachedCombos: createScopedPosTableMock<CachedCombo>(),
+    cachedShiftMenus: createScopedPosTableMock<CachedShiftMenu>(),
     pendingOrders: {
       data: [] as PendingOrderEntity[],
       nextId: 1,
@@ -82,6 +109,15 @@ function createMockPosDb(): RestaurantPosDb {
       async count() {
         return this.data.length;
       },
+      async toArray() {
+        return [...this.data];
+      },
+      async delete(id: number) {
+        const idx = this.data.findIndex((d: PendingOrderEntity) => d.localId === id);
+        if (idx >= 0) {
+          this.data.splice(idx, 1);
+        }
+      },
     },
   };
 
@@ -91,7 +127,13 @@ function createMockPosDb(): RestaurantPosDb {
 describe('PosService', () => {
   let service: PosService;
   let httpTesting: HttpTestingController;
-  let catalogServiceSpy: { getCategories: ReturnType<typeof vi.fn>; getDishes: ReturnType<typeof vi.fn> };
+  let catalogServiceSpy: {
+    getCategories: ReturnType<typeof vi.fn>;
+    getDishes: ReturnType<typeof vi.fn>;
+    getCombos: ReturnType<typeof vi.fn>;
+    getShiftMenu: ReturnType<typeof vi.fn>;
+    getCurrentServiceSession: ReturnType<typeof vi.fn>;
+  };
   let authServiceSpy: { currentUser: ReturnType<typeof vi.fn> };
 
 
@@ -129,6 +171,9 @@ describe('PosService', () => {
         ])
       ),
       getDishes: vi.fn().mockReturnValue(of(mockDishes)),
+      getCombos: vi.fn().mockReturnValue(of([])),
+      getShiftMenu: vi.fn().mockReturnValue(of(null)),
+      getCurrentServiceSession: vi.fn().mockReturnValue(of(null)),
     };
 
     authServiceSpy = {
@@ -247,6 +292,50 @@ describe('PosService', () => {
       expect(service.totalAmount()).toBe(0);
       expect(service.totalItemsCount()).toBe(0);
     });
+
+    it('debe mantener ítems iguales con distintas notas o modificadores como líneas separadas en el carrito (TASK-502)', () => {
+      service.addToCart(mockDishes[0], 1, 'Término medio');
+      service.addToCart(mockDishes[0], 1, 'Bien cocido');
+
+      expect(service.cartItems().length).toBe(2);
+      expect(service.cartItems()[0].notes).toBe('Término medio');
+      expect(service.cartItems()[1].notes).toBe('Bien cocido');
+      expect(service.totalItemsCount()).toBe(2);
+    });
+
+    it('debe agrupar ítems idénticos con las mismas notas y modificadores', () => {
+      service.addToCart(mockDishes[0], 1, 'Salsa aparte');
+      service.addToCart(mockDishes[0], 2, 'Salsa aparte');
+
+      expect(service.cartItems().length).toBe(1);
+      expect(service.cartItems()[0].quantity).toBe(3);
+      expect(service.cartItems()[0].subtotal).toBe(105.0);
+    });
+
+    it('debe mantener líneas separadas cuando un ítem tiene modificadores y otro no', () => {
+      service.addToCart(mockDishes[0], 1);
+      service.addToCart(mockDishes[0], 1, undefined, [
+        { modifierId: 'm-1', modifierName: 'Extra Queso', additionalPrice: 5.0 },
+      ]);
+
+      expect(service.cartItems().length).toBe(2);
+      expect(service.cartItems()[0].unitPrice).toBe(35.0);
+      expect(service.cartItems()[1].unitPrice).toBe(40.0);
+      expect(service.totalAmount()).toBe(75.0);
+    });
+
+    it('debe actualizar cantidad y remover por índice de línea cuando hay ítems duplicados', () => {
+      service.addToCart(mockDishes[0], 1, 'Nota 1');
+      service.addToCart(mockDishes[0], 1, 'Nota 2');
+
+      service.updateQuantity('dish-1', 1, 0);
+      expect(service.cartItems()[0].quantity).toBe(2);
+      expect(service.cartItems()[1].quantity).toBe(1);
+
+      service.removeFromCart('dish-1', 0);
+      expect(service.cartItems().length).toBe(1);
+      expect(service.cartItems()[0].notes).toBe('Nota 2');
+    });
   });
 
   describe('Carga de Catálogo y Persistencia Local Dexie.js', () => {
@@ -268,7 +357,13 @@ describe('PosService', () => {
 
     it('debe recurrir a Dexie local si la petición HTTP falla', async () => {
       await service.db.cachedCategories.bulkPut([
-        { id: 'cat-offline', name: 'Comida Rápida', sortOrder: 1 },
+        {
+          id: 'cat-offline',
+          name: 'Comida Rápida',
+          sortOrder: 1,
+          tenantId: 'tenant-uuid-1',
+          branchId: 'branch-uuid-100',
+        },
       ]);
       await service.db.cachedProducts.bulkPut([
         {
@@ -278,6 +373,8 @@ describe('PosService', () => {
           name: 'Plato Offline',
           salePrice: 25.0,
           isAvailable: true,
+          tenantId: 'tenant-uuid-1',
+          branchId: 'branch-uuid-100',
         },
       ]);
 
@@ -363,6 +460,94 @@ describe('PosService', () => {
       expect(pendingInDb.length).toBe(1);
       expect(pendingInDb[0].syncStatus).toBe('PENDING');
       expect(service.pendingCount()).toBe(1);
+    });
+
+    it('debe guardar orden en Dexie con notas y modificadores en LocalOrderItem al cobrar offline (TASK-501 / TASK-502)', async () => {
+      service.isOnline.set(false);
+      service.addToCart(mockDishes[0], 2, 'Poco cocido, sin sal', [
+        {
+          modifierId: 'mod-1',
+          modifierName: 'Extra Queso',
+          additionalPrice: 5.0,
+          inventoryItemId: 'inv-1',
+          quantityConsumed: 0.05,
+        },
+      ]);
+
+      const localOrder = await service.checkout('CASH', 'Para mesa 8');
+
+      expect(localOrder.ticketNumber).toMatch(/^LOCAL-/);
+      expect(localOrder.totalAmount).toBe(80.0); // (35 + 5) * 2 = 80
+      expect(localOrder.items.length).toBe(1);
+      expect(localOrder.items[0].notes).toBe('Poco cocido, sin sal');
+      expect(localOrder.items[0].modifiers?.length).toBe(1);
+      expect(localOrder.items[0].modifiers?.[0].modifierName).toBe('Extra Queso');
+
+      const pendingInDb = await service.db.pendingOrders.where('syncStatus').equals('PENDING').toArray();
+      expect(pendingInDb.length).toBe(1);
+      const pendingItem = pendingInDb[0].orderData.items[0];
+      expect(pendingItem.notes).toBe('Poco cocido, sin sal');
+      expect(pendingItem.unitPrice).toBe(35.0); // Base price sent to backend
+      expect(pendingItem.selectedModifiers?.length).toBe(1);
+      expect(pendingItem.selectedModifiers?.[0].modifierId).toBe('mod-1');
+    });
+
+    it('debe persistir orden con modalidad DELIVERY y costo de envío al hacer checkout (TASK-505)', async () => {
+      service.isOnline.set(false);
+      service.addToCart(mockDishes[0], 2); // 2 * 35.0 = 70.0
+
+      const localOrder = await service.checkout(
+        'CASH',
+        'Llamar al llegar',
+        'branch-uuid-100',
+        'shift-uuid-1',
+        'DELIVERY',
+        'Juan Pérez',
+        '+591 71234567',
+        'Av. Ballivián 1234, Calacoto',
+        15.5,
+        'Timbre casa verde'
+      );
+
+      expect(localOrder.orderType).toBe('DELIVERY');
+      expect(localOrder.customerName).toBe('Juan Pérez');
+      expect(localOrder.customerPhone).toBe('+591 71234567');
+      expect(localOrder.deliveryAddress).toBe('Av. Ballivián 1234, Calacoto');
+      expect(localOrder.deliveryFee).toBe(15.5);
+      expect(localOrder.deliveryNotes).toBe('Timbre casa verde');
+      expect(localOrder.totalAmount).toBe(85.5); // 70.0 + 15.5
+
+      const pendingInDb = await service.db.pendingOrders.where('syncStatus').equals('PENDING').toArray();
+      expect(pendingInDb.length).toBe(1);
+      const data = pendingInDb[0].orderData;
+      expect(data.orderType).toBe('DELIVERY');
+      expect(data.deliveryFee).toBe(15.5);
+      expect(data.deliveryAddress).toBe('Av. Ballivián 1234, Calacoto');
+      expect(data.customerPhone).toBe('+591 71234567');
+      expect(pendingInDb[0].totalAmount).toBe(85.5);
+    });
+
+    it('debe persistir orden con modalidad SCHEDULED_PICKUP al hacer checkout (TASK-505)', async () => {
+      service.isOnline.set(false);
+      service.addToCart(mockDishes[0], 1);
+
+      const localOrder = await service.checkout(
+        'QR',
+        undefined,
+        'branch-uuid-100',
+        null,
+        'SCHEDULED_PICKUP',
+        'María Gomez',
+        '+591 77654321',
+        undefined,
+        0,
+        'Recoge 13:30'
+      );
+
+      expect(localOrder.orderType).toBe('SCHEDULED_PICKUP');
+      expect(localOrder.customerName).toBe('María Gomez');
+      expect(localOrder.deliveryNotes).toBe('Recoge 13:30');
+      expect(localOrder.totalAmount).toBe(35.0);
     });
 
     it('debe reconciliar órdenes pendientes con syncPendingOrders()', async () => {
@@ -465,6 +650,25 @@ describe('PosService', () => {
       expect(service.totalAmount()).toBe(110.0);
     });
 
+    it('debe agrupar la cantidad del combo si ya existe en el carrito', () => {
+      const mockCombo = {
+        id: 'combo-123',
+        categoryId: 'cat-1',
+        code: 'COMBO-BURGER',
+        name: 'Combo Hamburguesa Clásica',
+        basePrice: 55.0,
+        isActive: true,
+        items: [],
+      };
+
+      service.addComboToCart(mockCombo, 1);
+      service.addComboToCart(mockCombo, 2);
+
+      expect(service.cartItems().length).toBe(1);
+      expect(service.cartItems()[0].quantity).toBe(3);
+      expect(service.cartItems()[0].subtotal).toBe(165.0);
+    });
+
     it('debe calcular descuentos de promociones automáticas y reflejarlos en totalAmount', () => {
       service.addToCart({
         id: 'dish-1',
@@ -552,6 +756,381 @@ describe('PosService', () => {
       const result = await promise;
       expect(result).toEqual(mockPromos);
       expect(service.activePromotions()).toEqual(mockPromos);
+    });
+  });
+
+  describe('Caché Offline Dexie v3 para Combos y Menú del Turno (TASK-711)', () => {
+    it('debe sincronizar combos con bloques CATEGORY y modifierGroups en Dexie v3 y recuperar offline aislados por tenant/branch', async () => {
+      const sampleCombo: ComboDto = {
+        id: 'combo-offline-1',
+        tenantId: 'tenant-uuid-1',
+        branchId: null,
+        categoryId: 'cat-1',
+        code: 'CMB-OFF-1',
+        name: 'Combo Familiar',
+        basePrice: 80,
+        isActive: true,
+        items: [
+          {
+            id: 'slot-cat-1',
+            name: 'Bebidas',
+            selectionMode: 'CHOICE',
+            selectionSource: 'CATEGORY',
+            categoryId: 'cat-2',
+            minSelections: 1,
+            maxSelections: 2,
+            isRequired: true,
+            quantity: 1,
+            sortOrder: 1,
+            options: [],
+          },
+        ],
+        modifierGroups: [
+          {
+            id: 'mg-1',
+            name: 'Extras',
+            minSelectable: 0,
+            maxSelectable: 1,
+            isRequired: false,
+            modifiers: [{ id: 'm-1', name: 'Tocino', additionalPrice: 6, sortOrder: 1 }],
+          },
+        ],
+      };
+
+      // Pre-poblar registro de otro tenant para verificar no contaminación
+      await service.localCatalogRepo.saveCombos(
+        [{ ...sampleCombo, id: 'combo-other-tenant', name: 'Ajeno' }],
+        'tenant-otro',
+        'branch-uuid-100'
+      );
+
+      catalogServiceSpy.getCombos.mockReturnValue(of([sampleCombo]));
+      service.isOnline.set(true);
+      await service.loadCombos('branch-uuid-100');
+
+      // Cambiar a offline y recargar
+      service.combos.set([]);
+      service.isOnline.set(false);
+      const offlineCombos = await service.loadCombos('branch-uuid-100');
+
+      expect(offlineCombos.length).toBe(1);
+      expect(offlineCombos[0].id).toBe('combo-offline-1');
+      expect(offlineCombos[0].items[0].selectionSource).toBe('CATEGORY');
+      expect(offlineCombos[0].items[0].categoryId).toBe('cat-2');
+      expect(offlineCombos[0].items[0].minSelections).toBe(1);
+      expect(offlineCombos[0].items[0].maxSelections).toBe(2);
+      expect(offlineCombos[0].modifierGroups?.[0].modifiers[0].name).toBe('Tocino');
+
+      // Verificar que combos de otra sucursal/tenant sigan aislados
+      const emptyForOtherBranch = await service.localCatalogRepo.getCombos('tenant-uuid-1', 'branch-otro');
+      expect(emptyForOtherBranch).toEqual([]);
+    });
+
+    it('debe cachear ShiftMenu en Dexie v3 (overridePrice, cupos, combos habilitados), recuperarlo offline y descontar cupo al cobrar', async () => {
+      const mockMenu: ShiftMenuDto = {
+        id: 'sm-1',
+        cashShiftId: 'shift-1',
+        menuId: 'dm-1',
+        menuName: 'Menú Especial Turno',
+        items: [
+          {
+            id: 'smi-1',
+            dishId: 'dish-1',
+            dishName: 'Hamburguesa Doble',
+            dishCode: 'HAMB-01',
+            courseType: 'MAIN',
+            initialQuota: 5,
+            currentQuota: 3,
+            soldCount: 2,
+            effectivePrice: 29.0,
+            isSoldOut: false,
+            version: 1,
+            allowIndividualSale: true,
+            isUnlimited: false,
+            overridePrice: 29.0,
+          } as ShiftMenuDto['items'][number] & { overridePrice?: number },
+        ],
+        combos: [
+          {
+            id: 'combo-shift-1',
+            categoryId: 'cat-1',
+            code: 'CSH-1',
+            name: 'Combo Turno',
+            basePrice: 50,
+            isActive: true,
+            items: [],
+          },
+        ],
+      };
+
+      catalogServiceSpy.getShiftMenu.mockReturnValue(of(mockMenu));
+      service.isOnline.set(true);
+      await service.loadShiftMenu('shift-1', 'branch-uuid-100');
+
+      // Fallo de red / modo offline recupera menú cacheado del turno
+      service.activeShiftMenu.set(null);
+      service.isOnline.set(false);
+      const offlineMenu = await service.loadShiftMenu('shift-1', 'branch-uuid-100');
+
+      expect(offlineMenu?.menuName).toBe('Menú Especial Turno');
+      expect((offlineMenu?.items[0] as { overridePrice?: number }).overridePrice).toBe(29.0);
+      expect(offlineMenu?.items[0].currentQuota).toBe(3);
+      expect(offlineMenu?.combos?.length).toBe(1);
+
+      // Cobrar 3 unidades offline agota el cupo en caché Dexie y en signal activeShiftMenu
+      service.addToCart(mockDishes[0], 3);
+      await service.checkout('CASH', 'Offline test', 'branch-uuid-100', 'shift-1');
+
+      const cachedAfterCheckout = await service.localCatalogRepo.getShiftMenu(
+        'tenant-uuid-1',
+        'branch-uuid-100',
+        'shift-1'
+      );
+      expect(cachedAfterCheckout?.items[0].currentQuota).toBe(0);
+      expect(cachedAfterCheckout?.items[0].isSoldOut).toBe(true);
+      expect(service.activeShiftMenu()?.items[0].currentQuota).toBe(0);
+    });
+  });
+
+  describe('TASK-714 & TASK-715: Motor de Precios Condicionales y Descuentos Granulares en POS Service', () => {
+    it('debe clasificar regla autoApply=true en autoAppliedRules y descontar de totalAmount', () => {
+      service.clearCart();
+      service.pricingRules.set([
+        {
+          id: 'rule-subtotal-auto',
+          name: '10% por consumo mayor a Bs 50',
+          ruleType: 'ORDER_SUBTOTAL_THRESHOLD',
+          conditionsJson: JSON.stringify({ minSubtotal: 50 }),
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+          targetScope: 'ORDER',
+          autoApply: true,
+          isActive: true,
+        },
+      ]);
+
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70 Bs (cumple >= 50)
+
+      expect(service.autoAppliedRules().length).toBe(1);
+      expect(service.autoAppliedRules()[0].ruleName).toBe('10% por consumo mayor a Bs 50');
+      expect(service.orderDiscountAmount()).toBe(7); // 10% de 70
+      expect(service.totalAmount()).toBe(63); // 70 - 7
+    });
+
+    it('debe clasificar regla autoApply=false en pendingRulesToConfirm y aplicarla tras confirmación', () => {
+      service.clearCart();
+      const ruleManual = {
+        id: 'rule-subtotal-manual',
+        name: 'Descuento 5 Bs en pedidos de más de 30 Bs',
+        ruleType: 'ORDER_SUBTOTAL_THRESHOLD',
+        conditionsJson: JSON.stringify({ minSubtotal: 30 }),
+        discountType: 'FIXED',
+        discountValue: 5,
+        targetScope: 'ORDER',
+        autoApply: false,
+        isActive: true,
+      };
+      service.pricingRules.set([ruleManual]);
+
+      service.addToCart(mockDishes[0], 1); // 1 x 35 = 35 Bs (cumple >= 30)
+
+      expect(service.pendingRulesToConfirm().length).toBe(1);
+      expect(service.pendingRulesToConfirm()[0].ruleId).toBe('rule-subtotal-manual');
+      expect(service.orderDiscountAmount()).toBe(0); // Todavía no se aplica
+
+      // El cajero confirma
+      service.applyConditionalRule(service.pendingRulesToConfirm()[0]);
+
+      expect(service.pendingRulesToConfirm().length).toBe(0);
+      expect(service.orderDiscountAmount()).toBe(5);
+      expect(service.totalAmount()).toBe(30); // 35 - 5
+
+      // Si omite
+      service.dismissConditionalRule('rule-subtotal-manual');
+      expect(service.pendingRulesToConfirm().length).toBe(0);
+      expect(service.orderDiscountAmount()).toBe(0);
+    });
+
+    it('debe aplicar descuento granular por ítem (PERCENTAGE y FIXED)', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70
+
+      // Descuento porcentual 10% en el ítem 0
+      service.setItemDiscount(0, 'PERCENTAGE', 10);
+      expect(service.itemDiscountsTotal()).toBe(7);
+      expect(service.subtotalAfterItemDiscounts()).toBe(63);
+
+      // Descuento fijo 15 Bs en el ítem 0
+      service.setItemDiscount(0, 'FIXED', 15);
+      expect(service.itemDiscountsTotal()).toBe(15);
+      expect(service.subtotalAfterItemDiscounts()).toBe(55);
+    });
+
+    it('debe permitir sobreescritura libre de precio unitario y detectarlo con hasAnyPriceOverridden', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 1); // Precio original 35
+      expect(service.hasAnyPriceOverridden()).toBe(false);
+
+      service.overrideItemPrice(0, 28);
+      expect(service.cartItems()[0].unitPrice).toBe(28);
+      expect(service.cartItems()[0].priceOverridden).toBe(true);
+      expect(service.hasAnyPriceOverridden()).toBe(true);
+      expect(service.totalAmount()).toBe(28);
+
+      // Restaurar precio original
+      service.overrideItemPrice(0, null);
+      expect(service.cartItems()[0].unitPrice).toBe(35);
+      expect(service.cartItems()[0].priceOverridden).toBe(false);
+      expect(service.hasAnyPriceOverridden()).toBe(false);
+    });
+
+    it('debe aplicar descuento a la orden y cuadrar el total al centavo', () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 70 Bs
+
+      service.setOrderDiscount('PERCENTAGE', 10); // 10% de 70 = 7
+      expect(service.orderDiscountAmount()).toBe(7);
+      expect(service.totalAmount()).toBe(63);
+
+      service.setOrderDiscount('FIXED', 20); // 20 Bs
+      expect(service.orderDiscountAmount()).toBe(20);
+      expect(service.totalAmount()).toBe(50);
+    });
+  });
+
+  describe('Pago Mixto Offline y Online (TASK-1002)', () => {
+    it('envía paymentMethod MIXED y payments[] al backend y los persiste intactos en Dexie offline', async () => {
+      service.clearCart();
+      service.addToCart(mockDishes[0], 2); // 2 x 35 = 70
+      vi.spyOn(service, 'isOnline').mockReturnValue(false);
+
+      const splitPayments = [
+        { paymentMethod: 'QR' as const, amount: 40 },
+        { paymentMethod: 'CASH' as const, amount: 30 },
+      ];
+
+      const localOrder = await service.checkout(
+        'MIXED',
+        'Pago mixto offline',
+        'branch-1',
+        'shift-1',
+        'DINE_IN',
+        undefined,
+        undefined,
+        undefined,
+        0,
+        undefined,
+        null,
+        splitPayments
+      );
+
+      expect(localOrder.paymentMethod).toBe('MIXED');
+      expect(localOrder.payments).toEqual(splitPayments);
+
+      const pending = await service.db.pendingOrders.where('syncStatus').equals('PENDING').toArray();
+      expect(pending.length).toBe(1);
+      expect(pending[0].orderData.paymentMethod).toBe('MIXED');
+      expect(pending[0].orderData.payments).toEqual(splitPayments);
+    });
+  });
+
+  describe('Manejo estricto de errores HTTP vs Offline en checkout (BUG-1009/BUG-1010)', () => {
+    it('rechaza HTTP 500 del servidor sin dejar orden fantasma en Dexie y preserva el carrito', async () => {
+      service.isOnline.set(true);
+      service.clearCart();
+      service.addToCart(mockDishes[0], 1);
+
+      const checkoutPromise = service.checkout('MIXED', 'Pago mixto rechazado', 'branch-1', 'shift-1');
+      await new Promise((r) => setTimeout(r, 0));
+
+      const req = httpTesting.expectOne('/api/v1/pos/orders');
+      req.flush(
+        { message: 'Error de integridad en servidor' },
+        { status: 500, statusText: 'Internal Server Error' }
+      );
+
+      await expect(checkoutPromise).rejects.toBeTruthy();
+      expect(service.cartItems().length).toBe(1);
+      expect(service.pendingCount()).toBe(0);
+      const pending = await service.db.pendingOrders.where('syncStatus').equals('PENDING').toArray();
+      expect(pending.length).toBe(0);
+    });
+
+    it('cae a cola offline PENDING y limpia carrito solo ante fallo real de conectividad (status 0)', async () => {
+      service.isOnline.set(true);
+      service.clearCart();
+      service.addToCart(mockDishes[0], 1);
+
+      const checkoutPromise = service.checkout('CASH', 'Corte de red al cobrar');
+      await new Promise((r) => setTimeout(r, 0));
+
+      const req = httpTesting.expectOne('/api/v1/pos/orders');
+      req.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+
+      const result = await checkoutPromise;
+      expect(result.ticketNumber).toMatch(/^LOCAL-/);
+      expect(service.cartItems().length).toBe(0);
+      expect(service.pendingCount()).toBe(1);
+    });
+  });
+
+  describe('Validación estricta de cupos parametrizados en la misma venta (BUG-1013)', () => {
+    it('impide agregar o incrementar por encima del cupo parametrizado y bloquea checkout offline excedido', async () => {
+      service.clearCart();
+      service.activeShiftMenu.set({
+        id: 'sm-quota-1',
+        cashShiftId: 'shift-1',
+        menuId: 'dm-1',
+        menuName: 'Menú con Cupo',
+        items: [
+          {
+            id: 'smi-q1',
+            dishId: 'dish-1',
+            dishName: 'Hamburguesa Doble',
+            dishCode: 'HAMB-01',
+            courseType: 'MAIN',
+            initialQuota: 5,
+            currentQuota: 2,
+            soldCount: 3,
+            effectivePrice: 35,
+            isSoldOut: false,
+            version: 1,
+            allowIndividualSale: true,
+            isUnlimited: false,
+          },
+        ],
+        combos: [],
+      });
+
+      expect(service.addToCart(mockDishes[0], 1)).toBe(true);
+      expect(service.addToCart(mockDishes[0], 1)).toBe(true);
+      // 3ra unidad supera cupo = 2
+      expect(service.addToCart(mockDishes[0], 1)).toBe(false);
+      expect(service.cartItems()[0].quantity).toBe(2);
+
+      // Incrementar desde carrito tampoco puede superar cupo = 2
+      expect(service.updateQuantity('dish-1', 1, 0)).toBe(false);
+      expect(service.cartItems()[0].quantity).toBe(2);
+
+      // Decrementar sí está permitido
+      expect(service.updateQuantity('dish-1', -1, 0)).toBe(true);
+      expect(service.cartItems()[0].quantity).toBe(1);
+
+      // Si se fuerza una cantidad excedida manualmente en señal, checkout offline debe rechazar sin guardar orden
+      service.cartItems.set([
+        {
+          dishId: 'dish-1',
+          code: 'HAMB-01',
+          name: 'Hamburguesa Doble',
+          unitPrice: 35,
+          quantity: 3,
+          subtotal: 105,
+        },
+      ]);
+      service.isOnline.set(false);
+      await expect(service.checkout('CASH', 'Excedido', 'branch-1', 'shift-1')).rejects.toThrow(/Cupo/i);
+      const pending = await service.db.pendingOrders.toArray();
+      expect(pending.length).toBe(0);
     });
   });
 });

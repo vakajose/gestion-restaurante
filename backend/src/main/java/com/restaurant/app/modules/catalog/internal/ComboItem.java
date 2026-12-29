@@ -1,8 +1,11 @@
 package com.restaurant.app.modules.catalog.internal;
 
+import com.restaurant.app.modules.catalog.api.CourseType;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -34,6 +37,22 @@ class ComboItem {
     @Column(name = "selection_mode", nullable = false, length = 20)
     private String selectionMode = "FIXED";
 
+    @Column(name = "selection_source", nullable = false, length = 25)
+    private String selectionSource = "FIXED";
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "course_type", length = 20)
+    private CourseType courseType;
+
+    @Column(name = "category_id")
+    private UUID categoryId;
+
+    @Column(name = "min_selections", nullable = false)
+    private int minSelections = 1;
+
+    @Column(name = "max_selections", nullable = false)
+    private int maxSelections = 1;
+
     @Column(name = "is_required", nullable = false)
     private boolean isRequired = true;
 
@@ -56,6 +75,8 @@ class ComboItem {
         this.name = name;
         this.selectionMode = selectionMode != null ? selectionMode : "FIXED";
         this.isRequired = isRequired;
+        this.minSelections = isRequired ? 1 : 0;
+        this.maxSelections = 1;
         this.defaultDishId = defaultDishId;
         this.quantity = quantity > 0 ? quantity : 1;
         this.sortOrder = sortOrder;
@@ -116,6 +137,46 @@ class ComboItem {
 
     public void setQuantity(int quantity) {
         this.quantity = quantity;
+    }
+
+    public String getSelectionSource() {
+        return selectionSource;
+    }
+
+    public void setSelectionSource(String selectionSource) {
+        this.selectionSource = selectionSource != null ? selectionSource : "FIXED";
+    }
+
+    public CourseType getCourseType() {
+        return courseType;
+    }
+
+    public void setCourseType(CourseType courseType) {
+        this.courseType = courseType;
+    }
+
+    public UUID getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(UUID categoryId) {
+        this.categoryId = categoryId;
+    }
+
+    public int getMinSelections() {
+        return minSelections;
+    }
+
+    public void setMinSelections(int minSelections) {
+        this.minSelections = minSelections;
+    }
+
+    public int getMaxSelections() {
+        return maxSelections;
+    }
+
+    public void setMaxSelections(int maxSelections) {
+        this.maxSelections = maxSelections;
     }
 
     public int getSortOrder() {

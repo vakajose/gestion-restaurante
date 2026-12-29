@@ -1,6 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import {
   TenantDto,
   BranchDto,
@@ -8,6 +8,7 @@ import {
   CreateBranchRequest,
   UpdateBranchRequest,
 } from '../models/company.models';
+import { LifecycleImpactDto } from '../models/lifecycle.models';
 
 @Injectable({
   providedIn: 'root',
@@ -15,12 +16,22 @@ import {
 export class CompanyService {
   private readonly http = inject(HttpClient);
 
+  readonly currentCompany = signal<TenantDto | null>(null);
+
   getCompany(): Observable<TenantDto> {
-    return this.http.get<TenantDto>('/api/v1/company');
+    return this.http.get<TenantDto>('/api/v1/company').pipe(
+      tap((tenant) => this.currentCompany.set(tenant))
+    );
   }
 
   updateCompany(request: UpdateCompanyRequest): Observable<TenantDto> {
-    return this.http.put<TenantDto>('/api/v1/company', request);
+    return this.http.put<TenantDto>('/api/v1/company', request).pipe(
+      tap((tenant) => this.currentCompany.set(tenant))
+    );
+  }
+
+  clearCompany(): void {
+    this.currentCompany.set(null);
   }
 
   getBranches(): Observable<BranchDto[]> {
@@ -37,6 +48,10 @@ export class CompanyService {
 
   updateBranch(id: string, request: UpdateBranchRequest): Observable<BranchDto> {
     return this.http.put<BranchDto>(`/api/v1/branches/${id}`, request);
+  }
+
+  getBranchLifecycleImpact(id: string): Observable<LifecycleImpactDto> {
+    return this.http.get<LifecycleImpactDto>(`/api/v1/branches/${id}/lifecycle-impact`);
   }
 
   toggleBranchStatus(id: string, isActive: boolean): Observable<BranchDto> {

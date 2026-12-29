@@ -40,8 +40,8 @@ public class OrderItemModifier {
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice = BigDecimal.ZERO;
 
-    @Column(name = "ingredient_id")
-    private UUID ingredientId;
+    @Column(name = "inventory_item_id")
+    private UUID inventoryItemId;
 
     @Column(name = "quantity_consumed", precision = 12, scale = 4)
     private BigDecimal quantityConsumed = BigDecimal.ZERO;
@@ -50,13 +50,13 @@ public class OrderItemModifier {
     }
 
     public OrderItemModifier(UUID tenantId, UUID branchId, UUID modifierId, String modifierName,
-                             BigDecimal unitPrice, UUID ingredientId, BigDecimal quantityConsumed) {
+                             BigDecimal unitPrice, UUID inventoryItemId, BigDecimal quantityConsumed) {
         this.tenantId = tenantId;
         this.branchId = branchId;
         this.modifierId = modifierId;
         this.modifierName = modifierName;
         this.unitPrice = unitPrice != null ? unitPrice : BigDecimal.ZERO;
-        this.ingredientId = ingredientId;
+        this.inventoryItemId = inventoryItemId;
         this.quantityConsumed = quantityConsumed != null ? quantityConsumed : BigDecimal.ZERO;
     }
 
@@ -112,12 +112,12 @@ public class OrderItemModifier {
         this.unitPrice = unitPrice;
     }
 
-    public UUID getIngredientId() {
-        return ingredientId;
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
     }
 
-    public void setIngredientId(UUID ingredientId) {
-        this.ingredientId = ingredientId;
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
     }
 
     public BigDecimal getQuantityConsumed() {

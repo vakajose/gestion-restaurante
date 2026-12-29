@@ -7,7 +7,7 @@ public record ModifierDto(
     UUID id,
     String name,
     BigDecimal additionalPrice,
-    UUID ingredientId,
+    UUID inventoryItemId,
     BigDecimal quantityConsumed,
     boolean isActive,
     int sortOrder

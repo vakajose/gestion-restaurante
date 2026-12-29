@@ -55,15 +55,19 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+!.env.*.example
+!docker/.env.cloud.example
 *.pem
 *.key
 *.p12
 
-# 6. Database & Local Storage (Dexie dumps / local test DBs)
+# 6. Database & Local Storage (Dexie dumps / local test DBs / uploaded files)
 *.sqlite
 *.sqlite3
 *.db
 local_data/
+uploads/
+backend/uploads/
 
 # 7. Build artifacts & generated documentation
 build/
@@ -71,4 +75,38 @@ build/
 # 8. Obsidian workspace & transient UI state
 docs/.obsidian/workspace*
 docs/.obsidian/graph.json
+
+# 9. Otros
+oci.md
+tmp/
+__pycache__/
+*.pyc
+
+# Local customer data imports (PII — never commit generated SQL/CSV/reports)
+scripts/db/imports/
+
+# 10. Terraform / OpenTofu IaC state & secrets (TASK-609)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# 11. .NET / Windows Kiosk Bridge (tools/kiosk-input-bridge)
+tools/kiosk-input-bridge/bin/
+tools/kiosk-input-bridge/obj/
+tools/kiosk-input-bridge/dist/
+**/bin/
+**/obj/
+*.pdb
+*.user
+*.nupkg
 

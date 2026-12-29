@@ -1,0 +1,89 @@
+{
+	auto_https off
+}
+
+(http_hardening) {
+	@blocked_sensitive {
+		not path /.well-known/*
+		path_regexp sensitive (?i)(^|/)\.|\.(env|bak|old|orig|swp|sql|ini|php|asp|aspx|jsp|cgi)$|(^|/)(wp-login\.php|wp-admin|wp-content|wp-includes|xmlrpc\.php|composer\.(json|lock)|web\.config|server-status)(/|$)
+	}
+	respond @blocked_sensitive 404
+
+	@invalid_upload {
+		path /uploads/*
+		not path_regexp valid_upload_image (?i)^/uploads/(dishes|customers)/[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$
+	}
+	respond @invalid_upload 404
+
+	@blocked_actuator {
+		path /actuator/metrics /actuator/metrics/* /actuator/env /actuator/env/* /actuator/beans /actuator/mappings /actuator/heapdump /actuator/threaddump /actuator/prometheus
+	}
+	respond @blocked_actuator 404
+}
+
+http://api.localhost {
+	import http_hardening
+	reverse_proxy backend:8080
+}
+
+http://app.localhost {
+	import http_hardening
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/dishes/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/customers/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/* {
+		respond 404
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy erp-frontend:8080
+	}
+}
+
+http://admin.localhost {
+	import http_hardening
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle {
+		reverse_proxy backoffice-frontend:8080
+	}
+}
+
+http://logs.localhost {
+	reverse_proxy dozzle:8080
+}
+
+# Fallback single-origin conveniente para pruebas locales con http://localhost
+http://localhost {
+	import http_hardening
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/dishes/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/customers/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/* {
+		respond 404
+	}
+	handle /actuator/health {
+		reverse_proxy backend:8080
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy erp-frontend:8080
+	}
+}

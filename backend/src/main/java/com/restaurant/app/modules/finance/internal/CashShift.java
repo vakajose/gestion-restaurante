@@ -54,6 +54,9 @@ class CashShift {
     @Column(name = "total_cash_expenses", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalCashExpenses = BigDecimal.ZERO;
 
+    @Column(name = "total_cash_refunds", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalCashRefunds = BigDecimal.ZERO;
+
     @Column(name = "expected_cash", precision = 12, scale = 2)
     private BigDecimal expectedCash;
 
@@ -65,6 +68,18 @@ class CashShift {
 
     @Column(name = "status", nullable = false, length = 15)
     private String status = "OPEN";
+
+    @Column(name = "consolidated_by")
+    private UUID consolidatedBy;
+
+    @Column(name = "consolidated_at")
+    private Instant consolidatedAt;
+
+    @Column(name = "consolidation_notes")
+    private String consolidationNotes;
+
+    @Column(name = "service_session_id")
+    private UUID serviceSessionId;
 
     CashShift() {
     }
@@ -170,6 +185,14 @@ class CashShift {
         this.totalCashExpenses = totalCashExpenses;
     }
 
+    public BigDecimal getTotalCashRefunds() {
+        return totalCashRefunds != null ? totalCashRefunds : BigDecimal.ZERO;
+    }
+
+    public void setTotalCashRefunds(BigDecimal totalCashRefunds) {
+        this.totalCashRefunds = totalCashRefunds;
+    }
+
     public BigDecimal getExpectedCash() {
         return expectedCash;
     }
@@ -200,5 +223,50 @@ class CashShift {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public UUID getConsolidatedBy() {
+        return consolidatedBy;
+    }
+
+    public void setConsolidatedBy(UUID consolidatedBy) {
+        this.consolidatedBy = consolidatedBy;
+    }
+
+    public Instant getConsolidatedAt() {
+        return consolidatedAt;
+    }
+
+    public void setConsolidatedAt(Instant consolidatedAt) {
+        this.consolidatedAt = consolidatedAt;
+    }
+
+    public String getConsolidationNotes() {
+        return consolidationNotes;
+    }
+
+    public void setConsolidationNotes(String consolidationNotes) {
+        this.consolidationNotes = consolidationNotes;
+    }
+
+    public void consolidate(UUID adminId, String notes) {
+        this.status = "CONSOLIDATED";
+        this.consolidatedBy = adminId;
+        this.consolidatedAt = Instant.now();
+        this.consolidationNotes = notes;
+    }
+
+    public void reopenToClosed() {
+        this.status = "CLOSED";
+        this.consolidatedBy = null;
+        this.consolidatedAt = null;
+    }
+
+    public UUID getServiceSessionId() {
+        return serviceSessionId;
+    }
+
+    public void setServiceSessionId(UUID serviceSessionId) {
+        this.serviceSessionId = serviceSessionId;
     }
 }

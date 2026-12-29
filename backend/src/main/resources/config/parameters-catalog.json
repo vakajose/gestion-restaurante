@@ -1,0 +1,1010 @@
+[
+  {
+    "key": "inventory.deduction_mode",
+    "name": "Modo de Deducción de Inventario",
+    "description": "Define la política de descuento de existencias en Kardex al procesar órdenes.",
+    "category": "INVENTORY",
+    "type": "ENUM",
+    "defaultValue": "AUTOMATIC_PERMISSIVE",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Determina si el sistema permite cobrar ventas cuando no hay existencias suficientes o si bloquea el pedido.",
+      "example": "Si vendes un combo armado y solo queda stock para una unidad, el modo estricto impedirá añadir una segunda unidad al pedido."
+    },
+    "options": [
+      {
+        "value": "AUTOMATIC_PERMISSIVE",
+        "label": "Automático permisivo",
+        "description": "Descuenta stock en Kardex y alerta visualmente si queda en saldo negativo."
+      },
+      {
+        "value": "AUTOMATIC_STRICT",
+        "label": "Automático estricto",
+        "description": "Bloquea el pedido si falta algún componente o ítem requerido en inventario."
+      },
+      {
+        "value": "MANUAL_ISOLATED",
+        "label": "Aislado / Manual",
+        "description": "No descuenta stock al vender; el Kardex se ajusta únicamente mediante arqueo físico."
+      }
+    ]
+  },
+  {
+    "key": "inventory.allow_negative_stock",
+    "name": "Permitir Stock Negativo en Inventario",
+    "description": "Permite ventas aun sin existencias suficientes en almacén generando advertencias de déficit.",
+    "category": "INVENTORY",
+    "type": "BOOLEAN",
+    "defaultValue": "false",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Habilita la operación comercial continua aun cuando el inventario teórico registre existencias en cero o negativo.",
+      "example": "Permite seguir cobrando productos en horas pico si las compras del día aún no han sido registradas en el sistema."
+    },
+    "options": []
+  },
+  {
+    "key": "inventory.valuation_method",
+    "name": "Método de Costeo y Valorización de Inventario",
+    "description": "Define si las salidas de inventario se valorizan al costo promedio ponderado o al costo real específico de cada lote despachado.",
+    "category": "INVENTORY",
+    "type": "ENUM",
+    "defaultValue": "WEIGHTED_AVERAGE",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Determina el método contable con el que Kardex y los reportes valorizan consumos, ventas y mermas.",
+      "example": "WEIGHTED_AVERAGE usa el promedio móvil de la sucursal; LOT_ACTUAL_COST registra cada salida al costo de compra del lote asignado."
+    },
+    "options": [
+      {
+        "value": "WEIGHTED_AVERAGE",
+        "label": "Costo Promedio Ponderado",
+        "description": "Valoriza salidas y existencias usando el promedio ponderado móvil de la sucursal."
+      },
+      {
+        "value": "LOT_ACTUAL_COST",
+        "label": "Costo Real Específico del Lote",
+        "description": "Valoriza cada salida al costo unitario real del lote asignado (FEFO/FIFO)."
+      }
+    ]
+  },
+  {
+    "key": "inventory.expired_lot_policy",
+    "name": "Política de Lotes Vencidos en Despacho Automático",
+    "description": "Determina si el sistema bloquea la descarga automática (FEFO/FIFO) de lotes cuya fecha de vencimiento ya pasó en la zona horaria de la sucursal.",
+    "category": "INVENTORY",
+    "type": "ENUM",
+    "defaultValue": "BLOCK_AUTO_DISPATCH",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Protege la inocuidad alimentaria impidiendo despachar mercadería caducada en ventas POS o salidas automáticas.",
+      "example": "Con BLOCK_AUTO_DISPATCH los lotes vencidos solo pueden descargarse mediante baja tipificada (EXPIRED_WRITE_OFF)."
+    },
+    "options": [
+      {
+        "value": "BLOCK_AUTO_DISPATCH",
+        "label": "Bloquear descarga automática de lotes vencidos",
+        "description": "Excluye lotes vencidos en ventas y consumos automáticos; exige baja manual por vencimiento."
+      },
+      {
+        "value": "WARN_ONLY",
+        "label": "Permitir descarga con advertencia",
+        "description": "Permite continuar operando emitiendo advertencia cuando solo queda stock vencido."
+      }
+    ]
+  },
+  {
+    "key": "inventory.default_expiry_alert_days",
+    "name": "Días de Alerta Preventiva de Vencimiento",
+    "description": "Cantidad de días previos a la fecha de vencimiento para marcar lotes en estado de alerta ámbar (Por Vencer).",
+    "category": "INVENTORY",
+    "type": "INTEGER",
+    "defaultValue": "30",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Activa el semáforo preventivo en el control de lotes y reportes de inventario cuando no se define un umbral específico en la categoría o artículo.",
+      "example": "Con 30 días, un lote que vence dentro de las próximas 4 semanas se resalta para priorizar su rotación."
+    },
+    "options": []
+  },
+  {
+    "key": "pos.display_dish_images",
+    "name": "Mostrar Imágenes en Pantalla POS",
+    "description": "Alterna entre botonera visual con imágenes o cuadrícula compacta de alta velocidad para mostrador.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Alterna el modo de despliegue en la cuadrícula de ítems entre galería con fotografías o botonera compacta de alta densidad.",
+      "example": "Ideal activar fotos para cajeros nuevos y desactivar en mostradores de alta rotación para máxima agilidad."
+    },
+    "options": []
+  },
+  {
+    "key": "pos.default_order_mode",
+    "name": "Modalidad de Pedido por Defecto",
+    "description": "Modalidad inicial de atención para nuevos pedidos en el terminal de venta.",
+    "category": "POS",
+    "type": "ENUM",
+    "defaultValue": "DINE_IN",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define la modalidad de servicio preseleccionada automáticamente al abrir una nueva venta en el terminal POS.",
+      "example": "Una sucursal de despacho rápido puede iniciar por defecto en 'Para Llevar / Mostrador' (TAKEOUT)."
+    },
+    "options": [
+      {
+        "value": "DINE_IN",
+        "label": "En Local / Sala",
+        "description": "Asigna atención presencial directa en el establecimiento."
+      },
+      {
+        "value": "TAKEOUT",
+        "label": "Para Llevar / Mostrador",
+        "description": "Pedido empaquetado para retiro inmediato en mostrador."
+      },
+      {
+        "value": "DELIVERY",
+        "label": "Entrega a Domicilio",
+        "description": "Servicio con repartidor, dirección y costo de flete."
+      },
+      {
+        "value": "SCHEDULED_PICKUP",
+        "label": "Encargo Programado",
+        "description": "Pedido anticipado pactado para retiro en horario específico."
+      }
+    ]
+  },
+  {
+    "key": "pos.allow_scheduled_pickup",
+    "name": "Permitir Pedidos con Horario Pactado",
+    "description": "Habilita la programación de pedidos para retiro anticipado en mostrador o entrega futura.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite a los cajeros registrar pedidos con fecha y hora programada para retiro diferido.",
+      "example": "Un cliente encarga 5 pizzas a las 11:00 para retirarlas listas a las 19:30."
+    },
+    "options": []
+  },
+  {
+    "key": "pos.delivery_fee_enabled",
+    "name": "Habilitar Costo de Envío / Delivery Fee",
+    "description": "Habilita el recargo por concepto de despacho a domicilio en órdenes tipo DELIVERY.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "false",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Habilita la adición automática o manual de una tarifa de flete en pedidos con modalidad Delivery.",
+      "example": "Suma un cargo de envío al total del pedido sin alterar el costo de los productos."
+    },
+    "options": []
+  },
+  {
+    "key": "pos.delivery_fee_default",
+    "name": "Tarifa de Envío por Defecto",
+    "description": "Monto sugerido por defecto para flete en órdenes de delivery.",
+    "category": "POS",
+    "type": "DOUBLE",
+    "defaultValue": "0.00",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Monto monetario predeterminado que se carga al seleccionar la modalidad Delivery.",
+      "example": "Establece 15.00 BOB como tarifa estándar de envío en la sucursal."
+    },
+    "options": []
+  },
+  {
+    "key": "pos.cancellation_prepared_waste_policy",
+    "name": "Política de Mermas para Platos Preparados Cancelados",
+    "description": "Determina el tratamiento de platos cocinados cuando una orden es cancelada.",
+    "category": "POS",
+    "type": "ENUM",
+    "defaultValue": "ALLOW_AUTO_BUFFER_REUSE",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Establece el destino y contabilización de insumos de platos cocinados cuando un pedido ya preparado es cancelado.",
+      "example": "Si el cliente se va sin pagar una hamburguesa lista, decide si se reasigna al siguiente pedido o se registra como merma/desperdicio."
+    },
+    "options": [
+      {
+        "value": "ALLOW_AUTO_BUFFER_REUSE",
+        "label": "Reutilización automática en buffer",
+        "description": "Almacena el plato preparado en un buffer temporal para asignarlo al próximo cliente sin descontar insumos nuevamente."
+      },
+      {
+        "value": "STRICT_WASTE",
+        "label": "Merma estricta obligatoria",
+        "description": "Registra el costo de los insumos como pérdida por merma en Kardex sin posibilidad de reuso."
+      },
+      {
+        "value": "ALLOW_BUFFER_REUSE",
+        "label": "Reutilización manual asistida",
+        "description": "Permite al supervisor decidir si el plato se conserva en mostrador caliente o se desecha."
+      }
+    ]
+  },
+  {
+    "key": "finance.max_petty_cash_expense",
+    "name": "Límite Máximo de Gasto Menor sin Autorización",
+    "description": "Monto máximo en moneda local que el cajero puede registrar como egreso de caja menor sin PIN de supervisor.",
+    "category": "FINANCE",
+    "type": "DOUBLE",
+    "defaultValue": "100.00",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Tope máximo de dinero en efectivo que un cajero puede retirar de gaveta como gasto menor sin aprobación de supervisor.",
+      "example": "Comprar hielo o limones de urgencia por 45.00 BOB se autoriza directo; compras mayores a 100.00 BOB exigen PIN."
+    },
+    "options": []
+  },
+  {
+    "key": "finance.require_supervisor_pin_cancel",
+    "name": "Exigir PIN de Supervisor para Anulación de Ventas",
+    "description": "Obliga a que un encargado ingrese su PIN para autorizar la anulación de tickets o ítems cobrados.",
+    "category": "FINANCE",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Exige el ingreso del PIN numérico de un supervisor o administrador para anular ventas o ítems confirmados.",
+      "example": "Evita que un cajero anule una venta cobrada para sustraer dinero en efectivo de la gaveta."
+    },
+    "options": []
+  },
+  {
+    "key": "finance.shift_opening_policy",
+    "name": "Política de Apertura de Turno de Caja",
+    "description": "Determina quién puede abrir la caja de la sucursal.",
+    "category": "FINANCE",
+    "type": "ENUM",
+    "defaultValue": "ALL_AUTHORIZED",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Controla qué usuarios están facultados para realizar la apertura física y fijar el saldo inicial de caja de la sucursal.",
+      "example": "En turnos matutinos, puede restringirse a que solo el Gerente de Sucursal aperture la caja fuerte."
+    },
+    "options": [
+      {
+        "value": "ALL_AUTHORIZED",
+        "label": "Todos los cajeros autorizados",
+        "description": "Cualquier usuario con rol de caja o permiso operativo puede abrir el turno con su fondo de caja."
+      },
+      {
+        "value": "SUPERVISOR_ONLY",
+        "label": "Exclusivo supervisores y administradores",
+        "description": "Solo administradores o gerentes con privilegios avanzados pueden declarar la apertura."
+      }
+    ]
+  },
+  {
+    "key": "finance.shift_concurrency_mode",
+    "name": "Modalidad de Concurrencia de Turnos de Caja",
+    "description": "Define si existe un único turno compartido por sucursal o si cada cajero opera su propio turno independiente.",
+    "category": "FINANCE",
+    "type": "ENUM",
+    "defaultValue": "SINGLE_PER_BRANCH",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define si la sucursal opera con una única caja unificada o con gavetas individuales simultáneas por cajero.",
+      "example": "En restaurantes pequeños un solo turno cubre todos los terminales; en patios de comidas cada cajero tiene su propia gaveta."
+    },
+    "options": [
+      {
+        "value": "SINGLE_PER_BRANCH",
+        "label": "Turno único compartido por sucursal",
+        "description": "Todos los terminales y cajeros tributan al mismo arqueo global de sucursal."
+      },
+      {
+        "value": "INDIVIDUAL_PER_CASHIER",
+        "label": "Turnos individuales independientes",
+        "description": "Cada cajero abre, opera y arquea su propio turno de forma aislada."
+      }
+    ]
+  },
+  {
+    "key": "finance.expense_allow_self_approval",
+    "name": "Permitir Autoaprobación de Gastos Menores",
+    "description": "Regula si un usuario con permiso de aprobación que registre un gasto propio requerirá control dual.",
+    "category": "FINANCE",
+    "type": "BOOLEAN",
+    "defaultValue": "false",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Regula si un administrador o gerente puede autoaprobarse gastos menores registrados por él mismo.",
+      "example": "Desactivado impone control dual: si el gerente registra un gasto, otro usuario supervisor debe revisarlo y aprobarlo."
+    },
+    "options": []
+  },
+  {
+    "key": "security.require_user_email",
+    "name": "Exigir Correo Electrónico para Colaboradores",
+    "description": "Determina si el correo electrónico es obligatorio para operadores operativos (cajeros, cocineros).",
+    "category": "SECURITY",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Determina si el correo electrónico es mandatorio al crear cuentas para personal operativo como mozos o cocineros.",
+      "example": "Desactivado facilita crear rápidamente usuarios temporales o bachilleres con solo nombre de usuario y PIN."
+    },
+    "options": []
+  },
+  {
+    "key": "security.enforce_password_change_on_reset",
+    "name": "Exigir Cambio de Contraseña Temporal al Ingresar",
+    "description": "Define si un usuario con clave temporal o restablecida está obligado a cambiarla en su perfil antes de operar.",
+    "category": "SECURITY",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Cuando está activo (recomendado), bloquea la navegación hasta que el usuario reemplace la contraseña asignada por soporte o administración.",
+      "example": "Desactívalo únicamente si tu equipo mantiene claves compartidas o temporales sin renovación obligatoria en el primer ingreso."
+    },
+    "options": []
+  },
+  {
+    "key": "security.session_inactivity_timeout_minutes",
+    "name": "Tiempo de Inactividad de Sesión (Minutos)",
+    "description": "Minutos continuos sin actividad antes de cerrar la sesión activa y solicitar reautenticación.",
+    "category": "SECURITY",
+    "type": "INTEGER",
+    "defaultValue": "15",
+    "allowedScope": "TENANT",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Tiempo en minutos sin pulsaciones de pantalla tras el cual el sistema bloquea la sesión activa por seguridad.",
+      "example": "Previene que personal no autorizado cobre o anule ventas si un cajero se aleja del mostrador desatendido."
+    },
+    "options": []
+  },
+  {
+    "key": "company.currency",
+    "name": "Moneda de Operación",
+    "description": "Código ISO de la moneda principal para fijación de precios y arqueo de caja (ej. BOB, USD).",
+    "category": "GENERAL",
+    "type": "STRING",
+    "defaultValue": "BOB",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Símbolo o código ISO de la moneda principal para fijación de precios, menús impresos y arqueos.",
+      "example": "Utilizar 'BOB' para bolivianos, 'USD' para dólares estadounidenses o '$' para moneda local."
+    },
+    "options": []
+  },
+  {
+    "key": "company.timezone",
+    "name": "Huso Horario de Sucursal",
+    "description": "Identificador IANA de zona horaria para cortes de turno y agrupación de ventas diarias.",
+    "category": "GENERAL",
+    "type": "STRING",
+    "defaultValue": "America/La_Paz",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Huso horario oficial para agrupar ventas diarias, imprimir tickets de venta y cortes nocturnos de turno.",
+      "example": "'America/La_Paz' (UTC-4) asegura que una venta realizada a las 23:30 corresponda a la jornada de hoy y no al día siguiente."
+    },
+    "options": []
+  },
+  {
+    "key": "company.default_theme",
+    "name": "Tema Visual Predeterminado",
+    "description": "Paleta 60-30-10 y modo de brillo predeterminado para los usuarios de esta empresa (cada operador puede cambiarlo luego en su navegador).",
+    "category": "GENERAL",
+    "type": "ENUM",
+    "defaultValue": "tecton-light",
+    "allowedScope": "TENANT",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define la identidad cromática inicial que verán los usuarios nuevos de la empresa al ingresar por primera vez.",
+      "example": "Selecciona 'forest-light' para tonos crema/bosque o 'ocean-dark' para un estilo marítimo oscuro."
+    },
+    "options": [
+      { "value": "tecton-light", "label": "Tecton Claro", "description": "Slate claro, Azul marca y acento Naranja." },
+      { "value": "tecton-dark", "label": "Tecton Oscuro", "description": "Azul noche suave con acento Naranja." },
+      { "value": "forest-light", "label": "Forest Claro", "description": "Butter Cream, verde bosque y acento Terracota." },
+      { "value": "forest-dark", "label": "Forest Oscuro", "description": "Bosque profundo suave y acento Terracota." },
+      { "value": "ocean-light", "label": "Océano Claro", "description": "Slate costero, cian profundo y acento Naranja." },
+      { "value": "ocean-dark", "label": "Océano Oscuro", "description": "Slate abisal, cian luminoso y acento Naranja." },
+      { "value": "wine-light", "label": "Burdeos Claro", "description": "Piedra rosa cálida, burdeos y acento Ámbar." },
+      { "value": "wine-dark", "label": "Burdeos Oscuro", "description": "Ciruela nocturno, rosa carmesí y acento Ámbar." }
+    ]
+  },
+  {
+    "key": "catalog.scope_mode",
+    "name": "Alcance del Catálogo de Productos y Servicios entre Sucursales",
+    "description": "Define si los ítems nuevos se crean de forma independiente por sucursal (recomendado) o compartidos globalmente entre todas las sucursales.",
+    "category": "POS",
+    "type": "ENUM",
+    "defaultValue": "BRANCH_ISOLATED",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "En modo por sucursal cada sede gestiona su propio catálogo y precios; en modo global un catálogo maestro se comparte con ajustes locales.",
+      "example": "Usa BRANCH_ISOLATED salvo en franquicias con catálogo centralizado."
+    },
+    "options": [
+      {
+        "value": "BRANCH_ISOLATED",
+        "label": "Catálogo independiente por sucursal (Por defecto)",
+        "description": "Los ítems nuevos pertenecen a la sucursal activa y pueden clonarse a otras sucursales."
+      },
+      {
+        "value": "GLOBAL_SHARED",
+        "label": "Catálogo global compartido entre sucursales",
+        "description": "Los ítems se crean a nivel empresa y se ajustan por sucursal."
+      }
+    ]
+  },
+  {
+    "key": "finance.auto_open_full_catalog_session",
+    "name": "Apertura Automática de Jornada en Caja",
+    "description": "Si está activo (true), cuando un cajero abre turno sin una jornada previa usa automáticamente la lista predeterminada del día o, si no existe, Catálogo Completo. Si está inactivo (false), exige que un administrador abra primero la Jornada Operativa en Finanzas.",
+    "category": "FINANCE",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite operar rápido en negocios unipersonales o exigir parametrización previa de lista de venta por administración antes de abrir cajas.",
+      "example": "Desactívalo cuando varios cajeros abren su propia caja y solo gerencia define la Lista de Ventas / Menú del Día."
+    },
+    "options": []
+  },
+  {
+    "key": "pos.allow_manual_price_override",
+    "name": "Permitir Modificación Manual de Precio (Precio Libre)",
+    "description": "Permite a los usuarios autorizados modificar manualmente el precio unitario final de ítems en POS.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Habilita a cajeros o administradores con permiso pos:price_override a sobreescribir el precio de venta en el pedido.",
+      "example": "Permite fijar un precio preferencial negociado a un cliente habitual o corregir manualmente una tarifa en mostrador."
+    },
+    "options": []
+  },
+  {
+    "key": "reporting.tcp_printing_enabled",
+    "name": "Habilitar Puente de Impresión Térmica TCP/LAN",
+    "description": "Autoriza al servidor backend a despachar comandos ESC/POS directamente hacia impresoras térmicas en red local privada (puerto 9100-9109).",
+    "category": "GENERAL",
+    "type": "BOOLEAN",
+    "defaultValue": "false",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Solo debe activarse cuando el servidor opera en la misma red local (LAN/VPN) de las impresoras térmicas. Bloquea IPs públicas y metadatos cloud.",
+      "example": "Actívalo en servidores on-premise con impresoras Ethernet/WiFi 192.168.x.x:9100."
+    },
+    "options": []
+  },
+  {
+    "key": "reporting.default_printer_mode",
+    "name": "Modo Predeterminado de Impresión de Comprobantes",
+    "description": "Define el canal predeterminado de impresión térmica para tickets POS y cierres de caja en la sucursal.",
+    "category": "GENERAL",
+    "type": "ENUM",
+    "defaultValue": "BROWSER_IFRAME",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Selecciona entre impresión nativa del navegador, Web Bluetooth, Web Serial/USB o puente TCP/IP ESC/POS.",
+      "example": "BROWSER_IFRAME es universal; WEB_BLUETOOTH conecta impresoras térmicas portátiles BLE desde tablet o móvil."
+    },
+    "options": [
+      {
+        "value": "BROWSER_IFRAME",
+        "label": "Navegador / Sistema (Iframe HTML)",
+        "description": "Impresión universal usando los drivers del sistema operativo."
+      },
+      {
+        "value": "WEB_BLUETOOTH",
+        "label": "Bluetooth BLE Directo (ESC/POS)",
+        "description": "Conexión directa desde navegador compatible hacia impresora portátil BLE."
+      },
+      {
+        "value": "WEB_USB_SERIAL",
+        "label": "USB / Serial Directo (ESC/POS)",
+        "description": "Envío binario directo por puerto Serial/USB vía Web Serial API."
+      },
+      {
+        "value": "NETWORK_TCP",
+        "label": "Red Local TCP/WiFi (RAW 9100)",
+        "description": "Envío de comandos ESC/POS a impresora Ethernet/WiFi en LAN."
+      }
+    ]
+  },
+  {
+    "key": "pos.order_mode_visibility",
+    "name": "Visibilidad del Selector de Modalidad de Pedido en POS",
+    "description": "Controla cuándo se muestra el selector En Sala / Llevar / Recoger / Delivery en el POS.",
+    "category": "POS",
+    "type": "ENUM",
+    "defaultValue": "ALWAYS",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite adaptar el POS a restaurantes (siempre visible), negocios mixtos (solo con ítems físicos/preparados) o mostradores directos/gimnasios (oculto).",
+      "example": "En un gimnasio o tienda usa HIDDEN (o PHYSICAL_ITEMS_ONLY si también vendes productos físicos); en restaurante usa ALWAYS."
+    },
+    "options": [
+      {
+        "value": "ALWAYS",
+        "label": "Siempre visible",
+        "description": "Muestra las modalidades configuradas en todo ticket del POS."
+      },
+      {
+        "value": "PHYSICAL_ITEMS_ONLY",
+        "label": "Solo cuando incluye ítems físicos",
+        "description": "Aparece únicamente cuando el carrito incluye productos físicos (oculta si todos los ítems son SERVICE)."
+      },
+      {
+        "value": "HIDDEN",
+        "label": "Oculto (Venta directa en mostrador)",
+        "description": "Oculta el selector en POS y registra ventas directas en mostrador."
+      }
+    ]
+  },
+  {
+    "key": "pos.enabled_order_modes",
+    "name": "Modalidades de Pedido Habilitadas en POS",
+    "description": "Modalidades de atención habilitadas en el selector de pedido del POS (al menos una).",
+    "category": "POS",
+    "type": "MULTI_ENUM",
+    "defaultValue": "DINE_IN,TAKEOUT,SCHEDULED_PICKUP,DELIVERY",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define qué opciones aparecen en el selector de modalidad del POS, útil tanto para restaurante como para retail con delivery.",
+      "example": "Para un negocio con retiros y envíos selecciona: Para Llevar y Delivery."
+    },
+    "options": [
+      {
+        "value": "DINE_IN",
+        "label": "En Sala / Mesa",
+        "description": "Consumo en el local o atención en mesa."
+      },
+      {
+        "value": "TAKEOUT",
+        "label": "Para Llevar",
+        "description": "Pedido empaquetado para retiro inmediato en mostrador."
+      },
+      {
+        "value": "SCHEDULED_PICKUP",
+        "label": "Encargo Programado",
+        "description": "Pedido reservado para retiro en un horario posterior."
+      },
+      {
+        "value": "DELIVERY",
+        "label": "Delivery",
+        "description": "Entrega a domicilio con dirección y tarifa opcional."
+      }
+    ]
+  },
+  {
+    "key": "pos.enabled_payment_methods",
+    "name": "Métodos de Pago Habilitados en POS",
+    "description": "Define qué medios de cobro puede seleccionar el cajero en el POS de la sucursal (mínimo uno).",
+    "category": "POS",
+    "type": "MULTI_ENUM",
+    "defaultValue": "CASH,QR,CARD,TRANSFER",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Limita los métodos disponibles tanto en cobro simple como en cobro mixto y valida el alta de órdenes en el servidor.",
+      "example": "Si la sucursal no tiene datáfono ni transferencias, deja activos únicamente Efectivo y QR."
+    },
+    "options": [
+      {
+        "value": "CASH",
+        "label": "Efectivo",
+        "description": "Cobro en moneda física con cálculo de vuelto."
+      },
+      {
+        "value": "QR",
+        "label": "QR",
+        "description": "Pago digital mediante código QR bancario o billetera."
+      },
+      {
+        "value": "CARD",
+        "label": "Tarjeta",
+        "description": "Cobro con tarjeta de débito o crédito en datáfono/POS."
+      },
+      {
+        "value": "TRANSFER",
+        "label": "Transferencia",
+        "description": "Transferencia bancaria directa a cuenta del negocio."
+      }
+    ]
+  },
+  {
+    "key": "pos.mixed_payment_enabled",
+    "name": "Permitir Pago Mixto en POS",
+    "description": "Habilita combinar dos o más métodos de pago permitidos dentro de una misma venta en el POS.",
+    "category": "POS",
+    "type": "BOOLEAN",
+    "defaultValue": "true",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite dividir el cobro entre Efectivo, QR, Tarjeta o Transferencia en una sola orden y exige desglose real en arqueos.",
+      "example": "Útil cuando un cliente paga una parte por QR y el resto en efectivo."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.subscription_default_start_strategy",
+    "name": "Estrategia de Inicio de Suscripción",
+    "description": "Define si un plan vendido vía POS inicia inmediatamente o al concluir el plan activo del socio.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "QUEUE_AFTER_CURRENT",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita que el socio pierda días restantes si renueva antes de vencer su suscripción vigente.",
+      "example": "QUEUE_AFTER_CURRENT programa automáticamente la renovación al día siguiente del vencimiento actual."
+    },
+    "options": [
+      { "value": "QUEUE_AFTER_CURRENT", "label": "Encolar tras plan vigente", "description": "Si existe plan activo, programa el inicio al finalizar el actual." },
+      { "value": "IMMEDIATE", "label": "Activación inmediata", "description": "Inicia hoy mismo sin esperar vencimientos previos." }
+    ]
+  },
+  {
+    "key": "gym.subscription_cancel_used_policy",
+    "name": "Política de Anulación de Planes Consumidos",
+    "description": "Controla si una suscripción con asistencias registradas puede ser anulada.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "REQUIRE_ADMIN_AUTH",
+    "allowedScope": "TENANT",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Protege la integridad operativa y auditoría cuando un cliente ya utilizó sesiones del plan.",
+      "example": "REQUIRE_ADMIN_AUTH exige permiso subscriptions:cancel_used y motivo auditado."
+    },
+    "options": [
+      { "value": "REQUIRE_ADMIN_AUTH", "label": "Requiere permiso/autorización", "description": "Permite anular si el usuario tiene subscriptions:cancel_used." },
+      { "value": "BLOCK_USED_CANCELLATION", "label": "Bloquear si tiene consumo", "description": "Impide anular cualquier plan con used_count > 0." }
+    ]
+  },
+  {
+    "key": "gym.access_grace_days",
+    "name": "Días de Gracia en Control de Acceso",
+    "description": "Cantidad de días posteriores a la fecha de vencimiento durante los cuales se concede acceso con alerta ámbar (GRANTED_GRACE).",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "0",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Facilita la cobranza amigable en recepción sin bloquear inmediatamente al socio.",
+      "example": "Configura 3 para conceder hasta 3 días de tolerancia tras el vencimiento."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.subscription_expiring_warning_days",
+    "name": "Días de Aviso de Vencimiento Próximo",
+    "description": "Umbral de días restantes para resaltar la suscripción en estado ámbar 'Por vencer'.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "5",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Activa alertas visuales tempranas para fomentar renovaciones en mostrador y kiosco.",
+      "example": "Con 5 días, la tarjeta de check-in muestra advertencia ámbar desde 5 días antes de expirar."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_antipassback_minutes",
+    "name": "Ventana Anti-Rebote (Minutos)",
+    "description": "Tiempo mínimo entre dos ingresos válidos consecutivos cuando el anti-rebote aplica al plan.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "5",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita doble consumo accidental de sesiones por doble escaneo de QR o reingreso inmediato.",
+      "example": "5 minutos impide descontar 2 tiquetes si el socio escanea su QR dos veces seguidas."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_antipassback_mode",
+    "name": "Modo de Anti-Rebote en Asistencia",
+    "description": "Determina a qué tipos de planes se aplica la restricción anti-rebote.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "LIMITED_ONLY",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita descontar sesiones extra en packs limitados sin incomodar necesariamente en planes ilimitados.",
+      "example": "LIMITED_ONLY protege packs de sesiones o cupos diarios; ALL_PLANS aplica a toda membresía."
+    },
+    "options": [
+      { "value": "LIMITED_ONLY", "label": "Solo planes limitados", "description": "Aplica anti-rebote a packs de sesiones o límite diario." },
+      { "value": "ALL_PLANS", "label": "Todos los planes", "description": "Bloquea reingresos dentro de la ventana para cualquier plan." },
+      { "value": "DISABLED", "label": "Desactivado", "description": "No restringe reingresos consecutivos." }
+    ]
+  },
+  {
+    "key": "gym.access_multiplan_selection_strategy",
+    "name": "Prioridad de Consumo Multi-Plan",
+    "description": "Orden en que el motor elige entre múltiples suscripciones activas simultáneas de un socio.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "PRESERVE_LIMITED_FIRST",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Define si se priorizan planes ilimitados para conservar packs pagados por sesión o viceversa.",
+      "example": "PRESERVE_LIMITED_FIRST usa primero ilimitados vigentes y luego el pack más próximo a vencer (FEFO)."
+    },
+    "options": [
+      { "value": "PRESERVE_LIMITED_FIRST", "label": "Preservar limitados primero", "description": "Prioriza duración libre antes de consumir sesiones de packs (FEFO en packs)." },
+      { "value": "CONSUME_LIMITED_FIRST", "label": "Consumir limitados primero", "description": "Prioriza consumir sesiones limitadas próximas a vencer." }
+    ]
+  },
+  {
+    "key": "gym.access_offline_mode",
+    "name": "Modo Offline de Control de Acceso",
+    "description": "Comportamiento del Kiosco cuando la terminal pierde conectividad con el servidor.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "READ_ONLY_CACHE",
+    "allowedScope": "BRANCH",
+    "criticality": "HIGH",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Equilibra continuidad operativa sin internet frente al riesgo de accesos no validados online.",
+      "example": "OPTIMISTIC_ALLOW valida contra caché IndexedDB y encola el ingreso offline para sincronización posterior."
+    },
+    "options": [
+      { "value": "READ_ONLY_CACHE", "label": "Solo lectura caché", "description": "Consulta caché local pero advierte si no puede validar en servidor." },
+      { "value": "OPTIMISTIC_ALLOW", "label": "Permitir y encolar offline", "description": "Registra asistencia optimista OFFLINE_OPTIMISTIC en IndexedDB." }
+    ]
+  },
+  {
+    "key": "gym.kiosk_auto_reset_seconds",
+    "name": "Segundos de Auto-Reinicio en Kiosco",
+    "description": "Duración en segundos durante la cual /gym/kiosk muestra la tarjeta de acceso antes de volver al lector.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "5",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Ajusta la fluidez de la fila de entrada en torniquetes o tablets de recepción.",
+      "example": "5 segundos permite leer días/sesiones restantes antes de quedar listo para el siguiente socio."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_audio_mode",
+    "name": "Modo Auditivo de Control de Acceso",
+    "description": "Define si el kiosco y la recepción emiten pitido, voz hablada, ambos o silencio al validar un ingreso.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "BEEP_AND_SPEECH",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite al personal de caja escuchar el saludo o alerta sin mirar constantemente la pantalla del kiosco.",
+      "example": "BEEP_AND_SPEECH reproduce un tono audible seguido del mensaje hablado en voz alta."
+    },
+    "options": [
+      { "value": "SILENT", "label": "Silencioso", "description": "Sin sonido ni síntesis de voz." },
+      { "value": "BEEP_ONLY", "label": "Solo pitido", "description": "Emite únicamente tonos de confirmación o error." },
+      { "value": "SPEECH_ONLY", "label": "Solo voz", "description": "Lee el mensaje configurado mediante síntesis de voz." },
+      { "value": "BEEP_AND_SPEECH", "label": "Pitido + Voz", "description": "Emite pitido inicial y luego anuncia el resultado en voz." }
+    ]
+  },
+  {
+    "key": "gym.access_speech_granted_template",
+    "name": "Plantilla de Voz para Acceso Permitido",
+    "description": "Mensaje hablado cuando el socio ingresa con plan vigente. Soporta variables {nombre}, {plan} y {dias}.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "Bienvenido {nombre}",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Personaliza la bienvenida auditiva que escucha el socio y el cajero.",
+      "example": "Bienvenido {nombre}, tienes {dias} días en tu {plan}."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_speech_grace_template",
+    "name": "Plantilla de Voz para Período de Gracia",
+    "description": "Mensaje hablado cuando el ingreso se concede en período de gracia (alerta ámbar). Soporta {nombre}, {plan} y {dias}.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "Bienvenido {nombre}, tu plan está en período de gracia",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Recuerda amablemente al socio y al cajero que corresponde renovar pronto.",
+      "example": "Hola {nombre}, pasa por caja para renovar tu {plan}."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_speech_denied_template",
+    "name": "Plantilla de Voz para Acceso Denegado",
+    "description": "Mensaje hablado cuando el ingreso es rechazado. Soporta variables {nombre}, {plan} y {dias}.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "Acceso denegado, pase por recepción",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Alerta de inmediato en sala sin requerir lectura visual de la pantalla.",
+      "example": "Acceso denegado para {nombre}, pase por recepción."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.access_reception_audio_enabled",
+    "name": "Audio y Voz Activos en Recepción",
+    "description": "Habilita anuncios auditivos al validar ingresos manualmente desde la pantalla de Recepción (/gym/reception).",
+    "category": "GYM",
+    "type": "BOOLEAN",
+    "defaultValue": "false",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Útil si recepción no cuenta con pantalla Kiosco dedicada y desea confirmación auditiva.",
+      "example": "true activa los anuncios de voz en Recepción usando las mismas plantillas de la sucursal."
+    },
+    "options": []
+  },
+  {
+    "key": "gym.kiosk_input_strategy",
+    "name": "Estrategia de Lectura Independiente en Kiosco",
+    "description": "Define cómo recibe credenciales el Kiosco para permitir marcado de socios sin robar foco al cajero.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "STANDARD_FOCUS",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite usar un segundo lector USB, teclado o puerto serial exclusivamente para el Kiosco mientras el cajero cobra en otra ventana.",
+      "example": "LOCAL_BRIDGE_WS conecta el Kiosco al agente local tecton-kiosk-bridge.exe en 127.0.0.1."
+    },
+    "options": [
+      { "value": "STANDARD_FOCUS", "label": "Foco estándar (cámara / teclado normal)", "description": "Captura cámara QR y campo manual con foco en ventana." },
+      { "value": "WEB_SERIAL", "label": "Puerto Serial USB (Web Serial API)", "description": "Lectura directa desde lector configurado como puerto COM virtual." },
+      { "value": "LOCAL_BRIDGE_WS", "label": "Agente Local Windows (WebSocket Loopback)", "description": "Conecta con tecton-kiosk-bridge.exe sin necesidad de foco en el navegador." }
+    ]
+  },
+  {
+    "key": "gym.kiosk_bridge_ws_url",
+    "name": "URL WebSocket del Agente Local de Kiosco",
+    "description": "Dirección loopback local usada por /gym/kiosk cuando gym.kiosk_input_strategy es LOCAL_BRIDGE_WS.",
+    "category": "GYM",
+    "type": "STRING",
+    "defaultValue": "ws://127.0.0.1:18765/ws",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Debe apuntar siempre a loopback local (127.0.0.1 o localhost) para aislar hardware de la PC del terminal.",
+      "example": "ws://127.0.0.1:18765/ws"
+    },
+    "options": []
+  },
+  {
+    "key": "scheduling.attendance_dedup_minutes",
+    "name": "Ventana de Cómputo de Asistencias en Turnos (Minutos)",
+    "description": "Tiempo mínimo entre dos ingresos concedidos de un mismo socio para computarlos como asistencias válidas distintas al evaluar turnos y coaches. Toda marcación cruda permanece intacta en la bitácora.",
+    "category": "GYM",
+    "type": "INTEGER",
+    "defaultValue": "60",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Evita que un socio con plan libre que escanea dos veces seguidas por error duplique el conteo de asistentes en la evaluación de turnos.",
+      "example": "60 minutos cuenta como 1 asistencia si el socio marca a las 07:00 y vuelve a pasar a las 07:05, sin bloquear su entrada ni borrar la bitácora."
+    },
+    "options": []
+  },
+  {
+    "key": "staff.attendance_enforcement_mode",
+    "name": "Control de Asistencia del Personal",
+    "description": "Define si el cumplimiento de turnos del personal se asume desde el calendario (con excepciones manuales) o exige marcación física del colaborador.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "OPEN_BY_SCHEDULE",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Permite operar ágilmente asumiendo cobertura del calendario mientras no exista reloj o kiosco obligatorio para el personal.",
+      "example": "OPEN_BY_SCHEDULE asume cubiertos los turnos sin ausencia ni cancelación; STRICT_CHECKIN exigirá fichaje en Etapa 2."
+    },
+    "options": [
+      { "value": "OPEN_BY_SCHEDULE", "label": "Abierto por calendario (con excepciones)", "description": "Asume cobertura según calendario salvo ausencias, suplencias o cancelaciones registradas." },
+      { "value": "STRICT_CHECKIN", "label": "Estricto por marcación de personal (Etapa 2)", "description": "Exigirá marcación del colaborador con su credencial en Recepción o Kiosco." }
+    ]
+  }
+]

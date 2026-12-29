@@ -36,29 +36,39 @@ fi
 # 2. Verificar disponibilidad de los servidores
 echo -e "\n${BLUE}[1/2] Verificando estado de los servicios...${NC}"
 
-BACKEND_UP=false
-FRONTEND_UP=false
-
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/api/v1/auth/login >/dev/null 2>&1; then
-    BACKEND_UP=true
-    echo -e "${GREEN}✓ Backend Spring Boot activo en http://localhost:8080${NC}"
+if [ -n "${E2E_BASE_URL:-}" ]; then
+    HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${E2E_BASE_URL}" || true)
+    if [ -n "$HTTP_CODE" ] && [ "$HTTP_CODE" != "000" ] && [ "$HTTP_CODE" -lt 500 ]; then
+        echo -e "${GREEN}✓ Entorno externo activo en ${E2E_BASE_URL} (HTTP ${HTTP_CODE})${NC}"
+    else
+        echo -e "${RED}✘ E2E_BASE_URL (${E2E_BASE_URL}) no responde correctamente (HTTP ${HTTP_CODE:-000}).${NC}"
+        exit 1
+    fi
 else
-    echo -e "${YELLOW}⚠ Backend no responde en http://localhost:8080${NC}"
-    echo -e "  Asegúrate de levantarlo con: ./backend/mvnw spring-boot:run"
-fi
+    BACKEND_UP=false
+    FRONTEND_UP=false
 
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:4200 >/dev/null 2>&1; then
-    FRONTEND_UP=true
-    echo -e "${GREEN}✓ Frontend Angular activo en http://localhost:4200${NC}"
-else
-    echo -e "${YELLOW}⚠ Frontend no responde en http://localhost:4200${NC}"
-    echo -e "  Asegúrate de levantarlo con: cd frontend && npm start"
-fi
+    if curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/api/v1/auth/login >/dev/null 2>&1; then
+        BACKEND_UP=true
+        echo -e "${GREEN}✓ Backend Spring Boot activo en http://localhost:8080${NC}"
+    else
+        echo -e "${YELLOW}⚠ Backend no responde en http://localhost:8080${NC}"
+        echo -e "  Asegúrate de levantarlo con: ./backend/mvnw spring-boot:run"
+    fi
 
-if [ "$BACKEND_UP" = false ] || [ "$FRONTEND_UP" = false ]; then
-    echo -e "\n${RED}Error: Ambos servidores deben estar en ejecución para correr las pruebas E2E.${NC}"
-    echo -e "Por favor inicia los servicios y vuelve a ejecutar este script."
-    exit 1
+    if curl -s -o /dev/null -w "%{http_code}" http://localhost:4200 >/dev/null 2>&1; then
+        FRONTEND_UP=true
+        echo -e "${GREEN}✓ Frontend Angular activo en http://localhost:4200${NC}"
+    else
+        echo -e "${YELLOW}⚠ Frontend no responde en http://localhost:4200${NC}"
+        echo -e "  Asegúrate de levantarlo con: cd frontend && npm start"
+    fi
+
+    if [ "$BACKEND_UP" = false ] || [ "$FRONTEND_UP" = false ]; then
+        echo -e "\n${RED}Error: Ambos servidores deben estar en ejecución para correr las pruebas E2E.${NC}"
+        echo -e "Por favor inicia los servicios y vuelve a ejecutar este script."
+        exit 1
+    fi
 fi
 
 # 3. Localizar binario de Playwright

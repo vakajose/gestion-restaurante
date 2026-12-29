@@ -1,6 +1,8 @@
 package com.restaurant.app.core.security;
 
-import com.restaurant.app.core.common.repository.BranchRepository;
+import com.restaurant.app.core.common.BranchOwnershipCacheService;
+import com.restaurant.app.core.entitlements.api.EntitlementBlockedException;
+import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,16 +33,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String BRANCH_ID_HEADER = "X-Branch-Id";
 
     private final JwtService jwtService;
-    private final BranchRepository branchRepository;
+    private final BranchOwnershipCacheService branchOwnershipCacheService;
+    private final TenantEntitlementService tenantEntitlementService;
     private final ObjectMapper objectMapper;
 
     public JwtAuthenticationFilter(
         JwtService jwtService,
-        BranchRepository branchRepository,
+        BranchOwnershipCacheService branchOwnershipCacheService,
+        TenantEntitlementService tenantEntitlementService,
         ObjectMapper objectMapper
     ) {
         this.jwtService = jwtService;
-        this.branchRepository = branchRepository;
+        this.branchOwnershipCacheService = branchOwnershipCacheService;
+        this.tenantEntitlementService = tenantEntitlementService;
         this.objectMapper = objectMapper;
     }
 
@@ -59,6 +64,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (contextOpt.isPresent()) {
                     TenantContext tenantContext = contextOpt.get();
 
+                    try {
+                        tenantEntitlementService.assertLoginAllowed(tenantContext.tenantId());
+                    } catch (EntitlementBlockedException blockedEx) {
+                        sendProblemDetail(response, request, HttpStatus.FORBIDDEN, blockedEx.getMessage(), blockedEx.getErrorCode());
+                        return;
+                    }
+
                     // Procesamiento y validación contextual de la cabecera X-Branch-Id
                     String branchHeader = request.getHeader(BRANCH_ID_HEADER);
                     if (branchHeader != null && !branchHeader.isBlank()) {
@@ -70,10 +82,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             return;
                         }
 
-                        // Validar que la sucursal exista y pertenezca al tenant del token
-                        boolean branchExistsInTenant = branchRepository
-                            .findByTenantIdAndId(tenantContext.tenantId(), requestedBranchId)
-                            .isPresent();
+                        // Validar que la sucursal exista y pertenezca al tenant del token (cacheado en Caffeine)
+                        boolean branchExistsInTenant = branchOwnershipCacheService
+                            .existsInTenant(tenantContext.tenantId(), requestedBranchId);
 
                         if (!branchExistsInTenant) {
                             sendProblemDetail(response, request, HttpStatus.FORBIDDEN, "La sucursal no existe o no pertenece a la empresa actual");
@@ -94,7 +105,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     List<SimpleGrantedAuthority> authorities = new ArrayList<>();
                     authorities.add(new SimpleGrantedAuthority("ROLE_" + tenantContext.role()));
-                    if (tenantContext.permissions() != null) {
+                    boolean isFullAdmin = "SUPERADMIN".equalsIgnoreCase(tenantContext.role())
+                        || "ADMIN_TENANT".equalsIgnoreCase(tenantContext.role())
+                        || (tenantContext.permissions() != null && tenantContext.permissions().contains("*"));
+
+                    if (isFullAdmin) {
+                        authorities.add(new SimpleGrantedAuthority("*"));
+                        for (String perm : SystemPermissions.ALL_PERMISSIONS) {
+                            authorities.add(new SimpleGrantedAuthority(perm));
+                        }
+                    } else if (tenantContext.permissions() != null) {
                         for (String perm : tenantContext.permissions()) {
                             authorities.add(new SimpleGrantedAuthority(perm));
                         }
@@ -123,12 +143,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         HttpStatus status,
         String detail
     ) throws IOException {
+        sendProblemDetail(response, request, status, detail, null);
+    }
+
+    private void sendProblemDetail(
+        HttpServletResponse response,
+        HttpServletRequest request,
+        HttpStatus status,
+        String detail,
+        String errorCode
+    ) throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
 
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, detail);
         problemDetail.setTitle(status.getReasonPhrase());
         problemDetail.setInstance(URI.create(request.getRequestURI()));
+        if (errorCode != null && !errorCode.isBlank()) {
+            problemDetail.setProperty("errorCode", errorCode);
+        }
 
         objectMapper.writeValue(response.getOutputStream(), problemDetail);
     }

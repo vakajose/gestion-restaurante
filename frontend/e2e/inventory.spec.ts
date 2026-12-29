@@ -1,69 +1,59 @@
 import { test, expect } from '@playwright/test';
+import { AuthPage } from './pages/auth.page';
 
-test.describe('Inventario Físico y Kardex (TailwindAdmin)', () => {
+test.describe('Inventario y Almacén PB-100 (4 Pestañas y Extensiones)', () => {
   test.beforeEach(async ({ page }) => {
-    // Autenticar previamente con Admin
-    await page.goto('/auth/login');
-    await page.locator('[data-testid="demo-admin-btn"]').click();
-    await page.locator('[data-testid="login-submit-btn"]').click();
-    await page.waitForURL('**/company', { timeout: 15000 });
+    const auth = new AuthPage(page);
+    await auth.loginAsAdmin();
   });
 
-  test('debe navegar a Inventario y mostrar los KPIs ejecutivos', async ({ page }) => {
+  test('debe mostrar exactamente las 4 pestañas operativas de Inventario', async ({ page }) => {
     await page.goto('/inventory');
-    await expect(page.locator('h1')).toContainText('Inventario Físico y Kardex');
+    await expect(page.locator('h1')).toContainText('Inventario y Almacén');
 
-    // Verificar tarjetas KPI
-    await expect(page.locator('text=Insumos Registrados')).toBeVisible();
-    await expect(page.locator('text=Valorización de Stock')).toBeVisible();
-    await expect(page.locator('text=Alertas de Stock Mínimo')).toBeVisible();
-
-    // Pestañas
-    await expect(page.locator('[data-testid="tab-stock"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-stock"]')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-testid="tab-batch-load"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-counts"]')).toBeVisible();
     await expect(page.locator('[data-testid="tab-kardex"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-batch-history"]')).toHaveCount(0);
   });
 
-  test('debe listar los insumos con sus existencias, unidad y estado', async ({ page }) => {
+  test('debe abrir el Importador de Catálogo Inicial (.xlsx), verificar footer de Nuevo Artículo y volver a Stock', async ({ page }) => {
     await page.goto('/inventory');
-    await expect(page.locator('[data-testid="stock-table"]')).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="create-inventory-item-btn"] button').click();
+    await expect(page.locator('[data-testid="item-master-drawer"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="save-item-btn"]')).toBeVisible();
+    await page.locator('[data-testid="ui-drawer-close-btn"]').click();
 
-    // Verificar presencia de insumos demo
-    await expect(page.locator('text=Carne de Res molida')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=Pan de Hamburguesa')).toBeVisible();
-    await expect(page.locator('text=Queso Cheddar')).toBeVisible();
+    await page.locator('[data-testid="open-bulk-onboarding-btn"] button').click();
+
+    await expect(page.locator('[data-testid="extension-bulk-onboarding"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="bulk-download-template-btn"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-batch-load"]')).toHaveCount(0);
+
+    await page.locator('[data-testid="module-context-back-btn"]').click();
+    await expect(page.locator('[data-testid="tab-batch-load"]')).toBeVisible();
   });
 
-  test('debe alternar a la pestaña de Kardex y mostrar el historial de movimientos', async ({ page }) => {
+  test('debe alternar a Conteo Físico y abrir su extensión de Historial', async ({ page }) => {
     await page.goto('/inventory');
+    await page.locator('[data-testid="tab-counts"]').click();
+    await expect(page.locator('[data-testid="blind-count-toggle"]')).toBeVisible({ timeout: 10000 });
 
-    const kardexTab = page.locator('[data-testid="tab-kardex"]');
-    await kardexTab.click();
+    await page.locator('[data-testid="open-count-history-btn"] button').click();
+    await expect(page.locator('[data-testid="extension-count-history"]')).toBeVisible();
+  });
+
+  test('debe alternar a Kardex y Bajas y abrir el drawer plano de ajuste tipificado', async ({ page }) => {
+    await page.goto('/inventory');
+    await page.locator('[data-testid="tab-kardex"]').click();
 
     await expect(page.locator('[data-testid="kardex-table"]')).toBeVisible({ timeout: 10000 });
-    // Debe listar al menos movimientos de inventario inicial o ventas
-    await expect(page.locator('text=Total movimientos registrados:')).toBeVisible();
-  });
-
-  test('debe abrir modal de ajuste físico y actualizar la cantidad', async ({ page }) => {
-    await page.goto('/inventory');
-
-    // Clic en el primer botón de ajuste de stock
-    const adjustBtn = page.locator('button:has-text("⚙️ Ajustar Stock")').first();
-    await expect(adjustBtn).toBeVisible({ timeout: 10000 });
-    await adjustBtn.click();
-
-    // Modal de ajuste visible
-    await expect(page.locator('h2:has-text("Ajuste de Inventario Físico")')).toBeVisible();
-
-    // Modificar cantidad física
-    const qtyInput = page.locator('[data-testid="new-quantity-input"]');
-    await qtyInput.fill('45.0000');
-
-    // Confirmar ajuste
-    await page.locator('[data-testid="confirm-adjust-btn"]').click();
-
-    // Verificar alerta de éxito y modal cerrado
-    await expect(page.locator('text=actualizado a 45')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('h2:has-text("Ajuste de Inventario Físico")')).not.toBeVisible();
+    await expect(page.locator('[data-testid="open-writeoff-drawer-btn"]')).toHaveCount(1);
+    await page.locator('[data-testid="open-writeoff-drawer-btn"] button').click();
+    await expect(page.locator('[data-testid="writeoff-drawer"]')).toBeVisible();
+    await expect(page.locator('[data-testid="adj-dir-out"]')).toBeVisible();
+    await expect(page.locator('[data-testid="adj-dir-in"]')).toBeVisible();
+    await expect(page.locator('[data-testid="confirm-writeoff-btn"]')).toBeVisible();
   });
 });

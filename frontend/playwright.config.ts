@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const baseURL = process.env['E2E_BASE_URL'] || 'http://localhost:4200';
+const skipWebServer = Boolean(process.env['E2E_BASE_URL']);
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60000,
@@ -10,7 +13,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
-    baseURL: 'http://localhost:4200',
+    baseURL,
     trace: 'retain-on-failure',
     screenshot: 'on',
     video: 'retain-on-failure',
@@ -21,10 +24,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: 'npm start',
-    url: 'http://localhost:4200',
-    reuseExistingServer: true,
-    timeout: 120000,
-  },
+  webServer: skipWebServer
+    ? undefined
+    : {
+        command: 'npm start',
+        url: 'http://localhost:4200',
+        reuseExistingServer: true,
+        timeout: 120000,
+      },
 });

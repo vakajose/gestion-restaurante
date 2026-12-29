@@ -2,6 +2,7 @@ package com.restaurant.app.modules.catalog.api;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,10 +22,6 @@ public interface CatalogPublicApi {
 
     Optional<DishDto> findDishById(UUID dishId);
 
-    List<IngredientDto> getAllIngredients(UUID tenantId);
-
-    Optional<IngredientDto> findIngredientById(UUID ingredientId);
-
     List<ComboDto> getActiveCombosForBranch(UUID tenantId, UUID branchId);
 
     Optional<ComboDto> findComboById(UUID comboId);
@@ -36,4 +33,14 @@ public interface CatalogPublicApi {
     void assignModifierGroupsToDish(UUID tenantId, UUID dishId, List<UUID> groupIds);
 
     List<ModifierGroupDto> getModifierGroupsForDish(UUID dishId);
+
+    void seedDemoCatalog(UUID tenantId, UUID branchId, String businessTemplate);
+
+    long countDishesByTenant(UUID tenantId, boolean activeOnly);
+
+    Map<UUID, BigDecimal> getCatalogBaseCosts(UUID tenantId, UUID branchId);
+
+    default void deactivateSellableIfActive(UUID tenantId, UUID sellableId) {
+        // Implementación opcional según módulo
+    }
 }

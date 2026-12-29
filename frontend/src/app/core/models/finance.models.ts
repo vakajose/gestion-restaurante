@@ -1,6 +1,19 @@
-export type ShiftStatus = 'OPEN' | 'CLOSED';
+import { BranchServiceSessionDto } from './catalog.models';
+
+export type ShiftStatus = 'OPEN' | 'CLOSED' | 'CONSOLIDATED';
 export type ExpenseType = 'DAILY_OPERATIONAL' | 'MONTHLY_FIXED_PRORATED';
 export type ApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+
+export function formatExpenseTypeLabel(expenseType: ExpenseType | string | null | undefined): string {
+  switch (expenseType) {
+    case 'DAILY_OPERATIONAL':
+      return 'Operativo Diario';
+    case 'MONTHLY_FIXED_PRORATED':
+      return 'Fijo Mensual Prorrateado';
+    default:
+      return expenseType || 'Otro Gasto';
+  }
+}
 
 export interface CashShiftDto {
   id: string;
@@ -10,22 +23,30 @@ export interface CashShiftDto {
   openedByName?: string;
   closedBy?: string;
   closedByName?: string;
+  consolidatedBy?: string;
+  consolidatedByName?: string;
   openedAt: string;
   closedAt?: string;
+  consolidatedAt?: string;
+  consolidationNotes?: string;
   initialCash: number;
   totalCashSales: number;
   totalCardSales: number;
   totalOtherSales: number;
   totalCashExpenses: number;
+  totalCashRefunds?: number;
   expectedCash?: number;
   actualCash?: number;
   difference?: number;
   status: ShiftStatus;
+  salesByPaymentMethod?: Record<string, number>;
 }
 
 export interface OpenShiftRequest {
   branchId: string;
   initialCash: number;
+  menuTemplateId?: string | null;
+  customQuotas?: Record<string, number> | null;
 }
 
 export interface CloseShiftRequest {
@@ -74,4 +95,100 @@ export interface CashShiftSummaryDto {
   totalOrders: number;
   approvedExpensesCount: number;
   pendingExpensesCount: number;
+}
+
+export type AuthorizationRequestType = 'EXPENSE' | 'ORDER_CANCELLATION' | 'SUBSCRIPTION_UNPAID';
+export type AuthorizationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type AuthorizationChannel = 'IN_SITU_PIN' | 'REMOTE_SESSION';
+
+export interface ShiftAuthorizationDto {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  cashShiftId?: string;
+  requestType: AuthorizationRequestType;
+  referenceId?: string;
+  requestedBy: string;
+  requestedByName?: string;
+  amount?: number;
+  status: AuthorizationStatus;
+  justification?: string;
+  decidedBy?: string;
+  decidedByName?: string;
+  decisionNotes?: string;
+  decisionChannel?: AuthorizationChannel;
+  createdAt: string;
+  decidedAt?: string;
+}
+
+export interface CreateShiftAuthorizationRequest {
+  branchId: string;
+  cashShiftId?: string;
+  requestType: AuthorizationRequestType;
+  referenceId?: string;
+  amount?: number;
+  justification?: string;
+}
+
+export interface ValidatePinRequest {
+  branchId?: string;
+  pin: string;
+}
+
+export interface ValidatePinResponse {
+  valid: boolean;
+  supervisorId?: string;
+  supervisorName?: string;
+}
+
+export interface DecideAuthorizationRequest {
+  notes?: string;
+}
+
+export interface OrderPaymentSummaryDto {
+  paymentMethod: string;
+  amount: number;
+}
+
+export interface OrderAuditSummaryDto {
+  id: string;
+  ticketNumber: string;
+  createdAt: string;
+  customerName?: string;
+  paymentMethod: string;
+  totalAmount: number;
+  orderStatus: string;
+  orderType: string;
+  cancellationReason?: string;
+  payments?: OrderPaymentSummaryDto[];
+  receiptPrintCount?: number;
+  lastPrintedAt?: string | null;
+}
+
+export interface ShiftAuditDetailDto {
+  shift: CashShiftDto;
+  cashSales: number;
+  cardSales: number;
+  qrSales: number;
+  transferSales: number;
+  orders: OrderAuditSummaryDto[];
+  expenses: ExpenseDto[];
+  refunds: OrderAuditSummaryDto[];
+}
+
+export interface ServiceSessionOverviewDto {
+  session: BranchServiceSessionDto;
+  shifts: CashShiftDto[];
+  openShiftsCount: number;
+  closedShiftsCount: number;
+  totalInitialCash: number;
+  totalCashSales: number;
+  totalCardSales: number;
+  totalOtherSales: number;
+  totalCashExpenses: number;
+  totalCashRefunds: number;
+  totalExpectedCash: number;
+  totalActualCash: number;
+  totalDifference: number;
+  salesByPaymentMethod?: Record<string, number>;
 }

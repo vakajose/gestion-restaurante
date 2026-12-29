@@ -68,9 +68,11 @@ class OrderController {
     @GetMapping
     public ResponseEntity<List<OrderDto>> getOrders(
         @RequestParam(value = "branchId", required = false) UUID branchId,
-        @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+        @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @RequestParam(value = "cashShiftId", required = false) UUID cashShiftId,
+        @RequestParam(value = "cashierId", required = false) UUID cashierId
     ) {
-        List<OrderDto> orders = orderService.getOrders(branchId, date);
+        List<OrderDto> orders = orderService.getOrders(branchId, date, cashShiftId, cashierId);
         return ResponseEntity.ok(orders);
     }
 
@@ -78,6 +80,26 @@ class OrderController {
     public ResponseEntity<OrderDto> getOrderById(@PathVariable("orderId") UUID orderId) {
         OrderDto order = orderService.getOrderById(orderId);
         return ResponseEntity.ok(order);
+    }
+
+    @PostMapping("/{orderId}/cancel")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('pos:access', 'pos:void_item') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    public ResponseEntity<OrderDto> cancelOrder(
+        @PathVariable("orderId") UUID orderId,
+        @Valid @RequestBody com.restaurant.app.modules.pos.api.CancelOrderRequest request
+    ) {
+        UUID tenantId = com.restaurant.app.core.security.TenantContextHolder.getRequiredTenantId();
+        UUID userId = com.restaurant.app.core.security.TenantContextHolder.getUserId();
+        OrderDto order = orderService.cancelOrder(tenantId, orderId, request, userId);
+        return ResponseEntity.ok(order);
+    }
+
+    @PostMapping("/{orderId}/prints")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('pos:access', 'finance:read', 'finance:manage_shifts') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    public ResponseEntity<OrderDto> recordOrderPrint(@PathVariable("orderId") UUID orderId) {
+        UUID tenantId = com.restaurant.app.core.security.TenantContextHolder.getRequiredTenantId();
+        UUID userId = com.restaurant.app.core.security.TenantContextHolder.getUserId();
+        return ResponseEntity.ok(orderService.recordReceiptPrint(tenantId, orderId, userId));
     }
 
     // -------------------------------------------------------------------------

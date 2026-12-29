@@ -174,6 +174,8 @@ class CompanyIntegrationTests {
     @Test
     @DisplayName("PATCH /api/v1/branches/{id}/status conmuta estado de la sucursal")
     void toggleBranchStatusSuccess() throws Exception {
+        branchRepository.save(new Branch(testTenant.getId(), "Sucursal Respaldo Toggle", "America/La_Paz"));
+
         String body = """
             {
                 "isActive": false
@@ -194,5 +196,39 @@ class CompanyIntegrationTests {
                 .content("{\"isActive\": true}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/public/tenants/{slug} retorna metadata pública segura sin requerir JWT (PB-082)")
+    void getPublicTenantMetadataSuccessWithoutAuth() throws Exception {
+        testTenant.setLogoUrl("https://cdn.example.com/logo.png");
+        tenantRepository.save(testTenant);
+
+        mockMvc.perform(get("/api/v1/public/tenants/" + testTenant.getSlug().toUpperCase()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.slug").value(testTenant.getSlug()))
+            .andExpect(jsonPath("$.commercialName").value(testTenant.getLegalName()))
+            .andExpect(jsonPath("$.logoUrl").value("https://cdn.example.com/logo.png"))
+            .andExpect(jsonPath("$.active").value(true))
+            .andExpect(jsonPath("$.nitOrTaxId").doesNotExist())
+            .andExpect(jsonPath("$.id").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/public/tenants/{slug} retorna 404 RFC 7807 cuando el tenant no existe o está inactivo (PB-082)")
+    void getPublicTenantMetadataReturns404ProblemDetailWhenMissingOrInactive() throws Exception {
+        mockMvc.perform(get("/api/v1/public/tenants/slug-inexistente-999"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"))
+            .andExpect(jsonPath("$.title").value("Recurso no encontrado"));
+
+        testTenant.setActive(false);
+        tenantRepository.save(testTenant);
+
+        mockMvc.perform(get("/api/v1/public/tenants/" + testTenant.getSlug()))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"));
     }
 }

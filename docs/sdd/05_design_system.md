@@ -1,157 +1,141 @@
 ---
-title: "05. Sistema de Diseño - Especificación TailwindAdmin v2.0"
+title: "05. Sistema de Diseño - Especificación TailwindAdmin v3.0 (Dynamic Theme & UI Kit)"
 category: "sdd"
 tags:
   - sdd
   - design-system
   - tailwindcss
-  - ui
-last_updated: "2026-10-25"
+  - ui-kit
+  - solar-icons
+  - dynamic-themes
+last_updated: "2026-11-17"
 status: "verified"
 ---
 
-# 05. Sistema de Diseño - Especificación TailwindAdmin v2.0
+# 05. Sistema de Diseño - Especificación TailwindAdmin v3.0 (Dynamic Theme & UI Kit)
 
+> [!IMPORTANT]
+> Esta especificación define la arquitectura visual **v3.0** del ERP basada en **TailwindAdmin**, incorporando el **Motor de Temas Dinámico en Caliente (`CSS Custom Properties`)**, el **Shell Colapsable Universal (`270px` / `76px` / `0px`)**, la **Escala Canónica de Capas (`z-index`)**, la **Iconografía Vectorial Offline-First (`Solar` / `Tabler`)** y la **Suite de 13 Componentes Web Standalone (`UI Kit`)** en `frontend/src/app/shared/components/ui/` (más `BottomSheetComponent` en `shared/components/bottom-sheet/`). Ver [ADR-0014](../adr/0014_tailwindadmin_v3_dynamic_theme_and_uikit.md).
+> *(Para el sistema visual en React 19 del Backoffice SaaS con variables `--bo-*` y `darkMode: 'class'`, ver [04_backoffice_frontend_react_spec.md](../backoffice/sdd/04_backoffice_frontend_react_spec.md)).*
 
-## 1. Identidad Visual y Filosofía de Diseño
-El sistema de diseño de la aplicación se fundamenta en la plantilla **TailwindAdmin**, ofreciendo una interfaz administrativa moderna, limpia, de alto contraste visual y pensada para la alta velocidad operativa requerida en terminales de Punto de Venta (POS) y paneles ERP de restaurantes.
+---
 
-### Principios Clave:
-1. **Claridad sobre saturación:** Eliminación de gradientes de neón fluorescentes o fondos ruidosos. Fondos suaves y superficies sobrias.
-2. **Elevación y Profundidad:** Sombras suaves multicapa (`--theme-shadow-md`) que separan claramente las tarjetas del canvas de fondo sin saturar.
-3. **Escala Relativa y Accesibilidad:** Tipografía basada en unidades estándar (`rem`) sobre la fuente `DM Sans`, garantizando que el zoom nativo del navegador (`Ctrl +` / táctil) escale armónicamente textos y contenedores.
-4. **Modo Oscuro de Alto Contraste:** Superficies oscuras en `#202938` y `#2a3547` con bordes `#333f55` y textos en blanco/gris claro (`#7c8fac`) cumpliendo WCAG AA.
+## 1. Identidad Visual y Principios de Diseño
+
+1. **Jerarquía de Superficies y Cero Fatiga Visual (`OBS-UI-01`):** Separación clara entre el lienzo de fondo (`--bg-canvas`: `#f1f5f9`), superficies elevadas (`--bg-surface`: `#ffffff`) y barra lateral (`--bg-sidebar`), con bordes nítidos (`1px solid #dce3ec`) y sombras multicapa (`--theme-shadow-md`).
+2. **Motor de Temas en Caliente (`Zero-Reload`):** Variables CSS en `:root` actualizadas por `ThemeService` en `0ms` entre Modo Claro/Oscuro, 3 presets de superficie, 5 paletas de marca y 2 modos de colapso de sidebar.
+3. **Escala Relativa y Accesibilidad (WCAG 2.2 AA):** Tipografía `DM Sans` en unidades `rem` y paleta de alto contraste reforzado para insignias (`<app-badge>`) en claro y oscuro.
+4. **Iconografía Vectorial Offline-First:** Trazos SVG locales de **Solar Icons** (CC BY 4.0) y **Tabler Icons** (MIT) en `<app-icon>` (sin dependencias de CDN externo), junto a emojis gastronómicos en categorías/menús.
 
 ---
 
 ## 2. Tipografía y Radios de Borde
 
-### 2.1. Tipografía Base
-- **Fuente Principal:** [DM Sans](https://fonts.google.com/specimen/DM+Sans) (`DM Sans, sans-serif`).
-- **Pesos Utilizados:** Regular (400), Medium (500), SemiBold (600), Bold (700).
-- **Jerarquía Tipográfica:**
-  - `H1 - H6`: `font-semibold text-link dark:text-white` (Light: `#2a3547`, Dark: `#ffffff`).
-  - `Body`: `text-sm text-bodytext dark:text-darklink` (Light: `#5a6a85`, Dark: `#7c8fac`).
-  - `Card Title`: `text-lg font-semibold text-link dark:text-white`.
-  - `Card Subtitle`: `text-sm text-bodytext dark:text-darklink`.
-  - `Captions / Subencabezados`: `text-xs font-bold uppercase tracking-wider text-bodytext/70 dark:text-darklink/70`.
-
-### 2.2. Radios de Borde (`Border Radius`)
-- `rounded-md`: `7px` (predeterminado para cards, botones, inputs y paneles modales).
-- `rounded-sm`: `4px` (insignias compactas y checkboxes).
-- `rounded-full`: `9999px` (avatares circulares, pills de estado y conmutadores).
+- **Fuente Principal:** `DM Sans, sans-serif` (pesos `400`, `500`, `600`, `700`).
+  - `H1 - H6`: `font-semibold text-link dark:text-white`
+  - `Body`: `text-sm text-bodytext dark:text-darklink`
+  - `Card Title`: `text-lg font-semibold text-link dark:text-white`
+- **Radios de Borde:** `rounded-sm` (`4px`), `rounded-md` (`7px`), `rounded-lg` (`10px`), `rounded-full` (`9999px`).
 
 ---
 
-## 3. Paleta de Colores y Tokens Semánticos (OKLCH + Hex)
+## 3. Motor de Temas Dinámico en Caliente (`ThemeService` & `frontend/src/styles.css`)
 
-TailwindAdmin define una paleta cromática semántica en OKLCH nativo con equivalencias exactas en RGB/Hex:
+```mermaid
+flowchart LR
+    UI["<app-theme-customizer>\nPopover de Apariencia"] --> TS["ThemeService (Signals)\nthemeMode | surfacePreset | brandPalette | sidebarCollapseMode"]
+    TS --> LS["localStorage ('app_ui_preferences')"]
+    TS --> ATTR["Atributos <html>\nclass='light|dark', data-surface, data-brand"]
+    ATTR --> CSS["CSS Custom Properties (:root)\n--bg-canvas, --bg-surface, --color-primary..."]
+```
 
-| Token Semántico | Valor OKLCH | Valor Hex | Rol y Aplicación en la Interfaz |
-| :--- | :--- | :--- | :--- |
-| `primary` | `oklch(65.33% 0.184 266.79)` | `#5d87ff` | Color de marca, botones principales, enlaces activos, foco |
-| `primary-emphasis` | `oklch(58.11% 0.161 266.76)` | `#4570ea` | Estado hover y active de elementos primarios |
-| `lightprimary` | `oklch(65.33% 0.184 266.79 / 12.5%)` | `#ecf2ff` | Fondo del login, hover en menú lateral, badges primarios |
-| `secondary` | `oklch(76.32% 0.139 237.20)` | `#49beff` | Acciones secundarias, badges de apoyo |
-| `secondary-emphasis` | `oklch(67.79% 0.122 236.84)` | `#2ba8fb` | Hover secundario |
-| `lightsecondary` | `oklch(76.32% 0.139 237.20 / 12.5%)` | `#e8f7ff` | Banners promocionales o informativos |
-| `success` | `oklch(80.48% 0.150 174.63)` | `#13deb9` | Pagos confirmados, sincronizado con éxito, stock disponible |
-| `lightsuccess` | `oklch(98.05% 0.027 182.42)` | `#e6fffa` | Fondo de alertas e insignias de éxito |
-| `warning` | `oklch(80.94% 0.165 74.03)` | `#ffae1f` | Turnos pendientes, alertas de stock mínimo |
-| `lightwarning` | `oklch(97.29% 0.023 82.12)` | `#fef5e5` | Fondo de advertencias |
-| `error` | `oklch(74.75% 0.144 35.82)` | `#fa896b` | Alertas de error, pedidos cancelados, fallas de red |
-| `lighterror` | `oklch(95.74% 0.019 38.15)` | `#fdede8` | Fondo de alertas RFC 7807 Problem Details |
-| `info` | `oklch(68.98% 0.165 257.10)` | `#539bff` | Indicadores de contexto, notas informativas |
-| `lightinfo` | `oklch(96.13% 0.017 256.28)` | `#ebf3fe` | Fondo de insignias informativas |
-| `white` | `oklch(100% 0 0)` | `#ffffff` | Fondo de tarjetas y paneles en modo claro |
-| `dark` | `oklch(27.84% 0.027 257.53)` | `#202938` / `#2a3547` | Superficie de fondo general y tarjetas en modo oscuro |
-| `border` | `oklch(95.50% 0.009 242.84)` | `#eaeff4` | Bordes estructurales de tarjetas, tablas y encabezados |
-| `bordergray` | `oklch(92.03% 0.015 260.73)` | `#dfe5ef` | Bordes de inputs y formularios |
-| `darkborder` | `oklch(36.67% 0.041 262.29)` | `#333f55` | Bordes y divisores en modo oscuro |
-| `link` | `oklch(32.70% 0.035 260.11)` | `#2a3547` | Color de texto principal en modo claro |
-| `bodytext` | `oklch(52.16% 0.047 260.80)` | `#5a6a85` | Color de texto descriptivo y párrafos |
-| `darklink` | `oklch(64.54% 0.049 258.74)` | `#7c8fac` | Color de texto secundario en modo oscuro |
-| `lightgray` | `oklch(98.07% 0.005 247.88)` | `#f6f9fc` | Canvas de fondo general (dashboard) en modo claro |
+### 3.1 Superficies (`data-surface`)
+| Variable CSS | Clase Tailwind | `slate-clean` (Default) | `warm-tinted` | `dark-nav` | `.dark` |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `--bg-canvas` | `bg-canvas` | `#f1f5f9` | `#f3f5f8` | `#f1f5f9` | `#141c2b` |
+| `--bg-surface` | `bg-surface` | `#ffffff` | `#ffffff` | `#ffffff` | `#1e293b` |
+| `--bg-sidebar` | `bg-sidebar` | `#ffffff` | `#f8fafc` | `#1e293b` | `#1e293b` |
+| `--bg-topbar` | `bg-topbar` | `rgba(255,255,255,0.92)` | `rgba(255,255,255,0.92)` | `rgba(255,255,255,0.92)` | `rgba(30,41,59,0.92)` |
+| `--border-default` | `border-border` | `#dce3ec` | `#e2e8f0` | `#dce3ec` | `#334155` |
+| `--text-heading` | `text-link` | `#1e293b` | `#1e293b` | `#1e293b` | `#f8fafc` |
+| `--text-body` | `text-bodytext` | `#475569` | `#475569` | `#475569` | `#94a3b8` |
 
----
-
-## 4. Elevación y Sombras Multicapa
-
-TailwindAdmin abandona las sombras duras de color negro sólido en favor de sombras multicapa con tinte azul pizarra:
-
-* **Sombra General (`--theme-shadow-md`):**
-  `rgba(145, 158, 171, 0.2) 0px 0px 2px 0px, rgba(145, 158, 171, 0.12) 0px 12px 24px -4px`
-* **Sombra Modo Oscuro (`--theme-shadow-dark-md`):**
-  `rgba(0, 0, 0, 0.3) 0px 0px 2px 0px, rgba(0, 0, 0, 0.25) 0px 12px 24px -4px`
-* **Sombra Sutil (`--theme-shadow-sm`):**
-  `0 0.125rem 0.25rem rgba(0, 0, 0, 0.075)`
+### 3.2 Paletas de Marca (`data-brand`, verificadas en `frontend/src/styles.css`)
+| Preset (`brandPalette`) | `--color-primary` | `--color-primary-emphasis` | `--color-lightprimary` (Light) | `--color-secondary` |
+| :--- | :---: | :---: | :---: | :---: |
+| **`blue` (Default)** | `#5d87ff` | `#4570ea` | `#ecf2ff` | `#49beff` |
+| **`aqua`** | `#0074ba` | `#005e96` | `#eff9ff` | `#47d7bc` |
+| **`purple`** | `#763ebd` | `#61309e` | `#f4effb` | `#49beff` |
+| **`emerald`** | `#0f766e` | `#0d5f59` | `#f0fdfa` | `#10b981` |
+| **`orange`** | `#ea580c` | `#c2410c` | `#fff7ed` | `#0ea5e9` |
 
 ---
 
-## 5. Anatomía de Componentes Estándar
+## 4. Elevación y Escala Canónica de `z-index`
 
-### 5.1. Tarjetas (`Cards`)
-- Clase utilitaria: `.card`
-  - Estructura: `rounded-[7px] bg-white dark:bg-dark shadow-md dark:shadow-dark-md border border-border dark:border-darkborder relative w-full break-words`
-- Contenido interior: `.card-body`
-  - Espaciado: `p-6 sm:p-8`
-- Títulos y subtítulos:
-  - `.card-title`: `text-lg font-semibold text-link dark:text-white`
-  - `.card-subtitle`: `text-sm text-bodytext dark:text-darklink mt-1`
-
-### 5.2. Botones
-- **Botón Primario (`.btn`):**
-  - `rounded-[7px] bg-primary hover:bg-primaryemphasis text-white text-sm py-2.5 px-4 font-medium transition-colors cursor-pointer text-center inline-flex items-center justify-center gap-2`
-- **Botón Secundario (`.btn-secondary`):**
-  - `rounded-[7px] bg-secondary hover:bg-secondaryemphasis text-white text-sm py-2.5 px-4 font-medium transition-colors`
-- **Botón Light Primary (`.btn-light-primary`):**
-  - `rounded-[7px] bg-lightprimary text-primary hover:bg-primary hover:text-white dark:hover:bg-primary dark:hover:text-white text-sm py-2.5 px-4 font-medium transition-colors`
-- **Botón Outline (`.btn-outline-primary`):**
-  - `rounded-[7px] border border-primary text-primary hover:bg-primary hover:text-white bg-transparent text-sm py-2.5 px-4 font-medium transition-colors`
-
-### 5.3. Controles de Formulario e Inputs
-- **Input Estándar (`.form-control`):**
-  - `rounded-[7px] border border-bordergray dark:border-darkborder bg-transparent w-full text-sm py-2.5 px-3.5 text-link dark:text-white placeholder-bodytext/60 focus:outline-none focus:border-primary transition-all`
-- **Etiquetas (`Labels`):**
-  - `text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-2 block`
-- **Checkboxes y Radios:**
-  - `w-4 h-4 rounded-[4px] border-bordergray dark:border-darkborder text-primary focus:ring-0 bg-transparent`
-
-### 5.4. Insignias y Badges
-- **Badge Básico (`.badge`):**
-  - `inline-flex items-center gap-1.5 py-1 px-2.5 rounded-[4px] text-xs font-medium`
-  - Éxito: `bg-lightsuccess text-success`
-  - Primario: `bg-lightprimary text-primary`
-  - Advertencia: `bg-lightwarning text-warning`
-  - Error: `bg-lighterror text-error`
-
-### 5.5. Barra Lateral (`Sidebar`)
-- **Ancho:** `270px` fijo (`w-[270px]`).
-- **Superficie:** `bg-white dark:bg-dark border-r border-border dark:border-darkborder h-screen flex flex-col`.
-- **Item de Menú (`.sidebar-link`):**
-  - `flex items-center text-sm font-normal py-2.5 px-3.5 mx-3 my-0.5 rounded-[7px] text-bodytext dark:text-darklink hover:bg-lightprimary hover:text-primary transition-colors gap-3`
-- **Item Activo (`.activemenu`):**
-  - `bg-primary text-white font-medium hover:bg-primary hover:text-white shadow-sm`
-- **Sección (`.caption`):**
-  - `text-xs font-bold uppercase tracking-wider text-bodytext/60 dark:text-darklink/60 px-4 pt-4 pb-2`
-
-### 5.6. Barra Superior (`Topbar / Header`)
-- **Altura:** `64px` (`h-16`).
-- **Propiedades:** `sticky top-0 z-20 bg-white/90 dark:bg-dark/90 backdrop-blur border-b border-border dark:border-darkborder px-6 flex items-center justify-between`.
-- **Elementos:** Selector de sucursal, insignias de estado del sistema, botón circular de cambio de tema y perfil de usuario con avatar.
-
-### 5.7. Pantalla de Autenticación (Login / Register)
-- **Fondo:** Canvas sobrio y suave `bg-lightprimary dark:bg-[#1b222c]` que cubre toda la pantalla (`min-h-screen`). Se descartan definitivamente los orbes difuminados de Datta Able.
-- **Tarjeta Central:** `card max-w-[460px] w-full p-8 sm:p-10 shadow-md rounded-[7px] bg-white dark:bg-dark border border-border dark:border-darkborder`.
-- **Composición:** Logo del restaurante centrado, formulario con `.form-control`, enlaces secundarios (`¿Olvidaste tu contraseña?`) y botón de submit destacado `.btn w-full`.
+| Nivel | Clase Tailwind | `z-index` | Elementos Asignados |
+| :--- | :--- | :---: | :--- |
+| **Nivel 0: Contenido Base** | `z-0` / `z-10` | `0` – `10` | Tarjetas, tablas y contenido interno de `<main>` |
+| **Nivel 1: Topbar Sticky** | `z-30` | `30` | `<header>` principal con `backdrop-blur` |
+| **Nivel 2: Navegación y Popovers** | `z-40` / `z-50` | `40` – `50` | Backdrop móvil (`z-40`), Sidebar Drawer (`z-50`), Dropdown Sucursales, `<app-theme-customizer>`, `<app-context-help>`, `<app-emoji-picker>` |
+| **Nivel 3: Modales de Negocio** | `z-[100]` | `100` | `<app-modal>`, `<app-image-cropper-modal>` y `<app-bottom-sheet>` |
+| **Nivel 4: Modales Críticos** | `z-[200]` | `200` | `<app-inactivity-modal>` y `<app-product-tour>` |
+| **Nivel 5: Portal de Notificaciones** | `z-[9999]` | `9999` | `<app-toast-portal>` (errores RFC 7807 visibles sobre cualquier modal) |
 
 ---
 
-## 6. Persistencia y Gestión del Modo Oscuro
+## 5. Suite de 13 Componentes Standalone (`frontend/src/app/shared/components/ui/index.ts`)
 
-1. La clase `.dark` se manipula reactivamente en la etiqueta raíz `<html>`.
-2. El servicio `ThemeService` de Angular expone:
-   - `readonly isDarkMode = signal<boolean>(...)`
-   - Sincronización automática mediante `effect()` con `localStorage.getItem('app_theme')`.
-   - Soporte para detección automática del sistema (`window.matchMedia('(prefers-color-scheme: dark)')`).
-3. El conmutador de tema se ubica tanto en el encabezado del login público como en el Topbar general de la aplicación.
+| # | Selector | Archivo / Ubicación | Rol y Contrato Principal |
+| :---: | :--- | :--- | :--- |
+| 1 | **`<app-icon>`** | `ui/icon/icon.component.ts` | Renderizador SVG offline de Solar Icons y Tabler Icons (`name`, `size`) |
+| 2 | **`<app-page-wrapper>`** | `ui/page-wrapper/page-wrapper.component.ts` | Lienzo canónico (`max-w-[1536px]` o `fluid`), cabecera, breadcrumbs y slot `[pageActions]` |
+| 3 | **`<app-button>` / `button[app-button]`** | `ui/button/button.component.ts` | Jerarquía semántica estricta (`primary`, `neutral`, `secondary`, `soft-primary`, `outline-primary`, `danger`, `soft-danger`, `success`, `ghost`) con `[loading]` |
+| 4 | **`<app-badge>`** | `ui/badge/badge.component.ts` | Insignias (`soft` \| `solid` \| `outline`, `dot`) con contraste WCAG AA en claro y oscuro |
+| 5 | **`<app-card>`** | `ui/card/card.component.ts` | Tarjeta elevada (`bg-surface`, `border-border`, `--theme-shadow-md`, slots `[cardHeaderActions]` y `[cardFooter]`) |
+| 6 | **`<app-modal>`** | `ui/modal/modal.component.ts` | Diálogo accesible `z-[100]`, cierre `Escape`, banner `formErrorSummary` y footer estandarizado |
+| 7 | **`<app-form-field>`** | `ui/form-field/form-field.component.ts` | Wrapper de controles con estado `.has-error` y mensaje inline |
+| 8 | **`<app-toast-portal>`** | `ui/toast-portal/toast-portal.component.ts` | Portal global `z-[9999]` enlazado a `NotificationService` y `errorInterceptor` |
+| 9 | **`<app-theme-customizer>`** | `ui/theme-customizer/theme-customizer.component.ts` | Selector en vivo de brillo, superficie, paleta de marca y modo de colapso de sidebar |
+| 10 | **`<app-authorization-queue>`** | `ui/authorization-queue/authorization-queue.component.ts` | Cola presentacional pura de autorizaciones (`authorizations`, `viewMode`, `filterType`, `filterStatus`, outputs `approve`, `reject`, `requestPin`) |
+| 11 | **`<app-image-cropper-modal>`** | `ui/image-cropper-modal/image-cropper-modal.component.ts` | Recortador nativo Canvas sin deps npm (`imageFile`, `aspectRatio` 4:3, `400x300` WebP, outputs `cropped`, `cancelled`) |
+| 12 | **`<app-emoji-picker>`** | `ui/emoji-picker/emoji-picker.component.ts` | Selector popover nativo de emojis gastronómicos en 6 secciones y búsqueda (`selectedEmoji`, `disabled`, `emojiSelected`) |
+| 13 | **`<app-context-help>`** | `ui/context-help/context-help.component.ts` | Botón `(?)` y popover con `impact` y `example` para parámetros del sistema (`help`, `paramName`) |
+
+*Componente móvil complementario en `shared/components/bottom-sheet/`:* **`<app-bottom-sheet>`** (`isOpen`, `title`, `maxHeight`, `dismissible`, swipe-down táctil).
+
+---
+
+## 6. Shell Colapsable, Breakpoints y Ergonomía Táctil (`ADR-0012`)
+
+```mermaid
+stateDiagram-v2
+    [*] --> DesktopExpanded: ">= 1024px (lg)"
+    [*] --> MobileClosed: "< 1024px"
+    DesktopExpanded --> DesktopMiniRail: "Clic ☰ (mini-rail: 76px)"
+    DesktopMiniRail --> DesktopExpanded: "Clic ☰"
+    DesktopExpanded --> DesktopFullHidden: "Clic ☰ (full-hide: 0px)"
+    DesktopFullHidden --> DesktopExpanded: "Clic ☰"
+    MobileClosed --> MobileDrawerOpen: "Clic ☰ Topbar (Drawer z-50)"
+    MobileDrawerOpen --> MobileClosed: "Backdrop / Escape / Navegar"
+```
+
+- **Breakpoints:** `xs` (`<640px`), `sm` (`640–767px`), `md` (`768–1023px`), `lg` (`1024–1279px`: split POS 65%/35%), `xl` (`>=1280px`).
+- **Pautas Táctiles (WCAG 2.2):** Target mínimo $44 \times 44\text{ px}$ (`min-h-[44px] min-w-[44px]`), zona inferior del pulgar en móvil (`pb-[env(safe-area-inset-bottom,12px)]`).
+
+---
+
+## 7. Topbar Contextual Adaptativo y `<app-module-context-chips>` (v3.2 · `TASK-1080`)
+
+A partir de v3.2, toda aplicación con navegación interna por pestañas proyecta sus pestañas al **centro del Topbar transparente global** (`AppComponent`) a través de `TopbarContextService` y `<app-module-context-chips>`:
+
+- **Arquitectura de 3 Zonas en el Topbar:**
+  - **Izquierda:** Botón menú (`36×36`), botón **Volver a Aplicaciones** (`← Aplicaciones` amplio sin pestañas; colapsado a flecha circular `36×36` cuando existen pestañas en el Topbar), **Sucursal activa** (siempre legible) e **Indicador de Caja** (`Turno Abierto` / `Caja Cerrada`) **visible exclusivamente en `/pos` y `/cash-control`**.
+  - **Centro:** `<app-module-context-chips>` con altura uniforme `h-8` (`32px`) para pestañas de nivel 1, botón `← Volver a ...` y píldora de subnivel/extensión activa (badges `h-5`), con scroll horizontal sin barras visibles (`.no-scrollbar`) y transiciones `@starting-style` respetando `prefers-reduced-motion`.
+  - **Derecha:** **Tour Guiado**, Selector de temas (`36×36`), Claro/Oscuro (`36×36`) y **Accesos** (renombrado desde *En Vivo*, visible solo con recurso/permiso `ACCESS_RECEPTION`/`ACCESS_KIOSK`).
+- **Colapso Adaptativo por Densidad (`TopbarDensityTier`):**
+  - `none` (`0` pestañas): textos `Tour Guiado` y `Accesos` visibles desde `md` (`>=768px`).
+  - `moderate` (`1–3` pestañas o extensión activa): textos visibles desde `xl` (`>=1280px`), ícono circular debajo.
+  - `dense` (`4–5` pestañas: Inventario, Empresa, Personal, Finanzas): textos visibles desde `2xl` (`>=1536px`), ícono circular debajo.
+  - `ultra` (`6+` pestañas: Catálogo): íconos circulares compactos (`36×36`) para maximizar el aire de las pestañas centradas.
+- **Módulos estandarizados:** `/inventory`, `/catalog`, `/cash-control`, `/company`, `/staff`, `/finance` y `/scheduling` (fallback automático inline en tests unitarios aislados cuando `AppComponent` no está montado).

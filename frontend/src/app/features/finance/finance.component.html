@@ -1,48 +1,69 @@
-<div class="space-y-6">
-  <!-- Page Header -->
+@if (selectedShiftForFullView(); as fullShiftId) {
+  <app-shift-sales-detail-view
+    [shiftId]="fullShiftId"
+    (goBack)="closeFullShiftDetail()"
+  ></app-shift-sales-detail-view>
+} @else {
+<div class="flex flex-col lg:flex-row items-start gap-5 w-full relative min-w-0">
+<div class="flex-1 min-w-0 w-full space-y-6">
+  <!-- Header Gerencial y Auditoría (v3.0) -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-        <span>💵</span> Finanzas y Arqueo de Caja Chica
-      </h1>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-        Control de turnos, arqueo de gaveta de efectivo y workflow de aprobación de gastos menores
+      <div class="flex items-center gap-3">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <span>📊</span> Finanzas y Arqueos
+        </h1>
+        <app-badge color="neutral" [pill]="true">
+          Gestión de Sucursal
+        </app-badge>
+      </div>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 hidden sm:block">
+        Historial analítico de turnos de caja, auditoría de discrepancias y reportes consolidados
       </p>
     </div>
+
+    <!-- Acciones Rápidas y Enlace a Operatoria Diaria -->
     <div class="flex flex-wrap items-center gap-3">
-      <button
-        (click)="refreshAll()"
-        class="btn bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 py-2 px-3 text-sm flex items-center gap-1.5"
-        title="Actualizar datos"
+      <a
+        routerLink="/cash-control"
+        class="inline-flex items-center justify-center font-medium rounded-md text-sm px-4 py-2.5 gap-2 bg-lightprimary text-primary-emphasis hover:bg-primary hover:text-white transition-all shadow-2xs"
+        title="Ir a Control de Caja Operativo"
       >
-        <span>🔄</span> Actualizar
-      </button>
+        <app-icon name="wallet-money" size="sm"></app-icon>
+        <span>Ir a Control de Caja</span>
+      </a>
 
       @if (financeService.hasOpenShift()) {
-        <button
+        <app-button
           data-testid="btn-close-shift"
-          (click)="openCloseShiftModal()"
-          class="btn bg-red-600 hover:bg-red-700 text-white py-2 px-4 text-sm font-medium shadow-sm flex items-center gap-1.5"
+          variant="danger"
+          size="md"
+          iconLeft="lock"
+          (btnClick)="openCloseShiftModal()"
         >
-          <span>🔒</span> Cerrar Turno / Arqueo
-        </button>
+          Cerrar Turno / Arqueo
+        </app-button>
       } @else {
-        <button
+        <app-button
           data-testid="btn-open-shift"
-          (click)="openOpenShiftModal()"
-          class="btn bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-4 text-sm font-medium shadow-sm flex items-center gap-1.5"
+          variant="primary"
+          size="md"
+          iconLeft="unlock"
+          (btnClick)="openOpenShiftModal()"
         >
-          <span>🔓</span> Abrir Turno de Caja
-        </button>
+          Abrir Turno
+        </app-button>
       }
 
-      <button
+      <app-button
         data-testid="btn-new-expense"
-        (click)="openNewExpenseModal()"
-        class="btn btn-primary py-2 px-4 text-sm font-medium shadow-sm flex items-center gap-1.5"
+        variant="neutral"
+        size="md"
+        iconLeft="receipt-list"
+        (btnClick)="openNewExpenseModal()"
       >
-        <span>🧾</span> Registrar Gasto
-      </button>
+        Registrar Gasto
+      </app-button>
     </div>
   </div>
 
@@ -51,479 +72,784 @@
     <div
       [class]="feedbackMessage()?.type === 'success'
         ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-        : 'bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800'"
+        : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'"
       class="p-4 rounded-xl flex items-center justify-between text-sm shadow-sm"
     >
       <div class="flex items-center gap-2">
         <span>{{ feedbackMessage()?.type === 'success' ? '✅' : '⚠️' }}</span>
         <span>{{ feedbackMessage()?.text }}</span>
       </div>
-      <button (click)="feedbackMessage.set(null)" class="text-xs opacity-75 hover:opacity-100">✕</button>
+      <button (click)="feedbackMessage.set(null)" class="text-xs opacity-75 hover:opacity-100 cursor-pointer">✕</button>
     </div>
   }
 
-  <!-- KPI Summary Cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-    <!-- Card 1: Estado del Turno -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Estado de Caja</span>
-        @if (financeService.hasOpenShift()) {
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 animate-pulse">
-            ● Turno Abierto
-          </span>
-        } @else {
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-            Cerrado
-          </span>
-        }
+  <!-- KPIs de Auditoría y Control Financiero -->
+  <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <!-- KPI 1: Turnos Auditados -->
+    <app-card>
+      <div class="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider">
+        <span>Turnos Registrados</span>
+        <span class="text-lg">📁</span>
       </div>
-      <div class="mt-3">
-        @if (financeService.currentShift(); as shift) {
-          <div class="text-lg font-bold text-gray-800 dark:text-gray-100 truncate">
-            {{ shift.openedByName || 'Cajero' }}
-          </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Apertura: {{ shift.openedAt | date:'dd/MM/yyyy HH:mm' }}
-          </p>
-        } @else {
-          <div class="text-lg font-semibold text-gray-400 dark:text-gray-500">
-            Sin turno activo
-          </div>
-          <p class="text-xs text-gray-400 mt-0.5">Abra un turno para registrar ventas</p>
-        }
-      </div>
-    </div>
-
-    <!-- Card 2: Efectivo Teórico en Gaveta -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Efectivo Teórico</span>
-        <span class="text-xl">💰</span>
-      </div>
-      <div class="mt-3">
+      <div class="mt-2">
         <div class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-          Bs. {{ financeService.expectedDrawerCash() | number:'1.2-2' }}
+          {{ financeService.shifts().length }}
         </div>
-        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">
-          Inicial + Ventas Efec. - Gastos
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          Historial completo de la sucursal
         </p>
       </div>
-    </div>
+    </app-card>
 
-    <!-- Card 3: Ventas del Turno -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Ventas Turno</span>
-        <span class="text-xl">📊</span>
+    <!-- KPI 2: Ventas Consolidadas -->
+    <app-card>
+      <div class="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider">
+        <span>Ventas Históricas</span>
+        <span class="text-lg">💰</span>
       </div>
-      <div class="mt-3">
-        @if (financeService.currentShift(); as shift) {
-          <div class="text-2xl font-bold text-primary">
-            Bs. {{ ((shift.totalCashSales || 0) + (shift.totalCardSales || 0) + (shift.totalOtherSales || 0)) | number:'1.2-2' }}
-          </div>
-          <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mt-1">
-            <span>Ef: Bs. {{ shift.totalCashSales | number:'1.2-2' }}</span>
-            <span>•</span>
-            <span>Tarj: Bs. {{ shift.totalCardSales | number:'1.2-2' }}</span>
-          </div>
-        } @else {
-          <div class="text-2xl font-bold text-gray-400">Bs. 0.00</div>
-          <p class="text-xs text-gray-400 mt-0.5">No hay ventas en curso</p>
-        }
+      <div class="mt-2">
+        <div class="text-2xl font-bold text-primary">
+          Bs. {{ totalAuditedSales() | number:'1.2-2' }}
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
+          Efectivo + Digitales acumulados
+        </p>
       </div>
-    </div>
+    </app-card>
 
-    <!-- Card 4: Gastos de Caja Menor -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Gastos Aprobados</span>
+    <!-- KPI 3: Gastos Caja Menor -->
+    <app-card>
+      <div class="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider">
+        <span>Gastos Aprobados</span>
         @if (financeService.pendingApprovalCount() > 0) {
-          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+          <app-badge color="warning" [pill]="true" size="sm">
             {{ financeService.pendingApprovalCount() }} pend.
-          </span>
+          </app-badge>
         } @else {
-          <span class="text-xl">🧾</span>
+          <span class="text-lg">🧾</span>
         }
       </div>
-      <div class="mt-3">
+      <div class="mt-2">
         <div class="text-2xl font-bold text-gray-900 dark:text-gray-100">
           Bs. {{ financeService.totalApprovedExpenses() | number:'1.2-2' }}
         </div>
-        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-          Egresos descontados de gaveta
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
+          Egresos autorizados de gaveta
         </p>
       </div>
-    </div>
+    </app-card>
+
+    <!-- KPI 4: Discrepancia Neta -->
+    <app-card>
+      <div class="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider">
+        <span>Discrepancia Neta</span>
+        <span class="text-lg">⚖️</span>
+      </div>
+      <div class="mt-2">
+        <div
+          class="text-2xl font-bold"
+          [class.text-emerald-600]="totalAuditedDiscrepancy() > 0"
+          [class.dark:text-emerald-400]="totalAuditedDiscrepancy() > 0"
+          [class.text-rose-600]="totalAuditedDiscrepancy() < 0"
+          [class.dark:text-rose-400]="totalAuditedDiscrepancy() < 0"
+          [class.text-gray-900]="totalAuditedDiscrepancy() === 0"
+          [class.dark:text-gray-100]="totalAuditedDiscrepancy() === 0"
+        >
+          {{ totalAuditedDiscrepancy() > 0 ? '+' : '' }}Bs. {{ totalAuditedDiscrepancy() | number:'1.2-2' }}
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          Balance de sobrantes y faltantes
+        </p>
+      </div>
+    </app-card>
   </div>
 
-  <!-- Navigation Tabs -->
-  <div class="flex border-b border-gray-200 dark:border-gray-700 space-x-8">
-    <button
-      data-testid="tab-shifts"
-      (click)="activeTab.set('shifts')"
-      [class]="activeTab() === 'shifts'
-        ? 'border-primary text-primary font-semibold'
-        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2"
-    >
-      <span>💵</span> Turno Actual y Arqueo de Caja
-    </button>
-    <button
-      data-testid="tab-expenses"
-      (click)="activeTab.set('expenses')"
-      [class]="activeTab() === 'expenses'
-        ? 'border-primary text-primary font-semibold'
-        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-      class="py-3 px-1 border-b-2 text-sm transition-colors flex items-center gap-2"
-    >
-      <span>🧾</span> Gastos de Caja Chica (Aprobaciones)
-      @if (financeService.pendingApprovalCount() > 0) {
-        <span class="ml-1 px-1.5 py-0.2 rounded-full text-xs font-bold bg-amber-500 text-white">
-          {{ financeService.pendingApprovalCount() }}
-        </span>
-      }
-    </button>
-  </div>
+  <!-- Pestañas de Auditoría (Design System v3.2 · proyectadas al Topbar) -->
+  <app-module-context-chips
+    [items]="contextTabs()"
+    [activeKey]="activeTab()"
+    ariaLabel="Secciones de Finanzas y Auditoría"
+    (tabChange)="onContextTabChange($event)"
+  ></app-module-context-chips>
 
   <!-- ========================================================================= -->
-  <!-- TAB 1: TURNO ACTUAL Y ARQUEO -->
+  <!-- TAB 0: JORNADAS OPERATIVAS Y CONSOLIDACIÓN DE SUCURSAL (TASK-812) -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'sessions') {
+    <div class="space-y-5 tecton-tab-enter" data-testid="finance-sessions-panel">
+      <!-- Tarjeta de Jornada Activa -->
+      <app-card [noPadding]="true">
+        <div class="p-5 sm:p-6 space-y-4" data-testid="active-service-session-card">
+          @if (activeServiceSession(); as active) {
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xl">📅</span>
+                  <h2 class="text-base font-bold text-link dark:text-white">
+                    Jornada en Curso ({{ active.session.serviceDate }})
+                  </h2>
+                  <app-badge [color]="active.session.status === 'ACTIVE' ? 'success' : 'primary'" size="sm">
+                    {{ active.session.status === 'ACTIVE' ? 'En Curso' : 'Configurada' }}
+                  </app-badge>
+                  <app-badge color="info" size="sm">
+                    {{ active.session.menuMode === 'FULL_CATALOG' ? 'Catálogo Completo' : 'Lista(s) Seleccionadas' }}
+                  </app-badge>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="text-bodytext dark:text-darklink font-medium">Listas de Ventas activas:</span>
+                  @for (mName of (active.session.menuNames?.length ? active.session.menuNames : [active.session.dailyMenuName || 'Catálogo Completo']); track $index) {
+                    <app-badge color="primary" size="sm">{{ mName }}</app-badge>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center gap-4 text-xs text-bodytext dark:text-darklink pt-1">
+                  <span>Turnos abiertos: <strong class="text-link dark:text-white">{{ active.openShiftsCount }}</strong></span>
+                  <span>Turnos cerrados: <strong class="text-link dark:text-white">{{ active.closedShiftsCount }}</strong></span>
+                  <span>Ventas acumuladas: <strong class="text-primary font-mono">Bs. {{ (active.totalCashSales + active.totalCardSales + active.totalOtherSales) | number:'1.2-2' }}</strong></span>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <app-button
+                  variant="soft-primary"
+                  size="sm"
+                  data-testid="btn-open-service-session"
+                  (btnClick)="openOpenSessionModal()"
+                >
+                  ⚙️ Cambiar Listas de Ventas
+                </app-button>
+                <app-button
+                  variant="danger"
+                  size="sm"
+                  data-testid="btn-close-service-session"
+                  [disabled]="active.openShiftsCount > 0 || isSubmitting()"
+                  [loading]="isSubmitting()"
+                  (btnClick)="closeAndConsolidateSession(active)"
+                >
+                  🔒 Cerrar y Consolidar Jornada
+                </app-button>
+              </div>
+            </div>
+
+            @if (active.openShiftsCount > 0) {
+              <div class="p-3 rounded-lg bg-lightwarning/70 border border-warning/30 text-xs text-warning font-medium" data-testid="session-close-open-shifts-guard">
+                ⚠️ Hay {{ active.openShiftsCount }} turno(s) de caja abierto(s). Todos los cajeros deben cerrar sus turnos antes de poder cerrar y consolidar la Jornada.
+              </div>
+            }
+          } @else {
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <h2 class="text-base font-bold text-link dark:text-white flex items-center gap-2">
+                  <span>📅</span>
+                  <span>No hay Jornada Operativa abierta hoy</span>
+                </h2>
+                <p class="text-xs text-bodytext dark:text-darklink">
+                  Abre la Jornada seleccionando Catálogo Completo o combinando N listas sin ítems ni combos repetidos. Los cajeros operarán automáticamente sobre esta Jornada.
+                </p>
+              </div>
+              <app-button
+                variant="primary"
+                size="sm"
+                data-testid="btn-open-service-session"
+                (btnClick)="openOpenSessionModal()"
+              >
+                ＋ Abrir Jornada de Servicio
+              </app-button>
+            </div>
+          }
+        </div>
+      </app-card>
+
+      <!-- Historial de Jornadas y Turnos Asociados -->
+      <app-card [noPadding]="true">
+        <div class="p-4 sm:p-5 border-b border-border dark:border-darkborder flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-link dark:text-white">Historial de Jornadas de la Sucursal</h3>
+            <p class="text-xs text-bodytext dark:text-darklink">Consulta turnos vinculados y el arqueo consolidado de cada jornada.</p>
+          </div>
+          <span class="text-xs font-semibold text-bodytext">{{ serviceSessions().length }} jornada(s)</span>
+        </div>
+
+        @if (serviceSessions().length === 0) {
+          <div class="py-10 text-center text-xs text-bodytext dark:text-darklink">
+            No se registraron jornadas operativas todavía en esta sucursal.
+          </div>
+        } @else {
+          <div class="divide-y divide-border dark:divide-darkborder" data-testid="service-sessions-list">
+            @for (item of serviceSessions(); track item.session.id) {
+              <div class="p-4 sm:p-5 space-y-3" [attr.data-testid]="'service-session-row-' + item.session.id">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div class="space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-bold text-sm text-link dark:text-white">{{ item.session.serviceDate }}</span>
+                      <app-badge [color]="item.session.status === 'CLOSED' ? 'neutral' : 'success'" size="sm">
+                        {{ item.session.status === 'CLOSED' ? 'Cerrada' : (item.session.status === 'ACTIVE' ? 'Activa' : 'Configurada') }}
+                      </app-badge>
+                      <span class="text-xs font-semibold text-primary">
+                        {{ item.session.menuNames?.join(' + ') || item.session.dailyMenuName || 'Catálogo Completo' }}
+                      </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4 text-xs text-bodytext dark:text-darklink">
+                      <span>Turnos: <strong>{{ item.shifts.length }}</strong> ({{ item.openShiftsCount }} abiertos)</span>
+                      <span>Ventas: <strong class="font-mono text-link dark:text-white">Bs. {{ (item.totalCashSales + item.totalCardSales + item.totalOtherSales) | number:'1.2-2' }}</strong></span>
+                      <span>Esperado Ef.: <strong class="font-mono">Bs. {{ item.totalExpectedCash | number:'1.2-2' }}</strong></span>
+                      <span>Diferencia: <strong class="font-mono" [class.text-error]="item.totalDifference < 0" [class.text-success]="item.totalDifference >= 0">Bs. {{ item.totalDifference | number:'1.2-2' }}</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      (click)="toggleExpandedSession(item.session.id)"
+                      [attr.data-testid]="'btn-toggle-session-shifts-' + item.session.id"
+                      class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer"
+                    >
+                      {{ expandedSessionId() === item.session.id ? 'Ocultar Turnos ▲' : 'Ver Turnos (' + item.shifts.length + ') ▼' }}
+                    </button>
+                    <button
+                      type="button"
+                      (click)="openSessionConsolidationModal(item)"
+                      [attr.data-testid]="'btn-view-session-consolidation-' + item.session.id"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-link dark:text-white cursor-pointer"
+                    >
+                      📊 Consolidado
+                    </button>
+                  </div>
+                </div>
+
+                @if (expandedSessionId() === item.session.id) {
+                  <div class="pl-3 border-l-2 border-primary/40 space-y-2">
+                    @if (item.shifts.length === 0) {
+                      <p class="text-xs text-bodytext italic">Sin turnos de caja registrados en esta jornada.</p>
+                    } @else {
+                      <div class="overflow-x-auto border border-border dark:border-darkborder rounded-lg">
+                        <table class="w-full text-xs text-left">
+                          <thead class="bg-canvas text-bodytext font-semibold border-b border-border">
+                            <tr>
+                              <th class="px-3 py-2">Cajero</th>
+                              <th class="px-3 py-2">Apertura</th>
+                              <th class="px-3 py-2 text-center">Estado</th>
+                              <th class="px-3 py-2 text-right">Ventas Ef.</th>
+                              <th class="px-3 py-2 text-right">Real Ef.</th>
+                              <th class="px-3 py-2 text-right">Diferencia</th>
+                              <th class="px-3 py-2 text-right">Detalle</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-border">
+                            @for (sh of item.shifts; track sh.id) {
+                              <tr>
+                                <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ sh.openedByName || 'Cajero' }}</td>
+                                <td class="px-3 py-2 font-mono">{{ sh.openedAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}</td>
+                                <td class="px-3 py-2 text-center">
+                                  <app-badge [color]="sh.status === 'OPEN' ? 'success' : 'neutral'" size="sm">{{ sh.status }}</app-badge>
+                                </td>
+                                <td class="px-3 py-2 text-right font-mono">Bs. {{ sh.totalCashSales | number:'1.2-2' }}</td>
+                                <td class="px-3 py-2 text-right font-mono">{{ sh.actualCash !== null && sh.actualCash !== undefined ? ('Bs. ' + (sh.actualCash | number:'1.2-2')) : '—' }}</td>
+                                <td class="px-3 py-2 text-right font-mono">{{ sh.difference !== null && sh.difference !== undefined ? ('Bs. ' + (sh.difference | number:'1.2-2')) : '—' }}</td>
+                                <td class="px-3 py-2 text-right">
+                                  <button type="button" (click)="openFullShiftDetail(sh.id)" class="text-primary hover:underline font-semibold cursor-pointer">
+                                    Ver Detalle
+                                  </button>
+                                </td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </app-card>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 1: HISTORIAL DE TURNOS Y ARQUEOS -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'shifts') {
-    <div class="space-y-6">
-      <!-- Sección Turno Activo -->
-      @if (financeService.currentShift(); as shift) {
-        <div class="card p-6 border-l-4 border-l-emerald-500">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-100 dark:border-gray-700/60">
-            <div>
-              <div class="flex items-center gap-2.5">
-                <span class="w-3 h-3 rounded-full bg-emerald-500 animate-ping"></span>
-                <h2 class="text-lg font-bold text-gray-800 dark:text-gray-100">
-                  Turno Activo en Curso
-                </h2>
-                <span class="px-2.5 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                  ID: {{ shift.id.substring(0, 8) }}...
-                </span>
+    <div class="space-y-4">
+      <!-- Filtros Multicriterio de Auditoría de Turnos (TASK-508) -->
+      <app-card [noPadding]="true">
+        <div class="p-4 space-y-4">
+          <!-- Fila 1: Rango de Fechas con Presets Rápidos -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-gray-500 uppercase mr-1">Rango Fechas:</span>
+              <div class="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  data-testid="filter-start-date"
+                  [ngModel]="filterStartDate()"
+                  (ngModelChange)="filterStartDate.set($event)"
+                  class="text-xs px-2.5 py-1.5 rounded-md bg-canvas text-gray-800 dark:text-gray-200 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
+                  title="Fecha Inicial"
+                />
+                <span class="text-xs text-gray-400">a</span>
+                <input
+                  type="date"
+                  data-testid="filter-end-date"
+                  [ngModel]="filterEndDate()"
+                  (ngModelChange)="filterEndDate.set($event)"
+                  class="text-xs px-2.5 py-1.5 rounded-md bg-canvas text-gray-800 dark:text-gray-200 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
+                  title="Fecha Final"
+                />
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Responsable: <strong class="text-gray-700 dark:text-gray-200">{{ shift.openedByName || 'Cajero' }}</strong> |
-                Iniciado el: {{ shift.openedAt | date:'dd/MM/yyyy HH:mm:ss' }}
-              </p>
+
+              <!-- Presets Rápidos -->
+              <div class="flex items-center gap-1 pl-2">
+                <button
+                  type="button"
+                  data-testid="preset-today"
+                  (click)="setPresetDateRange('today')"
+                  class="px-2.5 py-1 rounded bg-canvas hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 border border-border text-xs transition-colors cursor-pointer"
+                >
+                  Hoy
+                </button>
+                <button
+                  type="button"
+                  data-testid="preset-yesterday"
+                  (click)="setPresetDateRange('yesterday')"
+                  class="px-2.5 py-1 rounded bg-canvas hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 border border-border text-xs transition-colors cursor-pointer"
+                >
+                  Ayer
+                </button>
+                <button
+                  type="button"
+                  data-testid="preset-last7days"
+                  (click)="setPresetDateRange('last7days')"
+                  class="px-2.5 py-1 rounded bg-canvas hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 border border-border text-xs transition-colors cursor-pointer"
+                >
+                  Últimos 7 días
+                </button>
+                <button
+                  type="button"
+                  data-testid="preset-thismonth"
+                  (click)="setPresetDateRange('thisMonth')"
+                  class="px-2.5 py-1 rounded bg-canvas hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 border border-border text-xs transition-colors cursor-pointer"
+                >
+                  Este Mes
+                </button>
+              </div>
             </div>
-            <button
-              data-testid="btn-close-shift-action"
-              (click)="openCloseShiftModal()"
-              class="btn bg-red-600 hover:bg-red-700 text-white py-2 px-5 text-sm font-medium shadow-sm flex items-center gap-2 self-start lg:self-auto"
-            >
-              <span>🔒</span> Cerrar Turno y Realizar Arqueo
-            </button>
+
+            <!-- Botones de Acción de Filtro y Exportación -->
+            <div class="flex items-center gap-2">
+              <app-button
+                data-testid="btn-apply-filters"
+                variant="primary"
+                size="sm"
+                iconLeft="magnifer"
+                (btnClick)="applyShiftFilters()"
+              >
+                Filtrar
+              </app-button>
+              <button
+                type="button"
+                (click)="clearShiftFilters()"
+                class="px-3 py-1.5 rounded-md bg-canvas hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 border border-border text-xs font-medium transition-colors cursor-pointer"
+                title="Limpiar todos los filtros"
+              >
+                Limpiar
+              </button>
+              <app-button
+                data-testid="btn-export-shifts-csv"
+                variant="neutral"
+                size="sm"
+                (btnClick)="exportShiftsListCsv()"
+              >
+                <span>📥</span>
+                <span>Exportar Lista (CSV)</span>
+              </app-button>
+            </div>
           </div>
 
-          <!-- Desglose de Arqueo en Tiempo Real -->
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-5">
-            <div class="p-3.5 bg-gray-50 dark:bg-gray-800/40 rounded-xl">
-              <span class="text-xs text-gray-500 dark:text-gray-400 block font-medium">Saldo Inicial de Caja</span>
-              <span class="text-lg font-bold text-gray-800 dark:text-gray-200 mt-1 block">
-                Bs. {{ shift.initialCash | number:'1.2-2' }}
-              </span>
-            </div>
-            <div class="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-xl">
-              <span class="text-xs text-emerald-700 dark:text-emerald-400 block font-medium">(+) Ventas en Efectivo</span>
-              <span class="text-lg font-bold text-emerald-700 dark:text-emerald-300 mt-1 block">
-                Bs. {{ shift.totalCashSales | number:'1.2-2' }}
-              </span>
-            </div>
-            <div class="p-3.5 bg-red-50/60 dark:bg-red-950/20 rounded-xl">
-              <span class="text-xs text-red-700 dark:text-red-400 block font-medium">(-) Gastos Caja Chica</span>
-              <span class="text-lg font-bold text-red-700 dark:text-red-300 mt-1 block">
-                Bs. {{ shift.totalCashExpenses | number:'1.2-2' }}
-              </span>
-            </div>
-            <div class="p-3.5 bg-primary/10 rounded-xl">
-              <span class="text-xs text-primary block font-medium">(=) Efectivo Teórico en Gaveta</span>
-              <span class="text-lg font-bold text-primary mt-1 block">
-                Bs. {{ financeService.expectedDrawerCash() | number:'1.2-2' }}
-              </span>
-            </div>
-          </div>
+          <!-- Fila 2: Selectores de Filtros (Cajero, Discrepancia, Estado, Búsqueda) -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
+            <div class="flex flex-wrap items-center gap-3">
+              <!-- Selector de Cajero -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-semibold text-gray-500 uppercase">Cajero:</span>
+                <select
+                  data-testid="filter-cashier"
+                  [ngModel]="filterCashierId()"
+                  (ngModelChange)="filterCashierId.set($event); applyShiftFilters()"
+                  class="text-xs px-2.5 py-1.5 rounded-md bg-canvas text-gray-800 dark:text-gray-200 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="ALL">Todos los cajeros</option>
+                  @for (cashier of availableCashiers(); track cashier.id) {
+                    <option [value]="cashier.id">{{ cashier.name }}</option>
+                  }
+                </select>
+              </div>
 
-          <!-- Métodos Digitales (No gaveta) -->
-          <div class="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700/60 flex flex-wrap items-center gap-6 text-xs text-gray-500 dark:text-gray-400">
-            <span>Cobros Digitales / Bancarios:</span>
-            <span>💳 Tarjeta: <strong class="text-gray-700 dark:text-gray-200">Bs. {{ shift.totalCardSales | number:'1.2-2' }}</strong></span>
-            <span>📱 QR / Transferencia: <strong class="text-gray-700 dark:text-gray-200">Bs. {{ shift.totalOtherSales | number:'1.2-2' }}</strong></span>
+              <!-- Selector de Discrepancia -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-semibold text-gray-500 uppercase">Discrepancia:</span>
+                <select
+                  data-testid="filter-discrepancy"
+                  [ngModel]="filterDiscrepancy()"
+                  (ngModelChange)="filterDiscrepancy.set($event); applyShiftFilters()"
+                  class="text-xs px-2.5 py-1.5 rounded-md bg-canvas text-gray-800 dark:text-gray-200 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="ALL">Todas las discrepancias</option>
+                  <option value="CUADRADO">Solo Cuadrados (dif = 0)</option>
+                  <option value="SOBRANTE">Con Sobrante (dif > 0)</option>
+                  <option value="FALTANTE">Con Faltante (dif &lt; 0)</option>
+                </select>
+              </div>
+
+              <!-- Selector de Estado -->
+              <div class="flex items-center gap-1">
+                <span class="text-xs font-semibold text-gray-500 uppercase mr-1">Estado:</span>
+                <button
+                  type="button"
+                  (click)="filterShiftStatus.set('ALL'); applyShiftFilters()"
+                  [class]="filterShiftStatus() === 'ALL'
+                    ? 'bg-primary text-white font-medium shadow-xs'
+                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
+                >
+                  Todos
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-shifts-open"
+                  (click)="filterShiftStatus.set('OPEN'); applyShiftFilters()"
+                  [class]="filterShiftStatus() === 'OPEN'
+                    ? 'bg-emerald-600 text-white font-medium shadow-xs'
+                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
+                >
+                  Abiertos
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-shifts-closed"
+                  (click)="filterShiftStatus.set('CLOSED'); applyShiftFilters()"
+                  [class]="filterShiftStatus() === 'CLOSED'
+                    ? 'bg-amber-600 text-white font-medium shadow-xs'
+                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
+                >
+                  Pendientes
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-shifts-consolidated"
+                  (click)="filterShiftStatus.set('CONSOLIDATED'); applyShiftFilters()"
+                  [class]="filterShiftStatus() === 'CONSOLIDATED'
+                    ? 'bg-indigo-600 text-white font-medium shadow-xs'
+                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
+                >
+                  Consolidados
+                </button>
+              </div>
+            </div>
+
+            <!-- Buscador Rápido -->
+            <div class="relative min-w-[220px]">
+              <input
+                type="text"
+                [ngModel]="searchShiftQuery()"
+                (ngModelChange)="searchShiftQuery.set($event)"
+                placeholder="Buscar por cajero o ID..."
+                class="w-full text-xs pl-8 pr-3 py-1.5 rounded-md bg-canvas text-gray-800 dark:text-gray-200 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+              <span class="absolute left-2.5 top-2 text-gray-400">
+                <app-icon name="magnifer" size="xs"></app-icon>
+              </span>
+            </div>
           </div>
         </div>
-      } @else {
-        <!-- Estado Vacío: Sin turno abierto -->
-        <div class="card p-10 text-center">
-          <div class="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center text-3xl mx-auto mb-3">
-            🔒
-          </div>
-          <h3 class="text-lg font-bold text-gray-800 dark:text-gray-200">No hay un turno de caja abierto</h3>
-          <p class="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto mt-1 mb-5">
-            Para registrar ventas en el punto de venta (POS) y controlar el flujo de caja, debe aperturar un nuevo turno con el fondo de caja inicial.
-          </p>
-          <button
-            data-testid="btn-open-shift-cta"
-            (click)="openOpenShiftModal()"
-            class="btn bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-6 font-medium shadow-sm inline-flex items-center gap-2"
-          >
-            <span>🔓</span> Abrir Turno de Caja Ahora
-          </button>
-        </div>
-      }
+      </app-card>
 
-      <!-- Historial de Turnos de Caja -->
-      <div class="card overflow-hidden">
-        <div class="p-5 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-          <h3 class="font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-            <span>📋</span> Historial de Turnos y Arqueos Anteriores
-          </h3>
-          <span class="text-xs text-gray-400">Total: {{ financeService.shifts().length }} turnos</span>
-        </div>
-
+      <!-- Tabla de Turnos Históricos -->
+      <app-card [noPadding]="true">
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr class="bg-gray-50/80 dark:bg-gray-800/60 text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 text-xs uppercase font-semibold">
+          <table class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
+            <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+              <tr>
                 <th class="py-3 px-4">Apertura</th>
                 <th class="py-3 px-4">Cierre</th>
                 <th class="py-3 px-4">Cajero</th>
                 <th class="py-3 px-4 text-right">Inicial</th>
                 <th class="py-3 px-4 text-right">Ventas Efec.</th>
+                <th class="py-3 px-4 text-right">Ventas Dig.</th>
                 <th class="py-3 px-4 text-right">Gastos Gaveta</th>
                 <th class="py-3 px-4 text-right">Esperado</th>
                 <th class="py-3 px-4 text-right">Contado</th>
-                <th class="py-3 px-4 text-right">Diferencia</th>
+                <th class="py-3 px-4 text-center">Diferencia</th>
                 <th class="py-3 px-4 text-center">Estado</th>
+                <th class="py-3 px-4 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-              @for (shift of financeService.shifts(); track shift.id) {
-                <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-800/40 transition-colors">
-                  <td class="py-3 px-4 text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
+            <tbody class="divide-y divide-border">
+              @for (shift of filteredShifts(); track shift.id) {
+                <tr class="hover:bg-canvas/40 transition-colors">
+                  <td class="py-3.5 px-4 font-mono">
                     {{ shift.openedAt | date:'dd/MM/yyyy HH:mm' }}
                   </td>
-                  <td class="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">
-                    {{ shift.closedAt ? (shift.closedAt | date:'dd/MM/yyyy HH:mm') : '—' }}
+                  <td class="py-3.5 px-4 font-mono">
+                    @if (shift.closedAt) {
+                      {{ shift.closedAt | date:'dd/MM/yyyy HH:mm' }}
+                    } @else {
+                      <span class="text-gray-400">—</span>
+                    }
                   </td>
-                  <td class="py-3 px-4 font-medium text-gray-800 dark:text-gray-200">
-                    {{ shift.openedByName || 'Usuario' }}
+                  <td class="py-3.5 px-4 font-medium text-gray-900 dark:text-gray-100">
+                    {{ shift.openedByName || 'Cajero' }}
                   </td>
-                  <td class="py-3 px-4 text-right text-gray-700 dark:text-gray-300 font-mono text-xs">
+                  <td class="py-3.5 px-4 text-right">
                     Bs. {{ shift.initialCash | number:'1.2-2' }}
                   </td>
-                  <td class="py-3 px-4 text-right text-emerald-600 font-mono text-xs">
+                  <td class="py-3.5 px-4 text-right text-emerald-600 dark:text-emerald-400 font-medium">
                     Bs. {{ shift.totalCashSales | number:'1.2-2' }}
                   </td>
-                  <td class="py-3 px-4 text-right text-red-600 font-mono text-xs">
+                  <td class="py-3.5 px-4 text-right text-sky-600 dark:text-sky-400 font-medium" title="Tarj: Bs. {{ shift.totalCardSales }} | QR: Bs. {{ shift.totalOtherSales }}">
+                    Bs. {{ ((shift.totalCardSales || 0) + (shift.totalOtherSales || 0)) | number:'1.2-2' }}
+                  </td>
+                  <td class="py-3.5 px-4 text-right text-rose-600 dark:text-rose-400 font-medium">
                     Bs. {{ shift.totalCashExpenses | number:'1.2-2' }}
                   </td>
-                  <td class="py-3 px-4 text-right text-primary font-mono text-xs font-semibold">
-                    Bs. {{ (shift.expectedCash !== null ? shift.expectedCash : (shift.initialCash + shift.totalCashSales - shift.totalCashExpenses)) | number:'1.2-2' }}
+                  <td class="py-3.5 px-4 text-right font-medium">
+                    Bs. {{ shift.expectedCash | number:'1.2-2' }}
                   </td>
-                  <td class="py-3 px-4 text-right text-gray-900 dark:text-gray-100 font-mono text-xs font-bold">
-                    {{ shift.actualCash !== null ? ('Bs. ' + (shift.actualCash | number:'1.2-2')) : '—' }}
+                  <td class="py-3.5 px-4 text-right font-bold text-gray-900 dark:text-gray-100">
+                    @if (shift.actualCash !== null && shift.actualCash !== undefined) {
+                      Bs. {{ shift.actualCash | number:'1.2-2' }}
+                    } @else {
+                      <span class="text-gray-400">—</span>
+                    }
                   </td>
-                  <td class="py-3 px-4 text-right">
+                  <td class="py-3.5 px-4 text-center">
                     @if (shift.difference !== null && shift.difference !== undefined) {
-                      @if (shift.difference === 0) {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-                          Cuadrado (0.00)
-                        </span>
-                      } @else if (shift.difference > 0) {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                      @if (shift.difference > 0) {
+                        <app-badge color="success" size="sm">
                           +Bs. {{ shift.difference | number:'1.2-2' }} (Sobrante)
-                        </span>
-                      } @else {
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">
+                        </app-badge>
+                      } @else if (shift.difference < 0) {
+                        <app-badge color="error" size="sm">
                           Bs. {{ shift.difference | number:'1.2-2' }} (Faltante)
-                        </span>
+                        </app-badge>
+                      } @else {
+                        <app-badge color="neutral" size="sm">Bs. 0.00</app-badge>
                       }
                     } @else {
-                      <span class="text-gray-400 text-xs">—</span>
+                      <span class="text-gray-400">—</span>
                     }
                   </td>
-                  <td class="py-3 px-4 text-center">
+                  <td class="py-3.5 px-4 text-center">
                     @if (shift.status === 'OPEN') {
-                      <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-                        ABIERTO
-                      </span>
+                      <app-badge color="success" [pill]="true" size="sm">Abierto</app-badge>
+                    } @else if (shift.status === 'CONSOLIDATED') {
+                      <app-badge color="info" [pill]="true" size="sm">Consolidado</app-badge>
                     } @else {
-                      <span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                        CERRADO
-                      </span>
+                      <app-badge color="warning" [pill]="true" size="sm">Cerrado (Pend.)</app-badge>
                     }
+                  </td>
+                  <td class="py-3.5 px-4 text-center">
+                    <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        data-testid="btn-view-shift-detail"
+                        [attr.data-testid]="'btn-view-shift-detail-' + shift.id"
+                        (click)="openShiftDetail(shift.id)"
+                        class="px-2.5 py-1 rounded bg-primary/10 text-primary hover:bg-primary hover:text-white border border-primary/20 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+                        title="Ver detalle exhaustivo de auditoría y arqueo"
+                      >
+                        <span>👁️</span>
+                        <span>Ver Detalle</span>
+                      </button>
+                      <app-button
+                        size="xs"
+                        variant="neutral"
+                        iconLeft="chart-square"
+                        (btnClick)="viewShiftSummary(shift)"
+                      >
+                        Resumen
+                      </app-button>
+                      @if (shift.status === 'CLOSED' && canApprove()) {
+                        <button
+                          type="button"
+                          data-testid="btn-open-consolidate"
+                          [attr.data-testid]="'btn-consolidate-' + shift.id"
+                          (click)="openConsolidateModal(shift)"
+                          class="px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold hover:bg-indigo-100 transition-colors cursor-pointer"
+                          title="Consolidar y auditar este turno"
+                        >
+                          Consolidar
+                        </button>
+                      }
+                      @if (shift.status === 'CONSOLIDATED' && canApprove()) {
+                        <button
+                          type="button"
+                          (click)="reopenShift(shift)"
+                          class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 text-xs font-semibold hover:bg-gray-200 transition-colors cursor-pointer"
+                          title="Reabrir arqueo consolidado para ajustes"
+                        >
+                          Reabrir
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="10" class="py-8 text-center text-gray-400 text-sm">
-                    No se han registrado turnos de caja en esta sucursal.
+                  <td colspan="12" class="py-12 text-center text-gray-400 dark:text-gray-500">
+                    <p class="text-sm">No se encontraron turnos con los filtros seleccionados.</p>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-      </div>
+      </app-card>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- TAB 2: GASTOS DE CAJA CHICA Y APROBACIONES -->
+  <!-- TAB 2: AUDITORÍA DE GASTOS DE CAJA MENOR -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'expenses') {
-    <div class="space-y-6">
+    <div class="space-y-4">
       <!-- Filtros de Gastos -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold text-gray-500 uppercase">Filtrar Estado:</span>
-          <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 p-1 bg-white dark:bg-gray-800 text-xs">
+      <app-card [noPadding]="true">
+        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-gray-500 uppercase mr-1">Estado:</span>
             <button
+              type="button"
               (click)="expenseFilter.set('ALL')"
-              [class]="expenseFilter() === 'ALL' ? 'bg-primary text-white font-medium' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'"
-              class="px-3 py-1.5 rounded-md transition-colors"
+              [class]="expenseFilter() === 'ALL'
+                ? 'bg-primary text-white font-medium shadow-xs'
+                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
             >
               Todos ({{ financeService.expenses().length }})
             </button>
             <button
+              type="button"
               (click)="expenseFilter.set('PENDING_APPROVAL')"
-              [class]="expenseFilter() === 'PENDING_APPROVAL' ? 'bg-amber-500 text-white font-medium' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'"
-              class="px-3 py-1.5 rounded-md transition-colors"
+              [class]="expenseFilter() === 'PENDING_APPROVAL'
+                ? 'bg-amber-600 text-white font-medium shadow-xs'
+                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
             >
               Pendientes ({{ financeService.pendingApprovalCount() }})
             </button>
             <button
+              type="button"
               (click)="expenseFilter.set('APPROVED')"
-              [class]="expenseFilter() === 'APPROVED' ? 'bg-emerald-600 text-white font-medium' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'"
-              class="px-3 py-1.5 rounded-md transition-colors"
+              [class]="expenseFilter() === 'APPROVED'
+                ? 'bg-emerald-600 text-white font-medium shadow-xs'
+                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
             >
               Aprobados
             </button>
             <button
+              type="button"
               (click)="expenseFilter.set('REJECTED')"
-              [class]="expenseFilter() === 'REJECTED' ? 'bg-red-600 text-white font-medium' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'"
-              class="px-3 py-1.5 rounded-md transition-colors"
+              [class]="expenseFilter() === 'REJECTED'
+                ? 'bg-rose-600 text-white font-medium shadow-xs'
+                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
             >
               Rechazados
             </button>
           </div>
-        </div>
 
-        <button
-          data-testid="btn-add-expense-tab"
-          (click)="openNewExpenseModal()"
-          class="btn btn-primary py-2 px-4 text-sm font-medium shadow-sm flex items-center gap-1.5 self-start sm:self-auto"
-        >
-          <span>➕</span> Registrar Nuevo Gasto
-        </button>
-      </div>
+          <app-button
+            variant="primary"
+            size="sm"
+            iconLeft="plus"
+            (btnClick)="openNewExpenseModal()"
+          >
+            Nuevo Gasto
+          </app-button>
+        </div>
+      </app-card>
 
       <!-- Tabla de Gastos -->
-      <div class="card overflow-hidden">
+      <app-card [noPadding]="true">
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr class="bg-gray-50/80 dark:bg-gray-800/60 text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 text-xs uppercase font-semibold">
+          <table class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
+            <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+              <tr>
                 <th class="py-3 px-4">Fecha</th>
+                <th class="py-3 px-4">Categoría</th>
                 <th class="py-3 px-4">Descripción</th>
-                <th class="py-3 px-4">Tipo</th>
+                <th class="py-3 px-4">Gaveta</th>
                 <th class="py-3 px-4 text-right">Monto</th>
-                <th class="py-3 px-4 text-center">Gaveta</th>
                 <th class="py-3 px-4 text-center">Estado</th>
-                <th class="py-3 px-4">Evidencia</th>
-                <th class="py-3 px-4">Registrado Por</th>
-                <th class="py-3 px-4 text-right">Acciones</th>
+                <th class="py-3 px-4 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody class="divide-y divide-border">
               @for (exp of filteredExpenses(); track exp.id) {
-                <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-800/40 transition-colors">
-                  <td class="py-3 px-4 text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                <tr class="hover:bg-canvas/40 transition-colors">
+                  <td class="py-3.5 px-4 font-mono">
                     {{ exp.expenseDate | date:'dd/MM/yyyy' }}
                   </td>
-                  <td class="py-3 px-4 font-medium text-gray-800 dark:text-gray-100">
-                    <div>{{ exp.description }}</div>
-                    @if (exp.approvalNotes) {
-                      <div class="text-xs text-gray-400 italic mt-0.5">Nota: {{ exp.approvalNotes }}</div>
+                  <td class="py-3.5 px-4 font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap">
+                    {{ formatExpenseType(exp.expenseType) }}
+                  </td>
+                  <td class="py-3.5 px-4 max-w-xs">
+                    <div class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ exp.description }}</div>
+                    @if (exp.createdByName) {
+                      <div class="text-[11px] text-gray-400">Por: {{ exp.createdByName }}</div>
                     }
                   </td>
-                  <td class="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">
-                    {{ exp.expenseType === 'DAILY_OPERATIONAL' ? 'Operacional Diario' : 'Fijo Prorrateado' }}
+                  <td class="py-3.5 px-4">
+                    @if (exp.paidFromCashDrawer) {
+                      <app-badge color="neutral" size="sm">Gaveta Física</app-badge>
+                    } @else {
+                      <span class="text-gray-400 text-xs">Externo</span>
+                    }
                   </td>
-                  <td class="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-gray-100">
+                  <td class="py-3.5 px-4 text-right font-bold text-gray-900 dark:text-gray-100 text-sm">
                     Bs. {{ exp.amount | number:'1.2-2' }}
                   </td>
-                  <td class="py-3 px-4 text-center">
-                    @if (exp.paidFromCashDrawer) {
-                      <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">
-                        Gaveta
-                      </span>
-                    } @else {
-                      <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-                        Externo
-                      </span>
-                    }
-                  </td>
-                  <td class="py-3 px-4 text-center">
+                  <td class="py-3.5 px-4 text-center">
                     @switch (exp.approvalStatus) {
                       @case ('APPROVED') {
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-                          Aprobado
-                        </span>
+                        <app-badge color="success" size="sm">Aprobado</app-badge>
                       }
                       @case ('PENDING_APPROVAL') {
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
-                          Pendiente
-                        </span>
+                        <app-badge color="warning" size="sm">Pendiente</app-badge>
                       }
                       @case ('REJECTED') {
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">
-                          Rechazado
-                        </span>
+                        <app-badge color="error" size="sm">Rechazado</app-badge>
                       }
                     }
                   </td>
-                  <td class="py-3 px-4 text-xs">
-                    @if (exp.evidenceUrl) {
-                      <a
-                        [href]="exp.evidenceUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-primary hover:underline flex items-center gap-1"
-                      >
-                        <span>📎</span> Ver Recibo
-                      </a>
-                    } @else {
-                      <span class="text-gray-400 italic">Sin adjunto</span>
-                    }
-                  </td>
-                  <td class="py-3 px-4 text-xs text-gray-600 dark:text-gray-300">
-                    {{ exp.createdByName || 'Usuario' }}
-                  </td>
-                  <td class="py-3 px-4 text-right">
+                  <td class="py-3.5 px-4 text-center">
                     @if (exp.approvalStatus === 'PENDING_APPROVAL' && canApprove()) {
-                      <div class="flex items-center justify-end gap-1.5">
-                        <button
+                      <div class="flex items-center justify-center gap-2">
+                        <app-button
                           data-testid="btn-approve-expense"
-                          (click)="approveExpense(exp)"
+                          [attr.data-testid]="'btn-approve-' + exp.id"
+                          size="xs"
+                          variant="success"
                           [disabled]="isSubmitting()"
-                          class="btn bg-emerald-600 hover:bg-emerald-700 text-white py-1 px-2.5 text-xs font-medium rounded shadow-sm"
-                          title="Aprobar gasto"
+                          (btnClick)="approveExpense(exp)"
                         >
                           Aprobar
-                        </button>
-                        <button
-                          data-testid="btn-reject-expense"
-                          (click)="rejectExpense(exp)"
+                        </app-button>
+                        <app-button
+                          size="xs"
+                          variant="danger"
                           [disabled]="isSubmitting()"
-                          class="btn bg-red-600 hover:bg-red-700 text-white py-1 px-2.5 text-xs font-medium rounded shadow-sm"
-                          title="Rechazar gasto"
+                          (btnClick)="rejectExpense(exp)"
                         >
                           Rechazar
-                        </button>
+                        </app-button>
                       </div>
                     } @else {
                       <span class="text-xs text-gray-400">—</span>
@@ -532,314 +858,570 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="9" class="py-8 text-center text-gray-400 text-sm">
-                    No hay gastos registrados que coincidan con el filtro seleccionado.
+                  <td colspan="7" class="py-12 text-center text-gray-400 dark:text-gray-500">
+                    <p class="text-sm">No hay gastos registrados en esta categoría.</p>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-      </div>
+      </app-card>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- MODAL: ABRIR TURNO DE CAJA -->
+  <!-- TAB 3: BANDEJA DE AUTORIZACIONES (ADR-0019 / TASK-504) -->
   <!-- ========================================================================= -->
-  @if (showOpenShiftModal()) {
-    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="card w-full max-w-md p-6 bg-white dark:bg-gray-800 shadow-2xl rounded-2xl animate-in fade-in zoom-in duration-150">
-        <div class="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-700">
-          <h3 class="font-bold text-lg text-gray-800 dark:text-gray-100 flex items-center gap-2">
-            <span>🔓</span> Apertura de Turno de Caja
-          </h3>
-          <button (click)="closeOpenShiftModal()" class="text-gray-400 hover:text-gray-600">✕</button>
-        </div>
-
-        <div class="space-y-4 py-4">
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            Ingrese el monto de dinero en efectivo con el que se inicia la gaveta para este turno:
-          </p>
-
-          <div>
-            <label for="initialCashInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-              Fondo Inicial de Efectivo (Bs.) *
-            </label>
-            <input
-              id="initialCashInput"
-              data-testid="input-initial-cash"
-              type="number"
-              step="0.50"
-              min="0"
-              [(ngModel)]="initialCashInput"
-              class="form-control text-lg font-bold"
-              placeholder="0.00"
-            />
-          </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
-          <button
-            type="button"
-            (click)="closeOpenShiftModal()"
-            class="btn bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 py-2 px-4 text-sm font-medium"
-          >
-            Cancelar
-          </button>
-          <button
-            data-testid="btn-confirm-open-shift"
-            type="button"
-            (click)="confirmOpenShift()"
-            [disabled]="isSubmitting() || initialCashInput() < 0"
-            class="btn bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-5 text-sm font-medium shadow-sm"
-          >
-            {{ isSubmitting() ? 'Abriendo...' : 'Confirmar Apertura' }}
-          </button>
-        </div>
-      </div>
+  @if (activeTab() === 'authorizations') {
+    <div class="space-y-4" data-testid="tab-authorizations-content">
+      <app-card title="Bandeja de Autorizaciones Remotas" subtitle="Aprobación de cancelaciones de pedidos, reintegros y gastos menores excedentes">
+        <app-authorization-queue
+          [authorizations]="financeService.authorizations()"
+          [viewMode]="'SUPERVISOR'"
+          (approve)="onApproveAuthorization($event)"
+          (reject)="onRejectAuthorization($event)"
+        ></app-authorization-queue>
+      </app-card>
     </div>
   }
+  </div>
 
   <!-- ========================================================================= -->
-  <!-- MODAL: ARQUEO Y CIERRE DE CAJA -->
+  <!-- SIDEBAR RELATIVO: APERTURA DE TURNO DE CAJA -->
   <!-- ========================================================================= -->
-  @if (showCloseShiftModal()) {
-    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="card w-full max-w-lg p-6 bg-white dark:bg-gray-800 shadow-2xl rounded-2xl animate-in fade-in zoom-in duration-150">
-        <div class="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-700">
-          <h3 class="font-bold text-lg text-gray-800 dark:text-gray-100 flex items-center gap-2">
-            <span>🔒</span> Arqueo y Cierre de Caja
-          </h3>
-          <button (click)="closeCloseShiftModal()" class="text-gray-400 hover:text-gray-600">✕</button>
-        </div>
+  <app-drawer
+    data-testid="open-shift-drawer"
+    [isOpen]="showOpenShiftModal()"
+    title="Apertura de Turno de Caja"
+    subtitle="Establezca el fondo de caja inicial para la gaveta física"
+    [hasFooter]="true"
+    (closed)="closeOpenShiftModal()"
+  >
+    <div class="space-y-4">
+      <app-form-field label="Fondo Inicial en Gaveta (Bs.)" [required]="true">
+        <input
+          type="number"
+          step="0.50"
+          min="0"
+          [(ngModel)]="initialCashInput"
+          class="w-full text-base font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+        />
+      </app-form-field>
+    </div>
 
-        <div class="space-y-4 py-4">
-          <!-- Resumen de Conciliación -->
-          <div class="p-4 bg-gray-50 dark:bg-gray-900/50 rounded-xl space-y-2 text-sm">
-            <div class="flex justify-between text-gray-600 dark:text-gray-400">
-              <span>Fondo Inicial:</span>
-              <span class="font-mono">Bs. {{ financeService.currentShift()?.initialCash | number:'1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between text-emerald-600">
-              <span>(+) Ventas Efectivo:</span>
-              <span class="font-mono">Bs. {{ financeService.currentShift()?.totalCashSales | number:'1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between text-red-600">
-              <span>(-) Gastos Gaveta Aprobados:</span>
-              <span class="font-mono">Bs. {{ financeService.currentShift()?.totalCashExpenses | number:'1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between font-bold text-base pt-2 border-t border-gray-200 dark:border-gray-700 text-primary">
-              <span>Efectivo Teórico Esperado:</span>
-              <span data-testid="theoretical-cash-value" class="font-mono">Bs. {{ financeService.expectedDrawerCash() | number:'1.2-2' }}</span>
-            </div>
-          </div>
+    <div drawerFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" size="sm" (btnClick)="closeOpenShiftModal()">Cancelar</app-button>
+      <app-button variant="primary" size="sm" [loading]="isSubmitting()" (btnClick)="confirmOpenShift()">
+        Abrir Turno
+      </app-button>
+    </div>
+  </app-drawer>
 
-          <!-- Input Conteo Real -->
-          <div>
-            <label for="actualCashInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-              Efectivo Real Contado en Gaveta (Bs.) *
-            </label>
-            <input
-              id="actualCashInput"
-              data-testid="input-actual-cash"
-              type="number"
-              step="0.50"
-              min="0"
-              [(ngModel)]="actualCashInput"
-              class="form-control text-xl font-bold"
-              placeholder="0.00"
-            />
-          </div>
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: REGISTRAR GASTO DE CAJA MENOR -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    data-testid="new-expense-drawer"
+    [isOpen]="showNewExpenseModal()"
+    title="Registrar Gasto de Caja Menor"
+    subtitle="Egresos operativos menores pagados en efectivo"
+    [hasFooter]="true"
+    (closed)="closeNewExpenseModal()"
+  >
+    <div class="space-y-4">
+      <app-form-field label="Descripción del Gasto" [required]="true">
+        <input
+          type="text"
+          [(ngModel)]="expenseDesc"
+          class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
+        />
+      </app-form-field>
 
-          <!-- Indicador de Diferencia Dinámico -->
-          <div class="p-3 rounded-lg border text-sm flex items-center justify-between"
-            [class]="liveDifference() === 0
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 text-emerald-800 dark:text-emerald-300'
-              : liveDifference() > 0
-                ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 text-blue-800 dark:text-blue-300'
-                : 'bg-red-50 dark:bg-red-950/30 border-red-200 text-red-800 dark:text-red-300'"
+      <div class="grid grid-cols-2 gap-4">
+        <app-form-field label="Monto (Bs.)" [required]="true">
+          <input
+            type="number"
+            step="0.50"
+            min="0.50"
+            [(ngModel)]="expenseAmount"
+            class="w-full text-sm font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
+          />
+        </app-form-field>
+
+        <app-form-field label="Categoría" [required]="true">
+          <select
+            [(ngModel)]="expenseType"
+            class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
           >
-            <span class="font-medium">Resultado del Arqueo:</span>
-            <span class="font-mono font-bold text-base">
-              @if (liveDifference() === 0) {
-                Cuadre Perfecto (Bs. 0.00)
-              } @else if (liveDifference() > 0) {
-                +Bs. {{ liveDifference() | number:'1.2-2' }} (Sobrante)
-              } @else {
-                Bs. {{ liveDifference() | number:'1.2-2' }} (Faltante)
-              }
+            <option value="DAILY_OPERATIONAL">Operativo Diario</option>
+            <option value="MONTHLY_FIXED_PRORATED">Fijo Mensual Prorrateado</option>
+          </select>
+        </app-form-field>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" size="sm" (btnClick)="closeNewExpenseModal()">Cancelar</app-button>
+      <app-button variant="primary" size="sm" [loading]="isSubmitting()" (btnClick)="confirmNewExpense()">
+        Registrar Gasto
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: ABRIR / CONFIGURAR JORNADA CON N LISTAS (TASK-812) -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    data-testid="open-session-drawer"
+    [isOpen]="showOpenSessionModal()"
+    title="Configurar / Abrir Jornada de Sucursal"
+    subtitle="Elige Catálogo Completo o combina múltiples listas de ventas sin ítems ni combos repetidos."
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeOpenSessionModal()"
+  >
+    <div class="space-y-4 text-xs" data-testid="open-service-session-modal">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label
+          for="sessionModeDailyMenuRadio"
+          class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+          [ngClass]="sessionMenuModeInput() === 'DAILY_MENU' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+        >
+          <input
+            id="sessionModeDailyMenuRadio"
+            type="radio"
+            name="sessionMenuMode"
+            value="DAILY_MENU"
+            [ngModel]="sessionMenuModeInput()"
+            (ngModelChange)="sessionMenuModeInput.set($event)"
+            class="mt-0.5"
+            data-testid="session-mode-daily-radio"
+          />
+          <div>
+            <div class="font-bold text-link dark:text-white">🛍️ Lista(s) de Ventas</div>
+            <p class="text-bodytext mt-0.5">Selecciona 1 o varias listas de ventas compatibles (ej. Mañana + Tarde).</p>
+          </div>
+        </label>
+
+        <label
+          for="sessionModeFullCatalogRadio"
+          class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+          [ngClass]="sessionMenuModeInput() === 'FULL_CATALOG' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+        >
+          <input
+            id="sessionModeFullCatalogRadio"
+            type="radio"
+            name="sessionMenuMode"
+            value="FULL_CATALOG"
+            [ngModel]="sessionMenuModeInput()"
+            (ngModelChange)="sessionMenuModeInput.set($event)"
+            class="mt-0.5"
+            data-testid="session-mode-full-radio"
+          />
+          <div>
+            <div class="font-bold text-link dark:text-white">📖 Catálogo Completo</div>
+            <p class="text-bodytext mt-0.5">Habilita todo el catálogo y combos activos de la sucursal.</p>
+          </div>
+        </label>
+      </div>
+
+      @if (sessionMenuModeInput() === 'DAILY_MENU') {
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-link dark:text-white uppercase tracking-wider">
+              Selecciona Listas de Ventas Compatibles ({{ selectedSessionMenuIds().length }})
             </span>
+            <a routerLink="/catalog" [queryParams]="{ tab: 'menus' }" class="text-primary hover:underline font-semibold">
+              Crear / Editar Listas de Venta →
+            </a>
           </div>
 
-          <!-- Notas de Cierre -->
-          <div>
-            <label for="closingNotesInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-              Observaciones / Justificación de Cierre
-            </label>
-            <textarea
-              id="closingNotesInput"
-              data-testid="input-closing-notes"
-              [(ngModel)]="closingNotes"
-              rows="2"
-              class="form-control text-sm"
-              placeholder="Ingrese notas o justificación si existe faltante/sobrante..."
-            ></textarea>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
-          <button
-            type="button"
-            (click)="closeCloseShiftModal()"
-            class="btn bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 py-2 px-4 text-sm font-medium"
-          >
-            Cancelar
-          </button>
-          <button
-            data-testid="btn-confirm-close-shift"
-            type="button"
-            (click)="confirmCloseShift()"
-            [disabled]="isSubmitting() || actualCashInput() < 0"
-            class="btn bg-red-600 hover:bg-red-700 text-white py-2 px-5 text-sm font-medium shadow-sm"
-          >
-            {{ isSubmitting() ? 'Cerrando...' : 'Confirmar Cierre de Caja' }}
-          </button>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- MODAL: REGISTRAR GASTO DE CAJA CHICA -->
-  <!-- ========================================================================= -->
-  @if (showNewExpenseModal()) {
-    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="card w-full max-w-lg p-6 bg-white dark:bg-gray-800 shadow-2xl rounded-2xl animate-in fade-in zoom-in duration-150">
-        <div class="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-700">
-          <h3 class="font-bold text-lg text-gray-800 dark:text-gray-100 flex items-center gap-2">
-            <span>➕</span> Registrar Gasto de Caja Menor
-          </h3>
-          <button (click)="closeNewExpenseModal()" class="text-gray-400 hover:text-gray-600">✕</button>
-        </div>
-
-        <div class="space-y-4 py-4">
-          <div>
-            <label for="expenseDescInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-              Descripción del Gasto *
-            </label>
-            <input
-              id="expenseDescInput"
-              data-testid="input-expense-desc"
-              type="text"
-              [(ngModel)]="expenseDesc"
-              class="form-control"
-              placeholder="Ej. Compra de servilletas y bolsas plásticas"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="expenseAmountInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                Monto (Bs.) *
-              </label>
-              <input
-                id="expenseAmountInput"
-                data-testid="input-expense-amount"
-                type="number"
-                step="0.50"
-                min="0.10"
-                [(ngModel)]="expenseAmount"
-                class="form-control font-bold"
-                placeholder="0.00"
-              />
+          @if (selectableDailyMenus().length === 0) {
+            <p class="p-4 rounded-lg border border-dashed border-border text-center text-bodytext">
+              No hay listas de ventas personalizadas creadas en esta sucursal. Puedes usar Catálogo Completo o crear una en Catálogo → Listas de Venta.
+            </p>
+          } @else {
+            <div class="space-y-2 max-h-60 overflow-y-auto p-2 rounded-lg border border-border dark:border-darkborder">
+              @for (menu of selectableDailyMenus(); track menu.id) {
+                <label
+                  [for]="'session-menu-checkbox-' + menu.id"
+                  class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer transition-colors"
+                  [ngClass]="isSessionMenuSelected(menu.id) ? 'border-primary bg-lightprimary/20' : 'border-transparent hover:bg-canvas'"
+                >
+                  <input
+                    [id]="'session-menu-checkbox-' + menu.id"
+                    type="checkbox"
+                    [checked]="isSessionMenuSelected(menu.id)"
+                    (change)="toggleSessionMenuSelection(menu.id)"
+                    [attr.data-testid]="'session-menu-option-' + menu.id"
+                    class="mt-0.5 w-4 h-4 rounded text-primary"
+                  />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-bold text-link dark:text-white">{{ menu.name }}</span>
+                      @if (menu.isDefaultForToday || suggestedMenuId() === menu.id) {
+                        <app-badge color="success" size="sm">⭐ Por defecto hoy</app-badge>
+                      }
+                    </div>
+                    <p class="text-[11px] text-bodytext mt-0.5">
+                      {{ menu.resolvedItemCount ?? menu.items.length }} ítem(s) · {{ menu.comboIds?.length || 0 }} combo(s)
+                    </p>
+                  </div>
+                </label>
+              }
             </div>
-            <div>
-              <label for="expenseDateInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                Fecha del Gasto *
-              </label>
-              <input
-                id="expenseDateInput"
-                data-testid="input-expense-date"
-                type="date"
-                [(ngModel)]="expenseDate"
-                class="form-control"
-              />
-            </div>
-          </div>
+          }
 
-          <div>
-            <label for="expenseTypeSelect" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-              Tipo de Gasto *
-            </label>
-            <select
-              id="expenseTypeSelect"
-              data-testid="select-expense-type"
-              [(ngModel)]="expenseType"
-              class="form-control"
+          @if (selectedSessionMenuOverlaps().length > 0) {
+            <div
+              class="p-3 rounded-lg bg-lighterror text-error border border-error/30 font-semibold"
+              data-testid="session-menu-overlap-warning"
             >
-              <option value="DAILY_OPERATIONAL">Operacional Diario (Insumos/Limpieza/Caja Chica)</option>
-              <option value="MONTHLY_FIXED_PRORATED">Fijo Prorrateado (Servicios/Alquiler)</option>
-            </select>
-          </div>
-
-          <!-- Switch Pagado de Gaveta -->
-          <div class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/60 rounded-xl">
-            <div>
-              <span class="text-sm font-semibold text-gray-800 dark:text-gray-200 block">
-                ¿Pagado con efectivo de la gaveta?
-              </span>
-              <span class="text-xs text-gray-500 dark:text-gray-400">
-                Se descontará del efectivo del turno al ser aprobado
-              </span>
+              ⚠️ Lista de ventas incompatible: hay elementos duplicados entre las listas elegidas ({{ selectedSessionMenuOverlaps().join(', ') }}). Desmarca una para continuar.
             </div>
-            <label for="toggleDrawerInput" class="relative inline-flex items-center cursor-pointer">
-              <input
-                id="toggleDrawerInput"
-                data-testid="toggle-drawer"
-                type="checkbox"
-                [(ngModel)]="expensePaidDrawer"
-                class="sr-only peer"
-              />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-            </label>
-          </div>
+          }
+        </div>
+      }
 
-          <!-- Enlace de Evidencia Digital -->
-          <div>
-            <label for="expenseEvidenceInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-              Enlace o URI de Evidencia Digital (Recibo / Factura)
-            </label>
-            <input
-              id="expenseEvidenceInput"
-              data-testid="input-expense-evidence"
-              type="url"
-              [(ngModel)]="expenseEvidence"
-              class="form-control text-sm"
-              placeholder="https://... o URI del comprobante"
-            />
+      <div>
+        <label for="sessionNotesField" class="block font-semibold text-link dark:text-white mb-1">Notas Operativas (Opcional)</label>
+        <input
+          id="sessionNotesField"
+          type="text"
+          [ngModel]="sessionNotesInput()"
+          (ngModelChange)="sessionNotesInput.set($event)"
+          placeholder="Ej. Servicio mañana y tarde fin de semana"
+          class="form-control text-xs"
+        />
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" size="sm" (btnClick)="closeOpenSessionModal()">Cancelar</app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        data-testid="confirm-open-service-session-btn"
+        [loading]="isSubmitting()"
+        [disabled]="isSubmitting() || (sessionMenuModeInput() === 'DAILY_MENU' && (selectedSessionMenuIds().length === 0 || selectedSessionMenuOverlaps().length > 0))"
+        (btnClick)="confirmOpenServiceSession()"
+      >
+        Guardar y Activar Jornada
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: RESUMEN CONSOLIDADO DE JORNADA (ARQUEO GENERAL) -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    data-testid="session-consolidation-drawer"
+    [isOpen]="consolidatedSessionOverview() !== null"
+    title="Consolidado General de Jornada"
+    [subtitle]="consolidatedSessionOverview() ? ('Fecha: ' + consolidatedSessionOverview()!.session.serviceDate + ' · ' + (consolidatedSessionOverview()!.session.menuNames?.join(' + ') || 'Catálogo Completo')) : ''"
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeSessionConsolidationModal()"
+  >
+    @if (consolidatedSessionOverview(); as ov) {
+      <div class="space-y-4 text-xs" data-testid="session-consolidation-modal">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Turnos Cerrados</div>
+            <div class="text-lg font-bold text-link dark:text-white mt-0.5">{{ ov.closedShiftsCount }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Base Inicial Total</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalInitialCash | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Ventas Efectivo</div>
+            <div class="text-lg font-bold font-mono text-primary mt-0.5">Bs. {{ ov.totalCashSales | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Tarjeta + Otros/QR</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ (ov.totalCardSales + ov.totalOtherSales) | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Gastos Gaveta</div>
+            <div class="text-lg font-bold font-mono text-error mt-0.5">- Bs. {{ ov.totalCashExpenses | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Efectivo Esperado</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalExpectedCash | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Efectivo Real Contado</div>
+            <div class="text-lg font-bold font-mono text-link dark:text-white mt-0.5">Bs. {{ ov.totalActualCash | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-canvas border border-border">
+            <div class="text-bodytext">Diferencia Neta</div>
+            <div
+              class="text-lg font-bold font-mono mt-0.5"
+              [class.text-error]="ov.totalDifference < 0"
+              [class.text-success]="ov.totalDifference >= 0"
+            >
+              {{ ov.totalDifference > 0 ? '+' : '' }}Bs. {{ ov.totalDifference | number:'1.2-2' }}
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
-          <button
-            type="button"
-            (click)="closeNewExpenseModal()"
-            class="btn bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 py-2 px-4 text-sm font-medium"
-          >
-            Cancelar
-          </button>
-          <button
-            data-testid="btn-confirm-save-expense"
-            type="button"
-            (click)="confirmNewExpense()"
-            [disabled]="isSubmitting() || !expenseDesc().trim() || expenseAmount() <= 0"
-            class="btn btn-primary py-2 px-5 text-sm font-medium shadow-sm"
-          >
-            {{ isSubmitting() ? 'Guardando...' : 'Guardar Gasto' }}
-          </button>
+        @let ovBreakdown = getPaymentBreakdown(ov);
+        <div class="p-3 rounded-lg bg-canvas border border-border space-y-2" data-testid="session-payment-breakdown">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext block">
+            Desglose General de Jornada por Método de Pago
+          </span>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">Efectivo</span>
+              <strong class="font-mono text-primary">Bs. {{ ovBreakdown.CASH | number:'1.2-2' }}</strong>
+            </div>
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">QR</span>
+              <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.QR | number:'1.2-2' }}</strong>
+            </div>
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">Tarjeta</span>
+              <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.CARD | number:'1.2-2' }}</strong>
+            </div>
+            <div class="p-2 rounded bg-surface border border-border/60">
+              <span class="text-[10px] text-bodytext block">Transferencia</span>
+              <strong class="font-mono text-link dark:text-white">Bs. {{ ovBreakdown.TRANSFER | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+        </div>
+
+        @if (ov.shifts.length > 0) {
+          <div class="border border-border dark:border-darkborder rounded-lg overflow-hidden">
+            <table class="w-full text-left">
+              <thead class="bg-canvas text-bodytext font-semibold border-b border-border">
+                <tr>
+                  <th class="px-3 py-2">Cajero</th>
+                  <th class="px-3 py-2">Estado</th>
+                  <th class="px-3 py-2 text-right">Ventas</th>
+                  <th class="px-3 py-2 text-right">Dif.</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                @for (s of ov.shifts; track s.id) {
+                  <tr>
+                    <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ s.openedByName || 'Cajero' }}</td>
+                    <td class="px-3 py-2">{{ s.status }}</td>
+                    <td class="px-3 py-2 text-right font-mono">
+                      Bs. {{ (s.totalCashSales + s.totalCardSales + s.totalOtherSales) | number:'1.2-2' }}
+                    </td>
+                    <td class="px-3 py-2 text-right font-mono">{{ s.difference !== null && s.difference !== undefined ? ('Bs. ' + (s.difference | number:'1.2-2')) : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    <div drawerFooter class="flex items-center justify-end w-full">
+      <app-button variant="primary" size="sm" (btnClick)="closeSessionConsolidationModal()">Cerrar Resumen</app-button>
+    </div>
+  </app-drawer>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: RESUMEN DE TURNO DE AUDITORÍA -->
+<!-- ========================================================================= -->
+<app-modal
+  [isOpen]="isSummaryModalOpen()"
+  title="Detalle y Auditoría del Turno"
+  [subtitle]="'Turno ID: ' + (selectedHistoricalShift()?.id?.substring(0, 8) || '') + '... | Responsable: ' + (selectedHistoricalShift()?.openedByName || 'Cajero')"
+  size="lg"
+  [hasCustomFooter]="true"
+  (closeModal)="closeShiftSummaryModal()"
+>
+  @if (selectedHistoricalShift(); as shift) {
+    <div class="space-y-4">
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div class="p-3 bg-canvas rounded-lg border border-border">
+          <span class="text-[11px] text-gray-500 uppercase font-semibold block">Fondo Inicial</span>
+          <span class="text-base font-bold text-gray-800 dark:text-gray-200 mt-0.5 block">
+            Bs. {{ shift.initialCash | number:'1.2-2' }}
+          </span>
+        </div>
+        <div class="p-3 bg-canvas rounded-lg border border-border">
+          <span class="text-[11px] text-emerald-600 uppercase font-semibold block">Ventas Efectivo</span>
+          <span class="text-base font-bold text-emerald-600 mt-0.5 block">
+            Bs. {{ shift.totalCashSales | number:'1.2-2' }}
+          </span>
+        </div>
+        <div class="p-3 bg-canvas rounded-lg border border-border">
+          <span class="text-[11px] text-rose-600 uppercase font-semibold block">Gastos Gaveta</span>
+          <span class="text-base font-bold text-rose-600 mt-0.5 block">
+            Bs. {{ shift.totalCashExpenses | number:'1.2-2' }}
+          </span>
+        </div>
+        <div class="p-3 bg-canvas rounded-lg border border-border">
+          <span class="text-[11px] text-amber-600 uppercase font-semibold block">Devoluciones Gaveta</span>
+          <span class="text-base font-bold text-amber-600 mt-0.5 block" data-testid="shift-summary-refunds">
+            Bs. {{ (shift.totalCashRefunds || 0) | number:'1.2-2' }}
+          </span>
+        </div>
+        <div class="p-3 bg-canvas rounded-lg border border-border">
+          <span class="text-[11px] text-primary uppercase font-semibold block">Efectivo Esperado</span>
+          <span class="text-base font-bold text-primary mt-0.5 block">
+            Bs. {{ shift.expectedCash | number:'1.2-2' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="p-4 bg-canvas rounded-lg border border-border space-y-2">
+        <div class="flex justify-between text-xs">
+          <span class="text-gray-600 dark:text-gray-400">Recuento Físico Contado:</span>
+          <strong class="text-gray-900 dark:text-gray-100">
+            @if (shift.actualCash !== null && shift.actualCash !== undefined) {
+              Bs. {{ shift.actualCash | number:'1.2-2' }}
+            } @else {
+              No ingresado (Turno en curso)
+            }
+          </strong>
+        </div>
+        <div class="flex justify-between text-xs">
+          <span class="text-gray-600 dark:text-gray-400">Diferencia de Caja:</span>
+          @if (shift.difference !== null && shift.difference !== undefined) {
+            @if (shift.difference > 0) {
+              <app-badge color="success" size="sm">+Bs. {{ shift.difference | number:'1.2-2' }} (Sobrante)</app-badge>
+            } @else if (shift.difference < 0) {
+              <app-badge color="error" size="sm">Bs. {{ shift.difference | number:'1.2-2' }} (Faltante)</app-badge>
+            } @else {
+              <app-badge color="neutral" size="sm">Bs. 0.00 (Cuadrado)</app-badge>
+            }
+          } @else {
+            <span class="text-gray-400">—</span>
+          }
+        </div>
+        @let shiftBreakdown = getPaymentBreakdown(shift);
+        <div class="flex justify-between text-xs pt-2 border-t border-border">
+          <span class="text-gray-600 dark:text-gray-400">Ventas Tarjeta:</span>
+          <span class="font-medium">Bs. {{ shiftBreakdown.CARD | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-xs">
+          <span class="text-gray-600 dark:text-gray-400">Ventas QR:</span>
+          <span class="font-medium">Bs. {{ shiftBreakdown.QR | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-xs">
+          <span class="text-gray-600 dark:text-gray-400">Ventas Transferencia:</span>
+          <span class="font-medium">Bs. {{ shiftBreakdown.TRANSFER | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <!-- Resumen Sintético de Operaciones (TASK-717) -->
+      <div class="mt-4 pt-3 border-t border-border grid grid-cols-2 gap-3 text-xs bg-canvas/60 p-3 rounded-lg">
+        <div>
+          <span class="text-gray-500 block text-[11px] font-semibold uppercase">Total Gastos de Caja Menor:</span>
+          <span class="font-bold text-rose-600 font-mono text-sm">
+            Bs. {{ (shift.totalCashExpenses || 0) | number:'1.2-2' }}
+          </span>
+        </div>
+        <div>
+          <span class="text-gray-500 block text-[11px] font-semibold uppercase">Total Devoluciones / Reintegros:</span>
+          <span class="font-bold text-amber-600 font-mono text-sm">
+            Bs. {{ (shift.totalCashRefunds || 0) | number:'1.2-2' }}
+          </span>
         </div>
       </div>
     </div>
   }
-</div>
+
+  <div modalFooter class="flex items-center justify-between w-full">
+    @if (selectedHistoricalShift(); as shift) {
+      <button
+        type="button"
+        data-testid="btn-summary-to-full-detail"
+        (click)="closeShiftSummaryModal(); openFullShiftDetail(shift.id)"
+        class="text-xs font-semibold text-primary hover:underline flex items-center gap-1.5 cursor-pointer py-1.5 px-2 rounded hover:bg-primary/5 transition-colors"
+      >
+        <span>🔍</span>
+        <span>Ver Detalle Completo de Ventas y Tickets →</span>
+      </button>
+    }
+    <app-button variant="primary" size="sm" (btnClick)="closeShiftSummaryModal()">
+      Cerrar
+    </app-button>
+  </div>
+</app-modal>
+
+<!-- Modal: Consolidación Formal de Turno -->
+<app-modal
+  [isOpen]="showConsolidateModal()"
+  title="Consolidación y Arqueo Formal de Turno"
+  subtitle="Asiente formalmente el turno auditado. Una vez consolidado, quedará certificado para contabilidad."
+  confirmLabel="Consolidar Arqueo"
+  confirmVariant="primary"
+  (closeModal)="closeConsolidateModal()"
+  (confirmModal)="confirmConsolidation()"
+>
+  @if (shiftToConsolidate(); as s) {
+    <div class="space-y-4">
+      <div class="p-3 bg-canvas rounded-lg border border-border text-xs space-y-1">
+        <p><strong>Turno ID:</strong> {{ s.id }}</p>
+        <p><strong>Cajero:</strong> {{ s.openedByName || 'Cajero' }}</p>
+        <p><strong>Efectivo Contado:</strong> Bs. {{ (s.actualCash || 0) | number:'1.2-2' }}</p>
+        <p><strong>Diferencia:</strong> Bs. {{ (s.difference || 0) | number:'1.2-2' }}</p>
+      </div>
+
+      <app-form-field label="Notas de Auditoría / Supervisión (Opcional)">
+        <textarea
+          data-testid="input-consolidation-notes"
+          [(ngModel)]="consolidationNotes"
+          rows="3"
+          placeholder="Ej: Arqueo revisado sin observaciones, billetes verificados..."
+          class="w-full text-xs p-2.5 rounded-md bg-canvas border border-border focus:ring-1 focus:ring-primary focus:outline-none"
+        ></textarea>
+      </app-form-field>
+    </div>
+  }
+</app-modal>
+
+<!-- ========================================================================= -->
+<!-- MODAL CRITICO EXCLUSIVO: CIERRE Y ARQUEO CIEGO DE TURNO -->
+<!-- ========================================================================= -->
+<app-modal
+  data-testid="close-shift-modal"
+  [isOpen]="showCloseShiftModal()"
+  title="Cierre de Turno y Arqueo de Caja"
+  subtitle="Ingrese el recuento ciego de efectivo encontrado físicamente en gaveta"
+  confirmLabel="Cerrar y Asentar Arqueo"
+  confirmVariant="danger"
+  [confirmLoading]="isSubmitting()"
+  (closeModal)="closeCloseShiftModal()"
+  (confirmModal)="confirmCloseShift()"
+>
+  <div class="space-y-5">
+    <app-form-field label="Efectivo Físico Contado (Bs.)" [required]="true">
+      <input
+        type="number"
+        step="0.10"
+        min="0"
+        [(ngModel)]="actualCashInput"
+        class="w-full text-lg font-bold py-2.5 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+      />
+    </app-form-field>
+
+    <app-form-field label="Observaciones">
+      <textarea
+        [(ngModel)]="closingNotes"
+        rows="3"
+        class="w-full text-xs p-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
+      ></textarea>
+    </app-form-field>
+  </div>
+</app-modal>
+
+<!-- ========================================================================= -->
+<!-- MODAL: DETALLE EXHAUSTIVO DE AUDITORÍA DE TURNO (TASK-508) -->
+<!-- ========================================================================= -->
+<app-shift-detail-modal
+  [isOpen]="isDetailModalOpen()"
+  [shiftId]="selectedShiftForDetail() || ''"
+  (closeModal)="closeShiftDetail()"
+></app-shift-detail-modal>
+}

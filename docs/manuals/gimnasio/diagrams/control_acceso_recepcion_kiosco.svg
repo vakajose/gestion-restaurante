@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="acceso-kiosco-title acceso-kiosco-desc" id="control_acceso_recepcion_kiosco-root">
+        <title id="acceso-kiosco-title">Flujo de Control de Acceso Recepción y Kiosco</title>
+        <desc id="acceso-kiosco-desc">Evaluación de credenciales CI o QR contra suscripciones vigentes, transmisión SSE al sidebar y respaldo offline Dexie.</desc>
+        <defs>
+      <style>#control_acceso_recepcion_kiosco-root { --color-paper:  #f6f7f9;
+      --color-ink:    #1e293b;
+      --color-muted:  #475569;
+      --color-accent: #0f766e;
+      --font-sans:    'Geist', system-ui, sans-serif;
+      --font-serif:   'Instrument Serif', Georgia, serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace; }
+      #control_acceso_recepcion_kiosco-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #control_acceso_recepcion_kiosco-root .diagram-container { width: 100%; overflow-x: auto; }</style>
+          <marker id="control_acceso_recepcion_kiosco-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475569"/></marker>
+          <marker id="control_acceso_recepcion_kiosco-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f766e"/></marker>
+          <marker id="control_acceso_recepcion_kiosco-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1d4ed8"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f6f7f9"/>
+
+        <!-- Conectores -->
+        <!-- Terminal -> Motor Check-In -->
+        <line x1="232" y1="128" x2="336" y2="128" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#control_acceso_recepcion_kiosco-arrow-link)"/>
+        <!-- Motor Check-In -> Resultado GRANTED/DENIED -->
+        <line x1="544" y1="128" x2="664" y2="128" stroke="#0f766e" stroke-width="1.4" marker-end="url(#control_acceso_recepcion_kiosco-arrow-accent)"/>
+        <!-- Motor Check-In -> Sidebar En Vivo SSE (baja y derecha) -->
+        <path d="M 440 168 L 440 280 Q 440 288 448 288 L 664 288" fill="none" stroke="#1d4ed8" stroke-width="1.2" marker-end="url(#control_acceso_recepcion_kiosco-arrow-link)"/>
+        <!-- Terminal -> Contingencia Offline Dexie (baja a fila 2) -->
+        <line x1="140" y1="168" x2="140" y2="248" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#control_acceso_recepcion_kiosco-arrow)"/>
+        <!-- Contingencia Offline -> Sync Backend -->
+        <path d="M 232 288 L 368 288 Q 376 288 376 280 L 376 168" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#control_acceso_recepcion_kiosco-arrow)"/>
+
+        <!-- Etiquetas de conectores -->
+        <rect x="252" y="104" width="60" height="12" rx="2" fill="#f6f7f9"/>
+        <text x="282" y="113" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">CHECK-IN</text>
+
+        <rect x="572" y="104" width="64" height="12" rx="2" fill="#f6f7f9"/>
+        <text x="604" y="113" fill="#0f766e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">DECISION</text>
+
+        <rect x="504" y="264" width="112" height="12" rx="2" fill="#f6f7f9"/>
+        <text x="560" y="273" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">SSE EN VIVO</text>
+
+        <rect x="64" y="200" width="64" height="12" rx="2" fill="#f6f7f9"/>
+        <text x="96" y="209" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">SIN RED</text>
+
+        <rect x="260" y="264" width="84" height="12" rx="2" fill="#f6f7f9"/>
+        <text x="302" y="273" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">CONCILIAR</text>
+
+        <!-- Nodo 1: Kiosco / Recepción -->
+        <rect x="48" y="88" width="184" height="80" rx="6" fill="#f6f7f9"/>
+        <rect x="48" y="88" width="184" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
+        <rect x="56" y="96" width="56" height="12" rx="2" fill="none" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.35"/>
+        <text x="84" y="105" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">TERMINAL</text>
+        <text x="140" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Kiosco o Recepción</text>
+        <text x="140" y="148" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">QR cámara | CI táctil</text>
+
+        <!-- Nodo 2 (Focal): Motor Multi-Plan -->
+        <rect x="336" y="88" width="208" height="80" rx="6" fill="#f6f7f9"/>
+        <rect x="336" y="88" width="208" height="80" rx="6" fill="#0f766e" stroke="#0f766e" stroke-width="1.2" fill-opacity="0.08"/>
+        <rect x="344" y="96" width="52" height="12" rx="2" fill="none" stroke="#0f766e" stroke-width="0.8" stroke-opacity="0.50"/>
+        <text x="370" y="105" fill="#0f766e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">MOTOR</text>
+        <text x="440" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Evaluador Multi-Plan</text>
+        <text x="440" y="148" fill="#0f766e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">sede + horario + rebote</text>
+
+        <!-- Nodo 3: Resultado en Pantalla -->
+        <rect x="664" y="88" width="224" height="80" rx="6" fill="#f6f7f9"/>
+        <rect x="664" y="88" width="224" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
+        <rect x="672" y="96" width="60" height="12" rx="2" fill="none" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.35"/>
+        <text x="702" y="105" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">RESPUESTA</text>
+        <text x="776" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Acceso Permitido / Denegado</text>
+        <text x="776" y="148" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">saldo y auto-reset</text>
+
+        <!-- Nodo 4: Cola Offline Dexie -->
+        <rect x="48" y="248" width="184" height="80" rx="6" fill="#f6f7f9"/>
+        <rect x="48" y="248" width="184" height="80" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" fill-opacity="0.04"/>
+        <rect x="56" y="256" width="52" height="12" rx="2" fill="none" stroke="#475569" stroke-width="0.8" stroke-opacity="0.40"/>
+        <text x="82" y="265" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">OFFLINE</text>
+        <text x="140" y="292" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Cola Dexie Local</text>
+        <text x="140" y="308" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">OFFLINE_OPTIMISTIC</text>
+
+        <!-- Nodo 5: Sidebar En Vivo -->
+        <rect x="664" y="248" width="224" height="80" rx="6" fill="#f6f7f9"/>
+        <rect x="664" y="248" width="224" height="80" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1"/>
+        <rect x="672" y="256" width="56" height="12" rx="2" fill="none" stroke="#1d4ed8" stroke-width="0.8" stroke-opacity="0.40"/>
+        <text x="700" y="265" fill="#1d4ed8" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">MONITOR</text>
+        <text x="776" y="292" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Sidebar Ingresos en Vivo</text>
+        <text x="776" y="308" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Bearer + reconexión SSE</text>
+      </svg>

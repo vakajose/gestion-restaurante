@@ -1,0 +1,114 @@
+# ==============================================================================
+# VM 1 Servicios de Aplicación Producción 24/7 — OCI Sovereign Stack (ADR-0026 / PB-068)
+# Conecta por VCN Privada hacia VM 2 PostgreSQL (sin BD local en VM 1)
+# Prerrequisito: Infra compartida levantada (docker-compose.infra.yml + red externa restaurant_edge)
+# Uso: docker compose -f docker/docker-compose.prod.yml --env-file .env up -d
+# ==============================================================================
+
+name: restaurant-prod
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  backend:
+    image: ghcr.io/${GHCR_OWNER}/gestion-restaurante-backend:${IMAGE_TAG:-latest}
+    container_name: restaurant-prod-backend
+    restart: unless-stopped
+    mem_limit: 4g
+    stop_grace_period: 35s
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: 8080
+      LOG_PATH: /app/logs
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_PRIVATE_HOST}:${DB_PORT:-5432}/${PROD_DB_NAME:-erp_prod}
+      SPRING_DATASOURCE_USERNAME: ${PROD_DB_USER:-app_prod}
+      SPRING_DATASOURCE_PASSWORD: ${PROD_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      PLATFORM_JWT_SECRET: ${PLATFORM_JWT_SECRET}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-900}
+      PLATFORM_JWT_EXPIRATION_SECONDS: ${PLATFORM_JWT_EXPIRATION_SECONDS:-900}
+      PLATFORM_ADMIN_USERNAME: ${PLATFORM_ADMIN_USERNAME:-superadmin}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      APP_STORAGE_TYPE: ${APP_STORAGE_TYPE:-S3}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-ashburn-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-true}
+      S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-}
+      APP_MAIL_ENABLED: ${APP_MAIL_ENABLED:-true}
+      APP_MAIL_PROVIDER: ${APP_MAIL_PROVIDER:-NOOP}
+      APP_MAIL_FROM_ADDRESS: ${APP_MAIL_FROM_ADDRESS:-no-reply@tecton.work}
+      APP_MAIL_FROM_NAME: ${APP_MAIL_FROM_NAME:-Tecton}
+      APP_MAIL_ENCRYPTION_KEY: ${APP_MAIL_ENCRYPTION_KEY:-}
+      APP_MAIL_SMTP_HOST: ${APP_MAIL_SMTP_HOST:-}
+      APP_MAIL_SMTP_PORT: ${APP_MAIL_SMTP_PORT:-587}
+      APP_MAIL_SMTP_USERNAME: ${APP_MAIL_SMTP_USERNAME:-}
+      APP_MAIL_SMTP_PASSWORD: ${APP_MAIL_SMTP_PASSWORD:-}
+      APP_PUBLIC_BASE_URL: https://${APP_DOMAIN}
+      APP_VERSION: ${IMAGE_TAG:-dev}
+      APP_COMMIT: ${APP_COMMIT:-local}
+    volumes:
+      - prod_backend_logs:/app/logs
+      - prod_backend_uploads:/app/uploads/dishes
+      - prod_backend_customer_uploads:/app/uploads/customers
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"UP\"'"]
+      interval: 20s
+      timeout: 5s
+      start_period: 45s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - restaurant_edge
+
+  erp-frontend:
+    image: ghcr.io/${GHCR_OWNER}/gestion-restaurante-erp:${IMAGE_TAG:-latest}
+    container_name: restaurant-prod-erp
+    restart: unless-stopped
+    mem_limit: 256m
+    stop_grace_period: 10s
+    environment:
+      API_BASE_URL: ""
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q 'ok'"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    logging: *default-logging
+    networks:
+      - restaurant_edge
+
+  backoffice-frontend:
+    image: ghcr.io/${GHCR_OWNER}/gestion-restaurante-backoffice:${IMAGE_TAG:-latest}
+    container_name: restaurant-prod-backoffice
+    restart: unless-stopped
+    mem_limit: 256m
+    stop_grace_period: 10s
+    environment:
+      API_BASE_URL: ""
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q 'ok'"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    logging: *default-logging
+    networks:
+      - restaurant_edge
+
+volumes:
+  prod_backend_logs:
+  prod_backend_uploads:
+  prod_backend_customer_uploads:
+
+networks:
+  restaurant_edge:
+    name: restaurant_edge
+    external: true

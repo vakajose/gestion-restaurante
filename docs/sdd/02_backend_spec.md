@@ -7,256 +7,101 @@ tags:
   - java25
   - spring-boot
   - spring-modulith
-last_updated: "2026-10-25"
+last_updated: "2026-11-25"
 status: "verified"
 ---
 
 # 02. Especificación Técnica de Backend
 
 > [!NOTE]
-> Para la representación visual C4 de los módulos backend y sus contratos públicos, consulta:
-> - **Diagrama C4 Nivel 3 (Backend Modulith):** [c4_level3_backend_modulith.md](../project/architecture/01-c4-system/c4_level3_backend_modulith.md)
-> - **Secuencia de Venta y Deducción:** [sequence_pos_order_deduction.md](../project/architecture/04-behavior-and-flows/sequence_pos_order_deduction.md)
+> Para los diagramas C4 y secuencias del backend consulta [c4_level3_backend_modulith.md](../project/architecture/01-c4-system/c4_level3_backend_modulith.md) y [04-behavior-and-flows/](../project/architecture/04-behavior-and-flows/sequence_pos_order_deduction.md). Para el plano Backoffice SaaS consulta [02_backoffice_backend_api_spec.md](../backoffice/sdd/02_backoffice_backend_api_spec.md).
 
-## 1. Framework y Configuración Base
+## 1. Stack Base, Perfiles Twelve-Factor y Errores
 
-- **Lenguaje:** Java 25 LTS (Amazon Corretto).
-- **Framework:** Spring Boot 4.1.x / 3.4.x (según compatibilidad de dependencias en `pom.xml`).
-- **Virtual Threads:** Habilitado mediante `spring.threads.virtual.enabled=true`.
-- **Manejo de Errores:** `ProblemDetail` según RFC 7807 para todas las respuestas de excepción REST.
-- **Validación Arquitectónica:** Spring Modulith con verificación estricta de límites de módulo.
-
----
-
-## 2. IAM Híbrido y Adaptativo (Perfiles de Configuración)
-- `@Profile("auth-local")`: Emite tokens JWT firmados (HMAC-SHA256 / RSA). Almacena credenciales con algoritmo de hashing Argon2id en `app_users`.
-  - **Identidad Adaptativa:** Permite autenticación por `username` (identificador primario) o `email`. Soporta usuarios sin correo electrónico para operadores de cocina o cajeros cuando `tenant_settings.REQUIRE_USER_EMAIL = 'false'`.
-- `@Profile("auth-oidc")`: Configura Spring Security como Resource Server (`oauth2ResourceServer().jwt()`) para validar tokens emitidos por Keycloak o proveedores OIDC externos.
+- **Runtime:** Java 25 LTS (Amazon Corretto), Spring Boot `4.1.1`, Spring Modulith `2.1.1`, Virtual Threads (`spring.threads.virtual.enabled=true`), Jackson UTC (`write-dates-as-timestamps: false`), Flyway (`V1`–`V34`), PostgreSQL 16.
+- **Perfiles reales (`backend/src/main/resources/application*.yml`):**
+  - `dev` (default): PostgreSQL `restaurant_dev` (o `SPRING_DATASOURCE_URL`), ejecuta `DataInitializer` y seeders demo (`@Profile({"dev", "test"})`).
+  - `testing-local`: Contenerizado sin seeds demo (`restaurant_testing`).
+  - `staging` y `prod`: Variables de entorno obligatorias (`SPRING_DATASOURCE_URL`, `JWT_SECRET`, `PLATFORM_JWT_SECRET`, `CORS_ALLOWED_ORIGINS`), `flyway.clean-disabled=true`, cookies de refresh `Secure` (`app.security.cookies.secure: true`) y supresión de stacktraces.
+  - `test` (`src/test/resources/application-test.yml`): H2 en modo PostgreSQL (`ddl-auto: create-drop`, `flyway.enabled: false`, `app.security.rate-limit.enabled: false` salvo pruebas de rate limit).
+  - *(Toda autenticación opera nativamente mediante JWT HMAC-SHA256 y Argon2id sin proveedores OIDC externos; la audiencia `platform-backoffice` aísla el Backoffice).*
+- **Errores RFC 7807 y Concurrencia:** `GlobalExceptionHandler` (`@RestControllerAdvice`) mapea `DomainException` (`EntityNotFoundException`, `BusinessRuleException`, `ResourceConflictException`, `ValidationException`, `UnauthorizedOperationException`, `InsufficientStockException`, `ItemSoldOutException`, `ShiftRequiredException`, `PayloadTooLargeException`, `EntitlementBlockedException`) y excepciones JPA `@Version` (`ObjectOptimisticLockingFailureException`, `OptimisticLockingFailureException`, `OptimisticLockException` -> `409 Conflict` / `CONCURRENT_MODIFICATION`) a `ProblemDetail` con `errorCode`, `timestamp` y `tenantId`.
+- **IP Confiable y Caché:** `ClientIpResolver` delega la IP real en `request.getRemoteAddr()` junto a `server.forward-headers-strategy: framework` (`internal-proxies`). `CacheConfig` administra `11` cachés acotadas **Caffeine** con `recordStats()` e invalidación `AFTER_COMMIT` (`CacheEvictionSupport`, [ADR-0034](../adr/0034_selective_caffeine_cache_and_invalidation.md)).
 
 ---
 
-## 3. Estructura de Paquetes (Spring Modulith)
+## 2. Estructura Modular (`com.restaurant.app`) y Contratos `.api` Verificados
 
-```text
-com.restaurant.app/
-├── core/
-│   ├── security/           # JWT, UserDetails, TenantContextHolder, OIDC
-│   ├── config/             # TenantConfigService, BranchConfigService, Dynamic Settings
-│   ├── audit/              # AuditLogService, interceptor de cambios JSONB
-│   └── common/             # BaseTenantEntity, BaseBranchEntity, ProblemDetail
-└── modules/
-    ├── catalog/
-    │   ├── api/            # CatalogPublicApi, DTOs públicos de recetas y platos
-    │   └── internal/       # Entidades, repositorios y servicios internos de catálogo
-    ├── inventory/
-    │   ├── api/            # InventoryPublicApi, DTOs de existencias
-    │   └── internal/       # KardexService, PurchaseService, listeners de deducción
-    ├── pos/
-    │   ├── api/            # OrderPaidEvent, DTOs de órdenes
-    │   └── internal/       # OrderService, KDS, endpoints REST del POS
-    ├── finance/
-    │   ├── api/            # FinancePublicApi
-    │   └── internal/       # CashShiftService, ExpenseApprovalWorkflow, Arqueo
-    └── analytics/
-        └── internal/       # Cálculo de márgenes, rentabilidad y punto de equilibrio
-```
+La verificación `ApplicationModules.of(RestaurantApplication.class).verify()` (`RestaurantModularityTests`) prohíbe dependencias circulares e inyección directa de repositorios ajenos.
 
----
+### 2.1 Núcleo `core.*`
+| Paquete | Contratos Públicos / Servicios Clave | Responsabilidad |
+| :--- | :--- | :--- |
+| **`core.common`** | `BaseTenantEntity`, `BaseBranchEntity`, `GlobalExceptionHandler`, `core.common.exception.*` | Infraestructura transversal, excepciones tipadas y servicio estático de `/uploads/**` (`WebConfig`) |
+| **`core.security.api`** | `UserPublicApi`, `RolePublicApi`, `SessionPublicApi`, `PasswordChangePolicyPort` | CRUD usuarios/perfiles/PIN (`ProfileController`, `UserController`), roles dinámicos y matriz de permisos (`RoleController`), rotación de refresh tokens + cookies `HttpOnly` (`RefreshTokenCookieHelper`, [ADR-0035](../adr/0035_httponly_cookie_ram_session_offline_kiosk_safeguards.md)), `AuthRateLimitFilter` + `CaffeineRateLimiterAdapter` ([ADR-0036](../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md)), `countUsersByTenant` y `findFirstTenantLoginAt` |
+| **`core.audit.api`** | `TenantAuditPublicApi`, `TenantAuditEvent`, `ImmediateSecurityAuditEvent`, `TenantAuditLogDto` | Auditoría multi-tenant asíncrona (`@ApplicationModuleListener` + `@EventListener @Async` en `REQUIRES_NEW` vía `TenantAuditWriter`), tabla particionada `tenant_audit_logs` (`V34`) y mantenimiento mensual programado (`TenantAuditPartitionMaintenanceService`, [ADR-0036](../adr/0036_adaptive_rate_limiting_and_partitionable_tenant_audit.md)) |
+| **`core.config.api`** | `PlatformSettingsService`, `TenantConfigService`, `BranchConfigService` | Configuración global de plataforma (`platform_settings`) y overrides heredados; `FlywayConfig` |
+| **`core.entitlements.api`** | `TenantEntitlementService`, `TenantEntitlementPort`, `TenantEntitlementChangedEvent` | Caché O(1) de suscripciones/cuotas (`assertLoginAllowed`, `assertPosAndShiftOperationsAllowed`, `assertQuotaAvailable`, `getEntitlementView`, `evict`). Implementado por `TenantEntitlementPortImpl` en `modules.backoffice.internal` |
+| **`core.storage.api`** | `MediaStorageService` (`storeDishImage`, `deleteByUrl`, `getActiveProvider`, `getMaxFileSizeBytes`, `testActiveConnection`) | Almacenamiento agnóstico con `LocalStorageStrategy` (`./uploads/dishes/`, `/uploads/dishes/`) y `S3CompatibleStorageStrategy` (OCI/S3/R2/MinIO), validación MIME/magic-bytes y límite por defecto `1 MB` ([ADR-0028](../adr/0028_agnostic_media_storage_and_platform_settings.md)) |
 
-## 4. Jerarquía Dual de Entidades Base (`core.common`)
-
-Para respetar el principio de segregación y el modelo de datos físico, se definen dos clases base abstractas:
-
-```java
-package com.restaurant.app.core.common.domain;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.MappedSuperclass;
-import jakarta.persistence.Version;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-import java.time.Instant;
-import java.util.UUID;
-
-@MappedSuperclass
-public abstract class BaseTenantEntity {
-
-    @Column(name = "tenant_id", nullable = false, updatable = false)
-    private UUID tenantId;
-
-    @Version
-    @Column(name = "version", nullable = false)
-    private Long version;
-
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at")
-    private Instant updatedAt;
-
-    public UUID getTenantId() { return tenantId; }
-    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
-    public Long getVersion() { return version; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-}
-```
-
-```java
-package com.restaurant.app.core.common.domain;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.MappedSuperclass;
-import java.util.UUID;
-
-@MappedSuperclass
-public abstract class BaseBranchEntity extends BaseTenantEntity {
-
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
-
-    public UUID getBranchId() { return branchId; }
-    public void setBranchId(UUID branchId) { this.branchId = branchId; }
-}
-```
-
-### Distribución de Entidades de Dominio:
-- **Extienden de `BaseTenantEntity`:** `Category`, `Ingredient`, platos maestros en `Dishes`, `TenantSetting`.
-- **Extienden de `BaseBranchEntity`:** `BranchStock`, `Purchase`, `PurchaseItem`, `Order`, `OrderItem`, `CashShift`, `Expense`, `BranchDish`, `BranchSetting`.
-- **Auditoría (`AuditLog`):** Extiende de `BaseTenantEntity` e incorpora un campo opcional `branchId` (nullable).
+### 2.2 Módulos de Negocio `modules.*`
+| Módulo | API Pública `.api` / Eventos | Controladores REST |
+| :--- | :--- | :--- |
+| **`modules.company`** | `CompanyPublicApi`, `BranchPublicApi`, `OnboardingPublicApi`, `VerticalProfileDto`, `OnboardingGuideProgressDto`, `TenantOnboardedEvent` | `CompanyController` (`/api/v1/company`, `/entitlements`, `/vertical-profile`, `/onboarding-guide`), `PublicVerticalController` (`/api/v1/public/verticals`), `BranchController` (`/api/v1/branches`), `OnboardingController` (`/api/v1/auth/onboarding`, `/check-slug`, `/onboarding/check-availability`, `POST /api/v1/backoffice/tenants`) |
+| **`modules.configuration`** | `ConfigurationPublicApi`, `SystemParameter` (24 parámetros), `ParameterUpdatedEvent` | `ConfigurationController` (`/api/v1/parameters` con `ETag` SHA-256, `PATCH /{key}`, `DELETE /{key}`) |
+| **`modules.catalog`** | `CatalogPublicApi`, `DailyMenuPublicApi`, `CatalogConsumptionResolver` (`ConsumptionResolverPort`) | `CatalogController` (`/api/v1/catalog/{categories,ingredients,dishes,combos,modifier-groups}`), `DailyMenuController` (`/api/v1/catalog/{menus,service-sessions,shifts}`) |
+| **`modules.inventory`** | `InventoryPublicApi`, `core.inventory.api.ConsumptionResolverPort` | `InventoryController` (`/api/v1/inventory/{items,stock,kardex,batch-loads,stock/adjust,stock/initial}`) |
+| **`modules.pos`** | `PosPublicApi`, `OrderPaidEvent`, `OrderCancelledEvent` (`CancellationPolicy`, `CancellationStockDisposition`) | `OrderController` (`/api/v1/pos/orders`, `/sync`, `/{orderId}/cancel`), `PromotionController` (`/api/v1/pos/{promotions,pricing-rules}`) |
+| **`modules.finance`** | `FinancePublicApi` (`openShift`, `findActiveShift`, `findActiveShiftForUser`, `listActiveShifts`, `recordSale`, `recordRefund`, `validateSupervisorPin`, `createAuthorizationRequest`, `approveAuthorization`) | `FinanceController` (`/api/v1/finance/{shifts,expenses}`, `/shifts/history`, `/shifts/{id}/audit-detail`), `AuthorizationController` (`/api/v1/finance/authorizations`, `/validate-pin`, `/{id}/approve`, `/{id}/reject`) |
+| **`modules.reporting`** | `ReportingPublicApi`, `TcpPrintRequest`, `TcpPrintResultDto` | `ReportingController` (`/api/v1/reporting/{templates,assignments,print/tcp}`) |
+| **`modules.backoffice`** | Implementa `TenantEntitlementPort` + `BackofficeTelemetryListener` | `/api/v1/backoffice/**` (ver [02_backoffice_backend_api_spec.md](../backoffice/sdd/02_backoffice_backend_api_spec.md)) |
+| **`modules.staff`** | `StaffPublicApi`, `StaffArchiveGuard` | `StaffController` (`/api/v1/staff`) — Directorio multi-vertical de colaboradores y Papelera `STAFF` (`ADR-0041`) |
+| **`modules.scheduling`** | `SchedulingPublicApi`, `SchedulingStaffArchiveGuard` | `SchedulingController` (`/api/v1/scheduling/{disciplines,spaces,templates,calendar,occurrences}`) — Horarios híbridos y Papelera `SCHEDULING` (`ADR-0041`) |
+| **`modules.compensation`** | `CompensationPublicApi`, `CompensationStaffArchiveGuard` | `CompensationController` (`/api/v1/compensation/{policies,evaluate,settlements}`) — Cruce Turnos×Asistencias deduplicadas y cortes (`ADR-0041`) |
+| **`modules.analytics`** | *(Reportes screen-first `PB-103`)* | `AnalyticsReportController` (`/api/v1/reports/{access,coaches,stock}`) |
 
 ---
 
-## 5. Servicio de Configuración Dinámica (`core.config`)
+## 3. Catálogo Real de los 20 Parámetros (`modules.configuration`)
 
-Para desacoplar el código de cambios de esquema ante nuevos requerimientos de negocio, el servicio consulta `tenant_settings` y `branch_settings` con fallbacks a valores por defecto tipados:
+Definidos tipadamente en `SystemParameter.java` y enriquecidos con textos, opciones y ayuda contextual (`help.impact`, `help.example`) desde `backend/src/main/resources/config/parameters-catalog.json` ([ADR-0008](../adr/0008_unified_multilevel_parameter_system.md), [ADR-0025](../adr/0025_parameter_console_humanization_json_catalog_and_contextual_help.md)):
 
-```java
-package com.restaurant.app.core.config.api;
-
-import java.util.UUID;
-
-public interface TenantConfigService {
-    String getString(UUID tenantId, String key, String defaultValue);
-    boolean getBoolean(UUID tenantId, String key, boolean defaultValue);
-    int getInt(UUID tenantId, String key, int defaultValue);
-}
-```
-
----
-
-## 6. Contratos de Comunicación Inter-Módulo (Spring Modulith)
-
-Queda estrictamente prohibido inyectar repositorios o servicios internos de un módulo en otro. La comunicación se realiza exclusivamente mediante interfaces públicas en el paquete `.api` o mediante eventos asíncronos.
-
-### A. API Pública de Catálogo (`modules.catalog.api`):
-
-```java
-package com.restaurant.app.modules.catalog.api;
-
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-public interface CatalogPublicApi {
-
-    record RecipeItemDto(UUID ingredientId, String ingredientName, BigDecimal quantity, String unitOfMeasure) {}
-    record DishRecipeDto(UUID dishId, String dishName, List<RecipeItemDto> items) {}
-
-    Optional<DishRecipeDto> getRecipeForDish(UUID tenantId, UUID dishId);
-}
-```
-
-### B. Evento Emitido por POS al Cobrar un Ticket:
-
-```java
-package com.restaurant.app.modules.pos.api;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
-
-public record OrderPaidEvent(
-    UUID orderId,
-    UUID tenantId,
-    UUID branchId,
-    String ticketNumber,
-    List<OrderItemDto> items,
-    BigDecimal totalAmount,
-    String paymentMethod,
-    Instant timestamp
-) {
-    public record OrderItemDto(UUID dishId, String dishName, int quantity, BigDecimal unitPrice) {}
-}
-```
-
-### C. Consumidor en el Módulo Inventory:
-
-```java
-package com.restaurant.app.modules.inventory.internal;
-
-import com.restaurant.app.modules.pos.api.OrderPaidEvent;
-import org.springframework.modulith.events.ApplicationModuleListener;
-import org.springframework.stereotype.Component;
-
-@Component
-class InventoryEventListener {
-
-    private final KardexService kardexService;
-
-    InventoryEventListener(KardexService kardexService) {
-        this.kardexService = kardexService;
-    }
-
-    @ApplicationModuleListener
-    void on(OrderPaidEvent event) {
-        kardexService.processOrderDeduction(event);
-    }
-}
-```
+| Clave (`SystemParameter`) | Tipo | Ámbito | Default | Uso / Estado Real |
+| :--- | :---: | :---: | :---: | :--- |
+| `inventory.deduction_mode` | `ENUM` | `TENANT` | `AUTOMATIC_PERMISSIVE` | Activo en `KardexService` (`AUTOMATIC_PERMISSIVE`, `AUTOMATIC_STRICT`, `MANUAL_ISOLATED`) |
+| `inventory.allow_negative_stock` | `BOOLEAN` | `TENANT` | `false` | Activo en deducción de recetas/stock (`dishes.allow_negative_stock_override` lo sobrescribe por plato) |
+| `pos.display_dish_images` | `BOOLEAN` | `BRANCH` | `true` | Activo en `PosComponent` (vista `'grid'` vs `'compact'`) |
+| `pos.default_order_mode` | `ENUM` | `BRANCH` | `DINE_IN` | Activo en `PosComponent` y presets onboarding (`DINE_IN`, `TAKEOUT`, `DELIVERY`, `SCHEDULED_PICKUP`) |
+| `pos.allow_scheduled_pickup` | `BOOLEAN` | `BRANCH` | `true` | *Capacidad futura:* declarado en catálogo; `PosComponent` muestra `SCHEDULED_PICKUP` sin filtro condicional aún (`TASK-640`) |
+| `pos.delivery_fee_enabled` | `BOOLEAN` | `BRANCH` | `false` | *Capacidad futura:* declarado en catálogo; `PosComponent` permite flete sin condicionarlo aún al parámetro (`TASK-640`) |
+| `pos.delivery_fee_default` | `DOUBLE` | `BRANCH` | `0.00` | *Capacidad futura:* declarado en catálogo; pendiente de precarga en checkout `DELIVERY` (`TASK-640`) |
+| `pos.cancellation_prepared_waste_policy` | `ENUM` | `BRANCH` | `ALLOW_AUTO_BUFFER_REUSE` | Activo en `OrderCancelledEvent` / `KardexService` (`ALLOW_AUTO_BUFFER_REUSE`, `STRICT_WASTE`, `ALLOW_BUFFER_REUSE`) |
+| `finance.max_petty_cash_expense` | `DOUBLE` | `BRANCH` | `100.00` | Activo en `ExpenseService` (techo para gastos de gaveta sin autorización superior) |
+| `finance.require_supervisor_pin_cancel` | `BOOLEAN` | `TENANT` | `true` | Activo en cancelación de comandas (`OrderServiceImpl`) |
+| `finance.shift_opening_policy` | `ENUM` | `BRANCH` | `ALL_AUTHORIZED` | Activo en apertura de turno (`ALL_AUTHORIZED` \| `SUPERVISOR_ONLY`) |
+| `finance.shift_concurrency_mode` | `ENUM` | `BRANCH` | `SINGLE_PER_BRANCH` | Activo (`SINGLE_PER_BRANCH` \| `INDIVIDUAL_PER_CASHIER`, [ADR-0016](../adr/0016_cash_control_separation_and_multi_cashier_shifts.md)) |
+| `finance.expense_allow_self_approval` | `BOOLEAN` | `BRANCH` | `false` | Activo en `ExpenseService` (control dual de gastos) |
+| `security.require_user_email` | `BOOLEAN` | `TENANT` | `true` | Activo en gestión de usuarios ERP |
+| `security.enforce_password_change_on_reset` | `BOOLEAN` | `TENANT` | `true` | Activo en login/guard ERP para usuarios con `must_change_password` |
+| `security.session_inactivity_timeout_minutes` | `INTEGER` | `TENANT` | `15` | *Capacidad futura:* seeded en onboarding y editable en consola; `IdleTimerService` usa default `30` min hasta cableado (`TASK-640`) |
+| `company.currency` | `STRING` | `BRANCH` | `BOB` | Seeded en onboarding y configuración por sucursal |
+| `company.timezone` | `STRING` | `BRANCH` | `America/La_Paz` | Identificador IANA por sucursal (`ADR-0006`) |
+| `catalog.scope_mode` | `ENUM` | `TENANT` | `BRANCH_ISOLATED` | Activo en `CatalogServiceImpl` (`BRANCH_ISOLATED` \| `GLOBAL_SHARED`, [ADR-0030](../adr/0030_catalog_branch_isolation_by_default.md)) |
+| `finance.auto_open_full_catalog_session` | `BOOLEAN` | `BRANCH` | `true` | Activo en `DailyMenuPublicApi.attachCashShiftToServiceSession` |
 
 ---
 
-## 7. Patrón Strategy: Política de Stock Flexible
+## 4. Capacidades Transaccionales Clave Implementadas
 
-El servicio `KardexService` evalúa la clave `INVENTORY_DEDUCTION_MODE` configurada para el tenant:
+### 4.1 Jornadas de Servicio, Menús Diarios, Combos y Modificadores (`V4`, `V9`, `V11`, `V23`, `V24` — [ADR-0031](../adr/0031_branch_service_sessions_and_dynamic_combos.md))
+- **Jornadas (`BranchServiceSession` en `branch_service_sessions`):** Desacopladas de `cash_shifts` para que administración configure el servicio del día (`FULL_CATALOG` o `DAILY_MENU`) compartido entre múltiples cajeros, con estados `CONFIGURED` $\rightarrow$ `ACTIVE` $\rightarrow$ `CLOSED`.
+- **Menús Diarios y Cupos (`daily_menus`, `daily_menu_items`, `daily_menu_combos`, `shift_menu_items`):** Soportan `day_of_week` múltiple (`V24`), `allow_individual_sale`, `is_unlimited` (`V23`) y decremento atómico optimista (`@Version` + SQL condicional; lanza `ItemSoldOutException` HTTP 409).
+- **Combos y Selecciones (`combos`, `combo_items`, `order_item_selections`):** Soportan renglones `FIXED`, `SPECIFIC_OPTIONS` y dinámicos `MENU_COURSE` por tiempo de comida, registrando las elecciones reales del cliente en `OrderItemSelection` (`order_item_selections`) para deducción exacta de inventario.
+- **Modificadores y Estrategias de Inventario (`InventoryStrategyFactory` + `DeductionStrategy`):** `KardexService` deduce en `@ApplicationModuleListener` sobre `OrderPaidEvent` aplicando la estrategia del plato (`RECIPE_BOM_STRICT`, `DISH_AS_INVENTORY_UNIT`, `COMMERCIAL_NO_INVENTORY`), las reglas de saldo del tenant (`MANUAL_ISOLATED`, `AUTOMATIC_PERMISSIVE`, `AUTOMATIC_STRICT`) y el consumo de insumos de `order_item_modifiers`. *(Nota: la estrategia por plato se define en `POST/PUT /api/v1/catalog/dishes`, sin endpoint separado `PATCH /inventory-strategy`).*
 
-1. **`MANUAL_ISOLATED`:** El listener omite el descuento automático de ingredientes. Ideal para pequeñas empresas que solo usan el POS como registradora y controlan inventario por conteos periódicos.
-2. **`AUTOMATIC_PERMISSIVE`:** Descuenta ingredientes según receta. Si no hay stock suficiente, permite saldo negativo en `branch_stock` y genera un registro de alerta en `audit_logs`.
-3. **`AUTOMATIC_STRICT`:**
-   - **En operación online:** Si no hay stock suficiente, rechaza la confirmación del ticket antes del cobro.
-   - **En sincronización offline:** Dado que el cliente físico ya pagó y se retiró, el ticket financiero SIEMPRE se registra, pero el stock registra un estado `STOCK_DEFICIT_WARNING` en auditoría para revisión administrativa.
-
----
-
-## 8. Workflow de Aprobación de Gastos Menores de Caja (`modules.finance`)
-
-- Los gastos pagados con efectivo de la gaveta (`paid_from_cash_drawer = true`) registrados por el cajero se crean en estado `PENDING_APPROVAL`, requiriendo `evidence_url` (foto del recibo).
-- El encargado de sucursal (`BRANCH_MANAGER`) revisa la solicitud y aprueba o rechaza el gasto.
-- Únicamente los gastos con `approval_status = 'APPROVED'` y pagados en efectivo se descuentan de la fórmula de `expected_cash` al momento del cierre de caja:
-  $$\text{expected\_cash} = \text{initial\_cash} + \text{total\_cash\_sales} - \text{total\_cash\_expenses}_{\text{approved}}$$
-
----
-
-## 9. Reglas de Validación Arquitectónica (JUnit)
-
-La integridad de los módulos se valida automáticamente en la suite de pruebas unitarias:
-
-```java
-package com.restaurant.app;
-
-import org.junit.jupiter.api.Test;
-import org.springframework.modulith.core.ApplicationModules;
-
-class ModularityTests {
-
-    @Test
-    void verifyModularity() {
-        ApplicationModules.of(RestaurantApplication.class).verify();
-    }
-}
-```
+### 4.2 POS, Turnos, Arqueos, Cancelaciones e Imágenes (`V10`, `V12`–`V16`)
+- **Invariante de Turno y Cajero:** `OrderServiceImpl` exige turno `OPEN` vía `FinancePublicApi.findActiveShift` (HTTP 409 `ShiftRequiredException`), persiste el usuario creador en **`orders.created_by`** (proyectado como `cashierId`/`cashierName` en `OrderDto`) e incorpora `orderType`, `customerName`, `customerPhone`, `deliveryAddress`, `deliveryFee` y `deliveryNotes`.
+- **Autorizaciones y Cancelaciones:** `AuthorizationController` (`shift_authorizations`) valida PIN de supervisor (`app_users.pin_hash`) o gestiona cola remota para gastos y anulaciones (`OrderCancelledEvent` + `prepared_dish_buffer` / `WASTE_ADJUSTMENT` / `total_cash_refunds`).
+- **Histórico de Turnos:** `GET /api/v1/finance/shifts/history` (JPA Specification segura ante filtros nulos, `TASK-626`) con conversión horaria de sucursal (`ADR-0006`) y `GET /api/v1/finance/shifts/{id}/audit-detail`.
+- **Imágenes y SKU:** `POST /api/v1/catalog/dishes/{id}/image` delega en `MediaStorageService` (`1 MB` máximo, `413 Payload Too Large` si excede) y `GET /api/v1/catalog/dishes/next-code` sugiere `${prefix}-${maxSeq + 1}`.
+- **Onboarding (`OnboardingServiceImpl` / `OnboardingController`):** Soporta plantillas `FAST_FOOD`, `TRADITIONAL`, `CAFE`, `BAR`, `CAFE_BAR` y `EMPTY`; además `OnboardingController` expone `POST /api/v1/backoffice/tenants` delegando en `executeOnboarding(request, false)` para no marcar primer ingreso hasta el login real del restaurante (`V20`).

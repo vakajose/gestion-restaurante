@@ -8,7 +8,7 @@ public record CreateModifierRequest(
     @NotBlank(message = "El nombre del modificador es obligatorio")
     String name,
     BigDecimal additionalPrice,
-    UUID ingredientId,
+    UUID inventoryItemId,
     BigDecimal quantityConsumed,
     Integer sortOrder
 ) {

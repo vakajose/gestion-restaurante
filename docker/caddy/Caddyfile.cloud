@@ -1,0 +1,111 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(http_hardening) {
+	@blocked_sensitive {
+		not path /.well-known/*
+		path_regexp sensitive (?i)(^|/)\.|\.(env|bak|old|orig|swp|sql|ini|php|asp|aspx|jsp|cgi)$|(^|/)(wp-login\.php|wp-admin|wp-content|wp-includes|xmlrpc\.php|composer\.(json|lock)|web\.config|server-status)(/|$)
+	}
+	respond @blocked_sensitive 404
+
+	@invalid_upload {
+		path /uploads/*
+		not path_regexp valid_upload_image (?i)^/uploads/(dishes|customers)/[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$
+	}
+	respond @invalid_upload 404
+
+	@blocked_actuator {
+		path /actuator/metrics /actuator/metrics/* /actuator/env /actuator/env/* /actuator/beans /actuator/mappings /actuator/heapdump /actuator/threaddump /actuator/prometheus
+	}
+	respond @blocked_actuator 404
+}
+
+{$ROOT_DOMAIN:tecton.work}, www.{$ROOT_DOMAIN:tecton.work} {
+	redir https://{$APP_DOMAIN}{uri} permanent
+}
+
+{$API_DOMAIN} {
+	import http_hardening
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy backend:8080
+}
+
+{$APP_DOMAIN} {
+	import http_hardening
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/dishes/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/customers/* {
+		reverse_proxy backend:8080
+	}
+	handle /uploads/* {
+		respond 404
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy erp-frontend:8080
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	import http_hardening
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy backoffice-frontend:8080
+	}
+}
+
+{$LOGS_DOMAIN} {
+	import http_hardening
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	basic_auth {
+		{$DOZZLE_ADMIN_USER} {$DOZZLE_ADMIN_PASSWORD_HASH}
+	}
+	reverse_proxy dozzle:8080
+}
+
+import /etc/caddy/conf.d/*.caddy

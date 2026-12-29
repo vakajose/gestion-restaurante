@@ -50,9 +50,22 @@ class Combo {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    @Column(name = "sort_order", nullable = false, columnDefinition = "INTEGER DEFAULT 0")
+    private int sortOrder = 0;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deleted_by")
+    private UUID deletedBy;
+
     @OneToMany(mappedBy = "combo", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private Set<ComboItem> items = new LinkedHashSet<>();
+
+    @OneToMany(mappedBy = "combo", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    private Set<ComboModifierGroup> modifierGroups = new LinkedHashSet<>();
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -79,6 +92,11 @@ class Combo {
     public void addItem(ComboItem item) {
         items.add(item);
         item.setCombo(this);
+    }
+
+    public void addModifierGroup(ModifierGroup group, int sortOrder) {
+        ComboModifierGroup link = new ComboModifierGroup(this, group, sortOrder);
+        modifierGroups.add(link);
     }
 
     public UUID getId() {
@@ -145,8 +163,20 @@ class Combo {
         isActive = active;
     }
 
+    public int getSortOrder() {
+        return sortOrder;
+    }
+
+    public void setSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
     public Set<ComboItem> getItems() {
         return items;
+    }
+
+    public Set<ComboModifierGroup> getModifierGroups() {
+        return modifierGroups;
     }
 
     public Instant getCreatedAt() {
@@ -155,5 +185,37 @@ class Combo {
 
     public Long getVersion() {
         return version;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(Instant deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public UUID getDeletedBy() {
+        return deletedBy;
+    }
+
+    public void setDeletedBy(UUID deletedBy) {
+        this.deletedBy = deletedBy;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    public void markDeleted(UUID actorId) {
+        this.deletedAt = Instant.now();
+        this.deletedBy = actorId;
+        this.isActive = false;
+    }
+
+    public void restorePaused() {
+        this.deletedAt = null;
+        this.deletedBy = null;
+        this.isActive = false;
     }
 }

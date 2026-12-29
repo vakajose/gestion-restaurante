@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.company.internal;
 
+import com.restaurant.app.core.lifecycle.api.LifecycleImpactDto;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
@@ -33,14 +34,14 @@ class BranchController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('branches:read', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN', 'ROLE_BRANCH_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('branches:read', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN', 'ROLE_BRANCH_MANAGER', 'ROLE_CASHIER', 'ROLE_KITCHEN')")
     public ResponseEntity<List<BranchDto>> getBranches() {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(branchPublicApi.getBranchesByTenant(tenantId));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('branches:read', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN', 'ROLE_BRANCH_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('branches:read', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN', 'ROLE_BRANCH_MANAGER', 'ROLE_CASHIER', 'ROLE_KITCHEN')")
     public ResponseEntity<BranchDto> getBranchById(@PathVariable("id") UUID id) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(branchPublicApi.getBranchById(tenantId, id));
@@ -62,6 +63,13 @@ class BranchController {
     ) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(branchPublicApi.updateBranch(tenantId, id, request));
+    }
+
+    @GetMapping("/{id}/lifecycle-impact")
+    @PreAuthorize("hasAnyAuthority('branches:write', 'ROLE_ADMIN_TENANT', 'ROLE_SUPERADMIN')")
+    public ResponseEntity<LifecycleImpactDto> getBranchLifecycleImpact(@PathVariable("id") UUID id) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(branchPublicApi.evaluateBranchDisableImpact(tenantId, id));
     }
 
     @PatchMapping("/{id}/status")

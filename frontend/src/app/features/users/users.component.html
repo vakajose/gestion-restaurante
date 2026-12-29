@@ -1,10 +1,10 @@
-<div class="p-6 max-w-7xl mx-auto space-y-6">
+<div [class]="embedded() ? 'space-y-6' : 'p-6 max-w-7xl mx-auto space-y-6'">
   <!-- Cabecera de Página -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <div class="flex items-center space-x-3">
         <h1 class="text-2xl font-bold text-link dark:text-white tracking-tight">Gestión de Personal</h1>
-        <span class="bg-lightprimary text-primary text-xs font-semibold px-2.5 py-0.5 rounded-sm">
+        <span class="bg-lightprimary text-primary text-xs font-semibold px-2.5 py-0.5 rounded-sm whitespace-nowrap shrink-0">
           {{ users().length }} colaboradores
         </span>
       </div>
@@ -13,17 +13,30 @@
       </p>
     </div>
 
-    @if (authService.hasPermission('users:write')) {
-      <button
-        type="button"
-        data-testid="add-user-btn"
-        (click)="openCreateModal()"
-        class="btn bg-primary hover:bg-primary/90 text-white font-medium text-sm py-2 px-4 rounded-md shadow-sm transition-all duration-150 flex items-center justify-center space-x-2"
-      >
-        <span>➕</span>
-        <span>Nuevo Colaborador</span>
-      </button>
-    }
+    <div class="flex items-center gap-2.5">
+      @if (!embedded()) {
+        <a
+          routerLink="/users/roles"
+          data-testid="go-to-roles-btn"
+          class="px-3.5 py-2 rounded-md border border-border dark:border-darkborder bg-white dark:bg-darkcard text-link dark:text-white hover:bg-lightgray dark:hover:bg-dark text-sm font-semibold transition-colors flex items-center gap-1.5"
+        >
+          <span>🛡️</span>
+          <span>Roles y Privilegios</span>
+        </a>
+      }
+
+      @if (authService.hasPermission('users:write')) {
+        <button
+          type="button"
+          data-testid="add-user-btn"
+          (click)="openCreateModal()"
+          class="btn bg-primary hover:bg-primary/90 text-white font-medium text-sm py-2 px-4 rounded-md shadow-sm transition-all duration-150 flex items-center justify-center space-x-2"
+        >
+          <span>➕</span>
+          <span>Nuevo Colaborador</span>
+        </button>
+      }
+    </div>
   </div>
 
   <!-- Mensajes de feedback -->
@@ -79,7 +92,7 @@
               <th scope="col" class="px-6 py-3.5">Rol en el Sistema</th>
               <th scope="col" class="px-6 py-3.5">Sucursal Asignada</th>
               <th scope="col" class="px-6 py-3.5 text-center">Estado</th>
-              @if (authService.hasPermission('users:write')) {
+              @if (authService.hasPermission('users:write') || authService.hasPermission('users:delete')) {
                 <th scope="col" class="px-6 py-3.5 text-right">Acciones</th>
               }
             </tr>
@@ -87,18 +100,26 @@
           <tbody class="divide-y divide-border dark:divide-darkborder">
             @for (user of filteredUsers(); track user.id) {
               <tr class="hover:bg-lightgray/40 dark:hover:bg-dark/40 transition-colors">
-                <!-- Colaborador (Avatar + Nombre + Email) -->
+                <!-- Colaborador (Avatar + Nombre Real + Username/Email/Teléfono) -->
                 <td class="px-6 py-4 flex items-center space-x-3">
                   <div class="w-9 h-9 rounded-full bg-lightprimary text-primary dark:bg-primary/20 dark:text-white flex items-center justify-center font-bold text-sm shrink-0 uppercase">
-                    {{ user.username.substring(0, 2) }}
+                    {{ getUserInitials(user.fullName, user.username) }}
                   </div>
                   <div class="truncate">
-                    <p class="font-semibold text-link dark:text-white truncate" [attr.data-testid]="'username-' + user.id">
-                      {{ user.username }}
+                    <p class="font-semibold text-link dark:text-white truncate" [attr.data-testid]="'fullname-' + user.id">
+                      {{ user.fullName || user.username }}
                     </p>
-                    <p class="text-xs text-bodytext dark:text-darklink truncate">
-                      {{ user.email || 'Sin correo electrónico' }}
-                    </p>
+                    <div class="flex items-center gap-1.5 text-xs text-bodytext dark:text-darklink truncate">
+                      <span [attr.data-testid]="'username-' + user.id">@{{ user.username }}</span>
+                      @if (user.email) {
+                        <span>•</span>
+                        <span>{{ user.email }}</span>
+                      }
+                      @if (user.phoneNumber) {
+                        <span>•</span>
+                        <span [attr.data-testid]="'phone-' + user.id">📞 {{ user.phoneNumber }}</span>
+                      }
+                    </div>
                   </div>
                 </td>
 
@@ -138,29 +159,42 @@
                 </td>
 
                 <!-- Acciones -->
-                @if (authService.hasPermission('users:write')) {
-                  <td class="px-6 py-4 text-right space-x-2">
-                    <button
-                      type="button"
-                      [attr.data-testid]="'edit-user-btn-' + user.id"
-                      (click)="openEditModal(user)"
-                      class="text-xs font-medium text-primary hover:text-primary/80 p-1.5 rounded hover:bg-lightprimary/40 transition-colors"
-                      title="Editar usuario"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      [attr.data-testid]="'toggle-user-btn-' + user.id"
-                      (click)="toggleStatus(user)"
-                      class="text-xs font-medium p-1.5 rounded transition-colors"
-                      [class.text-error]="user.isActive"
-                      [class.hover:bg-lighterror/40]="user.isActive"
-                      [class.text-success]="!user.isActive"
-                      [class.hover:bg-lightsuccess/40]="!user.isActive"
-                    >
-                      {{ user.isActive ? 'Desactivar' : 'Activar' }}
-                    </button>
+                @if (authService.hasPermission('users:write') || authService.hasPermission('users:delete')) {
+                  <td class="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                    @if (authService.hasPermission('users:write')) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'edit-user-btn-' + user.id"
+                        (click)="openEditModal(user)"
+                        class="text-xs font-medium text-primary hover:text-primary/80 p-1.5 rounded hover:bg-lightprimary/40 transition-colors"
+                        title="Editar usuario"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        [attr.data-testid]="'toggle-user-btn-' + user.id"
+                        (click)="toggleStatus(user)"
+                        class="text-xs font-medium p-1.5 rounded transition-colors"
+                        [class.text-error]="user.isActive"
+                        [class.hover:bg-lighterror/40]="user.isActive"
+                        [class.text-success]="!user.isActive"
+                        [class.hover:bg-lightsuccess/40]="!user.isActive"
+                      >
+                        {{ user.isActive ? 'Desactivar' : 'Activar' }}
+                      </button>
+                    }
+                    @if (authService.hasPermission('users:delete')) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'archive-user-btn-' + user.id"
+                        (click)="openArchiveModal(user)"
+                        class="text-xs font-medium text-error hover:bg-lighterror/40 p-1.5 rounded transition-colors"
+                        title="Archivar colaborador"
+                      >
+                        Archivar
+                      </button>
+                    }
                   </td>
                 }
               </tr>
@@ -199,6 +233,32 @@
         </div>
 
         <form [formGroup]="userForm" (ngSubmit)="saveUser()" class="space-y-4">
+          @if (message(); as modalMsg) {
+            @if (modalMsg.type === 'error') {
+              <div
+                data-testid="user-modal-error"
+                role="alert"
+                class="p-3 rounded-md text-xs bg-lighterror text-error border border-error/30 font-medium"
+              >
+                {{ modalMsg.text }}
+              </div>
+            }
+          }
+          <!-- Nombre Completo -->
+          <div>
+            <label for="input-user-fullname" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+              Nombre Completo (Opcional)
+            </label>
+            <input
+              id="input-user-fullname"
+              type="text"
+              formControlName="fullName"
+              placeholder="ej. Carlos Mendoza"
+              class="form-control w-full text-sm"
+              data-testid="input-fullname"
+            />
+          </div>
+
           <!-- Nombre de usuario -->
           <div>
             <label for="input-user-username" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
@@ -215,6 +275,21 @@
             @if (userForm.get('username')?.touched && userForm.get('username')?.invalid) {
               <p class="text-xs text-error mt-1">El nombre de usuario es obligatorio (mínimo 3 caracteres).</p>
             }
+          </div>
+
+          <!-- Teléfono de Contacto -->
+          <div>
+            <label for="input-user-phone" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+              Teléfono de Contacto (Opcional)
+            </label>
+            <input
+              id="input-user-phone"
+              type="tel"
+              formControlName="phoneNumber"
+              placeholder="ej. +591 71234567"
+              class="form-control w-full text-sm"
+              data-testid="input-phone"
+            />
           </div>
 
           <!-- Correo Electrónico -->
@@ -243,7 +318,7 @@
               class="form-control w-full text-sm"
               data-testid="select-role"
             >
-              @for (r of availableRoles; track r.code) {
+              @for (r of availableRoles(); track r.code) {
                 <option [value]="r.code">{{ r.label }}</option>
               }
             </select>
@@ -276,6 +351,7 @@
               id="input-user-password"
               type="password"
               formControlName="password"
+              (input)="onEditPasswordInput()"
               placeholder="Mínimo 6 caracteres"
               class="form-control w-full text-sm"
               data-testid="input-password"
@@ -283,6 +359,21 @@
             @if (userForm.get('password')?.touched && userForm.get('password')?.invalid) {
               <p class="text-xs text-error mt-1">La contraseña debe contener al menos 6 caracteres.</p>
             }
+          </div>
+
+          <!-- Cambio Obligatorio de Contraseña -->
+          <div class="flex items-start gap-2.5 p-2.5 rounded-md bg-lightgray/60 dark:bg-dark border border-border dark:border-darkborder">
+            <input
+              id="checkbox-must-change-password"
+              type="checkbox"
+              formControlName="mustChangePassword"
+              class="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer"
+              data-testid="checkbox-must-change-password"
+            />
+            <label for="checkbox-must-change-password" class="text-xs text-bodytext dark:text-darklink cursor-pointer select-none">
+              <span class="font-semibold text-link dark:text-white block">Exigir cambio de contraseña en el próximo ingreso</span>
+              <span class="text-[11px] opacity-80">El colaborador deberá definir una nueva clave personal antes de usar el sistema.</span>
+            </label>
           </div>
 
           <div class="flex items-center justify-end space-x-3 pt-3 border-t border-border dark:border-darkborder">
@@ -306,4 +397,13 @@
       </div>
     </div>
   }
+
+  <app-lifecycle-impact-modal
+    [isOpen]="isLifecycleModalOpen()"
+    [impact]="lifecycleImpact()"
+    [isLoadingImpact]="isLoadingLifecycleImpact()"
+    [isSubmitting]="isSubmittingLifecycle()"
+    (confirmExecution)="confirmUserLifecycleExecution($event)"
+    (cancelModal)="closeUserLifecycleModal()"
+  ></app-lifecycle-impact-modal>
 </div>

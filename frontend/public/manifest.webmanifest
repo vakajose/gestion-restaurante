@@ -1,0 +1,17 @@
+{
+  "name": "Tecton — Gestión y Punto de Venta",
+  "short_name": "Tecton",
+  "description": "Plataforma multi-rubro de punto de venta, clientes y gestión operativa",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#5d87ff",
+  "icons": [
+    {
+      "src": "favicon.ico",
+      "sizes": "48x48 32x32 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

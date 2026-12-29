@@ -13,9 +13,12 @@ import com.restaurant.app.core.security.RolePermission;
 import com.restaurant.app.core.security.RolePermissionRepository;
 import com.restaurant.app.core.security.RoleRepository;
 import com.restaurant.app.core.security.SystemPermissions;
+import com.restaurant.app.core.security.UserBranch;
+import com.restaurant.app.core.security.UserBranchRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -25,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Component
+@Profile({"dev", "test"})
 @Order(1)
 public class DataInitializer implements CommandLineRunner {
 
@@ -35,6 +39,7 @@ public class DataInitializer implements CommandLineRunner {
     private final AppUserRepository appUserRepository;
     private final RoleRepository roleRepository;
     private final RolePermissionRepository rolePermissionRepository;
+    private final UserBranchRepository userBranchRepository;
     private final PasswordEncoder passwordEncoder;
     private final TenantConfigService tenantConfigService;
     private final BranchConfigService branchConfigService;
@@ -45,6 +50,7 @@ public class DataInitializer implements CommandLineRunner {
         AppUserRepository appUserRepository,
         RoleRepository roleRepository,
         RolePermissionRepository rolePermissionRepository,
+        UserBranchRepository userBranchRepository,
         PasswordEncoder passwordEncoder,
         TenantConfigService tenantConfigService,
         BranchConfigService branchConfigService
@@ -54,6 +60,7 @@ public class DataInitializer implements CommandLineRunner {
         this.appUserRepository = appUserRepository;
         this.roleRepository = roleRepository;
         this.rolePermissionRepository = rolePermissionRepository;
+        this.userBranchRepository = userBranchRepository;
         this.passwordEncoder = passwordEncoder;
         this.tenantConfigService = tenantConfigService;
         this.branchConfigService = branchConfigService;
@@ -87,7 +94,7 @@ public class DataInitializer implements CommandLineRunner {
         branch = branchRepository.save(branch);
 
         Branch branch2 = new Branch(tenant.getId(), "Sucursal Sur", "America/La_Paz");
-        branchRepository.save(branch2);
+        branch2 = branchRepository.save(branch2);
 
         // 4. Demo Admin User
         AppUser admin = new AppUser(
@@ -99,7 +106,7 @@ public class DataInitializer implements CommandLineRunner {
             "ADMIN_TENANT"
         );
         admin.setEmailVerified(true);
-        appUserRepository.save(admin);
+        admin = appUserRepository.save(admin);
 
         // 5. Demo Cashier User (without email per spec)
         AppUser cashier = new AppUser(
@@ -111,7 +118,12 @@ public class DataInitializer implements CommandLineRunner {
             "CASHIER"
         );
         cashier.setEmailVerified(false);
-        appUserRepository.save(cashier);
+        cashier = appUserRepository.save(cashier);
+
+        // 5.1 Asignación explícita de sucursales autorizadas (V7)
+        userBranchRepository.save(new UserBranch(tenant.getId(), admin.getId(), branch.getId()));
+        userBranchRepository.save(new UserBranch(tenant.getId(), admin.getId(), branch2.getId()));
+        userBranchRepository.save(new UserBranch(tenant.getId(), cashier.getId(), branch.getId()));
 
         // 6. Default Settings
         tenantConfigService.setSetting(
@@ -119,21 +131,21 @@ public class DataInitializer implements CommandLineRunner {
             "INVENTORY_DEDUCTION_MODE",
             "AUTOMATIC_PERMISSIVE",
             "STRING",
-            "Modo de deducción de recetas en Kardex"
+            "Modo de deducción de inventario en Kardex"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
-            "Permite crear cajeros y cocineros sin correo electrónico"
+            "Permite crear operadores sin correo electrónico"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "ALLOW_DYNAMIC_REGISTRATION",
             "true",
             "BOOLEAN",
-            "Permite registro público de nuevos restaurantes"
+            "Permite registro público de nuevas empresas"
         );
 
         // Branch-level Settings
@@ -143,7 +155,7 @@ public class DataInitializer implements CommandLineRunner {
             "AUTO_PRINT_TICKETS",
             "true",
             "BOOLEAN",
-            "Impresión automática de tickets de comanda"
+            "Impresión automática de tickets de venta"
         );
         branchConfigService.setSetting(
             tenant.getId(),
@@ -177,7 +189,7 @@ public class DataInitializer implements CommandLineRunner {
         branch1 = branchRepository.save(branch1);
 
         Branch branch2 = new Branch(tenant.getId(), "Sucursal Calacoto", "America/La_Paz");
-        branchRepository.save(branch2);
+        branch2 = branchRepository.save(branch2);
 
         // 4. Admin User
         AppUser admin = new AppUser(
@@ -189,7 +201,7 @@ public class DataInitializer implements CommandLineRunner {
             "ADMIN_TENANT"
         );
         admin.setEmailVerified(true);
-        appUserRepository.save(admin);
+        admin = appUserRepository.save(admin);
 
         // 5. Cashier User
         AppUser cashier = new AppUser(
@@ -201,7 +213,12 @@ public class DataInitializer implements CommandLineRunner {
             "CASHIER"
         );
         cashier.setEmailVerified(false);
-        appUserRepository.save(cashier);
+        cashier = appUserRepository.save(cashier);
+
+        // 5.1 Asignación explícita de sucursales autorizadas (V7)
+        userBranchRepository.save(new UserBranch(tenant.getId(), admin.getId(), branch1.getId()));
+        userBranchRepository.save(new UserBranch(tenant.getId(), admin.getId(), branch2.getId()));
+        userBranchRepository.save(new UserBranch(tenant.getId(), cashier.getId(), branch1.getId()));
 
         // 6. Settings
         tenantConfigService.setSetting(
@@ -209,14 +226,14 @@ public class DataInitializer implements CommandLineRunner {
             "INVENTORY_DEDUCTION_MODE",
             "AUTOMATIC_PERMISSIVE",
             "STRING",
-            "Modo de deducción de recetas en Kardex"
+            "Modo de deducción de inventario en Kardex"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
-            "Permite crear cajeros y cocineros sin correo electrónico"
+            "Permite crear operadores sin correo electrónico"
         );
 
         branchConfigService.setSetting(
@@ -225,7 +242,7 @@ public class DataInitializer implements CommandLineRunner {
             "AUTO_PRINT_TICKETS",
             "true",
             "BOOLEAN",
-            "Impresión automática de tickets de comanda"
+            "Impresión automática de tickets de venta"
         );
         branchConfigService.setSetting(
             tenant.getId(),
@@ -259,7 +276,7 @@ public class DataInitializer implements CommandLineRunner {
         branch1 = branchRepository.save(branch1);
 
         Branch branch2 = new Branch(tenant.getId(), "Sucursal Ventura Mall", "America/La_Paz");
-        branchRepository.save(branch2);
+        branch2 = branchRepository.save(branch2);
 
         // 4. Admin User
         AppUser admin = new AppUser(
@@ -271,7 +288,7 @@ public class DataInitializer implements CommandLineRunner {
             "ADMIN_TENANT"
         );
         admin.setEmailVerified(true);
-        appUserRepository.save(admin);
+        admin = appUserRepository.save(admin);
 
         // 5. Cashier User
         AppUser cashier = new AppUser(
@@ -283,7 +300,12 @@ public class DataInitializer implements CommandLineRunner {
             "CASHIER"
         );
         cashier.setEmailVerified(false);
-        appUserRepository.save(cashier);
+        cashier = appUserRepository.save(cashier);
+
+        // 5.1 Asignación explícita de sucursales autorizadas (V7)
+        userBranchRepository.save(new UserBranch(tenant.getId(), admin.getId(), branch1.getId()));
+        userBranchRepository.save(new UserBranch(tenant.getId(), admin.getId(), branch2.getId()));
+        userBranchRepository.save(new UserBranch(tenant.getId(), cashier.getId(), branch1.getId()));
 
         // 6. Settings
         tenantConfigService.setSetting(
@@ -291,14 +313,14 @@ public class DataInitializer implements CommandLineRunner {
             "INVENTORY_DEDUCTION_MODE",
             "AUTOMATIC_PERMISSIVE",
             "STRING",
-            "Modo de deducción de recetas en Kardex"
+            "Modo de deducción de inventario en Kardex"
         );
         tenantConfigService.setSetting(
             tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
-            "Permite crear cajeros y cocineros sin correo electrónico"
+            "Permite crear operadores sin correo electrónico"
         );
 
         branchConfigService.setSetting(
@@ -307,7 +329,7 @@ public class DataInitializer implements CommandLineRunner {
             "AUTO_PRINT_TICKETS",
             "true",
             "BOOLEAN",
-            "Impresión automática de tickets de comanda"
+            "Impresión automática de tickets de venta"
         );
         branchConfigService.setSetting(
             tenant.getId(),

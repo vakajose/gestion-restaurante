@@ -1,47 +1,83 @@
 package com.restaurant.app.modules.catalog.internal;
 
-import com.restaurant.app.core.common.domain.Tenant;
-import com.restaurant.app.core.common.repository.TenantRepository;
+import com.restaurant.app.core.inventory.api.InventoryBridgePort;
+import com.restaurant.app.core.inventory.api.InventoryItemRef;
+import com.restaurant.app.modules.catalog.api.CourseType;
+import com.restaurant.app.modules.catalog.api.PriceMode;
+import com.restaurant.app.modules.company.api.CompanyPublicApi;
+import com.restaurant.app.modules.company.api.TenantDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.UUID;
 
 @Component
+@Profile({"dev", "test"})
 @Order(10)
 class CatalogDataInitializer implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CatalogDataInitializer.class);
 
-    private final TenantRepository tenantRepository;
+    private final CompanyPublicApi companyPublicApi;
     private final CategoryRepository categoryRepository;
-    private final IngredientRepository ingredientRepository;
     private final DishRepository dishRepository;
     private final DishRecipeRepository dishRecipeRepository;
     private final ComboRepository comboRepository;
     private final ModifierGroupRepository modifierGroupRepository;
+    private final DailyMenuRepository dailyMenuRepository;
+    private final ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider;
 
     CatalogDataInitializer(
-        TenantRepository tenantRepository,
+        CompanyPublicApi companyPublicApi,
         CategoryRepository categoryRepository,
-        IngredientRepository ingredientRepository,
         DishRepository dishRepository,
         DishRecipeRepository dishRecipeRepository,
         ComboRepository comboRepository,
-        ModifierGroupRepository modifierGroupRepository
+        ModifierGroupRepository modifierGroupRepository,
+        DailyMenuRepository dailyMenuRepository,
+        ObjectProvider<InventoryBridgePort> inventoryBridgePortProvider
     ) {
-        this.tenantRepository = tenantRepository;
+        this.companyPublicApi = companyPublicApi;
         this.categoryRepository = categoryRepository;
-        this.ingredientRepository = ingredientRepository;
         this.dishRepository = dishRepository;
         this.dishRecipeRepository = dishRecipeRepository;
         this.comboRepository = comboRepository;
         this.modifierGroupRepository = modifierGroupRepository;
+        this.dailyMenuRepository = dailyMenuRepository;
+        this.inventoryBridgePortProvider = inventoryBridgePortProvider;
+    }
+
+    private UUID saveDemoIngredient(UUID tenantId, String name, String unitOfMeasure, BigDecimal minStockAlert) {
+        InventoryBridgePort bridgePort = inventoryBridgePortProvider != null
+            ? inventoryBridgePortProvider.getIfAvailable()
+            : null;
+        if (bridgePort == null) {
+            return null;
+        }
+        return bridgePort.createOrFindRawMaterialItem(tenantId, name, unitOfMeasure, minStockAlert)
+            .map(InventoryItemRef::id)
+            .orElse(null);
+    }
+
+    private void ensureGeneralCategory(UUID tenantId) {
+        if (tenantId == null || categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "General")) {
+            return;
+        }
+        String prefix = "GEN";
+        int attempt = 0;
+        while (categoryRepository.existsByTenantIdAndCodePrefixIgnoreCase(tenantId, prefix) && attempt < 10) {
+            prefix = "GN" + attempt;
+            attempt++;
+        }
+        categoryRepository.save(new Category(tenantId, "General", "🍽️", 0, prefix));
     }
 
     @Override
@@ -53,43 +89,34 @@ class CatalogDataInitializer implements CommandLineRunner {
     }
 
     private void seedDefaultDemoCatalog() {
-        Optional<Tenant> demoTenantOpt = tenantRepository.findByNitOrTaxId("12345678");
+        Optional<TenantDto> demoTenantOpt = companyPublicApi.findCompanyByNitOrTaxId("12345678");
         if (demoTenantOpt.isEmpty()) {
             return;
         }
 
-        Tenant tenant = demoTenantOpt.get();
-        if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenant.getId(), "Hamburguesas")) {
+        UUID tenantId = demoTenantOpt.get().id();
+        ensureGeneralCategory(tenantId);
+        if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "Hamburguesas")) {
             return;
         }
 
-        log.info("Initializing catalog demo data for default tenant {}...", tenant.getId());
+        log.info("Initializing catalog demo data for default tenant {}...", tenantId);
 
         // 1. Categorías demo
-        Category catBurgers = categoryRepository.save(new Category(tenant.getId(), "Hamburguesas", "burger", 1));
-        Category catDrinks = categoryRepository.save(new Category(tenant.getId(), "Bebidas", "cup", 2));
-        Category catSides = categoryRepository.save(new Category(tenant.getId(), "Acompañamientos", "fries", 3));
+        Category catBurgers = categoryRepository.save(new Category(tenantId, "Hamburguesas", "🍔", 1));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas", "🥤", 2));
+        Category catSides = categoryRepository.save(new Category(tenantId, "Acompañamientos", "🍟", 3));
 
         // 2. Ingredientes demo
-        Ingredient ingMeat = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Carne de Res molida", "KG", new BigDecimal("5.0000"))
-        );
-        Ingredient ingBread = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Pan de Hamburguesa", "UNIT", new BigDecimal("20.0000"))
-        );
-        Ingredient ingCheese = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Queso Cheddar", "KG", new BigDecimal("2.0000"))
-        );
-        Ingredient ingPotatoes = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Papas", "KG", new BigDecimal("10.0000"))
-        );
-        Ingredient ingCoke = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Coca Cola 500ml", "UNIT", new BigDecimal("24.0000"))
-        );
+        UUID ingMeat = saveDemoIngredient(tenantId, "Carne de Res molida", "KG", new BigDecimal("5.0000"));
+        UUID ingBread = saveDemoIngredient(tenantId, "Pan de Hamburguesa", "UNIT", new BigDecimal("20.0000"));
+        UUID ingCheese = saveDemoIngredient(tenantId, "Queso Cheddar", "KG", new BigDecimal("2.0000"));
+        UUID ingPotatoes = saveDemoIngredient(tenantId, "Papas", "KG", new BigDecimal("10.0000"));
+        UUID ingCoke = saveDemoIngredient(tenantId, "Coca Cola 500ml", "UNIT", new BigDecimal("24.0000"));
 
         // 3. Platos demo con sus recetas (BOM)
         Dish dishBurger = dishRepository.save(new Dish(
-            tenant.getId(),
+            tenantId,
             null,
             null,
             catBurgers.getId(),
@@ -99,12 +126,12 @@ class CatalogDataInitializer implements CommandLineRunner {
             new BigDecimal("35.00"),
             true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishBurger.getId(), ingMeat.getId(), new BigDecimal("0.1500")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger.getId(), ingBread.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger.getId(), ingCheese.getId(), new BigDecimal("0.0300")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger.getId(), ingMeat, new BigDecimal("0.1500")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger.getId(), ingBread, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger.getId(), ingCheese, new BigDecimal("0.0300")));
 
         Dish dishFries = dishRepository.save(new Dish(
-            tenant.getId(),
+            tenantId,
             null,
             null,
             catSides.getId(),
@@ -114,10 +141,10 @@ class CatalogDataInitializer implements CommandLineRunner {
             new BigDecimal("15.00"),
             true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishFries.getId(), ingPotatoes.getId(), new BigDecimal("0.2500")));
+        dishRecipeRepository.save(new DishRecipe(dishFries.getId(), ingPotatoes, new BigDecimal("0.2500")));
 
         Dish dishCoke = dishRepository.save(new Dish(
-            tenant.getId(),
+            tenantId,
             null,
             null,
             catDrinks.getId(),
@@ -127,11 +154,11 @@ class CatalogDataInitializer implements CommandLineRunner {
             new BigDecimal("10.00"),
             true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishCoke.getId(), ingCoke.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishCoke.getId(), ingCoke, new BigDecimal("1.0000")));
 
         // 4. Combo Demo: "Combo Burger Clásico" ($50.00)
         Combo comboClasico = new Combo(
-            tenant.getId(),
+            tenantId,
             null,
             catBurgers.getId(),
             "COMBO-CLASICO-01",
@@ -153,87 +180,79 @@ class CatalogDataInitializer implements CommandLineRunner {
         comboClasico.addItem(itemDrink);
 
         comboRepository.save(comboClasico);
+
+        // 5. Menú del Día Demo (Template para Almuerzos)
+        DailyMenu demoMenu = new DailyMenu(
+            tenantId,
+            null,
+            "Menú Ejecutivo Almuerzo",
+            "Menú completo de 3 tiempos: Entrada + Plato Fuerte + Bebida",
+            "Lunes a Viernes",
+            PriceMode.FIXED_PACKAGE,
+            new BigDecimal("35.00"),
+            true,
+            true
+        );
+        demoMenu.addItem(new DailyMenuItem(demoMenu, dishFries, CourseType.STARTER, 25, null, false, 1));
+        demoMenu.addItem(new DailyMenuItem(demoMenu, dishBurger, CourseType.MAIN, 25, null, true, 2));
+        demoMenu.addItem(new DailyMenuItem(demoMenu, dishCoke, CourseType.BEVERAGE, 25, null, false, 3));
+        dailyMenuRepository.save(demoMenu);
     }
 
     private void seedBurgerStationCatalog() {
-        Optional<Tenant> tenantOpt = tenantRepository.findByNitOrTaxId("87654321");
+        Optional<TenantDto> tenantOpt = companyPublicApi.findCompanyByNitOrTaxId("87654321");
         if (tenantOpt.isEmpty()) {
             return;
         }
 
-        Tenant tenant = tenantOpt.get();
-        if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenant.getId(), "Hamburguesas Gourmet")) {
+        UUID tenantId = tenantOpt.get().id();
+        ensureGeneralCategory(tenantId);
+        if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "Hamburguesas Gourmet")) {
             return;
         }
 
-        log.info("Initializing Burger Station catalog data (tenant: {})...", tenant.getId());
+        log.info("Initializing Burger Station catalog data (tenant: {})...", tenantId);
 
         // 1. Categorías
-        Category catBurgers = categoryRepository.save(new Category(tenant.getId(), "Hamburguesas Gourmet", "burger", 1));
-        Category catSmash = categoryRepository.save(new Category(tenant.getId(), "Smash Burgers", "burger", 2));
-        Category catSides = categoryRepository.save(new Category(tenant.getId(), "Sides & Acompañamientos", "fries", 3));
-        Category catDrinks = categoryRepository.save(new Category(tenant.getId(), "Bebidas & Cervezas", "cup", 4));
-        Category catDesserts = categoryRepository.save(new Category(tenant.getId(), "Postres & Shakes", "cake", 5));
+        Category catBurgers = categoryRepository.save(new Category(tenantId, "Hamburguesas Gourmet", "🍔", 1));
+        Category catSmash = categoryRepository.save(new Category(tenantId, "Smash Burgers", "🍔", 2));
+        Category catSides = categoryRepository.save(new Category(tenantId, "Sides & Acompañamientos", "🍟", 3));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas & Cervezas", "🥤", 4));
+        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres & Shakes", "🍰", 5));
 
         // 2. Ingredientes
-        Ingredient ingBeefAngus = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Medallón de Res Angus 180g", "UNIT", new BigDecimal("15.0000"))
-        );
-        Ingredient ingBeefSmash = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Medallón Smash Angus 90g", "UNIT", new BigDecimal("8.0000"))
-        );
-        Ingredient ingBrioche = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Pan Brioche Artesanal", "UNIT", new BigDecimal("3.0000"))
-        );
-        Ingredient ingBacon = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Tocino Ahumado Crujiente", "KG", new BigDecimal("55.0000"))
-        );
-        Ingredient ingCheddar = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Queso Cheddar Inglés", "KG", new BigDecimal("48.0000"))
-        );
-        Ingredient ingGouda = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Queso Gouda Suizo", "KG", new BigDecimal("52.0000"))
-        );
-        Ingredient ingTruffleSauce = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Salsa Trufada Especial", "KG", new BigDecimal("60.0000"))
-        );
-        Ingredient ingCaramelOnion = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Cebolla Caramelizada", "KG", new BigDecimal("20.0000"))
-        );
-        Ingredient ingRusticPotatoes = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Papas Rústicas con Romero", "KG", new BigDecimal("12.0000"))
-        );
-        Ingredient ingOnionRings = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Aros de Cebolla Rebozados", "KG", new BigDecimal("18.0000"))
-        );
-        Ingredient ingCokeZero = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Coca Cola Zero 500ml", "UNIT", new BigDecimal("4.5000"))
-        );
-        Ingredient ingIpaBeer = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Cerveza IPA Artesanal 330ml", "UNIT", new BigDecimal("11.0000"))
-        );
-        Ingredient ingShake = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Milkshake Frutilla & Vainilla", "UNIT", new BigDecimal("7.0000"))
-        );
+        UUID ingBeefAngus = saveDemoIngredient(tenantId, "Medallón de Res Angus 180g", "UNIT", new BigDecimal("15.0000"));
+        UUID ingBeefSmash = saveDemoIngredient(tenantId, "Medallón Smash Angus 90g", "UNIT", new BigDecimal("8.0000"));
+        UUID ingBrioche = saveDemoIngredient(tenantId, "Pan Brioche Artesanal", "UNIT", new BigDecimal("3.0000"));
+        UUID ingBacon = saveDemoIngredient(tenantId, "Tocino Ahumado Crujiente", "KG", new BigDecimal("55.0000"));
+        UUID ingCheddar = saveDemoIngredient(tenantId, "Queso Cheddar Inglés", "KG", new BigDecimal("48.0000"));
+        UUID ingGouda = saveDemoIngredient(tenantId, "Queso Gouda Suizo", "KG", new BigDecimal("52.0000"));
+        UUID ingTruffleSauce = saveDemoIngredient(tenantId, "Salsa Trufada Especial", "KG", new BigDecimal("60.0000"));
+        UUID ingCaramelOnion = saveDemoIngredient(tenantId, "Cebolla Caramelizada", "KG", new BigDecimal("20.0000"));
+        UUID ingRusticPotatoes = saveDemoIngredient(tenantId, "Papas Rústicas con Romero", "KG", new BigDecimal("12.0000"));
+        UUID ingOnionRings = saveDemoIngredient(tenantId, "Aros de Cebolla Rebozados", "KG", new BigDecimal("18.0000"));
+        UUID ingCokeZero = saveDemoIngredient(tenantId, "Coca Cola Zero 500ml", "UNIT", new BigDecimal("4.5000"));
+        UUID ingIpaBeer = saveDemoIngredient(tenantId, "Cerveza IPA Artesanal 330ml", "UNIT", new BigDecimal("11.0000"));
+        UUID ingShake = saveDemoIngredient(tenantId, "Milkshake Frutilla & Vainilla", "UNIT", new BigDecimal("7.0000"));
 
         // 3. Modificadores
-        ModifierGroup mgCooking = new ModifierGroup(tenant.getId(), "Término de la Carne", 1, 1, true);
-        mgCooking.addModifier(new Modifier(tenant.getId(), "Término Medio (Jugosa)", BigDecimal.ZERO, null, BigDecimal.ZERO, 1));
-        mgCooking.addModifier(new Modifier(tenant.getId(), "Tres Cuartos (Punto)", BigDecimal.ZERO, null, BigDecimal.ZERO, 2));
-        mgCooking.addModifier(new Modifier(tenant.getId(), "Bien Cocido", BigDecimal.ZERO, null, BigDecimal.ZERO, 3));
+        ModifierGroup mgCooking = new ModifierGroup(tenantId, "Término de la Carne", 1, 1, true);
+        mgCooking.addModifier(new Modifier(tenantId, "Término Medio (Jugosa)", BigDecimal.ZERO, null, BigDecimal.ZERO, 1));
+        mgCooking.addModifier(new Modifier(tenantId, "Tres Cuartos (Punto)", BigDecimal.ZERO, null, BigDecimal.ZERO, 2));
+        mgCooking.addModifier(new Modifier(tenantId, "Bien Cocido", BigDecimal.ZERO, null, BigDecimal.ZERO, 3));
         mgCooking = modifierGroupRepository.save(mgCooking);
 
-        ModifierGroup mgExtras = new ModifierGroup(tenant.getId(), "Extras y Toppings", 0, 4, false);
-        mgExtras.addModifier(new Modifier(tenant.getId(), "Extra Tocino Crujiente (+30g)", new BigDecimal("8.00"), ingBacon.getId(), new BigDecimal("0.0300"), 1));
-        mgExtras.addModifier(new Modifier(tenant.getId(), "Extra Queso Cheddar (+40g)", new BigDecimal("6.00"), ingCheddar.getId(), new BigDecimal("0.0400"), 2));
-        mgExtras.addModifier(new Modifier(tenant.getId(), "Doble Salsa Trufada", new BigDecimal("7.00"), ingTruffleSauce.getId(), new BigDecimal("0.0300"), 3));
-        mgExtras.addModifier(new Modifier(tenant.getId(), "Cebolla Caramelizada Extra", new BigDecimal("5.00"), ingCaramelOnion.getId(), new BigDecimal("0.0500"), 4));
+        ModifierGroup mgExtras = new ModifierGroup(tenantId, "Extras y Toppings", 0, 4, false);
+        mgExtras.addModifier(new Modifier(tenantId, "Extra Tocino Crujiente (+30g)", new BigDecimal("8.00"), ingBacon, new BigDecimal("0.0300"), 1));
+        mgExtras.addModifier(new Modifier(tenantId, "Extra Queso Cheddar (+40g)", new BigDecimal("6.00"), ingCheddar, new BigDecimal("0.0400"), 2));
+        mgExtras.addModifier(new Modifier(tenantId, "Doble Salsa Trufada", new BigDecimal("7.00"), ingTruffleSauce, new BigDecimal("0.0300"), 3));
+        mgExtras.addModifier(new Modifier(tenantId, "Cebolla Caramelizada Extra", new BigDecimal("5.00"), ingCaramelOnion, new BigDecimal("0.0500"), 4));
         mgExtras = modifierGroupRepository.save(mgExtras);
 
         // 4. Platos y Recetas
         // a) Burger Doble Bacon Trufada
         Dish dishBurger1 = new Dish(
-            tenant.getId(), null, null, catBurgers.getId(), "BS-BURG-01",
+            tenantId, null, null, catBurgers.getId(), "BS-BURG-01",
             "Burger Doble Bacon Trufada",
             "180g carne Angus, pan brioche, doble tocino ahumado crujiente, cheddar inglés y salsa trufada",
             new BigDecimal("58.00"), true
@@ -241,15 +260,15 @@ class CatalogDataInitializer implements CommandLineRunner {
         dishBurger1.getModifierGroups().add(mgCooking);
         dishBurger1.getModifierGroups().add(mgExtras);
         dishBurger1 = dishRepository.save(dishBurger1);
-        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingBeefAngus.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingBrioche.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingBacon.getId(), new BigDecimal("0.0500")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingCheddar.getId(), new BigDecimal("0.0400")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingTruffleSauce.getId(), new BigDecimal("0.0300")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingBeefAngus, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingBrioche, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingBacon, new BigDecimal("0.0500")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingCheddar, new BigDecimal("0.0400")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger1.getId(), ingTruffleSauce, new BigDecimal("0.0300")));
 
         // b) Crispy BBQ Bacon Burger
         Dish dishBurger2 = new Dish(
-            tenant.getId(), null, null, catBurgers.getId(), "BS-BURG-02",
+            tenantId, null, null, catBurgers.getId(), "BS-BURG-02",
             "Crispy BBQ Bacon Burger",
             "180g Angus a la parrilla, salsa BBQ ahumada, tocino crocante, queso Gouda y cebolla caramelizada",
             new BigDecimal("52.00"), true
@@ -257,88 +276,88 @@ class CatalogDataInitializer implements CommandLineRunner {
         dishBurger2.getModifierGroups().add(mgCooking);
         dishBurger2.getModifierGroups().add(mgExtras);
         dishBurger2 = dishRepository.save(dishBurger2);
-        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingBeefAngus.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingBrioche.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingBacon.getId(), new BigDecimal("0.0400")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingGouda.getId(), new BigDecimal("0.0400")));
-        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingCaramelOnion.getId(), new BigDecimal("0.0300")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingBeefAngus, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingBrioche, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingBacon, new BigDecimal("0.0400")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingGouda, new BigDecimal("0.0400")));
+        dishRecipeRepository.save(new DishRecipe(dishBurger2.getId(), ingCaramelOnion, new BigDecimal("0.0300")));
 
         // c) Smash Bacon Cheeseburger
         Dish dishSmash1 = new Dish(
-            tenant.getId(), null, null, catSmash.getId(), "BS-SMASH-01",
+            tenantId, null, null, catSmash.getId(), "BS-SMASH-01",
             "Smash Bacon Cheeseburger",
             "Doble smash de res Angus costrado a la plancha, doble queso cheddar fundido y trocitos de tocino",
             new BigDecimal("42.00"), true
         );
         dishSmash1.getModifierGroups().add(mgExtras);
         dishSmash1 = dishRepository.save(dishSmash1);
-        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingBeefSmash.getId(), new BigDecimal("2.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingBrioche.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingBacon.getId(), new BigDecimal("0.0300")));
-        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingCheddar.getId(), new BigDecimal("0.0400")));
+        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingBeefSmash, new BigDecimal("2.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingBrioche, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingBacon, new BigDecimal("0.0300")));
+        dishRecipeRepository.save(new DishRecipe(dishSmash1.getId(), ingCheddar, new BigDecimal("0.0400")));
 
         // d) Smash Burger Simple
         Dish dishSmash2 = new Dish(
-            tenant.getId(), null, null, catSmash.getId(), "BS-SMASH-02",
+            tenantId, null, null, catSmash.getId(), "BS-SMASH-02",
             "Smash Burger Clásica",
             "Smash simple Angus, queso cheddar americano en pan brioche suave",
             new BigDecimal("34.00"), true
         );
         dishSmash2.getModifierGroups().add(mgExtras);
         dishSmash2 = dishRepository.save(dishSmash2);
-        dishRecipeRepository.save(new DishRecipe(dishSmash2.getId(), ingBeefSmash.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishSmash2.getId(), ingBrioche.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishSmash2.getId(), ingCheddar.getId(), new BigDecimal("0.0200")));
+        dishRecipeRepository.save(new DishRecipe(dishSmash2.getId(), ingBeefSmash, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishSmash2.getId(), ingBrioche, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishSmash2.getId(), ingCheddar, new BigDecimal("0.0200")));
 
         // e) Papas Rústicas con Romero
         Dish dishFries = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catSides.getId(), "BS-SIDE-01",
+            tenantId, null, null, catSides.getId(), "BS-SIDE-01",
             "Papas Rústicas con Romero",
             "Papas corte rústico fritas con piel, sal de mar y romero fresco",
             new BigDecimal("20.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishFries.getId(), ingRusticPotatoes.getId(), new BigDecimal("0.3000")));
+        dishRecipeRepository.save(new DishRecipe(dishFries.getId(), ingRusticPotatoes, new BigDecimal("0.3000")));
 
         // f) Aros de Cebolla Crujientes
         Dish dishOnion = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catSides.getId(), "BS-SIDE-02",
+            tenantId, null, null, catSides.getId(), "BS-SIDE-02",
             "Aros de Cebolla Crujientes",
             "Aros de cebolla rebozados y dorados servidos con salsa de la casa",
             new BigDecimal("22.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishOnion.getId(), ingOnionRings.getId(), new BigDecimal("0.2500")));
+        dishRecipeRepository.save(new DishRecipe(dishOnion.getId(), ingOnionRings, new BigDecimal("0.2500")));
 
         // g) Coca Cola Zero 500ml
         Dish dishCoke = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catDrinks.getId(), "BS-DRK-01",
+            tenantId, null, null, catDrinks.getId(), "BS-DRK-01",
             "Coca Cola Zero 500ml",
             "Gaseosa Coca Cola Zero azúcar 500ml",
             new BigDecimal("12.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishCoke.getId(), ingCokeZero.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishCoke.getId(), ingCokeZero, new BigDecimal("1.0000")));
 
         // h) Cerveza IPA Artesanal 330ml
         Dish dishBeer = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catDrinks.getId(), "BS-DRK-02",
+            tenantId, null, null, catDrinks.getId(), "BS-DRK-02",
             "Cerveza IPA Artesanal 330ml",
             "Cerveza artesanal rubia con notas cítricas e intenso lúpulo",
             new BigDecimal("26.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishBeer.getId(), ingIpaBeer.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishBeer.getId(), ingIpaBeer, new BigDecimal("1.0000")));
 
         // i) Milkshake Frutilla & Vainilla
         Dish dishShake = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catDesserts.getId(), "BS-DES-01",
+            tenantId, null, null, catDesserts.getId(), "BS-DES-01",
             "Milkshake Frutilla & Vainilla",
             "Batido espeso de helado artesanal con frutillas naturales y crema chantilly",
             new BigDecimal("24.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishShake.getId(), ingShake.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishShake.getId(), ingShake, new BigDecimal("1.0000")));
 
         // 5. Combos
         // Combo Station Doble Bacon
         Combo combo1 = new Combo(
-            tenant.getId(), null, catBurgers.getId(), "BS-CMB-01",
+            tenantId, null, catBurgers.getId(), "BS-CMB-01",
             "Combo Station Doble Bacon",
             "Burger Doble Bacon Trufada + Guarnición + Bebida a elección",
             new BigDecimal("75.00")
@@ -360,7 +379,7 @@ class CatalogDataInitializer implements CommandLineRunner {
 
         // Combo Smash Lunch
         Combo combo2 = new Combo(
-            tenant.getId(), null, catSmash.getId(), "BS-CMB-02",
+            tenantId, null, catSmash.getId(), "BS-CMB-02",
             "Combo Smash Lunch",
             "Smash Bacon Cheeseburger + Papas Rústicas + Coca Cola Zero",
             new BigDecimal("55.00")
@@ -378,90 +397,80 @@ class CatalogDataInitializer implements CommandLineRunner {
         combo2.addItem(smashDrink);
         comboRepository.save(combo2);
 
+        // 6. Menú del Día Burger Station (Template)
+        DailyMenu bsMenu = new DailyMenu(
+            tenantId,
+            null,
+            "Almuerzo Smash Gourmet",
+            "Menú del día con Smash Burger, guarnición rústica y refresco personal",
+            "Lunes a Domingo",
+            PriceMode.FIXED_PACKAGE,
+            new BigDecimal("45.00"),
+            true,
+            true
+        );
+        bsMenu.addItem(new DailyMenuItem(bsMenu, dishFries, CourseType.STARTER, 30, null, false, 1));
+        bsMenu.addItem(new DailyMenuItem(bsMenu, dishSmash2, CourseType.MAIN, 30, null, true, 2));
+        bsMenu.addItem(new DailyMenuItem(bsMenu, dishCoke, CourseType.BEVERAGE, 30, null, false, 3));
+        dailyMenuRepository.save(bsMenu);
+
         log.info("Burger Station catalog seeded successfully with {} dishes and {} combos.", 9, 2);
     }
 
     private void seedBellaItaliaCatalog() {
-        Optional<Tenant> tenantOpt = tenantRepository.findByNitOrTaxId("98765432");
+        Optional<TenantDto> tenantOpt = companyPublicApi.findCompanyByNitOrTaxId("98765432");
         if (tenantOpt.isEmpty()) {
             return;
         }
 
-        Tenant tenant = tenantOpt.get();
-        if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenant.getId(), "Pizzas Tradicionales")) {
+        UUID tenantId = tenantOpt.get().id();
+        ensureGeneralCategory(tenantId);
+        if (categoryRepository.existsByTenantIdAndNameIgnoreCase(tenantId, "Pizzas Tradicionales")) {
             return;
         }
 
-        log.info("Initializing Bella Italia catalog data (tenant: {})...", tenant.getId());
+        log.info("Initializing Bella Italia catalog data (tenant: {})...", tenantId);
 
         // 1. Categorías
-        Category catPizzasTrad = categoryRepository.save(new Category(tenant.getId(), "Pizzas Tradicionales", "pizza", 1));
-        Category catPizzasGourmet = categoryRepository.save(new Category(tenant.getId(), "Pizzas Gourmet", "pizza", 2));
-        Category catPastas = categoryRepository.save(new Category(tenant.getId(), "Pastas Frescas", "bowl", 3));
-        Category catDesserts = categoryRepository.save(new Category(tenant.getId(), "Postres Italianos", "cake", 4));
-        Category catDrinks = categoryRepository.save(new Category(tenant.getId(), "Bebidas & Vinos", "wine", 5));
+        Category catPizzasTrad = categoryRepository.save(new Category(tenantId, "Pizzas Tradicionales", "🍕", 1, "PIZ"));
+        Category catPizzasGourmet = categoryRepository.save(new Category(tenantId, "Pizzas Gourmet", "🍕", 2, "PZG"));
+        Category catPastas = categoryRepository.save(new Category(tenantId, "Pastas Frescas", "🍝", 3, "PAS"));
+        Category catDesserts = categoryRepository.save(new Category(tenantId, "Postres Italianos", "🍰", 4, "POS"));
+        Category catDrinks = categoryRepository.save(new Category(tenantId, "Bebidas & Vinos", "🍷", 5, "BEB"));
 
         // 2. Ingredientes
-        Ingredient ingPizzaDough = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Masa Madre Artesanal Napolitana", "UNIT", new BigDecimal("5.0000"))
-        );
-        Ingredient ingPomodoro = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Salsa Pomodoro San Marzano", "KG", new BigDecimal("22.0000"))
-        );
-        Ingredient ingMozzarella = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Queso Mozzarella Fior di Latte", "KG", new BigDecimal("42.0000"))
-        );
-        Ingredient ingPepperoni = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Pepperoni Premium Curado", "KG", new BigDecimal("65.0000"))
-        );
-        Ingredient ingProsciutto = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Prosciutto di Parma D.O.P.", "KG", new BigDecimal("95.0000"))
-        );
-        Ingredient ingGorgonzola = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Queso Gorgonzola D.O.P.", "KG", new BigDecimal("70.0000"))
-        );
-        Ingredient ingBasil = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Albahaca Fresca Genovesa", "KG", new BigDecimal("18.0000"))
-        );
-        Ingredient ingMushrooms = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Champiñones Portobello Frescos", "KG", new BigDecimal("25.0000"))
-        );
-        Ingredient ingFettuccine = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Pasta Fettuccine al Huevo", "KG", new BigDecimal("20.0000"))
-        );
-        Ingredient ingCreamParm = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Salsa Crema y Parmigiano Reggiano", "KG", new BigDecimal("38.0000"))
-        );
-        Ingredient ingTiramisu = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Porción Tiramisú Artesanal", "UNIT", new BigDecimal("12.0000"))
-        );
-        Ingredient ingCannoli = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Cannoli Siciliani con Ricotta (par)", "UNIT", new BigDecimal("10.0000"))
-        );
-        Ingredient ingChiantiWine = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Copa Vino Chianti Reserva", "UNIT", new BigDecimal("14.0000"))
-        );
-        Ingredient ingPellegrino = ingredientRepository.save(
-            new Ingredient(tenant.getId(), "Agua Mineral San Pellegrino 500ml", "UNIT", new BigDecimal("8.0000"))
-        );
+        UUID ingPizzaDough = saveDemoIngredient(tenantId, "Masa Madre Artesanal Napolitana", "UNIT", new BigDecimal("5.0000"));
+        UUID ingPomodoro = saveDemoIngredient(tenantId, "Salsa Pomodoro San Marzano", "KG", new BigDecimal("22.0000"));
+        UUID ingMozzarella = saveDemoIngredient(tenantId, "Queso Mozzarella Fior di Latte", "KG", new BigDecimal("42.0000"));
+        UUID ingPepperoni = saveDemoIngredient(tenantId, "Pepperoni Premium Curado", "KG", new BigDecimal("65.0000"));
+        UUID ingProsciutto = saveDemoIngredient(tenantId, "Prosciutto di Parma D.O.P.", "KG", new BigDecimal("95.0000"));
+        UUID ingGorgonzola = saveDemoIngredient(tenantId, "Queso Gorgonzola D.O.P.", "KG", new BigDecimal("70.0000"));
+        UUID ingBasil = saveDemoIngredient(tenantId, "Albahaca Fresca Genovesa", "KG", new BigDecimal("18.0000"));
+        UUID ingMushrooms = saveDemoIngredient(tenantId, "Champiñones Portobello Frescos", "KG", new BigDecimal("25.0000"));
+        UUID ingFettuccine = saveDemoIngredient(tenantId, "Pasta Fettuccine al Huevo", "KG", new BigDecimal("20.0000"));
+        UUID ingCreamParm = saveDemoIngredient(tenantId, "Salsa Crema y Parmigiano Reggiano", "KG", new BigDecimal("38.0000"));
+        UUID ingTiramisu = saveDemoIngredient(tenantId, "Porción Tiramisú Artesanal", "UNIT", new BigDecimal("12.0000"));
+        UUID ingCannoli = saveDemoIngredient(tenantId, "Cannoli Siciliani con Ricotta (par)", "UNIT", new BigDecimal("10.0000"));
+        UUID ingChiantiWine = saveDemoIngredient(tenantId, "Copa Vino Chianti Reserva", "UNIT", new BigDecimal("14.0000"));
+        UUID ingPellegrino = saveDemoIngredient(tenantId, "Agua Mineral San Pellegrino 500ml", "UNIT", new BigDecimal("8.0000"));
 
         // 3. Modificadores
-        ModifierGroup mgCrust = new ModifierGroup(tenant.getId(), "Tipo de Masa y Borde", 1, 1, true);
-        mgCrust.addModifier(new Modifier(tenant.getId(), "Masa Napolitana al Horno (Clásica)", BigDecimal.ZERO, null, BigDecimal.ZERO, 1));
-        mgCrust.addModifier(new Modifier(tenant.getId(), "Masa Fina y Crujiente Romana", BigDecimal.ZERO, null, BigDecimal.ZERO, 2));
-        mgCrust.addModifier(new Modifier(tenant.getId(), "Borde Relleno de Mozzarella Fior di Latte", new BigDecimal("15.00"), ingMozzarella.getId(), new BigDecimal("0.0800"), 3));
+        ModifierGroup mgCrust = new ModifierGroup(tenantId, "Tipo de Masa y Borde", 1, 1, true);
+        mgCrust.addModifier(new Modifier(tenantId, "Masa Napolitana al Horno (Clásica)", BigDecimal.ZERO, null, BigDecimal.ZERO, 1));
+        mgCrust.addModifier(new Modifier(tenantId, "Masa Fina y Crujiente Romana", BigDecimal.ZERO, null, BigDecimal.ZERO, 2));
+        mgCrust.addModifier(new Modifier(tenantId, "Borde Relleno de Mozzarella Fior di Latte", new BigDecimal("15.00"), ingMozzarella, new BigDecimal("0.0800"), 3));
         mgCrust = modifierGroupRepository.save(mgCrust);
 
-        ModifierGroup mgPizzaToppings = new ModifierGroup(tenant.getId(), "Ingredientes Adicionales", 0, 3, false);
-        mgPizzaToppings.addModifier(new Modifier(tenant.getId(), "Extra Mozzarella (+80g)", new BigDecimal("10.00"), ingMozzarella.getId(), new BigDecimal("0.0800"), 1));
-        mgPizzaToppings.addModifier(new Modifier(tenant.getId(), "Extra Prosciutto di Parma (+50g)", new BigDecimal("14.00"), ingProsciutto.getId(), new BigDecimal("0.0500"), 2));
-        mgPizzaToppings.addModifier(new Modifier(tenant.getId(), "Extra Portobellos Salteados (+60g)", new BigDecimal("8.00"), ingMushrooms.getId(), new BigDecimal("0.0600"), 3));
+        ModifierGroup mgPizzaToppings = new ModifierGroup(tenantId, "Ingredientes Adicionales", 0, 3, false);
+        mgPizzaToppings.addModifier(new Modifier(tenantId, "Extra Mozzarella (+80g)", new BigDecimal("10.00"), ingMozzarella, new BigDecimal("0.0800"), 1));
+        mgPizzaToppings.addModifier(new Modifier(tenantId, "Extra Prosciutto di Parma (+50g)", new BigDecimal("14.00"), ingProsciutto, new BigDecimal("0.0500"), 2));
+        mgPizzaToppings.addModifier(new Modifier(tenantId, "Extra Portobellos Salteados (+60g)", new BigDecimal("8.00"), ingMushrooms, new BigDecimal("0.0600"), 3));
         mgPizzaToppings = modifierGroupRepository.save(mgPizzaToppings);
 
         // 4. Platos y Recetas
         // a) Pizza Margherita D.O.P.
         Dish dishMargherita = new Dish(
-            tenant.getId(), null, null, catPizzasTrad.getId(), "BI-PIZ-01",
+            tenantId, null, null, catPizzasTrad.getId(), "BI-PIZ-01",
             "Pizza Margherita D.O.P.",
             "Pomodoro San Marzano, mozzarella fior di latte fundida, albahaca genovesa y aceite de oliva virgen extra",
             new BigDecimal("55.00"), true
@@ -469,14 +478,14 @@ class CatalogDataInitializer implements CommandLineRunner {
         dishMargherita.getModifierGroups().add(mgCrust);
         dishMargherita.getModifierGroups().add(mgPizzaToppings);
         dishMargherita = dishRepository.save(dishMargherita);
-        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingPizzaDough.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingPomodoro.getId(), new BigDecimal("0.1200")));
-        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingMozzarella.getId(), new BigDecimal("0.1800")));
-        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingBasil.getId(), new BigDecimal("0.0150")));
+        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingPizzaDough, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingPomodoro, new BigDecimal("0.1200")));
+        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingMozzarella, new BigDecimal("0.1800")));
+        dishRecipeRepository.save(new DishRecipe(dishMargherita.getId(), ingBasil, new BigDecimal("0.0150")));
 
         // b) Pizza Pepperoni Supremo
         Dish dishPepperoni = new Dish(
-            tenant.getId(), null, null, catPizzasTrad.getId(), "BI-PIZ-02",
+            tenantId, null, null, catPizzasTrad.getId(), "BI-PIZ-02",
             "Pizza Pepperoni Supremo",
             "Salsa pomodoro San Marzano, doble mozzarella fior di latte y abundantes rodajas de pepperoni curado italiano",
             new BigDecimal("68.00"), true
@@ -484,14 +493,14 @@ class CatalogDataInitializer implements CommandLineRunner {
         dishPepperoni.getModifierGroups().add(mgCrust);
         dishPepperoni.getModifierGroups().add(mgPizzaToppings);
         dishPepperoni = dishRepository.save(dishPepperoni);
-        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingPizzaDough.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingPomodoro.getId(), new BigDecimal("0.1200")));
-        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingMozzarella.getId(), new BigDecimal("0.1800")));
-        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingPepperoni.getId(), new BigDecimal("0.0800")));
+        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingPizzaDough, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingPomodoro, new BigDecimal("0.1200")));
+        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingMozzarella, new BigDecimal("0.1800")));
+        dishRecipeRepository.save(new DishRecipe(dishPepperoni.getId(), ingPepperoni, new BigDecimal("0.0800")));
 
         // c) Pizza Cuatro Quesos & Miel
         Dish dish4Quesos = new Dish(
-            tenant.getId(), null, null, catPizzasGourmet.getId(), "BI-PIZ-03",
+            tenantId, null, null, catPizzasGourmet.getId(), "BI-PIZ-03",
             "Pizza Cuatro Quesos & Miel",
             "Base bianca con mozzarella fior di latte, gorgonzola D.O.P., parmigiano reggiano y un toque de miel orgánica",
             new BigDecimal("72.00"), true
@@ -499,13 +508,13 @@ class CatalogDataInitializer implements CommandLineRunner {
         dish4Quesos.getModifierGroups().add(mgCrust);
         dish4Quesos.getModifierGroups().add(mgPizzaToppings);
         dish4Quesos = dishRepository.save(dish4Quesos);
-        dishRecipeRepository.save(new DishRecipe(dish4Quesos.getId(), ingPizzaDough.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dish4Quesos.getId(), ingMozzarella.getId(), new BigDecimal("0.1500")));
-        dishRecipeRepository.save(new DishRecipe(dish4Quesos.getId(), ingGorgonzola.getId(), new BigDecimal("0.0600")));
+        dishRecipeRepository.save(new DishRecipe(dish4Quesos.getId(), ingPizzaDough, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dish4Quesos.getId(), ingMozzarella, new BigDecimal("0.1500")));
+        dishRecipeRepository.save(new DishRecipe(dish4Quesos.getId(), ingGorgonzola, new BigDecimal("0.0600")));
 
         // d) Pizza Prosciutto & Funghi
         Dish dishProsciutto = new Dish(
-            tenant.getId(), null, null, catPizzasGourmet.getId(), "BI-PIZ-04",
+            tenantId, null, null, catPizzasGourmet.getId(), "BI-PIZ-04",
             "Pizza Prosciutto & Funghi",
             "Pomodoro, mozzarella fresca, finas láminas de jamón de Parma curado y champiñones portobello salteados",
             new BigDecimal("78.00"), true
@@ -513,62 +522,62 @@ class CatalogDataInitializer implements CommandLineRunner {
         dishProsciutto.getModifierGroups().add(mgCrust);
         dishProsciutto.getModifierGroups().add(mgPizzaToppings);
         dishProsciutto = dishRepository.save(dishProsciutto);
-        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingPizzaDough.getId(), new BigDecimal("1.0000")));
-        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingPomodoro.getId(), new BigDecimal("0.1200")));
-        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingMozzarella.getId(), new BigDecimal("0.1500")));
-        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingProsciutto.getId(), new BigDecimal("0.0600")));
-        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingMushrooms.getId(), new BigDecimal("0.0600")));
+        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingPizzaDough, new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingPomodoro, new BigDecimal("0.1200")));
+        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingMozzarella, new BigDecimal("0.1500")));
+        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingProsciutto, new BigDecimal("0.0600")));
+        dishRecipeRepository.save(new DishRecipe(dishProsciutto.getId(), ingMushrooms, new BigDecimal("0.0600")));
 
         // e) Fettuccine Alfredo Clásico
         Dish dishPasta = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catPastas.getId(), "BI-PAS-01",
+            tenantId, null, null, catPastas.getId(), "BI-PAS-01",
             "Fettuccine Alfredo Clásico",
             "Pasta fresca al huevo con cremosa emulsión de mantequilla y Parmigiano Reggiano añejo",
             new BigDecimal("52.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishPasta.getId(), ingFettuccine.getId(), new BigDecimal("0.2000")));
-        dishRecipeRepository.save(new DishRecipe(dishPasta.getId(), ingCreamParm.getId(), new BigDecimal("0.1500")));
+        dishRecipeRepository.save(new DishRecipe(dishPasta.getId(), ingFettuccine, new BigDecimal("0.2000")));
+        dishRecipeRepository.save(new DishRecipe(dishPasta.getId(), ingCreamParm, new BigDecimal("0.1500")));
 
         // f) Tiramisú Tradicional
         Dish dishTiramisu = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catDesserts.getId(), "BI-DES-01",
+            tenantId, null, null, catDesserts.getId(), "BI-DES-01",
             "Tiramisú Tradicional",
             "Receta original de Treviso: bizcochos savoiardi café espresso, queso mascarpone y cacao amargo",
             new BigDecimal("30.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishTiramisu.getId(), ingTiramisu.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishTiramisu.getId(), ingTiramisu, new BigDecimal("1.0000")));
 
         // g) Cannoli Siciliani (2 un)
         Dish dishCannoli = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catDesserts.getId(), "BI-DES-02",
+            tenantId, null, null, catDesserts.getId(), "BI-DES-02",
             "Cannoli Siciliani (2 un)",
             "Masas fritas crujientes rellenas de crema de ricotta dulce, chips de chocolate y pistacho",
             new BigDecimal("28.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishCannoli.getId(), ingCannoli.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishCannoli.getId(), ingCannoli, new BigDecimal("1.0000")));
 
         // h) Copa Chianti Reserva
         Dish dishWine = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catDrinks.getId(), "BI-DRK-01",
+            tenantId, null, null, catDrinks.getId(), "BI-DRK-01",
             "Copa Chianti Reserva",
             "Vino tinto italiano D.O.C.G. notas de cereza y roble",
             new BigDecimal("35.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishWine.getId(), ingChiantiWine.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishWine.getId(), ingChiantiWine, new BigDecimal("1.0000")));
 
         // i) Agua San Pellegrino 500ml
         Dish dishWater = dishRepository.save(new Dish(
-            tenant.getId(), null, null, catDrinks.getId(), "BI-DRK-02",
+            tenantId, null, null, catDrinks.getId(), "BI-DRK-02",
             "Agua San Pellegrino 500ml",
             "Agua mineral con gas natural importada de los Alpes italianos",
             new BigDecimal("18.00"), true
         ));
-        dishRecipeRepository.save(new DishRecipe(dishWater.getId(), ingPellegrino.getId(), new BigDecimal("1.0000")));
+        dishRecipeRepository.save(new DishRecipe(dishWater.getId(), ingPellegrino, new BigDecimal("1.0000")));
 
         // 5. Combos
         // Combo Serata Italiana (Para 2)
         Combo combo1 = new Combo(
-            tenant.getId(), null, catPizzasTrad.getId(), "BI-CMB-01",
+            tenantId, null, catPizzasTrad.getId(), "BI-CMB-01",
             "Combo Serata Italiana (Para 2)",
             "1 Pizza Grande a elección + Tiramisú para compartir + Bebida",
             new BigDecimal("125.00")
@@ -591,7 +600,7 @@ class CatalogDataInitializer implements CommandLineRunner {
 
         // Combo Pranzo Express
         Combo combo2 = new Combo(
-            tenant.getId(), null, catPastas.getId(), "BI-CMB-02",
+            tenantId, null, catPastas.getId(), "BI-CMB-02",
             "Combo Pranzo Express",
             "Fettuccine Alfredo + Agua San Pellegrino + Cannoli Siciliano",
             new BigDecimal("65.00")
@@ -608,6 +617,23 @@ class CatalogDataInitializer implements CommandLineRunner {
         pastaDessert.addOption(new ComboItemOption(dishCannoli.getId(), BigDecimal.ZERO, true));
         combo2.addItem(pastaDessert);
         comboRepository.save(combo2);
+
+        // 6. Menú del Día Bella Italia (Template)
+        DailyMenu biMenu = new DailyMenu(
+            tenantId,
+            null,
+            "Pranzo del Giorno",
+            "Menú ejecutivo: Pasta fresca Fettuccine Alfredo + Bebida + Postre Cannoli",
+            "Lunes a Viernes",
+            PriceMode.FIXED_PACKAGE,
+            new BigDecimal("50.00"),
+            true,
+            true
+        );
+        biMenu.addItem(new DailyMenuItem(biMenu, dishPasta, CourseType.MAIN, 20, null, true, 1));
+        biMenu.addItem(new DailyMenuItem(biMenu, dishWater, CourseType.BEVERAGE, 20, null, false, 2));
+        biMenu.addItem(new DailyMenuItem(biMenu, dishCannoli, CourseType.DESSERT, 20, null, false, 3));
+        dailyMenuRepository.save(biMenu);
 
         log.info("Bella Italia catalog seeded successfully with {} dishes and {} combos.", 9, 2);
     }

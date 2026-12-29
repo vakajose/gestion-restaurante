@@ -1,0 +1,955 @@
+<ng-template #menusContent>
+  <div class="flex flex-col lg:flex-row items-start gap-5 w-full relative min-w-0">
+    <div class="flex-1 min-w-0 w-full space-y-6 tecton-tab-enter">
+    <!-- Retorno fluido hacia Apertura de Turno POS si fue invocado desde allí -->
+    @if (returnToPosOpenShift()) {
+      <div
+        data-testid="return-to-pos-banner"
+        class="p-3.5 rounded-lg border border-primary/40 bg-lightprimary/40 dark:bg-primary/15 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div class="text-xs text-link dark:text-white flex items-center gap-2">
+          <span>🔓</span>
+          <span>
+            Estás gestionando <strong>{{ entityPlural() }}</strong> desde la apertura de turno. Cuando termines, vuelve para continuar abriendo tu caja.
+          </span>
+        </div>
+        <button
+          type="button"
+          data-testid="back-to-pos-open-shift-btn"
+          (click)="returnToPosShiftOpening()"
+          class="btn text-xs py-1.5 px-3 cursor-pointer"
+        >
+          ← Volver a Apertura de Turno
+        </button>
+      </div>
+    }
+
+    <!-- Aviso compacto hacia Finanzas -> Jornadas (TASK-811 / TASK-812) -->
+    <div
+      class="p-3.5 rounded-xl border border-border dark:border-darkborder bg-lightgray/35 dark:bg-darksurface flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+      data-testid="menus-finance-session-hint"
+    >
+      <div class="flex items-center gap-2.5 text-bodytext dark:text-darklink">
+        <span class="text-base">📅</span>
+        <span>
+          Aquí diseñas tus plantillas de {{ entitySingular().toLowerCase() }} (inclusión/exclusión declarativa, reglas por categoría o tipado, cupos y precios especiales). Para <strong>abrir o consolidar la Jornada del día</strong>, dirígete a Finanzas.
+        </span>
+      </div>
+      <a
+        routerLink="/finance"
+        [queryParams]="{ tab: 'sessions' }"
+        data-testid="goto-finance-sessions-link"
+        class="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline whitespace-nowrap shrink-0"
+      >
+        <span>Gestionar Jornadas en Finanzas</span>
+        <span>→</span>
+      </a>
+    </div>
+
+    <!-- Barra de Acciones y Filtros -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3 flex-1">
+        <div class="relative w-full sm:w-64">
+          <input
+            type="text"
+            [placeholder]="'Buscar ' + entityPlural().toLowerCase() + '...'"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+            class="w-full px-3 py-2 pl-9 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white placeholder-bodytext/60 focus:outline-hidden focus:border-primary"
+            data-testid="search-menu-input"
+          />
+          <span class="absolute left-3 top-2.5 text-bodytext text-xs">🔍</span>
+        </div>
+
+        <select
+          aria-label="Filtrar listas por día"
+          [ngModel]="selectedDayFilter()"
+          (ngModelChange)="selectedDayFilter.set($event)"
+          class="px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary cursor-pointer"
+          data-testid="filter-day-select"
+        >
+          @for (day of daysOfWeekList; track day.value) {
+            <option [value]="day.value">{{ day.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="shrink-0">
+        <app-button
+          variant="primary"
+          (btnClick)="openCreateModal()"
+          data-testid="btn-create-menu"
+        >
+          <span class="text-base leading-none mr-1">＋</span>
+          <span>Nuevo {{ entitySingular() }}</span>
+        </app-button>
+      </div>
+    </div>
+
+    <!-- Lista en Cards -->
+    @if (isLoading()) {
+      <div class="py-12 text-center text-bodytext">
+        <span class="animate-spin inline-block mr-2">⏳</span> Cargando {{ entityPlural().toLowerCase() }}...
+      </div>
+    } @else if (filteredMenus().length === 0) {
+      <app-card>
+        <div class="text-center py-12 space-y-3">
+          <div class="text-4xl">📋</div>
+          <h3 class="text-base font-semibold text-link dark:text-white">No se encontraron {{ entityPlural().toLowerCase() }}</h3>
+          <p class="text-sm text-bodytext max-w-md mx-auto">
+            Crea una plantilla reutilizable para incluir o excluir categorías, tipados e ítems puntuales con cupos diarios y precios especiales.
+          </p>
+          <div class="pt-2">
+            <app-button variant="primary" (btnClick)="openCreateModal()">
+              Crear {{ entitySingular() }} Ahora
+            </app-button>
+          </div>
+        </div>
+      </app-card>
+    } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        @for (menu of filteredMenus(); track menu.id) {
+          <app-card class="tecton-surface-hover">
+            <div class="p-5 space-y-4">
+              <!-- Header Card -->
+              <div class="space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="font-bold text-base text-link dark:text-white flex items-center gap-2 flex-wrap">
+                      <span class="shrink-0">{{ menu.isFullCatalog ? '📖' : (menu.selectionMode === 'EXCLUDE' ? '🛡️' : '📋') }}</span>
+                      <span class="break-words">{{ menu.name }}</span>
+                    </h3>
+                    @if (menu.description) {
+                      <p class="text-xs text-bodytext mt-1 line-clamp-2">{{ menu.description }}</p>
+                    }
+                  </div>
+                </div>
+
+                <!-- Badges de Carta Completa / Modo Declarativo / Días por Defecto -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                  @if (menu.isFullCatalog) {
+                    <app-badge size="sm" color="neutral" data-testid="menu-full-catalog-badge">
+                      📖 Catálogo Completo
+                    </app-badge>
+                  } @else {
+                    <app-badge
+                      size="sm"
+                      [color]="menu.selectionMode === 'EXCLUDE' ? 'warning' : 'primary'"
+                      data-testid="menu-selection-mode-badge"
+                    >
+                      {{ menu.selectionMode === 'EXCLUDE' ? '🚫 Modo Exclusión' : '✅ Modo Inclusión' }}
+                    </app-badge>
+                  }
+                  @for (defDay of getMenuDefaultDays(menu); track defDay) {
+                    <app-badge size="sm" color="warning" data-testid="menu-default-day-badge">
+                      ⭐ {{ getDefaultDayLabel(defDay) }}
+                    </app-badge>
+                  }
+                  @if (menu.isDefaultForToday) {
+                    <app-badge size="sm" color="success" data-testid="menu-suggested-today-badge">
+                      ✨ Sugerido hoy
+                    </app-badge>
+                  }
+                </div>
+
+                @if (menu.rules && menu.rules.length > 0) {
+                  <div class="flex flex-wrap items-center gap-1">
+                    @for (rule of menu.rules; track $index) {
+                      <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-lightgray/70 dark:bg-darkborder/40 text-bodytext dark:text-darklink border border-border/60">
+                        {{ menu.selectionMode === 'EXCLUDE' ? 'Sin ' : '' }}{{ getRuleDisplayLabel(rule) }}
+                      </span>
+                    }
+                  </div>
+                }
+
+                <div class="flex flex-wrap items-center gap-1">
+                  @for (dayLabel of formatDayBadges(menu.dayOfWeek); track $index) {
+                    <app-badge size="sm" [color]="menu.dayOfWeek === 'ALL' ? 'neutral' : 'primary'">
+                      {{ dayLabel }}
+                    </app-badge>
+                  }
+                </div>
+              </div>
+
+              <!-- Resumen de Ítems y Combos -->
+              <div class="border-t border-border dark:border-darkborder pt-3 space-y-2">
+                <div class="flex items-center justify-between text-xs text-bodytext font-medium">
+                  <span>
+                    Vendibles activos: {{ menu.resolvedItemCount ?? (menu.items ? menu.items.length : 0) }}
+                    @if (menu.selectionMode === 'EXCLUDE' && menu.items && menu.items.length > 0) {
+                      · Excluidos: {{ menu.items.length }}
+                    }
+                    @if (menu.comboIds && menu.comboIds.length > 0) {
+                      · {{ menu.selectionMode === 'EXCLUDE' ? 'Combos excl.' : 'Combos' }}: {{ menu.comboIds.length }}
+                    }
+                  </span>
+                  <button
+                    type="button"
+                    (click)="toggleExpand(menu.id)"
+                    class="text-primary hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                    data-testid="toggle-menu-items"
+                  >
+                    <span>{{ expandedMenuId() === menu.id ? 'Ocultar Detalle' : 'Ver Detalle' }}</span>
+                    <span>{{ expandedMenuId() === menu.id ? '▲' : '▼' }}</span>
+                  </button>
+                </div>
+
+                <!-- Vista Expandida -->
+                @if (expandedMenuId() === menu.id) {
+                  <div class="mt-3 space-y-2 bg-surface/50 dark:bg-darksurface/50 p-3 rounded-md border border-border dark:border-darkborder text-xs animate-fade-in">
+                    @if (menu.rules && menu.rules.length > 0) {
+                      <div class="pb-1.5 border-b border-border/50 text-[11px] text-bodytext">
+                        <strong>{{ menu.selectionMode === 'EXCLUDE' ? 'Reglas excluidas:' : 'Reglas por lote:' }}</strong>
+                        @for (rule of menu.rules; track $index; let last = $last) {
+                          <span>{{ getRuleDisplayLabel(rule) }}{{ last ? '' : ', ' }}</span>
+                        }
+                      </div>
+                    }
+                    @if (menu.selectionMode === 'EXCLUDE' && menu.items && menu.items.length > 0) {
+                      <div class="text-[11px] font-semibold text-warning">Ítems excluidos manualmente:</div>
+                    }
+                    @for (item of menu.items; track item.id) {
+                      <div class="flex items-center justify-between py-1 border-b border-border/50 last:border-b-0 gap-2">
+                        <div class="flex items-center gap-2 truncate">
+                          @if (item.courseType && menu.selectionMode !== 'EXCLUDE') {
+                            <app-badge [color]="getCourseBadgeColor(item.courseType)" size="sm">
+                              {{ getCourseLabel(item.courseType) }}
+                            </app-badge>
+                          }
+                          <span class="font-medium text-link dark:text-white truncate">
+                            {{ item.dishName || item.dishCode }}
+                          </span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          @if (menu.selectionMode !== 'EXCLUDE') {
+                            @if (item.overridePrice !== null && item.overridePrice !== undefined) {
+                              <span class="text-[11px] font-bold text-primary bg-lightprimary px-1.5 py-0.5 rounded">
+                                Bs. {{ item.overridePrice | number:'1.2-2' }}
+                              </span>
+                            }
+                            <span class="text-bodytext">
+                              {{ item.isUnlimited ? '∞' : item.suggestedQuota + ' uds' }}
+                            </span>
+                          } @else {
+                            <span class="text-[11px] text-error font-semibold">Excluido</span>
+                          }
+                        </div>
+                      </div>
+                    }
+                    @if (menu.comboIds && menu.comboIds.length > 0) {
+                      <div class="pt-1 text-[11px] text-primary font-semibold">
+                        {{ menu.selectionMode === 'EXCLUDE' ? 'Combos excluidos:' : 'Combos vinculados:' }}
+                        @for (cid of menu.comboIds; track cid; let last = $last) {
+                          <span>{{ getComboName(cid) }}{{ last ? '' : ', ' }}</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- Acciones de Lista / Menú -->
+              <div class="flex items-center justify-end gap-1.5 flex-wrap pt-2 border-t border-border/60 dark:border-darkborder/60">
+                <button
+                  type="button"
+                  (click)="openEditModal(menu)"
+                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-link dark:text-white cursor-pointer inline-flex items-center gap-1"
+                  [attr.data-testid]="'btn-edit-menu-' + menu.id"
+                >
+                  <app-icon name="pen-new-square" size="xs"></app-icon>
+                  <span>Editar</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="duplicateMenu(menu)"
+                  [disabled]="isSaving()"
+                  class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-primary cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                  [attr.data-testid]="'btn-duplicate-menu-' + menu.id"
+                >
+                  <app-icon name="copy" size="xs"></app-icon>
+                  <span>Duplicar</span>
+                </button>
+                @if (branches().length >= 2) {
+                  <button
+                    type="button"
+                    (click)="openCloneModal(menu)"
+                    class="px-2.5 py-1 text-xs font-semibold rounded border border-border hover:border-primary text-bodytext dark:text-darklink cursor-pointer"
+                    [attr.data-testid]="'btn-clone-menu-' + menu.id"
+                  >
+                    Clonar a Sucursal
+                  </button>
+                }
+                @if (!menu.isFullCatalog) {
+                  @if (menu.isActive) {
+                    <button
+                      type="button"
+                      (click)="openMenuLifecycleAction(menu, 'DISABLE')"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer inline-flex items-center gap-1"
+                      [attr.data-testid]="'btn-pause-menu-' + menu.id"
+                      title="Deshabilitar lista"
+                    >
+                      <app-icon name="power" size="xs"></app-icon>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="reactivateMenu(menu)"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-primary/40 text-primary hover:bg-primary/10 cursor-pointer inline-flex items-center gap-1"
+                      [attr.data-testid]="'btn-reactivate-menu-' + menu.id"
+                      title="Habilitar lista"
+                    >
+                      <app-icon name="check-circle" size="xs"></app-icon>
+                    </button>
+                  }
+                  @if (canDeleteCatalog()) {
+                    <button
+                      type="button"
+                      (click)="requestDeleteMenu(menu)"
+                      class="px-2.5 py-1 text-xs font-semibold rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center"
+                      [attr.data-testid]="'btn-delete-menu-' + menu.id"
+                      title="Archivar lista"
+                    >
+                      <app-icon name="trash-bin" size="xs"></app-icon>
+                    </button>
+                  }
+                }
+              </div>
+            </div>
+          </app-card>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Sidebar Relativo Crear / Editar Lista de Ventas / Menú (2 Steppers) -->
+  <app-drawer
+    data-testid="daily-menu-drawer"
+    [isOpen]="showCreateModal()"
+    [title]="editingMenuId() ? 'Editar ' + entitySingular() : 'Nueva ' + entitySingular()"
+    subtitle="Configura días de activación automática, reglas de lote y vendibles incluidos."
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeCreateModal()"
+  >
+    <div class="space-y-4 text-sm">
+      @if (errorMessage(); as formErr) {
+        <div role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium">
+          {{ formErr }}
+        </div>
+      }
+
+      <!-- Paso 1: Identidad y Días de Activación Automática -->
+      <app-step-section
+        testId="menu-step-1"
+        [stepNumber]="1"
+        title="Identidad y Días de Activación"
+        subtitle="Nombre, descripción y días predeterminados en Finanzas y Caja."
+        [summary]="menuStep1Summary()"
+        [expanded]="menuDrawerStep() === 1"
+        [completed]="menuDrawerStep() > 1 && !!formName().trim()"
+        (headerClick)="menuDrawerStep.set(1)"
+      >
+        <div class="space-y-3 pt-1">
+          <div>
+            <label for="input-menu-name" class="block text-xs font-semibold text-link dark:text-white mb-1">
+              Nombre de {{ entitySingular() }} *
+            </label>
+            <input
+              id="input-menu-name"
+              type="text"
+              [placeholder]="'Ej: ' + entitySingular() + ' Fin de Semana'"
+              [ngModel]="formName()"
+              (ngModelChange)="formName.set($event)"
+              class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
+              data-testid="input-menu-name"
+            />
+          </div>
+
+          <div>
+            <label for="input-menu-desc" class="block text-xs font-semibold text-link dark:text-white mb-1">
+              Descripción / Notas
+            </label>
+            <input
+              id="input-menu-desc"
+              type="text"
+              placeholder="Ej: Catálogo habilitado para turno tarde"
+              [ngModel]="formDescription()"
+              (ngModelChange)="formDescription.set($event)"
+              class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary"
+            />
+          </div>
+
+          <!-- Selector Único de Días de Activación Automática en Jornada -->
+          <div class="p-3 rounded-lg border border-border dark:border-darkborder bg-lightgray/20 dark:bg-darkborder/15 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-link dark:text-white">
+                Días de activación automática en Jornada
+              </span>
+              <div class="flex items-center gap-3 text-[11px] text-bodytext dark:text-darklink">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block"></span> Asignado</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-warning/70 inline-block"></span> Ocupado por otra lista</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5" data-testid="default-days-chips">
+              @for (chip of defaultDayChips; track chip.value) {
+                @let selected = isDefaultDaySelected(chip.value);
+                @let occupiedBy = getOccupiedOwnerName(chip.value);
+                <button
+                  type="button"
+                  (click)="toggleDefaultDayChip(chip.value)"
+                  [attr.data-testid]="'default-day-chip-' + chip.value"
+                  [title]="occupiedBy ? 'Ocupado por: ' + occupiedBy + ' (clic para asignar a esta lista)' : 'Asignar ' + chip.label"
+                  class="px-2.5 py-1.5 text-xs font-bold rounded-md border transition-colors cursor-pointer flex items-center gap-1"
+                  [ngClass]="{
+                    'bg-primary text-white border-primary shadow-xs': selected,
+                    'bg-lightwarning/80 text-warning border-warning/60 hover:border-warning': !selected && !!occupiedBy,
+                    'bg-surface dark:bg-darksurface text-bodytext dark:text-darklink border-border hover:border-primary': !selected && !occupiedBy
+                  }"
+                >
+                  <span>{{ chip.label }}</span>
+                  @if (occupiedBy && !selected) {
+                    <span class="w-1.5 h-1.5 rounded-full bg-warning inline-block"></span>
+                  }
+                </button>
+              }
+            </div>
+
+            @if (conflictingDefaultDayReassignments().length > 0) {
+              <p class="text-[11px] text-warning font-medium" data-testid="default-day-conflict-warning">
+                ⚠️ Al guardar, se reasignará el día desde otra lista:
+                @for (c of conflictingDefaultDayReassignments(); track c.dayLabel; let last = $last) {
+                  <strong>{{ c.dayLabel }}</strong> ({{ c.menuName }}){{ last ? '.' : ', ' }}
+                }
+              </p>
+            }
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="button" (click)="menuDrawerStep.set(2)" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer">
+              Siguiente: Reglas e Ítems →
+            </button>
+          </div>
+        </div>
+      </app-step-section>
+
+      <!-- Paso 2: Alcance, Reglas por Lote e Ítems Individuales -->
+      <app-step-section
+        testId="menu-step-2"
+        [stepNumber]="2"
+        title="Alcance, Reglas e Ítems"
+        subtitle="Inclusión o exclusión automática por categoría, tipado, ítems y combos."
+        [summary]="menuStep2Summary()"
+        [expanded]="menuDrawerStep() === 2"
+        (headerClick)="menuDrawerStep.set(2)"
+      >
+        <div class="space-y-4 pt-1">
+          @if (editingMenuIsFullCatalog()) {
+            <div class="p-3 rounded-lg border border-primary/30 bg-lightprimary/20 text-xs text-link dark:text-white">
+              <strong>📖 Catálogo Completo:</strong> Sus productos, servicios y combos se sincronizan automáticamente con todo el catálogo activo de la sucursal. Puedes ajustar su nombre, descripción o días de activación.
+            </div>
+          } @else {
+        <!-- Modo Declarativo ACL (INCLUDE / EXCLUDE) -->
+        <div class="p-3 rounded-lg border border-border dark:border-darkborder bg-lightgray/25 dark:bg-darkborder/20 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-link dark:text-white">
+                Modo de Selección (ACL Declarativa)
+              </span>
+              <p class="text-[11px] text-bodytext dark:text-darklink">
+                {{ formSelectionMode() === 'EXCLUDE'
+                  ? 'Habilita todo el catálogo activo excepto las categorías, tipados o ítems excluidos (hereda precio/stock reales).'
+                  : 'Incluye lotes completos por categoría o tipado y permite asignar cupos o precios especiales a ítems individuales.' }}
+              </p>
+            </div>
+            <span
+              data-testid="live-resolved-count"
+              class="px-2.5 py-1 rounded-full text-xs font-bold bg-lightprimary text-primary border border-primary/30"
+            >
+              Vista previa en POS: {{ liveResolvedPreviewCount() }} vendible(s)
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="btn-mode-include"
+              (click)="setSelectionMode('INCLUDE')"
+              class="px-3 py-2 rounded-md border text-xs font-bold transition-colors cursor-pointer text-left"
+              [ngClass]="formSelectionMode() === 'INCLUDE'
+                ? 'bg-primary text-white border-primary shadow-xs'
+                : 'bg-surface dark:bg-darksurface text-bodytext dark:text-darklink border-border hover:border-primary'"
+            >
+              ✅ Inclusión (Solo lo seleccionado)
+            </button>
+            <button
+              type="button"
+              data-testid="btn-mode-exclude"
+              (click)="setSelectionMode('EXCLUDE')"
+              class="px-3 py-2 rounded-md border text-xs font-bold transition-colors cursor-pointer text-left"
+              [ngClass]="formSelectionMode() === 'EXCLUDE'
+                ? 'bg-warning text-white border-warning shadow-xs'
+                : 'bg-surface dark:bg-darksurface text-bodytext dark:text-darklink border-border hover:border-warning'"
+            >
+              🚫 Exclusión (Todo excepto…)
+            </button>
+          </div>
+        </div>
+
+        <!-- Reglas por Lote: Tipado de Vendible y Categorías -->
+        <div
+          data-testid="sales-list-rules-section"
+          class="p-3 rounded-lg border border-border dark:border-darkborder bg-surface/60 dark:bg-darksurface/60 space-y-3"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-primary">
+              {{ formSelectionMode() === 'EXCLUDE' ? 'Reglas de Exclusión por Lote' : 'Reglas de Inclusión Automática por Lote' }}
+            </h4>
+            <span class="text-[11px] text-bodytext">
+              Heredan automáticamente los cambios de precio y stock del catálogo.
+            </span>
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="block text-[11px] font-semibold text-bodytext">Por Tipado de Vendible:</span>
+            <div class="flex flex-wrap gap-2">
+              @for (opt of itemTypeRuleOptions(); track opt.value) {
+                @let active = isRuleSelected('ITEM_TYPE', opt.value);
+                <button
+                  type="button"
+                  [attr.data-testid]="'rule-type-chip-' + opt.value"
+                  (click)="toggleRule('ITEM_TYPE', opt.value)"
+                  class="px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                  [ngClass]="active
+                    ? (formSelectionMode() === 'EXCLUDE' ? 'bg-warning/15 border-warning text-warning' : 'bg-lightprimary border-primary text-primary')
+                    : 'bg-surface dark:bg-darksurface border-border text-bodytext dark:text-darklink hover:border-primary'"
+                >
+                  <span>{{ opt.badge }}</span>
+                  <span>{{ opt.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (categories().length > 0) {
+            <div class="space-y-1.5">
+              <span class="block text-[11px] font-semibold text-bodytext">Por Categoría:</span>
+              <div class="flex flex-wrap gap-2">
+                @for (cat of categories(); track cat.id) {
+                  @let active = isRuleSelected('CATEGORY', cat.id);
+                  <button
+                    type="button"
+                    [attr.data-testid]="'rule-category-chip-' + cat.id"
+                    (click)="toggleRule('CATEGORY', cat.id)"
+                    class="px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors cursor-pointer"
+                    [ngClass]="active
+                      ? (formSelectionMode() === 'EXCLUDE' ? 'bg-warning/15 border-warning text-warning' : 'bg-lightprimary border-primary text-primary')
+                      : 'bg-surface dark:bg-darksurface border-border text-bodytext dark:text-darklink hover:border-primary'"
+                  >
+                    {{ categoryEmoji(cat.icon) }} {{ cat.name }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Sección Agregar Ítems Individuales -->
+        <div class="border-t border-border dark:border-darkborder pt-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-primary">
+            {{ formSelectionMode() === 'EXCLUDE'
+              ? 'Excepciones: Ítems Excluidos Individualmente'
+              : 'Ítems Individuales (Cupo y Precio Específico Opcional)' }}
+          </h4>
+
+          <div class="bg-surface/60 dark:bg-darksurface/60 p-3 rounded-lg border border-border dark:border-darkborder space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="select-dish-category-filter" class="block text-[11px] font-semibold text-bodytext mb-1">
+                  Filtrar por Categoría
+                </label>
+                <select
+                  id="select-dish-category-filter"
+                  [ngModel]="selectedCategoryFilter()"
+                  (ngModelChange)="onDishCategoryFilterChange($event)"
+                  class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary cursor-pointer"
+                  data-testid="select-dish-category-filter"
+                >
+                  <option value="ALL">Todas las categorías</option>
+                  @for (cat of categories(); track cat.id) {
+                    <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }}</option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <label for="select-dish-archetype-filter" class="block text-[11px] font-semibold text-bodytext mb-1">
+                  Filtrar por Tipado
+                </label>
+                <select
+                  id="select-dish-archetype-filter"
+                  [ngModel]="selectedArchetypeFilter()"
+                  (ngModelChange)="onDishArchetypeFilterChange($event)"
+                  class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary cursor-pointer"
+                  data-testid="select-dish-archetype-filter"
+                >
+                  <option value="ALL">Todos los tipos</option>
+                  @for (opt of itemTypeRuleOptions(); track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <span class="block text-[11px] font-semibold text-bodytext mb-1">{{ itemSingular() }} del Catálogo *</span>
+                <app-searchable-select
+                  [options]="dishSelectOptions()"
+                  [value]="selectedDishId()"
+                  (valueChange)="selectedDishId.set($event)"
+                  [compact]="true"
+                  [allowClear]="false"
+                  placeholder="Buscar por código o nombre..."
+                  searchPlaceholder="Buscar en catálogo..."
+                  testId="select-item-dish"
+                />
+              </div>
+            </div>
+
+            @if (formSelectionMode() === 'INCLUDE') {
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <div>
+                  <label for="input-item-quota" class="block text-[11px] font-semibold text-bodytext mb-1">Cupo Sugerido</label>
+                  <input
+                    id="input-item-quota"
+                    type="number"
+                    min="0"
+                    [disabled]="selectedIsUnlimited()"
+                    [ngModel]="selectedSuggestedQuota()"
+                    (ngModelChange)="selectedSuggestedQuota.set($event)"
+                    class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white focus:outline-hidden focus:border-primary disabled:opacity-50"
+                    data-testid="input-item-quota"
+                  />
+                </div>
+
+                <div>
+                  <label for="input-item-override" class="block text-[11px] font-semibold text-bodytext mb-1">Precio Especial (Opc.)</label>
+                  <input
+                    id="input-item-override"
+                    type="number"
+                    step="0.50"
+                    min="0"
+                    placeholder="Precio catálogo"
+                    [ngModel]="selectedOverridePrice()"
+                    (ngModelChange)="selectedOverridePrice.set($event)"
+                    class="w-full px-3 py-1.5 text-xs bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white"
+                    data-testid="input-item-override-price"
+                  />
+                </div>
+
+                <div class="pb-1 text-xs">
+                  <label class="flex items-center gap-1.5 cursor-pointer text-link dark:text-white">
+                    <input
+                      type="checkbox"
+                      [ngModel]="selectedIsUnlimited()"
+                      (ngModelChange)="selectedIsUnlimited.set($event)"
+                      class="w-4 h-4 rounded text-primary"
+                    />
+                    <span>Stock ilimitado</span>
+                  </label>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    (click)="addItemToForm()"
+                    class="w-full py-1.5 px-3 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary/90 transition-colors shadow-xs cursor-pointer"
+                    data-testid="btn-add-item-to-menu"
+                  >
+                    ＋ Añadir Ítem
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  (click)="addItemToForm()"
+                  class="py-1.5 px-4 bg-warning text-white text-xs font-semibold rounded-md hover:bg-warning/90 transition-colors shadow-xs cursor-pointer"
+                  data-testid="btn-add-item-to-menu"
+                >
+                  ＋ Excluir Ítem
+                </button>
+              </div>
+            }
+          </div>
+
+          <!-- Tabla de Ítems Agregados / Excluidos -->
+          <div>
+            <span class="block text-xs font-semibold text-bodytext mb-2">
+              {{ formSelectionMode() === 'EXCLUDE'
+                ? 'Ítems excluidos manualmente (' + formItems().length + ')'
+                : 'Ítems individuales con ajuste (' + formItems().length + ')' }}
+            </span>
+            @if (formItems().length === 0) {
+              <p class="text-xs text-bodytext/70 italic p-3 text-center border border-dashed border-border rounded-md">
+                {{ formSelectionMode() === 'EXCLUDE'
+                  ? 'No hay excepciones individuales. Se aplicarán únicamente las reglas de exclusión por lote (si hubiera).'
+                  : 'Opcional si usas reglas por lote. Selecciona arriba un ítem si deseas fijar un cupo o precio especial.' }}
+              </p>
+            } @else {
+              <div class="border border-border dark:border-darkborder rounded-md overflow-hidden max-h-56 overflow-y-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-surface/80 dark:bg-darksurface/80 border-b border-border font-semibold text-bodytext">
+                    <tr>
+                      <th class="px-2.5 py-2">Ítem</th>
+                      @if (formSelectionMode() === 'INCLUDE') {
+                        <th class="px-2.5 py-2 text-center">Cupo</th>
+                        <th class="px-2.5 py-2 text-center">Precio Especial (Bs.)</th>
+                      } @else {
+                        <th class="px-2.5 py-2 text-center">Efecto</th>
+                      }
+                      <th class="px-2.5 py-2 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border">
+                    @for (item of formItems(); track item.dishId; let idx = $index) {
+                      <tr>
+                        <td class="px-2.5 py-2">
+                          <div class="font-medium text-link dark:text-white">{{ getDishName(item.dishId) }}</div>
+                          <span class="text-[10px] text-bodytext">
+                            @if (getDishCategoryName(item.dishId); as catName) {
+                              {{ catName }} ·
+                            }
+                            @if (getDishCatalogPrice(item.dishId); as catPrice) {
+                              Catálogo: Bs. {{ catPrice | number:'1.2-2' }}
+                            }
+                          </span>
+                        </td>
+                        @if (formSelectionMode() === 'INCLUDE') {
+                          <td class="px-2.5 py-2 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                              <input
+                                type="number"
+                                min="0"
+                                [disabled]="!!item.isUnlimited"
+                                [ngModel]="item.suggestedQuota"
+                                (ngModelChange)="updateFormItemQuota(idx, $event)"
+                                [attr.data-testid]="'form-item-quota-input-' + item.dishId"
+                                class="w-14 px-1.5 py-1 text-center text-xs border border-border rounded bg-surface dark:bg-darksurface disabled:opacity-40"
+                              />
+                              <button
+                                type="button"
+                                (click)="toggleFormItemUnlimited(idx)"
+                                class="px-1.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border"
+                                [ngClass]="item.isUnlimited ? 'bg-lightprimary text-primary border-primary/40' : 'bg-surface text-bodytext border-border'"
+                                title="Alternar cupo ilimitado / finito"
+                              >
+                                {{ item.isUnlimited ? '∞' : 'Finito' }}
+                              </button>
+                            </div>
+                          </td>
+                          <td class="px-2.5 py-2 text-center">
+                            <input
+                              type="number"
+                              step="0.50"
+                              min="0"
+                              placeholder="Catálogo"
+                              [ngModel]="item.overridePrice"
+                              (ngModelChange)="updateFormItemOverridePrice(idx, $event)"
+                              [attr.data-testid]="'form-item-override-price-input-' + item.dishId"
+                              class="w-20 px-2 py-1 text-center text-xs border border-border rounded bg-surface dark:bg-darksurface"
+                            />
+                          </td>
+                        } @else {
+                          <td class="px-2.5 py-2 text-center">
+                            <span class="text-[11px] font-semibold text-error">Excluido del POS</span>
+                          </td>
+                        }
+                        <td class="px-2.5 py-2 text-right">
+                          <button
+                            type="button"
+                            (click)="removeItemFromForm(idx)"
+                            class="text-error hover:text-error/80 font-bold cursor-pointer"
+                            title="Quitar ítem"
+                            data-testid="btn-remove-item"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+
+          <!-- Combos Habilitados / Excluidos -->
+          @if (combos().length > 0) {
+            <div class="pt-3 border-t border-border dark:border-darkborder space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-link dark:text-white">
+                  {{ formSelectionMode() === 'EXCLUDE'
+                    ? 'Combos Excluidos (' + formComboIds().length + ')'
+                    : 'Combos Incluidos (' + formComboIds().length + ')' }}
+                </span>
+                <span class="text-[11px] text-bodytext dark:text-darklink">
+                  Mantienen su precio base definido en Combos.
+                </span>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div class="flex-1">
+                  <app-searchable-select
+                    [options]="comboSelectOptions()"
+                    [value]="selectedComboToAddId()"
+                    (valueChange)="selectedComboToAddId.set($event)"
+                    [compact]="true"
+                    [allowClear]="true"
+                    placeholder="Buscar combo para añadir al menú..."
+                    searchPlaceholder="Buscar combo por código o nombre..."
+                    testId="select-menu-combo"
+                  />
+                </div>
+                <button
+                  type="button"
+                  (click)="addComboToForm()"
+                  [disabled]="!selectedComboToAddId()"
+                  data-testid="btn-add-combo-to-menu"
+                  class="py-1.5 px-3 bg-lightprimary text-primary hover:bg-primary hover:text-white text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-45"
+                >
+                  ＋ Añadir Combo
+                </button>
+              </div>
+
+              @if (formComboIds().length > 0) {
+                <div class="flex flex-wrap gap-2">
+                  @for (cid of formComboIds(); track cid) {
+                    <span
+                      class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-primary/30 bg-lightprimary/30 text-xs font-semibold text-link dark:text-white"
+                      [attr.data-testid]="'selected-menu-combo-' + cid"
+                    >
+                      <span>🍱 {{ getComboName(cid) }}</span>
+                      @if (getComboPrice(cid); as cPrice) {
+                        <span class="text-[11px] font-mono text-primary">Bs {{ cPrice | number:'1.2-2' }}</span>
+                      }
+                      <button
+                        type="button"
+                        (click)="removeComboFromForm(cid)"
+                        class="text-error hover:text-error/80 font-bold cursor-pointer"
+                        title="Quitar combo"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+        </div>
+      </app-step-section>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-3 w-full">
+      <app-button variant="neutral" (btnClick)="closeCreateModal()">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        [loading]="isSaving()"
+        (btnClick)="saveMenu()"
+        data-testid="btn-save-menu"
+      >
+        {{ editingMenuId() ? 'Guardar Cambios' : 'Guardar ' + entitySingular() }}
+      </app-button>
+    </div>
+  </app-drawer>
+  </div>
+
+  <!-- Modal Clonar hacia Otra Sucursal -->
+  <app-modal
+    [isOpen]="menuPendingClone() !== null"
+    [title]="'Clonar ' + entitySingular() + ' a Sucursal'"
+    size="sm"
+    [hasCustomFooter]="true"
+    [formErrorSummary]="menuPendingClone() !== null ? errorMessage() : null"
+    (closeModal)="closeCloneModal()"
+  >
+    <div class="space-y-3 text-sm">
+      <div>
+        <label for="clone-menu-name" class="block text-xs font-semibold text-link dark:text-white mb-1">Nuevo Nombre *</label>
+        <input
+          id="clone-menu-name"
+          type="text"
+          [ngModel]="cloneNewName()"
+          (ngModelChange)="cloneNewName.set($event)"
+          class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white"
+        />
+      </div>
+      @if (branches().length >= 2) {
+        <div>
+          <label for="clone-menu-branch" class="block text-xs font-semibold text-link dark:text-white mb-1">Sucursal Destino</label>
+          <select
+            id="clone-menu-branch"
+            [ngModel]="cloneTargetBranchId()"
+            (ngModelChange)="cloneTargetBranchId.set($event)"
+            class="w-full px-3 py-2 text-sm bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-md text-link dark:text-white"
+          >
+            @for (b of branches(); track b.id) {
+              <option [value]="b.id">{{ b.name }}</option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+    <div modalFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" (btnClick)="closeCloneModal()">Cancelar</app-button>
+      <app-button variant="primary" [loading]="isSaving()" (btnClick)="confirmCloneMenu()">Clonar</app-button>
+    </div>
+  </app-modal>
+
+  <!-- Modal Confirmar Eliminación -->
+  <app-modal
+    [isOpen]="menuPendingDelete() !== null"
+    [title]="'Eliminar ' + entitySingular()"
+    size="sm"
+    [hasCustomFooter]="true"
+    [formErrorSummary]="menuPendingDelete() !== null ? errorMessage() : null"
+    (closeModal)="cancelDeleteMenu()"
+  >
+    <p class="text-sm text-bodytext dark:text-darklink">
+      ¿Estás seguro de eliminar "{{ menuPendingDelete()?.name }}"?
+    </p>
+    <div modalFooter class="flex items-center justify-end gap-2 w-full">
+      <app-button variant="neutral" (btnClick)="cancelDeleteMenu()">Cancelar</app-button>
+      <app-button variant="danger" [loading]="isSaving()" (btnClick)="confirmDeleteMenu()">Eliminar</app-button>
+    </div>
+  </app-modal>
+
+  <app-lifecycle-impact-modal
+    [isOpen]="showLifecycleModal()"
+    [impact]="lifecycleImpact()"
+    [isLoadingImpact]="isLoadingLifecycleImpact()"
+    [isSubmitting]="isSaving()"
+    (confirmExecution)="onLifecycleConfirm($event)"
+    (cancelModal)="closeLifecycleModal()"
+  />
+</ng-template>
+
+@if (embedded()) {
+  <ng-container *ngTemplateOutlet="menusContent"></ng-container>
+} @else {
+  <app-page-wrapper
+    [title]="entityPlural()"
+    subtitle="Diseña plantillas reutilizables con inclusión o exclusión declarativa, reglas por categoría o tipado, cupos y días predeterminados."
+    [breadcrumbs]="[
+      { label: 'Catálogo', link: '/catalog' },
+      { label: entityPlural() }
+    ]"
+  >
+    <ng-container *ngTemplateOutlet="menusContent"></ng-container>
+  </app-page-wrapper>
+}

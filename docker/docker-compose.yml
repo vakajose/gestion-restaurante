@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: restaurant-postgres-dev
     restart: unless-stopped
     ports:
@@ -12,7 +12,8 @@ services:
       TZ: "America/La_Paz"
     volumes:
       # Datos persistentes fuera del repositorio Git (en el home del usuario)
-      - ${HOME}/.postgres-data/gestion-restaurante:/var/lib/postgresql/data
+      # PG 18+ usa /var/lib/postgresql (subdirectorio por versión mayor: 19/docker)
+      - ${HOME}/.postgres-data/gestion-restaurante-pg19:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d restaurant_db"]
       interval: 5s

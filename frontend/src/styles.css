@@ -2,37 +2,538 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   MOTOR DE TEMAS CURADOS 60-30-10 — DESIGN SYSTEM V3.1 (ADR-0037)
+   4 Temas Dinámicos (Tecton Claro/Oscuro & Forest Claro/Oscuro)
+   3 Niveles Perceptibles en Contenedores (Canvas -> Surface -> Surface Muted)
+   ========================================================================== */
+:root,
+html[data-theme="tecton-light"] {
+  /* 60% Superficies Neutras (3 niveles) */
+  --bg-canvas: #eef2f7;
+  --bg-canvas-rgb: 238 242 247;
+  --bg-surface: #ffffff;
+  --bg-surface-rgb: 255 255 255;
+  --bg-surface-muted: #f3f6fa;
+  --bg-surface-muted-rgb: 243 246 250;
+  --bg-sidebar: #ffffff;
+  --bg-sidebar-rgb: 255 255 255;
+  --bg-topbar: rgba(255, 255, 255, 0.92);
+  --border-default: #d5dee9;
+  --border-default-rgb: 213 222 233;
+  --border-inset: #e2e8f0;
+  --border-inset-rgb: 226 232 240;
+  --border-input: #cbd5e1;
+  --border-input-rgb: 203 213 225;
+  --text-heading: #1e293b;
+  --text-heading-rgb: 30 41 59;
+  --text-body: #475569;
+  --text-body-rgb: 71 85 105;
+  --sidebar-text: #475569;
+  --sidebar-heading: #1e293b;
+  --sidebar-border: #d5dee9;
+  --sidebar-hover-bg: #ecf2ff;
+
+  /* 30% Marca Estructural (Azul Celeste Tecton) */
+  --color-primary: #5d87ff;
+  --color-primary-rgb: 93 135 255;
+  --color-primary-emphasis: #4a77f5;
+  --color-primary-emphasis-rgb: 74 119 245;
+  --color-lightprimary: #ecf2ff;
+  --color-lightprimary-rgb: 236 242 255;
+  --color-primary-soft-text: #325ad8;
+  --color-primary-soft-text-rgb: 50 90 216;
+  --color-secondary: #49beff;
+  --color-secondary-rgb: 73 190 255;
+  --color-secondary-emphasis: #2ba8fb;
+  --color-secondary-emphasis-rgb: 43 168 251;
+  --color-lightsecondary: #e8f7ff;
+  --color-lightsecondary-rgb: 232 247 255;
+
+  /* 10% Acento Contrastado (Naranja CTA) */
+  --color-accent: #ea580c;
+  --color-accent-rgb: 234 88 12;
+  --color-accent-emphasis: #d04b00;
+  --color-accent-emphasis-rgb: 208 75 0;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: #fff3eb;
+  --color-lightaccent-rgb: 255 243 235;
+  --color-accent-soft-text: #c2410c;
+  --color-accent-soft-text-rgb: 194 65 12;
+
+  /* Sombras Multicapa */
+  --theme-shadow-md: rgba(15, 23, 42, 0.08) 0px 1px 3px 0px, rgba(15, 23, 42, 0.06) 0px 10px 24px -6px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(16, 24, 40, 0.08), 0 1px 2px -1px rgba(16, 24, 40, 0.06);
+}
+
+/* 2. Tecton Oscuro (Dark Azul Suave + 3 niveles + Acento Naranja) */
+html[data-theme="tecton-dark"],
+html.dark:not([data-theme="forest-dark"]):not([data-theme="forest-light"]):not([data-theme="tecton-light"]):not([data-theme="ocean-light"]):not([data-theme="ocean-dark"]):not([data-theme="wine-light"]):not([data-theme="wine-dark"]) {
+  --bg-canvas: #141c2b;
+  --bg-canvas-rgb: 20 28 43;
+  --bg-surface: #1e293b;
+  --bg-surface-rgb: 30 41 59;
+  --bg-surface-muted: #263449;
+  --bg-surface-muted-rgb: 38 52 73;
+  --bg-sidebar: #192334;
+  --bg-sidebar-rgb: 25 35 52;
+  --bg-topbar: rgba(25, 35, 52, 0.92);
+  --border-default: #334155;
+  --border-default-rgb: 51 65 85;
+  --border-inset: #3b4c66;
+  --border-inset-rgb: 59 76 102;
+  --border-input: #475569;
+  --border-input-rgb: 71 85 105;
+  --text-heading: #f1f5f9;
+  --text-heading-rgb: 241 245 249;
+  --text-body: #94a3b8;
+  --text-body-rgb: 148 163 184;
+  --sidebar-text: #cbd5e1;
+  --sidebar-heading: #f8fafc;
+  --sidebar-border: #334155;
+  --sidebar-hover-bg: rgba(93, 135, 255, 0.18);
+
+  --color-primary: #5d87ff;
+  --color-primary-rgb: 93 135 255;
+  --color-primary-emphasis: #4a77f5;
+  --color-primary-emphasis-rgb: 74 119 245;
+  --color-lightprimary: rgba(93, 135, 255, 0.18);
+  --color-lightprimary-rgb: 36 52 86;
+  --color-primary-soft-text: #a8c3ff;
+  --color-primary-soft-text-rgb: 168 195 255;
+  --color-secondary: #49beff;
+  --color-secondary-rgb: 73 190 255;
+  --color-secondary-emphasis: #2ba8fb;
+  --color-secondary-emphasis-rgb: 43 168 251;
+  --color-lightsecondary: rgba(73, 190, 255, 0.16);
+  --color-lightsecondary-rgb: 28 58 84;
+
+  --color-accent: #f97316;
+  --color-accent-rgb: 249 115 22;
+  --color-accent-emphasis: #ea580c;
+  --color-accent-emphasis-rgb: 234 88 12;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: rgba(249, 115, 22, 0.18);
+  --color-lightaccent-rgb: 66 40 28;
+  --color-accent-soft-text: #fdba74;
+  --color-accent-soft-text-rgb: 253 186 116;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.35) 0px 0px 2px 0px, rgba(0, 0, 0, 0.3) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.25), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
+}
+
+/* 3. Forest Claro (Butter Cream #F4EAD5 + Forest Green #1E3B2F + Rojo Terracota #B9382C) */
+html[data-theme="forest-light"] {
+  --bg-canvas: #f4ead5;
+  --bg-canvas-rgb: 244 234 213;
+  --bg-surface: #fcf8ee;
+  --bg-surface-rgb: 252 248 238;
+  --bg-surface-muted: #efe2c8;
+  --bg-surface-muted-rgb: 239 226 200;
+  --bg-sidebar: #1e3b2f;
+  --bg-sidebar-rgb: 30 59 47;
+  --bg-topbar: rgba(252, 248, 238, 0.92);
+  --border-default: #dccca9;
+  --border-default-rgb: 220 204 169;
+  --border-inset: #d4c29a;
+  --border-inset-rgb: 212 194 154;
+  --border-input: #cab78e;
+  --border-input-rgb: 202 183 142;
+  --text-heading: #1b2e25;
+  --text-heading-rgb: 27 46 37;
+  --text-body: #485b51;
+  --text-body-rgb: 72 91 81;
+  --sidebar-text: #eae0ca;
+  --sidebar-heading: #fff8ea;
+  --sidebar-border: #2c5242;
+  --sidebar-hover-bg: rgba(244, 234, 213, 0.16);
+
+  --color-primary: #1e3b2f;
+  --color-primary-rgb: 30 59 47;
+  --color-primary-emphasis: #152b22;
+  --color-primary-emphasis-rgb: 21 43 34;
+  --color-lightprimary: #dce7e1;
+  --color-lightprimary-rgb: 220 231 225;
+  --color-primary-soft-text: #1e3b2f;
+  --color-primary-soft-text-rgb: 30 59 47;
+  --color-secondary: #3e7a60;
+  --color-secondary-rgb: 62 122 96;
+  --color-secondary-emphasis: #2d5d48;
+  --color-secondary-emphasis-rgb: 45 93 72;
+  --color-lightsecondary: #e5efe9;
+  --color-lightsecondary-rgb: 229 239 233;
+
+  --color-accent: #b9382c;
+  --color-accent-rgb: 185 56 44;
+  --color-accent-emphasis: #9e2c22;
+  --color-accent-emphasis-rgb: 158 44 34;
+  --color-accent-foreground: #fffdf7;
+  --color-accent-foreground-rgb: 255 253 247;
+  --color-lightaccent: #fae5e2;
+  --color-lightaccent-rgb: 250 229 226;
+  --color-accent-soft-text: #9e2c22;
+  --color-accent-soft-text-rgb: 158 44 34;
+
+  --theme-shadow-md: rgba(30, 59, 47, 0.10) 0px 1px 3px 0px, rgba(30, 59, 47, 0.08) 0px 10px 24px -6px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(30, 59, 47, 0.08), 0 1px 2px -1px rgba(30, 59, 47, 0.05);
+}
+
+/* 4. Forest Oscuro (Bosque Suave + Títulos Butter Cream + Terracota Luminoso) */
+html[data-theme="forest-dark"] {
+  --bg-canvas: #13201a;
+  --bg-canvas-rgb: 19 32 26;
+  --bg-surface: #1c2e26;
+  --bg-surface-rgb: 28 46 38;
+  --bg-surface-muted: #243b31;
+  --bg-surface-muted-rgb: 36 59 49;
+  --bg-sidebar: #172720;
+  --bg-sidebar-rgb: 23 39 32;
+  --bg-topbar: rgba(23, 39, 32, 0.92);
+  --border-default: #2f4a3e;
+  --border-default-rgb: 47 74 62;
+  --border-inset: #385749;
+  --border-inset-rgb: 56 87 73;
+  --border-input: #436656;
+  --border-input-rgb: 67 102 86;
+  --text-heading: #f4ead5;
+  --text-heading-rgb: 244 234 213;
+  --text-body: #b2c3b9;
+  --text-body-rgb: 178 195 185;
+  --sidebar-text: #d7d0bf;
+  --sidebar-heading: #f4ead5;
+  --sidebar-border: #2f4a3e;
+  --sidebar-hover-bg: rgba(79, 157, 122, 0.22);
+
+  --color-primary: #4f9d7a;
+  --color-primary-rgb: 79 157 122;
+  --color-primary-emphasis: #3d8364;
+  --color-primary-emphasis-rgb: 61 131 100;
+  --color-lightprimary: rgba(79, 157, 122, 0.20);
+  --color-lightprimary-rgb: 33 66 52;
+  --color-primary-soft-text: #8dd0b2;
+  --color-primary-soft-text-rgb: 141 208 178;
+  --color-secondary: #6eb896;
+  --color-secondary-rgb: 110 184 150;
+  --color-secondary-emphasis: #4f9d7a;
+  --color-secondary-emphasis-rgb: 79 157 122;
+  --color-lightsecondary: rgba(110, 184, 150, 0.16);
+  --color-lightsecondary-rgb: 30 58 47;
+
+  --color-accent: #df5a49;
+  --color-accent-rgb: 223 90 73;
+  --color-accent-emphasis: #c74737;
+  --color-accent-emphasis-rgb: 199 71 55;
+  --color-accent-foreground: #fffdf7;
+  --color-accent-foreground-rgb: 255 253 247;
+  --color-lightaccent: rgba(223, 90, 73, 0.20);
+  --color-lightaccent-rgb: 64 36 33;
+  --color-accent-soft-text: #f7b0a6;
+  --color-accent-soft-text-rgb: 247 176 166;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.36) 0px 0px 2px 0px, rgba(0, 0, 0, 0.30) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.24), 0 1px 2px -1px rgba(0, 0, 0, 0.18);
+}
+
+/* 5. Océano Claro (Slate Costero #EDF4F7 + Cian Profundo #0E7490 + Naranja #EA580C) */
+html[data-theme="ocean-light"] {
+  --bg-canvas: #edf4f7;
+  --bg-canvas-rgb: 237 244 247;
+  --bg-surface: #ffffff;
+  --bg-surface-rgb: 255 255 255;
+  --bg-surface-muted: #e4eef3;
+  --bg-surface-muted-rgb: 228 238 243;
+  --bg-sidebar: #ffffff;
+  --bg-sidebar-rgb: 255 255 255;
+  --bg-topbar: rgba(255, 255, 255, 0.92);
+  --border-default: #cbdce4;
+  --border-default-rgb: 203 220 228;
+  --border-inset: #d8e6ed;
+  --border-inset-rgb: 216 230 237;
+  --border-input: #b8cfd9;
+  --border-input-rgb: 184 207 217;
+  --text-heading: #132028;
+  --text-heading-rgb: 19 32 40;
+  --text-body: #516570;
+  --text-body-rgb: 81 101 112;
+  --sidebar-text: #516570;
+  --sidebar-heading: #132028;
+  --sidebar-border: #cbdce4;
+  --sidebar-hover-bg: #e0f2f7;
+
+  --color-primary: #0e7490;
+  --color-primary-rgb: 14 116 144;
+  --color-primary-emphasis: #0a5a70;
+  --color-primary-emphasis-rgb: 10 90 112;
+  --color-lightprimary: #e0f2f7;
+  --color-lightprimary-rgb: 224 242 247;
+  --color-primary-soft-text: #0e7490;
+  --color-primary-soft-text-rgb: 14 116 144;
+  --color-secondary: #06b6d4;
+  --color-secondary-rgb: 6 182 212;
+  --color-secondary-emphasis: #0891b2;
+  --color-secondary-emphasis-rgb: 8 145 178;
+  --color-lightsecondary: #ecfeff;
+  --color-lightsecondary-rgb: 236 254 255;
+
+  --color-accent: #ea580c;
+  --color-accent-rgb: 234 88 12;
+  --color-accent-emphasis: #d04b00;
+  --color-accent-emphasis-rgb: 208 75 0;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: #fff3eb;
+  --color-lightaccent-rgb: 255 243 235;
+  --color-accent-soft-text: #c2410c;
+  --color-accent-soft-text-rgb: 194 65 12;
+
+  --theme-shadow-md: rgba(19, 32, 40, 0.08) 0px 1px 3px 0px, rgba(19, 32, 40, 0.06) 0px 10px 24px -6px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(19, 32, 40, 0.08), 0 1px 2px -1px rgba(19, 32, 40, 0.05);
+}
+
+/* 6. Océano Oscuro (Slate Abisal #0F1B24 + Cian Luminoso #22D3EE + Coral Naranja #EA580C) */
+html[data-theme="ocean-dark"] {
+  --bg-canvas: #0f1b24;
+  --bg-canvas-rgb: 15 27 36;
+  --bg-surface: #172834;
+  --bg-surface-rgb: 23 40 52;
+  --bg-surface-muted: #12202a;
+  --bg-surface-muted-rgb: 18 32 42;
+  --bg-sidebar: #13222d;
+  --bg-sidebar-rgb: 19 34 45;
+  --bg-topbar: rgba(19, 34, 45, 0.92);
+  --border-default: #253d4f;
+  --border-default-rgb: 37 61 79;
+  --border-inset: #1e3342;
+  --border-inset-rgb: 30 51 66;
+  --border-input: #2e4b60;
+  --border-input-rgb: 46 75 96;
+  --text-heading: #ebf6fa;
+  --text-heading-rgb: 235 246 250;
+  --text-body: #92b0c0;
+  --text-body-rgb: 146 176 192;
+  --sidebar-text: #b7d0de;
+  --sidebar-heading: #ebf6fa;
+  --sidebar-border: #253d4f;
+  --sidebar-hover-bg: rgba(34, 211, 238, 0.16);
+
+  --color-primary: #22d3ee;
+  --color-primary-rgb: 34 211 238;
+  --color-primary-emphasis: #06b6d4;
+  --color-primary-emphasis-rgb: 6 182 212;
+  --color-lightprimary: #163545;
+  --color-lightprimary-rgb: 22 53 69;
+  --color-primary-soft-text: #67e8f9;
+  --color-primary-soft-text-rgb: 103 232 249;
+  --color-secondary: #38bdf8;
+  --color-secondary-rgb: 56 189 248;
+  --color-secondary-emphasis: #0ea5e9;
+  --color-secondary-emphasis-rgb: 14 165 233;
+  --color-lightsecondary: rgba(56, 189, 248, 0.16);
+  --color-lightsecondary-rgb: 22 53 74;
+
+  --color-accent: #ea580c;
+  --color-accent-rgb: 234 88 12;
+  --color-accent-emphasis: #fb923c;
+  --color-accent-emphasis-rgb: 251 146 60;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: rgba(234, 88, 12, 0.20);
+  --color-lightaccent-rgb: 66 36 22;
+  --color-accent-soft-text: #fdba74;
+  --color-accent-soft-text-rgb: 253 186 116;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.36) 0px 0px 2px 0px, rgba(0, 0, 0, 0.32) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.25), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
+}
+
+/* 7. Burdeos Claro (Piedra Rosa #F6F0F2 + Burdeos #881337 + Ámbar #D97706) */
+html[data-theme="wine-light"] {
+  --bg-canvas: #f6f0f2;
+  --bg-canvas-rgb: 246 240 242;
+  --bg-surface: #ffffff;
+  --bg-surface-rgb: 255 255 255;
+  --bg-surface-muted: #efe5e8;
+  --bg-surface-muted-rgb: 239 229 232;
+  --bg-sidebar: #ffffff;
+  --bg-sidebar-rgb: 255 255 255;
+  --bg-topbar: rgba(255, 255, 255, 0.92);
+  --border-default: #e0cfd4;
+  --border-default-rgb: 224 207 212;
+  --border-inset: #e8dbe0;
+  --border-inset-rgb: 232 219 224;
+  --border-input: #d2bcc3;
+  --border-input-rgb: 210 188 195;
+  --text-heading: #221419;
+  --text-heading-rgb: 34 20 25;
+  --text-body: #69535a;
+  --text-body-rgb: 105 83 90;
+  --sidebar-text: #69535a;
+  --sidebar-heading: #221419;
+  --sidebar-border: #e0cfd4;
+  --sidebar-hover-bg: #fce7ed;
+
+  --color-primary: #881337;
+  --color-primary-rgb: 136 19 55;
+  --color-primary-emphasis: #6e0e2b;
+  --color-primary-emphasis-rgb: 110 14 43;
+  --color-lightprimary: #fce7ed;
+  --color-lightprimary-rgb: 252 231 237;
+  --color-primary-soft-text: #881337;
+  --color-primary-soft-text-rgb: 136 19 55;
+  --color-secondary: #be123c;
+  --color-secondary-rgb: 190 18 60;
+  --color-secondary-emphasis: #9f1239;
+  --color-secondary-emphasis-rgb: 159 18 57;
+  --color-lightsecondary: #fff1f2;
+  --color-lightsecondary-rgb: 255 241 242;
+
+  --color-accent: #d97706;
+  --color-accent-rgb: 217 119 6;
+  --color-accent-emphasis: #b45309;
+  --color-accent-emphasis-rgb: 180 83 9;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: #fef3c7;
+  --color-lightaccent-rgb: 254 243 199;
+  --color-accent-soft-text: #b45309;
+  --color-accent-soft-text-rgb: 180 83 9;
+
+  --theme-shadow-md: rgba(34, 20, 25, 0.08) 0px 1px 3px 0px, rgba(34, 20, 25, 0.06) 0px 10px 24px -6px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(34, 20, 25, 0.08), 0 1px 2px -1px rgba(34, 20, 25, 0.05);
+}
+
+/* 8. Burdeos Oscuro (Ciruela Nocturno #1C1216 + Rosa Carmesí #FB7185 + Ámbar #D97706) */
+html[data-theme="wine-dark"] {
+  --bg-canvas: #1c1216;
+  --bg-canvas-rgb: 28 18 22;
+  --bg-surface: #291b20;
+  --bg-surface-rgb: 41 27 32;
+  --bg-surface-muted: #211519;
+  --bg-surface-muted-rgb: 33 21 25;
+  --bg-sidebar: #22161b;
+  --bg-sidebar-rgb: 34 22 27;
+  --bg-topbar: rgba(34, 22, 27, 0.92);
+  --border-default: #422b33;
+  --border-default-rgb: 66 43 51;
+  --border-inset: #36232a;
+  --border-inset-rgb: 54 35 42;
+  --border-input: #523640;
+  --border-input-rgb: 82 54 64;
+  --text-heading: #faf0f3;
+  --text-heading-rgb: 250 240 243;
+  --text-body: #ba9fa8;
+  --text-body-rgb: 186 159 168;
+  --sidebar-text: #d6c0c8;
+  --sidebar-heading: #faf0f3;
+  --sidebar-border: #422b33;
+  --sidebar-hover-bg: rgba(251, 113, 133, 0.18);
+
+  --color-primary: #fb7185;
+  --color-primary-rgb: 251 113 133;
+  --color-primary-emphasis: #f43f5e;
+  --color-primary-emphasis-rgb: 244 63 94;
+  --color-lightprimary: #421c27;
+  --color-lightprimary-rgb: 66 28 39;
+  --color-primary-soft-text: #fda4af;
+  --color-primary-soft-text-rgb: 253 164 175;
+  --color-secondary: #f472b6;
+  --color-secondary-rgb: 244 114 182;
+  --color-secondary-emphasis: #ec4899;
+  --color-secondary-emphasis-rgb: 236 72 153;
+  --color-lightsecondary: rgba(244, 114, 182, 0.16);
+  --color-lightsecondary-rgb: 66 24 44;
+
+  --color-accent: #d97706;
+  --color-accent-rgb: 217 119 6;
+  --color-accent-emphasis: #f59e0b;
+  --color-accent-emphasis-rgb: 245 158 11;
+  --color-accent-foreground: #ffffff;
+  --color-accent-foreground-rgb: 255 255 255;
+  --color-lightaccent: rgba(217, 119, 6, 0.22);
+  --color-lightaccent-rgb: 61 42 13;
+  --color-accent-soft-text: #fde68a;
+  --color-accent-soft-text-rgb: 253 230 138;
+
+  --theme-shadow-md: rgba(0, 0, 0, 0.38) 0px 0px 2px 0px, rgba(0, 0, 0, 0.34) 0px 12px 24px -4px;
+  --theme-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.26), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
+}
+
 html, body {
   height: 100%;
   margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-body);
   font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
 }
 
 @layer components {
-  /* Contenedores de Tarjetas TailwindAdmin */
+  /* Contenedores de Tarjetas Design System v3.1 */
   .card {
-    @apply rounded-md shadow-md dark:shadow-dark-md bg-white dark:bg-darkcard relative w-full break-words border border-border dark:border-darkborder transition-colors duration-200;
+    background-color: var(--bg-surface);
+    border-color: var(--border-default);
+    box-shadow: var(--theme-shadow-md);
+    @apply rounded-md relative w-full break-words border transition-colors duration-200;
+  }
+
+  .tecton-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--theme-shadow-sm);
+    @apply rounded-xl relative w-full break-words transition-colors duration-200;
+  }
+
+  .card-muted {
+    background-color: var(--bg-surface-muted);
+    border-color: var(--border-inset);
+    @apply rounded-md relative w-full break-words border transition-colors duration-200;
   }
 
   .card-body {
-    @apply p-6 sm:p-8;
+    @apply p-5 sm:p-6;
   }
 
   .card-title {
-    @apply text-lg font-semibold text-link dark:text-white;
+    color: var(--text-heading);
+    @apply text-lg font-semibold;
   }
 
   .card-subtitle {
-    @apply text-sm text-bodytext dark:text-darklink;
+    color: var(--text-body);
+    @apply text-sm;
   }
 
-  /* Botones Estándar TailwindAdmin */
+  /* Botones Estándar Design System v3.1 */
   .btn {
-    @apply rounded-md bg-primary hover:bg-primary-hover active:bg-primary-emphasis text-white text-sm py-2.5 px-4 text-center font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply rounded-md bg-primary hover:bg-primary-hover active:bg-primary-emphasis text-white text-sm py-2.5 px-4 text-center font-medium transition-all cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs;
+  }
+
+  .btn-accent {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+    @apply rounded-md text-sm py-2.5 px-4 text-center font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm;
+  }
+
+  .btn-accent:hover:not(:disabled) {
+    background-color: var(--color-accent-emphasis);
+  }
+
+  .btn-neutral,
+  .btn-cancel {
+    background-color: var(--bg-surface);
+    border-color: var(--border-input);
+    color: var(--text-body);
+    @apply rounded-md border hover:bg-canvas hover:text-link text-sm py-2.5 px-4 text-center font-medium transition-all cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {
     @apply rounded-md bg-secondary hover:bg-secondary-hover text-white text-sm py-2.5 px-4 text-center font-medium transition-colors inline-flex items-center justify-center gap-2;
+  }
+
+  .btn-danger {
+    @apply rounded-md bg-error hover:bg-error-emphasis text-white text-sm py-2.5 px-4 text-center font-medium transition-colors inline-flex items-center justify-center gap-2 shadow-xs;
   }
 
   .btn-outline-primary {
@@ -40,29 +541,515 @@ html, body {
   }
 
   .btn-light-primary {
-    @apply rounded-md bg-lightprimary text-primary hover:bg-primary hover:text-white dark:hover:bg-primary dark:hover:text-white text-sm py-2.5 px-4 text-center font-medium transition-colors inline-flex items-center justify-center gap-2;
+    background-color: var(--color-lightprimary);
+    color: var(--color-primary-soft-text);
+    @apply rounded-md hover:bg-primary hover:text-white text-sm py-2.5 px-4 text-center font-medium transition-colors inline-flex items-center justify-center gap-2;
   }
 
   /* Controles de Formulario e Inputs */
   .form-control {
-    @apply rounded-md border border-bordergray dark:border-darkborder bg-transparent w-full text-sm py-2.5 px-3.5 text-link dark:text-white placeholder-bodytext/50 focus:outline-none focus:border-primary transition-all;
+    border-color: var(--border-input);
+    color: var(--text-heading);
+    background-color: var(--bg-surface);
+    @apply rounded-md border w-full text-sm py-2.5 px-3.5 placeholder-bodytext/60 dark:placeholder-slate-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-[border-color,box-shadow];
+  }
+
+  .form-control.is-invalid,
+  .has-error .form-control,
+  .has-error input,
+  .has-error select,
+  .has-error textarea {
+    border-color: #fa896b !important;
+    @apply ring-2 ring-error/15 focus:ring-error/25;
   }
 
   /* Navegación y Menú Lateral (Sidebar) */
+  .sidebar-surface {
+    background-color: var(--bg-sidebar);
+    border-color: var(--sidebar-border);
+  }
+
   .sidebar-link {
-    @apply text-bodytext dark:text-darklink rounded-md w-full flex items-center text-sm py-2.5 px-3.5 hover:bg-lightprimary hover:text-primary transition-colors gap-3;
+    color: var(--sidebar-text);
+    @apply rounded-md w-full flex items-center text-sm py-2.5 px-3.5 transition-all gap-3 font-medium;
+  }
+
+  .sidebar-link:hover:not(.activemenu) {
+    background-color: var(--sidebar-hover-bg);
+    color: var(--color-primary);
+  }
+
+  html[data-theme="forest-light"] .sidebar-link:hover:not(.activemenu) {
+    color: #fff8ea;
   }
 
   .activemenu {
-    @apply bg-primary text-white font-medium hover:bg-primary hover:text-white shadow-sm;
+    background-color: var(--color-primary) !important;
+    color: #ffffff !important;
+    @apply font-semibold shadow-sm;
+  }
+
+  html[data-theme="forest-light"] .activemenu {
+    background-color: rgba(244, 234, 213, 0.22) !important;
+    color: #fff8ea !important;
+  }
+
+  .sidebar-group-active {
+    background-color: var(--sidebar-hover-bg);
+    color: var(--color-primary);
+    @apply font-semibold;
+  }
+
+  html[data-theme="forest-light"] .sidebar-group-active {
+    background-color: rgba(244, 234, 213, 0.14);
+    color: #fff8ea !important;
+  }
+
+  .sidebar-child-link {
+    color: var(--sidebar-text);
+    @apply flex items-center gap-2 rounded-md px-3 py-2 text-[13px] transition-colors truncate;
+  }
+
+  .sidebar-child-link:hover:not(.sidebar-child-active) {
+    background-color: var(--sidebar-hover-bg);
+    color: var(--color-primary);
+  }
+
+  html[data-theme="forest-light"] .sidebar-child-link:hover:not(.sidebar-child-active) {
+    color: #fff8ea;
+  }
+
+  .sidebar-child-active {
+    background-color: var(--color-lightprimary);
+    color: var(--color-primary-soft-text);
+    @apply font-semibold;
+  }
+
+  html[data-theme="forest-light"] .sidebar-child-active {
+    background-color: rgba(244, 234, 213, 0.22) !important;
+    color: #fff8ea !important;
   }
 
   .caption {
-    @apply text-xs text-bodytext/70 dark:text-darklink/70 font-bold uppercase tracking-wider px-3 pt-3 pb-1;
+    color: var(--sidebar-text);
+    @apply text-[11px] opacity-75 font-bold uppercase tracking-wider px-3.5 pt-3 pb-1 truncate;
   }
 
-  /* Badges e Insignias */
+  .sidebar-apps-trigger {
+    color: var(--sidebar-heading);
+    background-color: var(--color-lightprimary);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 24%, transparent);
+    @apply rounded-xl w-full flex items-center text-sm py-2.5 px-3.5 transition-all gap-3 font-semibold shadow-xs;
+  }
+
+  .sidebar-apps-trigger:hover:not(.activemenu) {
+    background-color: var(--sidebar-hover-bg);
+    color: var(--color-primary);
+    border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+
+  html[data-theme="forest-light"] .sidebar-apps-trigger:not(.activemenu) {
+    background-color: rgba(244, 234, 213, 0.14);
+    border-color: rgba(244, 234, 213, 0.24);
+    color: #fff8ea;
+  }
+
+  html[data-theme="forest-light"] .sidebar-apps-trigger:hover:not(.activemenu) {
+    background-color: rgba(244, 234, 213, 0.22);
+    border-color: rgba(244, 234, 213, 0.42);
+    color: #fff8ea;
+  }
+
+  .sidebar-temp-slot {
+    background-color: var(--sidebar-hover-bg);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--sidebar-border));
+    @apply rounded-xl p-2 space-y-1.5;
+  }
+
+  html[data-theme="forest-light"] .sidebar-temp-slot {
+    background-color: rgba(244, 234, 213, 0.12);
+    border-color: rgba(244, 234, 213, 0.28);
+  }
+
+  .sidebar-temp-slot-meta {
+    color: var(--sidebar-text);
+    @apply text-[10px] leading-snug opacity-80 px-1;
+  }
+
+  html[data-theme="forest-light"] .sidebar-temp-slot-meta {
+    color: #eae0ca;
+  }
+
+  /* Badges de Alto Contraste WCAG AA */
   .badge-md {
-    @apply rounded-sm text-xs px-2.5 py-1 font-semibold text-primary bg-lightprimary inline-flex items-center gap-1;
+    @apply rounded-sm text-xs px-2.5 py-1 font-semibold text-primary-soft-text bg-lightprimary inline-flex items-center gap-1;
+  }
+}
+
+/* ==========================================================================
+   ANIMACIONES DISCRETAS Y TRANSICIONES UX (v3.1)
+   ========================================================================== */
+@keyframes tectonFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tectonStepSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tectonModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tectonModalOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+}
+
+@keyframes tectonDrawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tectonBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tectonBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes tectonLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.88); }
+}
+
+@keyframes tectonCardFlipIn {
+  from {
+    opacity: 0.15;
+    transform: perspective(1100px) rotateY(-82deg) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tectonReceiptSlideOut {
+  from {
+    opacity: 0.25;
+    transform: translateY(-14px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes tectonTempSlotIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-auth-enter {
+  animation: tectonFadeSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-step-enter {
+  animation: tectonStepSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-modal-in {
+  animation: tectonModalIn 210ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-modal-out {
+  animation: tectonModalOut 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-drawer-in {
+  animation: tectonDrawerSlideIn 200ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+.animate-backdrop-in {
+  animation: tectonBackdropIn 200ms ease-out both;
+}
+
+.animate-backdrop-out {
+  animation: tectonBackdropOut 180ms ease-in both;
+}
+
+.live-dot-pulse {
+  animation: tectonLivePulse 2s ease-in-out infinite;
+}
+
+.animate-card-flip-in {
+  transform-origin: center center;
+  animation: tectonCardFlipIn 580ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-receipt-slide-out {
+  animation: tectonReceiptSlideOut 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms backwards;
+}
+
+.tecton-expandable {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.tecton-expandable.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.tecton-expandable > .tecton-expandable-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.tecton-drawer-push {
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tecton-tab-enter {
+  animation: tectonFadeSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-temp-slot-in {
+  animation: tectonTempSlotIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-temp-slot-in,
+  .animate-step-enter,
+  .tecton-tab-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.tecton-surface-hover {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.tecton-surface-hover:hover {
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-auth-enter,
+  .animate-step-enter,
+  .animate-modal-in,
+  .animate-modal-out,
+  .animate-drawer-in,
+  .animate-backdrop-in,
+  .animate-backdrop-out,
+  .tecton-tab-enter,
+  .animate-card-flip-in,
+  .animate-receipt-slide-out,
+  .live-dot-pulse {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .tecton-expandable,
+  .tecton-drawer-push,
+  .tecton-surface-hover {
+    transition-duration: 1ms !important;
+  }
+
+  .tecton-surface-hover:hover {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   SPOTLIGHT GUIADO (driver.js) INTEGRADO CON DESIGN SYSTEM V3.1
+   ========================================================================== */
+.driver-popover.tecton-driver-popover {
+  background-color: var(--bg-surface);
+  color: var(--text-heading);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.32);
+  max-width: 340px;
+}
+
+.driver-popover.tecton-driver-popover .driver-popover-title {
+  color: var(--text-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+
+.driver-popover.tecton-driver-popover .driver-popover-description {
+  color: var(--text-body);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.driver-popover.tecton-driver-popover .driver-popover-footer {
+  margin-top: 12px;
+}
+
+.driver-popover.tecton-driver-popover button.driver-popover-next-btn {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.driver-popover.tecton-driver-popover button.driver-popover-next-btn:hover {
+  background-color: var(--color-primary-emphasis);
+}
+
+.driver-popover.tecton-driver-popover .driver-popover-close-btn {
+  color: var(--text-body);
+}
+
+.driver-popover.tecton-driver-popover .driver-popover-arrow-side-left.driver-popover-arrow,
+.driver-popover.tecton-driver-popover .driver-popover-arrow-side-right.driver-popover-arrow,
+.driver-popover.tecton-driver-popover .driver-popover-arrow-side-top.driver-popover-arrow,
+.driver-popover.tecton-driver-popover .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-color: var(--bg-surface);
+}
+
+/* ==========================================================================
+   TOPBAR CONTEXTUAL CHIPS & MODERN ENTRY TRANSITIONS (Design System v3.2)
+   ========================================================================== */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ctx-chips-tabs {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition:
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      translate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @starting-style {
+    .ctx-chips-tabs {
+      opacity: 0;
+      translate: -8px 0;
+      scale: 0.98;
+    }
+  }
+
+  .ctx-chips-ext-shell {
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @starting-style {
+    .ctx-chips-ext-shell {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  .ctx-chips-ext-back {
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      opacity 210ms cubic-bezier(0.22, 1, 0.36, 1),
+      translate 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @starting-style {
+    .ctx-chips-ext-back {
+      opacity: 0;
+      translate: -10px 0;
+    }
+  }
+
+  .ctx-chips-ext-pill {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition:
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+      translate 240ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+      scale 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms;
+  }
+
+  @starting-style {
+    .ctx-chips-ext-pill {
+      opacity: 0;
+      translate: 12px 0;
+      scale: 0.95;
+    }
   }
 }

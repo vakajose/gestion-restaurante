@@ -1,0 +1,405 @@
+export interface WikiArticle {
+  id: string;
+  title: string;
+  category:
+    | 'Primeros Pasos'
+    | 'Punto de Venta'
+    | 'Caja y Arqueos'
+    | 'Catálogo y Ventas'
+    | 'Inventario y Stock'
+    | 'Gimnasio y Membresías'
+    | 'Personal y Horarios'
+    | 'Impresión de Tickets'
+    | 'Configuración y Seguridad';
+  summary: string;
+  tags: string[];
+  verticals: ('ALL' | 'RESTAURANT' | 'GYM')[];
+  permissions?: string[];
+  anyPermissions?: string[];
+  markdown: string;
+}
+
+export const WIKI_ARTICLES: WikiArticle[] = [
+  {
+    id: 'acceso-directo-slug',
+    title: 'Ingreso rápido y enlace propio de tu negocio',
+    category: 'Primeros Pasos',
+    summary: 'Aprende a entrar directo a la pantalla de tu empresa y a instalar el sistema como acceso directo en tu computadora o tablet.',
+    tags: ['acceso', 'inicio', 'empresa', 'escritorio', 'guia'],
+    verticals: ['ALL'],
+    markdown: `
+# Tu enlace directo de ingreso
+
+Cada negocio tiene una dirección web exclusiva para que tú y tu equipo entren sin equivocarse de empresa.
+
+## Ventajas en el día a día
+- El navegador recuerda automáticamente tu empresa para iniciar turno más rápido.
+- Evita errores al iniciar sesión cuando varias personas comparten un mismo mostrador.
+- Puedes fijar el sistema como una **aplicación directa en el escritorio o tablet**.
+
+## Cómo configurarlo en 3 pasos
+1. Abre la **Guía Inicial** desde el botón superior y copia el enlace de acceso de tu negocio.
+2. Guárdalo en los favoritos de tu navegador o elige **Instalar aplicación** desde el menú del navegador.
+3. Si en algún momento necesitas ingresar a otra sucursal o empresa distinta, pulsa **Cambiar empresa** en la pantalla de bienvenida.
+    `.trim(),
+  },
+  {
+    id: 'apertura-cobro-pos',
+    title: 'Cómo realizar ventas y cobrar en el Punto de Venta',
+    category: 'Punto de Venta',
+    summary: 'Guía paso a paso para elegir productos o servicios, asociar clientes, cobrar y seguir vendiendo aunque se corte internet.',
+    tags: ['pos', 'ventas', 'cobro', 'pagos', 'sin-conexion'],
+    verticals: ['ALL'],
+    markdown: `
+# Vender rápido desde el Punto de Venta
+
+El Punto de Venta está pensado para cobrar en segundos con teclado, mouse o pantalla táctil.
+
+## Flujo diario de atención
+1. Verifica que tengas un **turno de caja abierto**. Si la caja está cerrada, haz clic en el indicador **Caja cerrada** en la esquina superior derecha para abrir tu turno con el monto inicial de efectivo.
+2. Elige productos, servicios o combos desde el catálogo o usando el buscador superior. Si necesitas aplicar notas u opciones adicionales, selecciona las variantes antes de confirmar.
+3. Si corresponde a una suscripción, cliente frecuente o facturación nominativa, vincula al **cliente o socio** antes de cobrar.
+4. Pulsa **Cobrar Pedido**, revisa el resumen rápido de ítems, selecciona el medio de pago (**Efectivo**, **QR** o **Tarjeta**) y emite el ticket o comprobante.
+
+## ¿Qué pasa si se corta el internet?
+- No detengas la atención: toda venta cobrada se guarda de forma segura en tu equipo al instante.
+- Cuando regrese la conexión, las ventas pendientes se envían automáticamente al servidor central sin duplicarse.
+- Si deseas verificar o enviar pendientes manualmente en cuanto vuelva la señal, utiliza el botón **Sincronizar** en la barra superior.
+    `.trim(),
+  },
+  {
+    id: 'turnos-arqueo-anulaciones',
+    title: 'Control de caja, gastos menores y cierre de turno',
+    category: 'Caja y Arqueos',
+    summary: 'Cómo abrir tu caja, registrar retiros o ingresos de efectivo, reimprimir tickets y realizar el arqueo final sin descuadres.',
+    tags: ['caja', 'arqueo', 'gastos', 'anulacion', 'reimprimir'],
+    verticals: ['ALL'],
+    anyPermissions: ['finance:shifts', 'finance:shifts_supervisor', 'finance:reports'],
+    markdown: `
+# Control ordenado de tu caja
+
+Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y salida de dinero durante el turno.
+
+## Durante el turno
+- **Movimientos de caja menor:** Registra pagos a proveedores, compras de emergencia o ingresos adicionales desde **Control de Caja** indicando siempre un motivo claro.
+- **Reimpresión de tickets:** Desde el historial de ventas del turno o detalle de caja puedes volver a imprimir cualquier comprobante en segundos.
+
+## Anulación de tickets cobrados
+- Si cometiste un error de cobro, selecciona la venta y elige **Anular**.
+- Según la política configurada por administración, el sistema solicitará el **PIN de supervisor** y, en productos físicos o elaborados, te preguntará el destino del stock para evitar mermas incorrectas.
+
+## Cierre de turno (Arqueo)
+1. Al finalizar tu horario, cuenta el efectivo físico de la gaveta.
+2. Ingresa el monto contado en **Cerrar Turno** para comparar el **Efectivo Esperado** contra el dinero real.
+3. Confirma el cierre para generar el resumen automático de ventas por método de pago.
+    `.trim(),
+  },
+  {
+    id: 'catalogo-menu-del-dia',
+    title: 'Catálogo, Combos, Listas de Venta y Menús',
+    category: 'Catálogo y Ventas',
+    summary: 'Cómo organizar categorías, productos directos, elaborados o servicios y armar Listas de Venta (o Menús) reutilizables.',
+    tags: ['catalogo', 'productos', 'servicios', 'listas-de-venta', 'combos', 'precios'],
+    verticals: ['ALL'],
+    anyPermissions: ['catalog:write', 'catalog:read', 'inventory:read'],
+    markdown: `
+# Organiza tu oferta comercial en Catálogo
+
+En **Catálogo** administras todo lo que vendes en cada sucursal y decides cómo se presenta en el Punto de Venta.
+
+## Productos, Servicios y Categorías
+- Toda empresa cuenta con la categoría base **General** y puede crear categorías propias con icono y prefijo de código.
+- Todos los insumos, suplementos, empaques y mercadería física viven en un único lugar (**Inventario y Almacén**). En **Catálogo** solo decides cómo se vende cada opción:
+  - **Producto Físico Directo:** Crea la ficha en almacén en un solo paso o vincula un artículo existente indicando cuántas unidades descuenta cada venta (por ejemplo, **1** para unidad individual o **6** para un six-pack).
+  - **Producto Elaborado:** Arma la receta directamente con artículos del almacén, revisa en vivo el **costo base y el margen estimado**, y si falta algún insumo puedes crearlo ahí mismo sin salir del catálogo.
+  - **Servicio / Intangible:** Planes, pases diarios, asesorías o atenciones que nunca descuentan almacén físico.
+
+## Listas de Venta (y Menús en Gastronomía)
+- Usa **Inclusión** para habilitar categorías completas, tipos de producto o ítems puntuales con cupo limitado o precio promocional.
+- Usa **Exclusión** para mantener disponible todo tu catálogo activo excepto determinadas categorías o artículos específicos, heredando siempre los precios y existencias reales sin configuraciones repetitivas.
+- También puedes marcar los **días predeterminados de la semana** para que el sistema sugiera la lista correcta al abrir cada jornada.
+
+## Combos y Reglas Automáticas de Precio
+- Crea **Combos** combinando ítems fijos o dejando elegir opciones de una categoría; si dejas el precio base en cero, el total se calcula sumando los componentes fijos.
+- En **Reglas Automáticas**, configura descuentos por volumen, horarios o monto mínimo que se aplican solos al momento de cobrar.
+    `.trim(),
+  },
+  {
+    id: 'jornadas-consolidacion-finanzas',
+    title: 'Jornadas diarias y cierre consolidado en Finanzas',
+    category: 'Caja y Arqueos',
+    summary: 'Cómo abrir la jornada comercial de la sucursal, supervisar turnos activos y generar el consolidado diario.',
+    tags: ['jornada', 'finanzas', 'consolidado', 'turnos', 'arqueo'],
+    verticals: ['ALL'],
+    anyPermissions: ['finance:shifts', 'finance:shifts_supervisor', 'finance:reports'],
+    markdown: `
+# Jornadas Operativas en Finanzas
+
+Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo día operativo y permiten consolidar los resultados al cierre.
+
+## Cómo abrir una Jornada
+1. Ingresa a **Finanzas y Arqueos** en la pestaña de **Jornadas**.
+2. Selecciona **Catálogo Completo** o combina una o más **Listas de Venta / Menús** compatibles para el servicio del día.
+3. Si la sucursal tiene habilitada la apertura automática, cuando el primer cajero abra su turno el sistema tomará la lista sugerida para hoy o el catálogo completo sin pasos extra.
+
+## Cierre seguro y Consolidado General
+- Por control financiero, el sistema impide cerrar la jornada si todavía queda algún **turno de caja abierto**.
+- Una vez cerrados todos los turnos de caja, pulsa **Cerrar y Consolidar Jornada** para obtener el reporte consolidado con fondo inicial, ventas por método de pago, gastos menores, efectivo esperado, efectivo contado y diferencia neta.
+    `.trim(),
+  },
+  {
+    id: 'inventario-kardex-lotes',
+    title: 'Inventario, compras por lote, conteo físico y reportes',
+    category: 'Inventario y Stock',
+    summary: 'Organiza tus artículos por categorías, carga stock inicial por Excel o escáner, controla vencimientos y consulta reportes valorizados.',
+    tags: ['inventario', 'kardex', 'lotes', 'vencimientos', 'conteo', 'compras', 'stock', 'reportes'],
+    verticals: ['ALL'],
+    permissions: ['inventory:read'],
+    markdown: `
+# Control de almacén, lotes y costos en Inventario
+
+El módulo de **Inventario y Almacén** reúne todas tus existencias en **cuatro secciones claras**:
+
+1. **Stock y Artículos:** Organiza tus productos e insumos en un árbol de categorías (mercadería, insumos de receta, envases y suministros internos). Desde el botón **Alta Masiva (.xlsx)** puedes descargar la plantilla Excel, pegar listas desde tu hoja de cálculo o escanear códigos de barras en ráfaga para cargar todo tu stock inicial sin perder avances.
+2. **Compras y Lotes:** Usa el mismo panel para ingresos rápidos o compras formales activando **Con Comprobante / Factura**. Puedes registrar cajas o paquetes (el sistema convierte automáticamente a unidades base), asignar código de lote y fecha de vencimiento, y consultar el **Historial** cuando lo necesites.
+3. **Conteo Físico:** Realiza auditorías parciales o totales (incluso en **modo ciego** para que el operador cuente sin ver el saldo teórico), escanea cada producto y revisa las diferencias antes de aplicarlas.
+4. **Kardex y Bajas:** Consulta el historial completo de entradas y salidas y registra **bajas o ingresos excepcionales** por consumo interno, producto vencido, merma, daño, sobrante encontrado o bonificación de proveedor.
+
+## Reportes de Inventario en el Centro de Reportes
+- **Existencias y Valorización:** Saldos por categoría y naturaleza, con opción de vista **consolidada multi-sucursal**.
+- **Lotes, Vencimientos y Costos:** Compara el **costo real de cada lote** frente al **costo promedio ponderado**, con alertas claras de lotes vencidos o próximos a vencer.
+- **Movimientos y Mermas:** Resumen de compras, ventas, consumo operativo, mermas/vencimientos y ajustes de conteo por rango de fechas.
+    `.trim(),
+  },
+  {
+    id: 'impresion-termica-escpos',
+    title: 'Configuración de impresoras térmicas ESC/POS',
+    category: 'Impresión de Tickets',
+    summary: 'Elige cómo imprimir tus comprobantes y recibos desde el navegador, Bluetooth, cable USB o impresora de red local.',
+    tags: ['impresora', 'termica', 'escpos', 'bluetooth', 'usb', 'red', 'ticket'],
+    verticals: ['ALL'],
+    permissions: ['settings:read'],
+    markdown: `
+# Estación de impresión de tickets
+
+Desde **Configuración → Reportería y Comprobantes** eliges el medio de salida para las impresoras térmicas ESC/POS de este mostrador.
+
+## Opciones disponibles
+- **Impresión estándar del navegador:** Funciona con cualquier impresora instalada en tu computadora (Windows, Mac o Linux).
+- **Bluetooth directo:** Conecta impresoras térmicas portátiles compatibles sin instalar controladores adicionales.
+- **Cable USB directo:** Envía tickets de alta velocidad en rollo de 58 mm u 80 mm con apertura automática de gaveta de efectivo si tu impresora está conectada al cajón.
+- **Red local (WiFi / Cable Ethernet):** Permite enviar recibos directo a una impresora de red interna de la sucursal cuando administración habilita la impresión en red local en parámetros.
+
+> CONSEJO: Realiza siempre una **Impresión de prueba** después de cambiar el ancho de papel o conectar una impresora nueva para comprobar alineación y corte.
+    `.trim(),
+  },
+  {
+    id: 'seguridad-roles-parametros',
+    title: 'Roles del personal, PIN de supervisión y parámetros',
+    category: 'Configuración y Seguridad',
+    summary: 'Asigna permisos mínimos por puesto, activa autorizaciones con PIN y ajusta tiempos de bloqueo por inactividad.',
+    tags: ['roles', 'permisos', 'seguridad', 'pin', 'personal'],
+    verticals: ['ALL'],
+    permissions: ['settings:read'],
+    markdown: `
+# Seguridad operativa y permisos por puesto
+
+Configura qué puede ver y hacer cada integrante del equipo sin necesidad de soporte técnico externo.
+
+## Buenas prácticas recomendadas
+- **Privilegio mínimo por rol:** Otorga acceso a **Punto de Venta** y **Control de Caja** al personal de mostrador, y reserva **Roles**, **Parámetros** o **Finanzas** para encargados y administración.
+- **PIN de Supervisor:** Activa la solicitud de clave rápida de supervisor en **Parámetros del Sistema** antes de permitir anulaciones de tickets pagados o descuentos excepcionales.
+- **Bloqueo por inactividad:** Define un tiempo de espera corto en terminales compartidos para proteger la sesión cuando el cajero se ausente.
+    `.trim(),
+  },
+  {
+    id: 'gym-planes-pos',
+    title: 'Gimnasio: Crear planes y activar membresías desde el POS',
+    category: 'Gimnasio y Membresías',
+    summary: 'Aprende a enlazar servicios del catálogo con planes de duración o paquetes de sesiones para activar suscripciones al cobrar.',
+    tags: ['gimnasio', 'planes', 'membresias', 'pos', 'servicios'],
+    verticals: ['GYM'],
+    anyPermissions: ['subscription_plans:read', 'pos:access'],
+    markdown: `
+# Planes y activación automática en el cobro
+
+![Flujo de Planes y Activación desde POS](/assets/wiki-diagrams/flujo_planes_pos.svg)
+
+## Cómo configurarlo paso a paso
+1. Ingresa a **Planes de Suscripción**, crea el plan eligiendo si funciona por **días calendario** o por **paquete de sesiones**, define las sucursales habilitadas, los días de la semana, el rango horario permitido, el límite de ingresos diarios y cuántos días de congelamiento admite.
+2. En **Reglas de Asignación Automática**, busca y enlaza el servicio del catálogo que activa el plan al venderse, o usa **+ Crear Servicio equivalente y asociar** para crear el producto vendible en ese mismo momento sin cambiar de pantalla. También puedes añadir una regla de **Alta de Nuevo Socio** si deseas otorgar una prueba gratuita al registro.
+3. Cuando registres o cobres la membresía en el **Punto de Venta**, selecciona al socio antes de confirmar el pago: su vigencia se activará de inmediato o quedará programada automáticamente para iniciar al vencer su plan actual.
+4. Si necesitas pausar un cobro para atender a otra persona o recibes un alta pendiente desde **Socios** o **Recepción**, usa los botones **En espera** y **En Espera (N)** para guardar y retomar ventas locales sin perder ningún artículo.
+
+> IMPORTANTE: Las membresías pagas no se activan sin un cobro confirmado en el Punto de Venta, salvo que cuentes con permiso especial de cortesía o con la autorización de un supervisor (por PIN presencial o solicitud remota). Si anulas una venta cuando el socio aún no registró asistencias en esa membresía, la suscripción se cancela automáticamente.
+    `.trim(),
+  },
+  {
+    id: 'gym-socios-qr',
+    title: 'Gimnasio: Registro de socios, pase QR y congelamiento',
+    category: 'Gimnasio y Membresías',
+    summary: 'Alta rápida de socios, descarga y renovación del código QR personal, cambios de fecha de inicio y congelamientos.',
+    tags: ['socios', 'clientes', 'qr', 'congelamiento', 'vigencia'],
+    verticals: ['GYM'],
+    anyPermissions: ['customers:read', 'subscriptions:read'],
+    markdown: `
+# Ficha de socios, pase QR y vigencias
+
+![Ciclo de Vida de la Suscripción y Freeze](/assets/wiki-diagrams/ciclo_vida_suscripcion.svg)
+
+## Operación diaria en recepción
+1. Desde **Clientes y Miembros**, pulsa **Nuevo Socio** para completar sus datos de identificación (el número de documento agiliza el ingreso sin tarjeta) y contacto de emergencia.
+2. Cada socio obtiene al instante su **código QR personal**, listo para descargar como imagen o reemitir con un clic en caso de pérdida.
+3. Si una membresía aún no tiene asistencias usadas, puedes ajustar su **fecha de inicio**. Cuando un socio viaje o se ausente por motivo médico, aplica un **Congelamiento (Freeze)** desde su ficha y el sistema extenderá automáticamente la fecha de vencimiento por los días pausados.
+    `.trim(),
+  },
+  {
+    id: 'gym-recepcion-kiosco',
+    title: 'Gimnasio: Control en Recepción, Monitor en Vivo y Kiosco QR',
+    category: 'Gimnasio y Membresías',
+    summary: 'Valida ingresos en escritorio o modo pantalla completa desatendida con lector QR/documento y panel En Vivo.',
+    tags: ['recepcion', 'kiosco', 'qr', 'asistencia', 'acceso'],
+    verticals: ['GYM'],
+    anyPermissions: ['access:checkin', 'access:checkin_kiosk', 'access:live_feed'],
+    markdown: `
+# Control de acceso y terminal de Kiosco
+
+![Validación Multi-Plan, Kiosco QR/CI y Stream en Vivo](/assets/wiki-diagrams/control_acceso_recepcion_kiosco.svg)
+
+## Recepción y pantalla de Kiosco
+1. En **Recepción y Vigencias** puedes buscar socios al instante, validar su entrada, revisar el motivo si un pase está vencido o congelado y consultar el historial diario de accesos.
+2. Haz clic en **En Vivo** en la barra superior para abrir el panel deslizante con cada marcación en tiempo real sin interrumpir lo que estás haciendo.
+3. Al abrir **Control de Acceso (Kiosco)**, se despliega en una pestaña independiente lista para pantalla completa donde los socios escanean su QR con la cámara o digitan su documento. Si la conexión cae momentáneamente, el kiosco registra la entrada de respaldo y la sincroniza al reconectar.
+
+## Teclado o Lector USB Exclusivo para Kiosco (Windows)
+Si usas la misma PC para cobrar en caja mientras los socios digitan su carnet en un segundo teclado o lector USB:
+1. Descarga y ejecuta **Tecton Kiosk Bridge** (\`tecton-kiosk-bridge.exe\`) desde el enlace proporcionado por tu administrador. Verás una ventana de confirmación y el ícono con la letra **T** junto al reloj de Windows.
+2. Haz doble clic en el ícono **T**, selecciona tu teclado o lector USB de la lista (o usa **Detectar presionando 1 tecla**) y confirma en el monitor en vivo que las teclas queden aisladas.
+3. En **Configuración → Parámetros del Sistema → Gimnasio / Suscripciones**, selecciona **Agente Local Windows** en *Estrategia de Lectura Independiente en Kiosco*.
+
+### Activar Modo 2 Determinístico (Driver Interception en Windows)
+Para un aislamiento total que garantice que ninguna tecla rápida escape hacia otras ventanas:
+1. Descarga **Interception** desde el repositorio oficial: https://github.com/oblitum/Interception/releases y descomprime el archivo descargado.
+2. Copia el archivo **interception.dll** (carpeta \`library\\x64\`) junto a \`tecton-kiosk-bridge.exe\`.
+3. Abre **Símbolo del sistema (CMD) como Administrador**, entra a la carpeta \`command line installer\` y ejecuta: \`install-interception.exe /install\`.
+4. **Reinicia la PC**. Al iniciar nuevamente **Tecton Kiosk Bridge** (ícono **T**), selecciona **Modo 2: Driver Kernel (Interception)** en la ventana de control.
+    `.trim(),
+  },
+  {
+    id: 'horarios-y-turnos',
+    title: 'Horarios y Turnos: Disciplinas, Salones, Plantillas y Coberturas',
+    category: 'Personal y Horarios',
+    summary: 'Desde crear disciplinas y plantillas semanales hasta registrar suplencias, turnos extraordinarios y detectar solapamientos.',
+    tags: ['horarios', 'turnos', 'calendario', 'disciplinas', 'salones', 'suplencias', 'solapamiento'],
+    verticals: ['ALL'],
+    anyPermissions: ['scheduling:read', 'scheduling:write'],
+    markdown: `
+# Horarios y Turnos de Operación
+
+Organiza los bloques horarios de tu negocio, desde una rutina sencilla de apertura y cierre hasta clases simultáneas en varios salones con suplencias e instructores dedicados.
+
+## Nivel 1: Configuración base (Disciplinas y Salones)
+Antes de armar tu calendario semanal, define qué actividades se realizan y en qué espacios físicos:
+
+1. Entra a **Horarios y Turnos** y abre la pestaña **Disciplinas y Salones**.
+2. En **Disciplinas y Modalidades**, pulsa **Nueva disciplina**, elige un nombre y un color para distinguirlo rápido en el calendario, y selecciona su modalidad:
+   - **Clase dirigida:** clases con horario específico como *Spinning*, *CrossFit*, *Pilates* o *Zumba*.
+   - **Área abierta:** atención general continua en un área física, como *Musculación Abierta* o *Atención en Piso*.
+3. Si activas **Disciplina de área abierta por defecto**, cualquier socio con plan de acceso libre que marque su entrada durante ese horario quedará vinculado automáticamente a ese turno al evaluar la asistencia del colaborador a cargo.
+4. En **Salones y Espacios**, registra cada sala o ambiente de la sucursal (por ejemplo, *Salón Principal*, *Sala Spinning*) con una capacidad referencial de personas.
+5. Si ya no usarás temporalmente una disciplina o salón, puedes **Desactivar** el registro para pausarlo sin perder su historial; solo cuando desees retirarlo de forma definitiva usa **Archivar** para enviarlo a la **Papelera** en **Empresa**.
+
+> CONSEJO: Puedes crear una disciplina llamada **Turno Operativo** en modo **Área abierta** si tu negocio no da clases dirigidas y solo necesitas organizar turnos de apertura, tarde o cierre para caja, cocina o recepción.
+
+## Nivel 2: Armar tu semana recurrente (Plantillas de Turnos)
+Cuando repites los mismos horarios todas las semanas, no cargues día por día:
+
+1. Abre la pestaña **Plantillas de Turnos** y haz clic en **Nueva plantilla**.
+2. En el **Paso 1**, asigna un nombre referencial (ejemplo: *Musculación Mañana*), elige la disciplina, el salón y el **colaborador titular** (puedes dejarlo sin asignar al principio y completarlo después).
+3. En el **Paso 2**, marca los días de la semana (**Lun** a **Dom**), define la hora de inicio y fin, y fija desde qué fecha entra en vigencia.
+4. Si un horario corresponde solo a una temporada o campaña temporal (por ejemplo, *Horario de Verano*), completa también **Vigente hasta** para que deje de proyectarse automáticamente al finalizar esa fecha.
+5. Desde la tabla puedes **Pausar** una plantilla en cualquier momento si ese bloque se suspende temporalmente, sin necesidad de volver a configurarlo.
+
+## Nivel 3: Operación diaria en el Calendario
+La pestaña **Calendario** muestra todos los turnos proyectados a partir de tus plantillas activas junto con los cambios puntuales de cada día:
+
+- **Dos formas de verlo:** cambia arriba entre **Vista Semanal** (7 columnas por día con colores) y **Vista Cronológica** (lista tabular ordenada por fecha y hora).
+- **Filtros rápidos:** filtra por **Disciplina**, **Colaborador** o **Salón** y navega entre **Semana anterior**, **Hoy** y **Semana siguiente**.
+- **Registrar lo que ocurrió en un turno:** haz clic sobre cualquier turno del calendario para abrir su panel lateral y actualizar el estado de cobertura:
+  - **Cubierto:** confirma que el colaborador titular atendió el turno con normalidad.
+  - **Suplencia:** cambia el **Instructor suplente** por quien cubrió ese día específico sin alterar la plantilla de las semanas siguientes.
+  - **Ausencia** o **Cancelado:** deja constancia de que el colaborador no asistió o que la sesión se suspendió ese día (así tampoco se contabilizará como cubierto en su evaluación).
+  - **Revertir excepción:** si te equivocaste al cargar un cambio o una suplencia, este botón devuelve ese día exactamente al estado base de su plantilla.
+- **Turno extraordinario:** usa el botón **Turno extraordinario** cuando necesites programar una clase especial, taller de fin de semana o refuerzo puntual fuera de tus plantillas semanales.
+
+## Nivel 4: Casos complejos y solapamientos
+- **Actividades simultáneas en la misma franja:** si de 18:00 a 19:00 funcionan *Musculación Abierta* con un instructor y *Spinning* en otra sala con otro instructor, ambos turnos mostrarán la etiqueta **Solapamiento** como advertencia visual. Esto te ayuda a evitar asignar a la misma persona en dos salones al mismo tiempo y a revisar con criterio las asistencias captadas en esa hora.
+- **Socios con horario libre frente a clases simultáneas:** cuando tus socios tienen acceso libre a cualquier hora sin reserva por clase, las asistencias en esa franja se reflejarán en el turno del área abierta por defecto o aparecerán advertidas en la evaluación cuando coexistan varias disciplinas, para que coordinación tome la decisión final al revisar el detalle.
+
+> IMPORTANTE: Ninguna modificación en una ocurrencia puntual del calendario altera las plantillas futuras. Para cambiar definitivamente el horario o el titular de todas las semanas siguientes, edita directamente la plantilla correspondiente.
+    `.trim(),
+  },
+  {
+    id: 'personal-y-compensaciones',
+    title: 'Personal: Directorio, Políticas de Pago, Evaluación y Liquidaciones',
+    category: 'Personal y Horarios',
+    summary: 'Administra colaboradores, crea políticas reutilizables de pago (incluyendo participación por valor de sesión), evalúa turnos y genera cortes auditables.',
+    tags: ['personal', 'colaboradores', 'coaches', 'politicas', 'pagos', 'liquidaciones', 'sesion', 'coberturas', 'asistencia'],
+    verticals: ['ALL'],
+    anyPermissions: ['staff:read', 'staff:write', 'compensation:read', 'compensation:write'],
+    markdown: `
+# Gestión de Personal, Políticas de Pago y Liquidaciones
+
+Administra en un solo lugar a todo tu equipo operativo —instructores, recepcionistas, cajeros, operaciones o limpieza externa— con políticas de compensación reutilizables, evaluación transparente en vivo y cortes de pago auditables.
+
+## Nivel 1: Directorio de Colaboradores y Asignación Directa
+En la pestaña **Colaboradores** llevas el padrón real de personas que trabajan o prestan servicio en la sucursal:
+
+1. Pulsa **Nuevo colaborador** para abrir el formulario lateral y completa nombre, documento, contacto y especialidad o área.
+2. Elige su **Categoría operativa** (*Instructor / Coach*, *Recepción*, *Caja / Mostrador*, *Operaciones / Cocina*, *Limpieza / Mantenimiento* u *Otro rol operativo*) y su **Tipo de vínculo**:
+   - **Personal interno:** parte de tu equipo habitual.
+   - **Externo / Tercerizado:** proveedores de servicio recurrente o instructores invitados por clase (separados de compras de mercadería).
+3. **Usuario del sistema opcional:** si el colaborador además opera el software (por ejemplo, un cajero o recepcionista), puedes enlazarlo en **Usuario del ERP vinculado**. Quienes no usan pantallas se registran sin cuenta de acceso.
+4. **Políticas de Pago asignadas:** desde la misma ficha de alta o edición puedes seleccionar su **Política general** (aplica a todos sus turnos) y, si corresponde, añadir **Excepciones por disciplina** (por ejemplo, una política para *Musculación Abierta* y otra distinta para *Spinning*). Cada cambio conserva el historial previo sin sobrescribir acuerdos anteriores.
+5. Si una persona deja de trabajar temporalmente o de forma permanente, usa **Desactivar** para pausar su perfil sin perder datos, o **Archivar** para enviarla a **Papelera** en **Empresa** (el sistema bloqueará el archivo si aún tiene cortes pendientes de pago).
+
+## Nivel 2: Catálogo Reutilizable en Políticas de Pago
+La pestaña **Políticas de Pago** separa la **regla de cálculo** de la persona, para que configures cada esquema una sola vez y puedas asignarlo a varios colaboradores:
+
+1. Pulsa **Nueva política de pago**, dale un nombre claro (ejemplo: *Coach 40% Sesiones Efectivas*, *Recepción Mensual Fijo* o *Clase Spinning por Turno*) y elige una de las **6 estrategias de cálculo**:
+   - **Solo evidencia (decisión manual):** muestra turnos, horas y asistencias reales para que decidas e ingreses el monto manualmente al liquidar.
+   - **Fijo por período:** acuerdo **Diario**, **Semanal**, **Quincenal** o **Mensual** independiente de la asistencia (ideal para recepción, caja o limpieza).
+   - **Por hora trabajada:** tarifa por cada hora de turno cubierto (ideal para personal de planta por franjas horarias).
+   - **Fijo por turno / clase:** monto fijo por cada clase o visita cubierta, sin importar cuántos socios asistan.
+   - **Por asistente válido:** tarifa fija multiplicada por cada asistencia válida registrada en los turnos del colaborador.
+   - **Participación sobre valor de sesión:** calcula automáticamente el valor referencial de cada sesión asistida según el precio real pagado por cada socio en su membresía y aplica un **porcentaje para el colaborador** (ejemplo: **40%**).
+2. **Opciones de la estrategia Participación sobre valor de sesión:**
+   - **Dividir entre asistencias válidas efectivas (prorrateado por período):** en planes por duración (por ejemplo, mensualidad de Bs. 200), prorratea el monto del plan correspondiente a los días cubiertos dentro del período evaluado y lo divide entre las asistencias válidas reales del socio en ese período. Si el socio asistió a distintos horarios con diferentes instructores, cada instructor recibe exactamente la parte proporcional de las sesiones atendidas en sus turnos.
+   - **Dividir entre días o sesiones asignados al plan:** reparte el precio pagado entre toda la duración o sesiones del plan, haya asistido o no el socio (valor referencial estable por sesión). Opcionalmente puedes indicar un **Divisor de días hábiles** menor a la duración del plan (ejemplo: 26 días hábiles al mes en lugar de 30 días calendario).
+   - **Planes por sesiones y pases de 1 día:** el valor de cada sesión corresponde al precio pagado dividido entre las sesiones incluidas del plan (en un pase de 1 día equivale al 100% del precio pagado).
+   - **Pruebas gratuitas y cortesías:** las asistencias con costo cero aparecen claramente identificadas con la etiqueta **Cortesía** (valor Bs. 0.00) para que siempre quede constancia de que el colaborador atendió a esos socios, sin distorsionar el cálculo monetario.
+3. Si una política ya no se usará en nuevos acuerdos, puedes **Desactivar** el registro (sin afectar asignaciones históricas) o **Archivar** cuando ya no tenga colaboradores asignados.
+
+## Nivel 3: Auditar Coberturas y Evaluar en Vivo
+- En **Coberturas y Excepciones** (con paginación para períodos largos) verificas **Programados**, **Cubiertos**, **Suplencias** (indicando quién era el titular), **Ausencias** y **Cancelados** antes de liquidar.
+- En **Evaluación y Pagos**:
+  1. La cabecera destacada muestra claramente al **colaborador en evaluación**, su **estrategia y política vigentes** (más cualquier excepción por disciplina) y permite cambiar de colaborador o abrir su **Historial de políticas**.
+  2. Usa los filtros adaptativos (**Desde / Hasta**, **Disciplina**, **Horario / Turno** según la estrategia) o el atajo **Desde último corte** para iniciar justo el día siguiente al último pago registrado.
+  3. **Cálculo en vivo sin guardar borradores:** puedes consultar y recalcular todos los días que quieras; el sistema calcula sobre datos reales sin generar registros innecesarios hasta que decidas liquidar.
+  4. **Ventana anti-rebote automática:** si un socio marca dos veces seguidas en pocos minutos (ejemplo: 07:00 y 07:05), ambas entradas quedan en la bitácora, pero se cuenta **una sola asistencia válida** dentro de la ventana configurada en **Parámetros del Sistema** (por defecto, **60 minutos**).
+  5. **Evidencia transparente:** cuando aplica **Participación sobre valor de sesión**, puedes alternar entre la vista **Por Turno y Plan** y **Consolidado por Plan** para revisar cuántas asistencias tuvo cada plan, el valor referencial de sesión, cortesías, alertas de **Solapamiento** y el monto asignado al colaborador.
+
+## Nivel 4: Liquidar Período, Bonos/Descuentos y Evidencia Histórica
+1. Pulsa **Liquidar período** para abrir el panel de cierre con el monto calculado y el desglose listo para revisar.
+2. Si necesitas agregar incentivos o restar adelantos, añade líneas individuales de **Bono (+)** o **Descuento (−)** con su concepto exacto; el **Total final** se actualiza al instante.
+3. Elige cómo registrar el corte:
+   - **Guardar Pendiente de Pago:** congela la foto y la evidencia del período en estado **Pendiente de pago**. Mientras permanezca en ese estado puedes pulsar **Editar** para ajustar bonos, descuentos o notas antes del desembolso final.
+   - **Confirmar y Marcar Pagado:** solicita confirmación en una ventana crítica y cierra el corte directamente como **Pagado**.
+4. Desde la tabla paginada de **Cortes de Liquidación**, pulsa **Ver evidencia** en cualquier corte histórico para consultar en detalle la política que estaba vigente en ese momento, el desglose por turno y por plan, y todos los bonos o descuentos aplicados. También puedes **Anular** un corte pendiente si corresponde rehacer el período.
+
+> CONSEJO: Si en un período ya existe un corte activo que se cruza con las fechas elegidas, el sistema te mostrará una advertencia visible antes de liquidar para evitar pagos duplicados por error.
+
+> IMPORTANTE: Las **Evaluaciones y Liquidaciones** de Personal funcionan de forma independiente a la caja diaria del Punto de Venta, para que puedas usar únicamente el directorio, solo el respaldo de asistencias, o todo el flujo de pagos según lo que necesite tu negocio.
+    `.trim(),
+  },
+];

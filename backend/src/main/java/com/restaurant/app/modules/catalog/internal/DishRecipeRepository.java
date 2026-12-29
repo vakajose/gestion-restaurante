@@ -12,9 +12,17 @@ interface DishRecipeRepository extends JpaRepository<DishRecipe, UUID> {
 
     List<DishRecipe> findByDishId(UUID dishId);
 
+    List<DishRecipe> findByInventoryItemId(UUID inventoryItemId);
+
     @Modifying
     @Query("DELETE FROM DishRecipe r WHERE r.dishId = :dishId")
     void deleteByDishId(@Param("dishId") UUID dishId);
 
-    boolean existsByDishIdAndIngredientId(UUID dishId, UUID ingredientId);
+    @Modifying
+    @Query("DELETE FROM DishRecipe r WHERE r.inventoryItemId = :inventoryItemId")
+    void deleteByInventoryItemId(@Param("inventoryItemId") UUID inventoryItemId);
+
+    boolean existsByDishIdAndInventoryItemId(UUID dishId, UUID inventoryItemId);
+
+    boolean existsByInventoryItemId(UUID inventoryItemId);
 }

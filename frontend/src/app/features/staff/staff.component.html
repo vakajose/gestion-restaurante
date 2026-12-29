@@ -1,0 +1,1761 @@
+<app-page-wrapper
+  title="Personal"
+  subtitle="Directorio operativo, coberturas de turnos, políticas reutilizables de pago y liquidaciones auditables."
+  icon="users-group"
+  [fluid]="true"
+>
+  <div pageActions class="flex flex-wrap items-center gap-2">
+    @if (activeTab() === 'directory' && canWriteStaff()) {
+      <app-button
+        variant="primary"
+        size="sm"
+        iconLeft="plus"
+        data-testid="new-staff-btn"
+        (btnClick)="openCreateStaffDrawer()"
+      >
+        Nuevo colaborador
+      </app-button>
+    }
+    @if (activeTab() === 'policies' && canWriteCompensation()) {
+      <app-button
+        variant="primary"
+        size="sm"
+        iconLeft="plus"
+        data-testid="new-catalog-policy-btn"
+        (btnClick)="openCreateCatalogPolicyDrawer()"
+      >
+        Nueva política de pago
+      </app-button>
+    }
+    @if (activeTab() === 'compensation' && canWriteCompensation() && selectedEvalStaffId()) {
+      <app-button
+        variant="outline-primary"
+        size="sm"
+        iconLeft="tune"
+        data-testid="open-assignment-drawer-btn"
+        (btnClick)="openAssignmentDrawer()"
+      >
+        Políticas e historial
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        iconLeft="banknote"
+        data-testid="create-settlement-btn"
+        (btnClick)="openCreateSettlementDrawer()"
+      >
+        Liquidar período
+      </app-button>
+    }
+  </div>
+
+  <!-- Navegación interna por 4 pestañas (Design System v3.2 · proyectada al Topbar) -->
+  <app-module-context-chips
+    [items]="contextTabs()"
+    [activeKey]="activeTab()"
+    ariaLabel="Secciones de Personal"
+    (tabChange)="onContextTabChange($event)"
+  ></app-module-context-chips>
+
+  <!-- PESTAÑA 1: COLABORADORES -->
+  @if (activeTab() === 'directory') {
+    <section class="tecton-card p-4 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div>
+        <label for="staff-search" class="block text-xs font-semibold text-bodytext mb-1">Buscar</label>
+        <input
+          id="staff-search"
+          type="text"
+          [ngModel]="filterSearch()"
+          (ngModelChange)="filterSearch.set($event); directoryPage.set(1)"
+          placeholder="Nombre, CI, usuario o especialidad..."
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="staff-filter-cat" class="block text-xs font-semibold text-bodytext mb-1">Categoría</label>
+        <select
+          id="staff-filter-cat"
+          [ngModel]="filterCategory()"
+          (ngModelChange)="filterCategory.set($event); directoryPage.set(1)"
+          class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+        >
+          <option value="">Todas las categorías</option>
+          @for (opt of categoryOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="staff-filter-eng" class="block text-xs font-semibold text-bodytext mb-1">Vínculo</label>
+        <select
+          id="staff-filter-eng"
+          [ngModel]="filterEngagementType()"
+          (ngModelChange)="filterEngagementType.set($event); directoryPage.set(1)"
+          class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+        >
+          <option value="">Todos los vínculos</option>
+          @for (opt of engagementTypeOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="staff-filter-status" class="block text-xs font-semibold text-bodytext mb-1">Estado</label>
+        <select
+          id="staff-filter-status"
+          [ngModel]="filterStatus()"
+          (ngModelChange)="filterStatus.set($event); directoryPage.set(1)"
+          class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+        >
+          <option value="">Todos</option>
+          <option value="ACTIVE">Activos</option>
+          <option value="INACTIVE">Inactivos</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="tecton-card overflow-hidden">
+      @if (isLoadingStaff()) {
+        <div class="p-8 text-center text-sm text-bodytext">Cargando directorio de personal...</div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                <th class="px-3.5 py-2.5">Colaborador</th>
+                <th class="px-3.5 py-2.5">Categoría / Vínculo</th>
+                <th class="px-3.5 py-2.5">Política de Pago Vigente</th>
+                <th class="px-3.5 py-2.5">Usuario ERP</th>
+                <th class="px-3.5 py-2.5">Estado</th>
+                <th class="px-3.5 py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (s of pagedStaff(); track s.id) {
+                <tr class="hover:bg-surface-muted/40">
+                  <td class="px-3.5 py-2.5">
+                    <p class="font-bold text-link dark:text-white">{{ s.fullName }}</p>
+                    <p class="text-[11px] text-bodytext">
+                      {{ s.specialtySummary || (s.documentNumber ? 'CI: ' + s.documentNumber : '—') }}
+                    </p>
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <div class="flex flex-wrap gap-1">
+                      <app-badge color="primary" size="sm">{{ s.staffCategoryLabel }}</app-badge>
+                      <app-badge [color]="s.engagementType === 'EXTERNAL_CONTRACTOR' ? 'warning' : 'info'" size="sm">
+                        {{ s.engagementTypeLabel }}
+                      </app-badge>
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <div class="flex flex-wrap gap-1">
+                      @for (a of assignmentsForStaff(s.id); track a.id) {
+                        <app-badge [color]="a.disciplineId ? 'info' : 'success'" size="sm">
+                          {{ a.disciplineId ? a.disciplineName + ': ' : '' }}{{ a.policyName }}
+                        </app-badge>
+                      } @empty {
+                        <span class="text-bodytext italic">Sin política asignada</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5 font-mono text-[11px]">
+                    {{ s.linkedUsername ? '@' + s.linkedUsername : 'Sin cuenta' }}
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <app-badge [color]="s.status === 'ACTIVE' ? 'success' : 'neutral'" size="sm">
+                      {{ s.statusLabel }}
+                    </app-badge>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right">
+                    <div class="inline-flex items-center gap-1.5">
+                      @if (canWriteStaff()) {
+                        <app-button variant="neutral" size="xs" (btnClick)="openEditStaffDrawer(s)">
+                          Editar
+                        </app-button>
+                        <app-button variant="outline-primary" size="xs" (btnClick)="toggleStaffStatus(s)">
+                          {{ s.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}
+                        </app-button>
+                      }
+                      @if (canDeleteStaff()) {
+                        <app-button variant="soft-danger" size="xs" (btnClick)="openArchiveStaffModal(s)">
+                          Archivar
+                        </app-button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="px-4 py-8 text-center text-bodytext">
+                    No existen colaboradores que coincidan con los filtros actuales.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-3 border-t border-border">
+          <app-table-pagination
+            testId="staff-pagination"
+            itemLabel="colaboradores"
+            [page]="directoryPage()"
+            [pageSize]="directoryPageSize()"
+            [totalItems]="filteredStaff().length"
+            (pageChange)="directoryPage.set($event)"
+            (pageSizeChange)="directoryPageSize.set($event); directoryPage.set(1)"
+          ></app-table-pagination>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- PESTAÑA 2: COBERTURAS Y EXCEPCIONES (PAGINADA) -->
+  @if (activeTab() === 'coverage') {
+    <section class="tecton-card p-4 mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div class="flex flex-wrap items-end gap-3 flex-1">
+        <div>
+          <label for="cov-from" class="block text-xs font-semibold text-bodytext mb-1">Desde</label>
+          <input
+            id="cov-from"
+            type="date"
+            [ngModel]="coverageFrom()"
+            (ngModelChange)="coverageFrom.set($event); loadCoverage()"
+            class="rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="cov-to" class="block text-xs font-semibold text-bodytext mb-1">Hasta</label>
+          <input
+            id="cov-to"
+            type="date"
+            [ngModel]="coverageTo()"
+            (ngModelChange)="coverageTo.set($event); loadCoverage()"
+            class="rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div class="min-w-[240px] flex-1 max-w-xs">
+          <span class="block text-xs font-semibold text-bodytext mb-1">Colaborador</span>
+          <app-searchable-select
+            testId="coverage-staff-filter"
+            placeholder="Todo el equipo"
+            searchPlaceholder="Buscar colaborador..."
+            [compact]="true"
+            [options]="staffSelectOptions()"
+            [value]="coverageStaffId()"
+            (valueChange)="coverageStaffId.set($event); loadCoverage()"
+          ></app-searchable-select>
+        </div>
+      </div>
+
+      <a
+        routerLink="/scheduling"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-surface px-3 py-1.5 text-xs font-semibold text-primary hover:bg-lightprimary"
+      >
+        <app-icon name="calendar" size="xs"></app-icon>
+        <span>Ir a Horarios y Turnos</span>
+      </a>
+    </section>
+
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+      <div class="tecton-card p-3.5">
+        <span class="text-[11px] uppercase font-semibold text-bodytext block">Programados</span>
+        <strong class="text-2xl font-bold text-primary">{{ coverageStats().scheduled }}</strong>
+      </div>
+      <div class="tecton-card p-3.5">
+        <span class="text-[11px] uppercase font-semibold text-bodytext block">Cubiertos</span>
+        <strong class="text-2xl font-bold text-success">{{ coverageStats().covered }}</strong>
+      </div>
+      <div class="tecton-card p-3.5">
+        <span class="text-[11px] uppercase font-semibold text-bodytext block">Suplencias</span>
+        <strong class="text-2xl font-bold text-warning">{{ coverageStats().substituted }}</strong>
+      </div>
+      <div class="tecton-card p-3.5">
+        <span class="text-[11px] uppercase font-semibold text-bodytext block">Ausencias</span>
+        <strong class="text-2xl font-bold text-error">{{ coverageStats().absent }}</strong>
+      </div>
+      <div class="tecton-card p-3.5">
+        <span class="text-[11px] uppercase font-semibold text-bodytext block">Cancelados</span>
+        <strong class="text-2xl font-bold text-bodytext">{{ coverageStats().cancelled }}</strong>
+      </div>
+    </section>
+
+    <section class="tecton-card overflow-hidden">
+      @if (isLoadingCoverage()) {
+        <div class="p-8 text-center text-sm text-bodytext">Consultando cobertura de turnos...</div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                <th class="px-3.5 py-2.5">Fecha</th>
+                <th class="px-3.5 py-2.5">Horario</th>
+                <th class="px-3.5 py-2.5">Turno / Disciplina</th>
+                <th class="px-3.5 py-2.5">Colaborador asignado</th>
+                <th class="px-3.5 py-2.5">Estado</th>
+                <th class="px-3.5 py-2.5">Observaciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (sh of pagedCoverageShifts(); track sh.shiftKey) {
+                <tr class="hover:bg-surface-muted/40">
+                  <td class="px-3.5 py-2.5 font-mono">{{ formatDate(sh.shiftDate) }}</td>
+                  <td class="px-3.5 py-2.5 font-mono">
+                    {{ formatTime(sh.startTime) }} - {{ formatTime(sh.endTime) }}
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <p class="font-bold text-link dark:text-white">{{ sh.title || sh.disciplineName }}</p>
+                    <p class="text-[11px] text-bodytext">{{ sh.disciplineName }}</p>
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <p class="font-semibold">{{ sh.assignedStaffName || 'Sin asignar' }}</p>
+                    @if (sh.coverageStatus === 'SUBSTITUTED' && sh.originalStaffName) {
+                      <p class="text-[11px] text-bodytext">Titular: {{ sh.originalStaffName }}</p>
+                    }
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <div class="flex flex-wrap items-center gap-1">
+                      <app-badge [color]="coverageBadgeColor(sh.coverageStatus)" size="sm">
+                        {{ sh.coverageStatusLabel }}
+                      </app-badge>
+                      @if (sh.hasOverlap) {
+                        <app-badge color="warning" size="sm">Solapamiento</app-badge>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-bodytext">{{ sh.notes || '—' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="px-4 py-8 text-center text-bodytext">
+                    Sin registros de turnos en el rango de fechas seleccionado.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-3 border-t border-border">
+          <app-table-pagination
+            testId="coverage-pagination"
+            itemLabel="turnos"
+            [page]="coveragePage()"
+            [pageSize]="coveragePageSize()"
+            [totalItems]="coverageShifts().length"
+            (pageChange)="coveragePage.set($event)"
+            (pageSizeChange)="coveragePageSize.set($event); coveragePage.set(0)"
+          ></app-table-pagination>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- PESTAÑA 3: CATÁLOGO REUTILIZABLE DE POLÍTICAS DE PAGO (1:N) -->
+  @if (activeTab() === 'policies' && canReadCompensation()) {
+    <section class="tecton-card p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3 flex-1">
+        <div class="min-w-[240px] flex-1 max-w-sm">
+          <label for="policy-search" class="sr-only">Buscar políticas</label>
+          <input
+            id="policy-search"
+            type="text"
+            [ngModel]="policySearch()"
+            (ngModelChange)="policySearch.set($event); policiesPage.set(0)"
+            placeholder="Buscar política por nombre o modalidad..."
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-link cursor-pointer">
+          <input
+            type="checkbox"
+            [ngModel]="policiesActiveOnly()"
+            (ngModelChange)="policiesActiveOnly.set(!!$event); policiesPage.set(0)"
+          />
+          <span>Mostrar solo activas</span>
+        </label>
+      </div>
+      <p class="text-xs text-bodytext">
+        Crea reglas reutilizables aquí y asígnalas a uno o varios colaboradores (general o por disciplina).
+      </p>
+    </section>
+
+    <section class="tecton-card overflow-hidden">
+      @if (isLoadingPolicies()) {
+        <div class="p-8 text-center text-sm text-bodytext">Cargando catálogo de políticas...</div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                <th class="px-3.5 py-2.5">Política</th>
+                <th class="px-3.5 py-2.5">Estrategia de Cálculo</th>
+                <th class="px-3.5 py-2.5">Parámetros</th>
+                <th class="px-3.5 py-2.5 text-right">Asignaciones vigentes</th>
+                <th class="px-3.5 py-2.5">Estado</th>
+                <th class="px-3.5 py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (pol of pagedCatalogPolicies(); track pol.id) {
+                <tr class="hover:bg-surface-muted/40">
+                  <td class="px-3.5 py-2.5">
+                    <p class="font-bold text-link dark:text-white">{{ pol.name }}</p>
+                    @if (pol.notes) {
+                      <p class="text-[11px] text-bodytext">{{ pol.notes }}</p>
+                    }
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <app-badge color="primary" size="sm">{{ pol.compensationModeLabel }}</app-badge>
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <p class="font-semibold text-link dark:text-white">
+                      {{ formatPolicyRate(pol.compensationMode, pol.rateAmount, pol.periodUnitLabel) }}
+                    </p>
+                    @if (pol.compensationMode === 'SUBSCRIPTION_SESSION_SHARE') {
+                      <p class="text-[11px] text-bodytext">
+                        {{
+                          pol.config?.sessionValuationBasis === 'ASSIGNED_CAPACITY'
+                            ? (pol.config.workingDaysDivisor
+                                ? 'Capacidad asignada (divisor ' + pol.config.workingDaysDivisor + ' días hábiles)'
+                                : 'Capacidad asignada (días calendario del plan)')
+                            : 'Asistencias válidas efectivas (prorrateado)'
+                        }}
+                      </p>
+                    }
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right font-mono font-semibold">{{ pol.activeAssignmentsCount }}</td>
+                  <td class="px-3.5 py-2.5">
+                    <app-badge [color]="pol.active ? 'success' : 'neutral'" size="sm">
+                      {{ pol.active ? 'Activa' : 'Inactiva' }}
+                    </app-badge>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right">
+                    <div class="inline-flex items-center gap-1.5">
+                      @if (canWriteCompensation()) {
+                        <app-button variant="neutral" size="xs" (btnClick)="openEditCatalogPolicyDrawer(pol)">
+                          Editar
+                        </app-button>
+                        <app-button variant="outline-primary" size="xs" (btnClick)="toggleCatalogPolicyStatus(pol)">
+                          {{ pol.active ? 'Desactivar' : 'Activar' }}
+                        </app-button>
+                        <app-button
+                          variant="soft-danger"
+                          size="xs"
+                          [disabled]="pol.activeAssignmentsCount > 0"
+                          (btnClick)="deleteCatalogPolicy(pol)"
+                        >
+                          Archivar
+                        </app-button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="px-4 py-8 text-center text-bodytext">
+                    Aún no creaste políticas reutilizables. Pulsa <strong>Nueva política de pago</strong> para empezar.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-3 border-t border-border">
+          <app-table-pagination
+            testId="policies-pagination"
+            itemLabel="políticas"
+            [page]="policiesPage()"
+            [pageSize]="policiesPageSize()"
+            [totalItems]="filteredCatalogPolicies().length"
+            (pageChange)="policiesPage.set($event)"
+            (pageSizeChange)="policiesPageSize.set($event); policiesPage.set(0)"
+          ></app-table-pagination>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- PESTAÑA 4: EVALUACIÓN Y PAGOS -->
+  @if (activeTab() === 'compensation' && canReadCompensation()) {
+    <!-- HERO BANNER DEL COLABORADOR EVALUADO (FORMA #1) -->
+    <section
+      data-testid="eval-staff-hero"
+      class="tecton-card p-4 sm:p-5 mb-4 border-l-4 border-l-primary space-y-3"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="h-12 w-12 rounded-xl bg-primary text-white font-extrabold text-base flex items-center justify-center shrink-0 shadow-xs uppercase">
+            {{ getInitials(selectedEvalStaff()?.fullName) }}
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] uppercase tracking-wider font-bold text-primary">
+                Colaborador en evaluación
+              </span>
+              @if (selectedEvalStaff(); as st) {
+                <app-badge color="neutral" size="sm">{{ st.staffCategoryLabel }}</app-badge>
+                <app-badge [color]="st.engagementType === 'EXTERNAL_CONTRACTOR' ? 'warning' : 'info'" size="sm">
+                  {{ st.engagementTypeLabel }}
+                </app-badge>
+              }
+            </div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-link dark:text-white truncate">
+              {{ selectedEvalStaff()?.fullName || 'Selecciona un colaborador' }}
+            </h2>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <app-button
+            variant="outline-primary"
+            size="sm"
+            data-testid="toggle-staff-picker-btn"
+            (btnClick)="staffPickerOpen.set(!staffPickerOpen())"
+          >
+            {{ staffPickerOpen() ? 'Ocultar selector' : 'Cambiar colaborador' }}
+          </app-button>
+          <app-button
+            variant="neutral"
+            size="sm"
+            iconLeft="refresh"
+            [loading]="isLoadingEvaluation()"
+            [disabled]="!selectedEvalStaffId()"
+            data-testid="run-evaluation-btn"
+            (btnClick)="runEvaluation()"
+          >
+            Recalcular
+          </app-button>
+        </div>
+      </div>
+
+      @if (staffPickerOpen() || !selectedEvalStaffId()) {
+        <div class="pt-2 border-t border-border max-w-md">
+          <span class="block text-xs font-semibold text-bodytext mb-1">Seleccionar colaborador</span>
+          <app-searchable-select
+            testId="eval-staff-select"
+            placeholder="Buscar colaborador por nombre..."
+            searchPlaceholder="Escribe el nombre..."
+            [compact]="true"
+            [options]="staffSelectOptions()"
+            [value]="selectedEvalStaffId()"
+            (valueChange)="onEvalStaffChanged($event)"
+          ></app-searchable-select>
+        </div>
+      }
+
+      @if (evaluationSnapshot(); as snap) {
+        <div class="pt-2.5 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-bodytext">Estrategia vigente:</span>
+            <app-badge color="primary" size="md">
+              {{ snap.appliedPolicyName || snap.appliedModeLabel }}
+            </app-badge>
+            @if (snap.appliedRateAmount !== null && snap.appliedRateAmount !== undefined) {
+              <app-badge color="info" size="sm">
+                {{ formatPolicyRate(snap.appliedMode, snap.appliedRateAmount, null) }}
+              </app-badge>
+            }
+            @for (a of snap.activeAssignments ?? []; track a.id) {
+              @if (a.disciplineId) {
+                <app-badge color="secondary" size="sm">
+                  {{ a.disciplineName }}: {{ a.policyName }}
+                </app-badge>
+              }
+            }
+          </div>
+          <span class="text-[11px] text-bodytext">
+            Cálculo en vivo sin persistir · Ventana anti-rebote: <strong>{{ snap.dedupWindowMinutes }} min</strong>
+          </span>
+        </div>
+      }
+    </section>
+
+    <!-- FILTROS ADAPTATIVOS SEGÚN MODALIDAD DE CÁLCULO -->
+    <section class="tecton-card p-4 mb-4 flex flex-wrap items-end gap-3">
+      <div>
+        <label for="eval-from" class="block text-xs font-semibold text-bodytext mb-1">Desde</label>
+        <input
+          id="eval-from"
+          type="date"
+          [ngModel]="evalFrom()"
+          (ngModelChange)="evalFrom.set($event); runEvaluation()"
+          class="rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="eval-to" class="block text-xs font-semibold text-bodytext mb-1">Hasta</label>
+        <input
+          id="eval-to"
+          type="date"
+          [ngModel]="evalTo()"
+          (ngModelChange)="evalTo.set($event); runEvaluation()"
+          class="rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      @if (showDisciplineFilter()) {
+        <div class="min-w-[180px]">
+          <label for="eval-disc" class="block text-xs font-semibold text-bodytext mb-1">Disciplina</label>
+          <select
+            id="eval-disc"
+            [ngModel]="evalDisciplineId()"
+            (ngModelChange)="evalDisciplineId.set($event); evalTimeRange.set(''); runEvaluation()"
+            class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            <option value="">Todas las disciplinas</option>
+            @for (d of disciplines(); track d.id) {
+              <option [value]="d.id">{{ d.name }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (showTimeRangeFilter() && availableEvalTimeRanges().length > 0) {
+        <div class="min-w-[170px]">
+          <label for="eval-range" class="block text-xs font-semibold text-bodytext mb-1">Horario / Turno</label>
+          <select
+            id="eval-range"
+            [ngModel]="evalTimeRange()"
+            (ngModelChange)="evalTimeRange.set($event); runEvaluation()"
+            class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            <option value="">Todos los horarios</option>
+            @for (tr of availableEvalTimeRanges(); track tr) {
+              <option [value]="tr">{{ tr }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (evaluationSnapshot()?.suggestedNextFromDate; as nextFrom) {
+        <button
+          type="button"
+          data-testid="apply-next-cut-btn"
+          (click)="applySuggestedCutDate()"
+          class="rounded-lg border border-primary/40 bg-lightprimary/60 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer"
+        >
+          Desde último corte ({{ formatDate(nextFrom) }})
+        </button>
+      }
+    </section>
+
+    @if (evaluationSnapshot(); as snap) {
+      @if (snap.hasOverlappingSettlement && snap.overlappingSettlementWarning) {
+        <div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+          <strong>Atención de período:</strong> {{ snap.overlappingSettlementWarning }}
+        </div>
+      }
+
+      <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] uppercase font-semibold text-bodytext block">Turnos cubiertos</span>
+          <strong class="text-2xl font-bold text-primary">{{ snap.shiftsCoveredCount }}</strong>
+        </div>
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] uppercase font-semibold text-bodytext block">Horas trabajadas</span>
+          <strong class="text-2xl font-bold text-link dark:text-white">{{ snap.hoursWorked | number:'1.1-2' }}</strong>
+        </div>
+        <div class="tecton-card p-3.5">
+          <span class="text-[11px] uppercase font-semibold text-bodytext block">Asistencias válidas</span>
+          <strong class="text-2xl font-bold text-success">{{ snap.validAttendancesCount }}</strong>
+          <span class="text-[11px] text-bodytext block">de {{ snap.rawCheckInsCount }} marcaciones</span>
+        </div>
+        @if (snap.appliedMode === 'SUBSCRIPTION_SESSION_SHARE') {
+          <div class="tecton-card p-3.5">
+            <span class="text-[11px] uppercase font-semibold text-bodytext block">Valor total sesiones</span>
+            <strong class="text-2xl font-bold text-link dark:text-white">
+              Bs. {{ (snap.totalSessionValue ?? 0) | number:'1.2-2' }}
+            </strong>
+          </div>
+        } @else {
+          <div class="tecton-card p-3.5">
+            <span class="text-[11px] uppercase font-semibold text-bodytext block">Socios únicos</span>
+            <strong class="text-2xl font-bold text-link dark:text-white">{{ snap.uniqueCustomersCount }}</strong>
+          </div>
+        }
+        <div class="tecton-card p-3.5 border border-primary/30 bg-lightprimary/20">
+          <span class="text-[11px] uppercase font-semibold text-primary block">Compensación sugerida</span>
+          <strong class="text-2xl font-bold text-primary">Bs. {{ snap.suggestedAmount | number:'1.2-2' }}</strong>
+        </div>
+      </section>
+
+      <!-- EVIDENCIA AGRUPADA POR PLAN / TURNO (SUBSCRIPTION_SESSION_SHARE) -->
+      @if ((snap.planBreakdown ?? []).length > 0) {
+        <section class="tecton-card overflow-hidden mb-5" data-testid="session-share-evidence">
+          <div class="p-3.5 border-b border-border flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-link dark:text-white">
+                Evidencia de Cálculo por Plan de Suscripción
+              </h3>
+              <p class="text-xs text-bodytext">
+                Valor referencial de sesión atribuido a este colaborador y porcentaje aplicado.
+              </p>
+            </div>
+            <div class="inline-flex rounded-lg border border-border bg-surface-muted p-0.5">
+              <button
+                type="button"
+                (click)="evidenceViewMode.set('byShiftAndPlan')"
+                class="rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                [class]="evidenceViewMode() === 'byShiftAndPlan' ? 'bg-surface text-primary shadow-xs' : 'text-bodytext'"
+              >
+                Por Turno y Plan
+              </button>
+              <button
+                type="button"
+                (click)="evidenceViewMode.set('byPlan')"
+                class="rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                [class]="evidenceViewMode() === 'byPlan' ? 'bg-surface text-primary shadow-xs' : 'text-bodytext'"
+              >
+                Consolidado por Plan
+              </button>
+            </div>
+          </div>
+
+          @if (evidenceViewMode() === 'byPlan') {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                    <th class="px-3.5 py-2.5">Plan de Suscripción</th>
+                    <th class="px-3.5 py-2.5 text-right">Asistencias</th>
+                    <th class="px-3.5 py-2.5 text-right">Valor sesión (Bs.)</th>
+                    <th class="px-3.5 py-2.5 text-right">Total sesiones (Bs.)</th>
+                    <th class="px-3.5 py-2.5 text-right">% Coach</th>
+                    <th class="px-3.5 py-2.5 text-right">Compensación (Bs.)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  @for (pb of snap.planBreakdown ?? []; track pb.planName + pb.percentageApplied) {
+                    <tr>
+                      <td class="px-3.5 py-2.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="font-bold text-link dark:text-white">{{ pb.planName }}</span>
+                          <app-badge color="neutral" size="sm">{{ pb.planModeLabel }}</app-badge>
+                          @if (pb.courtesy) {
+                            <app-badge color="info" size="sm">Cortesía</app-badge>
+                          }
+                          @if (pb.catalogFallbackUsed) {
+                            <app-badge color="warning" size="sm">Precio ref. catálogo</app-badge>
+                          }
+                        </div>
+                      </td>
+                      <td class="px-3.5 py-2.5 text-right font-mono">{{ pb.validAttendances }}</td>
+                      <td class="px-3.5 py-2.5 text-right font-mono">
+                        @if (pb.sessionReferenceValueMin === pb.sessionReferenceValueMax) {
+                          Bs. {{ pb.sessionReferenceValueMin | number:'1.2-2' }}
+                        } @else {
+                          Bs. {{ pb.sessionReferenceValueMin | number:'1.2-2' }} – {{ pb.sessionReferenceValueMax | number:'1.2-2' }}
+                        }
+                      </td>
+                      <td class="px-3.5 py-2.5 text-right font-mono">Bs. {{ pb.totalSessionValue | number:'1.2-2' }}</td>
+                      <td class="px-3.5 py-2.5 text-right font-mono">{{ pb.percentageApplied | number:'1.0-2' }}%</td>
+                      <td class="px-3.5 py-2.5 text-right font-mono font-bold text-primary">
+                        Bs. {{ pb.calculatedCompensation | number:'1.2-2' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="divide-y divide-border">
+              @for (sb of snap.shiftPlanBreakdown ?? []; track sb.shiftKey) {
+                <div class="p-3.5 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-mono font-bold text-link dark:text-white">{{ formatDate(sb.shiftDate) }}</span>
+                      <span class="font-mono text-bodytext">{{ sb.timeRangeLabel }}</span>
+                      <span class="font-bold text-link dark:text-white">{{ sb.disciplineName }}</span>
+                      <app-badge color="neutral" size="sm">{{ sb.policyName }}</app-badge>
+                      @if (sb.overlapWarning) {
+                        <app-badge color="warning" size="sm">Solapamiento</app-badge>
+                      }
+                    </div>
+                    <div class="font-mono text-xs">
+                      Sesiones: <strong>Bs. {{ sb.totalSessionValue | number:'1.2-2' }}</strong>
+                      · Pago: <strong class="text-primary">Bs. {{ sb.calculatedCompensation | number:'1.2-2' }}</strong>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    @for (pb of sb.byPlan; track pb.planName) {
+                      <div class="rounded-lg border border-border bg-surface-muted/60 px-2.5 py-1.5 text-[11px] flex items-center gap-2">
+                        <span class="font-bold text-link">{{ pb.planName }}</span>
+                        <span class="text-bodytext">({{ pb.validAttendances }} asist.)</span>
+                        @if (pb.courtesy) {
+                          <app-badge color="info" size="sm">Cortesía</app-badge>
+                        } @else {
+                          <span class="font-mono">Bs. {{ pb.totalSessionValue | number:'1.2-2' }}</span>
+                          <span class="font-mono font-bold text-primary">→ Bs. {{ pb.calculatedCompensation | number:'1.2-2' }}</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <!-- DESGLOSE POR TURNO -->
+      <section class="tecton-card overflow-hidden mb-5">
+        <div class="p-3.5 border-b border-border flex items-center justify-between">
+          <h3 class="text-sm font-bold text-link dark:text-white">Desglose de Turnos Evaluados</h3>
+          <span class="text-xs text-bodytext">{{ snap.lines.length }} turno(s)</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                <th class="px-3.5 py-2.5">Fecha</th>
+                <th class="px-3.5 py-2.5">Franja</th>
+                <th class="px-3.5 py-2.5">Disciplina</th>
+                <th class="px-3.5 py-2.5">Cobertura</th>
+                <th class="px-3.5 py-2.5 text-right">Horas</th>
+                <th class="px-3.5 py-2.5 text-right">Asist. válidas / crudas</th>
+                <th class="px-3.5 py-2.5 text-right">Sugerido</th>
+                <th class="px-3.5 py-2.5">Alerta</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (line of snap.lines; track line.shiftKey) {
+                <tr class="hover:bg-surface-muted/40">
+                  <td class="px-3.5 py-2.5 font-mono">{{ formatDate(line.shiftDate) }}</td>
+                  <td class="px-3.5 py-2.5 font-mono">{{ line.timeRangeLabel }}</td>
+                  <td class="px-3.5 py-2.5 font-semibold">{{ line.disciplineName }}</td>
+                  <td class="px-3.5 py-2.5">
+                    <app-badge [color]="coverageBadgeColor(line.coverageStatus)" size="sm">
+                      {{ line.coverageStatusLabel }}
+                    </app-badge>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right font-mono">{{ line.hoursWorked | number:'1.1-2' }}</td>
+                  <td class="px-3.5 py-2.5 text-right font-mono">
+                    {{ line.validAttendances }} / {{ line.rawCheckIns }}
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right font-mono font-bold text-primary">
+                    Bs. {{ line.suggestedAmount | number:'1.2-2' }}
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    @if (line.overlapWarning) {
+                      <app-badge color="warning" size="sm">{{ line.overlapNote || 'Solapamiento' }}</app-badge>
+                    } @else {
+                      <span class="text-bodytext">Sin cruce</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8" class="px-4 py-6 text-center text-bodytext">
+                    No existen turnos en este rango de fechas para evaluar.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <!-- HISTORIAL DE CORTES DE LIQUIDACIÓN (PAGINADO) -->
+    <section class="tecton-card overflow-hidden">
+      <div class="p-3.5 border-b border-border flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-link dark:text-white">Cortes de Liquidación</h3>
+          <p class="text-xs text-bodytext">
+            Histórico inmutable con evidencia guardada. Los cortes en <strong>Pendiente de pago</strong> admiten ajustes antes de confirmar el pago final.
+          </p>
+        </div>
+      </div>
+
+      @if (isLoadingSettlements()) {
+        <div class="p-6 text-center text-xs text-bodytext">Cargando cortes de liquidación...</div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border bg-surface-muted text-[11px] uppercase text-bodytext">
+                <th class="px-3.5 py-2.5">Período</th>
+                <th class="px-3.5 py-2.5">Colaborador / Política</th>
+                <th class="px-3.5 py-2.5 text-right">Calculado</th>
+                <th class="px-3.5 py-2.5 text-right">Bonos / Desc.</th>
+                <th class="px-3.5 py-2.5 text-right">Total Final</th>
+                <th class="px-3.5 py-2.5">Estado</th>
+                <th class="px-3.5 py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (b of pagedSettlements(); track b.id) {
+                <tr class="hover:bg-surface-muted/40">
+                  <td class="px-3.5 py-2.5 font-mono">
+                    {{ formatDate(b.periodFrom) }} → {{ formatDate(b.periodTo) }}
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <p class="font-bold text-link dark:text-white">{{ b.staffMemberName }}</p>
+                    <p class="text-[11px] text-bodytext">{{ b.policyName || b.appliedModeLabel || 'Política histórica' }}</p>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right font-mono">Bs. {{ b.calculatedAmount | number:'1.2-2' }}</td>
+                  <td class="px-3.5 py-2.5 text-right font-mono">Bs. {{ b.manualAdjustment | number:'1.2-2' }}</td>
+                  <td class="px-3.5 py-2.5 text-right font-mono font-bold text-primary">
+                    Bs. {{ b.finalAmount | number:'1.2-2' }}
+                  </td>
+                  <td class="px-3.5 py-2.5">
+                    <app-badge [color]="settlementBadgeColor(b.status)" size="sm">
+                      {{ b.statusLabel }}
+                    </app-badge>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right">
+                    <div class="inline-flex items-center gap-1.5">
+                      <app-button variant="neutral" size="xs" (btnClick)="openEvidenceDrawer(b)">
+                        Ver evidencia
+                      </app-button>
+                      @if ((b.status === 'DRAFT' || b.status === 'APPROVED') && canWriteCompensation()) {
+                        <app-button variant="outline-primary" size="xs" (btnClick)="openEditSettlementDrawer(b)">
+                          Editar
+                        </app-button>
+                      }
+                      @if ((b.status === 'DRAFT' || b.status === 'APPROVED') && canApproveCompensation()) {
+                        <app-button variant="success" size="xs" (btnClick)="openCriticalBatchModal(b, 'PAY')">
+                          Marcar pagado
+                        </app-button>
+                        <app-button variant="soft-danger" size="xs" (btnClick)="openCriticalBatchModal(b, 'VOID')">
+                          Anular
+                        </app-button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7" class="px-4 py-6 text-center text-bodytext">
+                    No existen cortes registrados todavía.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-3 border-t border-border">
+          <app-table-pagination
+            testId="settlements-pagination"
+            itemLabel="cortes"
+            [page]="settlementsPage()"
+            [pageSize]="settlementsPageSize()"
+            [totalItems]="settlements().length"
+            (pageChange)="settlementsPage.set($event)"
+            (pageSizeChange)="settlementsPageSize.set($event); settlementsPage.set(0)"
+          ></app-table-pagination>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- DRAWER 1: ALTA / EDICIÓN DE COLABORADOR + ASIGNACIÓN DE POLÍTICAS -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="staffDrawerOpen()"
+    [title]="editingStaffId() ? 'Editar colaborador' : 'Nuevo colaborador'"
+    subtitle="Datos operativos, vínculo con cuenta ERP y políticas de compensación asignadas."
+    [isDirty]="staffDrawerDirty()"
+    [hasFooter]="true"
+    width="lg"
+    (closed)="staffDrawerOpen.set(false)"
+  >
+    <div class="space-y-4">
+      <div>
+        <label for="st-name" class="block text-xs font-semibold text-link mb-1">Nombre completo</label>
+        <input
+          id="st-name"
+          type="text"
+          [ngModel]="formFullName()"
+          (ngModelChange)="formFullName.set($event); staffDrawerDirty.set(true)"
+          placeholder="Ej: Valeria Rojas"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="st-cat" class="block text-xs font-semibold text-link mb-1">Categoría operativa</label>
+          <select
+            id="st-cat"
+            [ngModel]="formCategory()"
+            (ngModelChange)="formCategory.set($event); staffDrawerDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            @for (opt of categoryOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="st-eng" class="block text-xs font-semibold text-link mb-1">Tipo de vínculo</label>
+          <select
+            id="st-eng"
+            [ngModel]="formEngagementType()"
+            (ngModelChange)="formEngagementType.set($event); staffDrawerDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            @for (opt of engagementTypeOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <!-- Asignación de Política General y por Disciplina -->
+      @if (canReadCompensation()) {
+        <div class="rounded-xl border border-border bg-surface-muted/50 p-3.5 space-y-3">
+          <div>
+            <p class="text-xs font-bold text-link dark:text-white">Política de Compensación Asignada</p>
+            <p class="text-[11px] text-bodytext">
+              Elige una política general reutilizable y, si corresponde, excepciones específicas por disciplina. Cambiarla conserva el historial anterior.
+            </p>
+          </div>
+
+          <div>
+            <label for="st-general-pol" class="block text-xs font-semibold text-link mb-1">
+              Contrato general (todas las disciplinas)
+            </label>
+            <select
+              id="st-general-pol"
+              [ngModel]="formGeneralPolicyId()"
+              (ngModelChange)="formGeneralPolicyId.set($event); staffDrawerDirty.set(true)"
+              class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+            >
+              <option value="">Sin política general (Solo evidencia)</option>
+              @for (pol of activeCatalogPolicies(); track pol.id) {
+                <option [value]="pol.id">{{ pol.name }} — {{ pol.compensationModeLabel }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-link">Excepciones por disciplina (opcional)</span>
+              <app-button variant="outline-primary" size="xs" iconLeft="plus" (btnClick)="addDisciplinePolicyRow()">
+                Agregar disciplina
+              </app-button>
+            </div>
+
+            @for (row of formDisciplinePolicies(); track $index) {
+              <div class="grid grid-cols-12 gap-2 items-center">
+                <div class="col-span-5">
+                  <select
+                    [attr.aria-label]="'Disciplina excepción ' + ($index + 1)"
+                    [ngModel]="row.disciplineId"
+                    (ngModelChange)="updateDisciplinePolicyRow($index, { disciplineId: $event })"
+                    class="w-full rounded-[7px] border border-border bg-surface px-2 py-1.5 text-xs text-link"
+                  >
+                    <option value="">Disciplina...</option>
+                    @for (d of disciplines(); track d.id) {
+                      <option [value]="d.id">{{ d.name }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="col-span-6">
+                  <select
+                    [attr.aria-label]="'Política excepción ' + ($index + 1)"
+                    [ngModel]="row.policyId"
+                    (ngModelChange)="updateDisciplinePolicyRow($index, { policyId: $event })"
+                    class="w-full rounded-[7px] border border-border bg-surface px-2 py-1.5 text-xs text-link"
+                  >
+                    <option value="">Política...</option>
+                    @for (pol of activeCatalogPolicies(); track pol.id) {
+                      <option [value]="pol.id">{{ pol.name }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="col-span-1 text-right">
+                  <button
+                    type="button"
+                    (click)="removeDisciplinePolicyRow($index)"
+                    class="p-1 text-error hover:bg-error/10 rounded cursor-pointer"
+                    aria-label="Quitar excepción"
+                  >
+                    <app-icon name="trash-bin" size="xs"></app-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div>
+        <span class="block text-xs font-semibold text-link mb-1">Usuario del ERP vinculado (opcional)</span>
+        <app-searchable-select
+          testId="staff-user-select"
+          placeholder="Sin cuenta de sistema vinculada"
+          searchPlaceholder="Buscar por nombre o usuario..."
+          [options]="userSelectOptions()"
+          [value]="formUserId()"
+          (valueChange)="formUserId.set($event); staffDrawerDirty.set(true)"
+        ></app-searchable-select>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label for="st-doc" class="block text-xs font-semibold text-link mb-1">Cédula / NIT</label>
+          <input
+            id="st-doc"
+            type="text"
+            [ngModel]="formDocumentNumber()"
+            (ngModelChange)="formDocumentNumber.set($event); staffDrawerDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="st-phone" class="block text-xs font-semibold text-link mb-1">Teléfono</label>
+          <input
+            id="st-phone"
+            type="text"
+            [ngModel]="formPhone()"
+            (ngModelChange)="formPhone.set($event); staffDrawerDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="st-email" class="block text-xs font-semibold text-link mb-1">Correo electrónico</label>
+          <input
+            id="st-email"
+            type="email"
+            [ngModel]="formEmail()"
+            (ngModelChange)="formEmail.set($event); staffDrawerDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="st-spec" class="block text-xs font-semibold text-link mb-1">Especialidad o área</label>
+        <input
+          id="st-spec"
+          type="text"
+          [ngModel]="formSpecialtySummary()"
+          (ngModelChange)="formSpecialtySummary.set($event); staffDrawerDirty.set(true)"
+          placeholder="Ej: Musculación y Funcional / Caja Turno Mañana"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="st-notes" class="block text-xs font-semibold text-link mb-1">Observaciones</label>
+        <textarea
+          id="st-notes"
+          rows="2"
+          [ngModel]="formNotes()"
+          (ngModelChange)="formNotes.set($event); staffDrawerDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        ></textarea>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="staffDrawerOpen.set(false)">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        [loading]="isSavingStaff()"
+        [disabled]="!formFullName().trim()"
+        data-testid="save-staff-btn"
+        (btnClick)="saveStaffMember()"
+      >
+        {{ editingStaffId() ? 'Guardar cambios' : 'Registrar colaborador' }}
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- DRAWER 2: CREAR / EDITAR POLÍTICA REUTILIZABLE DE PAGO -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="catalogPolicyDrawerOpen()"
+    [title]="editingCatalogPolicyId() ? 'Editar política de pago' : 'Nueva política de pago reutilizable'"
+    subtitle="Parametriza una estrategia de cálculo que luego podrás asignar a uno o varios colaboradores."
+    [isDirty]="catalogPolicyDrawerDirty()"
+    [hasFooter]="true"
+    width="lg"
+    (closed)="catalogPolicyDrawerOpen.set(false)"
+  >
+    <div class="space-y-4">
+      <div>
+        <label for="cpol-name" class="block text-xs font-semibold text-link mb-1">Nombre descriptivo de la política</label>
+        <input
+          id="cpol-name"
+          type="text"
+          [ngModel]="catalogPolicyName()"
+          (ngModelChange)="catalogPolicyName.set($event); catalogPolicyDrawerDirty.set(true)"
+          placeholder="Ej: Coach 40% Sesiones Efectivas / Spinning Bs. 60"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="cpol-mode" class="block text-xs font-semibold text-link mb-1">Estrategia / Modalidad de cálculo</label>
+        <select
+          id="cpol-mode"
+          [ngModel]="catalogPolicyMode()"
+          (ngModelChange)="catalogPolicyMode.set($event); catalogPolicyDrawerDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        >
+          @for (opt of compensationModeOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+        @if (selectedModeDescription()) {
+          <p class="mt-1.5 text-[11px] text-bodytext">{{ selectedModeDescription() }}</p>
+        }
+      </div>
+
+      @if (catalogPolicyMode() === 'FIXED_PERIOD') {
+        <div>
+          <label for="cpol-unit" class="block text-xs font-semibold text-link mb-1">Periodicidad</label>
+          <select
+            id="cpol-unit"
+            [ngModel]="catalogPolicyPeriodUnit()"
+            (ngModelChange)="catalogPolicyPeriodUnit.set($event); catalogPolicyDrawerDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          >
+            @for (opt of compensationPeriodOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (catalogPolicyMode() !== 'MANUAL_ONLY') {
+        <div>
+          <label for="cpol-rate" class="block text-xs font-semibold text-link mb-1">
+            {{
+              catalogPolicyMode() === 'SUBSCRIPTION_SESSION_SHARE'
+                ? 'Porcentaje asignado al colaborador (%)'
+                : 'Tarifa / Monto base (Bs.)'
+            }}
+          </label>
+          <input
+            id="cpol-rate"
+            type="number"
+            min="0"
+            [attr.max]="catalogPolicyMode() === 'SUBSCRIPTION_SESSION_SHARE' ? 100 : null"
+            step="0.01"
+            [ngModel]="catalogPolicyRate()"
+            (ngModelChange)="catalogPolicyRate.set(+$event || 0); catalogPolicyDrawerDirty.set(true)"
+            class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+          />
+        </div>
+      }
+
+      @if (catalogPolicyMode() === 'SUBSCRIPTION_SESSION_SHARE') {
+        <div class="rounded-xl border border-border bg-surface-muted/50 p-3.5 space-y-3">
+          <span class="block text-xs font-bold text-link">Cálculo del Valor Referencial de Sesión (planes por duración)</span>
+
+          @for (opt of sessionValuationBasisOptions; track opt.value) {
+            <label class="flex items-start gap-2.5 rounded-lg border border-border bg-surface p-2.5 text-xs cursor-pointer">
+              <input
+                type="radio"
+                name="sessionValuationBasis"
+                class="mt-0.5"
+                [value]="opt.value"
+                [ngModel]="catalogPolicyBasis()"
+                (ngModelChange)="catalogPolicyBasis.set($event); catalogPolicyDrawerDirty.set(true)"
+              />
+              <div>
+                <span class="font-bold text-link block">{{ opt.label }}</span>
+                <span class="text-[11px] text-bodytext">{{ opt.description }}</span>
+              </div>
+            </label>
+          }
+
+          @if (catalogPolicyBasis() === 'ASSIGNED_CAPACITY') {
+            <div>
+              <label for="cpol-wdays" class="block text-xs font-semibold text-link mb-1">
+                Divisor fijo de días hábiles (opcional)
+              </label>
+              <input
+                id="cpol-wdays"
+                type="number"
+                min="1"
+                max="31"
+                placeholder="Vacío = usar días calendario reales del plan (ej. 30 o 31)"
+                [ngModel]="catalogPolicyWorkingDays()"
+                (ngModelChange)="catalogPolicyWorkingDays.set($event ? +$event : null); catalogPolicyDrawerDirty.set(true)"
+                class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+              />
+              <p class="mt-1 text-[11px] text-bodytext">
+                Si indicas un valor menor a los días del plan (por ejemplo <strong>26</strong> días hábiles), el costo del plan se dividirá entre ese número; si lo dejas vacío, se usarán los días calendario del plan.
+              </p>
+            </div>
+          }
+        </div>
+      }
+
+      <div>
+        <label for="cpol-notes" class="block text-xs font-semibold text-link mb-1">Notas descriptivas</label>
+        <textarea
+          id="cpol-notes"
+          rows="2"
+          [ngModel]="catalogPolicyNotes()"
+          (ngModelChange)="catalogPolicyNotes.set($event); catalogPolicyDrawerDirty.set(true)"
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        ></textarea>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="catalogPolicyDrawerOpen.set(false)">
+        Cancelar
+      </app-button>
+      <app-button
+        variant="primary"
+        size="sm"
+        [loading]="isSavingCatalogPolicy()"
+        [disabled]="!catalogPolicyName().trim()"
+        data-testid="save-catalog-policy-btn"
+        (btnClick)="saveCatalogPolicy()"
+      >
+        {{ editingCatalogPolicyId() ? 'Guardar política' : 'Crear política' }}
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- DRAWER 3: ASIGNAR POLÍTICA E HISTORIAL DEL COLABORADOR -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="assignmentDrawerOpen()"
+    title="Políticas e historial del colaborador"
+    [subtitle]="selectedEvalStaff()?.fullName || ''"
+    [hasFooter]="true"
+    width="lg"
+    (closed)="assignmentDrawerOpen.set(false)"
+  >
+    <div class="space-y-5">
+      @if (canWriteCompensation()) {
+        <div class="rounded-xl border border-border bg-surface-muted/50 p-3.5 space-y-3">
+          <p class="text-xs font-bold text-link">Asignar o cambiar política vigente</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="assign-pol" class="block text-xs font-semibold text-link mb-1">Política del catálogo</label>
+              <select
+                id="assign-pol"
+                [ngModel]="assignPolicyId()"
+                (ngModelChange)="assignPolicyId.set($event)"
+                class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-2 text-xs text-link"
+              >
+                <option value="">Selecciona política...</option>
+                @for (pol of activeCatalogPolicies(); track pol.id) {
+                  <option [value]="pol.id">{{ pol.name }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label for="assign-disc" class="block text-xs font-semibold text-link mb-1">Alcance</label>
+              <select
+                id="assign-disc"
+                [ngModel]="assignDisciplineId()"
+                (ngModelChange)="assignDisciplineId.set($event)"
+                class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-2 text-xs text-link"
+              >
+                <option value="">Contrato general (todas las disciplinas)</option>
+                @for (d of disciplines(); track d.id) {
+                  <option [value]="d.id">Solo disciplina: {{ d.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="assign-from" class="block text-xs font-semibold text-link mb-1">Vigente desde</label>
+              <input
+                id="assign-from"
+                type="date"
+                [ngModel]="assignEffectiveFrom()"
+                (ngModelChange)="assignEffectiveFrom.set($event)"
+                class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-2 text-xs text-link"
+              />
+            </div>
+            <div>
+              <label for="assign-notes" class="block text-xs font-semibold text-link mb-1">Motivo / Nota</label>
+              <input
+                id="assign-notes"
+                type="text"
+                [ngModel]="assignNotes()"
+                (ngModelChange)="assignNotes.set($event)"
+                placeholder="Ej: Ajuste semestral de porcentaje"
+                class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-2 text-xs text-link"
+              />
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <app-button
+              variant="primary"
+              size="xs"
+              [loading]="isSavingAssignment()"
+              [disabled]="!assignPolicyId()"
+              (btnClick)="saveStaffAssignment()"
+            >
+              Aplicar nueva política
+            </app-button>
+          </div>
+        </div>
+      }
+
+      <div class="space-y-2">
+        <p class="text-xs font-bold text-link">Historial de políticas aplicadas</p>
+        <div class="divide-y divide-border rounded-xl border border-border overflow-hidden">
+          @for (a of staffAssignmentHistory(); track a.id) {
+            <div class="p-3 bg-surface flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-bold text-link">{{ a.policyName }}</span>
+                  <app-badge [color]="a.current ? 'success' : 'neutral'" size="sm">
+                    {{ a.current ? 'Vigente' : 'Histórica' }}
+                  </app-badge>
+                  <app-badge color="info" size="sm">{{ a.disciplineName }}</app-badge>
+                </div>
+                <p class="text-[11px] text-bodytext">
+                  {{ a.compensationModeLabel }} · Vigencia: {{ formatDate(a.effectiveFrom) }}
+                  → {{ a.effectiveUntil ? formatDate(a.effectiveUntil) : 'Actual' }}
+                </p>
+              </div>
+              @if (a.current && canWriteCompensation()) {
+                <app-button variant="soft-danger" size="xs" (btnClick)="endStaffAssignment(a.id)">
+                  Finalizar
+                </app-button>
+              }
+            </div>
+          } @empty {
+            <p class="p-4 text-center text-xs text-bodytext">Sin asignaciones registradas todavía.</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex justify-end">
+      <app-button variant="neutral" size="sm" (btnClick)="assignmentDrawerOpen.set(false)">
+        Cerrar
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- DRAWER 4: LIQUIDAR PERÍODO / EDITAR PENDIENTE DE PAGO (BONOS Y DESCUENTOS) -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="settlementDrawerOpen()"
+    [title]="editingSettlementBatch() ? 'Editar corte pendiente de pago' : 'Liquidar período'"
+    subtitle="Revisa el desglose calculado, agrega bonos o descuentos manuales y confirma o guarda como pendiente de pago."
+    [isDirty]="settlementDrawerDirty()"
+    [hasFooter]="true"
+    width="lg"
+    (closed)="settlementDrawerOpen.set(false)"
+  >
+    <div class="space-y-4">
+      <div class="rounded-xl border border-border bg-surface-muted/60 p-3.5 text-xs space-y-1.5">
+        <div class="flex justify-between">
+          <span class="text-bodytext">Colaborador:</span>
+          <strong class="text-link">{{ editingSettlementBatch()?.staffMemberName || selectedEvalStaff()?.fullName }}</strong>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-bodytext">Período:</span>
+          <span class="font-mono font-semibold">
+            {{ formatDate(editingSettlementBatch()?.periodFrom || evalFrom()) }} →
+            {{ formatDate(editingSettlementBatch()?.periodTo || evalTo()) }}
+          </span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-bodytext">Política aplicada:</span>
+          <span class="font-semibold">
+            {{ editingSettlementBatch()?.policyName || evaluationSnapshot()?.appliedPolicyName || evaluationSnapshot()?.appliedModeLabel }}
+          </span>
+        </div>
+        <div class="flex justify-between pt-1.5 border-t border-border">
+          <span class="text-bodytext">Monto calculado por estrategia:</span>
+          <span class="font-mono font-bold">
+            Bs. {{ (editingSettlementBatch()?.calculatedAmount ?? evaluationSnapshot()?.suggestedAmount ?? 0) | number:'1.2-2' }}
+          </span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-bodytext">Ajustes manuales (Bonos − Descuentos):</span>
+          <span class="font-mono font-bold">Bs. {{ manualLinesNetTotal() | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-sm pt-1 border-t border-border text-primary">
+          <strong>Total Final a Liquidar:</strong>
+          <strong class="font-mono">Bs. {{ previewSettlementFinal() | number:'1.2-2' }}</strong>
+        </div>
+      </div>
+
+      <!-- Bonos y Descuentos Manuales -->
+      <div class="rounded-xl border border-border p-3.5 space-y-3">
+        <span class="block text-xs font-bold text-link">Bonos y Descuentos Manuales</span>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+          <div class="sm:col-span-4">
+            <label for="ml-type" class="block text-[11px] font-semibold text-bodytext mb-1">Tipo</label>
+            <select
+              id="ml-type"
+              [ngModel]="newLineType()"
+              (ngModelChange)="newLineType.set($event)"
+              class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link"
+            >
+              <option value="MANUAL_BONUS">Bono (+)</option>
+              <option value="MANUAL_DEDUCTION">Descuento (−)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-5">
+            <label for="ml-concept" class="block text-[11px] font-semibold text-bodytext mb-1">Concepto</label>
+            <input
+              id="ml-concept"
+              type="text"
+              [ngModel]="newLineConcept()"
+              (ngModelChange)="newLineConcept.set($event)"
+              placeholder="Ej: Bono puntualidad / Adelanto"
+              class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link"
+            />
+          </div>
+          <div class="sm:col-span-3 flex gap-1.5">
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              aria-label="Monto ajuste"
+              [ngModel]="newLineAmount()"
+              (ngModelChange)="newLineAmount.set(+$event || 0)"
+              placeholder="Bs."
+              class="w-full rounded-[7px] border border-border bg-surface px-2 py-1.5 text-xs text-link"
+            />
+            <app-button
+              variant="soft-primary"
+              size="xs"
+              iconLeft="plus"
+              [disabled]="!newLineConcept().trim() || newLineAmount() <= 0"
+              (btnClick)="addManualLine()"
+            >
+              Añadir
+            </app-button>
+          </div>
+        </div>
+
+        @if (manualLines().length > 0) {
+          <ul class="divide-y divide-border rounded-lg border border-border overflow-hidden text-xs">
+            @for (ml of manualLines(); track $index) {
+              <li class="px-3 py-2 flex items-center justify-between gap-2 bg-surface">
+                <div class="flex items-center gap-2">
+                  <app-badge [color]="ml.itemType === 'MANUAL_BONUS' ? 'success' : 'error'" size="sm">
+                    {{ ml.itemType === 'MANUAL_BONUS' ? 'Bono' : 'Descuento' }}
+                  </app-badge>
+                  <span class="font-medium text-link">{{ ml.concept }}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-bold">
+                    {{ ml.itemType === 'MANUAL_DEDUCTION' ? '−' : '+' }} Bs. {{ ml.amount | number:'1.2-2' }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="removeManualLine($index)"
+                    class="text-error hover:bg-error/10 p-1 rounded cursor-pointer"
+                    aria-label="Eliminar línea"
+                  >
+                    <app-icon name="trash-bin" size="xs"></app-icon>
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <div>
+        <label for="settle-notes" class="block text-xs font-semibold text-link mb-1">Observaciones del corte</label>
+        <textarea
+          id="settle-notes"
+          rows="2"
+          [ngModel]="settlementNotes()"
+          (ngModelChange)="settlementNotes.set($event); settlementDrawerDirty.set(true)"
+          placeholder="Referencia de pago, acuerdos o comentarios..."
+          class="w-full rounded-[7px] border border-border bg-surface px-3 py-2 text-xs text-link focus:border-primary focus:outline-none"
+        ></textarea>
+      </div>
+    </div>
+
+    <div drawerFooter class="flex flex-wrap items-center justify-end gap-2">
+      <app-button variant="neutral" size="sm" (btnClick)="settlementDrawerOpen.set(false)">
+        Cancelar
+      </app-button>
+      @if (editingSettlementBatch()) {
+        <app-button
+          variant="primary"
+          size="sm"
+          [loading]="isSavingSettlement()"
+          data-testid="save-settlement-btn"
+          (btnClick)="saveSettlementBatch(false)"
+        >
+          Guardar cambios
+        </app-button>
+      } @else {
+        <app-button
+          variant="outline-primary"
+          size="sm"
+          [loading]="isSavingSettlement()"
+          data-testid="save-pending-settlement-btn"
+          (btnClick)="saveSettlementBatch(false)"
+        >
+          Guardar Pendiente de Pago
+        </app-button>
+        @if (canApproveCompensation()) {
+          <app-button
+            variant="success"
+            size="sm"
+            [disabled]="isSavingSettlement()"
+            data-testid="direct-pay-settlement-btn"
+            (btnClick)="requestDirectPayFromDrawer()"
+          >
+            Confirmar y Marcar Pagado
+          </app-button>
+        }
+      }
+    </div>
+  </app-drawer>
+
+  <!-- DRAWER 5: VISOR DE EVIDENCIA INMUTABLE DE CORTE HISTÓRICO -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="evidenceDrawerOpen()"
+    title="Evidencia y detalle del corte"
+    [subtitle]="
+      selectedEvidenceBatch()
+        ? selectedEvidenceBatch()!.staffMemberName + ' · ' + formatDate(selectedEvidenceBatch()!.periodFrom) + ' al ' + formatDate(selectedEvidenceBatch()!.periodTo)
+        : ''
+    "
+    [hasFooter]="true"
+    width="lg"
+    (closed)="evidenceDrawerOpen.set(false)"
+  >
+    @if (isLoadingEvidence()) {
+      <div class="p-6 text-center text-xs text-bodytext">Cargando evidencia guardada...</div>
+    } @else if (selectedEvidenceBatch(); as batch) {
+      <div class="space-y-4 text-xs">
+        <div class="rounded-xl border border-border bg-surface-muted/60 p-3.5 grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <span class="text-bodytext block">Política aplicada</span>
+            <strong>{{ batch.policyName || batch.appliedModeLabel || '—' }}</strong>
+          </div>
+          <div>
+            <span class="text-bodytext block">Estado</span>
+            <app-badge [color]="settlementBadgeColor(batch.status)" size="sm">{{ batch.statusLabel }}</app-badge>
+          </div>
+          <div>
+            <span class="text-bodytext block">Total Final</span>
+            <strong class="font-mono text-primary">Bs. {{ batch.finalAmount | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+
+        @if ((batch.planBreakdown ?? []).length > 0) {
+          <div class="space-y-2">
+            <h4 class="font-bold text-link">Evidencia por Plan de Suscripción</h4>
+            <div class="overflow-x-auto rounded-lg border border-border">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-surface-muted border-b border-border text-[11px] uppercase text-bodytext">
+                    <th class="px-3 py-2">Plan</th>
+                    <th class="px-3 py-2 text-right">Asist.</th>
+                    <th class="px-3 py-2 text-right">Valor Sesiones</th>
+                    <th class="px-3 py-2 text-right">%</th>
+                    <th class="px-3 py-2 text-right">Pago</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  @for (pb of batch.planBreakdown ?? []; track pb.planName) {
+                    <tr>
+                      <td class="px-3 py-2 font-semibold">
+                        {{ pb.planName }}
+                        @if (pb.courtesy) {
+                          <app-badge color="info" size="sm">Cortesía</app-badge>
+                        }
+                      </td>
+                      <td class="px-3 py-2 text-right font-mono">{{ pb.validAttendances }}</td>
+                      <td class="px-3 py-2 text-right font-mono">Bs. {{ pb.totalSessionValue | number:'1.2-2' }}</td>
+                      <td class="px-3 py-2 text-right font-mono">{{ pb.percentageApplied }}%</td>
+                      <td class="px-3 py-2 text-right font-mono font-bold text-primary">
+                        Bs. {{ pb.calculatedCompensation | number:'1.2-2' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        <div class="space-y-2">
+          <h4 class="font-bold text-link">Líneas y Ajustes Registrados</h4>
+          <div class="divide-y divide-border rounded-lg border border-border overflow-hidden">
+            @for (item of batch.items; track item.id) {
+              <div class="px-3 py-2 bg-surface flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-semibold text-link">{{ item.disciplineName || item.itemTypeLabel }}</span>
+                  <span class="ml-1.5 text-[11px] text-bodytext">({{ item.itemTypeLabel }})</span>
+                </div>
+                <span class="font-mono font-bold">Bs. {{ item.finalAmount | number:'1.2-2' }}</span>
+              </div>
+            } @empty {
+              <p class="p-3 text-center text-bodytext">Sin ítems registrados.</p>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <div drawerFooter class="flex justify-end">
+      <app-button variant="neutral" size="sm" (btnClick)="evidenceDrawerOpen.set(false)">
+        Cerrar
+      </app-button>
+    </div>
+  </app-drawer>
+
+  <!-- MODAL CRÍTICO 1: ARCHIVAR COLABORADOR -->
+  <app-lifecycle-impact-modal
+    [isOpen]="archiveModalOpen()"
+    [impact]="archiveImpact()"
+    [isLoadingImpact]="isLoadingArchiveImpact()"
+    [isSubmitting]="isSubmittingArchive()"
+    (confirmExecution)="confirmArchiveStaff()"
+    (cancelModal)="closeArchiveStaffModal()"
+  ></app-lifecycle-impact-modal>
+
+  <!-- MODAL CRÍTICO 2: CONFIRMAR PAGO O ANULACIÓN -->
+  <app-modal
+    [isOpen]="criticalModalOpen()"
+    [title]="pendingCriticalAction() === 'VOID' ? 'Anular corte de liquidación' : 'Confirmar pago de liquidación'"
+    [subtitle]="
+      pendingCriticalAction() === 'CREATE_AND_PAY'
+        ? (selectedEvalStaff()?.fullName || '') + ' · Bs. ' + previewSettlementFinal().toFixed(2)
+        : pendingCriticalBatch()
+          ? pendingCriticalBatch()!.staffMemberName + ' · Bs. ' + pendingCriticalBatch()!.finalAmount.toFixed(2)
+          : ''
+    "
+    cancelLabel="Cancelar"
+    [confirmLabel]="pendingCriticalAction() === 'VOID' ? 'Sí, anular corte' : 'Confirmar pago'"
+    [confirmVariant]="pendingCriticalAction() === 'VOID' ? 'danger' : 'success'"
+    [confirmLoading]="isSubmittingCritical()"
+    size="sm"
+    (closeModal)="closeCriticalBatchModal()"
+    (confirmModal)="confirmCriticalBatchAction()"
+  >
+    <p class="text-xs text-bodytext leading-relaxed">
+      @if (pendingCriticalAction() === 'VOID') {
+        Esta acción anulará el corte de liquidación seleccionado de forma definitiva y ya no podrá editarse ni pagarse.
+      } @else {
+        Al confirmar el pago, el corte quedará sellado de forma inmutable con su evidencia, fecha y responsable en auditoría.
+      }
+    </p>
+  </app-modal>
+</app-page-wrapper>

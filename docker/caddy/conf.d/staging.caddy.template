@@ -1,0 +1,80 @@
+# ==============================================================================
+# Fragmento Caddy para Staging On-Demand (ADR-0026)
+# Copiar a docker/caddy/conf.d/staging.caddy solo al activar --profile staging
+# ==============================================================================
+
+{$STAGING_API_DOMAIN} {
+	import http_hardening
+	encode zstd gzip
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy backend-staging:8080
+}
+
+{$STAGING_APP_DOMAIN} {
+	import http_hardening
+	encode zstd gzip
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	@staging_ui {
+		not path /api/*
+	}
+	basic_auth @staging_ui {
+		{$STAGING_BASIC_AUTH_USER} {$STAGING_BASIC_AUTH_HASH}
+	}
+	handle /api/* {
+		reverse_proxy backend-staging:8080
+	}
+	handle /uploads/dishes/* {
+		reverse_proxy backend-staging:8080
+	}
+	handle /uploads/customers/* {
+		reverse_proxy backend-staging:8080
+	}
+	handle /uploads/* {
+		respond 404
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy erp-frontend-staging:8080
+	}
+}
+
+{$STAGING_ADMIN_DOMAIN} {
+	import http_hardening
+	encode zstd gzip
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	@staging_ui {
+		not path /api/*
+	}
+	basic_auth @staging_ui {
+		{$STAGING_BASIC_AUTH_USER} {$STAGING_BASIC_AUTH_HASH}
+	}
+	handle /api/* {
+		reverse_proxy backend-staging:8080
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy backoffice-frontend-staging:8080
+	}
+}

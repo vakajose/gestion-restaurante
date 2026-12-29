@@ -1,365 +1,361 @@
-<div class="space-y-6">
-  <!-- Encabezado de Página TailwindAdmin -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-xl sm:text-2xl font-bold text-link dark:text-white flex items-center gap-2">
-        <span>🍽️</span> Catálogo Maestro y Recetas
-      </h1>
-      <p class="text-sm text-bodytext dark:text-darklink mt-1">
-        Gestión unificada de platos, recetas BOM, sobreescrituras por sucursal e insumos de producción.
-      </p>
-    </div>
-
-    <!-- Botón de acción dinámico según pestaña activa -->
-    <div class="flex items-center gap-2">
-      @if (activeTab() === 'dishes') {
+<app-page-wrapper
+  title="Catálogo"
+  emoji="🛍️"
+  subtitle="Gestión de productos, servicios, listas de venta, categorías, combos, complementos y reglas de precios por sucursal."
+>
+  <div pageActions class="flex items-center gap-2 flex-wrap" data-tour="catalog-section">
+    @if (activeTab() === 'dishes') {
+      <button
+        type="button"
+        data-testid="create-dish-btn"
+        (click)="openCreateDishModal()"
+        class="btn"
+      >
+        <app-icon name="plus" size="xs"></app-icon>
+        <span>Nuevo Producto / Servicio</span>
+      </button>
+    } @else if (activeTab() === 'categories') {
+      <button
+        type="button"
+        data-testid="create-category-btn"
+        (click)="openCreateCategoryModal()"
+        class="btn"
+      >
+        <app-icon name="plus" size="xs"></app-icon>
+        <span>Nueva Categoría</span>
+      </button>
+    } @else if (activeTab() === 'combos') {
+      @if (isComboEditorOpen()) {
         <button
           type="button"
-          data-testid="create-dish-btn"
-          (click)="openCreateDishModal()"
-          class="btn"
+          data-testid="header-back-to-combos-btn"
+          (click)="closeComboModal()"
+          class="btn bg-surface dark:bg-darksurface hover:bg-surface/80 text-link dark:text-white border border-border dark:border-darkborder"
         >
-          <span class="text-base leading-none">＋</span>
-          <span>Nuevo Plato</span>
+          <span>←</span>
+          <span>Volver a Combos</span>
         </button>
-      } @else if (activeTab() === 'ingredients') {
+      } @else {
         <button
           type="button"
-          data-testid="create-ingredient-btn"
-          (click)="openCreateIngredientModal()"
+          data-testid="create-combo-btn"
+          (click)="openCreateComboModal()"
           class="btn"
         >
-          <span class="text-base leading-none">＋</span>
-          <span>Nuevo Insumo</span>
-        </button>
-      } @else if (activeTab() === 'categories') {
-        <button
-          type="button"
-          data-testid="create-category-btn"
-          (click)="openCreateCategoryModal()"
-          class="btn"
-        >
-          <span class="text-base leading-none">＋</span>
-          <span>Nueva Categoría</span>
+          <app-icon name="plus" size="xs"></app-icon>
+          <span>Nuevo Combo</span>
         </button>
       }
-    </div>
+    } @else if (activeTab() === 'modifiers') {
+      <button
+        type="button"
+        data-testid="create-modifier-group-btn"
+        (click)="openCreateModifierGroupModal()"
+        class="btn"
+      >
+        <app-icon name="plus" size="xs"></app-icon>
+        <span>Nuevo Grupo de Extras</span>
+      </button>
+    }
   </div>
 
-  <!-- Alertas de Feedback -->
-  @if (successMessage(); as msg) {
-    <div class="p-4 rounded-md bg-lightsuccess text-success border border-success/30 flex items-center justify-between shadow-sm animate-fade-in">
-      <div class="flex items-center gap-2">
-        <span class="text-lg">✓</span>
-        <span class="text-sm font-medium">{{ msg }}</span>
-      </div>
-      <button type="button" (click)="clearAlerts()" class="text-success hover:opacity-75 font-bold text-base">&times;</button>
-    </div>
-  }
+<!-- Pestañas Flotantes Contextuales (Design System v3.2 · proyectadas al Topbar) -->
+<app-module-context-chips
+  [items]="contextChipItems()"
+  [activeKey]="activeTab()"
+  [activeExtension]="catalogContextExtension()"
+  ariaLabel="Secciones de Catálogo"
+  (tabChange)="onTabChipChange($event)"
+  (exitExtension)="closeComboModal()"
+></app-module-context-chips>
 
-  @if (errorMessage(); as error) {
-    <div class="p-4 rounded-md bg-lighterror text-error border border-error/30 flex items-center justify-between shadow-sm animate-fade-in">
-      <div class="flex items-center gap-2">
-        <span class="text-lg">⚠️</span>
-        <span class="text-sm font-medium">{{ error }}</span>
-      </div>
-      <button type="button" (click)="clearAlerts()" class="text-error hover:opacity-75 font-bold text-base">&times;</button>
-    </div>
-  }
-
-  <!-- Pestañas Superiores (Tabs) -->
-  <div class="border-b border-border dark:border-darkborder flex space-x-2">
-    <button
-      type="button"
-      data-testid="tab-dishes"
-      (click)="setTab('dishes')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2"
-      [ngClass]="activeTab() === 'dishes' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <span>🍲</span>
-      <span>Platos y Menú</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightprimary text-primary font-bold">
-        {{ dishes().length }}
-      </span>
-    </button>
-
-    <button
-      type="button"
-      data-testid="tab-ingredients"
-      (click)="setTab('ingredients')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2"
-      [ngClass]="activeTab() === 'ingredients' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <span>📦</span>
-      <span>Insumos y Recetas</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightsecondary text-secondary font-bold">
-        {{ ingredients().length }}
-      </span>
-    </button>
-
-    <button
-      type="button"
-      data-testid="tab-categories"
-      (click)="setTab('categories')"
-      class="pb-3 px-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2"
-      [ngClass]="activeTab() === 'categories' ? 'border-primary text-primary' : 'border-transparent text-bodytext dark:text-darklink hover:text-link dark:hover:text-white'"
-    >
-      <span>🏷️</span>
-      <span>Categorías</span>
-      <span class="rounded-full px-2 py-0.5 text-xs bg-lightgray text-bodytext font-bold">
-        {{ categories().length }}
-      </span>
-    </button>
-  </div>
+<div class="space-y-6">
 
   <!-- ========================================================================= -->
-  <!-- TAB 1: Platos y Menú -->
+  <!-- TAB: Menús (Embebido sin duplicar UI)                                     -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'menus') {
+    <app-daily-menus [embedded]="true"></app-daily-menus>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 1: Productos y Servicios (Vendibles)                                  -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'dishes') {
-    <div class="card">
+    <div class="card tecton-tab-enter">
       <div class="card-body p-5 sm:p-6 space-y-4">
-        <!-- Barra de Filtros -->
-        <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          <div class="flex-1 flex flex-col sm:flex-row gap-3">
-            <!-- Buscador -->
-            <div class="relative flex-1">
-              <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-bodytext/60">
-                🔍
-              </span>
-              <input
-                type="text"
-                data-testid="dish-search-input"
-                [ngModel]="searchDishQuery()"
-                (ngModelChange)="searchDishQuery.set($event)"
-                placeholder="Buscar por nombre o código (ej. PL01)..."
-                class="form-control pl-9 text-sm"
-              />
-            </div>
-
-            <!-- Filtro por Categoría -->
-            <div class="w-full sm:w-56">
-              <select
-                data-testid="dish-category-filter"
-                [ngModel]="selectedCategoryFilter()"
-                (ngModelChange)="selectedCategoryFilter.set($event)"
-                class="form-control text-sm"
-              >
-                <option value="">Todas las categorías</option>
-                @for (cat of categories(); track cat.id) {
-                  <option [value]="cat.id">{{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}</option>
-                }
-              </select>
-            </div>
+        <!-- Barra de Filtros Universal de Vendibles -->
+        <div class="flex flex-col xl:flex-row gap-3 items-stretch xl:items-start justify-between">
+          <div class="flex-1 min-w-0">
+            <app-sellable-filter
+              [(searchQuery)]="searchDishQuery"
+              [(selectedCategoryId)]="selectedCategoryFilter"
+              [(selectedArchetype)]="selectedArchetypeFilter"
+              [categories]="categories()"
+              [showPreparedOption]="hasRecipesProgram()"
+              [selectable]="true"
+              [selectedCount]="selectedDishIds().size"
+              [visibleCount]="filteredDishes().length"
+              (selectAllVisible)="selectAllVisibleDishes()"
+              (clearSelection)="clearDishSelection()"
+            />
           </div>
 
-          <!-- Filtro de Sucursal -->
-          <div class="flex items-center gap-2 text-xs font-medium text-bodytext dark:text-darklink shrink-0">
-            <label for="filterBranchDishes" class="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                id="filterBranchDishes"
-                type="checkbox"
-                [checked]="filterByBranch()"
-                (change)="filterByBranch.set(!filterByBranch()); refreshDishes()"
-                class="w-4 h-4 rounded text-primary focus:ring-0"
-              />
-              <span>Precios de mi Sucursal</span>
-            </label>
+          <!-- Indicador de Sucursal Activa + Filtro de Estado (TASK-1028) -->
+          <div class="flex items-center gap-2 shrink-0 self-start flex-wrap">
+            <select
+              data-testid="dish-status-filter"
+              [ngModel]="selectedStatusFilter()"
+              (ngModelChange)="selectedStatusFilter.set($event)"
+              class="form-control !py-1.5 !px-2.5 text-xs w-auto"
+              aria-label="Filtrar por estado de ciclo de vida"
+            >
+              <option value="ALL">Estado: Todos</option>
+              <option value="ACTIVE">Solo Activos</option>
+              <option value="PAUSED">Solo Deshabilitados</option>
+            </select>
+            <div class="flex items-center gap-2 text-xs font-medium text-primary bg-lightprimary/60 dark:bg-darkborder px-3 py-2 rounded-md">
+              <span>📍</span>
+              <span data-testid="catalog-active-branch-badge">Sucursal: {{ activeBranchName() }}</span>
+            </div>
           </div>
         </div>
 
-        <!-- Tabla de Platos -->
+        <!-- Tabla de Productos y Servicios -->
         @if (isLoading()) {
           <div class="py-12 flex flex-col items-center justify-center text-bodytext/70">
             <div class="animate-spin text-2xl mb-2">⏳</div>
-            <p class="text-sm">Cargando platos del catálogo...</p>
+            <p class="text-sm">Cargando productos y servicios del catálogo...</p>
           </div>
         } @else if (filteredDishes().length === 0) {
           <div class="py-12 text-center text-bodytext dark:text-darklink">
             <span class="text-4xl block mb-2">📋</span>
-            <p class="text-base font-semibold">No se encontraron platos</p>
-            <p class="text-xs text-bodytext/70 mt-1">Pruebe ajustando los filtros o registre un nuevo plato en el catálogo.</p>
+            <p class="text-base font-semibold">No se encontraron productos ni servicios</p>
+            <p class="text-xs text-bodytext/70 mt-1">Pruebe ajustando los filtros o registre un nuevo producto/servicio en el catálogo.</p>
           </div>
         } @else {
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="border-b border-border dark:border-darkborder text-xs font-bold uppercase text-bodytext/70 dark:text-darklink/70">
-                  <th class="py-3 px-3">Código</th>
-                  <th class="py-3 px-3">Plato</th>
-                  <th class="py-3 px-3">Categoría</th>
-                  <th class="py-3 px-3">Precio Base</th>
-                  <th class="py-3 px-3">Precio Efectivo</th>
-                  <th class="py-3 px-3">Disponibilidad</th>
-                  <th class="py-3 px-3 text-right">Acciones</th>
+                  <th class="py-2.5 px-2 w-8 text-center">
+                    <span class="sr-only">Seleccionar</span>
+                  </th>
+                  <th class="py-2.5 px-2">Código</th>
+                  <th class="py-2.5 px-2">Producto / Servicio</th>
+                  <th class="py-2.5 px-2">Categoría</th>
+                  <th class="py-2.5 px-2">Estrategia Inv.</th>
+                  <th class="py-2.5 px-2">Precio</th>
+                  <th class="py-2.5 px-2">Disp.</th>
+                  <th class="py-2.5 px-2 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border dark:divide-darkborder text-sm">
-                @for (dish of filteredDishes(); track dish.dishId) {
+                @for (dish of paginatedDishes(); track dish.dishId) {
                   <tr class="hover:bg-lightgray/50 dark:hover:bg-dark/40 transition-colors">
+                    <td class="py-2.5 px-2 text-center">
+                      <input
+                        type="checkbox"
+                        [attr.data-testid]="'dish-select-checkbox-' + dish.code"
+                        [checked]="isDishSelected(dish.dishId)"
+                        (change)="toggleDishSelection(dish.dishId)"
+                        class="w-4 h-4 rounded text-primary border-border focus:ring-primary cursor-pointer"
+                        [attr.aria-label]="'Seleccionar ' + dish.name"
+                      />
+                    </td>
                     <!-- Código -->
-                    <td class="py-3 px-3 whitespace-nowrap">
-                      <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-lightprimary text-primary">
+                    <td class="py-2.5 px-2 whitespace-nowrap">
+                      <span class="font-mono text-xs font-semibold px-1.5 py-0.5 rounded bg-lightprimary text-primary">
                         {{ dish.code }}
                       </span>
                     </td>
 
                     <!-- Nombre y Descripción -->
-                    <td class="py-3 px-3">
-                      <div class="font-semibold text-link dark:text-white flex items-center gap-1.5">
-                        <span>{{ dish.name }}</span>
-                        @if (dish.hasOverride) {
-                          <span class="badge bg-lightwarning text-warning text-[10px] py-0.5 px-1.5" title="Precio diferenciado en sucursal">
-                            Ajustado
-                          </span>
+                    <td class="py-2.5 px-2">
+                      <div class="flex items-center gap-2">
+                        @if (resolveMediaUrl(dish.imageUrl); as imgSrc) {
+                          <img
+                            [src]="imgSrc"
+                            alt="{{ dish.name }}"
+                            class="w-9 h-9 object-cover rounded-[6px] border border-border dark:border-darkborder shrink-0 shadow-xs"
+                            data-testid="dish-table-thumbnail"
+                          />
+                        } @else {
+                          <div class="w-9 h-9 rounded-[6px] bg-lightgray dark:bg-darkborder/50 border border-border dark:border-darkborder flex items-center justify-center text-base shrink-0 text-bodytext/60">
+                            {{ dish.itemType === 'SERVICE' ? '⚡' : '📦' }}
+                          </div>
                         }
+                        <div class="min-w-0">
+                          <div class="font-semibold text-link dark:text-white flex items-center gap-1.5">
+                            <span class="truncate max-w-[145px] xl:max-w-[210px]">{{ dish.name }}</span>
+                            @if (dish.itemType === 'SERVICE') {
+                              <app-badge data-testid="dish-service-badge" color="info" size="sm">
+                                Servicio
+                              </app-badge>
+                            } @else if (dish.inventoryStrategy === 'RECIPE_BOM_STRICT') {
+                              <app-badge color="primary" size="sm">
+                                Elaborado
+                              </app-badge>
+                            }
+                            @if (dish.hasOverride) {
+                              <app-badge color="warning" size="sm" title="Precio diferenciado en sucursal">
+                                Ajustado
+                              </app-badge>
+                            }
+                          </div>
+                          @if (dish.description) {
+                            <p class="text-xs text-bodytext/70 dark:text-darklink/70 truncate max-w-[145px] xl:max-w-[210px]">{{ dish.description }}</p>
+                          }
+                        </div>
                       </div>
-                      @if (dish.description) {
-                        <p class="text-xs text-bodytext/70 dark:text-darklink/70 truncate max-w-xs">{{ dish.description }}</p>
-                      }
                     </td>
 
                     <!-- Categoría -->
-                    <td class="py-3 px-3 whitespace-nowrap text-bodytext dark:text-darklink">
-                      <span class="text-xs font-medium px-2 py-1 rounded bg-lightgray dark:bg-dark border border-border dark:border-darkborder">
+                    <td class="py-2.5 px-2 whitespace-nowrap text-bodytext dark:text-darklink">
+                      <span class="text-xs font-medium px-2 py-0.5 rounded bg-lightgray dark:bg-dark border border-border dark:border-darkborder">
                         {{ dish.categoryName || 'General' }}
                       </span>
                     </td>
 
-                    <!-- Precio Base -->
-                    <td class="py-3 px-3 whitespace-nowrap font-medium text-bodytext dark:text-darklink">
-                      Bs. {{ dish.basePrice.toFixed(2) }}
-                    </td>
-
-                    <!-- Precio Efectivo -->
-                    <td class="py-3 px-3 whitespace-nowrap font-bold" [ngClass]="dish.hasOverride ? 'text-primary' : 'text-link dark:text-white'">
-                      Bs. {{ dish.effectivePrice.toFixed(2) }}
-                    </td>
-
-                    <!-- Disponibilidad -->
-                    <td class="py-3 px-3 whitespace-nowrap">
-                      @if (dish.isAvailable) {
-                        <span class="badge bg-lightsuccess text-success text-xs font-medium px-2 py-0.5 rounded">
-                          Disponible
+                    <!-- Estrategia de Inventario (ADR-0015) -->
+                    <td class="py-2.5 px-2 whitespace-nowrap">
+                      @if (dish.itemType === 'SERVICE') {
+                        <span class="badge bg-lightgray text-bodytext text-[11px] px-2 py-0.5 rounded">
+                          Sin Stock (Servicio)
                         </span>
                       } @else {
-                        <span class="badge bg-lighterror text-error text-xs font-medium px-2 py-0.5 rounded">
-                          Agotado / No disp.
-                        </span>
+                        <select
+                          [attr.data-testid]="'dish-row-strategy-' + dish.code"
+                          [ngModel]="dish.inventoryStrategy || 'DISH_AS_INVENTORY_UNIT'"
+                          (ngModelChange)="onRowInventoryStrategyChange(dish, $event)"
+                          [disabled]="updatingStrategyDishId() === dish.dishId"
+                          class="text-xs font-medium px-2 py-1 rounded border border-border dark:border-darkborder bg-white dark:bg-dark text-link dark:text-white focus:border-primary focus:outline-none"
+                          title="Estrategia de descuento de inventario (ADR-0015)"
+                        >
+                          @for (opt of availableRowStrategyOptions(); track opt.value) {
+                            <option [value]="opt.value">{{ opt.shortLabel }}</option>
+                          }
+                        </select>
                       }
                     </td>
 
-                    <!-- Acciones -->
-                    <td class="py-3 px-3 whitespace-nowrap text-right space-x-1">
-                      <!-- Ver Receta BOM -->
-                      <button
-                        type="button"
-                        data-testid="view-recipe-btn"
-                        (click)="openRecipeModal(dish)"
-                        class="btn-light-primary text-xs py-1.5 px-2.5 rounded"
-                        title="Ver y editar receta técnica (BOM)"
-                      >
-                        <span>🧪</span> Receta BOM
-                      </button>
+                    <!-- Precio -->
+                    <td class="py-2.5 px-2 whitespace-nowrap font-bold" [ngClass]="dish.hasOverride ? 'text-primary' : 'text-link dark:text-white'">
+                      <div>Bs. {{ dish.effectivePrice.toFixed(2) }}</div>
+                      @if (dish.hasOverride) {
+                        <div class="text-[11px] font-normal text-bodytext/70 dark:text-darklink/70">
+                          Base: Bs. {{ dish.basePrice.toFixed(2) }}
+                        </div>
+                      }
+                    </td>
 
-                      <!-- Ajustar Sucursal -->
-                      <button
-                        type="button"
-                        data-testid="override-branch-btn"
-                        (click)="openOverrideModal(dish)"
-                        class="btn-outline-primary text-xs py-1.5 px-2.5 rounded"
-                        title="Sobreescribir precio o disponibilidad en esta sucursal"
-                      >
-                        <span>⚙️</span> Ajustar Sucursal
-                      </button>
+                    <!-- Disponibilidad y Estado (3 estados ortogonales ADR-0039 / Badges WCAG) -->
+                    <td class="py-2.5 px-2 whitespace-nowrap">
+                      @if (dish.isActive === false) {
+                        <app-badge color="neutral" size="sm" [dot]="true" data-testid="dish-paused-badge">
+                          Deshabilitado
+                        </app-badge>
+                      } @else if (dish.isAvailable) {
+                        <app-badge color="success" size="sm" [dot]="true" data-testid="dish-available-badge">
+                          Disponible
+                        </app-badge>
+                      } @else {
+                        <app-badge color="warning" size="sm" [dot]="true" data-testid="dish-unavailable-badge">
+                          Agotado en sucursal
+                        </app-badge>
+                      }
+                    </td>
 
-                      <!-- Clonar Plato -->
-                      <button
-                        type="button"
-                        data-testid="clone-dish-btn"
-                        (click)="openCloneModal(dish)"
-                        class="btn-secondary text-xs py-1.5 px-2.5 rounded"
-                        title="Crear copia local exclusiva de sucursal"
-                      >
-                        <span>📑</span> Clonar
-                      </button>
+                    <!-- Acciones (Suite Solar Offline-First, sin Foto/Composición/Ajustar) -->
+                    <td class="py-2.5 px-2 whitespace-nowrap text-right">
+                      <div class="inline-flex items-center justify-end gap-1">
+                        <!-- Editar -->
+                        <button
+                          type="button"
+                          data-testid="edit-dish-btn"
+                          (click)="openEditDishModal(dish)"
+                          class="btn-outline-secondary !text-[11px] !py-1 !px-2 rounded inline-flex items-center gap-1 cursor-pointer"
+                          title="Editar datos, composición y precio del ítem"
+                        >
+                          <app-icon name="pen-new-square" size="xs"></app-icon>
+                          <span>Editar</span>
+                        </button>
+
+                        <!-- Clonar / Duplicar -->
+                        <button
+                          type="button"
+                          data-testid="clone-dish-btn"
+                          (click)="openCloneModal(dish)"
+                          class="btn-light-secondary !text-[11px] !py-1 !px-2 rounded inline-flex items-center gap-1 cursor-pointer"
+                          [title]="isMultiBranchUser() ? 'Clonar ítem hacia otra sucursal o duplicar en esta' : 'Duplicar ítem en esta sucursal'"
+                        >
+                          <app-icon name="copy" size="xs"></app-icon>
+                          <span>{{ isMultiBranchUser() ? 'Clonar' : 'Duplicar' }}</span>
+                        </button>
+
+                        <!-- Deshabilitar / Habilitar -->
+                        @if (dish.isActive === false) {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'reactivate-dish-' + dish.code"
+                            (click)="reactivateEntity('DISH', dish.dishId, dish.name)"
+                            class="btn-light-primary !text-[11px] !py-1 !px-2 rounded inline-flex items-center gap-1 cursor-pointer"
+                            title="Habilitar producto/servicio"
+                          >
+                            <app-icon name="check-circle" size="xs"></app-icon>
+                            <span>Habilitar</span>
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            [attr.data-testid]="'pause-dish-' + dish.code"
+                            (click)="openLifecycleAction('DISH', dish.dishId, dish.name, 'DISABLE')"
+                            class="px-2 py-1 text-[11px] rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer inline-flex items-center gap-1"
+                            title="Deshabilitar producto/servicio (evaluando impacto en combos y listas)"
+                          >
+                            <app-icon name="power" size="xs"></app-icon>
+                            <span>Deshabilitar</span>
+                          </button>
+                        }
+
+                        @if (canDeleteCatalog()) {
+                          <!-- Archivar (Soft Delete) -->
+                          <button
+                            type="button"
+                            [attr.data-testid]="'delete-dish-' + dish.code"
+                            (click)="requestDeleteDish(dish)"
+                            class="px-2 py-1 text-[11px] rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center gap-1"
+                            title="Archivar (eliminación suave)"
+                          >
+                            <app-icon name="trash-bin" size="xs"></app-icon>
+                          </button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
+          <app-table-pagination
+            [page]="dishesPage()"
+            [pageSize]="dishesPageSize()"
+            [totalItems]="filteredDishes().length"
+            itemLabel="productos y servicios"
+            testId="dishes-pagination"
+            (pageChange)="dishesPage.set($event)"
+            (pageSizeChange)="dishesPageSize.set($event); dishesPage.set(0)"
+          />
         }
       </div>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- TAB 2: Insumos y Recetas -->
+  <!-- TAB: Reglas de Precios (TASK-813) -->
   <!-- ========================================================================= -->
-  @if (activeTab() === 'ingredients') {
-    <div class="card">
-      <div class="card-body p-5 sm:p-6 space-y-4">
-        <!-- Buscador de Insumos -->
-        <div class="flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div class="relative w-full sm:w-80">
-            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-bodytext/60">
-              🔍
-            </span>
-            <input
-              type="text"
-              data-testid="ingredient-search-input"
-              [ngModel]="searchIngredientQuery()"
-              (ngModelChange)="searchIngredientQuery.set($event)"
-              placeholder="Buscar insumo o unidad..."
-              class="form-control pl-9 text-sm"
-            />
-          </div>
-          <p class="text-xs text-bodytext/70 dark:text-darklink/70">
-            {{ filteredIngredients().length }} insumos registrados en el maestro
-          </p>
-        </div>
-
-        <!-- Tabla de Insumos -->
-        @if (filteredIngredients().length === 0) {
-          <div class="py-12 text-center text-bodytext dark:text-darklink">
-            <span class="text-4xl block mb-2">🥕</span>
-            <p class="text-base font-semibold">No hay insumos registrados</p>
-            <p class="text-xs text-bodytext/70 mt-1">Haga clic en "Nuevo Insumo" para registrar ingredientes de cocina.</p>
-          </div>
-        } @else {
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-border dark:border-darkborder text-xs font-bold uppercase text-bodytext/70 dark:text-darklink/70">
-                  <th class="py-3 px-3">Nombre del Insumo</th>
-                  <th class="py-3 px-3">Unidad de Medida</th>
-                  <th class="py-3 px-3">Alerta de Stock Mínimo</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y border-border dark:divide-darkborder text-sm">
-                @for (ing of filteredIngredients(); track ing.id) {
-                  <tr class="hover:bg-lightgray/50 dark:hover:bg-dark/40 transition-colors">
-                    <td class="py-3 px-3 font-semibold text-link dark:text-white">
-                      {{ ing.name }}
-                    </td>
-                    <td class="py-3 px-3 whitespace-nowrap">
-                      <span class="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-lightsecondary text-secondary">
-                        {{ ing.unitOfMeasure }}
-                      </span>
-                    </td>
-                    <td class="py-3 px-3 whitespace-nowrap">
-                      <span class="px-2 py-0.5 rounded text-xs font-semibold bg-lightwarning text-warning">
-                        ⚠️ Min: {{ ing.minStockAlert }} {{ ing.unitOfMeasure }}
-                      </span>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </div>
-    </div>
+  @if (activeTab() === 'rules') {
+    <app-pricing-rules-panel [dishes]="activeDishes()" />
   }
 
   <!-- ========================================================================= -->
@@ -372,20 +368,698 @@
           <div class="py-12 text-center text-bodytext dark:text-darklink">
             <span class="text-4xl block mb-2">🏷️</span>
             <p class="text-base font-semibold">No hay categorías configuradas</p>
-            <p class="text-xs text-bodytext/70 mt-1">Cree categorías para clasificar los platos de su menú.</p>
+            <p class="text-xs text-bodytext/70 mt-1">Cree categorías para organizar los productos y servicios de su catálogo.</p>
           </div>
         } @else {
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             @for (cat of categories(); track cat.id) {
               <div class="p-4 rounded-md border border-border dark:border-darkborder bg-white dark:bg-darkcard shadow-sm flex items-center justify-between">
                 <div class="flex items-center space-x-3">
-                  <div class="text-2xl w-10 h-10 rounded-md bg-lightprimary flex items-center justify-center">
-                    {{ cat.icon || '🍽️' }}
+                  <div class="text-2xl w-10 h-10 shrink-0 overflow-hidden rounded-md bg-lightprimary flex items-center justify-center">
+                    {{ categoryEmoji(cat.icon) }}
                   </div>
                   <div>
-                    <h3 class="font-semibold text-link dark:text-white text-sm">{{ cat.name }}</h3>
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="font-semibold text-link dark:text-white text-sm">{{ cat.name }}</h3>
+                      @if (cat.codePrefix) {
+                        <span class="px-1.5 py-0.5 rounded bg-lightprimary dark:bg-darkborder text-primary font-mono text-[10px] font-bold" data-testid="category-prefix-badge">
+                          {{ cat.codePrefix }}
+                        </span>
+                      }
+                      @if (cat.isActive === false) {
+                        <app-badge color="neutral" size="sm" [dot]="true">
+                          Deshabilitada
+                        </app-badge>
+                      }
+                    </div>
                     <p class="text-xs text-bodytext/70 dark:text-darklink/70">Orden: {{ cat.sortOrder }}</p>
                   </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="edit-category-btn"
+                    (click)="openEditCategoryModal(cat)"
+                    class="p-1.5 rounded hover:bg-lightgray dark:hover:bg-darkborder text-xs text-bodytext hover:text-primary transition-colors cursor-pointer"
+                    title="Editar categoría"
+                  >
+                    <app-icon name="pen-new-square" size="xs"></app-icon>
+                  </button>
+                  @if (cat.isActive === false) {
+                    <button
+                      type="button"
+                      (click)="reactivateEntity('CATEGORY', cat.id, cat.name)"
+                      class="p-1.5 rounded hover:bg-emerald-500/10 text-xs text-emerald-600 cursor-pointer"
+                      title="Habilitar categoría"
+                    >
+                      <app-icon name="check-circle" size="xs"></app-icon>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="openLifecycleAction('CATEGORY', cat.id, cat.name, 'DISABLE')"
+                      class="p-1.5 rounded hover:bg-amber-500/10 text-xs text-amber-600 cursor-pointer"
+                      title="Deshabilitar categoría"
+                    >
+                      <app-icon name="power" size="xs"></app-icon>
+                    </button>
+                  }
+                  @if (canDeleteCatalog()) {
+                    <button
+                      type="button"
+                      data-testid="delete-category-btn"
+                      [disabled]="categories().length <= 1"
+                      (click)="requestDeleteCategory(cat)"
+                      class="p-1.5 rounded hover:bg-error/10 text-xs text-bodytext hover:text-error transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      [title]="categories().length <= 1 ? 'Debe existir al menos una categoría activa' : 'Archivar categoría'"
+                    >
+                      <app-icon name="trash-bin" size="xs"></app-icon>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 4: Combos y Packs (Listado + Panel Dinámico Embebido)                 -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'combos') {
+    @if (isComboEditorOpen()) {
+      <!-- Panel Embebido Crear / Editar Combo en z-index base (sin backdrop modal) -->
+      <div class="card" data-testid="combo-editor-panel">
+        <div class="card-body p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border dark:border-darkborder">
+            <div>
+              <h2 class="card-title text-base sm:text-lg flex items-center gap-2">
+                <span>🍱</span>
+                <span>{{ editingComboId() ? 'Editar Combo: ' + comboForm.name : 'Nuevo Combo o Pack' }}</span>
+              </h2>
+              <p class="card-subtitle text-xs">
+                Define ítems fijos, opciones específicas o bloques dinámicos por categoría del catálogo (0..*) y asigna grupos de complementos.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="back-to-combos-btn"
+              (click)="closeComboModal()"
+              class="btn-light-primary text-xs px-3 py-2 rounded-md font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <span>←</span>
+              <span>Volver a Combos</span>
+            </button>
+          </div>
+
+          @if (formErrorMessage(); as formErr) {
+            <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span>⚠️</span>
+                <span>{{ formErr }}</span>
+              </div>
+              <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+            </div>
+          }
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Columna Izquierda: Definición Base y Precio Base Destacado -->
+            <div class="lg:col-span-5 space-y-4 p-4 sm:p-5 rounded-xl border border-border dark:border-darkborder bg-lightgray/25 dark:bg-darkborder/15">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="comboCode" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink block">Código / SKU *</label>
+                  <button
+                    type="button"
+                    data-testid="suggest-combo-code-btn"
+                    (click)="suggestComboCodeManually()"
+                    [disabled]="!comboForm.categoryId || isSuggestingComboCode()"
+                    class="text-[11px] text-primary hover:text-primaryemphasis font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                    title="Sugerir siguiente código disponible para esta categoría"
+                  >
+                    <span>🪄</span>
+                    <span>{{ isSuggestingComboCode() ? 'Calculando...' : 'Sugerir Código' }}</span>
+                  </button>
+                </div>
+                <input
+                  id="comboCode"
+                  type="text"
+                  [(ngModel)]="comboForm.code"
+                  (input)="onComboCodeManualInput()"
+                  placeholder="Ej. PLA-1"
+                  class="form-control font-mono uppercase"
+                  data-testid="combo-code-input"
+                />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="comboCategory" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink block">Categoría *</label>
+                  @if (!hasComboCategory()) {
+                    <button
+                      type="button"
+                      data-testid="quick-create-combo-category-btn"
+                      (click)="createQuickComboCategory()"
+                      [disabled]="isActionLoading()"
+                      class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      + Crear categoría "Combos"
+                    </button>
+                  }
+                </div>
+                <select
+                  id="comboCategory"
+                  [ngModel]="comboForm.categoryId"
+                  (ngModelChange)="onComboCategoryChange($event)"
+                  class="form-control cursor-pointer"
+                  data-testid="combo-category-select"
+                >
+                  @for (cat of categories(); track cat.id) {
+                    <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }}{{ cat.codePrefix ? ' (' + cat.codePrefix + ')' : '' }}</option>
+                  }
+                </select>
+                @if (!hasComboCategory()) {
+                  <p class="text-[11px] text-bodytext/75 dark:text-darklink/75 mt-1">
+                    Sugerencia: puedes crear una categoría dedicada "Combos" o elegir cualquier categoría existente.
+                  </p>
+                }
+              </div>
+
+              <div>
+                <label for="comboName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Nombre *</label>
+                <input id="comboName" type="text" [(ngModel)]="comboForm.name" placeholder="Ej. Pack Mensual + Suplemento" class="form-control" data-testid="combo-name-input" />
+              </div>
+
+              <div>
+                <label for="comboDescription" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Descripción</label>
+                <input id="comboDescription" type="text" [(ngModel)]="comboForm.description" placeholder="Ej. Incluye ítem principal, adicional a elección y complemento" class="form-control" />
+              </div>
+
+              <div>
+                <label for="comboSortOrder" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Prioridad Visual en POS (menor = primero)</label>
+                <input
+                  id="comboSortOrder"
+                  type="number"
+                  min="0"
+                  step="1"
+                  [(ngModel)]="comboForm.sortOrder"
+                  data-testid="combo-sort-order-input"
+                  class="form-control font-mono"
+                />
+              </div>
+
+              <!-- Tarjeta Destacada de Precio Base con Auto-Cálculo -->
+              <div class="p-3.5 rounded-xl border-2 border-primary/40 bg-lightprimary/35 dark:bg-primary/10 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="comboPrice" class="text-xs font-bold uppercase tracking-wider text-primary block">
+                    Precio Base de Venta (Bs.) *
+                  </label>
+                  @if (computeComboComponentsPrice() > 0) {
+                    <button
+                      type="button"
+                      data-testid="recalculate-combo-price-btn"
+                      (click)="recalculateComboAutoPrice(true)"
+                      class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      ↻ Suma fijos: Bs {{ computeComboComponentsPrice() | number: '1.2-2' }}
+                    </button>
+                  }
+                </div>
+                <input
+                  id="comboPrice"
+                  type="number"
+                  step="0.50"
+                  min="0"
+                  [ngModel]="comboForm.basePrice"
+                  (ngModelChange)="onComboPriceManualInput($event)"
+                  class="form-control font-bold text-base font-mono text-link dark:text-white"
+                  data-testid="combo-price-input"
+                />
+                <p class="text-[11px] text-bodytext dark:text-darklink leading-snug" data-testid="combo-price-helper">
+                  Si dejas el precio en 0 (o sin edición manual), se calcula automáticamente sumando los ítems fijos incluidos.
+                </p>
+              </div>
+            </div>
+
+            <!-- Columna Derecha: Componentes del Combo y Complementos -->
+            <div class="lg:col-span-7 space-y-4">
+              <!-- Componentes del Combo -->
+              <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-link dark:text-white">Componentes del Combo</h4>
+                    <p class="text-[11px] text-bodytext dark:text-darklink">Configura bloques fijos, opciones específicas o dinámicos por categoría (con mínimo y máximo 0..*).</p>
+                  </div>
+                  <button type="button" (click)="addComboItem()" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer" data-testid="add-combo-item-btn">
+                    ＋ Agregar Bloque
+                  </button>
+                </div>
+
+                @for (item of comboForm.items; track $index; let idx = $index) {
+                  <div class="p-3.5 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-3" [attr.data-testid]="'combo-item-block-' + idx">
+                    <div class="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        [(ngModel)]="item.name"
+                        placeholder="Nombre del bloque (ej. Postre opcional)"
+                        class="form-control text-xs flex-1"
+                        [attr.data-testid]="'combo-item-name-' + idx"
+                      />
+                      @if (item.selectionSource !== 'CATEGORY') {
+                        <input
+                          type="number"
+                          min="1"
+                          [ngModel]="item.quantity"
+                          (ngModelChange)="onComboFixedQtyChange(item, $event)"
+                          class="form-control text-xs w-16 text-center"
+                          title="Cantidad fija"
+                        />
+                      }
+                      <button type="button" (click)="removeComboItem(idx)" class="text-error text-xs font-bold px-2 py-1 cursor-pointer" title="Quitar bloque">🗑️</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <select
+                        [ngModel]="item.selectionSource || 'FIXED'"
+                        (ngModelChange)="onComboItemSourceChange(item, $event)"
+                        class="form-control text-xs cursor-pointer"
+                        [attr.data-testid]="'combo-item-source-' + idx"
+                      >
+                        <option value="FIXED">Ítem Fijo (Sin elección)</option>
+                        <option value="SPECIFIC_OPTIONS">Elegir entre opciones específicas</option>
+                        <option value="CATEGORY">Categoría del Catálogo (Dinámico)</option>
+                        @if (item.selectionSource === 'MENU_COURSE') {
+                          <option value="MENU_COURSE">Agrupación de Lista (Legado)</option>
+                        }
+                      </select>
+
+                      @if (item.selectionSource === 'CATEGORY') {
+                        <select
+                          [(ngModel)]="item.categoryId"
+                          class="form-control text-xs cursor-pointer"
+                          [attr.data-testid]="'combo-item-category-' + idx"
+                        >
+                          @for (cat of categories(); track cat.id) {
+                            <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }}</option>
+                          }
+                        </select>
+                      } @else if (item.selectionSource === 'MENU_COURSE') {
+                        <select [(ngModel)]="item.courseType" class="form-control text-xs cursor-pointer">
+                          @for (ct of courseTypes; track ct.value) {
+                            <option [value]="ct.value">{{ ct.label }}</option>
+                          }
+                        </select>
+                      } @else if (item.selectionSource === 'FIXED') {
+                        <app-searchable-select
+                          [options]="dishSelectOptions()"
+                          [value]="item.defaultDishId || ''"
+                          (valueChange)="onComboFixedDishChange(item, $event)"
+                          [compact]="true"
+                          [allowClear]="false"
+                          placeholder="Buscar ítem fijo por código o nombre..."
+                          searchPlaceholder="Buscar producto o servicio..."
+                          [testId]="'combo-fixed-dish-' + idx"
+                        />
+                      }
+                    </div>
+
+                    @if (item.selectionSource === 'CATEGORY') {
+                      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-center pt-1">
+                        <div>
+                          <label [for]="'comboItemMin' + idx" class="text-[11px] font-semibold text-bodytext dark:text-darklink block mb-1">
+                            Mínimo (0 = opcional)
+                          </label>
+                          <input
+                            [id]="'comboItemMin' + idx"
+                            type="number"
+                            min="0"
+                            [ngModel]="item.minSelections ?? 0"
+                            (ngModelChange)="onComboItemMinChange(item, $event)"
+                            class="form-control text-xs"
+                            [attr.data-testid]="'combo-item-min-' + idx"
+                          />
+                        </div>
+                        <div>
+                          <label [for]="'comboItemMax' + idx" class="text-[11px] font-semibold text-bodytext dark:text-darklink block mb-1">
+                            Máximo (1..* selecciones)
+                          </label>
+                          <input
+                            [id]="'comboItemMax' + idx"
+                            type="number"
+                            min="1"
+                            [(ngModel)]="item.maxSelections"
+                            class="form-control text-xs"
+                            [attr.data-testid]="'combo-item-max-' + idx"
+                          />
+                        </div>
+                        <div class="col-span-2 sm:col-span-1 text-[11px] text-bodytext dark:text-darklink pt-4">
+                          @if ((item.minSelections ?? 0) === 0) {
+                            <span class="px-2 py-0.5 rounded bg-lightinfo text-info font-semibold">Opcional ({{ item.minSelections ?? 0 }}..{{ item.maxSelections ?? 1 }})</span>
+                          } @else {
+                            <span class="px-2 py-0.5 rounded bg-lightprimary text-primary font-semibold">Obligatorio ({{ item.minSelections }}..{{ item.maxSelections ?? 1 }})</span>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    @if (item.selectionSource === 'SPECIFIC_OPTIONS') {
+                      <div class="pl-3 border-l-2 border-primary/40 space-y-2">
+                        <div class="flex items-center justify-between">
+                          <span class="text-[11px] font-semibold text-bodytext dark:text-darklink">Productos/Servicios permitidos y recargo opcional:</span>
+                          <button type="button" (click)="addComboItemOption(item)" class="text-xs text-primary font-semibold hover:underline cursor-pointer">
+                            ＋ Opción
+                          </button>
+                        </div>
+                        @for (opt of item.options || []; track $index; let optIdx = $index) {
+                          <div class="flex items-center gap-2">
+                            <div class="flex-1 min-w-0">
+                              <app-searchable-select
+                                [options]="dishSelectOptions()"
+                                [value]="opt.dishId || ''"
+                                (valueChange)="opt.dishId = $event"
+                                [compact]="true"
+                                [allowClear]="false"
+                                placeholder="Buscar ítem por código o nombre..."
+                                searchPlaceholder="Buscar producto o servicio..."
+                                [testId]="'combo-opt-dish-' + idx + '-' + optIdx"
+                              />
+                            </div>
+                            <input
+                              type="number"
+                              step="0.50"
+                              [(ngModel)]="opt.priceAdjustment"
+                              placeholder="+Bs."
+                              class="form-control text-xs w-24 shrink-0"
+                              title="Recargo opcional en Bs."
+                            />
+                            <button type="button" (click)="removeComboItemOption(item, optIdx)" class="text-error text-xs px-1 cursor-pointer shrink-0">✕</button>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- Grupos de Complementos / Extras del Combo -->
+              @if (modifierGroups().length > 0) {
+                <div class="space-y-2 pt-4 border-t border-border dark:border-darkborder" data-testid="combo-modifier-groups">
+                  <span class="text-xs font-bold uppercase tracking-wider text-link dark:text-white block">
+                    Complementos / Extras del Combo (Opcional)
+                  </span>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/20 dark:bg-darkborder/10">
+                    @for (mg of modifierGroups(); track mg.id) {
+                      <label class="flex items-center gap-2 text-xs text-link dark:text-white cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          [checked]="isComboModifierGroupSelected(mg.id)"
+                          (change)="toggleComboModifierGroup(mg.id)"
+                          [attr.data-testid]="'combo-mg-' + mg.id"
+                          class="w-4 h-4 rounded text-primary border-border focus:ring-primary"
+                        />
+                        <span class="truncate">{{ mg.name }} ({{ mg.modifiers.length }})</span>
+                      </label>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
+            <button type="button" (click)="closeComboModal()" class="btn-light-primary text-xs">Volver a Combos</button>
+            <button type="button" (click)="saveCombo()" [disabled]="isActionLoading()" class="btn text-xs" data-testid="save-combo-btn">
+              {{ isActionLoading() ? 'Guardando...' : (editingComboId() ? 'Guardar Cambios' : 'Crear Combo') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="card">
+        <div class="card-body p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+            <div class="relative flex-1 max-w-md">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-bodytext text-sm">🔍</span>
+              <input
+                type="text"
+                placeholder="Buscar combos por nombre o código..."
+                [ngModel]="searchComboQuery()"
+                (ngModelChange)="searchComboQuery.set($event)"
+                class="form-control pl-9"
+                data-testid="search-combo-input"
+              />
+            </div>
+            <p class="text-xs text-bodytext dark:text-darklink">
+              Los combos dinámicos por categoría se adaptan automáticamente a los productos y servicios disponibles en el catálogo o lista de venta activa.
+            </p>
+          </div>
+
+          @if (filteredCombos().length === 0) {
+            <div class="py-12 text-center space-y-2 border border-dashed border-border dark:border-darkborder rounded-[7px]">
+              <div class="text-3xl">🍱</div>
+              <h3 class="text-sm font-semibold text-link dark:text-white">No hay combos registrados</h3>
+              <p class="text-xs text-bodytext dark:text-darklink max-w-md mx-auto">
+                Crea paquetes fijos, paquetes con opciones específicas o combos dinámicos ligados a categorías reales del catálogo (0..*).
+              </p>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              @for (combo of filteredCombos(); track combo.id) {
+                <div class="p-4 rounded-[7px] border border-border dark:border-darkborder bg-surface dark:bg-darksurface flex flex-col justify-between gap-3">
+                  <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="badge-pill bg-lightprimary text-primary font-mono text-[11px]">{{ combo.code }}</span>
+                          @if (combo.isActive === false) {
+                            <app-badge color="neutral" size="sm" [dot]="true">
+                              Deshabilitado
+                            </app-badge>
+                          }
+                        </div>
+                        <h4 class="font-bold text-sm text-link dark:text-white mt-1">{{ combo.name }}</h4>
+                        @if (combo.description) {
+                          <p class="text-xs text-bodytext dark:text-darklink line-clamp-2">{{ combo.description }}</p>
+                        }
+                      </div>
+                      <span class="font-bold text-sm text-success shrink-0">Bs. {{ combo.basePrice | number:'1.2-2' }}</span>
+                    </div>
+
+                    <div class="space-y-1 pt-2 border-t border-border/60 dark:border-darkborder/60">
+                      @for (it of combo.items; track it.id || it.name) {
+                        <div class="flex items-center justify-between text-xs gap-2">
+                          <span class="text-link dark:text-white truncate">
+                            • {{ it.selectionSource === 'CATEGORY' ? '' : it.quantity + 'x ' }}{{ it.name }}
+                          </span>
+                          <span class="text-[11px] px-2 py-0.5 rounded bg-lightgray dark:bg-darkborder/40 text-bodytext dark:text-darklink shrink-0">
+                            {{ getComboSourceLabel(it) }}
+                          </span>
+                        </div>
+                      }
+                    </div>
+
+                    @if (combo.modifierGroups && combo.modifierGroups.length > 0) {
+                      <div class="flex flex-wrap gap-1 pt-1">
+                        @for (mg of combo.modifierGroups; track mg.id) {
+                          <span class="text-[10px] px-1.5 py-0.5 rounded bg-lightwarning text-warning font-semibold">
+                            🧂 {{ mg.name }}
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60 dark:border-darkborder/60">
+                    <button
+                      type="button"
+                      (click)="openEditComboModal(combo)"
+                      class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer inline-flex items-center gap-1"
+                      [attr.data-testid]="'edit-combo-' + combo.code"
+                    >
+                      <app-icon name="pen-new-square" size="xs"></app-icon>
+                      <span>Editar</span>
+                    </button>
+                    @if (combo.isActive === false) {
+                      <button
+                        type="button"
+                        (click)="reactivateEntity('COMBO', combo.id, combo.name)"
+                        class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <app-icon name="check-circle" size="xs"></app-icon>
+                        <span>Habilitar</span>
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        (click)="openLifecycleAction('COMBO', combo.id, combo.name, 'DISABLE')"
+                        class="px-2.5 py-1 text-xs rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <app-icon name="power" size="xs"></app-icon>
+                        <span>Deshabilitar</span>
+                      </button>
+                    }
+                    @if (canDeleteCatalog()) {
+                      <button
+                        type="button"
+                        (click)="requestDeleteCombo(combo)"
+                        class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center gap-1"
+                        [attr.data-testid]="'delete-combo-' + combo.code"
+                      >
+                        <app-icon name="trash-bin" size="xs"></app-icon>
+                        <span>Archivar</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 5: Complementos / Extras (ModifierGroups) -->
+  <!-- ========================================================================= -->
+  @if (activeTab() === 'modifiers') {
+    <div class="card">
+      <div class="card-body p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+          <div class="relative flex-1 max-w-md">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-bodytext text-sm pointer-events-none">🔍</span>
+            <input
+              type="text"
+              placeholder="Buscar grupos o extras (ej. Dosis adicional, Empaque, Adicionales)..."
+              [ngModel]="searchModifierQuery()"
+              (ngModelChange)="searchModifierQuery.set($event)"
+              class="form-control !pl-10 text-sm"
+              data-testid="search-modifier-input"
+            />
+          </div>
+          <div class="flex items-center gap-2">
+            <p class="text-xs text-bodytext dark:text-darklink">
+              Asocia estos grupos al crear o editar productos y servicios. Pueden descontar stock en Kardex.
+            </p>
+            <button
+              type="button"
+              data-testid="modifiers-help-btn"
+              (click)="showModifiersHelp.set(!showModifiersHelp())"
+              class="btn-light-primary text-xs px-2.5 py-1 rounded shrink-0 cursor-pointer"
+            >
+              ❓ ¿Qué es esto?
+            </button>
+          </div>
+        </div>
+
+        @if (showModifiersHelp()) {
+          <div
+            data-testid="modifiers-help-panel"
+            class="p-4 rounded-[7px] bg-lightprimary/40 dark:bg-primary/10 border border-primary/25 text-xs space-y-2"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-sm text-link dark:text-white">¿Cómo funcionan los Complementos / Extras?</strong>
+              <button type="button" (click)="showModifiersHelp.set(false)" class="text-bodytext hover:text-link font-bold cursor-pointer">&times;</button>
+            </div>
+            <p class="text-bodytext dark:text-darklink">
+              Son opciones personalizables (obligatorias u opcionales) que se eligen en el POS al vender un producto o servicio. Cada opción puede sumar un recargo opcional y descontar automáticamente una <strong>Materia Prima</strong> o un <strong>Ítem Directo de Inventario</strong> en Kardex:
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
+              <div class="p-2.5 rounded bg-surface dark:bg-dark border border-border dark:border-darkborder">
+                <strong class="block text-link dark:text-white mb-0.5">🏋️ Gimnasio / Bienestar</strong>
+                <span class="text-bodytext dark:text-darklink">Scoop extra de proteína, alquiler de toalla, acceso a locker VIP o botella de agua.</span>
+              </div>
+              <div class="p-2.5 rounded bg-surface dark:bg-dark border border-border dark:border-darkborder">
+                <strong class="block text-link dark:text-white mb-0.5">🍔 Gastronomía</strong>
+                <span class="text-bodytext dark:text-darklink">Término de cocción, porción extra de queso/tocino o elección de guarnición.</span>
+              </div>
+              <div class="p-2.5 rounded bg-surface dark:bg-dark border border-border dark:border-darkborder">
+                <strong class="block text-link dark:text-white mb-0.5">🛍️ Comercio / Servicios</strong>
+                <span class="text-bodytext dark:text-darklink">Envoltura de regalo, extensión de garantía, talla/variante o accesorio adicional.</span>
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (filteredModifierGroups().length === 0) {
+          <div class="py-12 text-center space-y-2 border border-dashed border-border dark:border-darkborder rounded-[7px]">
+            <div class="text-3xl">✨</div>
+            <h3 class="text-sm font-semibold text-link dark:text-white">No hay grupos de complementos</h3>
+            <p class="text-xs text-bodytext dark:text-darklink max-w-md mx-auto">
+              Crea grupos de adicionales o variantes opcionales y vincúlalos a tus productos, servicios o combos.
+            </p>
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            @for (group of filteredModifierGroups(); track group.id) {
+              <div class="p-4 rounded-[7px] border border-border dark:border-darkborder bg-surface dark:bg-darksurface flex flex-col justify-between gap-3">
+                <div class="space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <h4 class="font-bold text-sm text-link dark:text-white">{{ group.name }}</h4>
+                        @if (group.isActive === false) {
+                          <app-badge color="neutral" size="sm" [dot]="true">
+                            Deshabilitado
+                          </app-badge>
+                        }
+                      </div>
+                      <span class="text-[11px] text-bodytext dark:text-darklink">
+                        {{ group.isRequired ? 'Obligatorio' : 'Opcional' }} • Mín {{ group.minSelectable }} / Máx {{ group.maxSelectable }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="space-y-1 pt-2 border-t border-border/60 dark:border-darkborder/60">
+                    @for (mod of group.modifiers; track mod.id) {
+                      <div class="flex items-center justify-between text-xs gap-2">
+                        <span class="text-link dark:text-white truncate">• {{ mod.name }}</span>
+                        <span class="font-semibold text-primary shrink-0">
+                          {{ mod.additionalPrice > 0 ? '+ Bs. ' + (mod.additionalPrice | number:'1.2-2') : 'Incluido' }}
+                        </span>
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60 dark:border-darkborder/60">
+                  <button
+                    type="button"
+                    (click)="openEditModifierGroupModal(group)"
+                    class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <app-icon name="pen-new-square" size="xs"></app-icon>
+                    <span>Editar</span>
+                  </button>
+                  @if (group.isActive === false) {
+                    <button
+                      type="button"
+                      (click)="reactivateEntity('MODIFIER_GROUP', group.id, group.name)"
+                      class="btn-light-primary px-2.5 py-1 text-xs cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <app-icon name="check-circle" size="xs"></app-icon>
+                      <span>Habilitar</span>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="openLifecycleAction('MODIFIER_GROUP', group.id, group.name, 'DISABLE')"
+                      class="px-2.5 py-1 text-xs rounded border border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <app-icon name="power" size="xs"></app-icon>
+                      <span>Deshabilitar</span>
+                    </button>
+                  }
+                  @if (canDeleteCatalog()) {
+                    <button
+                      type="button"
+                      (click)="requestDeleteModifierGroup(group)"
+                      class="px-2.5 py-1 text-xs rounded border border-error/30 text-error hover:bg-error/10 cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <app-icon name="trash-bin" size="xs"></app-icon>
+                      <span>Archivar</span>
+                    </button>
+                  }
                 </div>
               </div>
             }
@@ -396,541 +1070,977 @@
   }
 </div>
 
-<!-- =========================================================================== -->
-<!-- MODAL: Crear Plato -->
-<!-- =========================================================================== -->
-@if (showCreateDishModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card max-w-lg w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
-      <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
-        <div>
-          <h2 class="card-title text-base">Nuevo Plato en Catálogo Maestro</h2>
-          <p class="card-subtitle text-xs">Define el ítem principal que estará disponible para la venta.</p>
-        </div>
-        <button type="button" (click)="closeCreateDishModal()" class="text-bodytext hover:text-link text-xl font-bold">&times;</button>
-      </div>
-
-      <div class="space-y-4 py-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="newDishCode" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Código *</label>
-            <input
-              id="newDishCode"
-              type="text"
-              data-testid="new-dish-code"
-              [(ngModel)]="newDishForm.code"
-              placeholder="Ej. PL01"
-              class="form-control"
-            />
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: Crear / Editar Producto o Servicio (3 Steps + BOM)      -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    pageDrawer
+    data-testid="dish-drawer"
+    [isOpen]="showCreateDishModal()"
+    [title]="editingDishId() ? 'Editar Producto / Servicio' : 'Nuevo Producto / Servicio'"
+    [subtitle]="'Sucursal: ' + activeBranchName() + ' · Datos, inventario/BOM y presentación.'"
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeCreateDishModal()"
+  >
+    <div class="space-y-4">
+      @if (formErrorMessage(); as formErr) {
+        <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span>⚠️</span>
+            <span>{{ formErr }}</span>
           </div>
-          <div>
-            <label for="newDishCategory" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Categoría *</label>
-            <select
-              id="newDishCategory"
-              data-testid="new-dish-category"
-              [(ngModel)]="newDishForm.categoryId"
-              class="form-control"
-            >
-              @for (cat of categories(); track cat.id) {
-                <option [value]="cat.id">{{ cat.name }}</option>
-              }
-            </select>
-          </div>
+          <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
         </div>
+      }
 
-        <div>
-          <label for="newDishName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Nombre del Plato *</label>
-          <input
-            id="newDishName"
-            type="text"
-            data-testid="new-dish-name"
-            [(ngModel)]="newDishForm.name"
-            placeholder="Ej. Hamburguesa Clásica Artesanal"
-            class="form-control"
-          />
-        </div>
-
-        <div>
-          <label for="newDishPrice" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Precio de Venta Base (Bs.) *</label>
-          <input
-            id="newDishPrice"
-            type="number"
-            data-testid="new-dish-price"
-            [(ngModel)]="newDishForm.salePrice"
-            min="0"
-            step="0.5"
-            class="form-control"
-          />
-        </div>
-
-        <div>
-          <label for="newDishDescription" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Descripción</label>
-          <textarea
-            id="newDishDescription"
-            data-testid="new-dish-description"
-            [(ngModel)]="newDishForm.description"
-            rows="2"
-            placeholder="Detalles sobre ingredientes, guarnición o preparación..."
-            class="form-control"
-          ></textarea>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
-        <button type="button" (click)="closeCreateDishModal()" class="btn-light-primary text-xs">
-          Cancelar
-        </button>
-        <button
-          type="button"
-          data-testid="save-dish-btn"
-          (click)="saveDish()"
-          [disabled]="isActionLoading()"
-          class="btn text-xs"
-        >
-          @if (isActionLoading()) {
-            <span>Guardando...</span>
-          } @else {
-            <span>Registrar Plato</span>
-          }
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- =========================================================================== -->
-<!-- MODAL: Ver y Editar Receta Técnica (BOM) -->
-<!-- =========================================================================== -->
-@if (showRecipeModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card max-w-xl w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
-      <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
-        <div>
-          <h2 class="card-title text-base flex items-center gap-2">
-            <span>🧪</span> Receta Técnica BOM: {{ selectedDish()?.name }}
-          </h2>
-          <p class="card-subtitle text-xs">Insumos y proporciones deducidas atómicamente en Kardex ante OrderPaidEvent.</p>
-        </div>
-        <button type="button" (click)="closeRecipeModal()" class="text-bodytext hover:text-link text-xl font-bold">&times;</button>
-      </div>
-
-      <div class="py-4 space-y-4">
-        <!-- Selector para agregar nuevo insumo a la receta -->
-        <div class="p-3 bg-lightgray/60 dark:bg-dark/50 rounded-md border border-border dark:border-darkborder space-y-3">
-          <span class="text-xs font-bold uppercase tracking-wider text-bodytext">Agregar Insumo a la Receta</span>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <div class="flex-1">
+      <!-- Paso 1: Identidad, Precio y Prioridad -->
+      <app-step-section
+        testId="dish-step-1"
+        [stepNumber]="1"
+        title="Identidad y Precio Base"
+        subtitle="SKU, categoría, nombre comercial, precio y prioridad en POS."
+        [summary]="dishStep1Summary()"
+        [expanded]="dishDrawerStep() === 1"
+        [completed]="dishDrawerStep() > 1 && !!newDishForm.code.trim() && !!newDishForm.name.trim()"
+        (headerClick)="dishDrawerStep.set(1)"
+      >
+        <div class="space-y-3 pt-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="newDishCode" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink block">
+                  Código / SKU *
+                </label>
+                <button
+                  type="button"
+                  data-testid="suggest-code-btn"
+                  (click)="suggestCodeManually()"
+                  [disabled]="!newDishForm.categoryId || isSuggestingCode()"
+                  class="text-[11px] text-primary hover:text-primaryemphasis font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                  title="Sugerir siguiente SKU disponible para esta categoría"
+                >
+                  <span>🪄</span>
+                  <span>{{ isSuggestingCode() ? 'Calculando...' : 'Sugerir Código' }}</span>
+                </button>
+              </div>
+              <input
+                id="newDishCode"
+                type="text"
+                data-testid="new-dish-code"
+                [(ngModel)]="newDishForm.code"
+                (input)="onDishCodeManualInput()"
+                placeholder="Ej. BEB-1"
+                class="form-control font-mono"
+              />
+            </div>
+            <div>
+              <label for="newDishCategory" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Categoría *</label>
               <select
-                data-testid="recipe-ingredient-select"
-                [(ngModel)]="newRecipeIngredientId"
-                class="form-control text-xs"
+                id="newDishCategory"
+                data-testid="new-dish-category"
+                [(ngModel)]="newDishForm.categoryId"
+                (ngModelChange)="onDishCategoryChange($event)"
+                class="form-control"
               >
-                <option value="">Seleccione insumo...</option>
-                @for (ing of ingredients(); track ing.id) {
-                  <option [value]="ing.id">{{ ing.name }} ({{ ing.unitOfMeasure }})</option>
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">{{ categoryEmoji(cat.icon) }} {{ cat.name }} ({{ cat.codePrefix }})</option>
                 }
               </select>
             </div>
-            <div class="w-full sm:w-28">
+          </div>
+
+          <div>
+            <label for="newDishName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Nombre del Producto / Servicio *</label>
+            <input
+              id="newDishName"
+              type="text"
+              data-testid="new-dish-name"
+              [(ngModel)]="newDishForm.name"
+              placeholder="Ej. Mensualidad Full / Agua Mineral 500ml"
+              class="form-control"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="newDishPrice" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Precio Base (Bs.) *</label>
               <input
+                id="newDishPrice"
                 type="number"
-                data-testid="recipe-quantity-input"
-                [(ngModel)]="newRecipeQuantity"
-                min="0.0001"
-                step="0.01"
-                placeholder="Cant."
-                class="form-control text-xs"
+                data-testid="new-dish-price"
+                [(ngModel)]="newDishForm.salePrice"
+                min="0"
+                step="0.5"
+                class="form-control"
               />
             </div>
-            <button
-              type="button"
-              data-testid="add-recipe-item-btn"
-              (click)="addRecipeItem()"
-              class="btn-light-primary text-xs py-1.5 px-3 whitespace-nowrap"
-            >
-              + Agregar
+            <div>
+              <label for="newDishSortOrder" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Orden POS (menor = primero)</label>
+              <input
+                id="newDishSortOrder"
+                type="number"
+                data-testid="new-dish-sort-order"
+                [(ngModel)]="newDishForm.sortOrder"
+                min="0"
+                step="1"
+                class="form-control font-mono"
+              />
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs font-medium text-link dark:text-darklink cursor-pointer select-none pt-1">
+            <input
+              type="checkbox"
+              data-testid="new-dish-active"
+              [(ngModel)]="newDishForm.isActive"
+              class="w-4 h-4 rounded text-primary focus:ring-0"
+            />
+            <span>Producto / Servicio activo y disponible para la venta en esta sucursal</span>
+          </label>
+
+          <div class="flex justify-end pt-1">
+            <button type="button" (click)="dishDrawerStep.set(2)" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer">
+              Siguiente: Inventario / BOM →
             </button>
           </div>
         </div>
+      </app-step-section>
 
-        <!-- Lista de Insumos Actuales -->
-        <div class="space-y-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-bodytext">Insumos Configurados</span>
-          @if (editingRecipeItems().length === 0) {
-            <p class="text-xs text-bodytext/70 italic py-2">
-              Este plato no tiene insumos configurados aún en su receta.
-            </p>
-          } @else {
-            <div class="divide-y divide-border dark:divide-darkborder border border-border dark:border-darkborder rounded-md overflow-hidden">
-              @for (item of editingRecipeItems(); track item.ingredientId; let i = $index) {
-                <div class="p-2.5 flex items-center justify-between text-xs hover:bg-lightgray/40 dark:hover:bg-dark/40">
-                  <div class="font-medium text-link dark:text-white">
-                    {{ getIngredientName(item.ingredientId) }}
+      <!-- Paso 2: Estrategia de Inventario y Composición BOM Integrada -->
+      <app-step-section
+        testId="dish-step-2"
+        [stepNumber]="2"
+        title="Inventario y Composición (BOM)"
+        subtitle="Tipado comercial, enlace 1:1 o materias primas."
+        [summary]="dishStep2Summary()"
+        [expanded]="dishDrawerStep() === 2"
+        [completed]="dishDrawerStep() > 2"
+        (headerClick)="dishDrawerStep.set(2)"
+      >
+        <div class="space-y-3 pt-1">
+          <div>
+            <label for="newDishItemType" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+              Tipado del Producto / Servicio
+            </label>
+            <select
+              id="newDishItemType"
+              data-testid="dish-item-type-select"
+              [ngModel]="selectedSellableArchetype()"
+              (ngModelChange)="onSellableArchetypeChange($event)"
+              class="form-control"
+            >
+              <option value="PHYSICAL_DIRECT">Producto Físico Directo (Reventa / Por Unidad)</option>
+              @if (hasRecipesProgram() || selectedSellableArchetype() === 'PHYSICAL_PREPARED') {
+                <option value="PHYSICAL_PREPARED">Producto Elaborado (Por Materias Primas)</option>
+              }
+              <option value="SERVICE">Servicio / Membresía / Intangible (Sin inventario)</option>
+            </select>
+          </div>
+
+          @if (selectedSellableArchetype() === 'SERVICE') {
+            <div
+              data-testid="service-no-inventory-notice"
+              class="p-2.5 rounded-md bg-lightinfo border border-info/30 text-xs text-info font-medium"
+            >
+              Ítem de tipo <strong>Servicio</strong>: utiliza estrategia comercial sin descuento de stock automáticamente.
+            </div>
+          } @else if (selectedSellableArchetype() === 'PHYSICAL_PREPARED') {
+            <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-3">
+              <label class="flex items-center gap-2 text-xs font-semibold text-link dark:text-white cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  data-testid="dish-prepared-bom-toggle"
+                  [ngModel]="trackPreparedBom()"
+                  (ngModelChange)="onTogglePreparedBom($event)"
+                  class="w-4 h-4 rounded text-primary focus:ring-primary"
+                />
+                <span>Descontar Materias Primas según Composición (BOM)</span>
+              </label>
+              <p class="text-[11px] text-bodytext/75 dark:text-darklink/75">
+                {{ trackPreparedBom() ? 'Al vender se descuentan las materias primas configuradas abajo en Kardex.' : 'Solo venta comercial sin descuento en Kardex.' }}
+              </p>
+
+              @if (trackPreparedBom()) {
+                <div class="pt-2 border-t border-border/70 dark:border-darkborder space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext">Receta desde Maestro de Inventario</span>
+                    @if (hasInventoryAccess()) {
+                      <button
+                        type="button"
+                        data-testid="toggle-quick-inv-item-btn"
+                        (click)="showQuickInventoryItemForm.set(!showQuickInventoryItemForm())"
+                        class="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                      >
+                        {{ showQuickInventoryItemForm() ? 'Cerrar ficha rápida' : '+ Crear insumo rápido en Inventario' }}
+                      </button>
+                    }
                   </div>
-                  <div class="flex items-center gap-3">
-                    <span class="font-bold text-primary">
-                      {{ item.quantity }} {{ getIngredientUnit(item.ingredientId) }}
-                    </span>
+
+                  @if (showQuickInventoryItemForm()) {
+                    <div
+                      data-testid="quick-inv-item-form"
+                      class="p-2.5 rounded-lg border border-primary/30 bg-lightprimary/20 grid grid-cols-2 sm:grid-cols-4 gap-2"
+                    >
+                      <input
+                        type="text"
+                        data-testid="quick-inv-name-input"
+                        [(ngModel)]="quickInvItem.name"
+                        placeholder="Nombre del insumo"
+                        class="form-control text-xs col-span-2"
+                      />
+                      <select [(ngModel)]="quickInvItem.unit" class="form-control text-xs">
+                        @for (unit of availableUnits; track unit) {
+                          <option [value]="unit">{{ unit }}</option>
+                        }
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        [(ngModel)]="quickInvItem.baseUnitCost"
+                        placeholder="Costo unit."
+                        class="form-control text-xs font-mono"
+                      />
+                      <div class="col-span-2 sm:col-span-4 flex justify-end gap-2">
+                        <button
+                          type="button"
+                          data-testid="save-quick-inv-item-btn"
+                          [disabled]="isCreatingQuickItem()"
+                          (click)="createQuickInventoryItemForBom()"
+                          class="btn text-xs py-1 px-3 cursor-pointer"
+                        >
+                          {{ isCreatingQuickItem() ? 'Creando...' : 'Crear y agregar a receta' }}
+                        </button>
+                      </div>
+                    </div>
+                  }
+
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <div class="flex-1 min-w-0">
+                      <app-searchable-select
+                        [options]="inventoryItemSelectOptions()"
+                        [value]="newRecipeInventoryItemId"
+                        (valueChange)="newRecipeInventoryItemId = $event"
+                        [compact]="true"
+                        [allowClear]="true"
+                        placeholder="Buscar artículo o insumo en Inventario..."
+                        searchPlaceholder="Buscar por SKU o nombre..."
+                        testId="dish-bom-item-select"
+                      />
+                    </div>
+                    <div class="w-full sm:w-24">
+                      <input
+                        type="number"
+                        data-testid="recipe-quantity-input"
+                        [(ngModel)]="newRecipeQuantity"
+                        min="0.0001"
+                        step="0.01"
+                        placeholder="Cant."
+                        class="form-control text-xs"
+                      />
+                    </div>
                     <button
                       type="button"
-                      data-testid="remove-recipe-item-btn"
-                      (click)="removeRecipeItem(i)"
-                      class="text-error hover:text-error/80 font-bold px-1"
-                      title="Quitar de la receta"
+                      data-testid="add-recipe-item-btn"
+                      (click)="addRecipeItem()"
+                      class="btn-light-primary text-xs py-1.5 px-2.5 whitespace-nowrap cursor-pointer"
                     >
-                      ✕
+                      + Insumo
                     </button>
                   </div>
+
+                  @if (editingRecipeItems().length === 0) {
+                    <p class="text-[11px] text-bodytext/70 italic">
+                      Sin insumos agregados todavía.
+                    </p>
+                  } @else {
+                    <div class="divide-y divide-border dark:divide-darkborder border border-border dark:border-darkborder rounded-md overflow-hidden bg-surface dark:bg-dark">
+                      @for (item of editingRecipeItems(); track item.inventoryItemId; let i = $index) {
+                        <div class="p-2 flex items-center justify-between text-xs gap-2">
+                          <span class="font-medium text-link dark:text-white truncate">{{ getInventoryItemName(item.inventoryItemId) }}</span>
+                          <div class="flex items-center gap-3 shrink-0">
+                            <span class="font-bold text-primary font-mono">{{ item.quantity }} {{ getInventoryItemUnit(item.inventoryItemId) }}</span>
+                            <span class="text-[11px] text-bodytext font-mono">Bs. {{ getRecipeLineCost(item.inventoryItemId, item.quantity) | number:'1.2-2' }}</span>
+                            <button
+                              type="button"
+                              data-testid="remove-recipe-item-btn"
+                              (click)="removeRecipeItem(i)"
+                              class="text-error hover:text-error/80 font-bold px-1 cursor-pointer"
+                              title="Quitar de la composición"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+
+                    <div
+                      data-testid="dish-bom-margin-strip"
+                      class="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-2.5 text-center text-xs"
+                    >
+                      <div>
+                        <span class="block text-[10px] uppercase text-bodytext">Costo Base (CPP)</span>
+                        <span class="font-mono font-bold text-link">Bs. {{ recipeEstimatedCost() | number:'1.2-2' }}</span>
+                      </div>
+                      <div>
+                        <span class="block text-[10px] uppercase text-bodytext">Precio Venta</span>
+                        <span class="font-mono font-bold text-primary">Bs. {{ (newDishForm.salePrice || 0) | number:'1.2-2' }}</span>
+                      </div>
+                      <div>
+                        <span class="block text-[10px] uppercase text-bodytext">Margen</span>
+                        <span
+                          class="font-mono font-bold"
+                          [ngClass]="(recipeEstimatedMarginPct() ?? 0) >= 30 ? 'text-success' : 'text-warning'"
+                        >
+                          {{ recipeEstimatedMarginPct() !== null ? (recipeEstimatedMarginPct() + '%') : '—' }}
+                        </span>
+                      </div>
+                    </div>
+                  }
                 </div>
               }
             </div>
-          }
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
-        <button type="button" (click)="closeRecipeModal()" class="btn-light-primary text-xs">
-          Cerrar
-        </button>
-        <button
-          type="button"
-          data-testid="save-recipe-btn"
-          (click)="saveRecipe()"
-          [disabled]="isActionLoading()"
-          class="btn text-xs"
-        >
-          @if (isActionLoading()) {
-            <span>Guardando...</span>
           } @else {
-            <span>Guardar Receta BOM</span>
+            @if (hasInventoryAccess()) {
+              <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-link dark:text-white cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-testid="dish-direct-stock-toggle"
+                    [ngModel]="trackDirectUnitStock()"
+                    (ngModelChange)="onToggleDirectUnitStock($event)"
+                    class="w-4 h-4 rounded text-primary focus:ring-primary"
+                  />
+                  <span>Controlar stock físico en Inventario</span>
+                </label>
+
+                @if (trackDirectUnitStock()) {
+                  <div class="pt-2 border-t border-border/70 dark:border-darkborder space-y-3">
+                    @if (!editingDishId()) {
+                      <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface border border-border text-xs">
+                        <button
+                          type="button"
+                          data-testid="direct-mode-create-btn"
+                          (click)="onDirectLinkModeChange('CREATE_NEW')"
+                          class="py-1.5 rounded-md font-semibold cursor-pointer"
+                          [ngClass]="directLinkMode() === 'CREATE_NEW' ? 'bg-lightprimary text-primary font-bold' : 'text-bodytext'"
+                        >
+                          Crear ficha nueva (1-clic)
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="direct-mode-link-btn"
+                          (click)="onDirectLinkModeChange('LINK_EXISTING')"
+                          class="py-1.5 rounded-md font-semibold cursor-pointer"
+                          [ngClass]="directLinkMode() === 'LINK_EXISTING' ? 'bg-lightprimary text-primary font-bold' : 'text-bodytext'"
+                        >
+                          Vincular artículo existente
+                        </button>
+                      </div>
+                    }
+
+                    @if (directLinkMode() === 'LINK_EXISTING' || editingDishId()) {
+                      <div data-testid="dish-existing-inventory-box" class="space-y-2.5">
+                        <div>
+                          <span class="text-[11px] font-semibold uppercase text-bodytext block mb-1">
+                            Artículo en Maestro de Inventario
+                          </span>
+                          <app-searchable-select
+                            [options]="inventoryItemSelectOptions()"
+                            [value]="newDishForm.inventoryItemId || ''"
+                            (valueChange)="newDishForm.inventoryItemId = $event || null"
+                            [compact]="true"
+                            [allowClear]="true"
+                            placeholder="Seleccionar artículo existente..."
+                            searchPlaceholder="Buscar por SKU o nombre..."
+                            testId="dish-link-inventory-select"
+                          />
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                          <div>
+                            <label for="dishQtyPerSale" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">
+                              Unidades por venta (Pack × N)
+                            </label>
+                            <input
+                              id="dishQtyPerSale"
+                              type="number"
+                              min="0.0001"
+                              step="1"
+                              data-testid="dish-qty-per-sale-input"
+                              [(ngModel)]="newDishForm.inventoryQtyPerSale"
+                              class="form-control text-xs font-mono"
+                            />
+                          </div>
+                          @if (newDishForm.inventoryItemId) {
+                            <div
+                              data-testid="dish-deduction-preview"
+                              class="sm:col-span-2 px-3 py-2 rounded-lg bg-lightprimary/40 border border-primary/20 text-[11px] text-link"
+                            >
+                              Al vender <strong>1 unidad</strong> se descontarán
+                              <strong>{{ newDishForm.inventoryQtyPerSale || 1 }} {{ getInventoryItemUnit(newDishForm.inventoryItemId) }}</strong>
+                              de <strong>{{ getInventoryItemName(newDishForm.inventoryItemId) }}</strong>.
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    } @else {
+                      <div data-testid="dish-1click-inventory-box" class="space-y-2.5">
+                        <label class="flex items-start gap-2 text-xs text-link dark:text-white cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            data-testid="dish-sync-inventory-checkbox"
+                            [(ngModel)]="newDishForm.syncToInventory"
+                            class="w-4 h-4 mt-0.5 rounded text-primary border-border focus:ring-primary"
+                          />
+                          <span>
+                            <strong class="block">Crear también en Inventario en 1-clic</strong>
+                            <span class="text-[11px] text-bodytext dark:text-darklink">
+                              Genera automáticamente la ficha de almacén y stock inicial sin salir del Catálogo.
+                            </span>
+                          </span>
+                        </label>
+
+                        @if (newDishForm.syncToInventory) {
+                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                            <div>
+                              <label for="newDishInvUnit" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Unidad</label>
+                              <select id="newDishInvUnit" [(ngModel)]="newDishForm.inventoryUnit" class="form-control text-xs">
+                                @for (unit of availableUnits; track unit) {
+                                  <option [value]="unit">{{ unit }}</option>
+                                }
+                              </select>
+                            </div>
+                            <div>
+                              <label for="newDishInitialStock" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Stock Inicial</label>
+                              <input id="newDishInitialStock" type="number" min="0" step="1" data-testid="dish-initial-stock-input" [(ngModel)]="newDishForm.initialStock" class="form-control text-xs font-mono" />
+                            </div>
+                            <div>
+                              <label for="newDishMinStock" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Stock Mín.</label>
+                              <input id="newDishMinStock" type="number" min="0" step="1" [(ngModel)]="newDishForm.minStock" class="form-control text-xs font-mono" />
+                            </div>
+                            <div>
+                              <label for="newDishBaseCost" class="text-[10px] font-semibold uppercase text-bodytext block mb-1">Costo Unit.</label>
+                              <input id="newDishBaseCost" type="number" min="0" step="0.1" [(ngModel)]="newDishForm.baseUnitCost" class="form-control text-xs font-mono" />
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="p-2.5 rounded-md bg-lightgray/50 dark:bg-darkborder/20 border border-border dark:border-darkborder text-xs text-bodytext dark:text-darklink">
+                Producto físico en modo comercial directo (el módulo Inventario no está habilitado en este perfil).
+              </div>
+            }
           }
-        </button>
-      </div>
-    </div>
-  </div>
-}
 
-<!-- =========================================================================== -->
-<!-- MODAL: Ajustar Sobreescritura por Sucursal -->
-<!-- =========================================================================== -->
-@if (showOverrideModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
-      <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
-        <div>
-          <h2 class="card-title text-base flex items-center gap-2">
-            <span>⚙️</span> Ajustar Sucursal: {{ selectedDish()?.name }}
-          </h2>
-          <p class="card-subtitle text-xs">Sobreescriba precio o disponibilidad específica de su sucursal.</p>
+          <div class="flex justify-end pt-1">
+            <button type="button" (click)="dishDrawerStep.set(3)" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer">
+              Siguiente: Foto y Extras →
+            </button>
+          </div>
         </div>
-        <button type="button" (click)="closeOverrideModal()" class="text-bodytext hover:text-link text-xl font-bold">&times;</button>
-      </div>
+      </app-step-section>
 
-      <div class="py-4 space-y-4">
-        <div class="p-3 bg-lightprimary/40 rounded-md border border-primary/20 text-xs">
-          <p class="font-semibold text-primary">Precio Base del Maestro: Bs. {{ selectedDish()?.basePrice?.toFixed(2) }}</p>
-        </div>
+      <!-- Paso 3: Presentación, Complementos y Fotografía -->
+      <app-step-section
+        testId="dish-step-3"
+        [stepNumber]="3"
+        title="Presentación, Foto y Complementos"
+        subtitle="Descripción visible, grupos de extras y recorte 4:3."
+        [summary]="dishStep3Summary()"
+        [expanded]="dishDrawerStep() === 3"
+        (headerClick)="dishDrawerStep.set(3)"
+      >
+        <div class="space-y-3 pt-1">
+          <div>
+            <label for="newDishDescription" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Descripción</label>
+            <textarea
+              id="newDishDescription"
+              data-testid="new-dish-description"
+              [(ngModel)]="newDishForm.description"
+              rows="2"
+              placeholder="Detalles, características o beneficios del producto/servicio..."
+              class="form-control"
+            ></textarea>
+          </div>
 
-        <div>
-          <label for="overridePrice" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Precio Sobreescrito para esta Sucursal (Bs.)
-          </label>
-          <input
-            id="overridePrice"
-            type="number"
-            data-testid="override-price-input"
-            [(ngModel)]="overrideForm.priceOverride"
-            placeholder="Dejar vacío para usar precio base maestro"
-            min="0"
-            step="0.5"
-            class="form-control"
-          />
-        </div>
-
-        <div class="flex items-center gap-2 pt-2">
-          <input
-            type="checkbox"
-            id="overrideAvailable"
-            data-testid="override-available-check"
-            [(ngModel)]="overrideForm.isAvailable"
-            class="w-4 h-4 rounded text-primary focus:ring-0"
-          />
-          <label for="overrideAvailable" class="text-xs font-medium text-link dark:text-white cursor-pointer select-none">
-            Disponible para venta en esta sucursal
-          </label>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
-        <button type="button" (click)="closeOverrideModal()" class="btn-light-primary text-xs">
-          Cancelar
-        </button>
-        <button
-          type="button"
-          data-testid="save-override-btn"
-          (click)="saveBranchOverride()"
-          [disabled]="isActionLoading()"
-          class="btn text-xs"
-        >
-          @if (isActionLoading()) {
-            <span>Guardando...</span>
-          } @else {
-            <span>Guardar Ajustes</span>
+          @if (modifierGroups().length > 0) {
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1.5 block">
+                Complementos / Extras Disponibles (Opcional)
+              </span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2.5 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/20 dark:bg-darkborder/10">
+                @for (mg of modifierGroups(); track mg.id) {
+                  <label class="flex items-center gap-2 text-xs text-link dark:text-white cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      [checked]="isDishModifierGroupSelected(mg.id)"
+                      (change)="toggleDishModifierGroup(mg.id)"
+                      class="w-4 h-4 rounded text-primary border-border focus:ring-primary"
+                    />
+                    <span class="truncate">{{ mg.name }} ({{ mg.modifiers.length }})</span>
+                  </label>
+                }
+              </div>
+            </div>
           }
-        </button>
-      </div>
+
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Fotografía (Opcional - Proporción 4:3)</span>
+            @if (newDishImagePreview(); as previewUrl) {
+              <div class="flex items-center gap-3 p-2.5 bg-lightgray/50 dark:bg-darkborder/30 rounded-[7px] border border-border dark:border-darkborder">
+                <img
+                  [src]="previewUrl"
+                  alt="Vista previa"
+                  class="w-20 h-15 object-cover rounded-[6px] border border-border dark:border-darkborder shadow-xs shrink-0"
+                  data-testid="new-dish-preview-img"
+                />
+                <div class="flex-1 min-w-0">
+                  <span class="text-xs font-semibold text-success block">✓ Imagen recortada lista (WebP ~30KB)</span>
+                  <span class="text-[11px] text-bodytext dark:text-darklink">Se asociará automáticamente al guardar el ítem.</span>
+                </div>
+                <button
+                  type="button"
+                  (click)="removeNewDishImage()"
+                  class="text-error hover:text-error/80 text-xs font-bold px-2 py-1 cursor-pointer"
+                  title="Quitar fotografía"
+                >
+                  ✕ Quitar
+                </button>
+              </div>
+            } @else {
+              <label class="flex flex-col items-center justify-center p-4 border-2 border-dashed border-border dark:border-darkborder rounded-[7px] cursor-pointer hover:border-primary/50 transition-colors bg-lightgray/30 dark:bg-darkborder/10">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/jpg"
+                  class="hidden"
+                  data-testid="new-dish-file-input"
+                  (change)="onImageFileSelected($event)"
+                />
+                <span class="text-xl mb-1">📷</span>
+                <span class="text-xs font-semibold text-primary">Cargar y Recortar Foto</span>
+                <span class="text-[11px] text-bodytext dark:text-darklink mt-0.5">JPG, PNG o WebP (se optimizará a 400x300 WebP)</span>
+              </label>
+            }
+          </div>
+        </div>
+      </app-step-section>
     </div>
-  </div>
-}
 
-<!-- =========================================================================== -->
-<!-- MODAL: Clonar Plato con Receta Diferenciada -->
-<!-- =========================================================================== -->
-@if (showCloneModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
-      <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
-        <div>
-          <h2 class="card-title text-base flex items-center gap-2">
-            <span>📑</span> Clonar Plato: {{ selectedDish()?.name }}
-          </h2>
-          <p class="card-subtitle text-xs">Crea una variante con trazabilidad (cloned_from_id) y receta propia.</p>
-        </div>
-        <button type="button" (click)="closeCloneModal()" class="text-bodytext hover:text-link text-xl font-bold">&times;</button>
-      </div>
-
-      <div class="py-4 space-y-4">
-        <div>
-          <label for="cloneCode" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Nuevo Código *
-          </label>
-          <input
-            id="cloneCode"
-            type="text"
-            data-testid="clone-code-input"
-            [(ngModel)]="cloneForm.newCode"
-            placeholder="Ej. PL01-SUC"
-            class="form-control"
-          />
-        </div>
-
-        <div>
-          <label for="cloneName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Nuevo Nombre *
-          </label>
-          <input
-            id="cloneName"
-            type="text"
-            data-testid="clone-name-input"
-            [(ngModel)]="cloneForm.newName"
-            placeholder="Ej. Plato Especial Sucursal"
-            class="form-control"
-          />
-        </div>
-
-        <div>
-          <label for="clonePrice" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Nuevo Precio de Venta (Bs.)
-          </label>
-          <input
-            id="clonePrice"
-            type="number"
-            data-testid="clone-price-input"
-            [(ngModel)]="cloneForm.newSalePrice"
-            min="0"
-            step="0.5"
-            class="form-control"
-          />
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
-        <button type="button" (click)="closeCloneModal()" class="btn-light-primary text-xs">
-          Cancelar
-        </button>
-        <button
-          type="button"
-          data-testid="save-clone-btn"
-          (click)="saveCloneDish()"
-          [disabled]="isActionLoading()"
-          class="btn text-xs"
-        >
-          @if (isActionLoading()) {
-            <span>Clonando...</span>
-          } @else {
-            <span>Confirmar Clonación</span>
-          }
-        </button>
-      </div>
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <button type="button" (click)="closeCreateDishModal()" class="btn-light-primary text-xs">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        data-testid="save-dish-btn"
+        (click)="saveDish()"
+        [disabled]="isActionLoading()"
+        class="btn text-xs"
+      >
+        @if (isActionLoading()) {
+          <span>Guardando...</span>
+        } @else {
+          <span>{{ editingDishId() ? 'Guardar Cambios' : 'Registrar Ítem' }}</span>
+        }
+      </button>
     </div>
-  </div>
-}
+  </app-drawer>
 
-<!-- =========================================================================== -->
-<!-- MODAL: Crear Insumo / Ingrediente -->
-<!-- =========================================================================== -->
-@if (showCreateIngredientModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
-      <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
-        <div>
-          <h2 class="card-title text-base flex items-center gap-2">
-            <span>📦</span> Nuevo Insumo
-          </h2>
-          <p class="card-subtitle text-xs">Define un ingrediente para su uso en recetas BOM y Kardex.</p>
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: Clonar / Duplicar Producto o Servicio                   -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    pageDrawer
+    data-testid="clone-drawer"
+    [isOpen]="showCloneModal()"
+    [title]="(isMultiBranchUser() ? 'Clonar Ítem a Sucursal: ' : 'Duplicar Ítem: ') + (selectedDish()?.name || '')"
+    subtitle="Copia el ítem y su composición hacia la sucursal elegida o crea una variante."
+    [hasFooter]="true"
+    (closed)="closeCloneModal()"
+  >
+    <div class="space-y-4">
+      @if (formErrorMessage(); as formErr) {
+        <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span>⚠️</span>
+            <span>{{ formErr }}</span>
+          </div>
+          <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
         </div>
-        <button type="button" (click)="closeCreateIngredientModal()" class="text-bodytext hover:text-link text-xl font-bold">&times;</button>
-      </div>
-
-      <div class="py-4 space-y-4">
+      }
+      @if (isMultiBranchUser()) {
         <div>
-          <label for="newIngName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Nombre del Insumo *
-          </label>
-          <input
-            id="newIngName"
-            type="text"
-            data-testid="ingredient-name-input"
-            [(ngModel)]="newIngredientForm.name"
-            placeholder="Ej. Carne de Res Molida"
-            class="form-control"
-          />
-        </div>
-
-        <div>
-          <label for="newIngUnit" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Unidad de Medida *
+          <label for="cloneTargetBranch" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+            Sucursal Destino *
           </label>
           <select
-            id="newIngUnit"
-            data-testid="ingredient-unit-select"
-            [(ngModel)]="newIngredientForm.unitOfMeasure"
+            id="cloneTargetBranch"
+            data-testid="clone-target-branch-select"
+            [(ngModel)]="cloneForm.targetBranchId"
+            (ngModelChange)="onCloneTargetBranchChange($event)"
             class="form-control"
           >
-            @for (unit of availableUnits; track unit) {
-              <option [value]="unit">{{ unit }}</option>
+            @for (b of branches(); track b.id) {
+              <option [value]="b.id">
+                {{ b.name }}{{ b.id === activeBranchId() ? ' (Misma sucursal - nuevo código)' : '' }}
+              </option>
             }
           </select>
         </div>
+      }
 
-        <div>
-          <label for="newIngMinStock" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Stock Mínimo de Alerta *
-          </label>
-          <input
-            id="newIngMinStock"
-            type="number"
-            data-testid="ingredient-minstock-input"
-            [(ngModel)]="newIngredientForm.minStockAlert"
-            min="0"
-            step="0.1"
-            class="form-control"
-          />
-        </div>
+      <div>
+        <label for="cloneCode" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+          Nuevo Código *
+        </label>
+        <input
+          id="cloneCode"
+          type="text"
+          data-testid="clone-code-input"
+          [(ngModel)]="cloneForm.newCode"
+          placeholder="Ej. PL01-SUC"
+          class="form-control"
+        />
       </div>
 
-      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
-        <button type="button" (click)="closeCreateIngredientModal()" class="btn-light-primary text-xs">
-          Cancelar
-        </button>
-        <button
-          type="button"
-          data-testid="save-ingredient-btn"
-          (click)="saveIngredient()"
-          [disabled]="isActionLoading()"
-          class="btn text-xs"
-        >
-          @if (isActionLoading()) {
-            <span>Guardando...</span>
-          } @else {
-            <span>Registrar Insumo</span>
-          }
-        </button>
+      <div>
+        <label for="cloneName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+          Nuevo Nombre *
+        </label>
+        <input
+          id="cloneName"
+          type="text"
+          data-testid="clone-name-input"
+          [(ngModel)]="cloneForm.newName"
+          placeholder="Ej. Ítem Especial Sucursal"
+          class="form-control"
+        />
+      </div>
+
+      <div>
+        <label for="clonePrice" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+          Nuevo Precio de Venta (Bs.)
+        </label>
+        <input
+          id="clonePrice"
+          type="number"
+          data-testid="clone-price-input"
+          [(ngModel)]="cloneForm.newSalePrice"
+          min="0"
+          step="0.5"
+          class="form-control"
+        />
       </div>
     </div>
-  </div>
-}
 
-<!-- =========================================================================== -->
-<!-- MODAL: Crear Categoría -->
-<!-- =========================================================================== -->
-@if (showCreateCategoryModal()) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card max-w-md w-full p-6 shadow-xl border border-border dark:border-darkborder my-8 animate-scale-up">
-      <div class="flex items-center justify-between pb-4 border-b border-border dark:border-darkborder">
-        <div>
-          <h2 class="card-title text-base flex items-center gap-2">
-            <span>🏷️</span> Nueva Categoría
-          </h2>
-          <p class="card-subtitle text-xs">Organice los ítems del menú en grupos lógicos.</p>
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <button type="button" (click)="closeCloneModal()" class="btn-light-primary text-xs">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        data-testid="save-clone-btn"
+        (click)="saveCloneDish()"
+        [disabled]="isActionLoading()"
+        class="btn text-xs"
+      >
+        @if (isActionLoading()) {
+          <span>Clonando...</span>
+        } @else {
+          <span>Confirmar Clonación</span>
+        }
+      </button>
+    </div>
+  </app-drawer>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: Crear / Editar Categoría                                -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    pageDrawer
+    data-testid="category-drawer"
+    [isOpen]="showCreateCategoryModal()"
+    [title]="editingCategoryId() ? 'Editar Categoría' : 'Nueva Categoría'"
+    subtitle="Organice los ítems y combos en categorías del punto de venta."
+    [hasFooter]="true"
+    (closed)="closeCreateCategoryModal()"
+  >
+    <div class="space-y-4">
+      @if (formErrorMessage(); as formErr) {
+        <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span>⚠️</span>
+            <span>{{ formErr }}</span>
+          </div>
+          <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
         </div>
-        <button type="button" (click)="closeCreateCategoryModal()" class="text-bodytext hover:text-link text-xl font-bold">&times;</button>
+      }
+      <div>
+        <label for="newCatName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+          Nombre de Categoría *
+        </label>
+        <input
+          id="newCatName"
+          type="text"
+          data-testid="category-name-input"
+          [(ngModel)]="newCategoryForm.name"
+          (ngModelChange)="onCategoryNameChange($event)"
+          placeholder="Ej. Bebidas Calientes"
+          class="form-control"
+        />
       </div>
 
-      <div class="py-4 space-y-4">
+      <div class="grid grid-cols-3 gap-3">
         <div>
-          <label for="newCatName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-            Nombre de Categoría *
+          <span class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+            Ícono / Emoji
+          </span>
+          <app-emoji-picker
+            [selectedEmoji]="newCategoryForm.icon || '🍽️'"
+            (emojiSelected)="onEmojiSelected($event)"
+          ></app-emoji-picker>
+        </div>
+
+        <div>
+          <label for="newCatPrefix" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+            Prefijo SKU *
           </label>
           <input
-            id="newCatName"
+            id="newCatPrefix"
             type="text"
-            data-testid="category-name-input"
-            [(ngModel)]="newCategoryForm.name"
-            placeholder="Ej. Bebidas Calientes"
-            class="form-control"
+            maxlength="10"
+            data-testid="new-category-prefix"
+            [(ngModel)]="newCategoryForm.codePrefix"
+            (input)="onCategoryPrefixManualInput()"
+            placeholder="Ej. BEB"
+            class="form-control uppercase font-mono"
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label for="newCatIcon" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-              Ícono (Emoji)
-            </label>
-            <input
-              id="newCatIcon"
-              type="text"
-              data-testid="category-icon-input"
-              [(ngModel)]="newCategoryForm.icon"
-              placeholder="☕"
-              class="form-control"
-            />
-          </div>
-
-          <div>
-            <label for="newCatOrder" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
-              Orden Visual
-            </label>
-            <input
-              id="newCatOrder"
-              type="number"
-              data-testid="category-order-input"
-              [(ngModel)]="newCategoryForm.sortOrder"
-              min="1"
-              class="form-control"
-            />
-          </div>
+        <div>
+          <label for="newCatOrder" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+            Orden Visual
+          </label>
+          <input
+            id="newCatOrder"
+            type="number"
+            data-testid="category-order-input"
+            [(ngModel)]="newCategoryForm.sortOrder"
+            min="1"
+            class="form-control"
+          />
         </div>
       </div>
 
-      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border dark:border-darkborder">
-        <button type="button" (click)="closeCreateCategoryModal()" class="btn-light-primary text-xs">
-          Cancelar
-        </button>
+      @if (prefixConflictError()) {
+        <div data-testid="category-prefix-error" class="p-2.5 rounded-[6px] bg-error/10 border border-error/30 text-error text-xs flex items-center gap-1.5">
+          <span>⚠️</span>
+          <span>{{ prefixConflictError() }}</span>
+        </div>
+      }
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <button type="button" (click)="closeCreateCategoryModal()" class="btn-light-primary text-xs">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        data-testid="save-category-btn"
+        (click)="saveCategory()"
+        [disabled]="isActionLoading()"
+        class="btn text-xs"
+      >
+        @if (isActionLoading()) {
+          <span>Guardando...</span>
+        } @else {
+          <span>{{ editingCategoryId() ? 'Guardar Cambios' : 'Crear Categoría' }}</span>
+        }
+      </button>
+    </div>
+  </app-drawer>
+
+  <!-- ========================================================================= -->
+  <!-- SIDEBAR RELATIVO: Crear / Editar Grupo de Complementos                    -->
+  <!-- ========================================================================= -->
+  <app-drawer
+    pageDrawer
+    data-testid="modifier-group-drawer"
+    [isOpen]="showModifierGroupModal()"
+    [title]="editingModifierGroupId() ? 'Editar Grupo de Complementos' : 'Nuevo Grupo de Extras'"
+    subtitle="Define adicionales o variantes con precio extra o descuento en Kardex."
+    width="lg"
+    [hasFooter]="true"
+    (closed)="closeModifierGroupModal()"
+  >
+    <div class="space-y-4">
+      @if (formErrorMessage(); as formErr) {
+        <div data-testid="active-form-error" role="alert" class="p-3 rounded-md bg-lighterror text-error border border-error/30 text-xs font-medium flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span>⚠️</span>
+            <span>{{ formErr }}</span>
+          </div>
+          <button type="button" (click)="formErrorMessage.set(null)" class="font-bold cursor-pointer">&times;</button>
+        </div>
+      }
+      <div>
+        <label for="modGroupName" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Nombre del Grupo *</label>
+        <input id="modGroupName" type="text" [(ngModel)]="modifierGroupForm.name" placeholder="Ej. Extras y Guarniciones" class="form-control" data-testid="modifier-group-name-input" />
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 items-center">
+        <div>
+          <label for="modMin" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Mín. selección</label>
+          <input id="modMin" type="number" min="0" [(ngModel)]="modifierGroupForm.minSelectable" class="form-control" />
+        </div>
+        <div>
+          <label for="modMax" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">Máx. selección</label>
+          <input id="modMax" type="number" min="1" [(ngModel)]="modifierGroupForm.maxSelectable" class="form-control" />
+        </div>
+        <label class="flex items-center gap-2 text-xs font-semibold text-link dark:text-white pt-4 cursor-pointer">
+          <input type="checkbox" [(ngModel)]="modifierGroupForm.isRequired" class="w-4 h-4 rounded text-primary" />
+          <span>Obligatorio</span>
+        </label>
+      </div>
+
+      <div class="space-y-2.5 pt-2 border-t border-border dark:border-darkborder">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-link dark:text-white">Opciones del Grupo</h4>
+          <button type="button" (click)="addModifierRow()" class="btn-light-primary text-xs px-2.5 py-1 cursor-pointer">
+            ＋ Agregar Opción
+          </button>
+        </div>
+
+        @for (mod of modifierGroupForm.modifiers; track $index; let mIdx = $index) {
+          <div class="p-3 rounded-[7px] border border-border dark:border-darkborder bg-lightgray/30 dark:bg-darkborder/10 space-y-2">
+            <div class="flex items-center gap-2">
+              <input type="text" [(ngModel)]="mod.name" placeholder="Nombre (ej. Queso Cheddar)" class="form-control text-xs flex-1" />
+              <input type="number" step="0.50" min="0" [(ngModel)]="mod.additionalPrice" placeholder="Extra Bs." class="form-control text-xs w-24" />
+              <button type="button" (click)="removeModifierRow(mIdx)" class="text-error text-xs px-1.5 cursor-pointer" title="Quitar opción">
+                <app-icon name="trash-bin" size="xs"></app-icon>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                [attr.data-testid]="'modifier-kardex-select-' + mIdx"
+                [ngModel]="mod.inventoryItemId || ''"
+                (ngModelChange)="onModifierInventoryItemChange(mod, $event)"
+                class="form-control text-xs cursor-pointer"
+              >
+                <option value="">Sin descuento Kardex vinculado</option>
+                @if (hasInventoryAccess() && inventoryItems().length > 0) {
+                  @for (inv of inventoryItems(); track inv.id) {
+                    <option [value]="inv.id">{{ inv.code }} — {{ inv.name }} ({{ inv.unit }})</option>
+                  }
+                }
+              </select>
+              @if (mod.inventoryItemId) {
+                <input type="number" step="0.01" min="0" [(ngModel)]="mod.quantityConsumed" placeholder="Cant. a descontar" class="form-control text-xs" />
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <button type="button" (click)="closeModifierGroupModal()" class="btn-light-primary text-xs">Cancelar</button>
+      <button type="button" (click)="saveModifierGroup()" [disabled]="isActionLoading()" class="btn text-xs" data-testid="save-modifier-group-btn">
+        {{ isActionLoading() ? 'Guardando...' : (editingModifierGroupId() ? 'Guardar Cambios' : 'Crear Grupo') }}
+      </button>
+    </div>
+  </app-drawer>
+</app-page-wrapper>
+
+<!-- MODAL: Confirmar Eliminación de Categoría -->
+@if (categoryPendingDelete(); as catDel) {
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder animate-scale-up">
+      <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Categoría</h3>
+      <p class="text-sm text-bodytext dark:text-darklink mb-5">
+        ¿Estás seguro de eliminar la categoría <strong>"{{ catDel.name }}"</strong>? Si tiene ítems asociados, la operación será bloqueada.
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" (click)="cancelDeleteCategory()" class="btn-light-primary text-xs">Cancelar</button>
         <button
           type="button"
-          data-testid="save-category-btn"
-          (click)="saveCategory()"
+          data-testid="confirm-delete-category-btn"
+          (click)="confirmDeleteCategory()"
           [disabled]="isActionLoading()"
-          class="btn text-xs"
+          class="btn bg-error text-white hover:bg-error/90 text-xs"
         >
-          @if (isActionLoading()) {
-            <span>Guardando...</span>
-          } @else {
-            <span>Crear Categoría</span>
-          }
+          Eliminar
         </button>
       </div>
     </div>
   </div>
 }
+
+<!-- =========================================================================== -->
+<!-- MODAL DE RECORTE NATIVO DE IMAGEN (ADR-0021 / PB-036 / TASK-506)            -->
+<!-- =========================================================================== -->
+@if (isCropperOpen() && selectedImageFileForCropper(); as file) {
+  <app-image-cropper-modal
+    [imageFile]="file"
+    [aspectRatio]="4 / 3"
+    [outputWidth]="400"
+    [outputHeight]="300"
+    (cropped)="onCroppedImage($event)"
+    (cancelled)="onCropperCancel()"
+  ></app-image-cropper-modal>
+}
+
+<!-- =========================================================================== -->
+<!-- MODAL: Confirmar Eliminación de Combo (Critico)                            -->
+<!-- =========================================================================== -->
+@if (comboPendingDelete(); as cDel) {
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder">
+      <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Combo</h3>
+      <p class="text-sm text-bodytext dark:text-darklink mb-5">
+        ¿Deseas desactivar el combo <strong>"{{ cDel.name }}"</strong> del catálogo?
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" (click)="cancelDeleteCombo()" class="btn-light-primary text-xs">Cancelar</button>
+        <button type="button" (click)="confirmDeleteCombo()" [disabled]="isActionLoading()" class="btn bg-error text-white hover:bg-error/90 text-xs">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL: Confirmar Eliminación de Grupo de Complementos -->
+@if (modifierGroupPendingDelete(); as mgDel) {
+  <div class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card max-w-sm w-full p-6 shadow-xl border border-border dark:border-darkborder">
+      <h3 class="text-base font-bold text-link dark:text-white mb-2">Eliminar Grupo de Complementos</h3>
+      <p class="text-sm text-bodytext dark:text-darklink mb-5">
+        ¿Estás seguro de eliminar <strong>"{{ mgDel.name }}"</strong>? Se desvinculará de todos los productos, servicios y combos asociados.
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" (click)="cancelDeleteModifierGroup()" class="btn-light-primary text-xs">Cancelar</button>
+        <button type="button" (click)="confirmDeleteModifierGroup()" [disabled]="isActionLoading()" class="btn bg-error text-white hover:bg-error/90 text-xs">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL PRE-FLIGHT CICLO DE VIDA (TASK-1028 / ADR-0039) -->
+<app-lifecycle-impact-modal
+  [isOpen]="showLifecycleModal()"
+  [impact]="lifecycleImpact()"
+  [isLoadingImpact]="isLoadingLifecycleImpact()"
+  [isSubmitting]="isActionLoading()"
+  [reassignCategories]="categories()"
+  (confirmExecution)="onLifecycleConfirm($event)"
+  (cancelModal)="closeLifecycleModal()"
+/>

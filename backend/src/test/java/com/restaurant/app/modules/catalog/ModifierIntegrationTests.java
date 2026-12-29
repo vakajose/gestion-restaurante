@@ -10,7 +10,7 @@ import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.CreateModifierGroupRequest;
 import com.restaurant.app.modules.catalog.api.CreateModifierRequest;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
-import com.restaurant.app.modules.catalog.api.IngredientDto;
+import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
 import com.restaurant.app.modules.inventory.api.InventoryPublicApi;
@@ -72,12 +72,15 @@ class ModifierIntegrationTests {
     @Autowired
     private InventoryPublicApi inventoryPublicApi;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     private MockMvc mockMvc;
     private String jwtToken;
     private UUID tenantId;
     private UUID branchId;
     private UUID demoDishId;
-    private IngredientDto cheeseIngredient;
+    private StockBalanceDto cheeseItem;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -111,11 +114,11 @@ class ModifierIntegrationTests {
         DishPriceDto dish = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId).getFirst();
         this.demoDishId = dish.dishId();
 
-        List<IngredientDto> ings = catalogPublicApi.getAllIngredients(tenantId);
-        this.cheeseIngredient = ings.stream()
-                .filter(i -> i.name().toLowerCase().contains("queso") || i.name().toLowerCase().contains("carne") || i.name().toLowerCase().contains("pan"))
+        List<StockBalanceDto> stock = inventoryPublicApi.getBranchStockSummary(tenantId, branchId);
+        this.cheeseItem = stock.stream()
+                .filter(i -> i.itemName().toLowerCase().contains("queso") || i.itemName().toLowerCase().contains("carne") || i.itemName().toLowerCase().contains("pan"))
                 .findFirst()
-                .orElse(ings.getFirst());
+                .orElse(stock.getFirst());
 
         TenantContextHolder.set(new TenantContext(tenantId, branchId, UUID.randomUUID(), "admin", "ADMIN"));
     }
@@ -138,13 +141,13 @@ class ModifierIntegrationTests {
                     {
                         "name": "Extra Queso Cheddar",
                         "additionalPrice": 6.50,
-                        "ingredientId": "%s",
+                        "inventoryItemId": "%s",
                         "quantityConsumed": 0.0500,
                         "sortOrder": 1
                     }
                 ]
             }
-            """, cheeseIngredient.id());
+            """, cheeseItem.inventoryItemId());
 
         MvcResult createResult = mockMvc.perform(post("/api/v1/catalog/modifier-groups")
                         .header("Authorization", "Bearer " + jwtToken)
@@ -181,7 +184,7 @@ class ModifierIntegrationTests {
                 0,
                 2,
                 false,
-                List.of(new CreateModifierRequest("Porción Extra", BigDecimal.valueOf(5.00), cheeseIngredient.id(), BigDecimal.valueOf(0.0400), 1))
+                List.of(new CreateModifierRequest("Porción Extra", BigDecimal.valueOf(5.00), cheeseItem.inventoryItemId(), BigDecimal.valueOf(0.0400), 1))
         );
         ModifierGroupDto group = catalogPublicApi.createModifierGroup(tenantId, groupReq);
         catalogPublicApi.assignModifierGroupsToDish(tenantId, demoDishId, List.of(group.id()));
@@ -190,15 +193,15 @@ class ModifierIntegrationTests {
         BigDecimal initialStockQty = BigDecimal.valueOf(2.0000);
         try {
             inventoryPublicApi.registerInitialStock(tenantId, branchId, new InitialStockRequest(
-                    cheeseIngredient.id(),
+                    cheeseItem.inventoryItemId(),
                     initialStockQty,
                     BigDecimal.valueOf(10.00)
             ));
-        } catch (IllegalStateException e) {
+        } catch (com.restaurant.app.core.common.exception.ResourceConflictException | IllegalStateException e) {
             // Ya inicializado previamente en demo data
         }
 
-        BigDecimal beforeStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseIngredient.id()).orElse(BigDecimal.ZERO);
+        BigDecimal beforeStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(BigDecimal.ZERO);
 
         // 3. Venta en POS de 2 unidades del plato con el modificador extra seleccionado
         UUID clientTxId = UUID.randomUUID();
@@ -206,7 +209,7 @@ class ModifierIntegrationTests {
                 group.modifiers().getFirst().id(),
                 "Porción Extra",
                 BigDecimal.valueOf(5.00),
-                cheeseIngredient.id(),
+                cheeseItem.inventoryItemId(),
                 BigDecimal.valueOf(0.0400)
         );
 
@@ -232,18 +235,93 @@ class ModifierIntegrationTests {
         OrderDto order = posPublicApi.placeOrder(orderReq);
         // Precio unitario efectivo: 35.00 + 5.00 = 40.00. Subtotal x2 = 80.00
         assertThat(order.totalAmount()).isEqualByComparingTo(BigDecimal.valueOf(80.00));
+        assertThat(order.items()).hasSize(1);
+        assertThat(order.items().getFirst().notes()).isEqualTo("Con extra");
+        assertThat(order.items().getFirst().modifiers()).hasSize(1);
+        assertThat(order.items().getFirst().modifiers().getFirst().modifierName()).isEqualTo("Porción Extra");
+        assertThat(order.items().getFirst().modifiers().getFirst().unitPrice()).isEqualByComparingTo(BigDecimal.valueOf(5.00));
 
         // 4. Aguardar ejecución asíncrona del listener en Spring Modulith
         for (int i = 0; i < 20; i++) {
-            BigDecimal currentStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseIngredient.id()).orElse(beforeStock);
+            BigDecimal currentStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(beforeStock);
             if (currentStock.compareTo(beforeStock) < 0) {
                 break;
             }
             Thread.sleep(100);
         }
 
-        BigDecimal afterStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseIngredient.id()).orElse(beforeStock);
+        BigDecimal afterStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(beforeStock);
         // Cantidad extra consumida: 0.0400 * 2 = 0.0800
         assertThat(afterStock).isLessThan(beforeStock);
+
+        // 5. Verificar que el movimiento en Kardex se registró con tipo SALE_CONSUMPTION
+        Integer consumptionMovements = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM kardex_movements WHERE reference_id = ? AND movement_type = 'SALE_CONSUMPTION'",
+                Integer.class,
+                order.id()
+        );
+        assertThat(consumptionMovements).isNotNull().isGreaterThan(0);
+    }
+
+    @Test
+    @DisplayName("Debe vender plato con modificador comercial (sin ingrediente) sin alterar stock ni generar Kardex")
+    void testSellDishWithCommercialModifier_doesNotDeductStockInKardex() throws Exception {
+        // 1. Crear grupo con modificador comercial sin ingrediente físico (ej. "Término Bien Cocido")
+        CreateModifierGroupRequest groupReq = new CreateModifierGroupRequest(
+                "Puntos de Cocción",
+                1,
+                1,
+                true,
+                List.of(new CreateModifierRequest("Bien Cocido", BigDecimal.ZERO, null, BigDecimal.ZERO, 1))
+        );
+        ModifierGroupDto group = catalogPublicApi.createModifierGroup(tenantId, groupReq);
+        catalogPublicApi.assignModifierGroupsToDish(tenantId, demoDishId, List.of(group.id()));
+
+        BigDecimal beforeStock = inventoryPublicApi.getAvailableStock(tenantId, branchId, cheeseItem.inventoryItemId()).orElse(BigDecimal.ZERO);
+
+        // 2. Venta en POS
+        SelectedModifierRequest modSelection = new SelectedModifierRequest(
+                group.modifiers().getFirst().id(),
+                "Bien Cocido",
+                BigDecimal.ZERO,
+                null,
+                BigDecimal.ZERO
+        );
+
+        CreateOrderItemRequest itemReq = new CreateOrderItemRequest(
+                demoDishId,
+                1,
+                BigDecimal.valueOf(35.00),
+                "Salsa aparte, bien cocido",
+                null,
+                List.of(),
+                List.of(modSelection)
+        );
+
+        CreateOrderRequest orderReq = new CreateOrderRequest(
+                UUID.randomUUID(),
+                branchId,
+                null,
+                "CASH",
+                "Comanda comercial",
+                List.of(itemReq)
+        );
+
+        OrderDto order = posPublicApi.placeOrder(orderReq);
+        assertThat(order.totalAmount()).isEqualByComparingTo(BigDecimal.valueOf(35.00));
+        assertThat(order.items().getFirst().notes()).isEqualTo("Salsa aparte, bien cocido");
+        assertThat(order.items().getFirst().modifiers()).hasSize(1);
+        assertThat(order.items().getFirst().modifiers().getFirst().modifierName()).isEqualTo("Bien Cocido");
+
+        // 3. Aguardar brevemente
+        Thread.sleep(500);
+
+        // 4. Verificar que no existe movimiento SALE_CONSUMPTION para este modificador comercial
+        Integer consumptionMovements = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM kardex_movements WHERE reference_id = ? AND movement_type = 'SALE_CONSUMPTION'",
+                Integer.class,
+                order.id()
+        );
+        assertThat(consumptionMovements).isNotNull().isEqualTo(0);
     }
 }

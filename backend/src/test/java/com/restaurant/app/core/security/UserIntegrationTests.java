@@ -100,6 +100,8 @@ class UserIntegrationTests {
         String createJson = String.format("""
             {
                 "username": "%s",
+                "fullName": "Juan Carlos Mesero",
+                "phoneNumber": "+591 71234567",
                 "email": "%s@restaurant.com",
                 "password": "password123",
                 "role": "CASHIER",
@@ -113,6 +115,8 @@ class UserIntegrationTests {
                 .content(createJson))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.username").value(uniqueUser))
+            .andExpect(jsonPath("$.fullName").value("Juan Carlos Mesero"))
+            .andExpect(jsonPath("$.phoneNumber").value("+591 71234567"))
             .andExpect(jsonPath("$.role").value("CASHIER"))
             .andExpect(jsonPath("$.branchId").value(testBranch.getId().toString()))
             .andExpect(jsonPath("$.isActive").value(true))
@@ -124,6 +128,8 @@ class UserIntegrationTests {
         AppUser savedUser = appUserRepository.findById(createdId).orElseThrow();
         assertThat(savedUser.getPasswordHash()).isNotEqualTo("password123");
         assertThat(savedUser.getPasswordHash()).startsWith("$argon2");
+        assertThat(savedUser.getFullName()).isEqualTo("Juan Carlos Mesero");
+        assertThat(savedUser.getPhoneNumber()).isEqualTo("+591 71234567");
     }
 
     @Test
@@ -143,8 +149,9 @@ class UserIntegrationTests {
                 .header("Authorization", "Bearer " + adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(createJson))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.errorCode").value("RESOURCE_CONFLICT"))
             .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("ya existe")));
     }
 
@@ -172,10 +179,12 @@ class UserIntegrationTests {
 
         UUID userId = UUID.fromString(objectMapper.readTree(createResult.getResponse().getContentAsString()).path("id").asText());
 
-        // Actualizar rol a BRANCH_MANAGER
+        // Actualizar rol a BRANCH_MANAGER, fullName y phoneNumber
         String updateJson = String.format("""
             {
                 "username": "%s",
+                "fullName": "Juan Carlos Actualizado",
+                "phoneNumber": "78888888",
                 "email": "%s_actualizado@test.com",
                 "role": "BRANCH_MANAGER",
                 "branchId": "%s",
@@ -189,6 +198,8 @@ class UserIntegrationTests {
                 .content(updateJson))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.role").value("BRANCH_MANAGER"))
+            .andExpect(jsonPath("$.fullName").value("Juan Carlos Actualizado"))
+            .andExpect(jsonPath("$.phoneNumber").value("78888888"))
             .andExpect(jsonPath("$.email").value(username + "_actualizado@test.com"));
     }
 
@@ -316,6 +327,130 @@ class UserIntegrationTests {
         mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(newLoginJson))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/profile actualiza nombre completo, teléfono y correo del usuario actual")
+    void updateProfileSuccess() throws Exception {
+        String updateJson = """
+            {
+                "fullName": "Carlos Administrador Real",
+                "phoneNumber": "70012345",
+                "email": "carlos_admin@test.com"
+            }
+            """;
+
+        mockMvc.perform(put("/api/v1/profile")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateJson))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.fullName").value("Carlos Administrador Real"))
+            .andExpect(jsonPath("$.phoneNumber").value("70012345"))
+            .andExpect(jsonPath("$.email").value("carlos_admin@test.com"));
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/profile/pin actualiza el PIN de supervisor exitosamente")
+    void updateProfilePinSuccess() throws Exception {
+        String pinJson = """
+            {
+                "pin": "4321"
+            }
+            """;
+
+        mockMvc.perform(put("/api/v1/profile/pin")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(pinJson))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("PIN de supervisor actualizado exitosamente"));
+    }
+
+    @Test
+    @DisplayName("security.enforce_password_change_on_reset controla si mustChangePassword aplica al iniciar sesión (TASK-628)")
+    void enforcePasswordChangeParameterControlsMustChangePassword() throws Exception {
+        String uname = "tmp_policy_" + UUID.randomUUID().toString().substring(0, 6);
+        String createJson = String.format("""
+            {
+                "username": "%s",
+                "fullName": "Usuario Temporal",
+                "email": "%s@test.com",
+                "password": "TempPass123",
+                "role": "CASHIER",
+                "branchId": "%s",
+                "authorizedBranchIds": ["%s"]
+            }
+            """, uname, uname, testBranch.getId(), testBranch.getId());
+
+        MvcResult created = mockMvc.perform(post("/api/v1/users")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createJson))
+            .andExpect(status().isCreated())
+            .andReturn();
+
+        UUID userId = UUID.fromString(objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText());
+
+        // Forzar mustChangePassword = true mediante reset de administrador
+        mockMvc.perform(post("/api/v1/users/" + userId + "/reset-password")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"newPassword":"ResetPass123"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mustChangePassword").value(true));
+
+        String tempLoginJson = String.format("""
+            {
+                "tenantIdentifier": "demo-restaurant",
+                "login": "%s",
+                "password": "ResetPass123"
+            }
+            """, uname);
+
+        // Por defecto (true), login responde mustChangePassword = true
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(tempLoginJson))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.mustChangePassword").value(true));
+
+        // Desactivar parámetro a nivel TENANT
+        mockMvc.perform(patch("/api/v1/parameters/security.enforce_password_change_on_reset")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "scope": "TENANT",
+                        "value": "false",
+                        "passwordConfirmation": "admin123",
+                        "auditReason": "Politica de testing"
+                    }
+                    """))
+            .andExpect(status().isOk());
+
+        // Con parámetro en false, login permite ingresar sin mustChangePassword bloqueante
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(tempLoginJson))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.mustChangePassword").value(false));
+
+        // Restaurar parámetro a true
+        mockMvc.perform(patch("/api/v1/parameters/security.enforce_password_change_on_reset")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "scope": "TENANT",
+                        "value": "true",
+                        "passwordConfirmation": "admin123",
+                        "auditReason": "Restaurar default"
+                    }
+                    """))
             .andExpect(status().isOk());
     }
 }

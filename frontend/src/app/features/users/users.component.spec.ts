@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { UsersComponent } from './users.component';
 import { UserService } from '../../core/services/user.service';
@@ -14,7 +15,9 @@ describe('UsersComponent', () => {
     getUsers: ReturnType<typeof vi.fn>;
     createUser: ReturnType<typeof vi.fn>;
     updateUser: ReturnType<typeof vi.fn>;
+    getUserLifecycleImpact: ReturnType<typeof vi.fn>;
     toggleUserStatus: ReturnType<typeof vi.fn>;
+    archiveUser: ReturnType<typeof vi.fn>;
   };
   let companyServiceSpy: { getBranches: ReturnType<typeof vi.fn> };
   let authServiceSpy: { hasPermission: ReturnType<typeof vi.fn> };
@@ -25,6 +28,8 @@ describe('UsersComponent', () => {
       tenantId: 't-1',
       branchId: 'b-1',
       username: 'admin',
+      fullName: 'Carlos Administrador',
+      phoneNumber: '+591 70012345',
       email: 'admin@restaurant.com',
       role: 'ADMIN_TENANT',
       isActive: true,
@@ -35,6 +40,8 @@ describe('UsersComponent', () => {
       tenantId: 't-1',
       branchId: 'b-1',
       username: 'cajero1',
+      fullName: 'Juan Perez',
+      phoneNumber: '71122334',
       email: null,
       role: 'CASHIER',
       isActive: true,
@@ -58,7 +65,21 @@ describe('UsersComponent', () => {
       getUsers: vi.fn().mockReturnValue(of(mockUsers)),
       createUser: vi.fn(),
       updateUser: vi.fn(),
+      getUserLifecycleImpact: vi.fn().mockReturnValue(of({
+        entityType: 'USER',
+        entityId: 'u-2',
+        entityName: 'cajero1',
+        action: 'DISABLE',
+        canProceed: true,
+        blockers: [],
+        strictDependents: [],
+        compatibleDependents: [],
+        warnings: [],
+        availableResolutions: [],
+        hasLinkedInventory: false,
+      })),
       toggleUserStatus: vi.fn(),
+      archiveUser: vi.fn().mockReturnValue(of(undefined)),
     };
     companyServiceSpy = {
       getBranches: vi.fn().mockReturnValue(of(mockBranches)),
@@ -70,6 +91,7 @@ describe('UsersComponent', () => {
     await TestBed.configureTestingModule({
       imports: [UsersComponent],
       providers: [
+        provideRouter([]),
         { provide: UserService, useValue: userServiceSpy },
         { provide: CompanyService, useValue: companyServiceSpy },
         { provide: AuthService, useValue: authServiceSpy },
@@ -94,14 +116,28 @@ describe('UsersComponent', () => {
 
     expect(component.filteredUsers().length).toBe(1);
     expect(component.filteredUsers()[0].username).toBe('cajero1');
+
+    // Filtro por nombre completo
+    component.searchTerm.set('carlos');
+    fixture.detectChanges();
+    expect(component.filteredUsers().length).toBe(1);
+    expect(component.filteredUsers()[0].username).toBe('admin');
+
+    // Filtro por teléfono
+    component.searchTerm.set('71122334');
+    fixture.detectChanges();
+    expect(component.filteredUsers().length).toBe(1);
+    expect(component.filteredUsers()[0].username).toBe('cajero1');
   });
 
-  it('debe abrir modal de creación y guardar un nuevo colaborador', () => {
+  it('debe abrir modal de creación y guardar un nuevo colaborador con nombre y teléfono', () => {
     const newUser: UserSummaryDto = {
       id: 'u-3',
       tenantId: 't-1',
       branchId: 'b-1',
       username: 'nuevo_mesero',
+      fullName: 'Mario Silva',
+      phoneNumber: '72233445',
       email: 'mesero@test.com',
       role: 'CASHIER',
       isActive: true,
@@ -115,6 +151,8 @@ describe('UsersComponent', () => {
 
     component.userForm.patchValue({
       username: 'nuevo_mesero',
+      fullName: 'Mario Silva',
+      phoneNumber: '72233445',
       email: 'mesero@test.com',
       role: 'CASHIER',
       branchId: 'b-1',
@@ -123,14 +161,25 @@ describe('UsersComponent', () => {
 
     component.saveUser();
 
-    expect(userServiceSpy.createUser).toHaveBeenCalled();
+    expect(userServiceSpy.createUser).toHaveBeenCalledWith({
+      username: 'nuevo_mesero',
+      fullName: 'Mario Silva',
+      phoneNumber: '72233445',
+      email: 'mesero@test.com',
+      role: 'CASHIER',
+      branchId: 'b-1',
+      password: 'password123',
+      mustChangePassword: true,
+    });
     expect(component.users().length).toBe(3);
     expect(component.isModalOpen()).toBe(false);
   });
 
-  it('debe abrir modal de edición y actualizar colaborador existente', () => {
+  it('debe abrir modal de edición y actualizar colaborador existente con nombre y teléfono', () => {
     const updatedUser: UserSummaryDto = {
       ...mockUsers[1],
+      fullName: 'Juan Modificado',
+      phoneNumber: '79999999',
       role: 'BRANCH_MANAGER',
     };
     userServiceSpy.updateUser.mockReturnValue(of(updatedUser));
@@ -138,25 +187,71 @@ describe('UsersComponent', () => {
     component.openEditModal(mockUsers[1]);
     expect(component.isModalOpen()).toBe(true);
     expect(component.editingUser()?.id).toBe('u-2');
+    expect(component.userForm.get('fullName')?.value).toBe('Juan Perez');
+    expect(component.userForm.get('phoneNumber')?.value).toBe('71122334');
 
     component.userForm.patchValue({
+      fullName: 'Juan Modificado',
+      phoneNumber: '79999999',
       role: 'BRANCH_MANAGER',
     });
 
     component.saveUser();
 
-    expect(userServiceSpy.updateUser).toHaveBeenCalled();
+    expect(userServiceSpy.updateUser).toHaveBeenCalledWith('u-2', {
+      username: 'cajero1',
+      fullName: 'Juan Modificado',
+      phoneNumber: '79999999',
+      email: undefined,
+      role: 'BRANCH_MANAGER',
+      branchId: 'b-1',
+      newPassword: undefined,
+      mustChangePassword: false,
+    });
     expect(component.users().find((u) => u.id === 'u-2')?.role).toBe('BRANCH_MANAGER');
     expect(component.isModalOpen()).toBe(false);
   });
 
-  it('debe conmutar el estado del usuario', () => {
+  it('debe calcular iniciales correctamente con getUserInitials', () => {
+    expect(component.getUserInitials('Carlos Administrador', 'admin')).toBe('CA');
+    expect(component.getUserInitials('Carlos', 'admin')).toBe('CA');
+    expect(component.getUserInitials(null, 'cajero1')).toBe('CA');
+    expect(component.getUserInitials(undefined, 'admin')).toBe('AD');
+    expect(component.getUserInitials('', '')).toBe('U');
+  });
+
+  it('debe abrir modal de impacto al pausar usuario y permitir archivarlo con users:delete (TASK-1046)', () => {
     const toggled = { ...mockUsers[1], isActive: false };
     userServiceSpy.toggleUserStatus.mockReturnValue(of(toggled));
 
     component.toggleStatus(mockUsers[1]);
 
+    expect(userServiceSpy.getUserLifecycleImpact).toHaveBeenCalledWith('u-2', 'DISABLE');
+    expect(component.isLifecycleModalOpen()).toBe(true);
+
+    component.confirmUserLifecycleExecution({ resolution: null });
+
     expect(userServiceSpy.toggleUserStatus).toHaveBeenCalledWith('u-2', false);
     expect(component.users().find((u) => u.id === 'u-2')?.isActive).toBe(false);
+
+    userServiceSpy.getUserLifecycleImpact.mockReturnValueOnce(of({
+      entityType: 'USER',
+      entityId: 'u-2',
+      entityName: 'cajero1',
+      action: 'DELETE',
+      canProceed: true,
+      blockers: [],
+      strictDependents: [],
+      compatibleDependents: [],
+      warnings: [],
+      availableResolutions: [],
+      hasLinkedInventory: false,
+    }));
+
+    component.openArchiveModal(mockUsers[1]);
+    expect(userServiceSpy.getUserLifecycleImpact).toHaveBeenCalledWith('u-2', 'DELETE');
+    component.confirmUserLifecycleExecution({ resolution: null });
+    expect(userServiceSpy.archiveUser).toHaveBeenCalledWith('u-2', { resolution: null });
+    expect(component.users().some((u) => u.id === 'u-2')).toBe(false);
   });
 });

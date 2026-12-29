@@ -2,6 +2,9 @@ package com.restaurant.app.modules.pos.internal;
 
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
+import com.restaurant.app.core.common.exception.BusinessRuleException;
+import com.restaurant.app.core.common.exception.ShiftRequiredException;
+import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.common.repository.BranchRepository;
 import com.restaurant.app.core.common.repository.TenantRepository;
 import com.restaurant.app.core.security.AppUser;
@@ -9,6 +12,9 @@ import com.restaurant.app.core.security.AppUserRepository;
 import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
+import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
+import com.restaurant.app.modules.configuration.api.ParameterScope;
+import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.pos.api.CreateOrderItemRequest;
 import com.restaurant.app.modules.pos.api.CreateOrderRequest;
 import com.restaurant.app.modules.pos.api.OrderDto;
@@ -61,13 +67,20 @@ class PosServiceTest {
     private CatalogPublicApi catalogPublicApi;
 
     @Autowired
+    private ConfigurationPublicApi configurationPublicApi;
+
+    @Autowired
     private ApplicationEvents applicationEvents;
+
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     private Tenant testTenant;
     private Branch testBranch;
     private AppUser testUser;
     private UUID testDishId1;
     private UUID testDishId2;
+    private UUID openShiftId;
 
     @BeforeEach
     void setUp() {
@@ -81,6 +94,12 @@ class PosServiceTest {
             "dummy_hash",
             "CASHIER"
         ));
+
+        openShiftId = UUID.randomUUID();
+        jdbcTemplate.update(
+            "INSERT INTO cash_shifts (id, tenant_id, branch_id, opened_by, initial_cash, total_cash_sales, total_card_sales, total_other_sales, total_cash_expenses, total_cash_refunds, status, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            openShiftId, testTenant.getId(), testBranch.getId(), testUser.getId(), new BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, "OPEN", java.time.Instant.now()
+        );
 
         // Use active menu or random dish UUIDs for testing
         testDishId1 = UUID.randomUUID();
@@ -129,6 +148,8 @@ class PosServiceTest {
         assertThat(order.items()).hasSize(2);
         assertThat(order.items().get(0).subtotal()).isEqualByComparingTo("31.00");
         assertThat(order.items().get(1).subtotal()).isEqualByComparingTo("10.00");
+        assertThat(order.cashShiftId()).isEqualTo(openShiftId);
+        assertThat(order.cashierId()).isEqualTo(testUser.getId());
     }
 
     @Test
@@ -287,7 +308,7 @@ class PosServiceTest {
             UUID.randomUUID(), testBranch.getId(), null, "CASH", null, List.of()
         );
         assertThatThrownBy(() -> orderService.createOrder(emptyItemsReq))
-            .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(ValidationException.class);
 
         // Método de pago no soportado
         CreateOrderRequest invalidPaymentReq = new CreateOrderRequest(
@@ -295,7 +316,212 @@ class PosServiceTest {
             List.of(new CreateOrderItemRequest(testDishId1, 1, new BigDecimal("10.00"), null))
         );
         assertThatThrownBy(() -> orderService.createOrder(invalidPaymentReq))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(ValidationException.class)
             .hasMessageContaining("Método de pago inválido");
+    }
+
+    @Test
+    @DisplayName("Debe lanzar ShiftRequiredException (HTTP 409) si no hay ningún turno de caja abierto en la sucursal")
+    void shouldThrowShiftRequiredExceptionWhenNoShiftIsOpen() {
+        // Cerrar el turno abierto previamente
+        jdbcTemplate.update("UPDATE cash_shifts SET status = 'CLOSED' WHERE branch_id = ?", testBranch.getId());
+
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            null,
+            "CASH",
+            "Mesa 1",
+            List.of(new CreateOrderItemRequest(testDishId1, 1, new BigDecimal("15.50"), null))
+        );
+
+        assertThatThrownBy(() -> orderService.createOrder(request))
+            .isInstanceOf(ShiftRequiredException.class)
+            .hasMessageContaining("No es posible registrar ventas: la caja de la sucursal se encuentra cerrada.");
+    }
+
+    @Test
+    @DisplayName("Debe crear orden DELIVERY con costo de envío y validar suma al total")
+    void shouldCreateOrderWithDeliveryFee() {
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "CASH",
+            "Entregar rápido",
+            List.of(new CreateOrderItemRequest(testDishId1, 2, new BigDecimal("25.00"), null)),
+            null,
+            "DELIVERY",
+            "Juan Pérez",
+            "71234567",
+            "Av. Ballivián #456",
+            new BigDecimal("15.00"),
+            "Tocar timbre 2B"
+        );
+
+        OrderDto created = orderService.placeOrder(request);
+
+        assertThat(created).isNotNull();
+        assertThat(created.orderType()).isEqualTo("DELIVERY");
+        assertThat(created.customerName()).isEqualTo("Juan Pérez");
+        assertThat(created.customerPhone()).isEqualTo("71234567");
+        assertThat(created.deliveryAddress()).isEqualTo("Av. Ballivián #456");
+        assertThat(created.deliveryFee()).isEqualByComparingTo(new BigDecimal("15.00"));
+        assertThat(created.deliveryNotes()).isEqualTo("Tocar timbre 2B");
+        // Subtotal = 2 * 25.00 = 50.00 + 15.00 deliveryFee = 65.00
+        assertThat(created.totalAmount()).isEqualByComparingTo(new BigDecimal("65.00"));
+    }
+
+    @Test
+    @DisplayName("Debe rechazar orden DELIVERY si no tiene dirección de entrega")
+    void shouldRejectDeliveryOrderWithoutAddress() {
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "CASH",
+            null,
+            List.of(new CreateOrderItemRequest(testDishId1, 1, new BigDecimal("20.00"), null)),
+            null,
+            "DELIVERY",
+            "Carlos Gómez",
+            "77777777",
+            "   ", // Dirección en blanco
+            new BigDecimal("10.00"),
+            null
+        );
+
+        assertThatThrownBy(() -> orderService.placeOrder(request))
+            .isInstanceOf(ValidationException.class)
+            .hasMessageContaining("dirección de entrega es obligatoria");
+    }
+
+    @Test
+    @DisplayName("Debe crear orden SCHEDULED_PICKUP con notas de recogida pactada")
+    void shouldCreateScheduledPickupOrderWithNotes() {
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "QR",
+            null,
+            List.of(new CreateOrderItemRequest(testDishId1, 1, new BigDecimal("40.00"), null)),
+            null,
+            "SCHEDULED_PICKUP",
+            "María López",
+            "78888888",
+            null,
+            BigDecimal.ZERO,
+            "Retiro pactado a las 18:30"
+        );
+
+        OrderDto created = orderService.placeOrder(request);
+
+        assertThat(created).isNotNull();
+        assertThat(created.orderType()).isEqualTo("SCHEDULED_PICKUP");
+        assertThat(created.customerName()).isEqualTo("María López");
+        assertThat(created.customerPhone()).isEqualTo("78888888");
+        assertThat(created.deliveryNotes()).isEqualTo("Retiro pactado a las 18:30");
+        assertThat(created.totalAmount()).isEqualByComparingTo(new BigDecimal("40.00"));
+    }
+
+    @Test
+    @DisplayName("Debe rechazar orden con costo de envío negativo")
+    void shouldRejectOrderWithNegativeDeliveryFee() {
+        assertThatThrownBy(() -> new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "CASH",
+            null,
+            List.of(new CreateOrderItemRequest(testDishId1, 1, new BigDecimal("30.00"), null)),
+            null,
+            "DELIVERY",
+            "Pedro",
+            "70000000",
+            "Calle 1",
+            new BigDecimal("-5.00"),
+            null
+        ))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("costo de envío no puede ser negativo");
+    }
+
+    @Test
+    @DisplayName("TASK-711: Debe rechazar orden SCHEDULED_PICKUP cuando pos.allow_scheduled_pickup es false en sucursal")
+    void shouldRejectScheduledPickupWhenParameterIsDisabled() {
+        configurationPublicApi.setOverride(
+            SystemParameter.POS_ALLOW_SCHEDULED_PICKUP,
+            ParameterScope.BRANCH,
+            testTenant.getId(),
+            testBranch.getId(),
+            "false",
+            testUser.getId(),
+            "Test deshabilitar pickup programado"
+        );
+
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "CASH",
+            null,
+            List.of(new CreateOrderItemRequest(testDishId1, 1, new BigDecimal("25.00"), null)),
+            null,
+            "SCHEDULED_PICKUP",
+            "Ana",
+            "70000001",
+            null,
+            BigDecimal.ZERO,
+            "Recoger 19:00"
+        );
+
+        assertThatThrownBy(() -> orderService.placeOrder(request))
+            .isInstanceOf(BusinessRuleException.class)
+            .hasMessageContaining("horario pactado");
+    }
+
+    @Test
+    @DisplayName("TASK-1025: Debe rechazar orden de ítem individual cuando el vendible está inactivo")
+    void shouldRejectOrderForInactiveIndividualDish() {
+        List<String> existingCats = jdbcTemplate.queryForList(
+            "SELECT id FROM categories WHERE tenant_id = ? LIMIT 1",
+            String.class,
+            testTenant.getId()
+        );
+        UUID catId = !existingCats.isEmpty() ? UUID.fromString(existingCats.getFirst()) : null;
+        if (catId == null) {
+            catId = UUID.randomUUID();
+            jdbcTemplate.update(
+                "INSERT INTO categories (id, tenant_id, name, icon, sort_order, code_prefix, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                catId, testTenant.getId(), "Cat POS", "tag", 1, "CAT", true, java.time.Instant.now()
+            );
+        }
+
+        UUID inactiveDishId = UUID.randomUUID();
+        jdbcTemplate.update(
+            "INSERT INTO dishes (id, tenant_id, branch_id, category_id, code, name, sale_price, is_active, inventory_strategy, inventory_qty_per_sale, item_type, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            inactiveDishId, testTenant.getId(), testBranch.getId(), catId, "INACT-1", "Plato Pausado", new BigDecimal("25.00"), false, "COMMERCIAL_NO_INVENTORY", BigDecimal.ONE, "PHYSICAL_PRODUCT", java.time.Instant.now(), 0L
+        );
+
+        CreateOrderRequest request = new CreateOrderRequest(
+            UUID.randomUUID(),
+            testBranch.getId(),
+            openShiftId,
+            "CASH",
+            null,
+            List.of(new CreateOrderItemRequest(inactiveDishId, 1, new BigDecimal("25.00"), null)),
+            null,
+            "DINE_IN",
+            null,
+            null,
+            null,
+            BigDecimal.ZERO,
+            null
+        );
+
+        assertThatThrownBy(() -> orderService.placeOrder(request))
+            .isInstanceOf(BusinessRuleException.class)
+            .hasMessageContaining("no está activo");
     }
 }

@@ -26,11 +26,20 @@ class KardexMovement {
     @Column(name = "branch_id", nullable = false)
     private UUID branchId;
 
-    @Column(name = "ingredient_id", nullable = false)
-    private UUID ingredientId;
+    @Column(name = "inventory_item_id", nullable = false)
+    private UUID inventoryItemId;
+
+    @Column(name = "lot_id")
+    private UUID lotId;
 
     @Column(name = "movement_type", nullable = false, length = 30)
     private String movementType;
+
+    @Column(name = "movement_reason", length = 40)
+    private String movementReason;
+
+    @Column(name = "notes", length = 500)
+    private String notes;
 
     @Column(name = "quantity", nullable = false, precision = 12, scale = 4)
     private BigDecimal quantity;
@@ -60,7 +69,7 @@ class KardexMovement {
     KardexMovement(
         UUID tenantId,
         UUID branchId,
-        UUID ingredientId,
+        UUID inventoryItemId,
         String movementType,
         BigDecimal quantity,
         BigDecimal unitCost,
@@ -72,7 +81,7 @@ class KardexMovement {
     ) {
         this.tenantId = tenantId;
         this.branchId = branchId;
-        this.ingredientId = ingredientId;
+        this.inventoryItemId = inventoryItemId;
         this.movementType = movementType;
         this.quantity = quantity;
         this.unitCost = unitCost != null ? unitCost : BigDecimal.ZERO;
@@ -107,12 +116,20 @@ class KardexMovement {
         this.branchId = branchId;
     }
 
-    public UUID getIngredientId() {
-        return ingredientId;
+    public UUID getInventoryItemId() {
+        return inventoryItemId;
     }
 
-    public void setIngredientId(UUID ingredientId) {
-        this.ingredientId = ingredientId;
+    public void setInventoryItemId(UUID inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
+    }
+
+    public UUID getLotId() {
+        return lotId;
+    }
+
+    public void setLotId(UUID lotId) {
+        this.lotId = lotId;
     }
 
     public String getMovementType() {
@@ -121,6 +138,22 @@ class KardexMovement {
 
     public void setMovementType(String movementType) {
         this.movementType = movementType;
+    }
+
+    public String getMovementReason() {
+        return movementReason;
+    }
+
+    public void setMovementReason(String movementReason) {
+        this.movementReason = movementReason;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
     public BigDecimal getQuantity() {

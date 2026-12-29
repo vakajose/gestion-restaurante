@@ -1,0 +1,14 @@
+# Excepciones temporales y auditadas con expiracion automatica (Trivy v0.69+).
+# Solo se ignoran CVEs de busybox cuyo fix (1.37.0-r33 / 1.37.0-r35) aun no
+# esta publicado en el repositorio oficial Alpine v3.24/main para aarch64
+# (al 2026-12-18 el ultimo paquete disponible en dl-cdn es busybox 1.37.0-r32).
+# En cuanto Alpine publique r35+, APK_CACHE_BUST actualizara las imagenes
+# automaticamente; esta excepcion expira sola en 30 dias (2027-01-18).
+
+# Heap buffer overflow en `wget` al reanudar descargas FTP.
+# No explotable: los contenedores no usan FTP; solo hacen HTTP GET a 127.0.0.1.
+CVE-2026-124747 exp:2027-01-18
+
+# Heap overflow / DoS en `ash` (`ifsbreakup()`).
+# No explotable: los contenedores non-root no exponen shell ni pasan input externo a sh.
+CVE-2026-38754 exp:2027-01-18
