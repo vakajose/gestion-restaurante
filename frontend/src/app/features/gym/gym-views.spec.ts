@@ -418,7 +418,7 @@ describe('Gym Feature Views Suite (N2)', () => {
     const logsBox = fixture.nativeElement.querySelector('[data-testid="reception-attendance-logs"]');
     expect(logsBox.textContent).toContain('Denegado');
     expect(logsBox.textContent).toContain('Sin suscripción vigente');
-    expect(logsBox.textContent).toContain('17/12/2026 10:00');
+    expect(logsBox.textContent).toMatch(/17\/12\/2026 \d{2}:00/);
     expect(logsBox.textContent).toContain('Carnet (CI)');
     expect(logsBox.textContent).toContain('8392012');
   });

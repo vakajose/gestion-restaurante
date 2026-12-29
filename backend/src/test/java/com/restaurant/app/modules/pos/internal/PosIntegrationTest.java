@@ -398,7 +398,7 @@ class PosIntegrationTest {
             .andExpect(jsonPath("$.payments[1].paymentMethod").value("CASH"))
             .andExpect(jsonPath("$.payments[1].amount").value(30.00));
 
-        // Deshabilitar pago mixto y verificar rechazo 422
+        // Deshabilitar pago mixto y verificar rechazo 422 (restaurando override en finally para evitar polución de estado)
         configurationPublicApi.setOverride(
             SystemParameter.POS_MIXED_PAYMENT_ENABLED,
             ParameterScope.BRANCH,
@@ -408,32 +408,42 @@ class PosIntegrationTest {
             null,
             "Deshabilitar pago mixto en prueba"
         );
+        try {
+            UUID blockedMixedTx = UUID.randomUUID();
+            String blockedMixedJson = String.format("""
+                {
+                    "clientTransactionId": "%s",
+                    "branchId": "%s",
+                    "paymentMethod": "MIXED",
+                    "payments": [
+                        { "paymentMethod": "QR", "amount": 40.00 },
+                        { "paymentMethod": "CASH", "amount": 30.00 }
+                    ],
+                    "items": [
+                        {
+                            "dishId": "%s",
+                            "quantity": 2,
+                            "unitPrice": 35.00
+                        }
+                    ]
+                }
+                """, blockedMixedTx, branchId, demoDishId);
 
-        UUID blockedMixedTx = UUID.randomUUID();
-        String blockedMixedJson = String.format("""
-            {
-                "clientTransactionId": "%s",
-                "branchId": "%s",
-                "paymentMethod": "MIXED",
-                "payments": [
-                    { "paymentMethod": "QR", "amount": 40.00 },
-                    { "paymentMethod": "CASH", "amount": 30.00 }
-                ],
-                "items": [
-                    {
-                        "dishId": "%s",
-                        "quantity": 2,
-                        "unitPrice": 35.00
-                    }
-                ]
-            }
-            """, blockedMixedTx, branchId, demoDishId);
-
-        mockMvc.perform(post("/api/v1/pos/orders")
-                .header("Authorization", "Bearer " + jwtToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(blockedMixedJson))
-            .andExpect(status().isUnprocessableEntity());
+            mockMvc.perform(post("/api/v1/pos/orders")
+                    .header("Authorization", "Bearer " + jwtToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(blockedMixedJson))
+                .andExpect(status().isUnprocessableEntity());
+        } finally {
+            configurationPublicApi.resetOverride(
+                SystemParameter.POS_MIXED_PAYMENT_ENABLED,
+                ParameterScope.BRANCH,
+                tenantId,
+                branchId,
+                null,
+                "Restaurar pago mixto tras prueba"
+            );
+        }
     }
 
     @Test
