@@ -404,7 +404,7 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
                 ParameterScope.TENANT,
                 tenantId,
                 null,
-                "TAKEOUT",
+                "DINE_IN",
                 adminUserId,
                 ONBOARDING_AUDIT_REASON
             );

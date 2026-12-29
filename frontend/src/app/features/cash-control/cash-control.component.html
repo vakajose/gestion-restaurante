@@ -292,20 +292,22 @@
             }
           </div>
 
-          <!-- Filtros de Medio de Pago y Buscador -->
+          <!-- Filtros de Medio de Pago, Buscador y Selector de Columnas -->
           <div class="flex flex-wrap items-center gap-3">
-            <select
-              data-testid="select-order-type-filter"
-              [ngModel]="filterOrderType()"
-              (ngModelChange)="filterOrderType.set($event)"
-              class="px-3 py-1.5 rounded-md text-xs bg-canvas text-gray-700 dark:text-gray-300 border border-border focus:outline-none cursor-pointer"
-            >
-              <option value="ALL">Todas las Modalidades</option>
-              <option value="DINE_IN">🍽️ En Mesa</option>
-              <option value="TAKEOUT">🥡 Para Llevar</option>
-              <option value="SCHEDULED_PICKUP">🛍️ Recoger</option>
-              <option value="DELIVERY">🛵 Delivery</option>
-            </select>
+            @if (isOrderColVisible('modality') || hasServiceModalities()) {
+              <select
+                data-testid="select-order-type-filter"
+                [ngModel]="filterOrderType()"
+                (ngModelChange)="filterOrderType.set($event)"
+                class="px-3 py-1.5 rounded-md text-xs bg-canvas text-gray-700 dark:text-gray-300 border border-border focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Todas las Modalidades</option>
+                <option value="DINE_IN">🍽️ En Mesa</option>
+                <option value="TAKEOUT">🥡 Para Llevar</option>
+                <option value="SCHEDULED_PICKUP">🛍️ Recoger</option>
+                <option value="DELIVERY">🛵 Delivery</option>
+              </select>
+            }
 
             <select
               data-testid="select-payment-filter"
@@ -332,6 +334,13 @@
                 <app-icon name="magnifer" size="xs"></app-icon>
               </span>
             </div>
+
+            <app-column-picker
+              [columns]="orderColumnDefs()"
+              [visibleKeys]="visibleOrderColumns()"
+              testId="cash-orders-column-picker-btn"
+              (visibleKeysChange)="onVisibleOrderColumnsChange($event)"
+            ></app-column-picker>
           </div>
         </div>
       </app-card>
@@ -342,100 +351,123 @@
           <table class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
             <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
               <tr>
-                <th class="py-3 px-4">Hora</th>
-                <th class="py-3 px-4">Ticket #</th>
-                <th class="py-3 px-4">Modalidad / Cliente</th>
-                <th class="py-3 px-4">Cajero</th>
-                <th class="py-3 px-4">Método de Pago</th>
-                <th class="py-3 px-4">Ítems</th>
-                <th class="py-3 px-4 text-right">Total</th>
-                <th class="py-3 px-4 text-center">Acciones</th>
+                @if (isOrderColVisible('time')) { <th class="py-3 px-4">Hora</th> }
+                @if (isOrderColVisible('ticket')) { <th class="py-3 px-4">Ticket #</th> }
+                @if (isOrderColVisible('modality')) { <th class="py-3 px-4">Modalidad</th> }
+                @if (isOrderColVisible('customer')) { <th class="py-3 px-4">Cliente</th> }
+                @if (isOrderColVisible('cashier')) { <th class="py-3 px-4">Cajero</th> }
+                @if (isOrderColVisible('payment')) { <th class="py-3 px-4">Método de Pago</th> }
+                @if (isOrderColVisible('items')) { <th class="py-3 px-4">Ítems</th> }
+                @if (isOrderColVisible('total')) { <th class="py-3 px-4 text-right">Total</th> }
+                @if (isOrderColVisible('actions')) { <th class="py-3 px-4 text-center">Acciones</th> }
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
               @for (order of filteredOrders(); track order.id) {
                 <tr class="hover:bg-canvas/40 transition-colors">
-                  <td class="py-3.5 px-4 font-mono font-medium text-gray-600 dark:text-gray-400">
-                    {{ order.createdAt | date:'HH:mm:ss' }}
-                  </td>
-                  <td class="py-3.5 px-4">
-                    <div class="inline-flex items-center gap-1.5">
-                      <app-badge color="primary" [pill]="true" size="sm">
-                        #{{ order.ticketNumber }}
-                      </app-badge>
-                      <span
-                        data-testid="cash-order-print-count"
-                        class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                        [class]="(order.receiptPrintCount ?? 0) >= 2 ? 'bg-lightwarning text-warning border border-warning/30' : 'bg-muted/20 text-text-muted'"
-                        [title]="'Veces impreso: ' + (order.receiptPrintCount ?? 0)"
-                      >
-                        🖨️ {{ order.receiptPrintCount ?? 0 }}
-                      </span>
-                    </div>
-                  </td>
-                  <td class="py-3.5 px-4">
-                    <div class="flex flex-col gap-0.5">
-                      <span class="inline-flex items-center gap-1 font-semibold text-[11px]">
-                        @switch (order.orderType) {
-                          @case ('TAKEOUT') {
-                            <app-badge color="warning" size="sm">🥡 Llevar</app-badge>
-                          }
-                          @case ('SCHEDULED_PICKUP') {
-                            <app-badge color="secondary" size="sm">🛍️ Recoger</app-badge>
-                          }
-                          @case ('DELIVERY') {
-                            <app-badge color="success" size="sm">🛵 Delivery</app-badge>
-                          }
-                          @default {
-                            <app-badge color="neutral" size="sm">🍽️ Mesa</app-badge>
-                          }
+                  @if (isOrderColVisible('time')) {
+                    <td class="py-3.5 px-4 font-mono font-medium text-gray-600 dark:text-gray-400">
+                      {{ order.createdAt | date:'HH:mm:ss' }}
+                    </td>
+                  }
+                  @if (isOrderColVisible('ticket')) {
+                    <td class="py-3.5 px-4">
+                      <div class="inline-flex items-center gap-1.5">
+                        <app-badge color="primary" [pill]="true" size="sm">
+                          #{{ order.ticketNumber }}
+                        </app-badge>
+                        <span
+                          data-testid="cash-order-print-count"
+                          class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                          [class]="(order.receiptPrintCount ?? 0) >= 2 ? 'bg-lightwarning text-warning border border-warning/30' : 'bg-muted/20 text-text-muted'"
+                          [title]="'Veces impreso: ' + (order.receiptPrintCount ?? 0)"
+                        >
+                          🖨️ {{ order.receiptPrintCount ?? 0 }}
+                        </span>
+                      </div>
+                    </td>
+                  }
+                  @if (isOrderColVisible('modality')) {
+                    <td class="py-3.5 px-4">
+                      @switch (order.orderType) {
+                        @case ('DINE_IN') {
+                          <app-badge color="neutral" size="sm">🍽️ Mesa</app-badge>
                         }
-                      </span>
-                      @if (order.customerName) {
-                        <span class="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-[150px]">
-                          👤 {{ order.customerName }}
-                        </span>
+                        @case ('TAKEOUT') {
+                          <app-badge color="warning" size="sm">🥡 Llevar</app-badge>
+                        }
+                        @case ('SCHEDULED_PICKUP') {
+                          <app-badge color="secondary" size="sm">🛍️ Recoger</app-badge>
+                        }
+                        @case ('DELIVERY') {
+                          <app-badge color="success" size="sm">🛵 Delivery</app-badge>
+                        }
+                        @default {
+                          <span class="text-bodytext text-[11px]">—</span>
+                        }
                       }
-                      @if (order.deliveryAddress) {
-                        <span class="text-[10px] text-gray-400 dark:text-gray-500 truncate max-w-[150px]" [title]="order.deliveryAddress">
-                          📍 {{ order.deliveryAddress }}
-                        </span>
+                    </td>
+                  }
+                  @if (isOrderColVisible('customer')) {
+                    <td class="py-3.5 px-4">
+                      <div class="flex flex-col gap-0.5">
+                        @if (order.customerName) {
+                          <span class="text-xs text-link font-medium truncate max-w-[160px]">
+                            {{ order.customerName }}
+                          </span>
+                        } @else {
+                          <span class="text-[11px] text-bodytext">—</span>
+                        }
+                        @if (order.deliveryAddress) {
+                          <span class="text-[10px] text-gray-400 dark:text-gray-500 truncate max-w-[160px]" [title]="order.deliveryAddress">
+                            📍 {{ order.deliveryAddress }}
+                          </span>
+                        }
+                      </div>
+                    </td>
+                  }
+                  @if (isOrderColVisible('cashier')) {
+                    <td class="py-3.5 px-4 font-medium text-gray-800 dark:text-gray-200">
+                      {{ order.cashierName || order.cashierId || 'Cajero' }}
+                    </td>
+                  }
+                  @if (isOrderColVisible('payment')) {
+                    <td class="py-3.5 px-4">
+                      @switch (order.paymentMethod.toUpperCase()) {
+                        @case ('CASH') {
+                          <app-badge color="success" size="sm">Efectivo</app-badge>
+                        }
+                        @case ('CARD') {
+                          <app-badge color="secondary" size="sm">Tarjeta</app-badge>
+                        }
+                        @case ('QR') {
+                          <app-badge color="info" size="sm">QR Simple</app-badge>
+                        }
+                        @default {
+                          <app-badge color="neutral" size="sm">{{ order.paymentMethod }}</app-badge>
+                        }
                       }
-                    </div>
-                  </td>
-                  <td class="py-3.5 px-4 font-medium text-gray-800 dark:text-gray-200">
-                    {{ order.cashierName || order.cashierId || 'Cajero' }}
-                  </td>
-                  <td class="py-3.5 px-4">
-                    @switch (order.paymentMethod.toUpperCase()) {
-                      @case ('CASH') {
-                        <app-badge color="success" size="sm">Efectivo</app-badge>
-                      }
-                      @case ('CARD') {
-                        <app-badge color="secondary" size="sm">Tarjeta</app-badge>
-                      }
-                      @case ('QR') {
-                        <app-badge color="info" size="sm">QR Simple</app-badge>
-                      }
-                      @default {
-                        <app-badge color="neutral" size="sm">{{ order.paymentMethod }}</app-badge>
-                      }
-                    }
-                  </td>
-                  <td class="py-3.5 px-4">
-                    <button
-                      type="button"
-                      (click)="viewOrderDetail(order)"
-                      class="text-primary hover:underline font-semibold cursor-pointer text-xs"
-                      title="Ver los ítems de esta venta"
-                    >
-                      {{ order.items.length }} ítem(s)
-                    </button>
-                  </td>
-                  <td class="py-3.5 px-4 text-right font-bold text-gray-900 dark:text-gray-100 text-sm">
-                    Bs. {{ order.totalAmount | number:'1.2-2' }}
-                  </td>
-                  <td class="py-3.5 px-4 text-center">
+                    </td>
+                  }
+                  @if (isOrderColVisible('items')) {
+                    <td class="py-3.5 px-4">
+                      <button
+                        type="button"
+                        (click)="viewOrderDetail(order)"
+                        class="text-primary hover:underline font-semibold cursor-pointer text-xs"
+                        title="Ver los ítems de esta venta"
+                      >
+                        {{ order.items.length }} ítem(s)
+                      </button>
+                    </td>
+                  }
+                  @if (isOrderColVisible('total')) {
+                    <td class="py-3.5 px-4 text-right font-bold text-gray-900 dark:text-gray-100 text-sm">
+                      Bs. {{ order.totalAmount | number:'1.2-2' }}
+                    </td>
+                  }
+                  @if (isOrderColVisible('actions')) {
+                    <td class="py-3.5 px-4 text-center">
                     <app-button
                       size="xs"
                       variant="neutral"
@@ -444,7 +476,8 @@
                     >
                       Ver Detalle
                     </app-button>
-                  </td>
+                    </td>
+                  }
                 </tr>
               } @empty {
                 <tr>

@@ -31,8 +31,12 @@ import {
   FormFieldComponent,
   IconComponent,
   AuthorizationQueueComponent,
+  ColumnPickerComponent,
   ModuleContextChipsComponent,
   ModuleContextTab,
+  TableColumnDef,
+  loadPersistedColumns,
+  savePersistedColumns,
 } from '../../shared/components/ui';
 
 @Component({
@@ -51,6 +55,7 @@ import {
     FormFieldComponent,
     IconComponent,
     AuthorizationQueueComponent,
+    ColumnPickerComponent,
     ModuleContextChipsComponent,
   ],
   templateUrl: './cash-control.component.html',
@@ -119,6 +124,46 @@ export class CashControlComponent implements OnInit, OnDestroy {
     if (key === 'orders' || key === 'expenses' || key === 'authorizations') {
       this.activeTab.set(key);
     }
+  }
+
+  // Selector dinámico de columnas visibles (Design System v3.2)
+  readonly hasServiceModalities = computed<boolean>(
+    () => this.verticalProfileService.capabilities().hasServiceModalities
+  );
+  readonly orderColumnDefs = computed<TableColumnDef[]>(() => [
+    { key: 'time', label: 'Hora', defaultVisible: true },
+    { key: 'ticket', label: 'Ticket #', locked: true },
+    { key: 'modality', label: 'Modalidad', defaultVisible: this.hasServiceModalities() },
+    { key: 'customer', label: 'Cliente', defaultVisible: true },
+    { key: 'cashier', label: 'Cajero', defaultVisible: true },
+    { key: 'payment', label: 'Método de Pago', defaultVisible: true },
+    { key: 'items', label: 'Ítems', defaultVisible: true },
+    { key: 'total', label: 'Total', locked: true },
+    { key: 'actions', label: 'Acciones', locked: true },
+  ]);
+  private readonly ordersColsStorageKey = computed<string>(
+    () => `tecton_table_cols:cash-control-orders:${this.authService.currentUser()?.id || 'anon'}`
+  );
+  readonly visibleOrderColumns = signal<Set<string>>(
+    new Set(['time', 'ticket', 'customer', 'cashier', 'payment', 'items', 'total', 'actions'])
+  );
+  private readonly syncOrderColsEffect = effect(() => {
+    const key = this.ordersColsStorageKey();
+    const defs = this.orderColumnDefs();
+    untracked(() => {
+      this.visibleOrderColumns.set(loadPersistedColumns(key, defs));
+    });
+  });
+
+  isOrderColVisible(key: string): boolean {
+    const col = this.orderColumnDefs().find((c) => c.key === key);
+    if (col?.locked) return true;
+    return this.visibleOrderColumns().has(key);
+  }
+
+  onVisibleOrderColumnsChange(next: Set<string>): void {
+    this.visibleOrderColumns.set(next);
+    savePersistedColumns(this.ordersColsStorageKey(), next);
   }
 
   // Turno seleccionado (para multi-cajero)
