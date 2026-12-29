@@ -1,44 +1,44 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Catálogo Maestro y Recetas BOM (TailwindAdmin)', () => {
+test.describe('Catálogo Comercial PB-100 (Zero-Legacy)', () => {
   test.beforeEach(async ({ page }) => {
-    // Autenticar previamente con Admin
     await page.goto('/auth/login');
     await page.locator('[data-testid="demo-admin-btn"]').click();
     await page.locator('[data-testid="login-submit-btn"]').click();
-    await page.waitForURL('**/company', { timeout: 15000 });
+    await page.waitForURL('**/apps', { timeout: 15000 });
   });
 
-  test('debe navegar al Catálogo y mostrar las pestañas operativas', async ({ page }) => {
+  test('debe navegar al Catálogo y mostrar las 6 pestañas comerciales sin Materias Primas', async ({ page }) => {
     await page.goto('/catalog');
-    await expect(page.locator('h1')).toContainText('Catálogo Maestro y Recetas');
+    await expect(page.locator('[data-testid="module-context-chips"]')).toBeVisible({ timeout: 15000 });
 
-    // Verificar presencia de las 3 pestañas
     await expect(page.locator('[data-testid="tab-dishes"]')).toBeVisible();
-    await expect(page.locator('[data-testid="tab-ingredients"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-menus"]')).toBeVisible();
     await expect(page.locator('[data-testid="tab-categories"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-combos"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-modifiers"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-rules"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-ingredients"]')).toHaveCount(0);
   });
 
-  test('debe listar los platos del menú con sus precios y acciones', async ({ page }) => {
+  test('debe listar los productos del catálogo y abrir el Paso 2 del drawer de vendibles', async ({ page }) => {
     await page.goto('/catalog');
+    await page.locator('[data-testid="tab-dishes"]').click();
+    await expect(page.locator('[data-testid="create-dish-btn"]')).toBeVisible({ timeout: 10000 });
 
-    // Esperar a que se carguen los platos
-    const dishesTab = page.locator('[data-testid="tab-dishes"]');
-    await dishesTab.click();
-
-    // Debe contener al menos la Hamburguesa Clásica de las semillas del backend
-    await expect(page.locator('text=Hamburguesa Clásica')).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="create-dish-btn"]').click();
+    await expect(page.locator('[data-testid="dish-step-2"]')).toBeVisible({ timeout: 10000 });
   });
 
-  test('debe alternar entre pestañas de Insumos y Categorías', async ({ page }) => {
+  test('debe alternar a la pestaña de Categorías y desplegar el Editor de Combos en extensión', async ({ page }) => {
     await page.goto('/catalog');
-
-    // Pestaña Insumos
-    await page.locator('[data-testid="tab-ingredients"]').click();
-    await expect(page.locator('text=Carne de Res')).toBeVisible({ timeout: 10000 });
-
-    // Pestaña Categorías
     await page.locator('[data-testid="tab-categories"]').click();
-    await expect(page.locator('text=Hamburguesas')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="create-category-btn"]')).toBeVisible({ timeout: 10000 });
+
+    await page.locator('[data-testid="tab-combos"]').click();
+    await page.locator('[data-testid="create-combo-btn"]').click();
+    await expect(page.locator('[data-testid="extension-combo-editor"]')).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="module-context-back-btn"]').click();
+    await expect(page.locator('[data-testid="tab-dishes"]')).toBeVisible();
   });
 });

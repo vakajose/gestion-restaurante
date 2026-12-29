@@ -294,6 +294,10 @@ export class Sprint10Page {
     await expect(this.page.locator('[data-testid="reports-print-btn"]')).toBeVisible();
     await this.page.locator('[data-testid="reports-tab-stock"]').click();
     await expect(this.page.locator('#reports-filter-from')).toBeHidden();
+    await this.page.locator('[data-testid="reports-tab-inventory-lots"]').click();
+    await expect(this.page.locator('[data-testid="reports-lots-expiring-days"]')).toBeVisible();
+    await this.page.locator('[data-testid="reports-tab-inventory-movements"]').click();
+    await expect(this.page.locator('[data-testid="reports-movements-reason"]')).toBeVisible();
     await this.page.locator('[data-testid="reports-tab-access"]').click();
   }
 

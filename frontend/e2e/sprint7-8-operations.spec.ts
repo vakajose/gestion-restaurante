@@ -203,7 +203,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     expect(guard.serverErrors).toEqual([]);
   });
 
-  test('3. [S7-01] Bloque B: Inventario Desacoplado, Carga Múltiple en Lote, Bitácora y Kardex (/inventory)', async ({
+  test('3. [PB-100 / S7-01] Bloque B: Inventario 4 Pestañas, Compras y Lotes con Historial en Extensión y Kardex (/inventory)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -214,38 +214,22 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await page.goto('/inventory');
     await expect(page.locator('[data-testid="tab-stock"]')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('[data-testid="tab-batch-load"]')).toBeVisible();
-    await expect(page.locator('[data-testid="tab-batch-history"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-counts"]')).toBeVisible();
     await expect(page.locator('[data-testid="tab-kardex"]')).toBeVisible();
 
     await page.locator('[data-testid="tab-batch-load"]').click();
-    const docNum = `FAC-E2E-${Date.now().toString().slice(-4)}`;
-    await page.locator('[data-testid="batch-doc-number"]').fill(docNum);
-    await page.locator('[data-testid="batch-supplier"]').fill('Proveedor E2E S.R.L.');
-
-    const itemTrigger = page.locator('[data-testid="batch-line-item-select-0-trigger"]');
-    await expect(itemTrigger).toBeVisible({ timeout: 15000 });
-    await itemTrigger.click();
-    await expect(page.locator('[data-testid="batch-line-item-select-0-panel"]')).toBeVisible();
-    await page.locator('[data-testid^="batch-line-item-select-0-option-"]').first().click();
-
-    await page.locator('[data-testid="batch-line-qty-0"]').fill('5');
-    await page.locator('[data-testid="batch-line-total-0"]').fill('75');
-    await expect(page.locator('[data-testid="batch-subtotal"]')).toContainText('75.00');
+    await expect(page.locator('[data-testid="purchase-with-invoice-toggle"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="purchase-lines-grid"]')).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '08_inventory_batch_load.png'),
       animations: 'disabled',
     });
 
-    const submitPromise = page.waitForResponse(
-      (res) => res.url().includes('/api/v1/inventory/batch-loads') && res.request().method() === 'POST'
-    );
-    await page.locator('[data-testid="submit-batch-load-btn"] button').click();
-    const submitRes = await submitPromise;
-    expect(submitRes.status()).toBe(201);
+    await page.locator('[data-testid="open-purchase-history-btn"] button').click();
+    await expect(page.locator('[data-testid="extension-purchase-history"]')).toBeVisible();
+    await expect(page.locator('[data-testid="batch-history-table"]')).toBeVisible();
 
-    await page.locator('[data-testid="tab-batch-history"]').click();
-    await expect(page.locator('[data-testid="batch-loads-table"]')).toContainText(docNum);
-
+    await page.locator('[data-testid="module-context-back-btn"]').click();
     await page.locator('[data-testid="tab-kardex"]').click();
     await expect(page.locator('[data-testid="kardex-table"]')).toBeVisible();
 

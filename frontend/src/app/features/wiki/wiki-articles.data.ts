@@ -109,9 +109,9 @@ En **Catálogo** administras todo lo que vendes en cada sucursal y decides cómo
 
 ## Productos, Servicios y Categorías
 - Toda empresa cuenta con la categoría base **General** y puede crear categorías propias con icono y prefijo de código.
-- Al registrar un ítem nuevo, elige su naturaleza:
-  - **Producto Físico Directo:** Artículos listos para vender por unidad (bebidas, suplementos, mercadería) con control opcional de stock directo.
-  - **Producto Elaborado:** Artículos preparados a partir de materias primas o insumos con receta de descuento automático.
+- Todos los insumos, suplementos, empaques y mercadería física viven en un único lugar (**Inventario y Almacén**). En **Catálogo** solo decides cómo se vende cada opción:
+  - **Producto Físico Directo:** Crea la ficha en almacén en un solo paso o vincula un artículo existente indicando cuántas unidades descuenta cada venta (por ejemplo, **1** para unidad individual o **6** para un *six-pack*).
+  - **Producto Elaborado:** Arma la receta directamente con artículos del almacén, revisa en vivo el **costo base y el margen estimado**, y si falta algún insumo puedes crearlo ahí mismo sin salir del catálogo.
   - **Servicio / Intangible:** Planes, pases diarios, asesorías o atenciones que nunca descuentan almacén físico.
 
 ## Listas de Venta (y Menús en Gastronomía)
@@ -149,21 +149,26 @@ Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo d�
   },
   {
     id: 'inventario-kardex-lotes',
-    title: 'Inventario físico, compras por lote y libro Kardex',
+    title: 'Inventario, compras por lote, conteo físico y reportes',
     category: 'Inventario y Stock',
-    summary: 'Registra ingresos de mercadería con su costo de compra, ajusta conteos físicos y revisa el historial completo en el Kardex.',
-    tags: ['inventario', 'kardex', 'lotes', 'compras', 'stock'],
+    summary: 'Organiza tus artículos por categorías, carga stock inicial por Excel o escáner, controla vencimientos y consulta reportes valorizados.',
+    tags: ['inventario', 'kardex', 'lotes', 'vencimientos', 'conteo', 'compras', 'stock', 'reportes'],
     verticals: ['ALL'],
     permissions: ['inventory:read'],
     markdown: `
-# Control de stock y costos en Inventario
+# Control de almacén, lotes y costos en Inventario
 
-El módulo de **Inventario y Kardex** mantiene al día las existencias reales de materias primas, insumos y mercadería directa.
+El módulo de **Inventario y Almacén** reúne todas tus existencias en **cuatro secciones claras**:
 
-## Flujo recomendado de almacén
-1. **Stock Actual:** Consulta los niveles disponibles en la sucursal, alertas de stock mínimo y realiza ajustes justificados tras un conteo físico.
-2. **Cargar Compra / Lotes:** Ingresa tus facturas o recibos de compra en un solo formulario indicando cantidad recibida y costo total para recalcular automáticamente el costo promedio ponderado.
-3. **Bitácora de Lotes y Kardex:** Revisa cuándo ingresó cada lote y audita cada descuento automático por venta o devolución tras una anulación.
+1. **Stock y Artículos:** Organiza tus productos e insumos en un árbol de categorías (mercadería, insumos de receta, envases y suministros internos). Desde el botón **Alta Masiva (.xlsx)** puedes descargar la plantilla Excel, pegar listas desde tu hoja de cálculo o escanear códigos de barras en ráfaga para cargar todo tu stock inicial sin perder avances.
+2. **Compras y Lotes:** Usa el mismo panel para ingresos rápidos o compras formales activando **Con Comprobante / Factura**. Puedes registrar cajas o paquetes (el sistema convierte automáticamente a unidades base), asignar código de lote y fecha de vencimiento, y consultar el **Historial** cuando lo necesites.
+3. **Conteo Físico:** Realiza auditorías parciales o totales (incluso en **modo ciego** para que el operador cuente sin ver el saldo teórico), escanea cada producto y revisa las diferencias antes de aplicarlas.
+4. **Kardex y Bajas:** Consulta el historial completo de entradas y salidas y registra **bajas o ingresos excepcionales** por consumo interno, producto vencido, merma, daño, sobrante encontrado o bonificación de proveedor.
+
+## Reportes de Inventario en el Centro de Reportes
+- **Existencias y Valorización:** Saldos por categoría y naturaleza, con opción de vista **consolidada multi-sucursal**.
+- **Lotes, Vencimientos y Costos:** Compara el **costo real de cada lote** frente al **costo promedio ponderado**, con alertas claras de lotes vencidos o próximos a vencer.
+- **Movimientos y Mermas:** Resumen de compras, ventas, consumo operativo, mermas/vencimientos y ajustes de conteo por rango de fechas.
     `.trim(),
   },
   {

@@ -11,10 +11,24 @@ tags:
   - google-stitch
   - design-system
   - 60-30-10
-last_updated: "2026-12-28"
+last_updated: "2026-12-29"
 ---
 
 # 🎨 Pack Maestro de Prompts para Google Stitch — Inventario Estandarizado (`PB-100` / `ADR-0044`)
+
+> **Estado Final Aprobado (`v2`):** Diseño alineado y **100% implementado** en proyecto Stitch `PowerFit Gym POS & Attendance` (`16813916984018249661`) con **4 pestañas operativas** (`Stock y Artículos`, `Compras y Lotes`, `Conteo Físico`, `Kardex y Bajas`), **3 extensiones enfocadas con píldoras flotantes animadas** (`Importador .xlsx`, `Historial de Recepciones`, `Historial de Conteos`), **Catálogo Comercial limpio (6 pestañas sin Materias Primas)** y **3 reportes interactivos de Inventario**.
+
+## ✅ Artefactos Aprobados en Google Stitch (`16813916984018249661`)
+
+| # | Nodo Stitch | Pantalla Aprobada | Implementación ERP |
+| :---: | :--- | :--- | :--- |
+| 1 | `node_6171557923266925974` | `Stock y Artículos` | `inventory-stock-tab.component.ts` |
+| 2 | `node_15495394009089629682` | `Alta Inicial y Carga Masiva (.xlsx)` | `inventory-bulk-onboarding.component.ts` |
+| 3 | `node_17297085402809947689` | `Compras y Lotes` | `inventory-purchases-tab.component.ts` |
+| 4 | `node_6218241562210652067` | `Conteo Físico` | `inventory-counts-tab.component.ts` |
+| 5 | `node_6423537990712563904` | `Kardex y Bajas Operativas` | `inventory-kardex-tab.component.ts` |
+| 6 | `node_1347511379733553029` | `Catálogo Comercial (6 pestañas)` | `catalog.component.{ts,html}` |
+| 7 | `node_3525554093459805473` | `Centro de Reportería — Inventario y Lotes` | `reports.component.ts` |
 
 > **Objetivo:** Diseñar en **Google Stitch** las **6 pantallas y flujos clave** de la Redefinición de Inventario ([`ADR-0044`](../../adr/0044_standardized_inventory_categories_lots_packaging_and_ledger.md)), equilibrando **facilidad inmediata** para clientes simples y **precisión/legibilidad total** en operaciones densas (cuadrículas masivas con borrador local, presentaciones `Caja × N`, lotes/vencimientos `FEFO`, bajas de insumos operativos como carbón/magnesio, integración limpia con el Drawer de Vendibles en Catálogo y reportería dual de costos).
 
