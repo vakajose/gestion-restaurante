@@ -7,7 +7,7 @@ tags:
   - roadmap
   - agile
   - execution-plan
-last_updated: "2026-12-04"
+last_updated: "2026-12-29"
 status: "active"
 ---
 
@@ -30,7 +30,8 @@ Esta carpeta contiene el registro desacoplado de todos los ciclos de desarrollo 
 | **Sprint 7** | `COMPLETADO` | Bugs UAT, Infra OCI, Acceso sin Slug, Rediseño Catálogo/Combos/Menús, Inventario Desacoplado + Lotes, Precios Avanzados y Reportería Texto (`TASK-701`–`TASK-717`) | **Fundación Desacoplada y Estabilización v2** ([Planning](./sprint_07_planning.md)) | [**`sprint_07_backlog.md`**](./sprint_07_backlog.md) |
 | **Sprint 8** | `COMPLETADO` | Arquitectura Base Multi-Rubro (`VerticalProfile`), Onboarding/Login Split-Screen, Menú 2 Niveles, Hardware ESC/POS, Guía Spotlight (`driver.js`), Wiki In-App y Auditoría OWASP (`TASK-801`–`TASK-814`) | **Release `v0.8.0-rc.2` Certificado** ([Planning](./sprint_08_planning.md)) | [**`sprint_08_backlog.md`**](./sprint_08_backlog.md) |
 | **Sprint 9** | `COMPLETADO` | **Track 9A:** Hardening `@Version`, Caffeine, Sesión `HttpOnly`/Kiosko, Rate Limiting, `core.audit`. **Track 9B:** Design System v3.1 `60-30-10`, POS Agnóstico, Gimnasio MVP v1, Menús/Programas Dinámicos (`V38`–`V40`) y DevSecOps (`TASK-901`–`TASK-924`) | **Staging `v0.9.0-rc.4` + CI/CD Hardened** ([Planning](./sprint_09_planning.md) · [Spec 9B](./sprint_09b_technical_spec.md)) | [**`sprint_09_backlog.md`**](./sprint_09_backlog.md) |
-| **Sprint 10** | `EN ANÁLISIS` | **3 Hilos Transversales:** **Hilo A:** Rendimiento, Estrés, Capacidad, Seguridad y Caché (`PB-101`, `PB-102`). **Hilo B:** Gimnasio v2 + Pago Mixto (`PB-099`), Coaches (`PB-104`) y Reportería Interactiva (`PB-103`). **Hilo C (Solo Spec):** Inventario Genérico (`PB-100` para Sprint 11) | **Co-Diseño de Hitos por Hilos** ([Planning](./sprint_10_planning.md)) | [**`docs/tasks.md`**](../../tasks.md) |
+| **Sprint 10** | `COMPLETADO` | **5 Hilos Transversales + Go-Live:** Rendimiento/Caché (`PB-101`, `PB-102`), Gimnasio v2/POS Mixto (`PB-099`), Personal/Horarios/Compensación (`PB-109`, `PB-110`), Reportería (`PB-103`), Navegación `/apps` + Topbar (`PB-108`), Soft Delete/Papelera (`PB-105`), Inventario Estandarizado (`PB-100`, `V61`–`V62`), PG 19 y Go-Live `tecton.work` (`PB-106`) (`TASK-1001`–`1083`, `BUG-1001`–`1021`) | **Release `v1.0.0` Producción (`tecton.work`)** ([Planning](./sprint_10_planning.md)) | [**`sprint_10_backlog.md`**](./sprint_10_backlog.md) |
+| **Sprint 11** | `ACTIVO` | **Short Releases Post-Go-Live:** Wiki Usuario Final rediseñada (investigación + multimedia), Identidad Visual/Logo + Favicon, Landing Page + SEO (`tecton.work`), Hardening (`TASK-1063`), Contexto/Pruebas/Estrategia Agéntica (`PB-115`), Telegram Bot (`PB-107`) y PG 19 (`PB-116`) | **Short Releases `v1.1.x` Post-Go-Live** | [**`docs/tasks.md`**](../../tasks.md) |
 
 ---
 

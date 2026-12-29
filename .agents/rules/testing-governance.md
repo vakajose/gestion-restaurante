@@ -31,7 +31,7 @@ Toda nueva funcionalidad o modificación debe someterse a pruebas clasificadas e
 
 ### Nivel 2: Pruebas de Componentes, Signals y UI Kit
 - **Alcance:**
-  - **ERP Angular 22 (`frontend/`):** Reactividad (`signal`, `computed`, `effect`), formularios `ReactiveFormsModule` / `FormsModule`, validación en `<app-form-field>`, los 13 componentes UI Kit + `BottomSheetComponent`, accesibilidad WCAG 2.2 AA.
+  - **ERP Angular 22 (`frontend/`):** Reactividad (`signal`, `computed`, `effect`), formularios `ReactiveFormsModule` / `FormsModule`, validación en `<app-form-field>`, los primitivos compartidos de `frontend/src/app/shared/components/ui/`, accesibilidad WCAG 2.2 AA.
   - **Backoffice React 19 (`backoffice-frontend/`):** Páginas, rutas protegidas, `ThemeProvider`, primitivas compartidas (`UiPrimitives.test.tsx`) con Vitest + React Testing Library (`jsdom`).
 - **Regla:** Mocks ligeros de servicios HTTP (`provideHttpClientTesting()` o stubs Vitest).
 
@@ -39,7 +39,7 @@ Toda nueva funcionalidad o modificación debe someterse a pruebas clasificadas e
 - **Alcance:**
   1. `ApplicationModules.of(RestaurantApplication.class).verify()` (`RestaurantModularityTests`).
   2. Contratos `.api` entre módulos y puertos SPI (`core.entitlements`, `core.storage`).
-  3. Transacciones `@Transactional`, `@Version`, migraciones Flyway (`V1`–`V24`, `FlywayMigrationTest`).
+  3. Transacciones `@Transactional`, `@Version`, migraciones Flyway (`FlywayMigrationTest`).
   4. Seguridad `@PreAuthorize`, aislamiento multi-tenant y respuestas `ProblemDetail` RFC 7807.
 - **Herramientas:** Spring Boot Test (`@SpringBootTest`, `@AutoConfigureMockMvc`, perfil `test` H2 modo PostgreSQL).
 
@@ -77,6 +77,7 @@ A partir del **Sprint 9B**, toda nueva funcionalidad o modificación aplica de f
    - **Causa Raíz:** reproducir el fallo antes de corregirlo; prohibido parches defensivos que solo oculten el bug.
    - **Complejidad, Duplicación y Mutación:** mantener funciones pequeñas y enfocadas (baja complejidad ciclomática / CRAP < 10), eliminar duplicación relevante y asegurar aserciones fuertes que maten mutaciones (aplicado con criterio manual o herramientas del stack cuando los CLIs `crapper`/`dryer`/`mutator` no estén instalados en PATH).
    - **Refactor Seguro:** fijar comportamiento con tests $\rightarrow$ refactorizar estructura $\rightarrow$ demostrar comportamiento idéntico.
+   - **Determinismo Temporal (TZ-Safe):** en pruebas de dominio, integración o componentes que involucren fechas/turnos/vigencias, evitar fechas fijas o comparaciones UTC crudas cuando la lógica usa `branches.timezone`; calcular ventanas relativas a la fecha actual en la zona horaria del negocio.
 3. **Follow Practice (Trazabilidad, Registro en `docs/tasks.md` y Commit Atómico Obligatorio):**
    - Esta disciplina aplica **sin excepciones incluso a tareas rápidas, ajustes estéticos con lógica y hotfixes** (prohibido hacer *test-after* cuando el comportamiento es verificable por TDD `Red → Green → Refactor`).
    - Al cerrar cada tarea verificada en verde: registrar/marcar `[x]` en `docs/tasks.md`, catalogar pruebas en `docs/testing/inventario_de_pruebas.md` y ejecutar un **commit local atómico** con *Conventional Commit* que indique *por qué* y *qué cambió*.

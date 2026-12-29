@@ -2,7 +2,7 @@
 
 ## 1. Alcance y Stack Real (3 Aplicaciones)
 - **Host / OS:** WSL2 sobre Linux Fedora (`dnf`); cliente local `psql` para diagnósticos PostgreSQL.
-- **Backend (`backend/`):** Java 25 LTS (Amazon Corretto), Spring Boot 4.1.x, Spring Modulith 2.1.x, PostgreSQL 19, Flyway (`V1`–`V59`), Maven.
+- **Backend (`backend/`):** Java 25 LTS (Amazon Corretto), Spring Boot 4.1.x, Spring Modulith 2.1.x, PostgreSQL 19, Flyway (consultar última migración en `backend/src/main/resources/db/migration/`), Maven.
 - **ERP Multi-Vertical (`frontend/`):** Angular 22 (`provideZonelessChangeDetection()`, `ReactiveFormsModule` / `FormsModule` con Signals, Standalone Components), Design System v3.1 (4 familias / 8 temas `60-30-10`: Tecton, Forest, Océano, Burdeos; SVG offline `<app-icon>`), Dexie.js (`PENDING` | `SYNCED` | `FAILED`).
 - **Backoffice SaaS (`backoffice-frontend/`):** React 19 LTS, TypeScript, Vite, React Router, Tailwind CSS 3.4, Lucide React, Vitest + React Testing Library.
 - **Aislamiento Multi-Tenant y Plataforma:** Toda entidad operativa exige `tenant_id` (UUID) y `branch_id` (UUID) vía `TenantContextHolder` (JWT). El plano plataforma (`modules.backoffice`) opera segregado por audiencia JWT `platform-backoffice`.
@@ -50,6 +50,7 @@
      1. **Verificar en verde** todos los quality gates aplicables (`mvn test`/`spotbugs`, `npm run lint`/`test`/`build`).
      2. **Registrar inmediatamente la tarea en `docs/tasks.md`** (creando un nuevo `TASK-XXX` o `BUG-XXX` si surgió ad-hoc y marcándolo `[x]`) y actualizar `docs/testing/inventario_de_pruebas.md` si cambió el conteo o cobertura de pruebas.
      3. **Ejecutar `git commit` local atómico automáticamente al finalizar la tarea** (staging selectivo solo de los archivos de esa tarea, usando *Conventional Commits* e incluyendo el ID `TASK-XXX`/`BUG-XXX`), dejando el árbol de trabajo limpio antes de entregar la respuesta final — manteniendo **estrictamente prohibido `git push`** sin orden directa del usuario.
+     4. **Archivado al Cierre de Sprint / Versión Mayor:** Al cerrar un sprint o cortar `vX.Y.0`, archivar inmediatamente `docs/tasks.md` en `docs/project/sprints/sprint_XX_backlog.md`, sincronizar `docs/project/product_backlog/` y reiniciar `docs/tasks.md` limpio para el siguiente sprint (evitando tableros inflados).
 
 ## 3. Git Flow, 4 Ambientes, Worktrees y Quality Gates
 - **Ramas y Tags (`ci.yml`, `cd-staging.yml`, `cd-production.yml`):**
@@ -57,8 +58,12 @@
   2. **Testing Local (`testing-local`):** `release/sprint-X` sobre `docker/docker-compose.testing-local.yml`.
   3. **Staging Nube (`staging`):** Tags `vX.Y.Z-rc.N` o `vX.Y.Z-staging.N` disparan `cd-staging.yml` (`linux/arm64` + Trivy + GHCR + OCI).
   4. **Producción (`prod`):** PR `release/sprint-X` $\rightarrow$ `main` + tag final `vX.Y.Z` (dispara `cd-production.yml` con aprobación manual). Prohibido *push* directo a `main`.
+- **Congelamiento de Release (`RC Freeze`), Short Releases y Gate Pre-Tag:**
+  - Priorizar **releases cortos y funcionales** (*short releases*): al etiquetar `vX.Y.Z-rc.1`, la rama entra en congelamiento funcional — solo entran correcciones P0 de release, CI/CD o seguridad (nuevas features pasan al siguiente sprint).
+  - Antes de emitir cualquier tag `-rc.N` o `vX.Y.Z`, ejecutar `./scripts/security/run-security-scan.sh --quick` en local.
+  - **Prevención de falsos positivos Gitleaks:** no nombrar constantes no secretas (claves de `localStorage`, preferencias UI, IDs) con sufijos `*_KEY`, `*_SECRET` o `*_TOKEN`; usar `*_STORAGE_ID`, `*_PREF_ID` o `*_NAME`.
 - **Anti-Colisión Multi-Agente:**
-  - **Flyway dinámico:** Preasignar `V(N+1)` secuencial (última aplicada: `V59`); nunca modificar migraciones ya aplicadas.
+  - **Flyway dinámico:** Preasignar `V(N+1)` secuencial consultando la última migración en `backend/src/main/resources/db/migration/`; nunca modificar migraciones ya aplicadas.
   - **Worktrees:** Los subagentes de construcción operan en worktrees aislados de Antigravity (`Workspace: "branch"` o `"share"`) acotados a su módulo/app; orquestación y `doc-architect` operan en el workspace principal.
 - **Commits Atómicos y `git push`:**
   - **Commit local atómico obligatorio al concluir cada tarea** (incluyendo tareas rápidas y hotfixes), tras actualizar `docs/tasks.md` y pasar los quality gates, usando Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`).
