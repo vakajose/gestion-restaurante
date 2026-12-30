@@ -22,7 +22,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 10 (`v1.0.0` en producción)** — incluyendo `PB-099`, `PB-100`, `PB-101`, `PB-102`, `PB-103` (v1), `PB-104`, `PB-105`, `PB-106` y `PB-108` — residen archivados en [`docs/project/sprints/sprint_10_backlog.md`](../sprints/sprint_10_backlog.md) y [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-121`** (`PB-001`–`PB-120` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-122`** (`PB-001`–`PB-121` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -41,7 +41,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-117** — Rediseño de Wiki y Manuales para Usuario Final (Investigación de Estrategias + Formato Visual/Multimedia) | **P0** | `En Curso` | **Sprint 11 (Prioridad #1)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-117) |
-| **PB-120** — Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | **P0** | `En Co-Diseño (Propuesta Lista)` | **Sprint 11 (Prioridad #2)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-120) |
+| **PB-120** — Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | **P0** | `En Co-Diseño (Propuesta v2 Lista)` | **Sprint 11 (Prioridad #2)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-120) |
+| **PB-121** — Modo Estricto de Horarios, Salones y Cupo/Reserva de Clases en Control de Acceso (`STRICT_SCHEDULE_LOCK`) | **P1** | `En Backlog` | Sprints Futuros *(Post-`PB-120`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-121) |
 | **PB-118** — Identidad Visual y Branding Tecton (Logo #3 optimizado, Favicons multi-tamaño y aplicación en ERP/Backoffice) | **P1** | `Pendiente` | **Sprint 11 (Prioridad #3)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-118) |
 | **PB-109** — Personal Multi-Vertical y Compensación Operativa *(Etapa 2: marcación estricta y tramos avanzados)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-109) |
 | **PB-110** — Horarios, Turnos y Disciplinas *(Etapa 2: vínculo formal Planes ↔ Disciplinas)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-110) |

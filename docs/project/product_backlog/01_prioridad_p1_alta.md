@@ -29,6 +29,7 @@ status: "active"
 | **PB-115** | `INI-03` | Optimización Integral IA-Humano: Compactación de Contexto/Tokens, Escaneo Profundo de Pruebas y Estrategia Agéntica (SDD/ODD, Antigravity y Modelos) | `En Backlog` | **Sprint 11 (Bloque 4)** |
 | **PB-107** | `INI-05` | Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado para Alertas y Dueños) | `Spec Aprobada` | **Sprint 11 (Build `ADR-0043`)** |
 | **PB-116** | `INI-03` | Análisis de Explotación de Capacidades Nativas de PostgreSQL 19 | `En Backlog` | **Sprint 11+** |
+| **PB-121** | `INI-01` | Modo Estricto de Horarios, Salones y Cupo/Reserva de Clases en Control de Acceso (`STRICT_SCHEDULE_LOCK`) | `En Backlog` | Sprints Futuros *(Post-`PB-120`)* |
 | **PB-109** | `INI-01` | Personal Multi-Vertical, Coberturas y Compensación Operativa *(Etapa 2: marcación estricta y tramos)* | `Etapa 1 Cerrada` | Post-feedback UAT |
 | **PB-110** | `INI-01` | Horarios, Turnos y Disciplinas *(Etapa 2: vínculo formal Planes ↔ Disciplinas)* | `Etapa 1 Cerrada` | Post-feedback UAT |
 | **PB-004** | `INI-02` | Transferencias de Stock entre Sucursales (`StockTransfer`) | `En Backlog` | Candidato Sprint 11+ |
@@ -90,6 +91,16 @@ status: "active"
 - **Iniciativa:** `INI-03` — Eficiencia de Ingeniería Agéntica, Rendimiento, Capacidad y Resiliencia
 - **Prioridad:** `P1 - Alta` | **Estado:** `En Backlog` *(Sprint 11+)*
 - **Puntos de Análisis:** `uuidv7()` nativo (PG 18+), tuning de Async I/O auto-escalable en VM 2 OCI, B-Tree Skip Scans en índices compuestos multi-tenant, `REPACK (CONCURRENTLY)` y compresión LZ4 por defecto en TOAST, `INSERT ... ON CONFLICT DO SELECT` para idempotencia POS offline, uso selectivo de SQL/JSON `jsonb` (`JSON_TABLE()`, `jsonpath`, `COPY`) y backups incrementales (`pg_basebackup`).
+
+---
+
+<a id="pb-121"></a>
+### PB-121 [`INI-01`] [SCHEDULING/ACCESS/GYM]: Modo Estricto de Horarios, Salones y Cupo/Reserva de Clases (`STRICT_SCHEDULE_LOCK`)
+- **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Experiencia Operativa y Capacitación de Clientes
+- **Prioridad:** `P1 - Alta (Sprints Futuros — Capacidad Multi-Tenant Obligatoria)`
+- **Estado:** `En Backlog (Base estructural preparada en PB-120)`
+- **Contexto:** Aunque el primer cliente no requiere acceso restrictivo en la etapa inicial, otros gimnasios (CrossFit con aforo por clase, Spinning, Pilates, Artes Marciales) sí exigen vincular estrictamente planes/suscripciones a disciplinas, horarios/turnos y salones específicos con validación en puerta.
+- **Alcance:** Habilitar el modo `schedule_enforcement_mode = STRICT` sobre `membership_plan_disciplines` y `customer_subscriptions`, validando en `CheckInPolicyEngine` (Recepción/Kiosco) el horario/salón asignado y control de aforo/reserva de clase, con motivo de rechazo claro en español.
 
 ---
 
