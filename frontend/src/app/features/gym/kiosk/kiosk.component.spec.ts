@@ -66,7 +66,7 @@ describe('KioskComponent UX & Preferences (TASK-1052)', () => {
         {
           provide: ConfigurationService,
           useValue: {
-            loadParameters: vi.fn().mockReturnValue(
+            loadRuntimeParameters: vi.fn().mockReturnValue(
               of([{ key: 'gym.kiosk_auto_reset_seconds', effectiveValue: '5', defaultValue: '5' }])
             ),
           },

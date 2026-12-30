@@ -9,8 +9,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 @Transactional
@@ -104,6 +107,55 @@ class CatalogBridgeAdapter implements CatalogBridgePort {
         }
         invalidateCache(tenantId, saved.getBranchId());
         return Optional.of(saved.getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> findLinkedInventoryItemIds(UUID tenantId) {
+        if (tenantId == null) {
+            return Set.of();
+        }
+        return dishRepository.findByTenantId(tenantId).stream()
+            .map(Dish::getInventoryItemId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> resolveCategoryIdByHint(UUID tenantId, String categoryHint) {
+        if (tenantId == null) {
+            return Optional.empty();
+        }
+        List<Category> cats = categoryRepository.findByTenantIdOrderBySortOrderAscNameAsc(tenantId);
+        if (cats.isEmpty()) {
+            return Optional.empty();
+        }
+        if (categoryHint != null && !categoryHint.isBlank()) {
+            String trimmed = categoryHint.trim();
+            try {
+                UUID asId = UUID.fromString(trimmed);
+                Optional<Category> byId = cats.stream().filter(c -> asId.equals(c.getId())).findFirst();
+                if (byId.isPresent()) {
+                    return Optional.of(byId.get().getId());
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Intentar coincidencia por nombre o prefijo de código
+            }
+            Optional<Category> byName = cats.stream()
+                .filter(c -> c.getName() != null && c.getName().equalsIgnoreCase(trimmed))
+                .findFirst();
+            if (byName.isPresent()) {
+                return Optional.of(byName.get().getId());
+            }
+            Optional<Category> byPrefix = cats.stream()
+                .filter(c -> c.getCodePrefix() != null && c.getCodePrefix().equalsIgnoreCase(trimmed))
+                .findFirst();
+            if (byPrefix.isPresent()) {
+                return Optional.of(byPrefix.get().getId());
+            }
+        }
+        return Optional.of(cats.getFirst().getId());
     }
 
     private UUID resolveCategoryId(UUID tenantId, UUID requestedCategoryId) {

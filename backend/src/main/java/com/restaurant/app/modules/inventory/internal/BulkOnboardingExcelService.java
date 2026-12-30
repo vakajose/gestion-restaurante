@@ -47,7 +47,10 @@ class BulkOnboardingExcelService {
         "Fecha_Vencimiento",
         "Nombre_Presentacion",
         "Factor_Presentacion",
-        "Barcode_Presentacion"
+        "Barcode_Presentacion",
+        "Publicar_POS",
+        "Categoria_POS",
+        "Precio_Venta"
     );
 
     private static final List<String> STANDARD_UNITS = List.of(
@@ -84,6 +87,9 @@ class BulkOnboardingExcelService {
             articlesSheet.value(1, 14, "Caja x 12");
             articlesSheet.value(1, 15, 12);
             articlesSheet.value(1, 16, "777000000012");
+            articlesSheet.value(1, 17, "NO");
+            articlesSheet.value(1, 18, "");
+            articlesSheet.value(1, 19, "");
 
             Worksheet refSheet = wb.newWorksheet("Referencia_Sistema");
             refSheet.value(0, 0, "Codigo_Categoria");
@@ -126,7 +132,7 @@ class BulkOnboardingExcelService {
         StringBuilder sb = new StringBuilder();
         sb.append('\uFEFF');
         sb.append(String.join(",", HEADERS)).append('\n');
-        sb.append("EJ-001,777000000001,Producto de Ejemplo,10,MERCHANDISE,UND,NO,NO,30,5,0,10.00,,,Caja x 12,12,777000000012\n");
+        sb.append("EJ-001,777000000001,Producto de Ejemplo,10,MERCHANDISE,UND,NO,NO,30,5,0,10.00,,,Caja x 12,12,777000000012,NO,,\n");
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
@@ -165,7 +171,10 @@ class BulkOnboardingExcelService {
                     parseXlsxDate(row, 13, logicalRowNumber),
                     getCellString(row, 14),
                     parseDecimal(getCellString(row, 15), logicalRowNumber, "Factor_Presentacion"),
-                    getCellString(row, 16)
+                    getCellString(row, 16),
+                    Boolean.TRUE.equals(parseBoolean(getCellString(row, 17))),
+                    getCellString(row, 18),
+                    parseDecimal(getCellString(row, 19), logicalRowNumber, "Precio_Venta")
                 ));
             }
             return result;
@@ -215,7 +224,10 @@ class BulkOnboardingExcelService {
                     parseDateString(col(cols, 13), rowNum),
                     col(cols, 14),
                     parseDecimal(col(cols, 15), rowNum, "Factor_Presentacion"),
-                    col(cols, 16)
+                    col(cols, 16),
+                    Boolean.TRUE.equals(parseBoolean(col(cols, 17))),
+                    col(cols, 18),
+                    parseDecimal(col(cols, 19), rowNum, "Precio_Venta")
                 ));
             }
             return result;

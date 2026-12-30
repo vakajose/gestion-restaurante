@@ -101,6 +101,14 @@ A partir del **Sprint 9B**, toda nueva funcionalidad o modificación aplica de f
 
 ---
 
+## 4.5 Datos de Prueba Locales (`local_data/test-data/` — `TASK-1110`)
+
+- Los datos realistas de prueba multi-sucursal (`powerfit-demo`) y single-sucursal (`casona-demo`) residen **fuera de Git** en `local_data/test-data/` (`00..05*.sql` + `run-all.sh`), sin inflar los seeders funcionales de `scripts/db/`.
+- **Antes de ejecutar QA visual, capturas Playwright (ej. Wiki) o validaciones UAT**, cargar `./local_data/test-data/run-all.sh` contra la base local o de `testing-local` para evitar validar sobre BD vacía.
+- **Revisión obligatoria tras migraciones Flyway:** cada vez que una nueva migración `V(N+1)` altere tablas o columnas de módulos operativos, verificar y actualizar el script correspondiente en `local_data/test-data/` (manteniéndolo fuera de Git).
+
+---
+
 ## 5. Checklist de Certificación Previa a Merge (`develop` / `release/*` / `main`)
 
 Alineado exactamente con [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml):

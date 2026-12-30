@@ -6,6 +6,7 @@ import {
   BulkOnboardingRowValidationDto,
   INVENTORY_NATURE_OPTIONS,
 } from '../../../core/models/inventory.models';
+import { CategoryDto } from '../../../core/models/catalog.models';
 import { LocalInventoryDraftRepository } from '../../../core/repositories/local-inventory-draft.repository';
 import { InventoryService } from '../../../core/services/inventory.service';
 import { BadgeComponent } from '../../../shared/components/ui/badge/badge.component';
@@ -26,6 +27,9 @@ export interface BulkGridRow {
   unitCost: number | null;
   lotCode: string;
   expirationDate: string;
+  publishToCatalog: boolean;
+  catalogCategory: string;
+  catalogSalePrice: number | null;
 }
 
 @Component({
@@ -100,6 +104,17 @@ export interface BulkGridRow {
                 class="form-control text-xs font-mono w-64"
               />
             </div>
+
+            <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-primary/30 bg-lightprimary/30 text-xs font-semibold text-primary cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-testid="bulk-publish-catalog-toggle"
+                [ngModel]="showCatalogColumns()"
+                (ngModelChange)="toggleCatalogColumns($event)"
+                class="w-3.5 h-3.5 rounded text-primary"
+              />
+              <span>Publicar en Catálogo (POS)</span>
+            </label>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -127,7 +142,23 @@ export interface BulkGridRow {
                 <th class="px-2 py-2 border-r border-border w-24">Stock Init.</th>
                 <th class="px-2 py-2 border-r border-border w-24">Costo Unit.</th>
                 <th class="px-2 py-2 border-r border-border min-w-[110px]">Lote (Opc.)</th>
-                <th class="px-2 py-2 min-w-[125px]">Vence (Opc.)</th>
+                <th class="px-2 py-2 min-w-[125px]" [class.border-r]="showCatalogColumns()" [class.border-border]="showCatalogColumns()">Vence (Opc.)</th>
+                @if (showCatalogColumns()) {
+                  <th class="px-2 py-2 border-r border-border text-center w-16 bg-lightprimary/20">
+                    <label class="inline-flex flex-col items-center gap-0.5 cursor-pointer select-none" title="Seleccionar o deseleccionar todas las filas para publicar en Catálogo">
+                      <input
+                        type="checkbox"
+                        data-testid="bulk-publish-select-all"
+                        [checked]="allRowsMarkedForCatalog()"
+                        (change)="toggleAllRowsForCatalog($any($event.target).checked)"
+                        class="w-3.5 h-3.5 rounded text-primary cursor-pointer"
+                      />
+                      <span class="text-[9px] text-primary">Todo</span>
+                    </label>
+                  </th>
+                  <th class="px-2 py-2 border-r border-border min-w-[140px] bg-lightprimary/20 text-primary">Categoría POS *</th>
+                  <th class="px-2 py-2 border-r border-border min-w-[110px] text-right bg-lightprimary/20 text-primary">Precio Venta *</th>
+                }
                 <th class="px-2 py-2 w-8"></th>
               </tr>
             </thead>
@@ -195,16 +226,53 @@ export interface BulkGridRow {
                   <td class="p-1 border-r border-border">
                     <input type="text" [(ngModel)]="row.lotCode" (ngModelChange)="scheduleSave()" placeholder="Auto" class="w-full px-1.5 py-1 rounded text-xs font-mono bg-transparent focus:bg-surface focus:ring-1 focus:ring-primary outline-none" />
                   </td>
-                  <td class="p-1">
+                  <td class="p-1" [class.border-r]="showCatalogColumns()" [class.border-border]="showCatalogColumns()">
                     <input type="date" [(ngModel)]="row.expirationDate" (ngModelChange)="scheduleSave()" class="w-full px-1 py-1 rounded text-xs bg-transparent focus:bg-surface focus:ring-1 focus:ring-primary outline-none" />
                   </td>
+                  @if (showCatalogColumns()) {
+                    <td class="px-2 border-r border-border text-center bg-lightprimary/10">
+                      <input
+                        type="checkbox"
+                        [attr.data-testid]="'bulk-publish-row-' + idx"
+                        [(ngModel)]="row.publishToCatalog"
+                        (ngModelChange)="onRowPublishToggle(row, $event)"
+                        class="w-4 h-4 rounded text-primary cursor-pointer"
+                      />
+                    </td>
+                    <td class="p-1 border-r border-border bg-lightprimary/10">
+                      <select
+                        [(ngModel)]="row.catalogCategory"
+                        (ngModelChange)="scheduleSave()"
+                        [disabled]="!row.publishToCatalog"
+                        class="w-full px-1 py-1 rounded text-xs bg-transparent focus:bg-surface focus:ring-1 focus:ring-primary outline-none disabled:opacity-40"
+                      >
+                        @for (cc of sortedCatalogCategories(); track cc.id) {
+                          <option [value]="cc.id">{{ cc.name }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td class="p-1 border-r border-border bg-lightprimary/10">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        [(ngModel)]="row.catalogSalePrice"
+                        (ngModelChange)="scheduleSave()"
+                        [disabled]="!row.publishToCatalog"
+                        placeholder="0.00"
+                        [class.border]="row.publishToCatalog && (!row.catalogSalePrice || row.catalogSalePrice <= 0)"
+                        [class.border-error]="row.publishToCatalog && (!row.catalogSalePrice || row.catalogSalePrice <= 0)"
+                        class="w-full px-1.5 py-1 rounded text-xs font-mono text-right bg-transparent focus:bg-surface focus:ring-1 focus:ring-primary outline-none disabled:opacity-40"
+                      />
+                    </td>
+                  }
                   <td class="px-1 text-center">
                     <button type="button" (click)="removeRow(idx)" class="text-bodytext hover:text-error cursor-pointer" title="Quitar fila">✕</button>
                   </td>
                 </tr>
                 @if (val && !val.valid) {
                   <tr class="bg-lighterror/60 border-b border-error/20">
-                    <td colspan="15" class="px-3 py-1 text-[11px] font-medium text-error">
+                    <td [attr.colspan]="showCatalogColumns() ? 18 : 15" class="px-3 py-1 text-[11px] font-medium text-error">
                       Fila {{ idx + 1 }}: {{ val.errors.join(' · ') }}
                     </td>
                   </tr>
@@ -237,7 +305,7 @@ export interface BulkGridRow {
             variant="primary"
             size="sm"
             data-testid="bulk-commit-btn"
-            [disabled]="committing() || nonEmptyRows().length === 0"
+            [disabled]="committing() || nonEmptyRows().length === 0 || invalidPublishPriceCount() > 0"
             (btnClick)="commit()"
           >
             {{ committing() ? 'Importando...' : ('Confirmar e Importar (' + nonEmptyRows().length + ')') }}
@@ -253,12 +321,25 @@ export class InventoryBulkOnboardingComponent {
 
   readonly tenantId = input.required<string>();
   readonly branchId = input.required<string>();
+  readonly catalogCategories = input<CategoryDto[]>([]);
   readonly completed = output<void>();
 
   readonly natureOptions = INVENTORY_NATURE_OPTIONS;
   readonly scannerMode = signal(false);
+  readonly showCatalogColumns = signal(false);
   scannerCode = '';
   private nextKey = 1;
+
+  readonly sortedCatalogCategories = computed<CategoryDto[]>(() =>
+    [...this.catalogCategories()].sort((a, b) => {
+      const orderDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      return orderDiff !== 0 ? orderDiff : a.name.localeCompare(b.name);
+    })
+  );
+
+  readonly defaultCatalogCategoryId = computed<string>(() =>
+    this.sortedCatalogCategories()[0]?.id ?? ''
+  );
 
   readonly rows = signal<BulkGridRow[]>([this.createEmptyRow(), this.createEmptyRow(), this.createEmptyRow()]);
   readonly validationMap = signal<Map<number, BulkOnboardingRowValidationDto>>(new Map());
@@ -267,6 +348,15 @@ export class InventoryBulkOnboardingComponent {
   readonly committing = signal(false);
 
   readonly nonEmptyRows = computed(() => this.rows().filter((r) => r.name.trim().length > 0));
+  readonly allRowsMarkedForCatalog = computed(() => {
+    const list = this.rows();
+    return list.length > 0 && list.every((r) => r.publishToCatalog);
+  });
+  readonly invalidPublishPriceCount = computed(() =>
+    this.nonEmptyRows().filter(
+      (r) => r.publishToCatalog && (!r.catalogSalePrice || r.catalogSalePrice <= 0)
+    ).length
+  );
   readonly validCount = computed(() =>
     Array.from(this.validationMap().values()).filter((v) => v.valid && v.warnings.length === 0).length
   );
@@ -457,6 +547,40 @@ export class InventoryBulkOnboardingComponent {
     return this.validationMap().get(rowNumber);
   }
 
+  toggleCatalogColumns(enabled: boolean): void {
+    this.showCatalogColumns.set(enabled);
+    if (!enabled) {
+      this.rows.update((list) => list.map((r) => ({ ...r, publishToCatalog: false })));
+    } else {
+      const defCat = this.defaultCatalogCategoryId();
+      if (defCat) {
+        this.rows.update((list) =>
+          list.map((r) => (r.catalogCategory ? r : { ...r, catalogCategory: defCat }))
+        );
+      }
+    }
+    this.scheduleSave();
+  }
+
+  toggleAllRowsForCatalog(checked: boolean): void {
+    const defCat = this.defaultCatalogCategoryId();
+    this.rows.update((list) =>
+      list.map((r) => ({
+        ...r,
+        publishToCatalog: checked,
+        catalogCategory: r.catalogCategory || defCat,
+      }))
+    );
+    this.scheduleSave();
+  }
+
+  onRowPublishToggle(row: BulkGridRow, checked: boolean): void {
+    if (checked && !row.catalogCategory) {
+      row.catalogCategory = this.defaultCatalogCategoryId();
+    }
+    this.scheduleSave();
+  }
+
   private toRequests(): BulkOnboardingRowRequest[] {
     return this.rows()
       .map((r, i) => ({ r, rowNumber: i + 1 }))
@@ -477,6 +601,9 @@ export class InventoryBulkOnboardingComponent {
         expirationDate: r.expirationDate || null,
         packagingName: r.packagingName.trim() || null,
         packagingFactor: r.packagingFactor ?? null,
+        publishToCatalog: Boolean(r.publishToCatalog),
+        catalogCategory: r.publishToCatalog ? (r.catalogCategory || this.defaultCatalogCategoryId() || null) : null,
+        catalogSalePrice: r.publishToCatalog ? (r.catalogSalePrice ?? null) : null,
       }));
   }
 
@@ -495,6 +622,9 @@ export class InventoryBulkOnboardingComponent {
       unitCost: null,
       lotCode: '',
       expirationDate: '',
+      publishToCatalog: false,
+      catalogCategory: this.defaultCatalogCategoryId(),
+      catalogSalePrice: null,
     };
   }
 }

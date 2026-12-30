@@ -5,15 +5,28 @@
 >
   <div pageActions class="flex items-center gap-2 flex-wrap" data-tour="catalog-section">
     @if (activeTab() === 'dishes') {
-      <button
-        type="button"
-        data-testid="create-dish-btn"
-        (click)="openCreateDishModal()"
-        class="btn"
-      >
-        <app-icon name="plus" size="xs"></app-icon>
-        <span>Nuevo Producto / Servicio</span>
-      </button>
+      @if (!showInventorySync()) {
+        @if (hasInventoryAccess()) {
+          <button
+            type="button"
+            data-testid="open-sync-inventory-btn"
+            (click)="openInventorySync()"
+            class="btn bg-surface dark:bg-darksurface hover:bg-surface/80 text-primary border border-primary/30"
+          >
+            <app-icon name="refresh" size="xs"></app-icon>
+            <span>Sincronizar con Inventario</span>
+          </button>
+        }
+        <button
+          type="button"
+          data-testid="create-dish-btn"
+          (click)="openCreateDishModal()"
+          class="btn"
+        >
+          <app-icon name="plus" size="xs"></app-icon>
+          <span>Nuevo Producto / Servicio</span>
+        </button>
+      }
     } @else if (activeTab() === 'categories') {
       <button
         type="button"
@@ -66,7 +79,7 @@
   [activeExtension]="catalogContextExtension()"
   ariaLabel="Secciones de Catálogo"
   (tabChange)="onTabChipChange($event)"
-  (exitExtension)="closeComboModal()"
+  (exitExtension)="exitCatalogExtension()"
 ></app-module-context-chips>
 
 <div class="space-y-6">
@@ -82,6 +95,14 @@
   <!-- TAB 1: Productos y Servicios (Vendibles)                                  -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'dishes') {
+    @if (showInventorySync()) {
+      <app-inventory-catalog-sync
+        [branchId]="activeBranchId() || null"
+        initialDirection="catalog-to-inventory"
+        [catalogCategories]="categories()"
+        (completed)="onInventorySyncCompleted()"
+      ></app-inventory-catalog-sync>
+    } @else {
     <div class="card tecton-tab-enter">
       <div class="card-body p-5 sm:p-6 space-y-4">
         <!-- Barra de Filtros Universal de Vendibles -->
@@ -349,6 +370,7 @@
         }
       </div>
     </div>
+    }
   }
 
   <!-- ========================================================================= -->

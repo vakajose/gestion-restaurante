@@ -645,5 +645,26 @@ describe('AppComponent', () => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[data-testid="topbar-context-slot"]')).toBeNull();
     });
+
+    it('debe ocultar el botón del Checklist en la esquina al completarse y mostrarlo al reactivarse (TASK-1111)', async () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const authService = TestBed.inject(AuthService);
+      const router = TestBed.inject(Router);
+      authService.currentUser.set(mockUser);
+      await router.navigateByUrl('/apps');
+      const tour = fixture.componentInstance.tourService;
+
+      tour.resetAndRestartTour();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="restart-tour-btn"]')).toBeTruthy();
+
+      tour.completeTour();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="restart-tour-btn"]')).toBeNull();
+
+      tour.resetAndRestartTour();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="restart-tour-btn"]')).toBeTruthy();
+    });
   });
 });

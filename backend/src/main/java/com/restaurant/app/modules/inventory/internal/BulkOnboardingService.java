@@ -4,6 +4,7 @@ import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.entitlements.api.QuotaResource;
 import com.restaurant.app.core.entitlements.api.TenantEntitlementService;
+import com.restaurant.app.core.inventory.api.CatalogBridgePort;
 import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.inventory.api.BulkOnboardingCommitRequest;
@@ -45,6 +46,7 @@ class BulkOnboardingService {
     private final StockLedgerEngine stockLedgerEngine;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
     private final ObjectProvider<TenantEntitlementService> tenantEntitlementServiceProvider;
+    private final ObjectProvider<CatalogBridgePort> catalogBridgePortProvider;
 
     BulkOnboardingService(
         InventoryCategoryRepository categoryRepository,
@@ -56,7 +58,8 @@ class BulkOnboardingService {
         InventoryItemService inventoryItemService,
         StockLedgerEngine stockLedgerEngine,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider,
-        ObjectProvider<TenantEntitlementService> tenantEntitlementServiceProvider
+        ObjectProvider<TenantEntitlementService> tenantEntitlementServiceProvider,
+        ObjectProvider<CatalogBridgePort> catalogBridgePortProvider
     ) {
         this.categoryRepository = categoryRepository;
         this.categorySeeder = categorySeeder;
@@ -68,6 +71,7 @@ class BulkOnboardingService {
         this.stockLedgerEngine = stockLedgerEngine;
         this.branchPublicApiProvider = branchPublicApiProvider;
         this.tenantEntitlementServiceProvider = tenantEntitlementServiceProvider;
+        this.catalogBridgePortProvider = catalogBridgePortProvider;
     }
 
     List<InventoryCategory> loadActiveCategoriesForTemplate(UUID tenantId) {
@@ -225,6 +229,26 @@ class BulkOnboardingService {
 
             InventoryItem savedItem = inventoryItemRepository.saveAndFlush(item);
             createdItemIds.add(savedItem.getId());
+
+            if (Boolean.TRUE.equals(row.publishToCatalog())) {
+                CatalogBridgePort catalogBridge = catalogBridgePortProvider != null
+                    ? catalogBridgePortProvider.getIfAvailable()
+                    : null;
+                if (catalogBridge != null) {
+                    UUID resolvedCatId = catalogBridge
+                        .resolveCategoryIdByHint(tenantId, row.catalogCategory())
+                        .orElse(null);
+                    catalogBridge.createDirectSellableFromInventory(
+                        tenantId,
+                        null,
+                        savedItem.getId(),
+                        savedItem.getCode(),
+                        savedItem.getName(),
+                        resolvedCatId,
+                        row.catalogSalePrice()
+                    );
+                }
+            }
 
             if (row.packagingName() != null && !row.packagingName().isBlank()) {
                 InventoryItemPackaging pkg = new InventoryItemPackaging(
@@ -485,6 +509,10 @@ class BulkOnboardingService {
         }
         if (row.unitCost() != null && row.unitCost().compareTo(BigDecimal.ZERO) < 0) {
             errors.add("El costo unitario no puede ser negativo");
+        }
+        if (Boolean.TRUE.equals(row.publishToCatalog())
+            && (row.catalogSalePrice() == null || row.catalogSalePrice().compareTo(BigDecimal.ZERO) <= 0)) {
+            errors.add("El precio de venta para publicar en Catálogo debe ser mayor a 0");
         }
 
         boolean hasInitialStock = row.initialStock() != null && row.initialStock().compareTo(BigDecimal.ZERO) > 0;

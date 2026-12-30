@@ -64,4 +64,30 @@ describe('ColumnPickerComponent', () => {
     expect(restored.has('ticket')).toBe(true);
     localStorage.removeItem(key);
   });
+
+  it('renderiza el popover con posicionamiento fixed sobre contenedores overflow-hidden y cierra con Escape (BUG-1103)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ColumnPickerComponent],
+    }).compileComponents();
+
+    const fixture: ComponentFixture<ColumnPickerComponent> = TestBed.createComponent(ColumnPickerComponent);
+    fixture.componentRef.setInput('columns', MOCK_COLS);
+    fixture.componentRef.setInput('visibleKeys', new Set(['time', 'ticket', 'customer']));
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector('[data-testid="column-picker-btn"]') as HTMLButtonElement;
+    btn.click();
+    fixture.detectChanges();
+
+    const popover = fixture.nativeElement.querySelector('[data-testid="column-picker-popover"]') as HTMLElement;
+    expect(popover).toBeTruthy();
+    expect(popover.className).toContain('fixed');
+    expect(popover.className).toContain('z-[9999]');
+    expect(popover.className).not.toContain('absolute');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="column-picker-popover"]')).toBeNull();
+  });
 });

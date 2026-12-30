@@ -1,247 +1,801 @@
-<app-page-wrapper
-  title="Centro de Ayuda y Wiki"
-  subtitle="Guías prácticas paso a paso adaptadas a tu puesto y rubro de negocio."
-  icon="book-open"
->
-  <div pageActions class="flex items-center gap-2">
-    <app-button
-      variant="primary"
-      size="sm"
-      iconLeft="academic-cap"
-      data-testid="wiki-open-guide-btn"
-      (btnClick)="openInteractiveGuide()"
-    >
-      Abrir Guía Inicial
-    </app-button>
-  </div>
+<!-- Navegación de subnivel proyectada al Topbar (patrón Inventario) -->
+@if (topbarExtension(); as ext) {
+  <app-module-context-chips
+    [items]="[]"
+    activeKey=""
+    ariaLabel="Navegación del Centro de Ayuda"
+    [activeExtension]="ext"
+    (exitExtension)="handleBackNavigation()"
+  ></app-module-context-chips>
+}
 
-  <!-- Hero buscador y filtros por área (Stitch v3.1) -->
-  <section class="bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs">
-    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-      <div class="relative flex-1">
-        <app-icon
-          name="magnifer"
-          size="sm"
-          class="absolute left-3.5 top-1/2 -translate-y-1/2 text-bodytext dark:text-darklink"
-        ></app-icon>
-        <input
-          type="search"
-          data-testid="wiki-search-input"
-          [ngModel]="searchTerm()"
-          (ngModelChange)="searchTerm.set($event)"
-          placeholder="¿Qué necesitas aprender hoy? (ej: cobrar, caja, impresora, listas, qr)..."
-          class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-canvas dark:bg-dark border border-border dark:border-darkborder text-sm text-link dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-        />
-      </div>
-      <span class="text-xs font-semibold text-bodytext dark:text-darklink shrink-0 px-1">
-        {{ filteredArticles().length }} guía(s) disponibles
-      </span>
-    </div>
+<!-- Contenedor raíz con scroll relativo al componente (no al viewport global) -->
+<section class="h-[calc(100vh-5.25rem)] flex flex-col overflow-hidden bg-canvas dark:bg-dark">
+  @switch (viewMode()) {
+    <!-- ================================================================
+         VISTA 1: PORTADA DEL CENTRO DE AYUDA
+         ================================================================ -->
+    @case ('home') {
+      <div class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5 space-y-6">
+        <div class="max-w-6xl mx-auto space-y-6">
+          <!-- Encabezado y Buscador Protagonista (sin chips de nivel ni selector de rubro) -->
+          <header class="bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+            <div class="flex items-start justify-between gap-4">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
+                  <app-icon name="book-open" size="md"></app-icon>
+                </div>
+                <div class="min-w-0">
+                  <h1 class="text-xl sm:text-2xl font-bold text-link dark:text-white leading-tight">
+                    Centro de Ayuda
+                  </h1>
+                  <p class="text-sm text-bodytext dark:text-darklink">
+                    Guías rápidas y paso a paso según tu puesto y rubro de negocio.
+                  </p>
+                </div>
+              </div>
+            </div>
 
-    <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Categorías de la Wiki">
-      @for (cat of categories(); track cat) {
-        <button
-          type="button"
-          (click)="selectCategory(cat)"
-          class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer"
-          [ngClass]="
-            selectedCategory() === cat
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-canvas dark:bg-dark text-bodytext dark:text-darklink hover:text-primary border border-border dark:border-darkborder'
-          "
-        >
-          {{ cat === 'TODAS' ? 'Todas las guías' : cat }}
-        </button>
-      }
-    </div>
-  </section>
+            <div class="relative">
+              <app-icon
+                name="magnifer"
+                size="sm"
+                class="absolute left-4 top-1/2 -translate-y-1/2 text-bodytext dark:text-darklink"
+              ></app-icon>
+              <input
+                type="search"
+                data-testid="wiki-search-input"
+                [ngModel]="searchTerm()"
+                (ngModelChange)="searchTerm.set($event)"
+                placeholder="¿Qué necesitas hacer hoy? (ej: cobrar, devolver plata, caja, lista de ventas, qr, impresora)..."
+                class="w-full pl-11 pr-10 py-3 rounded-xl bg-surface-muted dark:bg-dark border border-border dark:border-darkborder text-sm text-link dark:text-white placeholder:text-bodytext/75 focus:outline-none focus:bg-surface focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+              />
+              @if (isSearching()) {
+                <button
+                  type="button"
+                  (click)="searchTerm.set('')"
+                  aria-label="Limpiar búsqueda"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-bodytext hover:text-link hover:bg-canvas cursor-pointer"
+                >
+                  <app-icon name="close" size="xs"></app-icon>
+                </button>
+              }
+            </div>
+          </header>
 
-  <!-- Cuerpo 2 columnas: Índice sticky + Lector editorial -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <aside
-      data-testid="wiki-article-list"
-      class="lg:col-span-4 lg:sticky lg:top-6 space-y-2.5"
-    >
-      @if (filteredArticles().length === 0) {
-        <div class="p-6 rounded-2xl bg-surface dark:bg-darksurface border border-border dark:border-darkborder text-center text-sm text-bodytext dark:text-darklink">
-          No encontramos guías que coincidan con “{{ searchTerm() }}”.
+          @if (isSearching()) {
+            <!-- Resultados en vivo con vista previa instantánea (scroll interno por panel) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <aside
+                data-testid="wiki-article-list"
+                class="lg:col-span-4 max-h-[calc(100vh-19rem)] overflow-y-auto space-y-2.5 pr-1"
+              >
+                <p class="text-xs font-semibold text-bodytext dark:text-darklink px-1">
+                  {{ filteredArticles().length }} resultado(s) para “{{ searchTerm() }}”
+                </p>
+                @if (filteredArticles().length === 0) {
+                  <div class="p-6 rounded-2xl bg-surface dark:bg-darksurface border border-border dark:border-darkborder text-center text-sm text-bodytext dark:text-darklink">
+                    No encontramos guías que coincidan con “{{ searchTerm() }}”. Prueba con otra palabra cotidiana.
+                  </div>
+                } @else {
+                  @for (article of filteredArticles(); track article.id) {
+                    @let isSelected = activeArticle()?.id === article.id;
+                    <button
+                      type="button"
+                      [attr.data-testid]="'wiki-item-' + article.id"
+                      (click)="selectSearchResult(article.id)"
+                      class="w-full text-left p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden"
+                      [ngClass]="
+                        isSelected
+                          ? 'border-primary bg-lightprimary/65 dark:bg-primary/15 shadow-xs ring-1 ring-primary/20'
+                          : 'border-border dark:border-darkborder bg-surface dark:bg-darksurface hover:border-primary/45'
+                      "
+                    >
+                      @if (isSelected) {
+                        <span class="absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-primary"></span>
+                      }
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-primary">
+                          {{ article.track === 'starter' ? 'Básico' : 'Operación' }}
+                        </span>
+                        <span class="text-[11px] font-medium text-bodytext dark:text-darklink">
+                          {{ article.readTime }}
+                        </span>
+                      </div>
+                      <h3 class="text-sm font-bold text-link dark:text-white mt-1 leading-snug">
+                        {{ article.title }}
+                      </h3>
+                      <p class="text-xs text-bodytext dark:text-darklink mt-1 line-clamp-2">
+                        {{ article.summary }}
+                      </p>
+                    </button>
+                  }
+                }
+              </aside>
+
+              <article
+                data-testid="wiki-article-reader"
+                class="lg:col-span-8 max-h-[calc(100vh-19rem)] overflow-y-auto bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-2xl p-6 shadow-2xs space-y-4"
+              >
+                @if (activeArticle(); as current) {
+                  <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border dark:border-darkborder">
+                    <div class="space-y-1 min-w-0">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-lightprimary text-primary">
+                        {{ current.track === 'starter' ? 'Básico' : 'Operación' }} · {{ current.readTime }}
+                      </span>
+                      <h2 class="text-lg font-bold text-link dark:text-white leading-snug">
+                        {{ current.title }}
+                      </h2>
+                    </div>
+                    <app-button
+                      variant="primary"
+                      size="sm"
+                      iconRight="alt-arrow-right"
+                      (btnClick)="openSearchResultFull(current.id)"
+                    >
+                      Abrir guía completa
+                    </app-button>
+                  </div>
+
+                  <ng-container *ngTemplateOutlet="articleBlocksTemplate; context: { $implicit: parsedBlocks() }"></ng-container>
+                } @else {
+                  <p class="text-sm text-bodytext dark:text-darklink py-10 text-center">
+                    Ajusta tu búsqueda para explorar las guías disponibles.
+                  </p>
+                }
+              </article>
+            </div>
+          } @else {
+            <!-- Sección 1: Empieza aquí (Flujos transversales básicos) -->
+            <section class="space-y-3" data-testid="wiki-article-list">
+              <div class="flex items-end justify-between gap-2 px-1">
+                <div>
+                  <h2 class="text-lg font-bold text-link dark:text-white">Empieza aquí</h2>
+                  <p class="text-xs sm:text-sm text-bodytext dark:text-darklink">
+                    Flujos completos para operar tu día a día desde el primer momento.
+                  </p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                @for (article of starterArticles(); track article.id) {
+                  <button
+                    type="button"
+                    [attr.data-testid]="'wiki-item-' + article.id"
+                    (click)="openStarterArticle(article.id)"
+                    class="group text-left p-5 rounded-2xl bg-surface dark:bg-darksurface border border-border dark:border-darkborder hover:border-primary/60 hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between gap-4"
+                  >
+                    <div class="space-y-3">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="w-10 h-10 rounded-xl bg-lightprimary text-primary flex items-center justify-center shrink-0">
+                          <app-icon [name]="article.icon" size="sm"></app-icon>
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted dark:bg-dark text-bodytext dark:text-darklink border border-border/60 dark:border-darkborder">
+                            {{ article.readTime }}
+                          </span>
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-lightprimary text-primary">
+                            {{ article.audience }}
+                          </span>
+                        </div>
+                      </div>
+                      <div class="space-y-1">
+                        <h3 class="text-sm font-bold text-link dark:text-white group-hover:text-primary transition-colors leading-snug">
+                          {{ article.shortTitle }}
+                        </h3>
+                        <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
+                          {{ article.summary }}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span class="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                      Ver paso a paso
+                      <app-icon name="alt-arrow-right" size="xs"></app-icon>
+                    </span>
+                  </button>
+                }
+              </div>
+            </section>
+
+            <!-- Sección 2: Operación por Área -->
+            <section class="space-y-3">
+              <div class="px-1">
+                <h2 class="text-lg font-bold text-link dark:text-white">Operación por Área</h2>
+                <p class="text-xs sm:text-sm text-bodytext dark:text-darklink">
+                  Guías detalladas cuando ya dominas lo básico y necesitas controlar cada tarea.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                @for (area of visibleAreas(); track area.id) {
+                  <button
+                    type="button"
+                    [attr.data-testid]="'wiki-area-' + area.id"
+                    (click)="openArea(area.id)"
+                    class="group text-left p-4 rounded-2xl bg-surface dark:bg-darksurface border border-border dark:border-darkborder hover:border-primary/60 hover:shadow-sm transition-all cursor-pointer flex items-start gap-3.5"
+                  >
+                    <span class="w-10 h-10 rounded-xl bg-lightinfo dark:bg-primary/15 text-info-emphasis dark:text-primary flex items-center justify-center shrink-0">
+                      <app-icon [name]="area.icon" size="sm"></app-icon>
+                    </span>
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-bold text-link dark:text-white group-hover:text-primary transition-colors truncate">
+                          {{ area.label }}
+                        </h3>
+                        <span class="text-[11px] font-semibold text-bodytext dark:text-darklink shrink-0">
+                          {{ area.articleCount === 1 ? '1 guía' : area.articleCount + ' guías' }}
+                        </span>
+                      </div>
+                      <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
+                        {{ area.description }}
+                      </p>
+                    </div>
+                  </button>
+                }
+              </div>
+            </section>
+
+            <!-- Accesos discretos inferiores -->
+            <section class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1 pb-4">
+              <div class="p-4 rounded-2xl bg-surface dark:bg-darksurface border border-border dark:border-darkborder flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-xl bg-lightwarning/60 text-warning-emphasis flex items-center justify-center shrink-0">
+                    <app-icon name="tune" size="sm"></app-icon>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-link dark:text-white truncate">
+                      Parámetros y Configuración
+                    </p>
+                    <p class="text-xs text-bodytext dark:text-darklink truncate">
+                      Referencia detallada de cada opción del sistema (próximamente).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-surface dark:bg-darksurface border border-border dark:border-darkborder flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-xl bg-lightsuccess text-success-emphasis flex items-center justify-center shrink-0">
+                    <app-icon name="academic-cap" size="sm"></app-icon>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-link dark:text-white truncate">
+                      Checklist de Primer Día
+                    </p>
+                    <p class="text-xs text-bodytext dark:text-darklink truncate">
+                      ¿Necesitas repasar el arranque inicial o copiar tu enlace?
+                    </p>
+                  </div>
+                </div>
+                <app-button
+                  variant="ghost"
+                  size="sm"
+                  data-testid="wiki-open-guide-btn"
+                  (btnClick)="openInteractiveGuide()"
+                >
+                  Reactivar
+                </app-button>
+              </div>
+            </section>
+          }
         </div>
-      } @else {
-        @for (article of filteredArticles(); track article.id) {
-          @let isActive = activeArticle()?.id === article.id;
-          <button
-            type="button"
-            [attr.data-testid]="'wiki-item-' + article.id"
-            (click)="selectArticle(article.id)"
-            class="w-full text-left p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden"
-            [ngClass]="
-              isActive
-                ? 'border-primary bg-lightprimary/65 dark:bg-primary/15 shadow-xs ring-1 ring-primary/20'
-                : 'border-border dark:border-darkborder bg-surface dark:bg-darksurface hover:border-primary/45'
-            "
-          >
-            @if (isActive) {
-              <span class="absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-primary"></span>
-            }
-            <span class="text-[11px] font-bold uppercase tracking-wider text-primary">
-              {{ article.category }}
-            </span>
-            <h3 class="text-sm font-bold text-link dark:text-white mt-0.5 leading-snug">
-              {{ article.title }}
-            </h3>
-            <p class="text-xs text-bodytext dark:text-darklink mt-1 line-clamp-2">
-              {{ article.summary }}
-            </p>
-          </button>
-        }
-      }
-    </aside>
+      </div>
+    }
 
-    <article
-      data-testid="wiki-article-reader"
-      class="lg:col-span-8 bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-2xl p-6 sm:p-8 shadow-2xs space-y-5"
-    >
-      @if (activeArticle(); as current) {
-        <header class="pb-5 border-b border-border dark:border-darkborder space-y-2.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-lightprimary text-primary">
-              {{ current.category }}
-            </span>
-            @for (tag of current.tags; track tag) {
-              <span class="px-2 py-0.5 rounded-md bg-canvas dark:bg-dark text-[11px] text-bodytext dark:text-darklink border border-border/60 dark:border-darkborder">
-                {{ tag }}
-              </span>
-            }
+    <!-- ================================================================
+         VISTA 2: ÁREA DE OPERACIÓN (Listado intermedio de guías)
+         ================================================================ -->
+    @case ('area') {
+      @if (activeArea(); as area) {
+        <div class="flex-1 min-h-0 overflow-hidden px-4 sm:px-6 py-5">
+          <div class="max-w-6xl mx-auto h-full grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0">
+            <!-- Columna principal con scroll propio -->
+            <div class="lg:col-span-8 flex flex-col min-h-0 space-y-4">
+              <header class="bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-2xl p-5 shadow-2xs space-y-4 shrink-0">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-11 h-11 rounded-2xl bg-lightinfo text-info-emphasis flex items-center justify-center shrink-0">
+                      <app-icon [name]="area.icon" size="md"></app-icon>
+                    </span>
+                    <div class="min-w-0">
+                      <h1 class="text-xl font-bold text-link dark:text-white truncate">
+                        {{ area.label }}
+                      </h1>
+                      <p class="text-xs sm:text-sm text-bodytext dark:text-darklink">
+                        {{ area.description }}
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    [routerLink]="area.ctaRoute"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lightprimary hover:bg-primary text-primary hover:text-white text-xs font-semibold transition-colors shrink-0"
+                  >
+                    <span>{{ area.ctaLabel }}</span>
+                    <app-icon name="alt-arrow-right" size="xs"></app-icon>
+                  </a>
+                </div>
+
+                <div class="relative">
+                  <app-icon
+                    name="magnifer"
+                    size="sm"
+                    class="absolute left-3.5 top-1/2 -translate-y-1/2 text-bodytext"
+                  ></app-icon>
+                  <input
+                    type="search"
+                    data-testid="wiki-area-search-input"
+                    [ngModel]="areaSearchTerm()"
+                    (ngModelChange)="areaSearchTerm.set($event)"
+                    [placeholder]="'Buscar en ' + area.label + '...'"
+                    class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-muted dark:bg-dark border border-border dark:border-darkborder text-sm text-link dark:text-white focus:outline-none focus:bg-surface focus:ring-2 focus:ring-primary/30"
+                  />
+                </div>
+              </header>
+
+              <div class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1 pb-4" data-testid="wiki-area-article-list">
+                @if (areaArticles().length === 0) {
+                  <div class="p-6 rounded-2xl bg-surface border border-border text-center text-sm text-bodytext">
+                    No hay guías que coincidan con “{{ areaSearchTerm() }}”.
+                  </div>
+                } @else {
+                  @for (article of areaArticles(); track article.id; let idx = $index) {
+                    <button
+                      type="button"
+                      [attr.data-testid]="'wiki-area-item-' + article.id"
+                      (click)="openAreaArticle(article.id)"
+                      class="group w-full text-left p-4 rounded-2xl bg-surface dark:bg-darksurface border border-border dark:border-darkborder hover:border-primary/60 hover:shadow-xs transition-all cursor-pointer flex items-start gap-4"
+                    >
+                      <span class="w-8 h-8 rounded-full bg-surface-muted dark:bg-dark text-bodytext group-hover:bg-lightprimary group-hover:text-primary font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 transition-colors">
+                        {{ idx + 1 }}
+                      </span>
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h3 class="text-sm font-bold text-link dark:text-white group-hover:text-primary transition-colors">
+                            {{ article.title }}
+                          </h3>
+                          @if (article.hasDiagram) {
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-lightinfo text-info-emphasis">
+                              Con diagrama
+                            </span>
+                          }
+                        </div>
+                        <p class="text-xs text-bodytext dark:text-darklink line-clamp-2 leading-relaxed">
+                          {{ article.summary }}
+                        </p>
+                        <div class="flex items-center gap-3 pt-1 text-[11px] font-medium text-bodytext dark:text-darklink">
+                          <span>{{ article.readTime }}</span>
+                          <span>·</span>
+                          <span>{{ article.audience }}</span>
+                        </div>
+                      </div>
+                      <app-icon name="alt-arrow-right" size="sm" class="text-bodytext group-hover:text-primary self-center"></app-icon>
+                    </button>
+                  }
+                }
+              </div>
+            </div>
+
+            <!-- Columna lateral: Otras áreas (scroll propio) -->
+            <aside class="lg:col-span-4 flex flex-col min-h-0">
+              <div class="bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-2xl p-4 shadow-2xs flex flex-col max-h-full overflow-hidden">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-bodytext dark:text-darklink px-2 pb-3">
+                  Otras áreas
+                </h2>
+                <div class="flex-1 min-h-0 overflow-y-auto space-y-1.5">
+                  @for (other of otherAreas(); track other.id) {
+                    <button
+                      type="button"
+                      (click)="openArea(other.id)"
+                      class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-surface-muted dark:hover:bg-dark transition-colors cursor-pointer flex items-center gap-3"
+                    >
+                      <span class="w-8 h-8 rounded-lg bg-lightprimary/70 text-primary flex items-center justify-center shrink-0">
+                        <app-icon [name]="other.icon" size="xs"></app-icon>
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold text-link dark:text-white truncate">{{ other.label }}</p>
+                        <p class="text-[11px] text-bodytext dark:text-darklink">
+                          {{ other.articleCount === 1 ? '1 guía' : other.articleCount + ' guías' }}
+                        </p>
+                      </div>
+                    </button>
+                  }
+                </div>
+              </div>
+            </aside>
           </div>
-          <h2 class="text-xl sm:text-2xl font-bold text-link dark:text-white leading-tight">
-            {{ current.title }}
-          </h2>
-          <p class="text-sm text-bodytext dark:text-darklink leading-relaxed">
-            {{ current.summary }}
-          </p>
-        </header>
+        </div>
+      }
+    }
 
-        <div class="space-y-4 text-sm leading-relaxed text-bodytext dark:text-darklink">
-          @for (block of parsedBlocks(); track $index) {
-            @switch (block.kind) {
-              @case ('heading') {
-                @if (block.level === 1) {
-                  <h3 class="text-lg font-bold text-link dark:text-white pt-2">
-                    @for (seg of block.segments; track $index) {
+    <!-- ================================================================
+         VISTA 3: LECTOR DE GUÍA (scroll propio relativo al componente)
+         ================================================================ -->
+    @case ('article') {
+      @if (activeArticle(); as current) {
+        <div class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5">
+          <article
+            data-testid="wiki-article-reader"
+            class="max-w-4xl mx-auto bg-surface dark:bg-darksurface border border-border dark:border-darkborder rounded-2xl p-6 sm:p-8 shadow-2xs space-y-6 mb-6"
+          >
+            <!-- Cabecera del lector -->
+            <header class="pb-5 border-b border-border dark:border-darkborder space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                    [ngClass]="
+                      current.track === 'starter'
+                        ? 'bg-lightprimary text-primary'
+                        : 'bg-lightinfo text-info-emphasis'
+                    "
+                  >
+                    {{ current.track === 'starter' ? 'Básico' : 'Operación' }}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-muted dark:bg-dark text-bodytext dark:text-darklink">
+                    {{ current.readTime }}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-muted dark:bg-dark text-bodytext dark:text-darklink">
+                    {{ current.audience }}
+                  </span>
+                </div>
+
+                @if (current.ctaRoute && current.ctaLabel) {
+                  <a
+                    [routerLink]="current.ctaRoute"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent hover:bg-accent-emphasis text-white text-xs font-bold shadow-xs transition-colors shrink-0"
+                  >
+                    <span>{{ current.ctaLabel }}</span>
+                    <app-icon name="alt-arrow-right" size="xs"></app-icon>
+                  </a>
+                }
+              </div>
+
+              <h1 class="text-xl sm:text-2xl font-bold text-link dark:text-white leading-tight">
+                {{ current.title }}
+              </h1>
+              <p class="text-sm text-bodytext dark:text-darklink leading-relaxed">
+                {{ current.summary }}
+              </p>
+
+              <!-- Pirámide invertida -->
+              @if (current.goal || current.prerequisite) {
+                <div class="p-4 rounded-xl bg-surface-muted dark:bg-dark border border-border/70 dark:border-darkborder space-y-1.5 text-xs sm:text-sm">
+                  @if (current.goal) {
+                    <p class="text-link dark:text-white">
+                      <strong class="font-bold">Qué lograrás:</strong> {{ current.goal }}
+                    </p>
+                  }
+                  @if (current.prerequisite) {
+                    <p class="text-bodytext dark:text-darklink">
+                      <strong class="font-semibold text-link dark:text-white">Antes de empezar:</strong> {{ current.prerequisite }}
+                    </p>
+                  }
+                </div>
+              }
+            </header>
+
+            <!-- Contenido AST seguro sin [innerHTML] -->
+            <ng-container *ngTemplateOutlet="articleBlocksTemplate; context: { $implicit: parsedBlocks() }"></ng-container>
+
+            <!-- Siguiente paso sugerido -->
+            @if (nextArticle(); as next) {
+              <footer class="pt-5 border-t border-border dark:border-darkborder">
+                <p class="text-xs font-semibold text-bodytext dark:text-darklink mb-2">
+                  ¿Listo para el siguiente paso?
+                </p>
+                <button
+                  type="button"
+                  (click)="next.track === 'starter' ? openStarterArticle(next.id) : openAreaArticle(next.id)"
+                  class="w-full sm:w-auto text-left px-4 py-3 rounded-xl bg-lightprimary/60 hover:bg-lightprimary border border-primary/25 transition-colors cursor-pointer inline-flex items-center gap-3"
+                >
+                  <app-icon [name]="next.icon" size="sm" class="text-primary"></app-icon>
+                  <div>
+                    <p class="text-sm font-bold text-link dark:text-white">{{ next.shortTitle }}</p>
+                    <p class="text-xs text-bodytext dark:text-darklink">{{ next.readTime }} · {{ next.audience }}</p>
+                  </div>
+                  <app-icon name="alt-arrow-right" size="sm" class="text-primary ml-2"></app-icon>
+                </button>
+              </footer>
+            }
+          </article>
+        </div>
+      }
+    }
+  }
+</section>
+
+<!-- Plantilla reutilizable para renderizado seguro de bloques AST (sin [innerHTML]) -->
+<ng-template #articleBlocksTemplate let-blocks>
+  <div class="space-y-4 text-sm leading-relaxed text-bodytext dark:text-darklink">
+    @for (block of blocks; track $index) {
+      @switch (block.kind) {
+        @case ('heading') {
+          @if (block.level === 1) {
+            <h3 class="text-lg font-bold text-link dark:text-white pt-1">
+              @for (seg of block.segments; track $index) {
+                @switch (seg.kind) {
+                  @case ('bold') { <strong class="font-bold">{{ seg.text }}</strong> }
+                  @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs">{{ seg.text }}</span> }
+                  @default { {{ seg.text }} }
+                }
+              }
+            </h3>
+          } @else {
+            <h4 class="text-base font-bold text-link dark:text-white pt-2 flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-primary inline-block shrink-0"></span>
+              <span>
+                @for (seg of block.segments; track $index) {
+                  @switch (seg.kind) {
+                    @case ('bold') { <strong class="font-bold">{{ seg.text }}</strong> }
+                    @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs">{{ seg.text }}</span> }
+                    @default { {{ seg.text }} }
+                  }
+                }
+              </span>
+            </h4>
+          }
+        }
+
+        @case ('paragraph') {
+          <p>
+            @for (seg of block.segments; track $index) {
+              @switch (seg.kind) {
+                @case ('bold') { <strong class="font-semibold text-link dark:text-white">{{ seg.text }}</strong> }
+                @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs text-primary-emphasis dark:text-primary">{{ seg.text }}</span> }
+                @default { {{ seg.text }} }
+              }
+            }
+          </p>
+        }
+
+        @case ('list') {
+          @if (block.ordered) {
+            <!-- Stepper visual numerado -->
+            <ol class="space-y-2.5 bg-surface-muted/70 dark:bg-dark/40 p-4 rounded-2xl border border-border/70 dark:border-darkborder">
+              @for (item of block.items; track $index; let stepIdx = $index) {
+                <li class="flex items-start gap-3">
+                  <span class="w-6 h-6 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    {{ stepIdx + 1 }}
+                  </span>
+                  <span class="flex-1 min-w-0">
+                    @for (seg of item; track $index) {
                       @switch (seg.kind) {
-                        @case ('bold') { <strong class="font-bold">{{ seg.text }}</strong> }
-                        @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs">{{ seg.text }}</span> }
+                        @case ('bold') { <strong class="font-semibold text-link dark:text-white">{{ seg.text }}</strong> }
+                        @case ('code') { <span class="px-1.5 py-0.5 rounded bg-surface dark:bg-dark font-semibold text-xs text-primary-emphasis">{{ seg.text }}</span> }
                         @default { {{ seg.text }} }
                       }
                     }
-                  </h3>
-                } @else {
-                  <h4 class="text-base font-bold text-link dark:text-white pt-2 flex items-center gap-2">
-                    <span class="w-1.5 h-4 rounded-full bg-primary/70 inline-block"></span>
-                    <span>
-                      @for (seg of block.segments; track $index) {
-                        @switch (seg.kind) {
-                          @case ('bold') { <strong class="font-bold">{{ seg.text }}</strong> }
-                          @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs">{{ seg.text }}</span> }
-                          @default { {{ seg.text }} }
-                        }
-                      }
-                    </span>
-                  </h4>
-                }
+                  </span>
+                </li>
               }
-
-              @case ('paragraph') {
-                <p>
-                  @for (seg of block.segments; track $index) {
+            </ol>
+          } @else {
+            <ul class="list-disc pl-5 space-y-2">
+              @for (item of block.items; track $index) {
+                <li>
+                  @for (seg of item; track $index) {
                     @switch (seg.kind) {
                       @case ('bold') { <strong class="font-semibold text-link dark:text-white">{{ seg.text }}</strong> }
-                      @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs text-primary-emphasis dark:text-primary">{{ seg.text }}</span> }
+                      @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs text-primary-emphasis">{{ seg.text }}</span> }
                       @default { {{ seg.text }} }
                     }
                   }
-                </p>
+                </li>
               }
+            </ul>
+          }
+        }
 
-              @case ('list') {
-                @if (block.ordered) {
-                  <ol class="list-decimal pl-5 space-y-2 bg-canvas/50 dark:bg-dark/40 p-4 rounded-xl border border-border/60 dark:border-darkborder">
-                    @for (item of block.items; track $index) {
-                      <li class="pl-1">
-                        @for (seg of item; track $index) {
-                          @switch (seg.kind) {
-                            @case ('bold') { <strong class="font-semibold text-link dark:text-white">{{ seg.text }}</strong> }
-                            @case ('code') { <span class="px-1.5 py-0.5 rounded bg-surface dark:bg-dark font-semibold text-xs text-primary-emphasis">{{ seg.text }}</span> }
-                            @default { {{ seg.text }} }
-                          }
-                        }
-                      </li>
-                    }
-                  </ol>
-                } @else {
-                  <ul class="list-disc pl-5 space-y-2">
-                    @for (item of block.items; track $index) {
-                      <li>
-                        @for (seg of item; track $index) {
-                          @switch (seg.kind) {
-                            @case ('bold') { <strong class="font-semibold text-link dark:text-white">{{ seg.text }}</strong> }
-                            @case ('code') { <span class="px-1.5 py-0.5 rounded bg-canvas dark:bg-dark font-semibold text-xs text-primary-emphasis">{{ seg.text }}</span> }
-                            @default { {{ seg.text }} }
-                          }
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-              }
-
-              @case ('callout') {
-                <div
-                  class="p-4 rounded-xl border text-xs sm:text-sm"
-                  [ngClass]="
-                    block.tone === 'warning'
-                      ? 'bg-lightwarning/55 dark:bg-warning/10 border-warning/40 text-link dark:text-warning'
-                      : 'bg-lightprimary/65 dark:bg-primary/10 border-primary/25 text-link dark:text-darklink'
-                  "
-                >
+        @case ('callout') {
+          <!-- 3 tarjetas semánticas diferenciadas por color: warning (ámbar), offline (verde), tip (azul) -->
+          @switch (block.tone) {
+            @case ('warning') {
+              <div
+                data-testid="wiki-callout-warning"
+                class="p-4 rounded-2xl border bg-lightwarning/70 dark:bg-warning/10 border-warning/50 text-link dark:text-warning flex items-start gap-3"
+              >
+                <span class="w-8 h-8 rounded-xl bg-warning/20 text-warning-emphasis flex items-center justify-center shrink-0">
+                  <app-icon name="danger-triangle" size="sm"></app-icon>
+                </span>
+                <div class="text-xs sm:text-sm leading-relaxed">
                   @for (seg of block.segments; track $index) {
                     @switch (seg.kind) {
-                      @case ('bold') { <strong class="font-semibold">{{ seg.text }}</strong> }
+                      @case ('bold') { <strong class="font-bold">{{ seg.text }}</strong> }
                       @case ('code') { <span class="px-1.5 py-0.5 rounded bg-surface/80 dark:bg-dark font-semibold text-xs">{{ seg.text }}</span> }
                       @default { {{ seg.text }} }
                     }
                   }
                 </div>
-              }
-
-              @case ('code') {
-                <pre class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto"><code>{{ block.code }}</code></pre>
-              }
-
-              @case ('figure') {
-                <figure
-                  data-testid="wiki-diagram-figure"
-                  class="my-4 rounded-2xl border border-border dark:border-darkborder bg-canvas/70 dark:bg-dark p-3.5 space-y-2.5 overflow-hidden"
-                >
-                  <img
-                    [src]="block.src"
-                    [alt]="block.alt"
-                    loading="lazy"
-                    class="w-full h-auto rounded-xl border border-border/60 bg-[#f6f7f9]"
-                  />
-                  <figcaption class="text-xs text-bodytext dark:text-darklink text-center font-medium">
-                    {{ block.alt }}
-                  </figcaption>
-                </figure>
-              }
+              </div>
+            }
+            @case ('offline') {
+              <div
+                data-testid="wiki-callout-offline"
+                class="p-4 rounded-2xl border bg-lightsuccess/80 dark:bg-success/10 border-success/50 text-link dark:text-success flex items-start gap-3"
+              >
+                <span class="w-8 h-8 rounded-xl bg-success/20 text-success-emphasis flex items-center justify-center shrink-0">
+                  <app-icon name="bolt" size="sm"></app-icon>
+                </span>
+                <div class="text-xs sm:text-sm leading-relaxed">
+                  @for (seg of block.segments; track $index) {
+                    @switch (seg.kind) {
+                      @case ('bold') { <strong class="font-bold">{{ seg.text }}</strong> }
+                      @case ('code') { <span class="px-1.5 py-0.5 rounded bg-surface/80 dark:bg-dark font-semibold text-xs">{{ seg.text }}</span> }
+                      @default { {{ seg.text }} }
+                    }
+                  }
+                </div>
+              </div>
+            }
+            @default {
+              <div
+                data-testid="wiki-callout-tip"
+                class="p-4 rounded-2xl border bg-lightprimary/75 dark:bg-primary/10 border-primary/35 text-link dark:text-darklink flex items-start gap-3"
+              >
+                <span class="w-8 h-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <app-icon name="info-circle" size="sm"></app-icon>
+                </span>
+                <div class="text-xs sm:text-sm leading-relaxed">
+                  @for (seg of block.segments; track $index) {
+                    @switch (seg.kind) {
+                      @case ('bold') { <strong class="font-bold">{{ seg.text }}</strong> }
+                      @case ('code') { <span class="px-1.5 py-0.5 rounded bg-surface/80 dark:bg-dark font-semibold text-xs">{{ seg.text }}</span> }
+                      @default { {{ seg.text }} }
+                    }
+                  }
+                </div>
+              </div>
             }
           }
-        </div>
-      } @else {
-        <p class="text-sm text-bodytext dark:text-darklink py-8 text-center">
-          Selecciona una guía de la izquierda o ajusta tu búsqueda para leer las instrucciones.
-        </p>
+        }
+
+        @case ('code') {
+          <pre class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto"><code>{{ block.code }}</code></pre>
+        }
+
+        @case ('figure') {
+          <figure
+            data-testid="wiki-diagram-figure"
+            class="my-3 rounded-2xl border border-border dark:border-darkborder bg-surface-muted/80 dark:bg-dark p-3.5 space-y-2.5 overflow-hidden"
+          >
+            <button
+              type="button"
+              (click)="openLightbox({ src: block.src, alt: block.alt })"
+              class="block w-full rounded-xl border border-border/60 bg-[#f6f7f9] overflow-hidden cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary/40"
+              [attr.aria-label]="'Ampliar ' + block.alt"
+            >
+              <img
+                [src]="block.src"
+                [alt]="block.alt"
+                loading="lazy"
+                class="w-full h-auto"
+              />
+            </button>
+            <div class="flex items-center justify-between gap-2 px-1">
+              <figcaption class="text-xs text-bodytext dark:text-darklink font-medium">
+                {{ block.alt }}
+              </figcaption>
+              <button
+                type="button"
+                data-testid="wiki-figure-expand-btn"
+                (click)="openLightbox({ src: block.src, alt: block.alt })"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface dark:bg-darksurface border border-border dark:border-darkborder hover:border-primary text-[11px] font-semibold text-link dark:text-white hover:text-primary transition-colors cursor-pointer shrink-0"
+              >
+                <app-icon name="external-link" size="xs"></app-icon>
+                Ampliar
+              </button>
+            </div>
+          </figure>
+        }
+
+        @case ('video') {
+          <figure
+            data-testid="wiki-video-clip"
+            class="my-3 rounded-2xl border border-border dark:border-darkborder bg-surface-muted/80 dark:bg-dark p-3.5 space-y-2.5"
+          >
+            <video
+              autoplay
+              muted
+              loop
+              playsinline
+              controls
+              preload="none"
+              class="w-full rounded-xl border border-border/60 bg-slate-950"
+            >
+              <source [src]="block.src" />
+            </video>
+            <figcaption class="flex items-center justify-between gap-2 text-xs text-bodytext dark:text-darklink font-medium px-1">
+              <span>{{ block.title }}</span>
+              <span class="px-2 py-0.5 rounded-full bg-surface border border-border text-[11px]">
+                Video rápido · Sin audio
+              </span>
+            </figcaption>
+          </figure>
+        }
+
+        @case ('faq') {
+          <section class="pt-3 space-y-2.5" aria-label="¿Algo salió mal?">
+            <h4 class="text-sm font-bold text-link dark:text-white flex items-center gap-2">
+              <app-icon name="danger-triangle" size="sm" class="text-warning-emphasis"></app-icon>
+              ¿Algo salió mal?
+            </h4>
+            <div class="rounded-2xl border border-border dark:border-darkborder divide-y divide-border dark:divide-darkborder overflow-hidden bg-surface dark:bg-darksurface">
+              @for (item of block.items; track $index; let faqIdx = $index) {
+                @let isOpen = expandedFaqIndex() === faqIdx;
+                <div>
+                  <button
+                    type="button"
+                    data-testid="wiki-faq-toggle"
+                    [attr.aria-expanded]="isOpen"
+                    (click)="toggleFaq(faqIdx)"
+                    class="w-full text-left px-4 py-3 flex items-center justify-between gap-3 hover:bg-surface-muted/60 dark:hover:bg-dark transition-colors cursor-pointer"
+                  >
+                    <span class="text-xs sm:text-sm font-semibold text-link dark:text-white">
+                      {{ item.question }}
+                    </span>
+                    <app-icon
+                      name="alt-arrow-down"
+                      size="xs"
+                      class="text-bodytext transition-transform"
+                      [class.rotate-180]="isOpen"
+                    ></app-icon>
+                  </button>
+                  @if (isOpen) {
+                    <div class="px-4 pb-3.5 text-xs sm:text-sm text-bodytext dark:text-darklink bg-surface-muted/40 dark:bg-dark/40 leading-relaxed">
+                      @for (seg of item.answer; track $index) {
+                        @switch (seg.kind) {
+                          @case ('bold') { <strong class="font-semibold text-link dark:text-white">{{ seg.text }}</strong> }
+                          @case ('code') { <span class="px-1.5 py-0.5 rounded bg-surface dark:bg-dark font-semibold text-xs text-primary-emphasis">{{ seg.text }}</span> }
+                          @default { {{ seg.text }} }
+                        }
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+        }
       }
-    </article>
+    }
   </div>
-</app-page-wrapper>
+</ng-template>
+
+<!-- Modal Lightbox para ampliar capturas y diagramas -->
+@if (lightboxFigure(); as fig) {
+  <div
+    data-testid="wiki-lightbox"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="fig.alt"
+    tabindex="-1"
+    (click)="closeLightbox()"
+    (keydown.escape)="closeLightbox()"
+    class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 sm:p-8"
+  >
+    <div
+      role="document"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+      (keydown)="$event.stopPropagation()"
+      class="relative max-w-6xl w-full max-h-[90vh] bg-surface dark:bg-darksurface rounded-2xl border border-border dark:border-darkborder shadow-2xl flex flex-col overflow-hidden"
+    >
+      <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-border dark:border-darkborder">
+        <p class="text-sm font-bold text-link dark:text-white truncate">{{ fig.alt }}</p>
+        <button
+          type="button"
+          data-testid="wiki-lightbox-close-btn"
+          (click)="closeLightbox()"
+          aria-label="Cerrar vista ampliada"
+          class="p-1.5 rounded-full hover:bg-surface-muted text-bodytext hover:text-link cursor-pointer"
+        >
+          <app-icon name="close" size="sm"></app-icon>
+        </button>
+      </div>
+      <div class="flex-1 min-h-0 overflow-auto p-4 bg-[#f6f7f9] flex items-center justify-center">
+        <img [src]="fig.src" [alt]="fig.alt" class="max-w-full max-h-[75vh] object-contain rounded-lg" />
+      </div>
+    </div>
+  </div>
+}

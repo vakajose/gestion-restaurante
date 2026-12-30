@@ -465,20 +465,22 @@
             </div>
           }
 
-          <!-- Zona Derecha: Tour Guiado, Temas, Claro/Oscuro y Accesos (colapso por densidad) -->
+          <!-- Zona Derecha: Checklist Primer Día (auto-ocultable al completarse), Temas, Claro/Oscuro y Accesos -->
           <div class="flex items-center gap-2 shrink-0 order-2 md:order-3">
-            <button
-              type="button"
-              data-testid="restart-tour-btn"
-              (click)="restartTour()"
-              class="pointer-events-auto rounded-full bg-lightprimary border border-primary/25 shadow-sm hover:bg-primary text-primary-soft-text hover:text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
-              [ngClass]="topbarActionButtonClasses()"
-              title="Iniciar Tour Guiado del Sistema"
-              aria-label="Iniciar Tour Guiado del Sistema"
-            >
-              <app-icon name="academic-cap" size="sm"></app-icon>
-              <span [ngClass]="topbarLabelVisibilityClass()">Tour Guiado</span>
-            </button>
+            @if (!tourService.isCompleted()) {
+              <button
+                type="button"
+                data-testid="restart-tour-btn"
+                (click)="restartTour()"
+                class="pointer-events-auto rounded-full bg-lightprimary border border-primary/25 shadow-sm hover:bg-primary text-primary-soft-text hover:text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                [ngClass]="topbarActionButtonClasses()"
+                title="Abrir Checklist de Primer Día"
+                aria-label="Abrir Checklist de Primer Día"
+              >
+                <app-icon name="academic-cap" size="sm"></app-icon>
+                <span [ngClass]="topbarLabelVisibilityClass()">Primeros pasos</span>
+              </button>
+            }
 
             <div class="pointer-events-auto">
               <app-theme-customizer></app-theme-customizer>

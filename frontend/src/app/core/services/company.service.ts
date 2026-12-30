@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import {
   TenantDto,
+  PublicTenantMetadataDto,
   BranchDto,
   UpdateCompanyRequest,
   CreateBranchRequest,
@@ -22,6 +23,14 @@ export class CompanyService {
     return this.http.get<TenantDto>('/api/v1/company').pipe(
       tap((tenant) => this.currentCompany.set(tenant))
     );
+  }
+
+  /**
+   * Proyección pública mínima de identidad de la empresa del tenant autenticado
+   * (sin exigir company:read ni exponer NIT/datos fiscales).
+   */
+  getCompanyContext(): Observable<PublicTenantMetadataDto> {
+    return this.http.get<PublicTenantMetadataDto>('/api/v1/company/context');
   }
 
   updateCompany(request: UpdateCompanyRequest): Observable<TenantDto> {

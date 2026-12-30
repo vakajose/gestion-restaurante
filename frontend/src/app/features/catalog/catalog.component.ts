@@ -61,6 +61,7 @@ import {
   UnitOfMeasure,
 } from '../../core/models/catalog.models';
 import { PricingRulesPanelComponent } from './pricing-rules/pricing-rules-panel.component';
+import { InventoryCatalogSyncComponent } from '../../shared/components/inventory-catalog-sync/inventory-catalog-sync.component';
 
 export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifiers' | 'rules';
 
@@ -84,6 +85,7 @@ export type CatalogTab = 'dishes' | 'menus' | 'categories' | 'combos' | 'modifie
     SellableFilterComponent,
     StepSectionComponent,
     TablePaginationComponent,
+    InventoryCatalogSyncComponent,
   ],
   templateUrl: './catalog.component.html',
 })
@@ -143,6 +145,14 @@ export class CatalogComponent implements OnInit {
   );
 
   readonly catalogContextExtension = computed<ModuleContextExtension | null>(() => {
+    if (this.activeTab() === 'dishes' && this.showInventorySync()) {
+      return {
+        label: 'Sincronizar con Inventario',
+        backLabel: 'Volver a Productos / Servicios',
+        badge: 'Comparar',
+        testId: 'extension-inventory-sync',
+      };
+    }
     if (this.activeTab() === 'combos' && this.isComboEditorOpen()) {
       return {
         label: this.editingComboId() ? 'Editar Combo' : 'Nuevo Combo',
@@ -152,6 +162,26 @@ export class CatalogComponent implements OnInit {
     }
     return null;
   });
+
+  readonly showInventorySync = signal<boolean>(false);
+
+  openInventorySync(): void {
+    this.activeTab.set('dishes');
+    this.showInventorySync.set(true);
+  }
+
+  exitCatalogExtension(): void {
+    if (this.showInventorySync()) {
+      this.showInventorySync.set(false);
+      this.loadInitialData();
+      return;
+    }
+    this.closeComboModal();
+  }
+
+  onInventorySyncCompleted(): void {
+    this.loadInitialData();
+  }
 
   readonly hasRecipesProgram = computed<boolean>(() => {
     const svc = this.verticalProfileService;
@@ -665,6 +695,7 @@ export class CatalogComponent implements OnInit {
 
   setTab(tab: CatalogTab): void {
     this.activeTab.set(tab);
+    this.showInventorySync.set(false);
     this.closeAllDrawers();
     if (tab !== 'combos') {
       this.isComboEditorOpen.set(false);

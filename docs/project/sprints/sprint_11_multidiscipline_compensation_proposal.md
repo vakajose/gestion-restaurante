@@ -1,4 +1,4 @@
-# Propuesta de Co-Diseño (v2): Planes Multi-Disciplina, Multi-Ingreso Diario y Atribución de Compensaciones (`TASK-1111`)
+# Propuesta de Co-Diseño (v2): Planes Multi-Disciplina, Multi-Ingreso Diario y Atribución de Compensaciones (`TASK-1124`)
 
 > **Estado:** `BORRADOR DE CO-DISEÑO v2 — ACTUALIZADO CON FEEDBACK (Pendiente validación comercial con cliente)`  
 > **Prioridad Sprint 11:** `#2 Inmediata` (post-capacitación del primer cliente)  
@@ -180,7 +180,7 @@ Implementar en `modules.compensation` un motor polimórfico **`AttendanceAttribu
       - **`PREFERRED_SCHEDULE_MATCH`**: Usa horario referencial en `customer_subscriptions` + vista del día completo (degrada a `PRIORITY_CASCADE` si no tiene horario).
       - **`BEHAVIORAL_INFERENCE`**: Puntualidad de inicio de clase + afinidad histórica 30–60d + mejor par del día, con semáforo de confianza para revisión rápida del operador.
 2. **Deduplicación por `(customerId, resolvedDisciplineId)`:** Evita que una segunda marcación legítima en otra área dentro de `60 min` se pierda silenciosamente.
-3. **Workaround inmediato Día 1 (antes de implementar `TASK-1112`):** Configurar hoy mismo el plan `CrossFit + Musculación` con `maxCheckinsPerDay = 2` (o ilimitado) para controlar la puerta sin bloqueos mientras confirmamos estas reglas con el cliente.
+3. **Workaround inmediato Día 1 (antes de implementar `TASK-1125`):** Configurar hoy mismo el plan `CrossFit + Musculación` con `maxCheckinsPerDay = 2` (o ilimitado) para controlar la puerta sin bloqueos mientras confirmamos estas reglas con el cliente.
 
 ---
 

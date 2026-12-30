@@ -1,89 +1,124 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="acceso-kiosco-title acceso-kiosco-desc" id="control_acceso_recepcion_kiosco-root">
-        <title id="acceso-kiosco-title">Flujo de Control de Acceso Recepción y Kiosco</title>
-        <desc id="acceso-kiosco-desc">Evaluación de credenciales CI o QR contra suscripciones vigentes, transmisión SSE al sidebar y respaldo offline Dexie.</desc>
-        <defs>
-      <style>#control_acceso_recepcion_kiosco-root { --color-paper:  #f6f7f9;
-      --color-ink:    #1e293b;
-      --color-muted:  #475569;
-      --color-accent: #0f766e;
-      --font-sans:    'Geist', system-ui, sans-serif;
-      --font-serif:   'Instrument Serif', Georgia, serif;
-      --font-mono:    'Geist Mono', ui-monospace, monospace; }
-      #control_acceso_recepcion_kiosco-root { font-family: var(--font-sans); color: var(--color-ink); }
-      #control_acceso_recepcion_kiosco-root .diagram-container { width: 100%; overflow-x: auto; }</style>
-          <marker id="control_acceso_recepcion_kiosco-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475569"/></marker>
-          <marker id="control_acceso_recepcion_kiosco-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f766e"/></marker>
-          <marker id="control_acceso_recepcion_kiosco-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1d4ed8"/></marker>
-        </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 404" width="960" height="404" role="img" aria-label="Control de ingreso en recepción y kiosco">
+  <defs>
+    <marker id="rk-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#325ad8"/>
+    </marker>
+    <marker id="rk-mint" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#0f766e"/>
+    </marker>
+    <marker id="rk-coral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#be123c"/>
+    </marker>
+    <marker id="rk-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#c2410c"/>
+    </marker>
+    <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+  </defs>
 
-        <rect width="100%" height="100%" fill="#f6f7f9"/>
+  <rect width="960" height="404" rx="20" fill="#f6f7f9"/>
+  <rect x="1" y="1" width="958" height="402" rx="19" fill="none" stroke="#d5dee9" stroke-width="1.5"/>
 
-        <!-- Conectores -->
-        <!-- Terminal -> Motor Check-In -->
-        <line x1="232" y1="128" x2="336" y2="128" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#control_acceso_recepcion_kiosco-arrow-link)"/>
-        <!-- Motor Check-In -> Resultado GRANTED/DENIED -->
-        <line x1="544" y1="128" x2="664" y2="128" stroke="#0f766e" stroke-width="1.4" marker-end="url(#control_acceso_recepcion_kiosco-arrow-accent)"/>
-        <!-- Motor Check-In -> Sidebar En Vivo SSE (baja y derecha) -->
-        <path d="M 440 168 L 440 280 Q 440 288 448 288 L 664 288" fill="none" stroke="#1d4ed8" stroke-width="1.2" marker-end="url(#control_acceso_recepcion_kiosco-arrow-link)"/>
-        <!-- Terminal -> Contingencia Offline Dexie (baja a fila 2) -->
-        <line x1="140" y1="168" x2="140" y2="248" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#control_acceso_recepcion_kiosco-arrow)"/>
-        <!-- Contingencia Offline -> Sync Backend -->
-        <path d="M 232 288 L 368 288 Q 376 288 376 280 L 376 168" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#control_acceso_recepcion_kiosco-arrow)"/>
+  <!-- Título editorial -->
+  <text x="36" y="40" font-family="DM Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#1e293b">Control de ingreso en recepción y kiosco</text>
+  <text x="36" y="60" font-family="DM Sans, Arial, sans-serif" font-size="12" fill="#64748b">Valida el pase al instante, avisa en vivo al personal y resguarda entradas si se corta internet</text>
 
-        <!-- Etiquetas de conectores -->
-        <rect x="252" y="104" width="60" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="282" y="113" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">CHECK-IN</text>
+  <!-- Flechas principales -->
+  <!-- Kiosco -> Validación -->
+  <line x1="240" y1="150" x2="294" y2="150" stroke="#325ad8" stroke-width="2" marker-end="url(#rk-blue)"/>
+  <text x="267" y="139" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10" font-weight="700" fill="#325ad8">Consulta</text>
 
-        <rect x="572" y="104" width="64" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="604" y="113" fill="#0f766e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">DECISION</text>
+  <!-- Validación -> Permitido -->
+  <path d="M526 134 C558 134, 560 120, 602 120" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#rk-mint)"/>
+  <text x="562" y="112" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f766e">Vigente</text>
 
-        <rect x="504" y="264" width="112" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="560" y="273" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">SSE EN VIVO</text>
+  <!-- Validación -> Denegado -->
+  <path d="M526 168 C558 168, 560 202, 602 202" fill="none" stroke="#be123c" stroke-width="2" marker-end="url(#rk-coral)"/>
+  <text x="562" y="216" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10" font-weight="700" fill="#be123c">Sin pase</text>
 
-        <rect x="64" y="200" width="64" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="96" y="209" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">SIN RED</text>
+  <!-- Kiosco -> Guardado temporal (sin internet) -->
+  <line x1="138" y1="204" x2="138" y2="254" stroke="#c2410c" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#rk-orange)"/>
+  <rect x="64" y="220" width="66" height="17" rx="4" fill="#fff3eb"/>
+  <text x="97" y="232" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#c2410c">Sin señal</text>
 
-        <rect x="260" y="264" width="84" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="302" y="273" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">CONCILIAR</text>
+  <!-- Guardado temporal -> Validación (sincronizar) -->
+  <path d="M286 300 L356 300 Q364 300 364 292 L364 208" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#rk-orange)"/>
+  <rect x="322" y="226" width="84" height="17" rx="4" fill="#fff3eb"/>
+  <text x="364" y="238" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#c2410c">Sincronizar</text>
 
-        <!-- Nodo 1: Kiosco / Recepción -->
-        <rect x="48" y="88" width="184" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="48" y="88" width="184" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
-        <rect x="56" y="96" width="56" height="12" rx="2" fill="none" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.35"/>
-        <text x="84" y="105" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">TERMINAL</text>
-        <text x="140" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Kiosco o Recepción</text>
-        <text x="140" y="148" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">QR cámara | CI táctil</text>
+  <!-- Validación -> Panel En Vivo -->
+  <path d="M466 204 L466 292 Q466 300 474 300 L602 300" fill="none" stroke="#325ad8" stroke-width="2" marker-end="url(#rk-blue)"/>
+  <rect x="488" y="280" width="96" height="17" rx="4" fill="#ecf2ff"/>
+  <text x="536" y="292" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#325ad8">Avisa al instante</text>
 
-        <!-- Nodo 2 (Focal): Motor Multi-Plan -->
-        <rect x="336" y="88" width="208" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="336" y="88" width="208" height="80" rx="6" fill="#0f766e" stroke="#0f766e" stroke-width="1.2" fill-opacity="0.08"/>
-        <rect x="344" y="96" width="52" height="12" rx="2" fill="none" stroke="#0f766e" stroke-width="0.8" stroke-opacity="0.50"/>
-        <text x="370" y="105" fill="#0f766e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">MOTOR</text>
-        <text x="440" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Evaluador Multi-Plan</text>
-        <text x="440" y="148" fill="#0f766e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">sede + horario + rebote</text>
+  <!-- Nodo 1: Kiosco o Recepción (Azul) -->
+  <g filter="url(#card-shadow)">
+    <rect x="36" y="96" width="204" height="108" rx="16" fill="#ffffff" stroke="#5d87ff" stroke-width="2"/>
+    <rect x="36" y="96" width="204" height="8" rx="4" fill="#5d87ff"/>
+    <rect x="52" y="114" width="84" height="17" rx="8.5" fill="#ecf2ff"/>
+    <text x="94" y="126" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#325ad8">1 · INGRESO</text>
+    <text x="52" y="152" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Kiosco o Recepción</text>
+    <text x="52" y="171" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Escaneo de Pase QR o</text>
+    <text x="52" y="186" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">número de carnet</text>
+  </g>
 
-        <!-- Nodo 3: Resultado en Pantalla -->
-        <rect x="664" y="88" width="224" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="664" y="88" width="224" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
-        <rect x="672" y="96" width="60" height="12" rx="2" fill="none" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.35"/>
-        <text x="702" y="105" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">RESPUESTA</text>
-        <text x="776" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Acceso Permitido / Denegado</text>
-        <text x="776" y="148" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">saldo y auto-reset</text>
+  <!-- Nodo 2: Validación del plan (Ámbar) -->
+  <g filter="url(#card-shadow)">
+    <rect x="300" y="96" width="226" height="108" rx="16" fill="#fffbeb" stroke="#ffae1f" stroke-width="2"/>
+    <rect x="316" y="114" width="86" height="17" rx="8.5" fill="#fef3c7"/>
+    <text x="359" y="126" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#b45309">2 · REVISIÓN</text>
+    <text x="316" y="152" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Validación del plan</text>
+    <text x="316" y="171" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#78350f">Comprueba sede, horario,</text>
+    <text x="316" y="186" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#78350f">saldo y doble marcación</text>
+  </g>
 
-        <!-- Nodo 4: Cola Offline Dexie -->
-        <rect x="48" y="248" width="184" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="48" y="248" width="184" height="80" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" fill-opacity="0.04"/>
-        <rect x="56" y="256" width="52" height="12" rx="2" fill="none" stroke="#475569" stroke-width="0.8" stroke-opacity="0.40"/>
-        <text x="82" y="265" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">OFFLINE</text>
-        <text x="140" y="292" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Cola Dexie Local</text>
-        <text x="140" y="308" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">OFFLINE_OPTIMISTIC</text>
+  <!-- Nodo 3a: Acceso permitido (Verde menta) -->
+  <g filter="url(#card-shadow)">
+    <rect x="608" y="84" width="316" height="72" rx="14" fill="#ecfdf5" stroke="#13deb9" stroke-width="2"/>
+    <rect x="626" y="98" width="76" height="16" rx="8" fill="#d1fae5"/>
+    <text x="664" y="109" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9" font-weight="700" fill="#0f766e">PERMITIDO</text>
+    <text x="712" y="111" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f766e">Acceso permitido</text>
+    <text x="626" y="136" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#0f766e">Muestra el saldo restante y vuelve listo para el siguiente</text>
+  </g>
 
-        <!-- Nodo 5: Sidebar En Vivo -->
-        <rect x="664" y="248" width="224" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="664" y="248" width="224" height="80" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1"/>
-        <rect x="672" y="256" width="56" height="12" rx="2" fill="none" stroke="#1d4ed8" stroke-width="0.8" stroke-opacity="0.40"/>
-        <text x="700" y="265" fill="#1d4ed8" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">MONITOR</text>
-        <text x="776" y="292" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Sidebar Ingresos en Vivo</text>
-        <text x="776" y="308" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Bearer + reconexión SSE</text>
-      </svg>
+  <!-- Nodo 3b: Acceso denegado (Coral) -->
+  <g filter="url(#card-shadow)">
+    <rect x="608" y="168" width="316" height="72" rx="14" fill="#fff1f2" stroke="#fa896b" stroke-width="2"/>
+    <rect x="626" y="182" width="74" height="16" rx="8" fill="#ffe4e6"/>
+    <text x="663" y="193" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9" font-weight="700" fill="#be123c">DENEGADO</text>
+    <text x="710" y="195" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#be123c">Acceso denegado</text>
+    <text x="626" y="220" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#9f1239">Avisa si la membresía está vencida, pausada o sin saldo</text>
+  </g>
+
+  <!-- Nodo 4: Guardado temporal (Naranja) -->
+  <g filter="url(#card-shadow)">
+    <rect x="36" y="258" width="250" height="84" rx="16" fill="#fff3eb" stroke="#ea580c" stroke-width="2"/>
+    <rect x="52" y="274" width="90" height="16" rx="8" fill="#ffedd5"/>
+    <text x="97" y="285" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9" font-weight="700" fill="#c2410c">SIN INTERNET</text>
+    <text x="52" y="308" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Guardado temporal</text>
+    <text x="52" y="326" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#7c2d12">Se envía solo al recuperar la señal</text>
+  </g>
+
+  <!-- Nodo 5: Panel En Vivo (Azul) -->
+  <g filter="url(#card-shadow)">
+    <rect x="608" y="258" width="316" height="84" rx="16" fill="#ecf2ff" stroke="#5d87ff" stroke-width="2"/>
+    <rect x="626" y="274" width="68" height="16" rx="8" fill="#dbeafe"/>
+    <text x="660" y="285" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9" font-weight="700" fill="#325ad8">MONITOR</text>
+    <text x="626" y="308" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Panel En Vivo</text>
+    <text x="626" y="326" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#1e3a8a">Muestra cada ingreso al instante sin recargar</text>
+  </g>
+
+  <!-- Leyenda inferior -->
+  <rect x="36" y="362" width="888" height="28" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="56" cy="376" r="5" fill="#5d87ff"/>
+  <text x="68" y="380" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Ingreso y monitor en vivo</text>
+  <circle cx="242" cy="376" r="5" fill="#ffae1f"/>
+  <text x="254" y="380" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Validación de reglas</text>
+  <circle cx="406" cy="376" r="5" fill="#13deb9"/>
+  <text x="418" y="380" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Permitido</text>
+  <circle cx="508" cy="376" r="5" fill="#fa896b"/>
+  <text x="520" y="380" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Denegado</text>
+  <circle cx="614" cy="376" r="5" fill="#ea580c"/>
+  <text x="626" y="380" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Respaldo sin internet</text>
+</svg>

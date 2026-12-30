@@ -21,7 +21,19 @@ Estándar metodológico para el desarrollo basado en especificaciones (**Specifi
 > [!IMPORTANT]
 > Los diagramas Mermaid son **artefactos vivos de especificación técnica** que evolucionan en estricta sincronía con el código en `docs/project/architecture/` y `docs/backoffice/architecture/`.
 >
-> **Separación de Audiencias (`docs/manuals/` y Wiki In-App):** La documentación de **usuario final** (`docs/manuals/gimnasio/`, `restaurante/`, `plataforma/`) se organiza por **flujos y módulos de uso** en lenguaje **100% no técnico** (prohibido mencionar clases, tablas, endpoints, migraciones o ADRs) y se actualiza **solo ante cambios funcionales visibles** (no por tareas puramente técnicas). Está prohibido añadir Mermaid en manuales; usar **`/diagram-design`** (HTML/SVG/PNG editoriales + guía paso a paso) y reemplazar progresivamente los Mermaid existentes al actualizar.
+> **Separación de Audiencias (`docs/manuals/` y Wiki In-App):** La documentación de **usuario final** (`docs/manuals/gimnasio/`, `restaurante/`, `plataforma/` y `frontend/src/app/features/wiki/`) se organiza por **flujos y módulos de uso** en lenguaje **100% cotidiano y no técnico** (prohibido mencionar clases, tablas, endpoints, migraciones, ADRs, enums o siglas internas como `SERVICE`, `DURATION`, `SESSIONS`, `CATALOG_ITEM`, `TRIGGERS N:M`, `OrderPaidEvent`, `SCHEDULED`, `ACTIVE`, `FROZEN`, `EXPIRED`, `CANCELLED`, `endDate`, `GRANTED/DENIED`, `Dexie`, `OFFLINE_OPTIMISTIC`, `SSE` o `Bearer`) y se actualiza **solo ante cambios funcionales visibles** (no por tareas puramente técnicas).
+>
+> **Estándar Visual Obligatorio para Diagramas de Manuales y Wiki (`/diagram-design`):**
+> 1. **Prohibido Mermaid en manuales/Wiki:** Usar SVG/HTML editoriales embebibles (más guía paso a paso). Mermaid permanece **exclusivamente** en arquitectura técnica SDD (`docs/project/architecture/`).
+> 2. **Énfasis de Color Semántico (Paleta Tecton v3.1):** Prohibido generar diagramas monocromos planos. Cada nodo, bifurcación y estado debe diferenciarse visualmente con color armónico y **leyenda inferior**:
+>    - Lienzo `#f6f7f9` con borde `#d5dee9` y tipografía `DM Sans, Arial, sans-serif`.
+>    - **Inicio / Configuración / Información / Monitor:** Azul primario `#5d87ff` (fondo suave `#ecf2ff`, texto `#325ad8`).
+>    - **Decisión / Control / Pausa / Congelada:** Ámbar `#ffae1f` (fondo suave `#fffbeb`, texto `#b45309`).
+>    - **Éxito / Activa / Permitido / Stock repuesto:** Verde menta `#13deb9` (fondo suave `#ecfdf5`, texto `#0f766e`).
+>    - **Alerta / Denegado / Merma / Anulada:** Coral `#fa896b` (fondo suave `#fff1f2`, texto `#be123c`).
+>    - **Resultado / Cierre / Vencida / Respaldo sin conexión:** Naranja énfasis `#ea580c` (fondo suave `#fff3eb`, texto `#c2410c`).
+> 3. **Lenguaje Humano en Etiquetas SVG:** Todas las cajas, badges, conectores, títulos, `<title>`, `<desc>` y `aria-label` deben redactarse en **español cotidiano** comprensible por cajeros, recepcionistas y administradores (por ejemplo: *Programada*, *Activa*, *Congelada*, *Vencida*, *Anulada*, *Guardado temporal*, *Panel En Vivo*).
+> 4. Al actualizar un manual existente con diagramas antiguos o monocromos, **reemplazarlos progresivamente** por este estándar y mantener sincronizados `frontend/public/assets/wiki-diagrams/` (o `wiki/diagrams/`) y `docs/manuals/.../diagrams/`.
 
 ---
 
