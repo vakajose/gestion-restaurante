@@ -120,4 +120,14 @@ describe('OnboardingTourService', () => {
     expect(service.isStepCompleted('customize-catalog')).toBe(false);
     expect(service.checklistProgressPercentage()).toBe(20);
   });
+
+  it('debe usar lenguaje cotidiano sin rutas literales, jerga técnica ni etiquetas Nivel 0/1/2/3 (TASK-1111)', () => {
+    const forbidden = [/\/subscriptions\//, /\/catalog/, /\/cash-control/, /\/help\/wiki/, /\bSERVICE\b/, /Dexie/i, /Offline-First/i, /Kardex/i, /Nivel\s*[0-3]/i];
+    for (const m of service.milestones) {
+      const text = `${m.title} ${m.subtitle} ${m.description} ${m.highlightTip}`;
+      for (const re of forbidden) {
+        expect(text).not.toMatch(re);
+      }
+    }
+  });
 });

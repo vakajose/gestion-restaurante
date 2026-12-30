@@ -3,7 +3,6 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
-import { GuidedSpotlightService } from './guided-spotlight.service';
 import { VerticalProfileService } from './vertical-profile.service';
 import { RightSidebarService } from './right-sidebar.service';
 
@@ -28,8 +27,7 @@ export interface TourMilestone {
   queryParams?: Record<string, string>;
   actionLabel: string;
   highlightTip: string;
-  tourTargetSelector: string;
-  fallbackSelector?: string;
+  wikiArticleId?: string;
 }
 
 @Injectable({
@@ -41,7 +39,6 @@ export class OnboardingTourService {
   private readonly http = inject(HttpClient, { optional: true });
   private readonly authService = inject(AuthService, { optional: true });
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
-  private readonly spotlightService = inject(GuidedSpotlightService);
   private readonly rightSidebarService = inject(RightSidebarService, { optional: true });
 
   private readonly milestonesSignal = computed<TourMilestone[]>(() => {
@@ -54,166 +51,147 @@ export class OnboardingTourService {
           id: 'gym-services-plans',
           index: 0,
           stepNumber: 1,
-          title: 'Hito 1: Servicios POS y Planes (/subscriptions/plans)',
-          subtitle: 'Enlaza ítems SERVICE del catálogo con Planes de Membresía',
+          title: 'Planes y servicios de membresía',
+          subtitle: 'Crea tus planes y enlázalos con tu catálogo',
           description:
-            'Configura tus planes por duración o sesiones en Planes (/subscriptions/plans) y enlázalos con tus productos SERVICE en Catálogo (/catalog). Cada venta asociada a un socio activará su vigencia al instante.',
-          icon: '🏋️',
+            'Configura tus planes por duración o por sesiones y conéctalos con los servicios que venderás en el mostrador.',
+          icon: 'fitness',
           route: '/subscriptions/plans',
           actionLabel: 'Ir a Planes',
-          highlightTip: 'Consejo: Activa el disparador Alta de Nuevo Socio si deseas ofrecer 1 día de prueba.',
-          tourTargetSelector: '[data-testid="nav-gym-plans"]',
-          fallbackSelector: '[data-testid="new-plan-btn"]',
+          highlightTip: 'Puedes ofrecer 1 día de prueba al registrar un nuevo socio.',
+          wikiArticleId: 'gym-planes-pos',
         },
         {
           id: 'gym-members-qr',
           index: 1,
           stepNumber: 2,
-          title: 'Hito 2: Registro de Clientes y Pase QR (/customers)',
-          subtitle: 'Directorio unificado con foto, CI y credencial digital',
+          title: 'Registro de socios y Pase QR',
+          subtitle: 'Alta rápida con foto y credencial digital',
           description:
-            'Registra a tus socios en Clientes (/customers) con su CI y contacto de emergencia. El sistema emite automáticamente un pase QR digital descargable en PNG.',
-          icon: '🪪',
+            'Registra a tu primer socio con su documento y contacto. Cada socio recibe automáticamente su Pase QR listo para descargar.',
+          icon: 'qr-code',
           route: '/customers',
-          actionLabel: 'Ir a Clientes',
-          highlightTip: 'Consejo: Enlaza el socio al cobrar en POS para que su membresía quede vinculada.',
-          tourTargetSelector: '[data-testid="nav-customers"]',
-          fallbackSelector: '[data-testid="new-member-btn"]',
+          actionLabel: 'Ir a Socios',
+          highlightTip: 'Vincula al socio antes de cobrar para activar su plan al instante.',
+          wikiArticleId: 'gym-socios-qr',
         },
         {
           id: 'gym-pos-shift',
           index: 2,
           stepNumber: 3,
-          title: 'Hito 3: Turno de Caja y Cobro en POS (/pos)',
-          subtitle: 'Vende membresías y suplementos desde el mostrador',
+          title: 'Abrir caja y hacer una venta de prueba',
+          subtitle: 'Cobra membresías, suplementos o pases diarios',
           description:
-            'Abre tu turno de caja y selecciona un socio al cobrar en POS. Sus planes de duración o sesiones se activarán automáticamente al confirmar el pago.',
-          icon: '💳',
+            'Abre tu turno con el efectivo inicial y realiza tu primer cobro desde el Punto de Venta.',
+          icon: 'pos-terminal',
           route: '/pos',
-          actionLabel: 'Ir al POS',
-          highlightTip: 'Consejo: Usa "Vincular Socio" en el panel derecho antes de cerrar el cobro.',
-          tourTargetSelector: '[data-tour="pos-shift-action"]',
-          fallbackSelector: '[data-tour="pos-cart-pay"]',
+          actionLabel: 'Ir al Punto de Venta',
+          highlightTip: 'Si se corta internet, tus ventas se guardan y se envían al volver la señal.',
+          wikiArticleId: 'apertura-cobro-pos',
         },
         {
           id: 'gym-reception-kiosk',
           index: 3,
           stepNumber: 4,
-          title: 'Hito 4: Recepción en Vivo y Kiosco (/subscriptions/reception)',
-          subtitle: 'Check-in CI/QR, freeze y panel en tiempo real',
+          title: 'Recepción y Kiosco de acceso',
+          subtitle: 'Valida ingresos con documento o Pase QR',
           description:
-            'Valida asistencias desde Recepción o en el terminal autónomo Kiosco (/subscriptions/kiosk), supervisando ingresos al instante en la barra lateral En Vivo.',
-          icon: '📲',
+            'Prueba registrar una entrada desde Recepción o abre el modo Kiosco en pantalla completa.',
+          icon: 'id-card',
           route: '/subscriptions/reception',
           actionLabel: 'Ir a Recepción',
-          highlightTip: 'Consejo: Si cae la red, Recepción y Kiosco encolan el check-in en Dexie offline.',
-          tourTargetSelector: '[data-testid="nav-gym-reception"]',
-          fallbackSelector: '[data-testid="reception-checkin-btn"]',
+          highlightTip: 'Consulta cada ingreso al instante desde el botón Accesos en la barra superior.',
+          wikiArticleId: 'gym-recepcion-kiosco',
         },
         {
           id: 'branches-profile-wiki',
           index: 4,
           stepNumber: 5,
-          title: 'Hito 5: Sucursales y Wiki de Gimnasio (/help/wiki)',
-          subtitle: 'Manuales paso a paso y diagramas operativos',
+          title: 'Explorar el Centro de Ayuda',
+          subtitle: 'Guías paso a paso y resolución de dudas',
           description:
-            'Revisa los manuales operativos ilustrados de Planes, Socios QR, Recepción y Kiosco directamente en el Centro de Ayuda (/help/wiki).',
-          icon: '📘',
+            'Descubre manuales visuales con ejemplos cotidianos para cada puesto de trabajo.',
+          icon: 'book-open',
           route: '/help/wiki',
-          actionLabel: 'Abrir Wiki',
-          highlightTip: 'Consejo: Puedes volver a abrir esta guía desde el botón superior.',
-          tourTargetSelector: '[data-testid="tour-open-wiki-btn"]',
-          fallbackSelector: '[data-testid="nav-help-wiki"]',
+          actionLabel: 'Abrir Centro de Ayuda',
+          highlightTip: 'Desde el pie del Centro de Ayuda puedes reactivar este checklist cuando quieras.',
         },
       ];
     }
 
-    const orderSlipLabel = labels['orderSlipLabel'] || 'Ticket de Venta';
-    const sellablePlural = labels['sellablePlural'] || 'Productos / Servicios';
-    const ingredientPlural = labels['ingredientPlural'] || 'Artículos de Inventario';
+    const orderSlipLabel = labels['orderSlipLabel'] || 'comprobante de venta';
+    const sellablePlural = labels['sellablePlural'] || 'Productos y servicios';
 
     return [
       {
         id: 'customize-catalog',
         index: 0,
         stepNumber: 1,
-        title: `Hito 1: Catálogo (${sellablePlural} y Categorías)`,
-        subtitle: `Categoría General y ${sellablePlural} (/catalog)`,
+        title: 'Catálogo inicial',
+        subtitle: `Organiza tus ${sellablePlural.toLowerCase()}`,
         description:
-          `Sin categorías ni ${sellablePlural.toLowerCase()} el sistema no puede operar. Ya incluimos la categoría "General"; crea al menos una categoría adicional si deseas y registra tu primer ${labels['sellableSingular']?.toLowerCase() || 'ítem'}. Funciones avanzadas (Combos, Complementos y Reglas de Precios) están detalladas en la Wiki.`,
-        icon: '🍽️',
+          'Ya incluimos la categoría General. Crea tus categorías y registra tu primer producto o servicio con su precio.',
+        icon: 'tag',
         route: '/catalog',
         actionLabel: 'Ir al Catálogo',
-        highlightTip:
-          'Consejo: Empieza con 1 categoría y 1 ítem; consulta la Wiki cuando necesites Combos o Reglas.',
-        tourTargetSelector: '[data-tour="catalog-section"]',
-        fallbackSelector: '[data-testid="create-dish-btn"]',
+        highlightTip: 'Empieza con pocos artículos; luego puedes agregar combos y opciones.',
+        wikiArticleId: 'catalogo-menu-del-dia',
       },
       {
         id: 'configure-daily-menu',
         index: 1,
         stepNumber: 2,
-        title: 'Hito 2: Listas de Venta y Jornada',
-        subtitle: 'Lista / Menú vs Catálogo Completo (/catalog?tab=menus)',
+        title: 'Lista de Ventas y jornada',
+        subtitle: 'Define qué estará disponible hoy',
         description:
-          'Una Lista de Ventas (o Menú) limita qué ítems y cupos se ofrecen en la jornada; si no configuras una específica, se usará Catálogo Completo con todo tu catálogo activo. Abre y consolida cada Jornada en Finanzas → Jornadas.',
-        icon: '📋',
+          'Crea una Lista de Ventas para elegir qué ofrecer en la jornada o trabaja con todo tu catálogo activo.',
+        icon: 'clipboard-list',
         route: '/catalog',
         queryParams: { tab: 'menus' },
-        actionLabel: 'Explorar Listas / Menús',
-        highlightTip:
-          'Consejo: Asigna días predeterminados a tus listas o ábrelas manualmente en Finanzas → Jornadas.',
-        tourTargetSelector: '[data-testid="btn-create-menu"]',
-        fallbackSelector: '[data-testid="goto-finance-sessions-link"], [data-tour="catalog-section"]',
+        actionLabel: 'Ir a Listas de Ventas',
+        highlightTip: 'Asigna días predeterminados para que la lista se sugiera sola cada mañana.',
+        wikiArticleId: 'catalogo-menu-del-dia',
       },
       {
         id: 'open-shift',
         index: 2,
         stepNumber: 3,
-        title: 'Hito 3: Apertura de Caja, Primer Cobro y Control',
-        subtitle: `POS (/pos) y Control de Caja (/cash-control)`,
+        title: 'Abrir caja y cobrar tu primera venta',
+        subtitle: 'Punto de Venta y Control de Caja',
         description:
-          `Abre tu turno ingresando el efectivo inicial y realiza tu primer cobro demo generando una ${orderSlipLabel.toLowerCase()}. En "Control de Caja" (/cash-control) supervisas el arqueo en vivo, gastos de gaveta y anulaciones.`,
-        icon: '💳',
+          `Abre tu turno ingresando el efectivo inicial y realiza tu primer cobro para emitir tu ${orderSlipLabel.toLowerCase()}.`,
+        icon: 'pos-terminal',
         route: '/pos',
         actionLabel: 'Ir al Punto de Venta',
-        highlightTip:
-          'Consejo: El POS funciona incluso sin internet gracias al motor Offline-First.',
-        tourTargetSelector: '[data-tour="pos-shift-action"]',
-        fallbackSelector: '[data-tour="pos-cart-pay"], [data-testid="desktop-open-shift-btn"]',
+        highlightTip: 'Puedes seguir cobrando aunque se corte internet; todo se sincroniza al volver.',
+        wikiArticleId: 'apertura-cobro-pos',
       },
       {
         id: 'check-kardex',
         index: 3,
         stepNumber: 4,
-        title: `Hito 4: Inventario, ${ingredientPlural} y Kardex`,
-        subtitle: `Control de Stock Opcional y Costos (/inventory)`,
+        title: 'Inventario y existencias',
+        subtitle: 'Control opcional de stock y costos',
         description:
-          `El Kardex es opcional para empezar: puedes vender ítems sin descuento por composición, o vincular artículos de ${ingredientPlural.toLowerCase()} para descontar stock automáticamente en cada venta y controlar costos reales y mermas.`,
-        icon: '📦',
+          'Registra tus existencias iniciales si deseas descontar stock automáticamente en cada venta y controlar vencimientos.',
+        icon: 'box-minimalistic',
         route: '/inventory',
-        queryParams: { tab: 'kardex' },
-        actionLabel: 'Ver Kardex e Inventario',
-        highlightTip:
-          'Consejo: Activa el inventario cuando quieras calcular rentabilidad neta y alertas de stock bajo.',
-        tourTargetSelector: '[data-tour="inventory-kardex"]',
-        fallbackSelector: '[data-testid="create-inventory-item-btn"]',
+        actionLabel: 'Ir a Inventario',
+        highlightTip: 'Puedes activarlo hoy o empezar solo vendiendo y cargarlo más adelante.',
+        wikiArticleId: 'inventario-kardex-lotes',
       },
       {
         id: 'branches-profile-wiki',
         index: 4,
         stepNumber: 5,
-        title: 'Hito 5: Sucursales, Perfil y Wiki Operativa',
-        subtitle: 'Multisucursal, Seguridad y Ayuda (/help/wiki)',
+        title: 'Explorar el Centro de Ayuda',
+        subtitle: 'Guías paso a paso y resolución de dudas',
         description:
-          'Desde "Sucursales" administras sedes y zonas horarias, en "Mi Perfil" cambias tu contraseña o PIN supervisor, y en la Wiki encuentras manuales completos de Combos, Reglas y Reportes.',
-        icon: '📘',
+          'Revisa guías visuales para todo tu equipo: caja, arqueos, impresoras, personal y reportes.',
+        icon: 'book-open',
         route: '/help/wiki',
-        actionLabel: 'Abrir Wiki',
-        highlightTip:
-          'Consejo: Puedes volver a abrir esta guía en cualquier momento desde el botón de ayuda superior.',
-        tourTargetSelector: '[data-testid="tour-open-wiki-btn"]',
-        fallbackSelector: '[data-testid="nav-help-wiki"]',
+        actionLabel: 'Abrir Centro de Ayuda',
+        highlightTip: 'Desde el pie del Centro de Ayuda puedes reactivar este checklist cuando quieras.',
       },
     ];
   });
@@ -226,7 +204,6 @@ export class OnboardingTourService {
   readonly currentStepIndex = signal<number>(0);
   readonly isCompleted = signal<boolean>(false);
   readonly completedStepIds = signal<string[]>([]);
-  readonly isSpotlightActive = this.spotlightService.isActive;
 
   readonly currentMilestone = computed<TourMilestone>(
     () => this.milestonesSignal()[this.currentStepIndex()] ?? this.milestonesSignal()[0]
@@ -238,18 +215,20 @@ export class OnboardingTourService {
     Math.round(((this.currentStepIndex() + 1) / this.totalSteps()) * 100)
   );
 
-  readonly checklistProgressPercentage = computed<number>(() => {
+  readonly completedMilestoneCount = computed<number>(() => {
     const ids = new Set(this.completedStepIds());
-    const milestoneDone = this.milestonesSignal().filter((m) => ids.has(m.id)).length;
-    return Math.round((milestoneDone / this.totalSteps()) * 100);
+    return this.milestonesSignal().filter((m) => ids.has(m.id)).length;
   });
+
+  readonly checklistProgressPercentage = computed<number>(() =>
+    Math.round((this.completedMilestoneCount() / this.totalSteps()) * 100)
+  );
 
   constructor() {
     this.restoreState();
     effect(() => {
       const active = this.rightSidebarService?.activeSidebar();
       if (active && active !== 'tour' && this.isTourActive()) {
-        this.spotlightService.stop();
         this.isTourActive.set(false);
       }
     });
@@ -279,7 +258,6 @@ export class OnboardingTourService {
   }
 
   skipTour(): void {
-    this.spotlightService.stop();
     this.rightSidebarService?.close('tour');
     this.isTourActive.set(false);
     this.markCompleted(true);
@@ -287,7 +265,6 @@ export class OnboardingTourService {
   }
 
   completeTour(): void {
-    this.spotlightService.stop();
     this.rightSidebarService?.close('tour');
     this.isTourActive.set(false);
     const allIds = ['access-link', ...this.milestonesSignal().map((m) => m.id)];
@@ -297,7 +274,6 @@ export class OnboardingTourService {
   }
 
   resetAndRestartTour(): void {
-    this.spotlightService.stop();
     this.markCompleted(false);
     this.currentStepIndex.set(0);
     this.rightSidebarService?.open('tour');
@@ -320,26 +296,6 @@ export class OnboardingTourService {
     } else {
       this.router.navigate([milestone.route]);
     }
-  }
-
-  async launchMilestoneSpotlight(milestone: TourMilestone): Promise<boolean> {
-    this.currentStepIndex.set(milestone.index);
-    if (milestone.queryParams) {
-      await this.router.navigate([milestone.route], { queryParams: milestone.queryParams });
-    } else {
-      await this.router.navigate([milestone.route]);
-    }
-
-    return this.spotlightService.highlightTarget({
-      selector: milestone.tourTargetSelector,
-      fallbackSelector: milestone.fallbackSelector,
-      title: milestone.title,
-      description: milestone.description,
-    });
-  }
-
-  stopSpotlight(): void {
-    this.spotlightService.stop();
   }
 
   isStepCompleted(stepId: string): boolean {
@@ -388,7 +344,7 @@ export class OnboardingTourService {
         }
       },
       error: () => {
-        // Offline-first fallback: se conserva estado localStorage
+        // Fallback local si no hay conexión
       },
     });
   }
@@ -414,7 +370,7 @@ export class OnboardingTourService {
       )
       .subscribe({
         error: () => {
-          // Offline-first: progreso se preserva localmente
+          // Progreso preservado localmente
         },
       });
   }

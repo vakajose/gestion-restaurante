@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { ProductTourComponent } from './product-tour.component';
 import { OnboardingTourService } from '../../services/onboarding-tour.service';
 
-describe('ProductTourComponent', () => {
+describe('ProductTourComponent (Checklist de Primer Día — TASK-1111)', () => {
   let component: ProductTourComponent;
   let fixture: ComponentFixture<ProductTourComponent>;
   let tourService: OnboardingTourService;
@@ -26,31 +26,39 @@ describe('ProductTourComponent', () => {
     localStorage.clear();
   });
 
-  it('no debe mostrar el modal cuando el tour está inactivo', () => {
+  it('no debe mostrar el panel cuando el checklist está inactivo', () => {
     expect(component).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="product-tour-modal"]')).toBeFalsy();
   });
 
-  it('debe renderizar el panel push 100vh con el Hito 1 (Catálogo) cuando se activa el tour y navegar entre pasos (TASK-810)', () => {
+  it('debe renderizar el panel push 100vh minimalista sin spotlight ni jerga Nivel 0 y navegar entre metas', () => {
     tourService.startTour();
     fixture.detectChanges();
 
-    const modal = fixture.nativeElement.querySelector('[data-testid="product-tour-modal"]') as HTMLElement;
+    const el = fixture.nativeElement as HTMLElement;
+    const modal = el.querySelector('[data-testid="product-tour-modal"]') as HTMLElement;
     expect(modal).toBeTruthy();
     expect(modal.className).toContain('lg:static');
     expect(modal.className).toContain('lg:h-screen');
 
-    const title = fixture.nativeElement.querySelector('[data-testid="tour-milestone-title"]');
-    expect(title.textContent).toContain('Hito 1: Catálogo');
+    // Sin spotlight ni etiqueta Nivel 0
+    expect(el.querySelector('[data-testid="tour-spotlight-btn"]')).toBeNull();
+    expect(el.querySelector('[data-testid="spotlight-floating-controls"]')).toBeNull();
+    expect(modal.textContent).toContain('Checklist de Primer Día');
+    expect(modal.textContent).toContain('Primer ingreso');
+    expect(modal.textContent).not.toMatch(/Nivel\s*[0-3]/i);
 
-    const nextBtn = fixture.nativeElement.querySelector('[data-testid="tour-next-btn"]') as HTMLButtonElement;
+    const title = el.querySelector('[data-testid="tour-milestone-title"]') as HTMLElement;
+    expect(title.textContent).toContain('Catálogo');
+
+    const nextBtn = el.querySelector('[data-testid="tour-next-btn"]') as HTMLButtonElement;
     nextBtn.click();
     fixture.detectChanges();
 
-    expect(title.textContent).toContain('Hito 2: Listas de Venta y Jornada');
+    expect(title.textContent).toContain('Lista de Ventas');
   });
 
-  it('debe cerrar y saltar el tour al presionar la tecla Escape', () => {
+  it('debe cerrar y marcar como completado al presionar Escape', () => {
     tourService.startTour();
     fixture.detectChanges();
     expect(tourService.isTourActive()).toBe(true);
@@ -62,7 +70,7 @@ describe('ProductTourComponent', () => {
     expect(tourService.isCompleted()).toBe(true);
   });
 
-  it('debe renderizar el Paso 0 con URL directa /t/:slug y marcar checklist al copiar enlace', async () => {
+  it('debe renderizar el enlace directo /t/:slug y marcar la meta al copiar', async () => {
     localStorage.setItem(
       'tecton_bound_tenant',
       JSON.stringify({ slug: 'mi-churrasco', commercialName: 'Mi Churrasco' })
