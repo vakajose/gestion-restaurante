@@ -24,11 +24,11 @@ status: "active"
 
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado | Planificación |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-118** | `INI-01` | Identidad Visual y Branding Tecton (Logo #3 optimizado, Favicons multi-tamaño y aplicación en ERP/Backoffice) | `Pendiente` | **Sprint 11 (Prioridad #3)** |
-| **PB-119** | `INI-04` | Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Stitch) | `Pendiente` | **Sprint 11 (Prioridad #4)** |
-| **PB-115** | `INI-03` | Optimización Integral IA-Humano: Compactación de Contexto/Tokens, Escaneo Profundo de Pruebas y Estrategia Agéntica (SDD/ODD, Antigravity y Modelos) | `En Backlog` | **Sprint 11 (Bloque 4)** |
-| **PB-107** | `INI-05` | Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado para Alertas y Dueños) | `Spec Aprobada` | **Sprint 11 (Build `ADR-0043`)** |
-| **PB-116** | `INI-03` | Análisis de Explotación de Capacidades Nativas de PostgreSQL 19 | `En Backlog` | **Sprint 11+** |
+| **PB-122** | `INI-02` | Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones | `En Co-Diseño` | **Sprint 11 (Bloque D)** |
+| **PB-119** | `INI-04` | Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Stitch) | `Pendiente` | **Sprint 12** |
+| **PB-115** | `INI-03` | Optimización Integral IA-Humano: Compactación de Contexto/Tokens, Escaneo Profundo de Pruebas y Estrategia Agéntica (SDD/ODD, Antigravity y Modelos) | `En Backlog` | **Sprint 12** |
+| **PB-107** | `INI-05` | Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado para Alertas y Dueños) | `Spec Aprobada` | **Sprint 12 (Build `ADR-0043`)** |
+| **PB-116** | `INI-03` | Análisis de Explotación de Capacidades Nativas de PostgreSQL 19 | `En Backlog` | **Sprint 12+** |
 | **PB-121** | `INI-01` | Modo Estricto de Horarios, Salones y Cupo/Reserva de Clases en Control de Acceso (`STRICT_SCHEDULE_LOCK`) | `En Backlog` | Sprints Futuros *(Post-`PB-120`)* |
 | **PB-109** | `INI-01` | Personal Multi-Vertical, Coberturas y Compensación Operativa *(Etapa 2: marcación estricta y tramos)* | `Etapa 1 Cerrada` | Post-feedback UAT |
 | **PB-110** | `INI-01` | Horarios, Turnos y Disciplinas *(Etapa 2: vínculo formal Planes ↔ Disciplinas)* | `Etapa 1 Cerrada` | Post-feedback UAT |
@@ -41,21 +41,22 @@ status: "active"
 
 ## Detalle de Hitos P1 Pendientes
 
-<a id="pb-118"></a>
-### PB-118 [`INI-01`] [BRANDING/ASSETS/UX]: Identidad Visual y Branding Tecton (Logo #3 + Favicons)
-- **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Experiencia Operativa y Capacitación de Clientes
-- **Prioridad:** `P1 - Alta (Sprint 11 — Prioridad #3)`
-- **Estado:** `Pendiente`
-- **Alcance Acordado:**
-  1. Procesar el archivo fuente del **Logo #3** desde `/tmp`: optimizar tamaño/peso (`WebP`/`PNG`/`SVG`), generar set completo de favicons (`favicon.ico`, `apple-touch-icon`, iconos PWA `192×192`/`512×512`).
-  2. Configurar el logo y los favicons en **ERP (`frontend/`)** y **Backoffice (`backoffice-frontend/`)**, verificando contraste en modo claro/oscuro y carga rápida sin penalizar el bundle.
+<a id="pb-122"></a>
+### PB-122 [`INI-02`] [INVENTORY/FINANCE/AUTH]: Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones
+- **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro *(articulado con `PB-053` y `PB-033`)*
+- **Prioridad:** `P1 - Alta (Sprint 11 — Bloque D)`
+- **Estado:** `En Co-Diseño (Fase 1–2 en sprint_11_client_uat_and_warehouse_design.md)`
+- **Alcance:**
+  1. **Almacenes por Sucursal (`inventory_warehouses`):** Separación `STORAGE` (Almacén Principal) vs `COUNTER` (Mostrador / Punto de Venta como fuente de verdad de Catálogo, Lista de Ventas y POS para rubros con inventario; cero impacto en rubros sin inventario).
+  2. **Cuadre / Cierre de Inventario por Turno de Cajero:** Trazabilidad opcional de `cash_shift_id` y `warehouse_id` en Kardex y reutilización de `inventory_count_sessions` (`SHIFT_HANDOVER`) para verificación inicial y conteo físico guiado al cerrar caja con acta de entrega al siguiente cajero.
+  3. **Motor Unificado de Autorizaciones (`ShiftAuthorization` + Strategy/Handler):** Concentrar solicitudes en la pestaña Autorizaciones de `/cash-control` (Gasto Menor, Anulación de Venta y nueva `WAREHOUSE_EXTRACTION` Almacén → Mostrador con PIN inline o aprobación remota).
 
 ---
 
 <a id="pb-119"></a>
 ### PB-119 [`INI-04`] [LANDING/SEO/UX]: Landing Page Comercial y SEO Técnico para `tecton.work`
 - **Iniciativa:** `INI-04` — Presencia Digital SaaS, Inteligencia de Negocio y Cumplimiento Fiscal
-- **Prioridad:** `P1 - Alta (Sprint 11 — Prioridad #4)`
+- **Prioridad:** `P1 - Alta (Sprint 12)`
 - **Estado:** `Pendiente`
 - **Alcance Acordado:**
   1. Diseñar e implementar la landing page comercial de **`tecton.work`** apoyándose en **Google Stitch** (diseño visual) y el plugin **`modern-web-guidance-plugin`** (Core Web Vitals, HTML semántico, accesibilidad, performance y SEO técnico).
