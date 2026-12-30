@@ -12,6 +12,14 @@ export interface TenantDto {
   updatedAt: string;
 }
 
+export interface PublicTenantMetadataDto {
+  slug: string;
+  commercialName: string;
+  logoUrl?: string | null;
+  active: boolean;
+  businessVertical?: string;
+}
+
 export interface VerticalCapabilitiesDto {
   hasRecipes: boolean;
   hasDailyMenus: boolean;

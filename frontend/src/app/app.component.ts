@@ -47,7 +47,7 @@ import {
   ThemeCustomizerComponent,
   ToastPortalComponent,
 } from './shared/components/ui';
-import { BranchDto, TenantDto } from './core/models/company.models';
+import { BranchDto, PublicTenantMetadataDto, TenantDto } from './core/models/company.models';
 
 @Component({
   selector: 'app-root',
@@ -94,11 +94,15 @@ export class AppComponent implements OnInit {
     const name = this.title().trim();
     return name.length > 0 ? name.charAt(0).toUpperCase() : 'T';
   });
-  readonly companyInfo = signal<TenantDto | null>(null);
+  readonly companyInfo = signal<PublicTenantMetadataDto | TenantDto | null>(null);
   readonly restaurantDisplayName = computed<string>(() => {
-    const legal = this.companyInfo()?.legalName?.trim();
-    if (legal && legal.length > 0) {
-      return legal;
+    const info = this.companyInfo();
+    const displayName =
+      info && 'commercialName' in info
+        ? info.commercialName?.trim()
+        : info?.legalName?.trim();
+    if (displayName && displayName.length > 0) {
+      return displayName;
     }
     const bound = this.tenantBindingService?.getBoundTenant()?.commercialName?.trim();
     if (bound && bound.length > 0) {
@@ -252,8 +256,8 @@ export class AppComponent implements OnInit {
       }
       if (user && user.tenantId && user.tenantId !== this.lastLoadedCompanyTenantId) {
         this.lastLoadedCompanyTenantId = user.tenantId;
-        this.companyService?.getCompany().subscribe({
-          next: (tenant) => this.companyInfo.set(tenant),
+        this.companyService?.getCompanyContext?.()?.subscribe?.({
+          next: (ctx) => this.companyInfo.set(ctx),
           error: () => undefined,
         });
         this.configurationService?.loadTenantDefaultTheme?.()?.subscribe?.({

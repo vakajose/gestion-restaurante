@@ -264,7 +264,7 @@ describe('Gym Feature Views Suite (N2)', () => {
         {
           provide: ConfigurationService,
           useValue: {
-            loadParameters: vi.fn().mockReturnValue(
+            loadRuntimeParameters: vi.fn().mockReturnValue(
               of([{ key: 'gym.kiosk_auto_reset_seconds', effectiveValue: '4', defaultValue: '5' }])
             ),
           },
@@ -469,12 +469,12 @@ describe('Gym Feature Views Suite (N2)', () => {
 
   it('KioskComponent anuncia en voz y respeta silencio por toggle en check-in (TASK-1003)', async () => {
     const configService = TestBed.inject(ConfigurationService);
-    vi.spyOn(configService, 'loadParameters').mockReturnValue(
+    vi.spyOn(configService, 'loadRuntimeParameters').mockReturnValue(
       of([
         { key: 'gym.kiosk_auto_reset_seconds', defaultValue: '5', effectiveValue: '4' },
         { key: 'gym.access_audio_mode', defaultValue: 'BEEP_AND_SPEECH', effectiveValue: 'BEEP_AND_SPEECH' },
         { key: 'gym.access_speech_granted_template', defaultValue: 'Bienvenido {nombre}', effectiveValue: 'Hola {nombre}' },
-      ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      ]) as unknown as ReturnType<ConfigurationService['loadRuntimeParameters']>
     );
 
     const audioService = TestBed.inject(AccessAudioService);
@@ -516,11 +516,11 @@ describe('Gym Feature Views Suite (N2)', () => {
 
     // Con parámetro habilitado en sucursal (true) sí anuncia y permite toggle manual
     const configService = TestBed.inject(ConfigurationService);
-    vi.spyOn(configService, 'loadParameters').mockReturnValue(
+    vi.spyOn(configService, 'loadRuntimeParameters').mockReturnValue(
       of([
         { key: 'gym.access_audio_mode', defaultValue: 'BEEP_AND_SPEECH', effectiveValue: 'SPEECH_ONLY' },
         { key: 'gym.access_reception_audio_enabled', defaultValue: 'false', effectiveValue: 'true' },
-      ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      ]) as unknown as ReturnType<ConfigurationService['loadRuntimeParameters']>
     );
 
     const enabledFixture = TestBed.createComponent(ReceptionComponent);
@@ -537,11 +537,11 @@ describe('Gym Feature Views Suite (N2)', () => {
 
   it('KioskComponent activa estrategia LOCAL_BRIDGE_WS, muestra estado y procesa escaneos sin foco en inputs (TASK-1004)', async () => {
     const configService = TestBed.inject(ConfigurationService);
-    vi.spyOn(configService, 'loadParameters').mockReturnValue(
+    vi.spyOn(configService, 'loadRuntimeParameters').mockReturnValue(
       of([
         { key: 'gym.kiosk_input_strategy', defaultValue: 'STANDARD_FOCUS', effectiveValue: 'LOCAL_BRIDGE_WS' },
         { key: 'gym.kiosk_bridge_ws_url', defaultValue: 'ws://127.0.0.1:18765/ws', effectiveValue: 'ws://127.0.0.1:18765/ws' },
-      ]) as unknown as ReturnType<ConfigurationService['loadParameters']>
+      ]) as unknown as ReturnType<ConfigurationService['loadRuntimeParameters']>
     );
 
     const fixture = TestBed.createComponent(KioskComponent);

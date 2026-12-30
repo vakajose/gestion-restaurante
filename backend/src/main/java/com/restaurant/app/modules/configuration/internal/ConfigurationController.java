@@ -25,11 +25,38 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/parameters")
 class ConfigurationController {
+
+    private static final Set<String> RUNTIME_ALLOWED_PARAMETER_KEYS = Set.of(
+        "company.default_theme",
+        "security.session_inactivity_timeout_minutes",
+        "pos.display_dish_images",
+        "pos.default_order_mode",
+        "pos.allow_scheduled_pickup",
+        "pos.cancellation_prepared_waste_policy",
+        "pos.delivery_fee_enabled",
+        "pos.delivery_fee_default",
+        "pos.allow_manual_price_override",
+        "pos.order_mode_visibility",
+        "pos.enabled_order_modes",
+        "pos.enabled_payment_methods",
+        "pos.mixed_payment_enabled",
+        "gym.access_grace_days",
+        "gym.subscription_expiring_warning_days",
+        "gym.access_audio_mode",
+        "gym.access_speech_granted_template",
+        "gym.access_speech_grace_template",
+        "gym.access_speech_denied_template",
+        "gym.access_reception_audio_enabled",
+        "gym.kiosk_auto_reset_seconds",
+        "gym.kiosk_input_strategy",
+        "gym.kiosk_bridge_ws_url"
+    );
 
     private final ConfigurationServiceImpl configurationService;
 
@@ -67,6 +94,32 @@ class ConfigurationController {
         return ResponseEntity.ok()
             .eTag(eTag)
             .body(parameters);
+    }
+
+    /**
+     * Subconjunto explícito de parámetros operativos/UI no sensibles accesible
+     * a cualquier usuario autenticado del tenant (sin exigir settings:read).
+     */
+    @GetMapping("/runtime")
+    public ResponseEntity<List<SystemParameterDto>> getRuntimeParameters(
+        @RequestParam(required = false, defaultValue = "BRANCH") ParameterScope scope,
+        @RequestParam(required = false) ParameterCategory category,
+        @RequestParam(required = false) UUID branchId
+    ) {
+        TenantContext context = TenantContextHolder.getContext().orElse(null);
+        UUID tenantId = context != null ? context.tenantId() : null;
+        UUID effectiveBranchId = branchId != null ? branchId : (context != null ? context.branchId() : null);
+
+        List<SystemParameterDto> filtered = configurationService.getParameters(
+                scope,
+                category,
+                effectiveBranchId,
+                tenantId
+            ).stream()
+            .filter(param -> RUNTIME_ALLOWED_PARAMETER_KEYS.contains(param.key()))
+            .toList();
+
+        return ResponseEntity.ok(filtered);
     }
 
     @PatchMapping("/{key}")

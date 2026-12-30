@@ -860,7 +860,7 @@ export class ReceptionComponent implements OnInit {
     if (typeof this.financeService?.loadCurrentShift === 'function') {
       this.financeService.loadCurrentShift(branchId || undefined).subscribe({ error: () => undefined });
     }
-    this.configurationService?.loadParameters?.('BRANCH', 'GYM', branchId).subscribe({
+    this.configurationService?.loadRuntimeParameters?.('BRANCH', 'GYM', branchId).subscribe({
       next: (params) => {
         const parsed = parseAccessAudioConfig(params);
         this.audioConfig.set(parsed);

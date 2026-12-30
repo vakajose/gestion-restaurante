@@ -5,6 +5,7 @@ import com.restaurant.app.core.entitlements.api.TenantEntitlementView;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
 import com.restaurant.app.modules.company.api.OnboardingGuideProgressDto;
+import com.restaurant.app.modules.company.api.PublicTenantMetadataDto;
 import com.restaurant.app.modules.company.api.TenantDto;
 import com.restaurant.app.modules.company.api.UpdateCompanyRequest;
 import com.restaurant.app.modules.company.api.UpdateOnboardingGuideRequest;
@@ -46,6 +47,23 @@ class CompanyController {
     public ResponseEntity<TenantDto> getCompany() {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         return ResponseEntity.ok(companyPublicApi.getCompany(tenantId));
+    }
+
+    /**
+     * Proyección mínima de identidad de la empresa accesible a cualquier usuario
+     * autenticado del mismo tenant (sin exigir company:read ni exponer NIT/datos fiscales).
+     */
+    @GetMapping("/context")
+    public ResponseEntity<PublicTenantMetadataDto> getCompanyContext() {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        TenantDto tenant = companyPublicApi.getCompany(tenantId);
+        return ResponseEntity.ok(new PublicTenantMetadataDto(
+            tenant.slug(),
+            tenant.legalName(),
+            tenant.logoUrl(),
+            tenant.isActive(),
+            tenant.businessVertical()
+        ));
     }
 
     @GetMapping("/entitlements")

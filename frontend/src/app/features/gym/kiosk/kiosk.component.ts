@@ -549,7 +549,7 @@ export class KioskComponent implements OnInit, OnDestroy {
     this.customerService.loadDirectory().subscribe({ error: () => undefined });
     this.inputStrategy().start((ev) => void this.handleExternalInputEvent(ev));
     const branchId = this.branchContextService.activeBranchId() || null;
-    this.configurationService.loadParameters('BRANCH', 'GYM', branchId).subscribe({
+    this.configurationService.loadRuntimeParameters('BRANCH', 'GYM', branchId).subscribe({
       next: (params) => {
         this.audioConfig.set(parseAccessAudioConfig(params));
         this.activateInputStrategy(parseKioskInputConfig(params));
