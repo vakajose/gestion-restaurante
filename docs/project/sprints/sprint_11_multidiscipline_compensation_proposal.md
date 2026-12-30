@@ -1,40 +1,39 @@
-# Especificación Arquitectónica v3: Planes Multi-Disciplina, Multi-Ingreso y Compensación Pluggable (`TASK-1124` / `PB-120`)
+# Especificación Arquitectónica v4: Planes Multi-Disciplina, Multi-Ingreso y Compensación Pluggable (`TASK-1124` / `PB-120`)
 
-> **Estado:** `ESPECIFICACIÓN DEFINIDA POST-REUNIÓN CLIENTE — LISTA PARA CONGELAR E IMPLEMENTAR (TASK-1125)`  
+> **Estado:** `ESPECIFICACIÓN v4 CONSOLIDADA — LISTA PARA CONGELAR Y CONSTRUIR (TASK-1125)`  
 > **Módulos involucrados (`ADR-0041`):** `modules.subscriptions`, `modules.scheduling`, `modules.compensation`, `modules.configuration`  
-> **Alcance Ingeniería vs. Configuración Día 1 Cliente:**
-> - **Ingeniería implementa:** Capa 0 completa (`Plan ↔ Disciplinas` + horarios en contrato `customer_subscription_schedules`), **3 estrategias componibles en cadena** (`OPERATOR_OVERRIDE`, `PREFERRED_SCHEDULE_MATCH`, `PRIORITY_CASCADE` con ventana configurable `[-pre, +post]` y sub-ordenamiento desacoplado), deduplicación por `(socio, disciplina)`, **`DISCIPLINE_SPLIT` (`0%–100%` + alerta pre-vuelo)** y **`multiAccessCapMode` (`DAILY_BUDGET_SPLIT` y `UNCAPPED`)**. *(Se difiere `PERIOD_CAP` / expansión completa de `ASSIGNED_CAPACITY` a un sprint futuro).*
-> - **Configuración Día 1 para el cliente actual:** Cadena `["PRIORITY_CASCADE"]` (asumiendo el riesgo operativo acordado) + `EFFECTIVE_ATTENDANCES` + `DISCIPLINE_SPLIT` `100% CrossFit / 0% Musculación` (preparado para cambiar a `X% / Y%` cuando Musculación tenga coach).
+> **Principio Agnóstico:** Todo el diseño soporta **$1..N$ disciplinas** identificadas exclusivamente por `discipline_id` (UUID). Cualquier mención a *"CrossFit"* o *"Musculación"* en este documento es **únicamente un ejemplo ilustrativo** del primer cliente; cero código ni configuración por defecto asume nombres ni cantidad fija de disciplinas.  
+> **Requisito Obligatorio de UX (Google Stitch):** Antes de codificar la interfaz en **`TASK-1125`**, el agente ejecutor **DEBE prototipar y validar las vistas/drawers en Google Stitch** (Políticas de Pago con UX progresiva en 2 niveles, Planes Multi-Disciplina + alerta pre-vuelo, Horarios del Contrato y Reclasificación del Operador).
 
 ---
 
-## 1. Modelo de Datos — Capa 0 (Desacoplando Plan Comercial vs. Horario Contratado)
+## 1. Modelo de Datos — Capa 0 ($N$ Disciplinas, Horarios en el Contrato y Overrides `1:N`)
 
-### Decisión de Dominio (Horarios en el Contrato, NO en el Plan ni en el Socio)
-- **`membership_plans` (Plantilla comercial):** Define *qué vende el negocio* (duración o paquete de sesiones, tope diario global opcional, y **qué disciplinas incluye**). Un plan **no acopla el horario personal del socio**. *(Los campos legacy `allowed_time_from`/`allowed_time_to` permanecen solo como restricción comercial opcional avanzada para planes tipo "Happy Hour / Mañana", nunca como horario asignado del alumno).*
-- **`membership_plan_disciplines` (Relación estructural `1:N`):** Declara las disciplinas habilitadas por el plan, su cupo diario individual, su prioridad estructural (`1, 2, 3...`), su peso económico (`0%–100%`) y su política de cumplimiento (`OPEN` | `REFERENTIAL` | `STRICT` futuro `PB-121`).
-- **`customer_subscription_schedules` (Horario del Plan Contratado — Modificable en cualquier momento):** Vincula **`customer_subscription_id` + `discipline_id`** con el turno/franja elegida para ese contrato específico (`shift_template_id` o franja horaria/salón). Al vivir sobre la suscripción contratada:
-  - Si un socio cambia de turno de `07:00` a `19:00` a mitad de mes, se edita directamente en su contrato vigente sin tocar la plantilla del plan ni a otros socios.
-  - Si un mismo socio tiene 2 planes distintos, cada contrato mantiene su propia configuración.
-  - Alimenta hoy a `PREFERRED_SCHEDULE_MATCH` (`REFERENTIAL`) y alimentará mañana a `CheckInPolicyEngine` (`STRICT`, `PB-121`).
+### Decisiones de Dominio
+1. **Plantilla del Plan (`membership_plans` + `membership_plan_disciplines`):** Define qué comercializa el negocio (duración/sesiones, tope diario global opcional) y las **$1..N$ disciplinas** habilitadas con su cupo diario individual, prioridad estructural (`1..N`), peso económico (`0%–100%`, sumando `100%`; default `100/N`) y modo de cumplimiento (`OPEN` | `REFERENTIAL` | `STRICT` futuro `PB-121`).
+2. **Horario en el Plan Contratado (`customer_subscription_schedules`):** El horario/salón de un socio **no vive en el plan ni en el socio**, sino en el **contrato vigente** (`customer_subscription_id` + `discipline_id`), modificable en cualquier momento sin afectar a otros socios.
+3. **Bitácora de Puerta Intacta (`attendance_logs`) + Tabla Hija `1:N` (`attendance_discipline_attributions`):**
+   - `attendance_logs` permanece **intacta** como registro inmutable de control de acceso *(queda anotada como observación futura revisar si el esquema base de `attendance_logs` requiere evolución en siguientes sprints)*.
+   - Los overrides explícitos del operador se guardan en **`attendance_discipline_attributions`** (`1:N` respecto a `attendance_logs`): 0 filas = resolución automática; 1..$K$ filas = el operador atribuyó explícitamente 1 o varias de las $N$ disciplinas habilitadas del contrato del socio.
 
 ```mermaid
 erDiagram
-    membership_plans ||--o{ membership_plan_disciplines : "habilita disciplinas"
+    membership_plans ||--o{ membership_plan_disciplines : "habilita 1..N disciplinas"
     membership_plans ||--o{ customer_subscriptions : "instancia contratos"
-    customer_subscriptions ||--o{ customer_subscription_schedules : "declara horarios por disciplina"
-    customer_subscriptions ||--o{ attendance_logs : "registra ingresos"
+    customer_subscriptions ||--o{ customer_subscription_schedules : "horarios del contrato (modificables)"
+    customer_subscriptions ||--o{ attendance_logs : "registra ingresos (inmutable)"
+    attendance_logs ||--o{ attendance_discipline_attributions : "0..N overrides del operador"
 
     membership_plan_disciplines {
         uuid id PK
         uuid tenant_id
         uuid plan_id FK
-        uuid discipline_id "Ref lógica modules.scheduling"
+        uuid discipline_id "Ref lógica modules.scheduling (N disciplinas)"
         uuid space_id "Nullable: salón específico"
         varchar schedule_enforcement_mode "OPEN | REFERENTIAL | STRICT"
-        int daily_limit "Nullable: ej. 1 para CF, NULL libre"
-        int attribution_priority "1 = mayor prioridad estructural"
-        numeric revenue_weight_pct "0.00 a 100.00 (suma 100%)"
+        int daily_limit "Nullable: cupo diario para esta disciplina"
+        int attribution_priority "1..N: prioridad estructural en el plan"
+        numeric revenue_weight_pct "0.00 a 100.00 (suma 100% entre disciplinas del plan)"
         numeric fixed_allocation_amount "Nullable: alternativa a %"
     }
 
@@ -43,7 +42,7 @@ erDiagram
         uuid tenant_id
         uuid subscription_id FK
         uuid discipline_id
-        uuid shift_template_id "Nullable: turno plantilla preferido"
+        uuid shift_template_id "Nullable: turno plantilla preferido/asignado"
         time preferred_start_time "Nullable: franja personalizada"
         time preferred_end_time "Nullable"
         int days_of_week_mask "Nullable: Lun-Dom"
@@ -53,60 +52,82 @@ erDiagram
         uuid updated_by
     }
 
-    attendance_logs {
+    attendance_discipline_attributions {
         uuid id PK
-        uuid subscription_id FK
-        timestamptz checked_in_at
-        uuid attributed_discipline_id "Nullable: set solo en OPERATOR_OVERRIDE"
-        uuid secondary_discipline_id "Nullable: para marcar Ambos"
-        varchar attribution_source "Nullable: OPERATOR_OVERRIDE"
-        uuid attributed_by "Nullable: operador/admin que sobrescribió"
-        timestamptz attributed_at "Nullable"
+        uuid tenant_id
+        uuid attendance_log_id FK "ON DELETE CASCADE"
+        uuid discipline_id "Validada contra disciplinas del plan contratado"
+        varchar attribution_source "OPERATOR_OVERRIDE"
+        uuid attributed_by "Operador o admin que realizó el ajuste"
+        timestamptz attributed_at
+        varchar notes "Nullable"
     }
 ```
 
-> **Integridad Spring Modulith (Cero Ciclos):** `modules.subscriptions` guarda UUIDs de `discipline_id` / `space_id` / `shift_template_id` validando existencia vía `SchedulingPublicApi` (dirección ya permitida en `ADR-0041` §2.1). `modules.scheduling` jamás depende de `subscriptions`.
+> **Integridad Spring Modulith (Cero Ciclos):** `modules.subscriptions` referencia `discipline_id` / `space_id` / `shift_template_id` validando existencia vía `SchedulingPublicApi` (dirección permitida en `ADR-0041` §2.1).
 
 ---
 
-## 2. Patrón de Diseño — Strategy + Chain of Responsibility Configurable + Estado de Atribución
+## 2. Arquitectura Hexagonal Estricta (`modules.compensation`) y Ejecución Síncrona
 
-### 2.1 ¿Por qué **Strategy + Chain of Responsibility** (y dónde vive el **Estado**)?
-1. **Strategy (`AttendanceAttributionStrategy`):** Encapsula cada algoritmo como unidad independiente y testeable por TDD puro (`< 10 ms`), sin `if/else` gigantes. Cada estrategia devuelve un tipo sellado:
-   ```java
-   sealed interface AttributionOutcome {
-       record Resolved(
-           UUID disciplineId,
-           UUID secondaryDisciplineId,
-           AttributionSource source,
-           String reason
-       ) implements AttributionOutcome {}
+### 2.1 Estructura Hexagonal Estricta + Regla ArchUnit
+`modules.compensation` adopta **Arquitectura Hexagonal estricta** como módulo de referencia para el crecimiento del backend *(se registra tarea en Sprint 12 para auditar y alinear progresivamente los demás módulos)*:
 
-       record Unresolved(String reason) implements AttributionOutcome {}
-   }
-   ```
-2. **Chain of Responsibility Configurable (`AttributionPipeline`):** Lee la lista ordenada `attributionChain` desde la configuración de la política de compensación (`CompensationPolicyConfigDto`) y ejecuta cada estrategia en el orden configurado **hasta que una devuelva `Resolved`**. Si ninguna resuelve, la asistencia termina en estado `UNRESOLVED` (visible en UI para auditoría, sin inventar pagos).
-   - **Permite TODAS las combinaciones que solicitaste sin cambiar código:**
-     - `["OPERATOR_OVERRIDE", "PREFERRED_SCHEDULE_MATCH", "PRIORITY_CASCADE"]` *(Default recomendado)*: si el operador sobrescribió gana él; si no, intenta horario referencial del contrato; si no tiene o no coincide, degrada a cascada por prioridad.
-     - `["PRIORITY_CASCADE"]` *(Configuración Día 1 de este cliente)*: solo cascada pura.
-     - `["OPERATOR_OVERRIDE", "PRIORITY_CASCADE"]`: cascada con válvula de escape manual del operador.
-     - `["PREFERRED_SCHEDULE_MATCH"]`: exclusivamente horario referencial (sin fallback; el resto queda `UNRESOLVED`).
-     - `["OPERATOR_OVERRIDE"]`: exclusivamente lo etiquetado manualmente por el operador.
-     - `["PRIORITY_CASCADE", "PREFERRED_SCHEDULE_MATCH"]`: orden invertido si algún negocio lo prefiere.
-3. **Estado de Atribución (`AttributionResolutionState`):** Modela el ciclo de vida del resultado de atribución sobre cada asistencia (evaluado al vuelo hasta que el corte se sella en `PAID`):
+```text
+modules/compensation/
+├── api/                          # Contratos públicos DTOs y CompensationPublicApi
+└── internal/
+    ├── domain/                   # Java 25 PURO (0 imports de Spring, JPA ni Jackson)
+    │   ├── model/                # AttributionOutcome (List<UUID> disciplineIds), AttributionState, PolicyConfig
+    │   ├── strategy/             # AttendanceAttributionStrategy + 3 implementaciones + AttributionPipeline
+    │   └── service/              # AttendanceDeduplicator, DisciplineSplitCalculator, MultiAccessCapCalculator
+    ├── application/              # Casos de uso (@Service @Transactional) + puertos de salida (Ports)
+    └── infrastructure/           # Adaptadores JPA, Repositories, CompensationController, JSONB mappers
+```
+- **Regla ArchUnit obligatoria en `RestaurantModularityTests`:** `..compensation.internal.domain..` tiene **prohibido** depender de `jakarta.persistence..`, `org.springframework.web..` o `org.springframework.data..`.
+- **TDD puro (`< 5 ms`):** Toda la cadena de atribución, tolerancias `[-pre, +post]`, deduplicación por `(socio, disciplina)` y fórmulas de `DISCIPLINE_SPLIT` / `DAILY_BUDGET_SPLIT` se verifican con JUnit 5 sin contexto Spring.
+
+### 2.2 Ejecución Síncrona en Memoria (Decisión de Rendimiento)
+- La evaluación continúa siendo **100% síncrona en memoria** sobre **3 consultas SQL en lote (cero N+1)**: `listEffectiveShifts` + `listGrantedAttendances` (con batch de `attendance_discipline_attributions`) + `planDisciplines`/`subscriptionSchedules` indexados en `HashMap`.
+- Para un gimnasio grande (`10,000` asistencias/mes), el cálculo en Java 25 toma **`~5–20 ms`** (`< 100 ms` HTTP), garantizando recálculo en vivo inmediato al editar overrides o tolerancias. Al estar aislado en `domain/`, puede envolverse a futuro en Virtual Threads/Jobs sin modificar lógica de dominio.
+
+---
+
+## 3. Patrón de Diseño — Strategy + Chain of Responsibility Configurable + Estado Resiliente
+
+### 3.1 Estrategias Componibles (`List<UUID> disciplineIds`)
+```java
+public sealed interface AttributionOutcome {
+    record Resolved(
+        List<UUID> disciplineIds,
+        AttributionSource source,
+        String humanReason
+    ) implements AttributionOutcome {}
+
+    record Unresolved(String humanReason) implements AttributionOutcome {}
+}
+```
+1. **Regla Base Capa 0 (automática):** Si el plan contratado habilita **1 sola disciplina**, resuelve directamente a `[disciplineId]` (`AUTO_SINGLE_PLAN`).
+2. **Cadena Configurable (`attributionChain`):** Para planes con $\ge 2$ disciplinas, `AttributionPipeline` ejecuta los pasos habilitados en el orden configurado hasta obtener `Resolved`:
+   - **`OPERATOR_OVERRIDE`:** Si está habilitado y existen filas en `attendance_discipline_attributions` para ese ingreso, devuelve sus `disciplineIds` (1..$K$ disciplinas) con precedencia absoluta. *(Nunca pregunta al socio en el kiosco).*
+   - **`PREFERRED_SCHEDULE_MATCH`:** Compara el ingreso contra `customer_subscription_schedules` del contrato en ese día/franja (vista completa del día); si coincide, resuelve; si no, devuelve `Unresolved` y pasa al siguiente eslabón.
+   - **`PRIORITY_CASCADE`:** Desacoplada de Capa 0; lee `membership_plan_disciplines` y aplica su sub-configuración:
+     - `orderingMode`: `PLAN_PRIORITY_FIRST` *(usa `attribution_priority` + `daily_limit` del plan)* o `CHRONOLOGICAL_ORDER`.
+     - Ventana de tolerancia configurable **`[-preClassToleranceMinutes, +postClassToleranceMinutes]`** (ej. `-15 min` antes de inicio / `+15 min` después de inicio; si `post` es `null` cubre toda la duración del turno).
+3. **Estado `UNRESOLVED` (solo red de seguridad resiliente):** En operación normal con `PRIORITY_CASCADE` al final de la cadena, prácticamente el 100% resuelve automáticamente; `UNRESOLVED` solo actúa como *fail-safe* sin errores ni pagos inventados cuando el admin elige intencionalmente operar sin respaldo (ej. solo `["OPERATOR_OVERRIDE"]` o ingreso fuera de todo horario).
 
 ```mermaid
 stateDiagram-v2
-    [*] --> AUTO_SINGLE_PLAN : Plan con 1 sola disciplina (Capa 0)
-    [*] --> PIPELINE_EVAL : Plan con >=2 disciplinas
+    [*] --> AUTO_SINGLE_PLAN : Plan con 1 disciplina (Capa 0)
+    [*] --> PIPELINE_EVAL : Plan con 2..N disciplinas
 
-    PIPELINE_EVAL --> OPERATOR_OVERRIDDEN : Paso OPERATOR_OVERRIDE activo y registro etiquetado
-    PIPELINE_EVAL --> AUTO_RESOLVED : Paso PREFERRED_SCHEDULE o PRIORITY_CASCADE resuelve
-    PIPELINE_EVAL --> UNRESOLVED : Ningún paso de la cadena resolvió
+    PIPELINE_EVAL --> OPERATOR_OVERRIDDEN : Paso manual activo con filas 1..N en attendance_discipline_attributions
+    PIPELINE_EVAL --> AUTO_RESOLVED : Horario del contrato o Cascada por prioridad resuelve
+    PIPELINE_EVAL --> UNRESOLVED : Fail-safe (ningún paso habilitado resolvió)
 
-    AUTO_RESOLVED --> OPERATOR_OVERRIDDEN : Operador autorizado corrige disciplina
-    UNRESOLVED --> OPERATOR_OVERRIDDEN : Operador autorizado asigna disciplina
-    OPERATOR_OVERRIDDEN --> PIPELINE_EVAL : Operador limpia override (revierte a automático)
+    AUTO_RESOLVED --> OPERATOR_OVERRIDDEN : Operador autorizado ajusta 1..N disciplinas
+    UNRESOLVED --> OPERATOR_OVERRIDDEN : Operador autorizado asigna 1..N disciplinas
+    OPERATOR_OVERRIDDEN --> PIPELINE_EVAL : Operador revierte a cálculo automático
 
     AUTO_SINGLE_PLAN --> FROZEN_IN_SETTLEMENT : Corte liquidado (PAID)
     AUTO_RESOLVED --> FROZEN_IN_SETTLEMENT : Corte liquidado (PAID)
@@ -114,107 +135,65 @@ stateDiagram-v2
     UNRESOLVED --> FROZEN_IN_SETTLEMENT : Corte liquidado (PAID)
 ```
 
-### 2.2 Desacoplamiento de `PRIORITY_CASCADE` y Ventana Configurable `[-pre, +post]`
-- **Separación Datos vs. Algoritmo:**
-  - Los **datos estructurales** (`attribution_priority`, `daily_limit`) viven en **Capa 0 (`membership_plan_disciplines`)**.
-  - Las **reglas de ejecución** viven en la política de compensación (`CompensationPolicyConfigDto`), de modo que `PriorityCascadeStrategy` consulta los datos del plan pero decide según su sub-configuración:
-    - `priorityCascadeOrdering`:
-      - **`PLAN_PRIORITY_FIRST` *(Default)*:** Evalúa las disciplinas candidatas activas en esa hora en orden ascendente de `membership_plan_disciplines.attribution_priority` respetando `daily_limit` del día.
-      - **`CHRONOLOGICAL_ORDER`:** Ignora pesos estructurales del plan y prioriza por orden cronológico de llegada contra clases dirigidas activas primero y áreas abiertas después.
-    - **Ventana de tolerancia configurable en minutos (`[-pre, +post]`):**
-      - **`preClassToleranceMinutes`** (int, default `15`, rango `0–60`): minutos **antes** del inicio del turno (`startTime - pre`) que todavía se atribuyen a esa clase (ej. llegar `06:48` para CrossFit `07:00`).
-      - **`postClassToleranceMinutes`** (int nullable, default `15`, rango `0–120`; `null` = toda la duración `[startTime, endTime)`): minutos **después** del inicio (`startTime + post`) dentro de los cuales un ingreso se considera entrada a esa clase dirigida. Si el socio llega a las `07:35` con `post = 15`, **no entra en CrossFit** y cae limpiamente al siguiente candidato de la cascada (*Musculación*)!
-
-### 2.3 Flujo Completo del Pipeline de Evaluación (Secuencia)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant CS as CompensationServiceImpl
-    participant AP as AttributionPipeline
-    participant ST as Strategies (Override / Preferred / Cascade)
-    participant DD as AttendanceDeduplicator
-    participant VAL as SubscriptionSessionShareStrategy
-
-    CS->>AP: resolveDayAttendances(branchShifts, rawAttendances, planDisciplines, subSchedules, policyConfig)
-    loop Por cada socio y día calendario (en branches.timezone)
-        alt Plan tiene 1 sola disciplina (Capa 0)
-            AP-->>AP: AUTO_SINGLE_PLAN (100% determinístico)
-        else Plan tiene >=2 disciplinas (Combinado)
-            loop Por cada paso en policyConfig.attributionChain
-                AP->>ST: tryResolve(ctx)
-                alt Devuelve Resolved(disciplineId)
-                    ST-->>AP: Resolved + motivo legible
-                    Note right of AP: Detiene la cadena para este check-in
-                else Devuelve Unresolved
-                    ST-->>AP: Unresolved → continúa al siguiente paso
-                end
-            end
-        end
-    end
-    AP-->>CS: List<AttributedAttendance>
-    CS->>DD: deduplicateByCustomerAndDiscipline(attributed, dedupMinutes)
-    Note right of DD: Clave = (customerId, resolvedDisciplineId)<br/>Evita borrar 2ª marca legítima en otra área < 60 min
-    DD-->>CS: ValidAttendances por ShiftKey
-    CS->>VAL: evaluateShift(ctx + DisciplineSplit + MultiAccessCapMode)
-    VAL-->>CS: Monto sugerido + Evidencia (Turno × Plan × Fuente de atribución)
-```
-
----
-
-## 3. Contrato de Configuración en `CompensationPolicyConfigDto` (`config_json`)
-
-Toda la configuración vive de forma cohesiva y tipada dentro de la **Política de Compensación** (`compensation_policies.config_json` cuando `compensation_mode = SUBSCRIPTION_SESSION_SHARE`), editable desde la pestaña **`Políticas de Pago`** en `/staff` con **presets rápidos** (ej. *"Estándar Recomendado"*, *"Solo Cascada Simple"*, *"Manual Operador"*) más panel avanzado colapsable (`<app-step-section>`):
-
-```json
-{
-  "sessionValuationBasis": "EFFECTIVE_ATTENDANCES",
-  "workingDaysDivisor": null,
-  "multiAccessCapMode": "DAILY_BUDGET_SPLIT",
-  "attributionChain": [
-    "OPERATOR_OVERRIDE",
-    "PREFERRED_SCHEDULE_MATCH",
-    "PRIORITY_CASCADE"
-  ],
-  "operatorOverrideConfig": {
-    "enabled": true,
-    "allowCashierRole": false
-  },
-  "priorityCascadeConfig": {
-    "orderingMode": "PLAN_PRIORITY_FIRST",
-    "preClassToleranceMinutes": 15,
-    "postClassToleranceMinutes": 15
-  }
-}
-```
-
-### Control de Permisos para `OPERATOR_OVERRIDE` (Cajero vs. Administrador)
-- **Doble control limpio y seguro:**
-  1. **Política (`operatorOverrideConfig.enabled` + `allowCashierRole`):** Permite que el administrador active o desactive si esta política admite overrides y si los cajeros/recepcionistas pueden aplicarlos (o solo administradores/supervisores).
-  2. **Permiso RBAC granular (`compensation:override_attendance`):** Asignado por defecto a `ADMIN_TENANT`/`SUPERADMIN` y delegable a `CASHIER` / `RECEPTIONIST` desde `/company?tab=roles`. El botón de reclasificación en `/subscriptions/reception` solo aparece si la política permite override **y** el usuario posee el permiso (o rol supervisor).
-  - **Regla inviolable:** **Nunca se muestra selector al socio en el kiosco.**
+### 3.2 Coherencia Multi-Coach y Compatibilidad con Políticas Generales vs. por Disciplina
+- **Compatibilidad 100% preservada:** La precedencia existente de `CompensationServiceImpl.resolvePolicyForShift` (*política específica por disciplina del coach → política general del coach*) sigue intacta y funcional.
+- **Punto de coherencia arquitectónica:** Como la atribución de un ingreso a una disciplina afecta a **todos** los coaches de esa sucursal simultáneamente (un mismo check-in no puede atribuirse a Disciplina A al evaluar al Coach 1 y a Disciplina B al evaluar al Coach 2), la **cadena de atribución (`attributionChain` + tolerancias + permiso de cajero)** debe mantenerse consistente a nivel de **configuración de sucursal/política** (definiendo una única regla activa de atribución por sucursal/política de valor de sesión).
+- **Control de permisos de ajuste manual:** Control doble — configuración (`allowCashierRole`) + permiso RBAC `compensation:override_attendance` (Admin por defecto, delegable a Cajero/Recepcionista).
 
 ---
 
 ## 4. Capa 2 — Valorización Financiera Acordada
 
-1. **`DISCIPLINE_SPLIT` (`0%–100%` o Monto Fijo) + Trigger de Validación Pre-Vuelo:**
-   - Configurable en `membership_plan_disciplines` (incluyendo **`100% CrossFit / 0% Musculación`** para el Día 1 de este cliente, o `70% / 30%` a futuro).
+1. **`DISCIPLINE_SPLIT` (`0%–100%` para $N$ disciplinas) + Trigger de Validación Pre-Vuelo:**
+   - Configurable en `membership_plan_disciplines` (incluyendo `100%` en una disciplina y `0%` en las demás, o reparto libre sumando `100%`).
    - Al guardar el plan en `/subscriptions/plans`, el backend consulta `SchedulingPublicApi`:
-     - Si una disciplina con `% > 0` **no tiene coaches asignados en ningún turno activo** → **Warning Banner no bloqueante** (*"«Musculación» no tiene colaboradores asignados actualmente; ese % quedará como margen del gimnasio o puedes cambiarlo a 100%/0%"*).
-     - Si una disciplina con **`0%`** **sí tiene coaches con política `SUBSCRIPTION_SESSION_SHARE`** → **Warning Banner no bloqueante** (*"«CrossFit» tiene coaches pagados por sesión; con 0% sus asistencias de este plan valdrán Bs. 0.00"*).
-   - El cálculo en `SubscriptionSessionShareStrategy` opera sobre el **sub-monto asignado a cada disciplina** (`paidAmount × weightPct / 100`) y divide únicamente entre las asistencias válidas de **esa disciplina** en el período (cero distorsión si el socio marca 1 o 2 veces al día).
+     - Si una disciplina con `% > 0` no tiene colaboradores asignados en ningún turno activo → **Warning Banner no bloqueante** sugiriendo confirmar si ese porcentaje queda como margen del negocio o pasarlo a `0%`.
+     - Si una disciplina con `0%` sí tiene coaches con pago por valor de sesión → **Warning Banner no bloqueante** avisando que sus asistencias de ese plan valdrán `Bs. 0.00`.
+   - En `SubscriptionSessionShareStrategy`, el sub-monto `paidAmount × (weight_k / 100)` se divide únicamente entre las asistencias válidas de esa suscripción para esa disciplina `D_k`.
 2. **`multiAccessCapMode` (Alcance Sprint 11):**
-   - **`DAILY_BUDGET_SPLIT` *(Default seguro)*:** En `ASSIGNED_CAPACITY`, un socio aporta como máximo `1 cuota diaria` ($\frac{P}{\text{divisor}}$) por día calendario, dividida entre sus $k$ sesiones válidas de esa disciplina ese día ($\frac{P / \text{divisor}}{k}$).
-   - **`UNCAPPED`:** Tarifa fija sin tope diario (el negocio asume explícitamente el costo de entradas extras el mismo día).
-   - *(Diferido a sprint futuro: `PERIOD_CAP` y expansión avanzada de `ASSIGNED_CAPACITY`, dado que el cliente actual opera con `EFFECTIVE_ATTENDANCES`).*
+   - Solo **`DAILY_BUDGET_SPLIT`** (tope de 1 cuota diaria dividida entre las $k$ entradas válidas del día en esa disciplina) y **`UNCAPPED`** (sin tope).
+   - *(Diferido a sprint futuro: `PERIOD_CAP` y expansión completa de `ASSIGNED_CAPACITY`, ya que el cliente actual opera con `EFFECTIVE_ATTENDANCES`).*
+3. **Deduplicación por `(customerId, disciplineId)`:** Evita que dos ingresos legítimos en disciplinas distintas dentro de `scheduling.attendance_dedup_minutes` se descarten entre sí.
 
 ---
 
-## 5. Impacto Directo en Horarios y Turnos (`BUG-1109` — Redefinición de `SOLAPAMIENTO`)
+## 5. UX Progresiva en 2 Niveles, Google Stitch y Glosario SSOT en Español
 
-En `ScheduleCalendarProjector.java` (L169–191), el badge `SOLAPAMIENTO` dejará de marcar turnos paralelos en áreas distintas y pasará a ser un **control real de conflictos de horario**:
-- `hasOverlap = true` **únicamente** cuando dos turnos activos en la misma fecha y sucursal se cruzan en `[startTime, endTime)` **Y** comparten:
-  1. **Mismo colaborador (`assignedStaffId != null`)** → `COACH_CONFLICT` (*"Conflicto de coach: el colaborador ya tiene otro turno en este horario"*).
-  2. **Mismo salón (`spaceId != null`)** → `SPACE_CONFLICT` (*"Conflicto de salón: el espacio ya está ocupado en este horario"*).
-- Dos coaches distintos en dos salones distintos (*CrossFit en Box Principal* + *Musculación en Sala de Pesas*) → **`hasOverlap = false` (calendario limpio)**.
+### 5.1 Regla Inviolable de Idioma en UI (Cero Enums en Inglés)
+El frontend **NUNCA** debe mostrar códigos técnicos internos (`PRIORITY_CASCADE`, `OPERATOR_OVERRIDE`, `PREFERRED_SCHEDULE_MATCH`, `DAILY_BUDGET_SPLIT`, `UNCAPPED`, `PLAN_PRIORITY_FIRST`, `CHRONOLOGICAL_ORDER`, `UNRESOLVED`). Debe usar exclusivamente estas etiquetas legibles:
+
+| Código Interno (Solo Backend / API) | Etiqueta Obligatoria en UI (100% Español) |
+| :--- | :--- |
+| `OPERATOR_OVERRIDE` | **Asignación manual del operador** |
+| `PREFERRED_SCHEDULE_MATCH` | **Horario habitual del contrato** |
+| `PRIORITY_CASCADE` | **Prioridad automática de disciplinas** |
+| `PLAN_PRIORITY_FIRST` | **Según prioridad definida en el plan** |
+| `CHRONOLOGICAL_ORDER` | **Según orden de llegada en el día** |
+| `DAILY_BUDGET_SPLIT` | **Repartir cuota diaria entre ingresos del mismo día** |
+| `UNCAPPED` | **Sin tope diario (tarifa completa por ingreso)** |
+| `AUTO_SINGLE_PLAN` | **Automático (plan de una disciplina)** |
+| `AUTO_RESOLVED` | **Automático** *(con tooltip del motivo legible)* |
+| `OPERATOR_OVERRIDDEN` | **Ajustado por operador** |
+| `UNRESOLVED` | **Pendiente de revisión** |
+
+### 5.2 Diseño UX Progresivo (A Prototipar en **Google Stitch** durante `TASK-1125`)
+1. **Nivel 1 — 3 Tarjetas Preset en lenguaje simple (cubre 90% de usuarios):**
+   - *Prioridad automática* (`["PRIORITY_CASCADE"]` — configuración Día 1 del primer cliente).
+   - *Horario del contrato + respaldo automático* (`["OPERATOR_OVERRIDE", "PREFERRED_SCHEDULE_MATCH", "PRIORITY_CASCADE"]` — recomendado).
+   - *Solo asignación manual del operador* (`["OPERATOR_OVERRIDE"]`).
+2. **Nivel 2 — Acordeón colapsable `"Ajuste avanzado de reglas"` (`<app-step-section>`, cerrado por defecto):**
+   - Lista visual con switches On/Off y botones `↑`/`↓` para activar y ordenar los 3 pasos.
+   - Controles contextuales (visibles solo si el paso está activo): permiso para cajeros/recepcionistas, criterio de ordenamiento y 2 inputs de tolerancia (`min antes` / `min después` del inicio de clase) con ejemplo vivo (*"Clase 07:00 → acepta de 06:45 a 07:15"*).
+3. **Pantallas a diseñar/validar en Google Stitch en `TASK-1125`:**
+   - Drawer de **Políticas de Pago** (`/staff`, UX progresiva en 2 niveles).
+   - Sección **Disciplinas y Reparto del Plan** en `/subscriptions/plans` (con Warning Banner pre-vuelo).
+   - Sección **Horarios del Contrato** al asignar/editar suscripción en `/subscriptions/reception`.
+   - Popover/Drawer ligero de **Ajustar disciplinas de ingreso** (`1..N` checkboxes) para operadores autorizados.
+
+---
+
+## 6. Redefinición de `SOLAPAMIENTO` en Horarios (`BUG-1109`)
+En `ScheduleCalendarProjector.java`, `hasOverlap = true` se dispara **únicamente** ante conflictos físicos reales en `[startTime, endTime)` dentro de la misma fecha y sucursal:
+- **Mismo colaborador (`assignedStaffId != null`)** → *"Conflicto de coach en este horario"*.
+- **Mismo salón (`spaceId != null`)** → *"Conflicto de salón ocupado en este horario"*.
+- Turnos simultáneos con distintos coaches y distintos salones → **`hasOverlap = false`**.
