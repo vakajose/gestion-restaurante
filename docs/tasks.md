@@ -41,7 +41,7 @@ last_updated: "2026-12-29"
 
 ## 🔴 Bloque 2 (Prioridad #2 — Identidad Visual) — Logo #3 y Favicons (`PB-118`)
 
-- [ ] **TASK-1105 [BRANDING/ASSETS] [FRONTEND/BACKOFFICE] (`PB-118`):** Optimizar y comprimir el **Logo #3** (fuente en `/tmp`), generar el set completo de favicons e iconos PWA (`favicon.ico`, `apple-touch-icon`, `192×192`, `512×512`) y configurarlos en ERP (`frontend/`) y Backoffice (`backoffice-frontend/`).
+- [x] **TASK-1105 [BRANDING/ASSETS] [FRONTEND/BACKOFFICE] (`PB-118`):** Crear script genérico reutilizable [`scripts/generate-brand-assets.mjs`](../scripts/generate-brand-assets.mjs) (Playwright Chromium, sin dependencias nuevas), optimizar **Logo #3** (`tmp/icons/tecton_icon_3.png` `3.7 MB` → `tecton-logo.webp` `5.1 KB`, `favicon.ico` multi-tamaño `4.4 KB`, `apple-touch-icon.png` `20.8 KB`, `icon-192.png` `23.2 KB`, `icon-512.png` `126.7 KB`) y cablear en ERP (`frontend/public/`, `index.html`, `manifest.webmanifest`) y Backoffice (`backoffice-frontend/public/`, `index.html`).
 
 ---
 
