@@ -160,6 +160,7 @@ Cada negocio tiene una dirección web exclusiva para que tú y tu equipo entren 
     icon: 'pos-terminal',
     ctaLabel: 'Ir al Punto de Venta',
     ctaRoute: '/pos',
+    hasDiagram: true,
     goal: 'Abrir tu caja, cobrar en efectivo, QR o tarjeta y emitir el comprobante en segundos.',
     prerequisite: 'Tener al menos un producto, plan o servicio cargado.',
     nextArticleId: 'turnos-arqueo-anulaciones',
@@ -168,7 +169,11 @@ Cada negocio tiene una dirección web exclusiva para que tú y tu equipo entren 
     markdown: `
 # Vender rápido desde el Punto de Venta
 
+![Ciclo diario de tu turno de caja](/assets/wiki/diagrams/flujo_turno_caja_pos.svg)
+
 El Punto de Venta está pensado para cobrar en segundos con teclado, mouse o pantalla táctil.
+
+![Pantalla real del Punto de Venta con productos y carrito](/assets/wiki/screenshots/pos_cobro.webp)
 
 ## Flujo diario de atención
 1. Verifica que tengas un **turno de caja abierto**. Si la caja está cerrada, haz clic en el indicador **Caja cerrada** en la esquina superior derecha para abrir tu turno con el monto inicial de efectivo.
@@ -200,6 +205,7 @@ Continúa cobrando con normalidad. Todas las ventas se envían solas al recupera
     icon: 'wallet-money',
     ctaLabel: 'Ir a Control de Caja',
     ctaRoute: '/cash-control',
+    hasDiagram: true,
     goal: 'Mantener tu gaveta cuadrada durante todo el turno y corregir errores de cobro sin descuadres.',
     prerequisite: 'Tener permisos de caja o supervisión.',
     tags: ['caja', 'arqueo', 'gastos', 'anulacion', 'reimprimir', 'devolver', 'ticket'],
@@ -208,7 +214,11 @@ Continúa cobrando con normalidad. Todas las ventas se envían solas al recupera
     markdown: `
 # Control ordenado de tu caja
 
+![Recorrido de anulación de ticket y destino de stock](/assets/wiki/diagrams/anulacion_ticket_stock.svg)
+
 Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y salida de dinero durante el turno.
+
+![Control de Caja con turno abierto, ventas y gastos del día](/assets/wiki/screenshots/control_caja.webp)
 
 ## Durante el turno
 - **Movimientos de caja menor:** Registra pagos a proveedores, compras de emergencia o ingresos adicionales desde **Control de Caja** indicando siempre un motivo claro.
@@ -259,6 +269,8 @@ Revisa el método de pago del ticket anulado (Efectivo, QR o Tarjeta); solo las 
     anyPermissions: ['catalog:write', 'catalog:read', 'inventory:read'],
     markdown: `
 # Organiza tu oferta comercial en Catálogo
+
+![Catálogo comercial con servicios, productos directos y elaborados](/assets/wiki/screenshots/catalogo_listas.webp)
 
 En **Catálogo** administras todo lo que vendes en cada sucursal y decides cómo se presenta en el Punto de Venta.
 
@@ -332,6 +344,8 @@ Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo d�
     permissions: ['inventory:read'],
     markdown: `
 # Control de almacén, lotes y costos en Inventario
+
+![Inventario y Almacén con stock, lotes y alerta de vencimiento](/assets/wiki/screenshots/inventario_lotes.webp)
 
 El módulo de **Inventario y Almacén** reúne todas tus existencias en **cuatro secciones claras**:
 
@@ -430,6 +444,8 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 
 ![Flujo de Planes y Activación desde POS](/assets/wiki-diagrams/flujo_planes_pos.svg)
 
+![Pantalla de Planes de Suscripción](/assets/wiki/screenshots/gym_planes.webp)
+
 ## Cómo configurarlo paso a paso
 1. Ingresa a **Planes de Suscripción**, crea el plan eligiendo si funciona por **días calendario** o por **paquete de sesiones**, define las sucursales habilitadas, los días de la semana, el rango horario permitido, el límite de ingresos diarios y cuántos días de congelamiento admite.
 2. En **Reglas de Asignación Automática**, busca y enlaza el servicio del catálogo que activa el plan al venderse, o usa **+ Crear Servicio equivalente y asociar** para crear el producto vendible en ese mismo momento sin cambiar de pantalla. También puedes añadir una regla de **Alta de Nuevo Socio** si deseas otorgar una prueba gratuita al registro.
@@ -462,6 +478,8 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 
 ![Ciclo de Vida de la Suscripción y Freeze](/assets/wiki-diagrams/ciclo_vida_suscripcion.svg)
 
+![Listado de socios con vigencias y Pase QR](/assets/wiki/screenshots/gym_socios_qr.webp)
+
 ## Operación diaria en recepción
 1. Desde **Clientes y Miembros**, pulsa **Nuevo Socio** para completar sus datos de identificación (el número de documento agiliza el ingreso sin tarjeta) y contacto de emergencia.
 2. Cada socio obtiene al instante su **código QR personal**, listo para descargar como imagen o reemitir con un clic en caso de pérdida.
@@ -491,6 +509,8 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 # Control de acceso y terminal de Kiosco
 
 ![Validación Multi-Plan, Kiosco QR/CI y Stream en Vivo](/assets/wiki-diagrams/control_acceso_recepcion_kiosco.svg)
+
+![Recepción y control de suscripciones con bitácora en vivo](/assets/wiki/screenshots/gym_recepcion.webp)
 
 ## Recepción y pantalla de Kiosco
 1. En **Recepción y Vigencias** puedes buscar socios al instante, validar su entrada, revisar el motivo si un pase está vencido o congelado y consultar el historial diario de accesos.
@@ -531,6 +551,8 @@ Para un aislamiento total que garantice que ninguna tecla rápida escape hacia o
     anyPermissions: ['scheduling:read', 'scheduling:write'],
     markdown: `
 # Horarios y Turnos de Operación
+
+![Calendario de Horarios y Turnos](/assets/wiki/screenshots/horarios_turnos.webp)
 
 Organiza los bloques horarios de tu negocio, desde una rutina sencilla de apertura y cierre hasta clases simultáneas en varios salones con suplencias e instructores dedicados.
 
@@ -593,6 +615,8 @@ La pestaña **Calendario** muestra todos los turnos proyectados a partir de tus 
     anyPermissions: ['staff:read', 'staff:write', 'compensation:read', 'compensation:write'],
     markdown: `
 # Gestión de Personal, Políticas de Pago y Liquidaciones
+
+![Gestión de Personal y Políticas de Pago](/assets/wiki/screenshots/personal_pagos.webp)
 
 Administra en un solo lugar a todo tu equipo operativo —instructores, recepcionistas, cajeros, operaciones o limpieza externa— con políticas de compensación reutilizables, evaluación transparente en vivo y cortes de pago auditables.
 
