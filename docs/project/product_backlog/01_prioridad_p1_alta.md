@@ -45,11 +45,11 @@ status: "active"
 ### PB-122 [`INI-02`] [INVENTORY/FINANCE/AUTH]: Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones
 - **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro *(articulado con `PB-053` y `PB-033`)*
 - **Prioridad:** `P1 - Alta (Sprint 11 — Bloque D)`
-- **Estado:** `En Co-Diseño (Fase 1–2 en sprint_11_client_uat_and_warehouse_design.md)`
-- **Alcance:**
-  1. **Almacenes por Sucursal (`inventory_warehouses`):** Separación `STORAGE` (Almacén Principal) vs `COUNTER` (Mostrador / Punto de Venta como fuente de verdad de Catálogo, Lista de Ventas y POS para rubros con inventario; cero impacto en rubros sin inventario).
-  2. **Cuadre / Cierre de Inventario por Turno de Cajero:** Trazabilidad opcional de `cash_shift_id` y `warehouse_id` en Kardex y reutilización de `inventory_count_sessions` (`SHIFT_HANDOVER`) para verificación inicial y conteo físico guiado al cerrar caja con acta de entrega al siguiente cajero.
-  3. **Motor Unificado de Autorizaciones (`ShiftAuthorization` + Strategy/Handler):** Concentrar solicitudes en la pestaña Autorizaciones de `/cash-control` (Gasto Menor, Anulación de Venta y nueva `WAREHOUSE_EXTRACTION` Almacén → Mostrador con PIN inline o aprobación remota).
+- **Estado:** `Especificación SDD Congelada (TASK-1127 [x] — lista para Build + Stitch TASK-1128)`
+- **Alcance Congelado:**
+  1. **Almacenes por Sucursal ($N$ en `inventory_warehouses`):** Seed automático de `Mostrador Principal` (`COUNTER`, `is_default_sales_point = true`) y `Almacén Principal` (`STORAGE`); migración cero-downtime de todo el stock existente hacia `COUNTER`; cadena `STORAGE → COUNTER → Catálogo → Lista de Ventas → POS` para rubros con inventario (0 impacto sin inventario).
+  2. **Cuadre / Cierre de Inventario por Turno de Cajero:** Trazabilidad opcional de `warehouse_id`/`cash_shift_id` en Kardex, invitación guiada opcional al cerrar caja + parámetro `inventory.require_counter_count_on_shift_close` (default `false`) y `SHIFT_HANDOVER` en `inventory_count_sessions` con acta imprimible.
+  3. **Motor Unificado de Autorizaciones (`Strategy/Handler` + `AuthorizationApprovedEvent`):** Pestaña única de Autorizaciones en `/cash-control` (Gasto Menor, Anulación de Venta y `WAREHOUSE_EXTRACTION` Almacén → Mostrador con PIN inline o aprobación remota; prototipado obligatorio en **Google Stitch**).
 
 ---
 

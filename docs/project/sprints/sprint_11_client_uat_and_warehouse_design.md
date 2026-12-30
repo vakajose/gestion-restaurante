@@ -1,6 +1,7 @@
-# Sprint 11 — Clasificación de Hallazgos UAT Cliente & Análisis Arquitectónico de Almacenes/Autorizaciones
+# Sprint 11 — Clasificación UAT Cliente & Especificación SDD Congelada `PB-122` (`TASK-1127`)
 
-> **Propósito:** Consolidar, deduplicar y priorizar todos los bugs y observaciones levantados en la 1.ª capacitación con el cliente de gimnasio, junto con el análisis Fase 1–2 de **Almacenes (Almacén vs. Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones (`TASK-1127` / `PB-122`)**.
+> **Estado:** `CONSOLIDADO — TASK-1127 CERRADA (LISTO PARA IMPLEMENTAR BUG-1104..1109, TASK-1126 y TASK-1128)`  
+> **Requisito Obligatorio de UX (Google Stitch):** Antes de codificar la interfaz de **`TASK-1128`** (selector/gestión de almacenes, pestaña unificada de Autorizaciones en `/cash-control` con extracción Almacén → Mostrador y flujo guiado de Cuadre de Mostrador por Turno), el agente ejecutor **DEBE prototipar y validar las pantallas en Google Stitch** usando etiquetas 100% en español.
 
 ---
 
@@ -18,53 +19,98 @@
 
 ---
 
-## 2. Análisis Arquitectónico Fase 1–2 (`TASK-1127` / `PB-122`): Almacenes, Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones
+## 2. Especificación SDD Congelada `PB-122` (`TASK-1127` → Build `TASK-1128`)
 
-> *Este bloque abarca los 3 hallazgos estructurales interconectados de Inventario y Caja. Se presenta como propuesta Fase 1–2 para validar contigo antes de construir `TASK-1128`.*
+### Decisiones Congeladas con el Product Owner
+1. **Modelo de Almacenes ($N$ por sucursal):** Tabla genérica `inventory_warehouses` que soporta **$N$ almacenes** por sucursal (`warehouse_type`: `STORAGE` | `COUNTER`), con **seed automático por sucursal** de **`Mostrador Principal`** (`COUNTER`, `is_default_sales_point = true`) y **`Almacén Principal`** (`STORAGE`).
+2. **Migración Cero-Downtime para Producción (`tecton.work`):** Al aplicar la migración Flyway, **el 100% del stock y lotes existentes** (`branch_stock`, `inventory_lots`) queda asignado inicialmente al **`Mostrador Principal` (`COUNTER`)** de cada sucursal para no interrumpir ninguna venta en curso; posteriormente el administrador traslada excedentes al **`Almacén Principal` (`STORAGE`)**.
+3. **Cuadre Físico de Mostrador al Cerrar Caja (Configurable):** Invitación guiada opcional por defecto tras cerrar la caja + parámetro booleano por sucursal **`inventory.require_counter_count_on_shift_close`** (default `false`) para empresas que deseen volverlo obligatorio antes de finalizar el cierre de turno.
 
-### 2.1 Concepto de Almacenes (`STORAGE` Almacén vs. `COUNTER` Mostrador) y Cadena de Verdad Única
+---
 
-Tu razonamiento es arquitectónicamente exacto: **Mostrador (`COUNTER`) no es la Lista de Ventas; es una ubicación física/almacén especial dentro de `modules.inventory`**.
+### 2.1 Cadena de Verdad Única (Almacén → Mostrador → Catálogo → Lista de Ventas → POS)
 
 ```mermaid
 flowchart LR
     subgraph INV["modules.inventory (Fuente de Verdad Física)"]
-        W1["📦 Almacén Principal<br/>(type: STORAGE)"]
-        W2["🏪 Mostrador / Punto de Venta<br/>(type: COUNTER, is_sales_point = true)"]
+        W1["📦 Almacén Principal<br/>(STORAGE · 1..N almacenes)"]
+        W2["🏪 Mostrador Principal<br/>(COUNTER · is_default_sales_point = true)"]
         W1 -- "1. Reposición de Jornada (Admin)<br/>2. Extracción Excepcional (Cajero + Autorización)" --> W2
     end
 
     subgraph CAT["modules.catalog (Capa Comercial)"]
-        D["Catálogo de Vendibles<br/>Lee stock disponible de COUNTER"]
+        D["Catálogo de Vendibles<br/>Lee stock disponible de Mostrador (COUNTER)"]
         DM["Lista de Ventas (DailyMenu)<br/>Opcional: cupo diario <= stock COUNTER<br/>+ precios específicos de jornada"]
         D --> DM
     end
 
-    POS["💳 POS (Venta)<br/>Descuenta de COUNTER<br/>(y registra cash_shift_id en Kardex)"]
+    POS["💳 POS (Venta)<br/>Descuenta de Mostrador (COUNTER)<br/>y registra warehouse_id + cash_shift_id en Kardex"]
 
     W2 --> D
     DM --> POS
 ```
 
-- **Regla de Oro para Usuarios CON vs. SIN Inventario:**
-  - **Con inventario (`TRACKED_INVENTORY`):** `Almacén (STORAGE)` $\rightarrow$ `Mostrador (COUNTER)` $\rightarrow$ `Catálogo` (disponibilidad física real = stock en `COUNTER`) $\rightarrow$ `Lista de Ventas` (puede poner un cupo menor o precio especial, nunca vender más de lo que hay en `COUNTER` si `allow_negative_stock = false`) $\rightarrow$ `POS` (descuenta de `COUNTER`).
-  - **Sin inventario (`COMMERCIAL_NO_INVENTORY`):** 0 impacto; Catálogo y Lista de Ventas siguen 100% independientes como hoy.
-- **Migración Cero-Fricción (Retrocompatibilidad):**
-  - Nueva tabla `inventory_warehouses` (`id`, `tenant_id`, `branch_id`, `code`, `name`, `warehouse_type`: `STORAGE` | `COUNTER`, `is_default_sales_point`, `is_active`, `deleted_at`).
-  - Por cada sucursal existente, la migración crea automáticamente **`Mostrador Principal` (`COUNTER`, default)** (asignándole todo el `branch_stock` / `inventory_lots` existentes para que ningún tenant actual pierda stock vendible al actualizar!) y **`Almacén Principal` (`STORAGE`)** opcional/activable por parámetro o directamente visible en `/inventory`.
-  - Esto además deja resuelta la base de datos para `PB-033` (Almacén Central vs Sucursal) y `PB-004` (Transferencias entre Sucursales)!
+- **Rubros CON inventario (`TRACKED_INVENTORY`):** `Almacén (STORAGE)` $\rightarrow$ `Mostrador (COUNTER)` $\rightarrow$ `Catálogo` $\rightarrow$ `Lista de Ventas` $\rightarrow$ `POS`.
+- **Rubros SIN inventario (`COMMERCIAL_NO_INVENTORY`):** 0 impacto; Catálogo y Lista de Ventas permanecen 100% independientes.
 
-### 2.2 Motor Unificado de Autorizaciones con Patrón Strategy/Handler (`modules.finance` + Eventos Modulith)
+### 2.2 Modelo ER de Almacenes y Cuadre por Turno
 
-Separamos **"la autorización (ciclo de vida, PIN, auditoría, bloqueo de cierre)"** de **"la acción de negocio que dispara al aprobarse"**:
+```mermaid
+erDiagram
+    inventory_warehouses ||--o{ branch_stock : "stock por almacén"
+    inventory_warehouses ||--o{ inventory_lots : "lotes ubicados en almacén"
+    inventory_warehouses ||--o{ kardex_movements : "traza origen/destino"
+    inventory_warehouses ||--o{ inventory_count_sessions : "conteo físico por almacén"
+
+    inventory_warehouses {
+        uuid id PK
+        uuid tenant_id
+        uuid branch_id
+        varchar code "Ej. MOSTRADOR-01, ALMACEN-01"
+        varchar name "Mostrador Principal, Almacén Principal, etc."
+        varchar warehouse_type "COUNTER | STORAGE"
+        boolean is_default_sales_point "Máx. 1 activo true por sucursal"
+        boolean is_active
+        timestamptz deleted_at
+    }
+
+    branch_stock {
+        uuid id PK
+        uuid branch_id
+        uuid warehouse_id FK "NOT NULL (migrado a COUNTER default)"
+        uuid inventory_item_id FK
+        numeric current_quantity
+    }
+
+    kardex_movements {
+        uuid id PK
+        uuid branch_id
+        uuid warehouse_id FK "NOT NULL"
+        uuid cash_shift_id "Nullable UUID lógico (sin FK cross-module)"
+        uuid authorization_id "Nullable UUID lógico si vino de extracción autorizada"
+        varchar movement_type "TRANSFER_OUT | TRANSFER_IN | SALE | COUNT_ADJUST | ..."
+    }
+
+    inventory_count_sessions {
+        uuid id PK
+        uuid branch_id
+        uuid warehouse_id FK "NOT NULL"
+        uuid cash_shift_id "Nullable UUID lógico del turno"
+        varchar count_purpose "GENERAL | SHIFT_OPENING_CHECK | SHIFT_HANDOVER"
+    }
+```
+
+> **Integridad Spring Modulith (Cero Ciclos):** `modules.inventory` guarda `cash_shift_id` y `authorization_id` como UUIDs lógicos sin FK cross-module ni dependencias hacia `modules.finance`.
+
+### 2.3 Motor Unificado de Autorizaciones (`Strategy/Handler` + Eventos Modulith)
 
 ```mermaid
 flowchart TD
-    UI["Tab Unificada: Autorizaciones en /cash-control<br/>(Solicitar: Gasto Menor | Anulación Venta | Extracción Almacén → Mostrador)"]
-    AUTH["ShiftAuthorizationService (modules.finance)<br/>Ciclo: PENDING → APPROVED / REJECTED<br/>Canales: Remoto O PIN Supervisor Inline<br/>Bloquea closeShift() y closeBusinessDay() si PENDING"]
-    H1["ExpenseAuthHandler<br/>(Crea/aprueba gasto en caja menor)"]
+    UI["Pestaña Unificada: Autorizaciones en /cash-control<br/>(Gasto Menor | Anulación de Venta | Extracción Almacén → Mostrador)"]
+    AUTH["ShiftAuthorizationService (modules.finance)<br/>Ciclo: PENDING → APPROVED / REJECTED<br/>Canales: Solicitud Remota O PIN Supervisor Inline<br/>Bloquea closeShift() y closeBusinessDay() si PENDING"]
+    H1["ExpenseAuthHandler<br/>(Registra/aprueba gasto de caja menor)"]
     H2["OrderCancellationAuthHandler<br/>(Habilita/ejecuta anulación POS)"]
-    H3["WarehouseExtractionAuthHandler<br/>(Publica AuthorizationApprovedEvent<br/>→ modules.inventory ejecuta transferencia<br/>STORAGE -qty → COUNTER +qty con cashShiftId)"]
+    H3["WarehouseExtractionAuthHandler<br/>(Publica AuthorizationApprovedEvent con payload JSON:<br/>itemId, qty, sourceWarehouseId, targetWarehouseId, cashShiftId)<br/>→ modules.inventory ejecuta transferencia atómica STORAGE → COUNTER"]
 
     UI --> AUTH
     AUTH -- "EXPENSE" --> H1
@@ -72,19 +118,21 @@ flowchart TD
     AUTH -- "WAREHOUSE_EXTRACTION" --> H3
 ```
 
-- **Beneficio UX en `/cash-control`:** En lugar de tener flujos dispersos entre *Gastos* y *Autorizaciones*, la pestaña **Autorizaciones** concentra **todas las solicitudes del turno** con un selector claro del tipo (*Gasto de caja menor*, *Anulación de venta*, *Extracción de almacén a mostrador*) y en **todas** ofrece ambos canales: **Enviar a supervisor** o **Autorizar ahora con PIN**.
-- **Trazabilidad en Kardex:** `kardex_movements` añade columnas opcionales `warehouse_id` y `cash_shift_id` (nullable, sin acoplar FK entre módulos — referencia por UUID siguiendo Spring Modulith). Así cada movimiento de mostrador sabe exactamente a qué turno de cajero pertenece.
+- **Pestaña unificada en `/cash-control`:** Consolida todas las solicitudes del cajero en **Autorizaciones** (con payload tipado en `shift_authorizations.payload_json` JSONB), ofreciendo siempre **ambos canales**: *Enviar solicitud remota* o *Autorizar ahora con PIN de supervisor*.
+- **Flujo de Cuadre de Turno del Cajero:**
+  1. **Al iniciar turno:** Acceso rápido *"Ver stock inicial de mostrador"* para verificar recepción física.
+  2. **Al cerrar caja:** Tras confirmar el arqueo de dinero, si la sucursal usa inventario:
+     - Con `inventory.require_counter_count_on_shift_close = false` *(default)*: muestra tarjeta/CTA guiado **"Realizar cuadre físico de mostrador"** hacia `/inventory?tab=counts&warehouse=<COUNTER>&shiftId=<ID>` (reutilizando `inventory_count_sessions` con `count_purpose = SHIFT_HANDOVER`).
+     - Con `inventory.require_counter_count_on_shift_close = true`: exige completar el conteo `SHIFT_HANDOVER` del turno antes de sellar el cierre definitivo de caja.
+  3. **Reporte / Acta de Entrega de Turno:** Muestra *Stock Inicial del Turno + Reposiciones/Extracciones − Ventas del Turno = Stock Esperado vs. Conteo Físico = Diferencia*, imprimible para entrega al siguiente cajero y auditoría del administrador.
 
-### 2.3 Cuadre / Cierre de Inventario del Turno de Cajero (Inicio + Cierre sin Duplicar Módulos)
+### 2.4 Glosario SSOT en Español para UI (`TASK-1128` — Cero Enums en Inglés)
 
-- **No se crea un "segundo módulo de turnos"**, sino que se enlaza el turno de caja existente (`cash_shift_id`) con el motor ya construido de **`inventory_count_sessions` (`PB-100`)**:
-  1. **Al iniciar turno (Verificación de Apertura de Mostrador — opcional/rápida):** En `/cash-control`, acceso directo **"Ver stock inicial de mostrador"** (o resumen de artículos en `COUNTER`) para que el cajero confirme con qué existencias recibe el mostrador.
-  2. **Al cerrar caja (Flujo guiado post-arqueo):** Al completar el cierre de dinero en `/cash-control`, el modal/banner de confirmación invita al cajero con un CTA destacado: **"Hacer cuadre de inventario de mostrador"** (parametrable si la sucursal usa inventario), llevándolo directo a `/inventory?tab=counts&warehouse=COUNTER&shiftId=...` (o vista compacta de conteo filtrada al Mostrador).
-  3. **Conteo y Acta de Entrega (`count_purpose = SHIFT_HANDOVER`, `cash_shift_id`, `warehouse_id`):**
-     - Muestra el **Stock Inicial del Turno** + **Reposiciones/Extracciones recibidas** − **Ventas del Turno** = **Stock Esperado en Mostrador** vs. **Conteo Físico del Cajero** = **Diferencia**.
-     - Al confirmar, genera el ajuste/evidencia inmutable ligada al turno y un **Resumen/Acta imprimible de Entrega de Turno** para el siguiente cajero y auditoría del administrador.
-
-### 3 Preguntas Rápidas para Congelar `TASK-1127` (cuando pasemos a este bloque)
-1. **Alcance de Almacenes en v1:** ¿Arrancamos con **2 ubicaciones fijas por sucursal** (*Almacén Principal* + *Mostrador*) o permitimos crear **N almacenes libres** desde el día 1 (marcando 1 como *Mostrador / Punto de Venta*)? *(Recomendación: tabla genérica `inventory_warehouses` que soporta N, con seed por defecto de Mostrador + Almacén).*
-2. **Obligatoriedad del Cuadre de Inventario al Cerrar Caja:** ¿El cuadre físico de mostrador al cerrar caja debe ser **invitación guiada opcional** (recomendado para no trabar cierres) o **bloqueante por parámetro** (`inventory.require_counter_count_on_shift_close`, default `false`)?
-3. **Almacén vs. Mostrador en el Cliente Actual:** Al migrar la BD de producción (`tecton.work`), ¿todo el stock actual debe quedar inicialmente en **Mostrador (`COUNTER`)** para no interrumpir las ventas en vivo, y luego el admin mueve el excedente a **Almacén (`STORAGE`)**? *(Recomendación: Sí, 100% seguro sin downtime).*
+| Código Interno | Etiqueta Obligatoria en UI |
+| :--- | :--- |
+| `COUNTER` | **Mostrador (Punto de Venta)** |
+| `STORAGE` | **Almacén** |
+| `WAREHOUSE_EXTRACTION` | **Extracción de Almacén a Mostrador** |
+| `SHIFT_HANDOVER` | **Cuadre de entrega de turno** |
+| `SHIFT_OPENING_CHECK` | **Verificación de apertura de turno** |
+| `TRANSFER_OUT` / `TRANSFER_IN` | **Traslado entre almacenes (Salida / Entrada)** |
