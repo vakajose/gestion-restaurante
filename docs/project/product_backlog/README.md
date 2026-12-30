@@ -8,7 +8,7 @@ tags:
   - features
   - roadmap
   - sdd
-last_updated: "2026-12-29"
+last_updated: "2026-12-30"
 status: "active"
 ---
 
@@ -22,12 +22,12 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 10 (`v1.0.0` en producción)** — incluyendo `PB-099`, `PB-100`, `PB-101`, `PB-102`, `PB-103` (v1), `PB-104`, `PB-105`, `PB-106` y `PB-108` — residen archivados en [`docs/project/sprints/sprint_10_backlog.md`](../sprints/sprint_10_backlog.md) y [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-120`** (`PB-001`–`PB-119` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-123`** (`PB-001`–`PB-122` asignados sin colisiones).
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
-| 🔴 **P0 (Crítica / Inmediata)** | Capacitación del primer cliente y branding productivo (`PB-117` Wiki Usuario Final + `PB-118` Logo/Favicon) | [**`00_prioridad_p0_critica.md`**](./00_prioridad_p0_critica.md) |
-| 🟠 **P1 (Alta)** | Sprint 11 Short Releases: Landing Page + SEO (`PB-119`), Telegram (`PB-107`), Optimización de Contexto/Pruebas/Estrategia Agéntica (`PB-115`), PG 19 (`PB-116`), Personal/Horarios Etapa 2 y BI/Multi-Sucursal | [**`01_prioridad_p1_alta.md`**](./01_prioridad_p1_alta.md) |
+| 🔴 **P0 (Crítica / Inmediata)** | Estabilización post-capacitación cliente (`PB-120` Planes Multi-Disciplina y Compensación Pluggable + bugs P0 en `docs/tasks.md`) | [**`00_prioridad_p0_critica.md`**](./00_prioridad_p0_critica.md) |
+| 🟠 **P1 (Alta)** | Almacenes/Mostrador + Cuadre de Turno + Autorizaciones (`PB-122`), Modo Estricto (`PB-121`) y Cola Sprint 12 (`PB-119` Landing, `PB-107` Telegram, `PB-115` Contexto/Pruebas/Agéntica, `PB-116` PG 19) | [**`01_prioridad_p1_alta.md`**](./01_prioridad_p1_alta.md) |
 | 🟡 **P2 (Media)** | Seguimiento Fitness, PWA, Idempotencia, Carga Masiva CSV, Fiscal, Web/SEO complementario y Deuda Arquitectónica | [**`02_prioridad_p2_media.md`**](./02_prioridad_p2_media.md) |
 | 🟢 **P3 (Baja / Futuro)** | Salón Interactivo, KDS Cocina, Reservas, Proveedores/CxP y Automatización ECA | [**`03_prioridad_p3_baja_futuro.md`**](./03_prioridad_p3_baja_futuro.md) |
 
@@ -40,8 +40,9 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-117** — Rediseño de Wiki y Manuales para Usuario Final (Investigación de Estrategias + Formato Visual/Multimedia) | **P0** | `En Curso` | **Sprint 11 (Prioridad #1)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-117) |
-| **PB-118** — Identidad Visual y Branding Tecton (Logo #3 optimizado, Favicons multi-tamaño y aplicación en ERP/Backoffice) | **P0** | `Pendiente` | **Sprint 11 (Prioridad #2)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-118) |
+| **PB-117** — Rediseño de Wiki y Manuales para Usuario Final *(Núcleo completado en Sprint 11; parámetros/IA pasan a Sprint 12)* | **P1** | `Fase 1 Completada` | Sprint 12 (`TASK-1113`/`1114`) | [Ver en P0](./00_prioridad_p0_critica.md#pb-117) |
+| **PB-120** — Planes Multi-Disciplina, Horarios en Contrato y Motor Pluggable Strategy+Chain de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | **P0** | `Spec v3 Lista` | **Sprint 11 (Bloque C)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-120) |
+| **PB-121** — Modo Estricto de Horarios, Salones y Cupo/Reserva de Clases en Control de Acceso (`STRICT_SCHEDULE_LOCK`) | **P1** | `En Backlog` | Sprints Futuros *(Post-`PB-120`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-121) |
 | **PB-109** — Personal Multi-Vertical y Compensación Operativa *(Etapa 2: marcación estricta y tramos avanzados)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-109) |
 | **PB-110** — Horarios, Turnos y Disciplinas *(Etapa 2: vínculo formal Planes ↔ Disciplinas)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-110) |
 | **PB-097** — Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | **P2** | `En Backlog` | Candidato Sprint 11+ | [Ver en P2](./02_prioridad_p2_media.md#pb-097) |
@@ -62,7 +63,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-004** — Transferencias de Stock entre Sucursales (`StockTransfer`) | **P1** | `En Backlog` | Candidato Sprint 11+ | [Ver en P1](./01_prioridad_p1_alta.md#pb-004) |
+| **PB-122** — Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno de Cajero y Extracción vía Motor Unificado de Autorizaciones | **P1** | `En Co-Diseño (Fase 1–2)` | **Sprint 11 (Bloque D)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-122) |
+| **PB-004** — Transferencias de Stock entre Sucursales (`StockTransfer`) | **P1** | `En Backlog` | Candidato Sprint 12+ | [Ver en P1](./01_prioridad_p1_alta.md#pb-004) |
 | **PB-033** — Modelo de Inventario Parametrizable (Almacén Central vs Sucursal) | **P1** | `En Backlog` | Candidato Sprint 11+ | [Ver en P1](./01_prioridad_p1_alta.md#pb-033) |
 | **PB-014** — Polimorfismo e Inyección Dinámica del Strategy Pattern en Kardex | **P2** | `En Backlog` | Deuda técnica Kardex | [Ver en P2](./02_prioridad_p2_media.md#pb-014) |
 | **PB-111** — Módulo Independiente de Proveedores, Compras y Cuentas por Pagar | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-111) |
@@ -74,8 +76,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-115** — Optimización Integral del Proceso IA-Humano: Compactación de Contexto/Tokens, Escaneo Profundo de Pruebas y Estrategia Agéntica (SDD/ODD, Antigravity y Modelos) | **P1** | `En Backlog` | **Sprint 11 (Bloque 4 — 3 Estudios)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-115) |
-| **PB-116** — Análisis de Explotación de Capacidades Nativas de PostgreSQL 19 (UUIDv7, Async I/O, Skip Scans, `REPACK`, `ON CONFLICT DO SELECT` y SQL/JSON `jsonb`) | **P1** | `En Backlog` | **Sprint 11+** | [Ver en P1](./01_prioridad_p1_alta.md#pb-116) |
+| **PB-115** — Optimización Integral del Proceso IA-Humano: Compactación de Contexto/Tokens, Escaneo Profundo de Pruebas y Estrategia Agéntica (SDD/ODD, Antigravity y Modelos) | **P1** | `En Backlog` | **Sprint 12** *(3 Estudios)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-115) |
+| **PB-116** — Análisis de Explotación de Capacidades Nativas de PostgreSQL 19 (UUIDv7, Async I/O, Skip Scans, `REPACK`, `ON CONFLICT DO SELECT` y SQL/JSON `jsonb`) | **P1** | `En Backlog` | **Sprint 12+** | [Ver en P1](./01_prioridad_p1_alta.md#pb-116) |
 | **PB-090** — Idempotencia Transversal (`Idempotency-Key`) en Caja, Inventario y Suscripciones | **P2** | `En Backlog` | Candidato Sprint 11+ | [Ver en P2](./02_prioridad_p2_media.md#pb-090) |
 | **PB-006** — Desacoplamiento y Compatibilidad Multi-Motor SQL | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-006) |
 | **PB-013** — Evolución a Modelo de Dominio Rico (`Rich Domain Model`) | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-013) |
@@ -90,7 +92,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-119** — Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Google Stitch) | **P1** | `Pendiente` | **Sprint 11 (Prioridad #3)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-119) |
+| **PB-119** — Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Google Stitch) | **P1** | `Pendiente` | **Sprint 12** | [Ver en P1](./01_prioridad_p1_alta.md#pb-119) |
 | **PB-024** — Panel de Analítica, Métricas de Negocio y Rentabilidad Neta (`modules.analytics`) | **P1** | `En Backlog` | Candidato Sprint 11+ | [Ver en P1](./01_prioridad_p1_alta.md#pb-024) |
 | **PB-005** — Consolidación Financiera y Reportería Multi-Sucursal | **P1** | `En Backlog` | Futuro | [Ver en P1](./01_prioridad_p1_alta.md#pb-005) |
 | **PB-007** — Facturación Electrónica Oficial | **P2** | `En Backlog` | Futuro | [Ver en P2](./02_prioridad_p2_media.md#pb-007) |
@@ -106,5 +108,5 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-107** — Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado de Alertas) | **P1** | `Spec Aprobada` | **Sprint 11 (Build `ADR-0043`)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-107) |
+| **PB-107** — Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado de Alertas) | **P1** | `Spec Aprobada` | **Sprint 12 (Build `ADR-0043`)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-107) |
 | **PB-114** — Migración Única Controlada de Datos de Empresa (Staging $\rightarrow$ Producción) | **P2** | `En Backlog` | Post-GoLive | [Ver en P2](./02_prioridad_p2_media.md#pb-114) |
