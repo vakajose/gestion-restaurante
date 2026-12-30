@@ -221,6 +221,34 @@ describe('WikiComponent', () => {
     expect(el.querySelector('[data-testid="wiki-lightbox"]')).toBeNull();
   });
 
+  it('debe incluir la guía introductoria y las 4 sub-guías dedicadas en Inventario y Almacén respetando RBAC', () => {
+    authService.currentUser.set(cashierUser);
+    fixture.detectChanges();
+    const cashierInv = component.authorizedArticles().filter((a) => a.areaId === 'inventario-almacen');
+    expect(cashierInv.length).toBe(0);
+
+    authService.currentUser.set(adminUser);
+    fixture.detectChanges();
+    const adminInvIds = component
+      .authorizedArticles()
+      .filter((a) => a.areaId === 'inventario-almacen')
+      .map((a) => a.id);
+
+    expect(adminInvIds).toContain('inventario-kardex-lotes');
+    expect(adminInvIds).toContain('inventario-stock-articulos');
+    expect(adminInvIds).toContain('inventario-compras-lotes');
+    expect(adminInvIds).toContain('inventario-conteo-fisico');
+    expect(adminInvIds).toContain('inventario-kardex-bajas');
+
+    // Navegación desde área a sub-guía y retorno al área
+    component.openArea('inventario-almacen');
+    fixture.detectChanges();
+    expect(component.areaArticles().length).toBe(5);
+    component.openAreaArticle('inventario-compras-lotes');
+    fixture.detectChanges();
+    expect(component.topbarExtension()?.backLabel).toBe('Volver a Inventario y Almacén');
+  });
+
   it('debe redactar los manuales para usuario final sin jerga técnica ni etiquetas Nivel 0/1/2/3 (TASK-917)', () => {
     authService.currentUser.set(adminUser);
     fixture.detectChanges();
@@ -236,6 +264,17 @@ describe('WikiComponent', () => {
       'OFFLINE_OPTIMISTIC',
       'SESSION_PACK',
       'CUSTOMER_ONBOARDING',
+      'CATALOG_ITEM',
+      'TRIGGERS N:M',
+      'SCHEDULED',
+      'FROZEN',
+      'EXPIRED',
+      'CANCELLED',
+      'endDate',
+      'GRANTED/DENIED',
+      'PRESERVE_LIMITED_FIRST',
+      'CONSUME_LIMITED_FIRST',
+      'SSE EN VIVO',
     ];
 
     for (const article of component.authorizedArticles()) {

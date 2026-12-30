@@ -7,17 +7,17 @@
 
 ---
 
-## Paso 1 · Recepción, KPIs y Check-In Asistido
+## Paso 1 · Recepción, Resumen y Registro Asistido
 
-1. Entra a **Recepción y Vigencias** (`/gym/reception`).
+1. Entra a **Recepción y Vigencias**.
 2. En la parte superior ves el resumen de membresías (**Activas**, **Programadas**, **Congeladas**, **Por Vencer** y **Vencidas**).
 3. Para validar ingreso manual en mostrador:
    - Elige **CI / Documento** o **Código QR**, digita o escanea al socio y pulsa **Registrar Ingreso**.
-   - Si el socio tiene más de un plan activo (por ejemplo, una mensualidad y una tiquetera de 10 sesiones), el motor aplica la estrategia configurada (`PRESERVE_LIMITED_FIRST` o `CONSUME_LIMITED_FIRST`) para priorizar el plan correcto.
+   - Si el socio tiene más de un plan activo (por ejemplo, una mensualidad y una tiquetera de 10 sesiones), el sistema aplica la regla elegida en configuración (conservar primero el plan con límite o descontar primero el plan con límite) para priorizar el plan correcto.
 
 ---
 
-## Paso 2 · Sidebar **Ingresos en Vivo** (`SSE`)
+## Paso 2 · Panel **Ingresos en Vivo**
 
 1. Haz clic en el botón **En Vivo** de la barra superior derecha (visible cuando la sede tiene control de acceso activo).
 2. Se abre el panel lateral acoplado de altura completa mostrando cada marcación enviada desde Recepción o Kiosco sin recargar la página.

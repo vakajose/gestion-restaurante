@@ -1,89 +1,113 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ciclo-vida-title ciclo-vida-desc" id="ciclo_vida_suscripcion-root">
-        <title id="ciclo-vida-title">Ciclo de Vida de una Suscripción</title>
-        <desc id="ciclo-vida-desc">Transiciones entre SCHEDULED, ACTIVE, FROZEN, EXPIRED y CANCELLED con extensión automática de fecha al congelar.</desc>
-        <defs>
-      <style>#ciclo_vida_suscripcion-root { --color-paper:  #f6f7f9;
-      --color-ink:    #1e293b;
-      --color-muted:  #475569;
-      --color-accent: #0f766e;
-      --font-sans:    'Geist', system-ui, sans-serif;
-      --font-serif:   'Instrument Serif', Georgia, serif;
-      --font-mono:    'Geist Mono', ui-monospace, monospace; }
-      #ciclo_vida_suscripcion-root { font-family: var(--font-sans); color: var(--color-ink); }
-      #ciclo_vida_suscripcion-root .diagram-container { width: 100%; overflow-x: auto; }</style>
-          <marker id="ciclo_vida_suscripcion-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475569"/></marker>
-          <marker id="ciclo_vida_suscripcion-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f766e"/></marker>
-          <marker id="ciclo_vida_suscripcion-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1d4ed8"/></marker>
-        </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 396" width="960" height="396" role="img" aria-label="Estados por los que pasa una membresía">
+  <defs>
+    <marker id="cv-mint" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#0f766e"/>
+    </marker>
+    <marker id="cv-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#c2410c"/>
+    </marker>
+    <marker id="cv-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#b45309"/>
+    </marker>
+    <marker id="cv-coral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#be123c"/>
+    </marker>
+    <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+  </defs>
 
-        <rect width="100%" height="100%" fill="#f6f7f9"/>
+  <rect width="960" height="396" rx="20" fill="#f6f7f9"/>
+  <rect x="1" y="1" width="958" height="394" rx="19" fill="none" stroke="#d5dee9" stroke-width="1.5"/>
 
-        <!-- Conectores -->
-        <!-- SCHEDULED -> ACTIVE -->
-        <line x1="224" y1="128" x2="368" y2="128" stroke="#0f766e" stroke-width="1.4" marker-end="url(#ciclo_vida_suscripcion-arrow-accent)"/>
-        <!-- ACTIVE -> EXPIRED -->
-        <line x1="560" y1="128" x2="712" y2="128" stroke="#475569" stroke-width="1.2" marker-end="url(#ciclo_vida_suscripcion-arrow)"/>
-        <!-- ACTIVE -> FROZEN (baja por x=424) -->
-        <line x1="424" y1="168" x2="424" y2="256" stroke="#1d4ed8" stroke-width="1.2" marker-end="url(#ciclo_vida_suscripcion-arrow-link)"/>
-        <!-- FROZEN -> ACTIVE (sube por x=504) -->
-        <line x1="504" y1="256" x2="504" y2="168" stroke="#0f766e" stroke-width="1.4" marker-end="url(#ciclo_vida_suscripcion-arrow-accent)"/>
-        <!-- ACTIVE -> CANCELLED (codo ortogonal hacia abajo-derecha) -->
-        <path d="M 528 168 L 528 208 Q 528 216 536 216 L 784 216 Q 792 216 792 224 L 792 256" fill="none" stroke="#475569" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#ciclo_vida_suscripcion-arrow)"/>
+  <!-- Título editorial -->
+  <text x="36" y="40" font-family="DM Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#1e293b">Estados por los que pasa una membresía</text>
+  <text x="36" y="60" font-family="DM Sans, Arial, sans-serif" font-size="12" fill="#64748b">Sigue el recorrido desde una compra adelantada hasta su pausa, renovación o anulación</text>
 
-        <!-- Etiquetas de conectores -->
-        <rect x="248" y="104" width="96" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="296" y="113" fill="#0f766e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">FECHA INICIO</text>
+  <!-- Flechas -->
+  <!-- Programada -> Activa -->
+  <line x1="268" y1="148" x2="364" y2="148" stroke="#0f766e" stroke-width="2" marker-end="url(#cv-mint)"/>
+  <text x="316" y="136" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0f766e">Fecha de inicio</text>
 
-        <rect x="592" y="104" width="88" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="636" y="113" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">FIN / SALDO 0</text>
+  <!-- Activa -> Vencida -->
+  <line x1="590" y1="148" x2="686" y2="148" stroke="#c2410c" stroke-width="2" marker-end="url(#cv-orange)"/>
+  <text x="638" y="136" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#c2410c">Fin o sin saldo</text>
 
-        <rect x="336" y="204" width="76" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="374" y="213" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">CONGELAR</text>
+  <!-- Activa -> Congelada (baja) -->
+  <line x1="436" y1="196" x2="436" y2="242" stroke="#b45309" stroke-width="2" marker-end="url(#cv-amber)"/>
+  <text x="424" y="224" text-anchor="end" font-family="DM Sans, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#b45309">Pausar</text>
 
-        <rect x="516" y="224" width="84" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="558" y="233" fill="#0f766e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PRORROGA FIN</text>
+  <!-- Congelada -> Activa (sube) -->
+  <line x1="524" y1="242" x2="524" y2="196" stroke="#0f766e" stroke-width="2" marker-end="url(#cv-mint)"/>
+  <text x="536" y="224" text-anchor="start" font-family="DM Sans, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0f766e">Reanuda (+días)</text>
 
-        <rect x="616" y="192" width="120" height="12" rx="2" fill="#f6f7f9"/>
-        <text x="676" y="201" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">ANULAR + AUDITORIA</text>
+  <!-- Activa -> Anulada (codo discontinuo coral) -->
+  <path d="M562 196 L562 214 Q562 222 570 222 L794 222 Q802 222 802 230 L802 242" fill="none" stroke="#be123c" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#cv-coral)"/>
+  <rect x="646" y="206" width="112" height="17" rx="4" fill="#fff1f2"/>
+  <text x="702" y="218" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10" font-weight="700" fill="#be123c">Anular con motivo</text>
 
-        <!-- Nodo 1: SCHEDULED -->
-        <rect x="48" y="88" width="176" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="48" y="88" width="176" height="80" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1"/>
-        <rect x="56" y="96" width="68" height="12" rx="2" fill="none" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.35"/>
-        <text x="90" y="105" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">PROGRAMADA</text>
-        <text x="136" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">SCHEDULED</text>
-        <text x="136" y="148" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Inicio editable (0 usos)</text>
+  <!-- Nodo 1: Programada (Azul) -->
+  <g filter="url(#card-shadow)">
+    <rect x="48" y="100" width="220" height="96" rx="16" fill="#ffffff" stroke="#5d87ff" stroke-width="2"/>
+    <rect x="48" y="100" width="220" height="8" rx="4" fill="#5d87ff"/>
+    <rect x="66" y="118" width="90" height="17" rx="8.5" fill="#ecf2ff"/>
+    <text x="111" y="130" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#325ad8">PROGRAMADA</text>
+    <text x="66" y="156" font-family="DM Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e293b">Programada</text>
+    <text x="66" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Inicia en fecha futura (editable)</text>
+  </g>
 
-        <!-- Nodo 2 (Focal): ACTIVE -->
-        <rect x="368" y="88" width="192" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="368" y="88" width="192" height="80" rx="6" fill="#0f766e" stroke="#0f766e" stroke-width="1.2" fill-opacity="0.08"/>
-        <rect x="376" y="96" width="56" height="12" rx="2" fill="none" stroke="#0f766e" stroke-width="0.8" stroke-opacity="0.50"/>
-        <text x="404" y="105" fill="#0f766e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">VIGENTE</text>
-        <text x="464" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">ACTIVE</text>
-        <text x="464" y="148" fill="#0f766e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Check-in permitido</text>
+  <!-- Nodo 2: Activa (Verde menta) -->
+  <g filter="url(#card-shadow)">
+    <rect x="370" y="100" width="220" height="96" rx="16" fill="#ecfdf5" stroke="#13deb9" stroke-width="2.5"/>
+    <rect x="388" y="118" width="74" height="17" rx="8.5" fill="#d1fae5"/>
+    <text x="425" y="130" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#0f766e">VIGENTE</text>
+    <text x="388" y="156" font-family="DM Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f766e">Activa</text>
+    <text x="388" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#0f766e">Ingreso habilitado en sede</text>
+  </g>
 
-        <!-- Nodo 3: EXPIRED -->
-        <rect x="712" y="88" width="176" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="712" y="88" width="176" height="80" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" fill-opacity="0.04"/>
-        <rect x="720" y="96" width="52" height="12" rx="2" fill="none" stroke="#475569" stroke-width="0.8" stroke-opacity="0.40"/>
-        <text x="746" y="105" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">FINAL</text>
-        <text x="800" y="132" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">EXPIRED</text>
-        <text x="800" y="148" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Renovar o gracia</text>
+  <!-- Nodo 3: Vencida (Naranja) -->
+  <g filter="url(#card-shadow)">
+    <rect x="692" y="100" width="220" height="96" rx="16" fill="#fff3eb" stroke="#ea580c" stroke-width="2"/>
+    <rect x="710" y="118" width="84" height="17" rx="8.5" fill="#ffedd5"/>
+    <text x="752" y="130" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#c2410c">FINALIZADA</text>
+    <text x="710" y="156" font-family="DM Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e293b">Vencida</text>
+    <text x="710" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#7c2d12">Renovar o usar días de gracia</text>
+  </g>
 
-        <!-- Nodo 4: FROZEN -->
-        <rect x="368" y="256" width="192" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="368" y="256" width="192" height="80" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1"/>
-        <rect x="376" y="264" width="60" height="12" rx="2" fill="none" stroke="#1d4ed8" stroke-width="0.8" stroke-opacity="0.40"/>
-        <text x="406" y="273" fill="#1d4ed8" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">PAUSADA</text>
-        <text x="464" y="300" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">FROZEN</text>
-        <text x="464" y="316" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">+días al endDate</text>
+  <!-- Nodo 4: Congelada (Ámbar) -->
+  <g filter="url(#card-shadow)">
+    <rect x="370" y="246" width="220" height="92" rx="16" fill="#fffbeb" stroke="#ffae1f" stroke-width="2"/>
+    <rect x="388" y="263" width="70" height="17" rx="8.5" fill="#fef3c7"/>
+    <text x="423" y="275" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#b45309">PAUSADA</text>
+    <text x="388" y="300" font-family="DM Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e293b">Congelada</text>
+    <text x="388" y="319" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#78350f">Suma los días pausados al final</text>
+  </g>
 
-        <!-- Nodo 5: CANCELLED -->
-        <rect x="712" y="256" width="176" height="80" rx="6" fill="#f6f7f9"/>
-        <rect x="712" y="256" width="176" height="80" rx="6" fill="#1e293b" stroke="#1e293b" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.35"/>
-        <rect x="720" y="264" width="56" height="12" rx="2" fill="none" stroke="#475569" stroke-width="0.8" stroke-opacity="0.40"/>
-        <text x="748" y="273" fill="#475569" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ANULADA</text>
-        <text x="800" y="300" fill="#1e293b" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">CANCELLED</text>
-        <text x="800" y="316" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Motivo y usuario</text>
-      </svg>
+  <!-- Nodo 5: Anulada (Coral) -->
+  <g filter="url(#card-shadow)">
+    <rect x="692" y="246" width="220" height="92" rx="16" fill="#fff1f2" stroke="#fa896b" stroke-width="2"/>
+    <rect x="710" y="263" width="70" height="17" rx="8.5" fill="#ffe4e6"/>
+    <text x="745" y="275" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#be123c">ANULADA</text>
+    <text x="710" y="300" font-family="DM Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e293b">Anulada</text>
+    <text x="710" y="319" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#9f1239">Registra motivo y responsable</text>
+  </g>
+
+  <!-- Nota izquierda -->
+  <rect x="48" y="256" width="220" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="64" y="279" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#334155">¿Cuándo se puede editar?</text>
+  <text x="64" y="297" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#64748b">Mientras una membresía no tenga</text>
+  <text x="64" y="312" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#64748b">asistencias, puedes cambiar su inicio.</text>
+
+  <!-- Leyenda inferior -->
+  <rect x="36" y="354" width="888" height="28" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="56" cy="368" r="5" fill="#5d87ff"/>
+  <text x="68" y="372" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Programada</text>
+  <circle cx="176" cy="368" r="5" fill="#13deb9"/>
+  <text x="188" y="372" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Activa (vigente)</text>
+  <circle cx="316" cy="368" r="5" fill="#ffae1f"/>
+  <text x="328" y="372" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Congelada (pausa)</text>
+  <circle cx="472" cy="368" r="5" fill="#ea580c"/>
+  <text x="484" y="372" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Vencida</text>
+  <circle cx="568" cy="368" r="5" fill="#fa896b"/>
+  <text x="580" y="372" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Anulada</text>
+</svg>
