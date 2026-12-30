@@ -402,14 +402,19 @@ En la pestaña **Stock y Artículos** administras todo lo que existe en tu almac
 ## Alta Inicial y Carga Masiva (Excel o escáner)
 1. Pulsa **Alta Masiva (.xlsx)** para abrir la cuadrícula de carga rápida.
 2. Puedes **descargar la Plantilla Oficial (.xlsx)**, subir un archivo **.xlsx / .csv**, **pegar filas desde Excel (Ctrl+V)** o usar el **Modo Ráfaga Escáner** para leer códigos de barras seguidos.
-3. Revisa las etiquetas **Listas**, **Observaciones** y **Errores** antes de confirmar.
+3. Si deseas publicar esos artículos directo en el Punto de Venta, activa **Publicar en Catálogo (POS)** en la barra superior: aparecerán las columnas **Categoría POS** y **Precio Venta** junto con la casilla **Todo** para marcar o desmarcar todas las filas en un clic.
+4. Revisa las etiquetas **Listas**, **Observaciones** y **Errores** antes de confirmar.
+
+## Sincronización masiva entre Inventario y Catálogo
+- Desde **Stock y Artículos** pulsa **Sincronizar con Catálogo** (o desde **Catálogo** pulsa **Sincronizar con Inventario**) para abrir la vista comparativa en ambas direcciones.
+- Puedes buscar, filtrar por naturaleza (**Mercadería** viene seleccionada por defecto), ordenar columnas, marcar **Seleccionar todos**, elegir categoría y precio en línea, y confirmar sin duplicar ningún registro.
 
 > [OFFLINE] La carga masiva guarda un borrador automático en tu computadora mientras escribes o escaneas, para que no pierdas tu avance si se cierra la ventana o baja la señal.
 
-> ATENCIÓN: La carga masiva no publica automáticamente los productos en el Punto de Venta. Una vez creados en almacén, ve a **Catálogo** para asignarles su categoría de venta, precio y decidir si se venden directo o como parte de una receta.
+> ATENCIÓN: Si marcas una fila para publicar en Catálogo, debes ingresar un **Precio Venta mayor a 0**.
 
 ??? Ya creé el artículo en almacén y ahora quiero venderlo en el Punto de Venta
-La opción rápida **Publicar como Vendible Directo en POS** solo aparece al crear un artículo nuevo. Para vender uno ya existente, entra a **Catálogo → Nuevo Producto**, elige **Producto Físico Directo**, vincula el artículo del almacén y asigna su categoría de venta y precio.
+Pulsa **Sincronizar con Catálogo** desde **Stock y Artículos** para publicarlo individualmente o en lote con su categoría y precio, sin volver a cargarlo.
 
 ??? ¿Qué diferencia hay entre la categoría de almacén y la categoría de Catálogo?
 La categoría de almacén ordena tu depósito (por ejemplo, *Insumos secos* o *Empaques*). La categoría de Catálogo agrupa lo que el cajero ve en pantalla al cobrar (por ejemplo, *Bebidas*, *Snacks* o *Suplementos*).

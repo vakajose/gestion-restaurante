@@ -1,0 +1,331 @@
+<div class="space-y-4">
+  <!-- Cabecera de Vista Comparativa y Selector de Dirección -->
+  <section class="tecton-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div class="space-y-0.5">
+      <h2 class="text-base font-bold text-link flex items-center gap-2">
+        <app-icon name="refresh" size="sm" class="text-primary"></app-icon>
+        Sincronización Comparativa: Inventario y Catálogo
+      </h2>
+      <p class="text-xs text-bodytext">
+        Compara y vincula artículos sin duplicar registros en ninguno de los dos módulos.
+      </p>
+    </div>
+
+    <div class="inline-flex p-1 rounded-xl bg-surface-muted border border-border text-xs self-start lg:self-auto">
+      <button
+        type="button"
+        data-testid="sync-dir-inv-to-cat"
+        (click)="setDirection('inventory-to-catalog')"
+        class="px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap"
+        [ngClass]="direction() === 'inventory-to-catalog' ? 'bg-surface text-primary shadow-xs border border-primary/30' : 'text-bodytext hover:text-link'"
+      >
+        Inventario → Catálogo ({{ invRows().length }})
+      </button>
+      <button
+        type="button"
+        data-testid="sync-dir-cat-to-inv"
+        (click)="setDirection('catalog-to-inventory')"
+        class="px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap"
+        [ngClass]="direction() === 'catalog-to-inventory' ? 'bg-surface text-primary shadow-xs border border-primary/30' : 'text-bodytext hover:text-link'"
+      >
+        Catálogo → Inventario ({{ catRows().length }})
+      </button>
+    </div>
+  </section>
+
+  <!-- Alertas de resultado / error -->
+  @if (lastResult(); as res) {
+    <div
+      role="status"
+      data-testid="sync-result-banner"
+      class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+      [ngClass]="res.errors.length > 0 ? 'bg-lightwarning border-warning/30 text-warning' : 'bg-lightsuccess border-success/30 text-success'"
+    >
+      <div class="font-semibold">
+        Sincronización completada: {{ res.created }} creados · {{ res.skipped }} ya vinculados / omitidos
+        @if (res.errors.length > 0) {
+          <span> · {{ res.errors.length }} errores ({{ res.errors.join(' | ') }})</span>
+        }
+      </div>
+      <button type="button" (click)="lastResult.set(null)" class="font-bold cursor-pointer">&times;</button>
+    </div>
+  }
+
+  @if (errorMsg(); as err) {
+    <div
+      role="alert"
+      data-testid="sync-error-banner"
+      class="p-3.5 rounded-xl bg-lighterror border border-error/30 text-error text-xs font-medium flex items-center justify-between"
+    >
+      <span>{{ err }}</span>
+      <button type="button" (click)="errorMsg.set(null)" class="font-bold cursor-pointer">&times;</button>
+    </div>
+  }
+
+  <!-- Barra de Filtros, Búsqueda y Categoría en Lote -->
+  <section class="tecton-card overflow-hidden">
+    <div class="p-3 bg-surface-muted border-b border-border flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+        <input
+          type="search"
+          data-testid="sync-search-input"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Buscar por código o nombre..."
+          class="form-control text-xs w-64"
+        />
+
+        @if (direction() === 'inventory-to-catalog') {
+          <select
+            data-testid="sync-nature-filter"
+            [ngModel]="natureFilter()"
+            (ngModelChange)="natureFilter.set($event)"
+            class="form-control text-xs w-48"
+          >
+            <option value="MERCHANDISE">Mercadería (Reventa)</option>
+            <option value="ALL">Todas las naturalezas</option>
+            <option value="RAW_MATERIAL">Insumos / Materia Prima</option>
+            <option value="PACKAGING">Envases / Empaques</option>
+            <option value="OPERATIONAL_SUPPLY">Suministros Operativos</option>
+          </select>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        @if (direction() === 'inventory-to-catalog' && selectedInvCount() > 0) {
+          <select
+            [ngModel]="bulkCategoryId()"
+            (ngModelChange)="bulkCategoryId.set($event)"
+            class="form-control text-xs w-44"
+            aria-label="Categoría POS para aplicar a seleccionados"
+          >
+            @for (cat of sortedCategories(); track cat.id) {
+              <option [ngValue]="cat.id">{{ cat.name }}</option>
+            }
+          </select>
+          <app-button variant="neutral" size="sm" (btnClick)="applyBulkCategoryToSelected()">
+            Aplicar a seleccionados
+          </app-button>
+        }
+        <app-button variant="soft-primary" size="sm" iconLeft="refresh" [loading]="loading()" (btnClick)="refresh()">
+          Recargar
+        </app-button>
+      </div>
+    </div>
+
+    <!-- Tabla Comparativa con scroll encapsulado -->
+    <div class="max-h-[55vh] overflow-auto">
+      @if (direction() === 'inventory-to-catalog') {
+        <table class="w-full text-left border-collapse text-xs" data-testid="sync-inv-table">
+          <thead class="sticky top-0 z-10 bg-surface-muted border-b border-border text-[10px] uppercase tracking-wider text-bodytext">
+            <tr>
+              <th class="px-3 py-2.5 w-10 text-center">
+                <input
+                  type="checkbox"
+                  data-testid="sync-inv-select-all"
+                  [checked]="allVisibleInvSelected()"
+                  (change)="toggleAllVisibleInv($any($event.target).checked)"
+                  aria-label="Seleccionar todos los artículos visibles"
+                  class="w-4 h-4 rounded text-primary cursor-pointer"
+                />
+              </th>
+              <th class="px-3 py-2.5 cursor-pointer select-none hover:text-primary" (click)="toggleSort('code')">
+                Código {{ sortField() === 'code' ? (sortAsc() ? '↑' : '↓') : '' }}
+              </th>
+              <th class="px-3 py-2.5 min-w-[200px] cursor-pointer select-none hover:text-primary" (click)="toggleSort('name')">
+                Artículo en Almacén {{ sortField() === 'name' ? (sortAsc() ? '↑' : '↓') : '' }}
+              </th>
+              <th class="px-3 py-2.5">Naturaleza</th>
+              <th class="px-3 py-2.5 text-right cursor-pointer select-none hover:text-primary" (click)="toggleSort('stock')">
+                Stock {{ sortField() === 'stock' ? (sortAsc() ? '↑' : '↓') : '' }}
+              </th>
+              <th class="px-3 py-2.5 text-right cursor-pointer select-none hover:text-primary" (click)="toggleSort('amount')">
+                Costo Base {{ sortField() === 'amount' ? (sortAsc() ? '↑' : '↓') : '' }}
+              </th>
+              <th class="px-3 py-2.5 min-w-[170px]">Categoría POS *</th>
+              <th class="px-3 py-2.5 min-w-[130px] text-right">Precio Venta (Bs) *</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (row of filteredInvRows(); track row.inventoryItemId) {
+              <tr
+                class="hover:bg-surface-muted/40 transition-colors"
+                [class.bg-lightprimary/20]="row.selected"
+              >
+                <td class="px-3 py-2 text-center">
+                  <input
+                    type="checkbox"
+                    [attr.data-testid]="'sync-inv-check-' + row.code"
+                    [checked]="row.selected"
+                    (change)="toggleInvRow(row.inventoryItemId, $any($event.target).checked)"
+                    class="w-4 h-4 rounded text-primary cursor-pointer"
+                  />
+                </td>
+                <td class="px-3 py-2 font-mono font-semibold text-link whitespace-nowrap">{{ row.code }}</td>
+                <td class="px-3 py-2 font-semibold text-link">{{ row.name }}</td>
+                <td class="px-3 py-2">
+                  <app-badge size="sm" [color]="row.itemNature === 'MERCHANDISE' ? 'primary' : 'neutral'">
+                    {{ getNatureLabel(row.itemNature) }}
+                  </app-badge>
+                </td>
+                <td class="px-3 py-2 text-right tabular-nums whitespace-nowrap">{{ row.currentStock | number:'1.0-2' }} {{ row.unit }}</td>
+                <td class="px-3 py-2 text-right tabular-nums font-mono">Bs {{ row.baseUnitCost | number:'1.2-2' }}</td>
+                <td class="px-3 py-2">
+                  <select
+                    [(ngModel)]="row.categoryId"
+                    [disabled]="!row.selected"
+                    class="form-control !py-1 !px-2 text-xs w-full"
+                  >
+                    @for (cat of sortedCategories(); track cat.id) {
+                      <option [ngValue]="cat.id">{{ cat.name }}</option>
+                    }
+                  </select>
+                </td>
+                <td class="px-3 py-2">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    [(ngModel)]="row.salePrice"
+                    [disabled]="!row.selected"
+                    placeholder="0.00"
+                    [class.border-error]="row.selected && (!row.salePrice || row.salePrice <= 0)"
+                    class="form-control !py-1 !px-2 text-xs font-mono text-right w-full"
+                  />
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="px-6 py-10 text-center text-bodytext">
+                  No hay artículos de inventario pendientes de publicar para este filtro.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <table class="w-full text-left border-collapse text-xs" data-testid="sync-cat-table">
+          <thead class="sticky top-0 z-10 bg-surface-muted border-b border-border text-[10px] uppercase tracking-wider text-bodytext">
+            <tr>
+              <th class="px-3 py-2.5 w-10 text-center">
+                <input
+                  type="checkbox"
+                  data-testid="sync-cat-select-all"
+                  [checked]="allVisibleCatSelected()"
+                  (change)="toggleAllVisibleCat($any($event.target).checked)"
+                  aria-label="Seleccionar todos los productos visibles"
+                  class="w-4 h-4 rounded text-primary cursor-pointer"
+                />
+              </th>
+              <th class="px-3 py-2.5 cursor-pointer select-none hover:text-primary" (click)="toggleSort('code')">
+                Código {{ sortField() === 'code' ? (sortAsc() ? '↑' : '↓') : '' }}
+              </th>
+              <th class="px-3 py-2.5 min-w-[220px] cursor-pointer select-none hover:text-primary" (click)="toggleSort('name')">
+                Producto Físico en Catálogo {{ sortField() === 'name' ? (sortAsc() ? '↑' : '↓') : '' }}
+              </th>
+              <th class="px-3 py-2.5 text-right cursor-pointer select-none hover:text-primary" (click)="toggleSort('amount')">
+                Precio Venta {{ sortField() === 'amount' ? (sortAsc() ? '↑' : '↓') : '' }}
+              </th>
+              <th class="px-3 py-2.5 w-28">Unidad</th>
+              <th class="px-3 py-2.5 w-32 text-right">Stock Inicial</th>
+              <th class="px-3 py-2.5 w-32 text-right">Costo Unit. (Bs)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (row of filteredCatRows(); track row.dishId) {
+              <tr
+                class="hover:bg-surface-muted/40 transition-colors"
+                [class.bg-lightprimary/20]="row.selected"
+              >
+                <td class="px-3 py-2 text-center">
+                  <input
+                    type="checkbox"
+                    [attr.data-testid]="'sync-cat-check-' + row.code"
+                    [checked]="row.selected"
+                    (change)="toggleCatRow(row.dishId, $any($event.target).checked)"
+                    class="w-4 h-4 rounded text-primary cursor-pointer"
+                  />
+                </td>
+                <td class="px-3 py-2 font-mono font-semibold text-link whitespace-nowrap">{{ row.code }}</td>
+                <td class="px-3 py-2 font-semibold text-link">{{ row.name }}</td>
+                <td class="px-3 py-2 text-right tabular-nums font-mono">Bs {{ row.basePrice | number:'1.2-2' }}</td>
+                <td class="px-3 py-2">
+                  <select [(ngModel)]="row.unit" [disabled]="!row.selected" class="form-control !py-1 !px-2 text-xs w-full">
+                    <option value="UNIT">UND</option>
+                    <option value="KG">KG</option>
+                    <option value="GRAM">GRAM</option>
+                    <option value="LITER">LITER</option>
+                    <option value="ML">ML</option>
+                  </select>
+                </td>
+                <td class="px-3 py-2">
+                  <input
+                    type="number"
+                    min="0"
+                    [(ngModel)]="row.initialStock"
+                    [disabled]="!row.selected"
+                    class="form-control !py-1 !px-2 text-xs font-mono text-right w-full"
+                  />
+                </td>
+                <td class="px-3 py-2">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    [(ngModel)]="row.unitCost"
+                    [disabled]="!row.selected"
+                    class="form-control !py-1 !px-2 text-xs font-mono text-right w-full"
+                  />
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="px-6 py-10 text-center text-bodytext">
+                  Todos tus productos físicos del catálogo ya están vinculados a Inventario.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <!-- Barra inferior de confirmación -->
+    <div class="p-3.5 bg-surface-muted/50 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="text-bodytext">
+        @if (direction() === 'inventory-to-catalog') {
+          <span>{{ selectedInvCount() }} seleccionados de {{ filteredInvRows().length }} visibles</span>
+          @if (invalidSelectedInvCount() > 0) {
+            <span class="ml-2 font-semibold text-error">
+              · {{ invalidSelectedInvCount() }} sin precio &gt; 0
+            </span>
+          }
+        } @else {
+          <span>{{ selectedCatCount() }} seleccionados de {{ filteredCatRows().length }} visibles</span>
+        }
+      </div>
+
+      @if (direction() === 'inventory-to-catalog') {
+        <app-button
+          variant="primary"
+          size="sm"
+          data-testid="sync-submit-btn"
+          [disabled]="submitting() || selectedInvCount() === 0 || invalidSelectedInvCount() > 0"
+          (btnClick)="submit()"
+        >
+          {{ submitting() ? 'Publicando...' : 'Publicar en Catálogo (' + selectedInvCount() + ')' }}
+        </app-button>
+      } @else {
+        <app-button
+          variant="primary"
+          size="sm"
+          data-testid="sync-submit-btn"
+          [disabled]="submitting() || selectedCatCount() === 0"
+          (btnClick)="submit()"
+        >
+          {{ submitting() ? 'Vinculando...' : 'Crear en Inventario (' + selectedCatCount() + ')' }}
+        </app-button>
+      }
+    </div>
+  </section>
+</div>

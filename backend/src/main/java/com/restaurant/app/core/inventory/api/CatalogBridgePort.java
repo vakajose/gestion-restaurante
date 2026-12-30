@@ -2,6 +2,7 @@ package com.restaurant.app.core.inventory.api;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -19,4 +20,12 @@ public interface CatalogBridgePort {
         UUID categoryId,
         BigDecimal salePrice
     );
+
+    default Set<UUID> findLinkedInventoryItemIds(UUID tenantId) {
+        return Set.of();
+    }
+
+    default Optional<UUID> resolveCategoryIdByHint(UUID tenantId, String categoryHint) {
+        return Optional.empty();
+    }
 }

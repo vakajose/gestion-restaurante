@@ -630,6 +630,19 @@ class InventoryItemService implements InventoryBridgePort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<InventoryItemSnapshot> listActiveInventorySnapshots(UUID tenantId) {
+        if (tenantId == null) {
+            return List.of();
+        }
+        return inventoryItemRepository.findByTenantIdAndDeletedAtIsNull(tenantId)
+            .stream()
+            .filter(InventoryItem::isActive)
+            .map(this::toSnapshot)
+            .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<UUID, InventoryItemSnapshot> getInventorySnapshots(UUID tenantId, Collection<UUID> inventoryItemIds) {
         if (tenantId == null || inventoryItemIds == null || inventoryItemIds.isEmpty()) {
             return Map.of();

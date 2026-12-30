@@ -338,6 +338,9 @@ export interface BulkOnboardingRowRequest {
   packagingName?: string | null;
   packagingFactor?: number | null;
   packagingBarcode?: string | null;
+  publishToCatalog?: boolean | null;
+  catalogCategory?: string | null;
+  catalogSalePrice?: number | null;
 }
 
 export interface BulkOnboardingRowValidationDto {
