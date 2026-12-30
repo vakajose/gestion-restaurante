@@ -13,12 +13,14 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 class ParameterCacheService {
 
     private final Cache springCache;
     private final com.github.benmanes.caffeine.cache.Cache<String, String> nativeCache;
+    private final AtomicLong generation = new AtomicLong(0);
 
     ParameterCacheService() {
         this.springCache = null;
@@ -66,6 +68,10 @@ class ParameterCacheService {
         return Optional.ofNullable(nativeCache.getIfPresent(cacheKey));
     }
 
+    public long currentGeneration() {
+        return generation.get();
+    }
+
     public void put(UUID tenantId, UUID branchId, String key, String value) {
         if (key != null && value != null) {
             String cacheKey = buildKey(tenantId, branchId, key);
@@ -77,7 +83,14 @@ class ParameterCacheService {
         }
     }
 
+    public void putIfGenerationMatches(UUID tenantId, UUID branchId, String key, String value, long expectedGeneration) {
+        if (generation.get() == expectedGeneration) {
+            put(tenantId, branchId, key, value);
+        }
+    }
+
     public void evict(UUID tenantId, UUID branchId, String key) {
+        generation.incrementAndGet();
         if (key != null) {
             String cacheKey = buildKey(tenantId, branchId, key);
             if (springCache != null && !(springCache instanceof CaffeineCache)) {
@@ -89,6 +102,7 @@ class ParameterCacheService {
     }
 
     public void evictForParameter(String key, ParameterScope scope, UUID tenantId, UUID branchId) {
+        generation.incrementAndGet();
         if (key == null) {
             return;
         }
@@ -107,6 +121,7 @@ class ParameterCacheService {
     }
 
     public void clear() {
+        generation.incrementAndGet();
         if (springCache != null && !(springCache instanceof CaffeineCache)) {
             springCache.clear();
         }

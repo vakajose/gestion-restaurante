@@ -36,12 +36,13 @@ class CascadingParameterResolver {
             return cached.get();
         }
 
-        // 2. Fallback jerárquico a base de datos
+        // 2. Capturar generación antes de leer BD para evitar stale-write si ocurre una invalidación concurrente
+        long readGeneration = cacheService.currentGeneration();
         ResolvedParameter details = resolveDetails(key, branchId != null ? ParameterScope.BRANCH : ParameterScope.TENANT, branchId, tenantId);
         String effectiveValue = details.effectiveValue();
 
-        // 3. Poblar caché concurrente
-        cacheService.put(tenantId, branchId, key, effectiveValue);
+        // 3. Poblar caché solo si no hubo invalidaciones concurrentes
+        cacheService.putIfGenerationMatches(tenantId, branchId, key, effectiveValue, readGeneration);
         return effectiveValue;
     }
 
