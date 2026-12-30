@@ -3,16 +3,29 @@ export interface WikiInlineSegment {
   text: string;
 }
 
+export interface WikiFaqItem {
+  question: string;
+  answer: WikiInlineSegment[];
+}
+
+export type WikiCalloutTone = 'warning' | 'offline' | 'tip';
+
 export type WikiBlock =
   | { kind: 'heading'; level: 1 | 2 | 3; segments: WikiInlineSegment[] }
   | { kind: 'paragraph'; segments: WikiInlineSegment[] }
   | { kind: 'list'; ordered: boolean; items: WikiInlineSegment[][] }
-  | { kind: 'callout'; tone: 'info' | 'warning'; segments: WikiInlineSegment[] }
+  | { kind: 'callout'; tone: WikiCalloutTone; segments: WikiInlineSegment[] }
   | { kind: 'code'; language: string; code: string }
-  | { kind: 'figure'; src: string; alt: string };
+  | { kind: 'figure'; mediaKind: 'diagram' | 'screenshot'; src: string; alt: string }
+  | { kind: 'video'; title: string; src: string }
+  | { kind: 'faq'; items: WikiFaqItem[] };
 
-const SAFE_WIKI_DIAGRAM_SRC_REGEX = /^\/assets\/wiki-diagrams\/[a-z0-9_-]+\.svg$/;
+const SAFE_WIKI_DIAGRAM_SRC_REGEX = /^\/assets\/(wiki-diagrams|wiki\/diagrams)\/[a-z0-9_-]+\.svg$/;
+const SAFE_WIKI_SCREENSHOT_SRC_REGEX = /^\/assets\/wiki\/screenshots\/[a-z0-9_-]+\.webp$/;
+const SAFE_WIKI_VIDEO_SRC_REGEX = /^\/assets\/wiki\/clips\/[a-z0-9_-]+\.(mp4|webm)$/;
 const STANDALONE_IMAGE_REGEX = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+const STANDALONE_VIDEO_REGEX = /^::video\[([^\]]*)\]\(([^)\s]+)\)$/;
+const FAQ_LINE_REGEX = /^\?{3}\s+(.+)$/;
 
 /**
  * Parsea texto Markdown controlado en un AST tipado para renderizado seguro
@@ -49,19 +62,89 @@ export function parseWikiMarkdown(markdown: string): WikiBlock[] {
       continue;
     }
 
-    // Imagen / diagrama local validado estrictamente (![alt](/assets/wiki-diagrams/slug.svg))
+    // Micro-clip local seguro (::video[título](/assets/wiki/clips/slug.mp4|.webm))
+    const videoMatch = STANDALONE_VIDEO_REGEX.exec(trimmed);
+    if (videoMatch) {
+      const candidateSrc = videoMatch[2].trim();
+      if (SAFE_WIKI_VIDEO_SRC_REGEX.test(candidateSrc)) {
+        blocks.push({
+          kind: 'video',
+          title: videoMatch[1].trim() || 'Video rápido',
+          src: candidateSrc,
+        });
+      }
+      i++;
+      continue;
+    }
+
+    // Imagen / diagrama local validado estrictamente (.svg o .webp)
     const imageMatch = STANDALONE_IMAGE_REGEX.exec(trimmed);
     if (imageMatch) {
       const candidateSrc = imageMatch[2].trim();
       if (SAFE_WIKI_DIAGRAM_SRC_REGEX.test(candidateSrc)) {
         blocks.push({
           kind: 'figure',
+          mediaKind: 'diagram',
           alt: imageMatch[1].trim() || 'Diagrama operativo Tecton',
           src: candidateSrc,
         });
         i++;
         continue;
       }
+      if (SAFE_WIKI_SCREENSHOT_SRC_REGEX.test(candidateSrc)) {
+        blocks.push({
+          kind: 'figure',
+          mediaKind: 'screenshot',
+          alt: imageMatch[1].trim() || 'Captura de pantalla Tecton',
+          src: candidateSrc,
+        });
+        i++;
+        continue;
+      }
+      i++;
+      continue;
+    }
+
+    // Acordeón FAQ (??? Pregunta ...)
+    const faqMatch = FAQ_LINE_REGEX.exec(trimmed);
+    if (faqMatch) {
+      const items: WikiFaqItem[] = [];
+      while (i < lines.length) {
+        const currentTrimmed = lines[i].trim();
+        const currentFaq = FAQ_LINE_REGEX.exec(currentTrimmed);
+        if (!currentFaq) {
+          break;
+        }
+        const question = currentFaq[1].trim();
+        const answerLines: string[] = [];
+        i++;
+        while (i < lines.length) {
+          const ansTrimmed = lines[i].trim();
+          if (!ansTrimmed || FAQ_LINE_REGEX.test(ansTrimmed)) {
+            break;
+          }
+          answerLines.push(ansTrimmed);
+          i++;
+        }
+        items.push({
+          question,
+          answer: parseInlineSegments(answerLines.join(' ')),
+        });
+        while (i < lines.length && !lines[i].trim()) {
+          // Solo consumir líneas en blanco si continúa otra pregunta ???
+          let lookahead = i;
+          while (lookahead < lines.length && !lines[lookahead].trim()) {
+            lookahead++;
+          }
+          if (lookahead < lines.length && FAQ_LINE_REGEX.test(lines[lookahead].trim())) {
+            i = lookahead;
+          } else {
+            break;
+          }
+        }
+      }
+      blocks.push({ kind: 'faq', items });
+      continue;
     }
 
     // Encabezados (#, ##, ###)
@@ -77,7 +160,7 @@ export function parseWikiMarkdown(markdown: string): WikiBlock[] {
       continue;
     }
 
-    // Callouts / blockquotes (> ...)
+    // Callouts / blockquotes (> ...) con 3 tonos semánticos: warning, offline, tip
     if (trimmed.startsWith('>')) {
       const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith('>')) {
@@ -85,14 +168,30 @@ export function parseWikiMarkdown(markdown: string): WikiBlock[] {
         i++;
       }
       const joined = quoteLines.join(' ').trim();
-      const isWarning =
-        joined.startsWith('[!]') ||
-        joined.toUpperCase().startsWith('IMPORTANTE:') ||
-        joined.toUpperCase().startsWith('ATENCIÓN:');
-      const cleanText = joined.replace(/^\[!\]\s*/, '');
+      const upper = joined.toUpperCase();
+      let tone: WikiCalloutTone = 'tip';
+      if (
+        upper.startsWith('[!]') ||
+        upper.startsWith('IMPORTANTE:') ||
+        upper.startsWith('ATENCIÓN:') ||
+        upper.startsWith('ATENCION:') ||
+        upper.startsWith('PRECAUCIÓN:') ||
+        upper.startsWith('PRECAUCION:')
+      ) {
+        tone = 'warning';
+      } else if (
+        upper.startsWith('[OFFLINE]') ||
+        upper.startsWith('SIN CONEXIÓN:') ||
+        upper.startsWith('SIN CONEXION:')
+      ) {
+        tone = 'offline';
+      }
+      const cleanText = joined
+        .replace(/^\[(?:!|OFFLINE|TIP)\]\s*/i, '')
+        .trim();
       blocks.push({
         kind: 'callout',
-        tone: isWarning ? 'warning' : 'info',
+        tone,
         segments: parseInlineSegments(cleanText),
       });
       continue;
@@ -132,6 +231,8 @@ export function parseWikiMarkdown(markdown: string): WikiBlock[] {
       !lines[i].trim().startsWith('>') &&
       !lines[i].trim().startsWith('```') &&
       !STANDALONE_IMAGE_REGEX.test(lines[i].trim()) &&
+      !STANDALONE_VIDEO_REGEX.test(lines[i].trim()) &&
+      !FAQ_LINE_REGEX.test(lines[i].trim()) &&
       !/^[-*]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim())
     ) {
