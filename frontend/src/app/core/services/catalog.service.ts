@@ -466,4 +466,65 @@ export class CatalogService {
         throw new Error(`Tipo de entidad de catálogo no soportado: ${entityType}`);
     }
   }
+
+  // --- Sincronización Bidireccional Inventario <-> Catálogo (TASK-1117) ---
+
+  getUnlinkedInventory(): Observable<UnlinkedInventoryItemDto[]> {
+    return this.http.get<UnlinkedInventoryItemDto[]>(`${this.baseUrl}/sync/unlinked-inventory`);
+  }
+
+  publishFromInventory(req: PublishFromInventoryRequest): Observable<SyncBatchResultDto> {
+    return this.http.post<SyncBatchResultDto>(`${this.baseUrl}/sync/publish-from-inventory`, req);
+  }
+
+  getUnlinkedCatalog(): Observable<UnlinkedCatalogItemDto[]> {
+    return this.http.get<UnlinkedCatalogItemDto[]>(`${this.baseUrl}/sync/unlinked-catalog`);
+  }
+
+  linkToInventory(req: LinkToInventoryRequest): Observable<SyncBatchResultDto> {
+    return this.http.post<SyncBatchResultDto>(`${this.baseUrl}/sync/link-to-inventory`, req);
+  }
+}
+
+export interface UnlinkedInventoryItemDto {
+  inventoryItemId: string;
+  code: string;
+  name: string;
+  unit: string;
+  itemNature: string;
+  baseUnitCost: number;
+  currentStock: number;
+}
+
+export interface PublishFromInventoryRequest {
+  branchId?: string | null;
+  items: {
+    inventoryItemId: string;
+    categoryId?: string | null;
+    salePrice: number;
+  }[];
+}
+
+export interface UnlinkedCatalogItemDto {
+  dishId: string;
+  code: string;
+  name: string;
+  categoryId: string | null;
+  basePrice: number;
+}
+
+export interface LinkToInventoryRequest {
+  branchId?: string | null;
+  items: {
+    dishId: string;
+    unit: string;
+    initialStock: number;
+    unitCost: number;
+  }[];
+}
+
+export interface SyncBatchResultDto {
+  created: number;
+  skipped: number;
+  errors: string[];
 }

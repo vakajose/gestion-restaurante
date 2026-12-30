@@ -79,6 +79,7 @@ describe('AppsLauncherComponent (/apps Hub)', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="app-card-company"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="app-card-parameters"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="app-card-reporting"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="apps-customize-btn"]')).toBeNull();
   });
 
   it('filtra resultados de apps y sub-pestañas en tiempo real mediante el buscador', () => {

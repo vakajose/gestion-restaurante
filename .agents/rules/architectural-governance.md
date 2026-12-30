@@ -83,5 +83,5 @@ Este documento establece las directrices técnicas obligatorias para `backend/`,
 - **PROHIBIDO:** Duplicar tarjetas, modales, estados vacíos, insignias o KPIs en $\ge 3$ vistas sin extraer un primitivo reutilizable, o sobrecargar primitivos compartidos con decenas de flags booleanos en lugar de composición (`children` / `<ng-content>`).
 - **OBLIGATORIO:**
   1. En `backoffice-frontend/`: reutilizar `src/components/` (`AppLayout`, `ProtectedRoute`, `AlertBanner`, `Badge`, `StatusBadge`, `Card`, `EmptyState`, `TableEmptyRow`, `KpiCard`, `Modal`, `QuotaBar`, `DailySalesChart`) con soporte completo de modo oscuro (`dark:` y variables `--bo-*`).
-  2. En `frontend/`: reutilizar los 13 componentes UI Kit de `src/app/shared/components/ui/` (TailwindAdmin v3.0) más `BottomSheetComponent`.
+  2. En `frontend/`: reutilizar los primitivos compartidos de `src/app/shared/components/ui/`.
   3. Acompañar los primitivos compartidos con pruebas unitarias de comportamiento en Vitest.

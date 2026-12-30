@@ -31,6 +31,7 @@ import { InventoryCountsTabComponent } from './components/inventory-counts-tab.c
 import { InventoryKardexTabComponent } from './components/inventory-kardex-tab.component';
 import { InventoryPurchasesTabComponent } from './components/inventory-purchases-tab.component';
 import { InventoryStockTabComponent } from './components/inventory-stock-tab.component';
+import { InventoryCatalogSyncComponent } from '../../shared/components/inventory-catalog-sync/inventory-catalog-sync.component';
 
 export type InventoryTab = 'stock' | 'batch-load' | 'counts' | 'kardex';
 
@@ -48,6 +49,7 @@ export type InventoryTab = 'stock' | 'batch-load' | 'counts' | 'kardex';
     InventoryPurchasesTabComponent,
     InventoryCountsTabComponent,
     InventoryKardexTabComponent,
+    InventoryCatalogSyncComponent,
   ],
   templateUrl: './inventory.component.html',
 })
@@ -66,6 +68,7 @@ export class InventoryComponent implements OnInit {
   readonly catalogCategories = signal<CategoryDto[]>([]);
   readonly activeTab = signal<InventoryTab>('stock');
   readonly showBulkOnboarding = signal<boolean>(false);
+  readonly showCatalogSync = signal<boolean>(false);
   readonly showPurchaseHistory = signal<boolean>(false);
   readonly showCountHistory = signal<boolean>(false);
 
@@ -149,6 +152,14 @@ export class InventoryComponent implements OnInit {
   });
 
   readonly activeExtension = computed<ModuleContextExtension | null>(() => {
+    if (this.activeTab() === 'stock' && this.showCatalogSync()) {
+      return {
+        label: 'Sincronizar con Catálogo',
+        backLabel: 'Volver a Stock y Artículos',
+        badge: 'Comparar',
+        testId: 'extension-catalog-sync',
+      };
+    }
     if (this.activeTab() === 'stock' && this.showBulkOnboarding()) {
       return {
         label: 'Importador de Catálogo Inicial (.xlsx)',
@@ -260,6 +271,7 @@ export class InventoryComponent implements OnInit {
   setTab(tab: InventoryTab): void {
     this.activeTab.set(tab);
     this.showBulkOnboarding.set(false);
+    this.showCatalogSync.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
     this.inventoryService.clearMessages();
@@ -267,6 +279,7 @@ export class InventoryComponent implements OnInit {
 
   exitActiveExtension(): void {
     this.showBulkOnboarding.set(false);
+    this.showCatalogSync.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
   }
@@ -274,6 +287,15 @@ export class InventoryComponent implements OnInit {
   openBulkOnboarding(): void {
     this.activeTab.set('stock');
     this.showBulkOnboarding.set(true);
+    this.showCatalogSync.set(false);
+    this.showPurchaseHistory.set(false);
+    this.showCountHistory.set(false);
+  }
+
+  openCatalogSync(): void {
+    this.activeTab.set('stock');
+    this.showCatalogSync.set(true);
+    this.showBulkOnboarding.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
   }

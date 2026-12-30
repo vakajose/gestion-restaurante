@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="Flujo de anulación de ticket cobrado y destino de stock">
+  <defs>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#b45309"/>
+    </marker>
+    <marker id="arrow-mint" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-coral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9Z" fill="#be123c"/>
+    </marker>
+    <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="320" rx="20" fill="#f6f7f9"/>
+  <rect x="1" y="1" width="958" height="318" rx="19" fill="none" stroke="#d5dee9" stroke-width="1.5"/>
+
+  <!-- Título editorial -->
+  <text x="36" y="42" font-family="DM Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#1e293b">Recorrido de anulación de un ticket cobrado</text>
+  <text x="36" y="62" font-family="DM Sans, Arial, sans-serif" font-size="12" fill="#64748b">Cada paso actualiza tu caja y protege tus existencias sin generar mermas falsas</text>
+
+  <!-- Paso 1: Seleccionar ticket (Azul primario) -->
+  <g filter="url(#card-shadow)">
+    <rect x="36" y="114" width="170" height="106" rx="16" fill="#ffffff" stroke="#5d87ff" stroke-width="2"/>
+    <rect x="36" y="114" width="170" height="8" rx="4" fill="#5d87ff"/>
+    <circle cx="62" cy="146" r="13" fill="#ecf2ff"/>
+    <text x="62" y="151" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="12" font-weight="700" fill="#325ad8">1</text>
+    <text x="82" y="150" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#325ad8">INICIO</text>
+    <text x="52" y="177" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Seleccionar ticket</text>
+    <text x="52" y="196" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Desde el historial del</text>
+    <text x="52" y="210" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">turno pulsa Anular</text>
+  </g>
+
+  <!-- Flecha 1 -> 2 -->
+  <line x1="206" y1="167" x2="250" y2="167" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-slate)"/>
+
+  <!-- Paso 2: Decisión PIN (Ámbar atención) -->
+  <g filter="url(#card-shadow)">
+    <rect x="256" y="106" width="192" height="122" rx="16" fill="#fffbeb" stroke="#ffae1f" stroke-width="2"/>
+    <circle cx="282" cy="136" r="13" fill="#fef3c7"/>
+    <text x="282" y="141" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="12" font-weight="700" fill="#b45309">2</text>
+    <text x="302" y="140" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#b45309">SEGURIDAD</text>
+    <text x="272" y="167" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">¿Pide PIN de supervisor?</text>
+    <text x="272" y="187" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#78350f">• Sí: ingresa la clave</text>
+    <text x="272" y="203" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#78350f">• No: continúa directo</text>
+  </g>
+
+  <!-- Flecha 2 -> 3a (arriba: Reponer) y 3b (abajo: Merma) -->
+  <path d="M448 150 C478 150, 478 124, 512 124" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-mint)"/>
+  <path d="M448 186 C478 186, 478 214, 512 214" fill="none" stroke="#be123c" stroke-width="2" marker-end="url(#arrow-coral)"/>
+  <text x="480" y="114" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0f766e">Intacto</text>
+  <text x="480" y="232" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#be123c">Dañado</text>
+
+  <!-- Paso 3a: Reponer al almacén (Verde) -->
+  <g filter="url(#card-shadow)">
+    <rect x="518" y="88" width="186" height="72" rx="14" fill="#ecfdf5" stroke="#13deb9" stroke-width="2"/>
+    <text x="536" y="116" font-family="DM Sans, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f766e">Reponer al almacén</text>
+    <text x="536" y="136" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Devuelve las unidades</text>
+    <text x="536" y="150" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">a tu stock disponible</text>
+  </g>
+
+  <!-- Paso 3b: Registrar como merma (Coral) -->
+  <g filter="url(#card-shadow)">
+    <rect x="518" y="178" width="186" height="72" rx="14" fill="#fff1f2" stroke="#fa896b" stroke-width="2"/>
+    <text x="536" y="206" font-family="DM Sans, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#be123c">Registrar como merma</text>
+    <text x="536" y="226" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">No regresa al stock;</text>
+    <text x="536" y="240" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">queda como pérdida real</text>
+  </g>
+
+  <!-- Flechas 3a/3b -> 4 -->
+  <path d="M704 124 C728 124, 728 156, 750 156" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-mint)"/>
+  <path d="M704 214 C728 214, 728 180, 750 180" fill="none" stroke="#be123c" stroke-width="2" marker-end="url(#arrow-coral)"/>
+
+  <!-- Paso 4: Resultado final (Naranja énfasis / cierre) -->
+  <g filter="url(#card-shadow)">
+    <rect x="756" y="114" width="168" height="106" rx="16" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+    <rect x="756" y="114" width="168" height="8" rx="4" fill="#ea580c"/>
+    <circle cx="782" cy="146" r="13" fill="#fff3eb"/>
+    <text x="782" y="151" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="12" font-weight="700" fill="#c2410c">✓</text>
+    <text x="802" y="150" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">RESULTADO</text>
+    <text x="772" y="177" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Ticket anulado</text>
+    <text x="772" y="196" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Arqueo actualizado y</text>
+    <text x="772" y="210" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">registro en auditoría</text>
+  </g>
+
+  <!-- Leyenda inferior -->
+  <rect x="36" y="274" width="888" height="28" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="56" cy="288" r="5" fill="#5d87ff"/>
+  <text x="68" y="292" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Inicio de acción</text>
+  <circle cx="192" cy="288" r="5" fill="#ffae1f"/>
+  <text x="204" y="292" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Control / PIN</text>
+  <circle cx="314" cy="288" r="5" fill="#13deb9"/>
+  <text x="326" y="292" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Stock repuesto</text>
+  <circle cx="446" cy="288" r="5" fill="#fa896b"/>
+  <text x="458" y="292" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Merma registrada</text>
+  <circle cx="592" cy="288" r="5" fill="#ea580c"/>
+  <text x="604" y="292" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Cierre actualizado</text>
+</svg>

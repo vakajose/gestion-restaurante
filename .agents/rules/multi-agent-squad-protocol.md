@@ -40,7 +40,7 @@ flowchart TD
 - **Entorno:** Workspace principal del repositorio en sesión interactiva con el usuario.
 - **Misión:**
   1. Conducir Fases 1 (Elicitación) y 2 (Spec-First) de [ADR-0007](../../docs/adr/0007_sdd_software_development_lifecycle.md) en **co-diseño obligatorio** (**Proponer $\rightarrow$ Discutir $\rightarrow$ Definir $\rightarrow$ Confirmar**).
-  2. Preasignar migraciones Flyway (`V(N+1)`, actual `V24`) y congelar contratos `.api` para evitar colisiones.
+  2. Preasignar migraciones Flyway (`V(N+1)`, consultando la última aplicada en `backend/src/main/resources/db/migration/`) y congelar contratos `.api` para evitar colisiones.
   3. Asignar worktrees aislados de Antigravity (`Workspace: "branch"` o `"share"`) a subagentes técnicos e integrar hacia `develop` / `release/sprint-X`.
   4. Activar de forma autónoma e inmediata a `doc-architect` al cierre de toda implementación técnica.
 

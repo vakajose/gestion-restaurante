@@ -193,6 +193,30 @@ export class ConfigurationService {
   }
 
   /**
+   * Consulta el subconjunto público operativo/UI del tenant sin exigir settings:read.
+   */
+  loadRuntimeParameters(
+    scope: ParameterScope = 'BRANCH',
+    category?: ParameterCategory | null,
+    branchId?: string | null
+  ): Observable<SystemParameterDto[]> {
+    if (!this.http) {
+      return of([]);
+    }
+    let params = new HttpParams().set('scope', scope);
+    if (category) {
+      params = params.set('category', category);
+    }
+    if (branchId) {
+      params = params.set('branchId', branchId);
+    }
+    const headers = new HttpHeaders().set('X-Skip-Error-Toast', 'true');
+    return this.http
+      .get<SystemParameterDto[]>('/api/v1/parameters/runtime', { params, headers })
+      .pipe(catchError(() => of([])));
+  }
+
+  /**
    * Consulta silenciosamente el parámetro security.session_inactivity_timeout_minutes
    * a nivel TENANT para sincronizar el temporizador de inactividad sin mostrar toasts ante 403/offline.
    */
@@ -204,7 +228,7 @@ export class ConfigurationService {
     const headers = new HttpHeaders().set('X-Skip-Error-Toast', 'true');
 
     return this.http
-      .get<SystemParameterDto[]>('/api/v1/parameters', { params, headers })
+      .get<SystemParameterDto[]>('/api/v1/parameters/runtime', { params, headers })
       .pipe(
         map((list) => {
           const param = (list || []).find((p) => p.key === SESSION_INACTIVITY_TIMEOUT_PARAM_KEY);
@@ -241,7 +265,7 @@ export class ConfigurationService {
     const headers = new HttpHeaders().set('X-Skip-Error-Toast', 'true');
 
     return this.http
-      .get<SystemParameterDto[]>('/api/v1/parameters', { params, headers })
+      .get<SystemParameterDto[]>('/api/v1/parameters/runtime', { params, headers })
       .pipe(
         map((list) => {
           const param = (list || []).find((p) => p.key === COMPANY_DEFAULT_THEME_PARAM_KEY);

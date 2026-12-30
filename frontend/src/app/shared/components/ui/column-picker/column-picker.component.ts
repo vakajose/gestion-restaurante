@@ -1,5 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  computed,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { IconComponent } from '../icon/icon.component';
 
 export interface TableColumnDef {
@@ -11,9 +20,8 @@ export interface TableColumnDef {
 
 /**
  * Selector dinámico de columnas visibles para tablas ERP (Design System v3.2).
- * Muestra un botón compacto "Columnas" con un popover de checkboxes y acción
- * "Restaurar". La persistencia por tabla/usuario se gestiona en la vista host
- * usando `loadVisibleColumns()` / `saveVisibleColumns()`.
+ * Renderiza el popover con `position: fixed` calculado desde el botón disparador
+ * para evitar recortes dentro de `<app-card>` (`overflow-hidden`) o tablas apiladas (BUG-1103).
  */
 @Component({
   selector: 'app-column-picker',
@@ -22,9 +30,10 @@ export interface TableColumnDef {
   template: `
     <div class="relative inline-block">
       <button
+        #triggerBtn
         type="button"
         [attr.data-testid]="testId()"
-        (click)="isOpen.set(!isOpen())"
+        (click)="toggleOpen()"
         class="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-surface text-xs font-semibold text-bodytext hover:text-link hover:border-primary transition-colors cursor-pointer whitespace-nowrap"
         [attr.aria-expanded]="isOpen()"
         aria-haspopup="menu"
@@ -39,15 +48,18 @@ export interface TableColumnDef {
 
       @if (isOpen()) {
         <div
-          class="fixed inset-0 z-40"
-          (click)="isOpen.set(false)"
+          class="fixed inset-0 z-[9998]"
+          (click)="close()"
           aria-hidden="true"
         ></div>
 
         <div
           role="menu"
           data-testid="column-picker-popover"
-          class="absolute right-0 mt-1.5 w-56 rounded-lg bg-surface border border-border shadow-xl z-50 p-2 space-y-1"
+          [style.top.px]="popoverTop()"
+          [style.left.px]="popoverLeft()"
+          [style.maxHeight.px]="popoverMaxHeight()"
+          class="fixed z-[9999] w-56 overflow-y-auto rounded-lg bg-surface border border-border shadow-xl p-2 space-y-1"
         >
           <div class="flex items-center justify-between px-2 py-1 border-b border-border mb-1">
             <span class="text-[11px] font-bold uppercase tracking-wider text-bodytext">Columnas visibles</span>
@@ -96,12 +108,81 @@ export class ColumnPickerComponent {
 
   readonly visibleKeysChange = output<Set<string>>();
 
+  private readonly triggerBtn = viewChild<ElementRef<HTMLButtonElement>>('triggerBtn');
+
   readonly isOpen = signal(false);
+  readonly popoverTop = signal(0);
+  readonly popoverLeft = signal(0);
+  readonly popoverMaxHeight = signal(320);
 
   readonly visibleCount = computed<number>(() => {
     const visible = this.visibleKeys();
     return this.columns().filter((c) => c.locked || visible.has(c.key)).length;
   });
+
+  toggleOpen(): void {
+    if (this.isOpen()) {
+      this.close();
+      return;
+    }
+    this.updatePopoverPosition();
+    this.isOpen.set(true);
+  }
+
+  close(): void {
+    this.isOpen.set(false);
+  }
+
+  @HostListener('window:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isOpen()) {
+      this.close();
+    }
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    if (this.isOpen()) {
+      this.updatePopoverPosition();
+    }
+  }
+
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    if (this.isOpen()) {
+      this.updatePopoverPosition();
+    }
+  }
+
+  private updatePopoverPosition(): void {
+    const btn = this.triggerBtn()?.nativeElement;
+    if (!btn || typeof window === 'undefined') {
+      return;
+    }
+    const rect = btn.getBoundingClientRect();
+    const popoverWidth = 224; // w-56
+    const gap = 6;
+    const viewportPadding = 8;
+    const estimatedHeight = Math.min(40 + this.columns().length * 32, 320);
+
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const openUpward = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+    if (openUpward) {
+      const maxH = Math.max(140, Math.min(320, spaceAbove - gap));
+      this.popoverMaxHeight.set(maxH);
+      this.popoverTop.set(Math.max(viewportPadding, rect.top - Math.min(estimatedHeight, maxH) - gap));
+    } else {
+      const maxH = Math.max(140, Math.min(320, spaceBelow - gap));
+      this.popoverMaxHeight.set(maxH);
+      this.popoverTop.set(rect.bottom + gap);
+    }
+
+    const desiredLeft = rect.right - popoverWidth;
+    const maxLeft = Math.max(viewportPadding, window.innerWidth - popoverWidth - viewportPadding);
+    this.popoverLeft.set(Math.min(maxLeft, Math.max(viewportPadding, desiredLeft)));
+  }
 
   isVisible(key: string): boolean {
     const col = this.columns().find((c) => c.key === key);

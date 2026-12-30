@@ -2,6 +2,7 @@ package com.restaurant.app.core.inventory.api;
 
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,10 @@ public interface InventoryBridgePort {
     Optional<BigDecimal> getBaseUnitCost(UUID tenantId, UUID branchId, UUID inventoryItemId);
 
     Map<UUID, BigDecimal> getBaseUnitCosts(UUID tenantId, UUID branchId, Collection<UUID> inventoryItemIds);
+
+    default List<InventoryItemSnapshot> listActiveInventorySnapshots(UUID tenantId) {
+        return List.of();
+    }
 
     default Map<UUID, InventoryItemSnapshot> getInventorySnapshots(UUID tenantId, Collection<UUID> inventoryItemIds) {
         return Map.of();

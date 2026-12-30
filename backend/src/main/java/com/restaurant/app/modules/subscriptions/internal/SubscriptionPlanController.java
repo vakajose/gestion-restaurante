@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -40,9 +41,27 @@ class SubscriptionPlanController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('subscription_plans:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
-    public ResponseEntity<List<SubscriptionPlanDto>> listPlans(@RequestParam(required = false) Boolean activeOnly) {
-        return ResponseEntity.ok(planService.listPlans(activeOnly));
+    @PreAuthorize("hasAnyAuthority('subscription_plans:read', 'subscriptions:read', 'customers:read', 'access:checkin', 'access:checkin_kiosk', 'pos:access') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<List<SubscriptionPlanDto>> listPlans(
+        @RequestParam(required = false) Boolean activeOnly,
+        Authentication authentication
+    ) {
+        boolean canManagePlans = hasFullPlanReadPrivilege(authentication);
+        Boolean effectiveActiveOnly = canManagePlans ? activeOnly : Boolean.TRUE;
+        return ResponseEntity.ok(planService.listPlans(effectiveActiveOnly));
+    }
+
+    private boolean hasFullPlanReadPrivilege(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+            .anyMatch(a -> {
+                String auth = a.getAuthority();
+                return "subscription_plans:read".equals(auth)
+                    || "ROLE_ADMIN_TENANT".equals(auth)
+                    || "ROLE_SUPERADMIN".equals(auth);
+            });
     }
 
     @PostMapping

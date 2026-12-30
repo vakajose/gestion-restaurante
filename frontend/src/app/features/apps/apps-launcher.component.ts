@@ -21,7 +21,6 @@ export class AppsLauncherComponent {
   private readonly tenantBindingService = inject(TenantBindingService, { optional: true });
 
   readonly searchQuery = signal<string>('');
-  readonly isCustomizeMode = signal<boolean>(false);
 
   readonly displayFirstName = computed<string>(() => {
     const user = this.authService.currentUser();
@@ -53,10 +52,6 @@ export class AppsLauncherComponent {
     this.searchQuery.set('');
   }
 
-  toggleCustomizeMode(): void {
-    this.isCustomizeMode.update((v) => !v);
-  }
-
   onTogglePin(appId: string, event: Event): void {
     event.preventDefault();
     event.stopPropagation();
@@ -74,8 +69,7 @@ export class AppsLauncherComponent {
     const state = pinned
       ? 'bg-primary/[0.04] dark:bg-primary/15 border-primary/50 ring-1 ring-primary/20 shadow-xs'
       : 'bg-surface dark:bg-darkcard border-border dark:border-darkborder';
-    const customize = this.isCustomizeMode() ? 'ring-2 ring-primary/25' : '';
-    return `${base} ${state} ${customize}`.trim();
+    return `${base} ${state}`;
   }
 
   pinBtnClasses(appId: string): string {

@@ -23,7 +23,7 @@ describe('AuthService', () => {
   function flushSecurityTimeoutRequest(timeoutMinutes = '15'): void {
     const paramReq = httpTesting.expectOne(
       (r) =>
-        r.url === '/api/v1/parameters' &&
+        r.url === '/api/v1/parameters/runtime' &&
         r.params.get('scope') === 'TENANT' &&
         r.params.get('category') === 'SECURITY'
     );

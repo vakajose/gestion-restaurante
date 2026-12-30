@@ -4,7 +4,19 @@
   icon="box-minimalistic"
 >
   <div pageActions class="flex flex-wrap items-center gap-2">
-    @if (activeTab() === 'stock' && !showBulkOnboarding()) {
+    @if (activeTab() === 'stock' && !showBulkOnboarding() && !showCatalogSync()) {
+      @if (hasCatalogAccess()) {
+        <app-button
+          variant="soft-primary"
+          size="sm"
+          iconLeft="refresh"
+          data-testid="open-sync-catalog-btn"
+          (btnClick)="openCatalogSync()"
+        >
+          Sincronizar con Catálogo
+        </app-button>
+      }
+
       <app-button
         variant="outline-primary"
         size="sm"
@@ -129,10 +141,18 @@
 
   <!-- Vistas Operativas -->
   @if (activeTab() === 'stock') {
-    @if (showBulkOnboarding()) {
+    @if (showCatalogSync()) {
+      <app-inventory-catalog-sync
+        [branchId]="activeBranchId() || null"
+        initialDirection="inventory-to-catalog"
+        [catalogCategories]="catalogCategories()"
+        (completed)="onOperationCompleted()"
+      ></app-inventory-catalog-sync>
+    } @else if (showBulkOnboarding()) {
       <app-inventory-bulk-onboarding
         [tenantId]="tenantId()"
         [branchId]="activeBranchId()"
+        [catalogCategories]="catalogCategories()"
         (completed)="onBulkOnboardingCompleted()"
       ></app-inventory-bulk-onboarding>
     } @else {
