@@ -93,7 +93,7 @@ En **`Parámetros del Sistema`** ajustas el comportamiento del restaurante organ
 | **Punto de Venta** | **Tarifa predeterminada de envío Delivery** *(Sucursal · Estándar)* | 🔜 En conexión | Prevista para precargar un monto base; **hoy el envío inicia en Bs. 0,00 hasta que el cajero ingrese el monto**. |
 | **Punto de Venta** | **Política de platos ya preparados al anular** *(Sucursal · Media)* | ✅ Activo *(parcial)* | Define si un plato cocinado anulado pasa a merma definitiva en Kardex (visible hoy) o a reserva reutilizable *(la pantalla visual dedicada de esa reserva llegará en futuras versiones)*. |
 | **Finanzas** | **Monto máximo de gasto en caja chica** *(Sucursal · Media)* | ✅ Activo | Tope por gasto pagado con efectivo del cajón (por defecto Bs. 100,00). |
-| **Finanzas** | **Exigir PIN / autorización al anular pedidos** *(Empresa · Alta)* | ✅ Activo | Hoy toda anulación requiere PIN presencial de supervisor o aprobación en cola remota. |
+| **Finanzas** | **Exigir PIN / autorización al anular pedidos** *(Empresa · Alta)* | ✅ Activo | Toda anulación requiere que un supervisor la autorice, con su PIN en la caja o desde su sesión. El administrador se autoriza solo. |
 | **Finanzas** | **Política de apertura de turno de caja** *(Sucursal · Media)* | ✅ Activo | Permite abrir turno a todos los cajeros autorizados o solo a supervisores. |
 | **Finanzas** | **Modo de concurrencia de turnos en sucursal** *(Sucursal · Alta)* | ✅ Activo | Un solo turno compartido por sucursal o turnos independientes por cada cajero. |
 | **Finanzas** | **Permitir auto-aprobación de gastos propios** *(Sucursal · Media)* | ✅ Activo | Por control dual está desactivado para cajeros; el Administrador de Empresa siempre auto-aprueba sus propios gastos. |

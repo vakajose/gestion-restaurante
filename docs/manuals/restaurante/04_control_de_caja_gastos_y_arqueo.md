@@ -38,17 +38,30 @@ Antes de cobrar debes abrir turno. Puedes hacerlo desde **`Control de Caja`** o 
 
 Aquí ves en tiempo real todos los pedidos emitidos durante el turno seleccionado, sus montos, modalidad y medio de pago.
 
-### Cómo Anular un Pedido Paso a Paso
-Si un cliente cancela a tiempo o hubo un error de cobro en un pedido pagado del turno:
+### Cómo anular una venta paso a paso
+Si un cliente cancela a tiempo o hubo un error al cobrar:
 
-1. Ubica el pedido en **`Ventas y Pedidos`** y pulsa la opción para **Anular**.
-2. Completa los datos requeridos:
-   - **Motivo de Anulación:** explica por qué se cancela el pedido.
-   - **Devolución de Dinero:** indica si devolviste el importe al cliente en **`Efectivo`** *(se restará automáticamente del efectivo esperado en el cajón)* o por medio **`Digital / Transferencia`**.
-   - **Estado en Cocina (si aplica inventario):** indica si el plato **aún no se preparó** (se devuelven los insumos al Kardex) o si **ya fue preparado** (dependiendo de la regla de tu sucursal, se registrará como merma definitiva en inventario o pasará a reserva reutilizable).
-3. **Autorización Obligatoria del Supervisor:** Toda anulación exige respaldo de un supervisor mediante una de estas dos vías:
-   - **Vía Presencial (PIN):** el supervisor ingresa en el teclado en pantalla su **PIN numérico de 4 a 6 dígitos** (configurado previamente en su pantalla `Mi Perfil`). La anulación se ejecuta de inmediato.
-   - **Vía Remota (`Enviar solicitud`):** si el encargado no está junto a la caja, el cajero envía la solicitud. El pedido permanece activo hasta que el supervisor la apruebe desde su teléfono o computadora en **`Finanzas y Arqueos`**. Cuando esté aprobada, vuelve a abrir la anulación del pedido: verás el aviso **"Un supervisor ya autorizó esta anulación"** y podrás confirmarla sin PIN.
+1. Abre el detalle del pedido en **`Ventas y Pedidos`** y pulsa **`Anular venta`**.
+2. Se abre un panel a la derecha. Completa:
+   - **Motivo de la anulación**.
+   - **¿Cómo se devuelve el dinero?** **`Efectivo`** (sale de la caja del turno abierto y resta del efectivo esperado) o **`Digital`** (quien autoriza decide de dónde sale).
+   - **¿Qué pasa con los productos?** Aparece cuando corresponde: si regresan al inventario o se dan de baja.
+3. Pulsa **`Solicitar anulación`**. La venta no cambia hasta que se autorice.
+
+### Cómo se autoriza
+- **En la caja, con PIN:** en la pestaña **`Autorizaciones`** pulsa **`Autorizar con PIN`**. El supervisor escribe su PIN y la venta queda anulada en ese momento.
+- **A distancia:** el supervisor la aprueba desde **`Finanzas y Arqueos`**. Después, en la caja, abre el pedido y pulsa **`Anular venta`**: ya no se pide PIN.
+- **Si quien anula es el administrador** (o un supervisor con permiso para autorizarse), el botón dice directamente **`Anular venta`**.
+
+### Devoluciones digitales
+Quien autoriza indica de dónde sale el dinero. No hay una opción marcada de antemano:
+- **De la caja digital de este turno.**
+- **La asume el administrador, fuera del sistema** (por ejemplo, desde su cuenta personal).
+
+### Dónde quedan registradas
+Cada devolución aparece en el detalle del turno, en **`Devoluciones`**, con la venta, el monto, el medio, de dónde salió el dinero, quién la pidió y quién la autorizó.
+
+> **Sin turno abierto no se puede anular.** La devolución siempre se registra en un turno. Si no hay ninguno, el administrador abre uno, registra la devolución y lo cierra; queda bajo su responsabilidad. Si la venta era de un turno anterior, se marca así y el turno antiguo no cambia.
 
 ---
 

@@ -396,6 +396,7 @@ erDiagram
     cash_shifts ||--|{ shift_reconciliations : "cuadres_V64"
     cash_shifts ||--o{ shift_participants : "vendedores_V64"
     cash_shifts ||--o{ shift_events : "historial_V64"
+    cash_shifts ||--o{ refund_records : "devoluciones_V66"
 
     orders ||--o{ order_stock_applications : "constancia_V65"
     order_stock_applications ||--o{ order_stock_application_lines : "resultado_V65"
@@ -613,8 +614,27 @@ erDiagram
         text decision_notes
         varchar decision_channel "IN_SITU_PIN|REMOTE_SESSION"
         jsonb payload_json "V63 datos propios del tipo de solicitud"
+        varchar refund_source "V66 origen elegido en una devolución digital"
         timestamptz created_at
         timestamptz decided_at
+    }
+
+    refund_records {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid order_id UK "UUID lógico"
+        varchar ticket_number
+        uuid shift_id FK "turno abierto donde se registra"
+        uuid sale_shift_id "turno de la venta"
+        numeric amount
+        varchar method "CASH|DIGITAL"
+        varchar source "DRAWER|BUSINESS_ACCOUNT|EXTERNAL|NOT_RECORDED"
+        varchar reason
+        uuid authorization_id
+        uuid requested_by
+        uuid authorized_by
+        timestamptz created_at
     }
 
     shift_menu_assignments {

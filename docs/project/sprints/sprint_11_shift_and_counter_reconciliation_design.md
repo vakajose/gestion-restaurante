@@ -91,10 +91,10 @@ Toda devolución requiere autorización previa.
 
 **Anulación sin turno abierto (decidido el 31/12/2026):** la decide el administrador. Si decide devolver, abre un turno, registra la devolución y lo cierra; queda bajo su responsabilidad. Su autorización es automática si tiene el permiso.
 
-Lectura por confirmar antes de construir:
+Reglas de construcción (aceptadas el 31/12/2026):
 - Toda devolución se registra en un turno abierto, también la que asume el administrador, que no cambia importes.
 - Con caja compartida, si un cajero la tiene abierta, ese es el turno abierto y la devolución se registra allí.
-- La autoaprobación sigue la regla de los gastos (`finance.expense_allow_self_approval`): el administrador siempre; quien solo tiene permiso de aprobar, si el parámetro lo permite. Hoy las anulaciones no tienen esta regla y `finance.require_supervisor_pin_cancel` no se lee.
+- La autoaprobación sigue la regla de los gastos (`finance.expense_allow_self_approval`): el administrador siempre; quien solo tiene permiso de aprobar, si el parámetro lo permite. `finance.require_supervisor_pin_cancel` sigue sin leerse.
 
 ## 4. Mostrador y almacenes
 
@@ -264,7 +264,7 @@ erDiagram
     cash_shifts ||--|{ shift_reconciliations : "caja y mostrador"
     cash_shifts ||--o{ shift_participants : "quién operó"
     cash_shifts ||--o{ shift_events : "historial"
-    cash_shifts |o--o{ refund_records : "devoluciones"
+    cash_shifts ||--o{ refund_records : "devoluciones"
     inventory_warehouses ||--o{ branch_stock : contiene
     inventory_warehouses ||--o{ kardex_movements : registra
     inventory_warehouses ||--o{ inventory_count_sessions : cuenta
@@ -306,7 +306,7 @@ erDiagram
     }
     refund_records {
         uuid order_id "UUID lógico"
-        uuid shift_id "vacío si la asume el administrador"
+        uuid shift_id "turno abierto donde se registra"
         varchar method "CASH, DIGITAL"
         varchar source "DRAWER, BUSINESS_ACCOUNT, EXTERNAL"
         numeric amount
@@ -343,7 +343,7 @@ erDiagram
 Cada etapa se entrega verificada y utilizable.
 
 1. **Prototipos** en Stitch, proyecto `TectonERP` (§6.4), para validación del ingeniero. Las filas para móvil ya están construidas y aplicadas en Caja (`TASK-1135`).
-2. **Turno:** migración hexagonal sin cambiar comportamiento (hecha, `TASK-1136`); estados nuevos, cierre ciego y propiedad (hechos, `TASK-1137`). Faltan devoluciones (§3.3 y P5) y permisos.
+2. **Turno:** migración hexagonal sin cambiar comportamiento (hecha, `TASK-1136`); estados nuevos, cierre ciego y propiedad (hechos, `TASK-1137`). Devoluciones (§3.3 y P5) hechas en `TASK-1128`. De los permisos (§7), los de almacenes y los de Supervisión de Ventas se construyen con sus etapas (3 a 5), porque aún no hay pantallas que proteger.
 3. **Supervisión de Ventas:** jornadas, turnos, revisión única y autorizaciones.
 4. **Almacenes:** mostradores, almacenes, traslados y política de stock.
 5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición.
