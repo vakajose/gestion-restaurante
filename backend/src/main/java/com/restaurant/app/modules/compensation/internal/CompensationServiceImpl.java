@@ -12,6 +12,8 @@ import com.restaurant.app.modules.compensation.api.CompensationPeriodUnit;
 import com.restaurant.app.modules.compensation.api.CompensationPolicyConfigDto;
 import com.restaurant.app.modules.compensation.api.CompensationPolicyDto;
 import com.restaurant.app.modules.compensation.api.CompensationPublicApi;
+import com.restaurant.app.modules.compensation.internal.application.AttributionService;
+import com.restaurant.app.modules.compensation.internal.infrastructure.BranchActivityAdapter;
 import com.restaurant.app.modules.compensation.api.CompensationReportSnapshotDto;
 import com.restaurant.app.modules.compensation.api.CompensationReportSummaryDto;
 import com.restaurant.app.modules.compensation.api.CreateCompensationPolicyRequest;
@@ -81,6 +83,7 @@ class CompensationServiceImpl implements CompensationPublicApi {
     private final SubscriptionPublicApi subscriptionPublicApi;
     private final BranchPublicApi branchPublicApi;
     private final ConfigurationPublicApi configurationPublicApi;
+    private final AttributionService attributionService;
 
     CompensationServiceImpl(
         CompensationPolicyRepository catalogPolicyRepository,
@@ -93,7 +96,8 @@ class CompensationServiceImpl implements CompensationPublicApi {
         SchedulingPublicApi schedulingPublicApi,
         SubscriptionPublicApi subscriptionPublicApi,
         BranchPublicApi branchPublicApi,
-        ConfigurationPublicApi configurationPublicApi
+        ConfigurationPublicApi configurationPublicApi,
+        AttributionService attributionService
     ) {
         this.catalogPolicyRepository = catalogPolicyRepository;
         this.assignmentRepository = assignmentRepository;
@@ -104,6 +108,7 @@ class CompensationServiceImpl implements CompensationPublicApi {
         this.staffPublicApi = staffPublicApi;
         this.schedulingPublicApi = schedulingPublicApi;
         this.subscriptionPublicApi = subscriptionPublicApi;
+        this.attributionService = attributionService;
         this.branchPublicApi = branchPublicApi;
         this.configurationPublicApi = configurationPublicApi;
     }
@@ -401,6 +406,13 @@ class CompensationServiceImpl implements CompensationPublicApi {
             tenantId, effectiveBranchId, fromUtc, toExclusiveUtc
         );
 
+        AttributionService.Result attribution = attributionService.attribute(
+            tenantId,
+            effectiveBranchId,
+            BranchActivityAdapter.visitsOf(rawAttendances),
+            BranchActivityAdapter.worked(branchShifts)
+        );
+
         ShiftAttendanceEvaluator.EvaluationResult eval = ShiftAttendanceEvaluator.evaluate(
             branchZone,
             branchShifts,
@@ -408,7 +420,8 @@ class CompensationServiceImpl implements CompensationPublicApi {
             dedupMinutes,
             staffMemberId,
             disciplineId,
-            timeRangeLabel
+            timeRangeLabel,
+            attribution.byVisit()
         );
 
         // Cargar asignaciones históricas del colaborador + políticas asociadas
@@ -454,7 +467,8 @@ class CompensationServiceImpl implements CompensationPublicApi {
                     line.disciplineMode(),
                     line.coverageStatus(),
                     shiftValidAttendances,
-                    eval.globalValidAttendancesBySubscription()
+                    eval.globalValidAttendancesBySubscription(),
+                    attribution.shares()
                 )
             );
 
@@ -955,7 +969,8 @@ class CompensationServiceImpl implements CompensationPublicApi {
             == com.restaurant.app.modules.compensation.api.SessionValuationBasis.ASSIGNED_CAPACITY
             ? config.workingDaysDivisor()
             : null;
-        return new CompensationPolicyConfigDto(config.effectiveSessionValuationBasis(), workingDays);
+        return new CompensationPolicyConfigDto(
+            config.effectiveSessionValuationBasis(), workingDays, config.effectiveMultiAccessCapMode());
     }
 
     private BigDecimal sumManualLines(List<SettlementManualLineRequest> lines) {

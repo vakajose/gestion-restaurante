@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.compensation.internal;
 
+import com.restaurant.app.modules.compensation.internal.domain.DisciplineShare;
+import com.restaurant.app.modules.compensation.internal.domain.ShareKey;
 import com.restaurant.app.modules.compensation.api.CompensationMode;
 import com.restaurant.app.modules.compensation.api.PlanSessionBreakdownDto;
 import com.restaurant.app.modules.scheduling.api.DisciplineMode;
@@ -37,9 +39,22 @@ interface CompensationStrategy {
         DisciplineMode disciplineMode,
         ShiftCoverageStatus coverageStatus,
         List<GrantedAttendanceRecordDto> validAttendances,
-        Map<UUID, Long> globalValidAttendancesBySubscription
+        Map<UUID, Long> globalValidAttendancesBySubscription,
+        Map<ShareKey, DisciplineShare> shares
     ) {
+        /** Sin reparto por disciplina: cada contrato se divide entre todos sus ingresos. */
+        public ShiftCalculationContext(
+            LocalDate periodFrom, LocalDate periodTo, CompensationPolicySnapshot policy, String shiftKey,
+            LocalDate shiftDate, LocalTime startTime, LocalTime endTime, BigDecimal hoursWorked, UUID disciplineId,
+            String disciplineName, DisciplineMode disciplineMode, ShiftCoverageStatus coverageStatus,
+            List<GrantedAttendanceRecordDto> validAttendances, Map<UUID, Long> globalValidAttendancesBySubscription
+        ) {
+            this(periodFrom, periodTo, policy, shiftKey, shiftDate, startTime, endTime, hoursWorked, disciplineId,
+                disciplineName, disciplineMode, coverageStatus, validAttendances, globalValidAttendancesBySubscription, Map.of());
+        }
+
         public ShiftCalculationContext {
+            shares = shares != null ? Map.copyOf(shares) : Map.of();
             validAttendances = validAttendances != null ? List.copyOf(validAttendances) : List.of();
             globalValidAttendancesBySubscription = globalValidAttendancesBySubscription != null
                 ? Map.copyOf(globalValidAttendancesBySubscription)

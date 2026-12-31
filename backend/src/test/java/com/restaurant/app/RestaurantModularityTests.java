@@ -118,7 +118,9 @@ class RestaurantModularityTests {
         for (String flow : List.of(
             "com.restaurant.app.core.recovery.internal",
             "com.restaurant.app.modules.finance.internal",
-            "com.restaurant.app.modules.inventory.internal.orderstock"
+            "com.restaurant.app.modules.inventory.internal.orderstock",
+            "com.restaurant.app.modules.compensation.internal",
+            "com.restaurant.app.modules.subscriptions.internal.disciplines"
         )) {
             classes()
                 .that().resideInAPackage(flow + ".domain..")

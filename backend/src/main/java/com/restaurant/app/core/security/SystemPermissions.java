@@ -90,6 +90,7 @@ public final class SystemPermissions {
     public static final String COMPENSATION_READ = "compensation:read";
     public static final String COMPENSATION_WRITE = "compensation:write";
     public static final String COMPENSATION_APPROVE = "compensation:approve";
+    public static final String COMPENSATION_OVERRIDE_ATTENDANCE = "compensation:override_attendance";
 
     public static final Set<String> ALL_PERMISSIONS = Collections.unmodifiableSet(new LinkedHashSet<>(Set.of(
         COMPANY_READ, COMPANY_WRITE,
@@ -107,7 +108,7 @@ public final class SystemPermissions {
         ACCESS_CHECKIN, ACCESS_CHECKIN_KIOSK, ACCESS_LIVE_FEED, ACCESS_LOGS_READ,
         STAFF_READ, STAFF_WRITE, STAFF_DELETE,
         SCHEDULING_READ, SCHEDULING_WRITE, SCHEDULING_DELETE,
-        COMPENSATION_READ, COMPENSATION_WRITE, COMPENSATION_APPROVE
+        COMPENSATION_READ, COMPENSATION_WRITE, COMPENSATION_APPROVE, COMPENSATION_OVERRIDE_ATTENDANCE
     )));
 
     private static final List<PermissionCatalogItemDto> CATALOG_ITEMS = List.of(
@@ -181,7 +182,8 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(SCHEDULING_DELETE, "Archivar Turnos, Disciplinas y Salones", "Permite enviar plantillas, disciplinas o salones sin dependencias a la Papelera", "SCHEDULING"),
         new PermissionCatalogItemDto(COMPENSATION_READ, "Ver Evaluación de Turnos y Cortes de Pago", "Permite consultar cruces Turnos × Asistencias, políticas y cortes operativos", "COMPENSATION"),
         new PermissionCatalogItemDto(COMPENSATION_WRITE, "Gestionar Políticas y Borradores de Pago", "Permite configurar políticas y generar o editar borradores de liquidación", "COMPENSATION"),
-        new PermissionCatalogItemDto(COMPENSATION_APPROVE, "Aprobar, Pagar o Anular Cortes de Pago", "Autoriza aprobar, marcar como pagado o anular cortes de compensación de personal", "COMPENSATION")
+        new PermissionCatalogItemDto(COMPENSATION_APPROVE, "Aprobar, Pagar o Anular Cortes de Pago", "Autoriza aprobar, marcar como pagado o anular cortes de compensación de personal", "COMPENSATION"),
+        new PermissionCatalogItemDto(COMPENSATION_OVERRIDE_ATTENDANCE, "Ajustar Disciplina de un Ingreso", "Permite corregir a qué disciplina cuenta el ingreso de un socio", "COMPENSATION")
     );
 
     public static List<PermissionCatalogItemDto> getPermissionsCatalog() {

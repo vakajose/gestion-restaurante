@@ -11,6 +11,7 @@ import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.subscriptions.api.BranchScope;
+import com.restaurant.app.modules.subscriptions.internal.disciplines.application.PlanDisciplineService;
 import com.restaurant.app.modules.subscriptions.api.CatalogItemKind;
 import com.restaurant.app.modules.subscriptions.api.CreateSubscriptionPlanRequest;
 import com.restaurant.app.modules.subscriptions.api.PlanMode;
@@ -47,6 +48,7 @@ class SubscriptionPlanServiceImpl {
     private final BranchPublicApi branchPublicApi;
     private final CustomerSubscriptionRepository customerSubscriptionRepository;
     private final ObjectProvider<CatalogPublicApi> catalogPublicApiProvider;
+    private final PlanDisciplineService planDisciplines;
 
     SubscriptionPlanServiceImpl(
         SubscriptionPlanRepository planRepository,
@@ -54,7 +56,7 @@ class SubscriptionPlanServiceImpl {
         SubscriptionPlanTriggerRepository planTriggerRepository,
         BranchPublicApi branchPublicApi
     ) {
-        this(planRepository, planBranchRepository, planTriggerRepository, branchPublicApi, null, null);
+        this(planRepository, planBranchRepository, planTriggerRepository, branchPublicApi, null, null, null);
     }
 
     @Autowired
@@ -64,8 +66,10 @@ class SubscriptionPlanServiceImpl {
         SubscriptionPlanTriggerRepository planTriggerRepository,
         BranchPublicApi branchPublicApi,
         ObjectProvider<CustomerSubscriptionRepository> customerSubscriptionRepositoryProvider,
-        ObjectProvider<CatalogPublicApi> catalogPublicApiProvider
+        ObjectProvider<CatalogPublicApi> catalogPublicApiProvider,
+        PlanDisciplineService planDisciplines
     ) {
+        this.planDisciplines = planDisciplines;
         this.planRepository = planRepository;
         this.planBranchRepository = planBranchRepository;
         this.planTriggerRepository = planTriggerRepository;
@@ -156,6 +160,10 @@ class SubscriptionPlanServiceImpl {
             req.selectionPriority()
         );
         SubscriptionPlan saved = planRepository.save(plan);
+        if (planDisciplines != null) {
+            planDisciplines.requireStillAvailable(
+                tenantId, saved.getId(), ContractLookupAdapter.onlyBranch(saved.getBranchScope(), saved.getDefaultBranchId()));
+        }
         List<UUID> savedBranches = syncPlanBranches(tenantId, saved.getId(), saved.getBranchScope(), req.allowedBranchIds());
         List<PlanTriggerDto> triggers = planTriggerRepository.findByPlanIdAndTenantId(planId, tenantId).stream()
             .map(this::toTriggerDto)

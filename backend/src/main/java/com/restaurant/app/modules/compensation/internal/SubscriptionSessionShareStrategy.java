@@ -1,6 +1,9 @@
 package com.restaurant.app.modules.compensation.internal;
 
 import com.restaurant.app.modules.compensation.api.CompensationMode;
+import com.restaurant.app.modules.compensation.api.MultiAccessCapMode;
+import com.restaurant.app.modules.compensation.internal.domain.DisciplineShare;
+import com.restaurant.app.modules.compensation.internal.domain.ShareKey;
 import com.restaurant.app.modules.compensation.api.PlanSessionBreakdownDto;
 import com.restaurant.app.modules.compensation.api.SessionValuationBasis;
 import com.restaurant.app.modules.subscriptions.api.GrantedAttendanceRecordDto;
@@ -51,7 +54,7 @@ class SubscriptionSessionShareStrategy implements CompensationStrategy {
         BigDecimal totalSessionRaw = BigDecimal.ZERO;
 
         for (GrantedAttendanceRecordDto rec : ctx.validAttendances()) {
-            BigDecimal vrs = computeSessionReferenceValue(rec, ctx.periodFrom(), ctx.periodTo(), basis, workingDaysDivisor, ctx.globalValidAttendancesBySubscription());
+            BigDecimal vrs = computeSessionReferenceValue(rec, ctx, basis, workingDaysDivisor);
             totalSessionRaw = totalSessionRaw.add(vrs);
 
             UUID planKey = rec.planId() != null ? rec.planId() : UNKNOWN_PLAN_ID;
@@ -79,13 +82,15 @@ class SubscriptionSessionShareStrategy implements CompensationStrategy {
 
     private BigDecimal computeSessionReferenceValue(
         GrantedAttendanceRecordDto rec,
-        LocalDate evalFrom,
-        LocalDate evalTo,
+        ShiftCalculationContext ctx,
         SessionValuationBasis basis,
-        Integer workingDaysDivisor,
-        Map<UUID, Long> globalSubCounts
+        Integer workingDaysDivisor
     ) {
+        DisciplineShare share = shareOf(rec, ctx);
         BigDecimal paid = rec.subscriptionPaidAmount() != null ? rec.subscriptionPaidAmount() : BigDecimal.ZERO;
+        if (share != null) {
+            paid = paid.multiply(share.weightPct()).divide(HUNDRED, INTERNAL_SCALE, RoundingMode.HALF_UP);
+        }
         if (paid.compareTo(BigDecimal.ZERO) <= 0) {
             return BigDecimal.ZERO.setScale(INTERNAL_SCALE, RoundingMode.HALF_UP);
         }
@@ -103,19 +108,30 @@ class SubscriptionSessionShareStrategy implements CompensationStrategy {
             long divisor = (workingDaysDivisor != null && workingDaysDivisor > 0 && workingDaysDivisor < subTotalDays)
                 ? workingDaysDivisor
                 : subTotalDays;
-            return paid.divide(BigDecimal.valueOf(divisor), INTERNAL_SCALE, RoundingMode.HALF_UP);
+            long visitsThatDay = share != null && ctx.policy().config().effectiveMultiAccessCapMode() == MultiAccessCapMode.DAILY_BUDGET_SPLIT
+                ? Math.max(1L, share.validByDay().getOrDefault(ctx.shiftDate(), 1L))
+                : 1L;
+            return paid.divide(BigDecimal.valueOf(divisor * visitsThatDay), INTERNAL_SCALE, RoundingMode.HALF_UP);
         }
 
         // EFFECTIVE_ATTENDANCES con Prorrateo Determinístico (Opción B)
-        long overlapDays = resolveOverlapDays(rec.subscriptionStartDate(), rec.subscriptionEndDate(), evalFrom, evalTo, subTotalDays);
+        long overlapDays = resolveOverlapDays(
+            rec.subscriptionStartDate(), rec.subscriptionEndDate(), ctx.periodFrom(), ctx.periodTo(), subTotalDays);
         BigDecimal periodAmount = paid
             .multiply(BigDecimal.valueOf(overlapDays))
             .divide(BigDecimal.valueOf(subTotalDays), INTERNAL_SCALE, RoundingMode.HALF_UP);
 
-        long totalSubValidInPeriod = rec.subscriptionId() != null
-            ? Math.max(1L, globalSubCounts.getOrDefault(rec.subscriptionId(), 1L))
-            : 1L;
+        long totalSubValidInPeriod = share != null
+            ? Math.max(1L, share.validInPeriod())
+            : rec.subscriptionId() != null
+                ? Math.max(1L, ctx.globalValidAttendancesBySubscription().getOrDefault(rec.subscriptionId(), 1L))
+                : 1L;
         return periodAmount.divide(BigDecimal.valueOf(totalSubValidInPeriod), INTERNAL_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private DisciplineShare shareOf(GrantedAttendanceRecordDto rec, ShiftCalculationContext ctx) {
+        DisciplineShare share = ctx.shares().get(new ShareKey(rec.subscriptionId(), ctx.disciplineId()));
+        return share != null ? share : ctx.shares().get(new ShareKey(rec.subscriptionId(), null));
     }
 
     private long resolveSubscriptionTotalDays(GrantedAttendanceRecordDto rec) {

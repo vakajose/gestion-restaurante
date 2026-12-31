@@ -2,6 +2,9 @@ package com.restaurant.app.modules.compensation.internal;
 
 import com.restaurant.app.modules.compensation.api.CompensationMode;
 import com.restaurant.app.modules.compensation.api.CompensationPolicyConfigDto;
+import com.restaurant.app.modules.compensation.api.MultiAccessCapMode;
+import com.restaurant.app.modules.compensation.internal.domain.DisciplineShare;
+import com.restaurant.app.modules.compensation.internal.domain.ShareKey;
 import com.restaurant.app.modules.compensation.api.PlanSessionBreakdownDto;
 import com.restaurant.app.modules.compensation.api.SessionValuationBasis;
 import com.restaurant.app.modules.scheduling.api.DisciplineMode;
@@ -168,6 +171,55 @@ class SubscriptionSessionShareStrategyTest {
             .findFirst().orElseThrow();
         assertThat(packRow.catalogFallbackUsed()).isTrue();
         assertThat(packRow.totalSessionValue()).isEqualByComparingTo("15.00");
+    }
+
+    private static final LocalDate DEC_1 = LocalDate.of(2026, 12, 1);
+    private static final LocalDate DEC_31 = LocalDate.of(2026, 12, 31);
+
+    private BigDecimal valueOfOneVisit(
+        PlanMode mode, String paid, Integer sessions, SessionValuationBasis basis, Integer divisor,
+        MultiAccessCapMode cap, String weightPct, long visitsInPeriod, long visitsThatDay
+    ) {
+        UUID subId = UUID.randomUUID();
+        UUID disciplineId = UUID.randomUUID();
+        GrantedAttendanceRecordDto visit = attendance(
+            UUID.randomUUID(), subId, UUID.randomUUID(), "Combo", mode, DEC_1, DEC_31, new BigDecimal(paid), sessions, 31, false);
+        CompensationPolicySnapshot policy = new CompensationPolicySnapshot(
+            UUID.randomUUID(), "Coach 100%", CompensationMode.SUBSCRIPTION_SESSION_SHARE, null, new BigDecimal("100"),
+            new CompensationPolicyConfigDto(basis, divisor, cap));
+        LocalDate shiftDate = LocalDate.of(2026, 12, 16);
+        return strategy.evaluateShift(new CompensationStrategy.ShiftCalculationContext(
+            DEC_1, DEC_31, policy, "shift-1", shiftDate, LocalTime.of(8, 0), LocalTime.of(10, 0), new BigDecimal("2.00"),
+            disciplineId, "CrossFit", DisciplineMode.DIRECTED_CLASS, ShiftCoverageStatus.COVERED, List.of(visit), Map.of(subId, 99L),
+            Map.of(new ShareKey(subId, disciplineId),
+                new DisciplineShare(new BigDecimal(weightPct), visitsInPeriod, Map.of(shiftDate, visitsThatDay)))
+        )).totalSessionValue();
+    }
+
+    @Test
+    void comboPaysEachDisciplineFromItsOwnShare() {
+        assertThat(valueOfOneVisit(PlanMode.DURATION, "300", null, SessionValuationBasis.EFFECTIVE_ATTENDANCES, null,
+            null, "70", 10, 1)).isEqualByComparingTo("21.00");
+    }
+
+    @Test
+    void sessionPackAppliesTheShareToTheSessionValue() {
+        assertThat(valueOfOneVisit(PlanMode.SESSION_PACK, "240", 12, SessionValuationBasis.EFFECTIVE_ATTENDANCES, null,
+            null, "70", 3, 1)).isEqualByComparingTo("14.00");
+    }
+
+    @Test
+    void assignedCapacitySplitsOneDailyQuotaAmongTheVisitsOfTheDay() {
+        assertThat(valueOfOneVisit(PlanMode.DURATION, "260", null, SessionValuationBasis.ASSIGNED_CAPACITY, 26,
+            null, "100", 2, 2)).isEqualByComparingTo("5.00");
+        assertThat(valueOfOneVisit(PlanMode.DURATION, "260", null, SessionValuationBasis.ASSIGNED_CAPACITY, 26,
+            MultiAccessCapMode.UNCAPPED, "100", 2, 2)).isEqualByComparingTo("10.00");
+    }
+
+    @Test
+    void dailyCapLeavesEffectiveAttendancesAsTheyWere() {
+        assertThat(valueOfOneVisit(PlanMode.DURATION, "300", null, SessionValuationBasis.EFFECTIVE_ATTENDANCES, null,
+            MultiAccessCapMode.DAILY_BUDGET_SPLIT, "100", 10, 2)).isEqualByComparingTo("30.00");
     }
 
     private GrantedAttendanceRecordDto attendance(

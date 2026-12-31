@@ -120,7 +120,9 @@ public sealed interface AttributionOutcome {
 - **Según prioridad del plan:** gana la de menor `attribution_priority` que todavía no alcanzó su `daily_limit` del día.
 - **Según orden de llegada:** ignora la prioridad y el cupo del plan; cada ingreso, en orden de llegada, va primero a las clases dirigidas activas y después a las áreas abiertas.
 - **Horario habitual del contrato:** la franja acepta desde los minutos previos hasta su fin. Se evalúa sobre todo el día antes de repartir cupos con la cascada.
-- **Un ingreso cuenta solo si un turno de esa disciplina lo cubre**, también cuando lo asigna el operador.
+- **Un ingreso se paga a un coach solo si un turno suyo de esa disciplina lo cubre**, también cuando lo asigna el operador.
+- **El ajuste manual y el horario habitual gastan cupo:** al asignar un ingreso a una disciplina con cupo, los demás ingresos automáticos del día pueden pasar a la siguiente.
+- **Sin el paso *Asignación manual del operador* en la regla**, no se admiten ajustes.
 
 3. **Estado `UNRESOLVED` (solo red de seguridad resiliente):** En operación normal con `PRIORITY_CASCADE` al final de la cadena, prácticamente el 100% resuelve automáticamente; `UNRESOLVED` solo actúa como *fail-safe* sin errores ni pagos inventados cuando el admin elige intencionalmente operar sin respaldo (ej. solo `["OPERATOR_OVERRIDE"]` o ingreso fuera de todo horario).
 

@@ -1,6 +1,7 @@
 package com.restaurant.app.modules.compensation.internal;
 
 import com.restaurant.app.modules.compensation.api.ShiftEvaluationLineDto;
+import com.restaurant.app.modules.compensation.internal.domain.Attribution;
 import com.restaurant.app.modules.scheduling.api.CalendarShiftDto;
 import com.restaurant.app.modules.scheduling.api.DisciplineMode;
 import com.restaurant.app.modules.subscriptions.api.GrantedAttendanceRecordDto;
@@ -69,11 +70,32 @@ final class ShiftAttendanceEvaluator {
         UUID filterDisciplineId,
         String filterTimeRangeLabel
     ) {
+        return evaluate(branchZone, allBranchShifts, rawAttendances, dedupWindowMinutes, filterStaffMemberId,
+            filterDisciplineId, filterTimeRangeLabel, Map.of());
+    }
+
+    /**
+     * @param attributions ingresos de planes con disciplinas, ya repartidos; el resto se cuenta por horario
+     */
+    static EvaluationResult evaluate(
+        ZoneId branchZone,
+        List<CalendarShiftDto> allBranchShifts,
+        List<GrantedAttendanceRecordDto> rawAttendances,
+        int dedupWindowMinutes,
+        UUID filterStaffMemberId,
+        UUID filterDisciplineId,
+        String filterTimeRangeLabel,
+        Map<UUID, Attribution> attributions
+    ) {
         List<CalendarShiftDto> workedShifts = (allBranchShifts == null ? List.<CalendarShiftDto>of() : allBranchShifts).stream()
             .filter(s -> s.coverageStatus() != null && s.coverageStatus().countsAsWorkedShift())
             .toList();
 
-        AttendanceDeduplicator.Result dedup = AttendanceDeduplicator.deduplicate(rawAttendances, dedupWindowMinutes);
+        AttendanceDeduplicator.Result dedup = AttendanceDeduplicator.deduplicate(
+            (rawAttendances == null ? List.<GrantedAttendanceRecordDto>of() : rawAttendances).stream()
+                .filter(record -> !attributions.containsKey(record.id()))
+                .toList(),
+            dedupWindowMinutes);
         Set<UUID> validIds = new HashSet<>();
         Map<UUID, Long> globalValidBySub = new HashMap<>();
         for (GrantedAttendanceRecordDto rec : dedup.validRecords()) {
@@ -99,56 +121,19 @@ final class ShiftAttendanceEvaluator {
             LocalTime time = local.toLocalTime();
             List<CalendarShiftDto> dayShifts = shiftsByDate.getOrDefault(date, List.of());
 
-            List<CalendarShiftDto> matching = dayShifts.stream()
+            Attribution attribution = attributions.get(raw.id());
+            if (attribution != null) {
+                for (Attribution.Credit credit : attribution.credits()) {
+                    List<CalendarShiftDto> own = dayShifts.stream()
+                        .filter(shift -> credit.shiftKeys().contains(shift.shiftKey()))
+                        .toList();
+                    record(own, raw, !credit.duplicate(), accByShiftKey);
+                }
+                continue;
+            }
+            record(dayShifts.stream()
                 .filter(s -> !time.isBefore(s.startTime()) && time.isBefore(s.endTime()))
-                .toList();
-            if (matching.isEmpty()) {
-                continue;
-            }
-
-            boolean isValidDedup = validIds.contains(raw.id());
-            if (matching.size() == 1) {
-                ShiftAccumulator acc = accByShiftKey.get(matching.getFirst().shiftKey());
-                acc.recordRaw();
-                if (isValidDedup) {
-                    acc.recordValid(raw);
-                }
-                continue;
-            }
-
-            // Franja solapada (>1 turno activo en el mismo horario)
-            for (CalendarShiftDto m : matching) {
-                accByShiftKey.get(m.shiftKey()).markOverlap(null);
-            }
-            CalendarShiftDto openDefaultTarget = resolveOpenDefaultShift(matching);
-            if (openDefaultTarget != null) {
-                ShiftAccumulator targetAcc = accByShiftKey.get(openDefaultTarget.shiftKey());
-                targetAcc.markOverlap(
-                    "Franja con " + matching.size() + " turnos solapados: los ingresos generales se agrupan en esta disciplina abierta por defecto."
-                );
-                targetAcc.recordRaw();
-                if (isValidDedup) {
-                    targetAcc.recordValid(raw);
-                }
-                for (CalendarShiftDto peer : matching) {
-                    if (!peer.shiftKey().equals(openDefaultTarget.shiftKey())) {
-                        accByShiftKey.get(peer.shiftKey()).markOverlap(
-                            "Franja solapada con disciplina abierta por defecto (" + openDefaultTarget.disciplineName() + "): valida manualmente."
-                        );
-                    }
-                }
-            } else {
-                for (CalendarShiftDto m : matching) {
-                    ShiftAccumulator acc = accByShiftKey.get(m.shiftKey());
-                    acc.markOverlap(
-                        "Franja con " + matching.size() + " turnos solapados sin disciplina abierta por defecto: revisa la atribución."
-                    );
-                    acc.recordRaw();
-                    if (isValidDedup) {
-                        acc.recordValid(raw);
-                    }
-                }
-            }
+                .toList(), raw, validIds.contains(raw.id()), accByShiftKey);
         }
 
         String normalizedTimeRange = filterTimeRangeLabel != null && !filterTimeRangeLabel.isBlank()
@@ -221,6 +206,59 @@ final class ShiftAttendanceEvaluator {
             validRecordsByShiftKey,
             globalValidBySub
         );
+    }
+
+    private static void record(
+        List<CalendarShiftDto> matching,
+        GrantedAttendanceRecordDto raw,
+        boolean isValidDedup,
+        Map<String, ShiftAccumulator> accByShiftKey
+    ) {
+            if (matching.isEmpty()) {
+                return;
+            }
+            if (matching.size() == 1) {
+                ShiftAccumulator acc = accByShiftKey.get(matching.getFirst().shiftKey());
+                acc.recordRaw();
+                if (isValidDedup) {
+                    acc.recordValid(raw);
+                }
+                return;
+            }
+
+            // Franja solapada (>1 turno activo en el mismo horario)
+            for (CalendarShiftDto m : matching) {
+                accByShiftKey.get(m.shiftKey()).markOverlap(null);
+            }
+            CalendarShiftDto openDefaultTarget = resolveOpenDefaultShift(matching);
+            if (openDefaultTarget != null) {
+                ShiftAccumulator targetAcc = accByShiftKey.get(openDefaultTarget.shiftKey());
+                targetAcc.markOverlap(
+                    "Franja con " + matching.size() + " turnos solapados: los ingresos generales se agrupan en esta disciplina abierta por defecto."
+                );
+                targetAcc.recordRaw();
+                if (isValidDedup) {
+                    targetAcc.recordValid(raw);
+                }
+                for (CalendarShiftDto peer : matching) {
+                    if (!peer.shiftKey().equals(openDefaultTarget.shiftKey())) {
+                        accByShiftKey.get(peer.shiftKey()).markOverlap(
+                            "Franja solapada con disciplina abierta por defecto (" + openDefaultTarget.disciplineName() + "): valida manualmente."
+                        );
+                    }
+                }
+            } else {
+                for (CalendarShiftDto m : matching) {
+                    ShiftAccumulator acc = accByShiftKey.get(m.shiftKey());
+                    acc.markOverlap(
+                        "Franja con " + matching.size() + " turnos solapados sin disciplina abierta por defecto: revisa la atribución."
+                    );
+                    acc.recordRaw();
+                    if (isValidDedup) {
+                        acc.recordValid(raw);
+                    }
+                }
+            }
     }
 
     private static CalendarShiftDto resolveOpenDefaultShift(List<CalendarShiftDto> matching) {
