@@ -8,7 +8,7 @@ tags:
   - sprint-11
   - execution
   - short-releases
-last_updated: "2026-12-30"
+last_updated: "2026-12-31"
 ---
 
 # 🚀 Tablero Activo — Sprint 11 (`TASK-11XX` / `BUG-11XX`)
@@ -68,6 +68,7 @@ last_updated: "2026-12-30"
 - [x] **TASK-1110:** Set modular de datos de prueba locales fuera de Git en `local_data/test-data/` certificado sobre PostgreSQL 19.
 - [x] **TASK-1116 / TASK-1117 / BUG-1102 / BUG-1103:** Sincronización bidireccional Inventario ↔ Catálogo + Alta Masiva con publicación POS, separación de proyecciones públicas RBAC, fix `fixed` en `<app-column-picker>` y limpieza botón redundante en `/apps`.
 - [x] **TASK-1121 / TASK-1122:** Skills `deploy-staging` / `deploy-production`, fix `ParameterCacheService` y liberación **`v1.1.1`** en Producción (`tecton.work`).
+- [x] **TASK-1130 [DEVEX/AGENTS] (2026-12-31):** Integración de Claude Code con SSOT `.agents/`: `CLAUDE.md` (imports de `AGENTS.md` y reglas), symlink `.claude/skills`, 4 subagentes wrapper en `.claude/agents/` y permisos de proyecto en `.claude/settings.json` (`git push` y lectura de secretos denegados).
 
 ---
 

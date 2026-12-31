@@ -110,3 +110,5 @@ tools/kiosk-input-bridge/dist/
 *.user
 *.nupkg
 
+# 12. Claude Code (ajustes locales por usuario)
+.claude/settings.local.json
