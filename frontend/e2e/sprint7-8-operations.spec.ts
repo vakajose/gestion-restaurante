@@ -254,8 +254,8 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await expect(cancelOrderBtn).toBeVisible({ timeout: 10000 });
     await cancelOrderBtn.click();
 
-    await expect(page.locator('[data-testid="cancel-order-modal-content"]')).toBeVisible();
-    await expect(page.locator('[data-testid="switch-was-prepared"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cancel-sale-drawer"]')).toBeVisible();
+    await expect(page.locator('[data-testid="refund-method-cash"]')).toBeVisible();
     await expect(page.locator('[data-testid="select-cancellation-reason"]')).toBeVisible();
     await capture(page, '10_cash_control_cancel_policy.png');
     await page.keyboard.press('Escape');

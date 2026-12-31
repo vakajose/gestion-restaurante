@@ -1,3 +1,4 @@
+import { cancellationReasonLabel } from './pos.models';
 import { BranchServiceSessionDto } from './catalog.models';
 
 export type ShiftStatus = 'OPEN' | 'CLOSING' | 'IN_REVIEW' | 'RETURNED' | 'CONSOLIDATED';
@@ -156,6 +157,47 @@ export interface ShiftAuthorizationDto {
   decisionChannel?: AuthorizationChannel;
   createdAt: string;
   decidedAt?: string;
+  payload?: Record<string, unknown> | null;
+  refundSource?: string | null;
+}
+
+/** Número de la venta si la solicitud es una anulación que se devuelve en digital. */
+export function digitalRefundTicket(authorization: ShiftAuthorizationDto): string | null {
+  const payload = authorization.requestType === 'ORDER_CANCELLATION' ? authorization.payload : null;
+  return payload?.['refundMethod'] === 'DIGITAL' ? String(payload['ticketNumber'] ?? '') : null;
+}
+
+export interface ShiftRefundDto {
+  id: string;
+  orderId: string;
+  ticketNumber: string;
+  amount: number;
+  method: 'CASH' | 'DIGITAL';
+  source: 'DRAWER' | 'BUSINESS_ACCOUNT' | 'EXTERNAL' | 'NOT_RECORDED';
+  reason?: string;
+  fromEarlierShift: boolean;
+  requestedByName?: string;
+  authorizedByName?: string;
+  createdAt: string;
+}
+
+export const REFUND_SOURCE_LABELS: Record<ShiftRefundDto['source'], string> = {
+  DRAWER: 'Caja de este turno',
+  BUSINESS_ACCOUNT: 'Caja digital de este turno',
+  EXTERNAL: 'La asume el administrador',
+  NOT_RECORDED: 'Sin registro',
+};
+
+export function refundCsvRow(refund: ShiftRefundDto): (string | number)[] {
+  return [
+    'DEVOLUCIÓN',
+    refund.ticketNumber,
+    refund.createdAt,
+    cancellationReasonLabel(refund.reason),
+    REFUND_SOURCE_LABELS[refund.source],
+    refund.amount,
+    refund.method === 'CASH' ? 'Efectivo' : 'Digital',
+  ];
 }
 
 export interface CreateShiftAuthorizationRequest {
@@ -165,6 +207,7 @@ export interface CreateShiftAuthorizationRequest {
   referenceId?: string;
   amount?: number;
   justification?: string;
+  payload?: Record<string, unknown>;
 }
 
 export interface ValidatePinRequest {
@@ -180,6 +223,7 @@ export interface ValidatePinResponse {
 
 export interface DecideAuthorizationRequest {
   notes?: string;
+  refundSource?: string;
 }
 
 export interface OrderPaymentSummaryDto {
@@ -210,7 +254,7 @@ export interface ShiftAuditDetailDto {
   transferSales: number;
   orders: OrderAuditSummaryDto[];
   expenses: ExpenseDto[];
-  refunds: OrderAuditSummaryDto[];
+  refunds: ShiftRefundDto[];
   history: ShiftEventDto[];
 }
 

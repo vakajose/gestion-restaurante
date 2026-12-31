@@ -20,6 +20,21 @@ export type CancellationReason =
 
 export type RefundMethod = 'CASH' | 'DIGITAL';
 
+/** De dónde sale una devolución digital; lo elige quien autoriza. */
+export type DigitalRefundSource = 'BUSINESS_ACCOUNT' | 'EXTERNAL';
+
+export const CANCELLATION_REASON_LABELS: Record<CancellationReason, string> = {
+  CUSTOMER_RETRACTED: 'Desistimiento del cliente',
+  TYPING_ERROR: 'Error de digitación',
+  KITCHEN_ISSUE: 'Falla de preparación o sin stock',
+  QUALITY_COMPLAINT: 'Reclamo de calidad',
+  DUPLICATE_ORDER: 'Venta duplicada',
+};
+
+export function cancellationReasonLabel(reason?: string | null): string {
+  return CANCELLATION_REASON_LABELS[reason as CancellationReason] ?? 'Anulación de venta';
+}
+
 export type CancellationPolicyType = 'KITCHEN_PREP_CHECK' | 'RESTOCK_OR_DAMAGE' | 'NO_PHYSICAL_IMPACT';
 export type CancellationStockDispositionType = 'WASTE' | 'RESTOCK' | 'NONE';
 
@@ -27,6 +42,7 @@ export interface CancelOrderRequest {
   cancellationReason: CancellationReason | string;
   cancellationNotes?: string;
   refundMethod: RefundMethod | string;
+  refundSource?: DigitalRefundSource;
   wasPrepared: boolean;
   supervisorPin?: string;
   authorizationRequestId?: string;

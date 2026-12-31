@@ -389,34 +389,7 @@
 
     <!-- CONTENIDO TAB 3: DEVOLUCIONES -->
     @if (activeTab() === 'refunds') {
-      <div class="overflow-x-auto rounded-xl border border-border bg-surface">
-        <table class="w-full text-left text-xs border-collapse">
-          <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase">
-            <tr>
-              <th class="py-2.5 px-3">Ticket / Ref</th>
-              <th class="py-2.5 px-3">Hora</th>
-              <th class="py-2.5 px-3">Motivo de Cancelación</th>
-              <th class="py-2.5 px-3">Medio de Pago</th>
-              <th class="py-2.5 px-3 text-right">Monto Reintegrado</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            @for (ref of d.refunds; track ref.id) {
-              <tr class="hover:bg-canvas/50 transition-colors">
-                <td class="py-2.5 px-3 font-mono font-bold text-rose-600">#{{ ref.ticketNumber || ref.id.substring(0, 8) }}</td>
-                <td class="py-2.5 px-3 text-gray-500">{{ ref.createdAt | date:'HH:mm:ss' }}</td>
-                <td class="py-2.5 px-3">{{ ref.cancellationReason || 'Cancelación de Venta' }}</td>
-                <td class="py-2.5 px-3">{{ ref.paymentMethod }}</td>
-                <td class="py-2.5 px-3 text-right font-mono font-bold text-rose-600">Bs. {{ ref.totalAmount | number:'1.2-2' }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="py-10 text-center text-gray-400">No hay devoluciones ni cancelaciones en este turno.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <app-shift-refunds-table [refunds]="d.refunds"></app-shift-refunds-table>
     }
   }
 </div>

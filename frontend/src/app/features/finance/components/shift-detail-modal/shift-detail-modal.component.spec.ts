@@ -85,15 +85,15 @@ describe('ShiftDetailModalComponent', () => {
     ],
     refunds: [
       {
-        id: 'order-cancel-1',
+        id: 'refund-1',
+        orderId: 'order-cancel-1',
         ticketNumber: 'T-099',
         createdAt: '2026-11-08T12:00:00Z',
-        customerName: 'Cliente Retractado',
-        paymentMethod: 'CASH',
-        totalAmount: 20,
-        orderStatus: 'CANCELLED',
-        orderType: 'DINE_IN',
-        cancellationReason: 'CUSTOMER_RETRACTED',
+        amount: 20,
+        method: 'CASH',
+        source: 'DRAWER',
+        fromEarlierShift: false,
+        reason: 'CUSTOMER_RETRACTED',
       },
     ],
   };

@@ -739,6 +739,17 @@
     (closed)="closePanel()"
     (confirmed)="confirmAuthorizeWithPin($event)"
   ></app-authorize-pin-drawer>
+  <app-cancel-sale-drawer
+    pageDrawer
+    [order]="orderToCancel()"
+    [policy]="$any(cancellationPolicy())"
+    [approved]="approvedCancellation()"
+    [selfAuthorizes]="selfAuthorizesCancellation()"
+    [hasOpenShift]="activeShift()?.status === 'OPEN'"
+    [isSubmitting]="isSubmittingCancel()"
+    (closed)="closePanel()"
+    (confirmed)="confirmCancellation($event)"
+  ></app-cancel-sale-drawer>
   <app-shift-detail-drawer pageDrawer [detail]="shiftDetail()" (closed)="closePanel()"></app-shift-detail-drawer>
 </app-page-wrapper>
 
@@ -913,9 +924,9 @@
             variant="danger"
             size="md"
             iconLeft="close-circle"
-            (btnClick)="openCancelOrderModal(ord)"
+            (btnClick)="openCancellation(ord)"
           >
-            Cancelar Pedido
+            Anular venta
           </app-button>
         }
         <app-button
@@ -939,173 +950,3 @@
   }
 </app-modal>
 
-<!-- ========================================================================= -->
-<!-- MODAL: CANCELACIÓN DE VENTA CON REINTEGRO Y PIN DE SUPERVISOR (ADR-0019) -->
-<!-- ========================================================================= -->
-<app-modal
-  [isOpen]="showCancelOrderModal()"
-  title="Cancelación de Venta y Reintegro"
-  subtitle="Anulación de orden con registro en caja e inventario"
-  [hasCustomFooter]="true"
-  (closeModal)="closeCancelOrderModal()"
->
-  @if (orderToCancel(); as ord) {
-    <div class="space-y-4 text-xs" data-testid="cancel-order-modal-content">
-      <!-- Resumen del Ticket -->
-      <div class="p-3 bg-canvas rounded-lg border border-border flex items-center justify-between">
-        <div>
-          <span class="font-bold text-sm text-text block">Ticket #{{ ord.ticketNumber }}</span>
-          <span class="text-text-muted">Total pagado: <strong>Bs. {{ ord.totalAmount | number:'1.2-2' }}</strong> ({{ ord.paymentMethod }})</span>
-        </div>
-        <app-badge color="warning">Acción Sensible</app-badge>
-      </div>
-
-      <!-- Motivo de Cancelación -->
-      <app-form-field label="Motivo de Cancelación" [required]="true">
-        <select
-          data-testid="select-cancellation-reason"
-          [(ngModel)]="cancelReason"
-          class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-text border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-        >
-          <option value="CUSTOMER_RETRACTED">Desistimiento del Cliente / Demora</option>
-          <option value="TYPING_ERROR">Error de Digitación / Mesa Equivocada</option>
-          <option value="KITCHEN_ISSUE">Falla de Preparación / Stock Agotado</option>
-          <option value="QUALITY_COMPLAINT">Reclamo de Calidad</option>
-          <option value="DUPLICATE_ORDER">Venta Duplicada</option>
-        </select>
-      </app-form-field>
-
-      <!-- Vía de Devolución -->
-      <app-form-field label="Vía de Reintegro de Fondos" [required]="true">
-        <select
-          data-testid="select-refund-method"
-          [(ngModel)]="cancelRefundMethod"
-          class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-text border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-        >
-          <option value="CASH">Efectivo de Gaveta (Disminuye Efectivo Esperado)</option>
-          <option value="DIGITAL">Digital / QR / Tarjeta (Sin egreso físico de gaveta)</option>
-        </select>
-      </app-form-field>
-
-      <!-- Política Multi-Rubro de Inventario ante Anulación (PB-076 / TASK-802) -->
-      @if (cancellationPolicy() === 'RESTOCK_OR_DAMAGE') {
-        <div class="p-3 bg-canvas rounded-lg border border-border space-y-2" data-testid="cancellation-restock-policy-box">
-          <p class="font-semibold text-xs text-text">Estado físico de los productos devueltos</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <label class="flex items-center gap-2 p-2 rounded border border-border cursor-pointer bg-surface">
-              <input
-                type="radio"
-                name="stockDisposition"
-                value="RESTOCK"
-                [checked]="cancelStockDisposition() === 'RESTOCK'"
-                (change)="cancelStockDisposition.set('RESTOCK')"
-              />
-              <span>Reingresar a stock (Buen estado)</span>
-            </label>
-            <label class="flex items-center gap-2 p-2 rounded border border-border cursor-pointer bg-surface">
-              <input
-                type="radio"
-                name="stockDisposition"
-                value="WASTE"
-                [checked]="cancelStockDisposition() === 'WASTE'"
-                (change)="cancelStockDisposition.set('WASTE')"
-              />
-              <span>Registrar merma / producto dañado</span>
-            </label>
-          </div>
-        </div>
-      } @else if (cancellationPolicy() === 'NO_PHYSICAL_IMPACT') {
-        <div class="p-3 bg-canvas rounded-lg border border-border text-xs text-text-muted" data-testid="cancellation-no-stock-box">
-          ℹ️ Anulación de servicio o plan sin afectación física de inventario.
-        </div>
-      } @else {
-        <!-- Switch Cocinado / Preparado (Restaurante) -->
-        <div class="p-3 bg-canvas rounded-lg border border-border space-y-1">
-          <div class="flex items-center justify-between">
-            <label for="switchWasPrepared" class="font-semibold text-text select-none cursor-pointer">
-              ¿El ítem ya fue preparado / despachado?
-            </label>
-            <input
-              id="switchWasPrepared"
-              type="checkbox"
-              data-testid="switch-was-prepared"
-              [(ngModel)]="cancelWasPrepared"
-              class="h-4 w-4 rounded text-primary focus:ring-primary"
-            />
-          </div>
-          <p class="text-[11px] text-text-muted">
-            @if (cancelWasPrepared()) {
-              ⚠️ <strong>SÍ elaborado:</strong> Los insumos ya salieron de almacén. Se enviará a vitrina de reaprovechamiento o se registrará merma en Kardex.
-            } @else {
-              ✅ <strong>NO elaborado:</strong> Los insumos regresarán automáticamente al stock disponible con movimiento de reversión.
-            }
-          </p>
-        </div>
-      }
-
-      <!-- Notas adicionales -->
-      <app-form-field label="Notas o Justificación de la Anulación">
-        <textarea
-          data-testid="input-cancellation-notes"
-          [(ngModel)]="cancelNotes"
-          rows="2"
-          placeholder="Detalles sobre el reclamo, error o producto..."
-          class="w-full text-xs p-2.5 rounded-md bg-canvas text-text border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-        ></textarea>
-      </app-form-field>
-
-      <!-- Autorización: ya aprobada en remoto, PIN presencial o envío a la cola -->
-      <div class="pt-3 border-t border-border space-y-3">
-        @if (approvedCancellationId()) {
-          <p class="p-3 rounded-md bg-lightsuccess border border-success/30 text-link" data-testid="cancel-already-approved">
-            Un supervisor ya autorizó esta anulación. Puedes confirmarla sin PIN.
-          </p>
-        } @else {
-          <div class="text-center">
-            <span class="font-bold text-xs uppercase tracking-wider text-text block">Autorización de Supervisor Requerida</span>
-            <span class="text-[11px] text-text-muted">Ingresa el PIN del supervisor o envía la solicitud para que la apruebe</span>
-          </div>
-          <app-pin-keypad [(pin)]="supervisorPin"></app-pin-keypad>
-        }
-      </div>
-    </div>
-  }
-
-  @if (orderToCancel(); as ord) {
-    <!-- Footer Modal Cancelación -->
-    <div modalFooter class="flex flex-wrap items-center justify-between gap-2 w-full">
-      <app-button
-        variant="ghost"
-        size="sm"
-        (btnClick)="closeCancelOrderModal()"
-      >
-        Descartar
-      </app-button>
-
-      <div class="flex items-center gap-2">
-        @if (!approvedCancellationId() && !authIdToResolve()) {
-          <app-button
-            variant="neutral"
-            size="sm"
-            data-testid="btn-send-remote-auth"
-            [disabled]="isSubmittingCancel()"
-            (btnClick)="sendToRemoteQueue()"
-          >
-            Enviar solicitud
-          </app-button>
-        }
-
-        <app-button
-          variant="danger"
-          size="sm"
-          data-testid="btn-confirm-cancel-pin"
-          [loading]="isSubmittingCancel()"
-          [disabled]="!canConfirmCancel()"
-          (btnClick)="confirmCancelWithPin()"
-        >
-          Confirmar Anulación
-        </app-button>
-      </div>
-    </div>
-  }
-</app-modal>

@@ -28,14 +28,19 @@ import {
   ShiftCountDraft,
   formatExpenseTypeLabel,
 } from '../../core/models/finance.models';
-import { OrderDto, CancellationReason, RefundMethod } from '../../core/models/pos.models';
+import {
+  OrderDto,
+  CancelOrderRequest,
+  CancellationPolicyType,
+  cancellationReasonLabel,
+} from '../../core/models/pos.models';
+import { CancelSaleDrawerComponent, CancellationDraft } from './components/cancel-sale-drawer.component';
 
 import {
   CardComponent,
   ButtonComponent,
   BadgeComponent,
   ModalComponent,
-  FormFieldComponent,
   IconComponent,
   AuthorizationQueueComponent,
   ColumnPickerComponent,
@@ -44,11 +49,9 @@ import {
   ModuleContextTab,
   OpenShiftDrawerComponent,
   PageWrapperComponent,
-  PinKeypadComponent,
   TableColumnDef,
   loadPersistedColumns,
   savePersistedColumns,
-  isCompletePin,
   ShiftStatusBadgeComponent,
   StackedCellDirective,
   StackedRowsDirective,
@@ -67,6 +70,7 @@ type CashControlPanel =
   | { kind: 'open-shift' }
   | { kind: 'expense' }
   | { kind: 'authorize'; authorization: ShiftAuthorizationDto }
+  | { kind: 'cancel-sale'; order: OrderDto }
   | { kind: 'shift-detail'; detail: ShiftAuditDetailDto };
 
 @Component({
@@ -82,18 +86,17 @@ type CashControlPanel =
     ButtonComponent,
     BadgeComponent,
     ModalComponent,
-    FormFieldComponent,
     IconComponent,
     AuthorizationQueueComponent,
     ColumnPickerComponent,
     ModuleContextChipsComponent,
     OpenShiftDrawerComponent,
     PageWrapperComponent,
-    PinKeypadComponent,
     StackedCellDirective,
     StackedRowsDirective,
     AuthorizePinDrawerComponent,
     ExpenseFormDrawerComponent,
+    CancelSaleDrawerComponent,
     MyShiftsComponent,
     ShiftClosingComponent,
     ShiftStatusBadgeComponent,
@@ -110,7 +113,6 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly reportPrintService = inject(ReportPrintService);
   readonly verticalProfileService = inject(VerticalProfileService);
   readonly cancellationPolicy = this.verticalProfileService.defaultCancellationPolicy;
-  readonly cancelStockDisposition = signal<'RESTOCK' | 'WASTE'>('RESTOCK');
   readonly reportingService = inject(ReportingService, { optional: true });
   readonly platformBrandingService = inject(PlatformBrandingService, { optional: true });
   readonly companyService = inject(CompanyService, { optional: true });
@@ -273,29 +275,23 @@ export class CashControlComponent implements OnInit, OnDestroy {
     () => !['ADMIN_TENANT', 'SUPERADMIN'].includes(this.currentUser()?.role || '')
   );
 
-  // Modal: Cancelación de Comanda (ADR-0019 / TASK-504)
-  readonly showCancelOrderModal = signal<boolean>(false);
-  readonly orderToCancel = signal<OrderDto | null>(null);
-  readonly cancelReason = signal<CancellationReason>('CUSTOMER_RETRACTED');
-  readonly cancelRefundMethod = signal<RefundMethod>('CASH');
-  readonly cancelWasPrepared = signal<boolean>(false);
-  readonly cancelNotes = signal<string>('');
-  readonly supervisorPin = signal<string>('');
-  readonly isSubmittingCancel = signal<boolean>(false);
-  readonly authIdToResolve = signal<string | null>(null);
-  /** Anulación que un supervisor ya aprobó en remoto: puede ejecutarse sin volver a pedir PIN. */
-  readonly approvedCancellationId = computed(() => {
+  // Anulación de venta (ADR-0019 / TASK-1128)
+  readonly orderToCancel = computed(() => {
+    const panel = this.panel();
+    return panel?.kind === 'cancel-sale' ? panel.order : null;
+  });
+  /** Anulación que un supervisor ya aprobó: puede ejecutarse sin volver a pedir autorización. */
+  readonly approvedCancellation = computed(() => {
     const orderId = this.orderToCancel()?.id;
     if (!orderId) return null;
     return (
       this.financeService
         .authorizations()
-        .find((a) => a.requestType === 'ORDER_CANCELLATION' && a.status === 'APPROVED' && a.referenceId === orderId)?.id ?? null
+        .find((a) => a.requestType === 'ORDER_CANCELLATION' && a.status === 'APPROVED' && a.referenceId === orderId) ?? null
     );
   });
-  readonly canConfirmCancel = computed(
-    () => !this.isSubmittingCancel() && (this.approvedCancellationId() !== null || isCompletePin(this.supervisorPin()))
-  );
+  readonly selfAuthorizesCancellation = signal<boolean>(false);
+  readonly isSubmittingCancel = signal<boolean>(false);
 
   private autoRefreshSub?: Subscription;
 
@@ -909,80 +905,67 @@ export class CashControlComponent implements OnInit, OnDestroy {
       });
   }
 
-  // --- Modal y Lógica de Cancelación de Pedidos (ADR-0019) ---
+  // --- Anulación de ventas (ADR-0019 / TASK-1128) ---
 
-  openCancelOrderModal(order: OrderDto): void {
-    this.orderToCancel.set(order);
-    this.cancelReason.set('CUSTOMER_RETRACTED');
-    this.cancelRefundMethod.set(order.paymentMethod?.toUpperCase() === 'CASH' ? 'CASH' : 'DIGITAL');
-    this.cancelWasPrepared.set(false);
-    this.cancelStockDisposition.set('RESTOCK');
-    this.cancelNotes.set('');
-    this.supervisorPin.set('');
-    this.authIdToResolve.set(null);
-    this.showCancelOrderModal.set(true);
+  openCancellation(order: OrderDto): void {
+    this.closeDetailModal();
+    this.selfAuthorizesCancellation.set(false);
+    this.panel.set({ kind: 'cancel-sale', order });
+    const branchId = this.currentBranchId();
+    if (branchId) {
+      this.financeService
+        .selfAuthorization(branchId)
+        .subscribe((selfAuthorizes) => this.selfAuthorizesCancellation.set(selfAuthorizes));
+    }
   }
 
-  closeCancelOrderModal(): void {
-    this.showCancelOrderModal.set(false);
-    this.orderToCancel.set(null);
-    this.supervisorPin.set('');
-    this.authIdToResolve.set(null);
-  }
-
-  confirmCancelWithPin(): void {
+  confirmCancellation(draft: CancellationDraft): void {
     const order = this.orderToCancel();
     if (!order) return;
-    const approvedId = this.approvedCancellationId();
-    const pin = this.supervisorPin();
-    if (!approvedId && !isCompletePin(pin)) {
-      this.notifService.warning('Ingrese un PIN de supervisor de 4 a 6 dígitos.');
-      return;
+    const approvedId = this.approvedCancellation()?.id;
+    if (approvedId || this.selfAuthorizesCancellation()) {
+      this.executeCancellation(order.id, draft, approvedId);
+    } else {
+      this.requestCancellation(order, draft);
     }
-
-    this.isSubmittingCancel.set(true);
-    const activePolicy = this.cancellationPolicy();
-    const basePayload = {
-      cancellationReason: this.cancelReason(),
-      cancellationNotes: this.cancelNotes().trim() || undefined,
-      refundMethod: this.cancelRefundMethod(),
-      wasPrepared: this.cancelWasPrepared(),
-      supervisorPin: approvedId ? undefined : pin,
-      authorizationRequestId: approvedId || this.authIdToResolve() || undefined,
-    };
-    const requestPayload =
-      activePolicy === 'KITCHEN_PREP_CHECK'
-        ? basePayload
-        : {
-            ...basePayload,
-            cancellationPolicy: activePolicy as 'RESTOCK_OR_DAMAGE' | 'NO_PHYSICAL_IMPACT',
-            stockDisposition:
-              activePolicy === 'NO_PHYSICAL_IMPACT'
-                ? ('NONE' as const)
-                : this.cancelStockDisposition(),
-          };
-
-    this.posService.cancelOrder(order.id, requestPayload)
-      .subscribe({
-        next: (res) => {
-          this.isSubmittingCancel.set(false);
-          this.notifService.success(`Venta #${res.ticketNumber} cancelada exitosamente.`);
-          this.closeCancelOrderModal();
-          this.closeDetailModal();
-          this.refreshAll();
-        },
-        error: (err) => {
-          this.isSubmittingCancel.set(false);
-          const msg = err.error?.detail || err.error?.message || 'Error al cancelar la orden con PIN.';
-          this.notifService.error(msg);
-        },
-      });
   }
 
-  sendToRemoteQueue(): void {
-    const order = this.orderToCancel();
+  private executeCancellation(orderId: string, draft: CancellationDraft, authorizationId?: string): void {
+    const policy = this.cancellationPolicy() as CancellationPolicyType;
+    const request: CancelOrderRequest = {
+      cancellationReason: draft.reason,
+      cancellationNotes: draft.notes,
+      refundMethod: draft.refundMethod,
+      ...(draft.refundSource ? { refundSource: draft.refundSource } : {}),
+      wasPrepared: draft.wasPrepared,
+      authorizationRequestId: authorizationId,
+      ...(policy === 'KITCHEN_PREP_CHECK'
+        ? {}
+        : {
+            cancellationPolicy: policy,
+            stockDisposition: policy === 'NO_PHYSICAL_IMPACT' ? ('NONE' as const) : draft.stockDisposition,
+          }),
+    };
+
+    this.isSubmittingCancel.set(true);
+    this.posService.cancelOrder(orderId, request).subscribe({
+      next: (cancelled) => {
+        this.isSubmittingCancel.set(false);
+        this.notifService.success(`Venta #${cancelled.ticketNumber} anulada.`);
+        this.closePanel();
+        this.refreshAll();
+      },
+      error: (err) => {
+        this.isSubmittingCancel.set(false);
+        this.notifService.error(err.error?.detail || 'No se pudo anular la venta.');
+      },
+    });
+  }
+
+  private requestCancellation(order: OrderDto, draft: CancellationDraft): void {
     const branchId = this.currentBranchId();
-    if (!order || !branchId) return;
+    if (!branchId) return;
+    const justification = `Anulación de la venta #${order.ticketNumber}: ${cancellationReasonLabel(draft.reason)}. ${draft.notes ?? ''}`;
 
     this.isSubmittingCancel.set(true);
     this.financeService
@@ -992,48 +975,62 @@ export class CashControlComponent implements OnInit, OnDestroy {
         requestType: 'ORDER_CANCELLATION',
         referenceId: order.id,
         amount: order.totalAmount,
-        justification: `Cancelación venta #${order.ticketNumber} (${this.cancelReason()}). ${this.cancelNotes() || ''}`.trim(),
+        justification: justification.trim(),
+        payload: { ticketNumber: order.ticketNumber, ...draft },
       })
       .subscribe({
         next: () => {
           this.isSubmittingCancel.set(false);
-          this.notifService.info('Solicitud de cancelación enviada a la cola remota de supervisión.');
-          this.closeCancelOrderModal();
+          this.notifService.info('Solicitud de anulación enviada. La venta no cambia hasta que se apruebe.');
+          this.closePanel();
           this.refreshAll();
         },
         error: (err) => {
           this.isSubmittingCancel.set(false);
-          const msg = err.error?.detail || err.error?.message || 'Error al enviar a la cola de autorización.';
-          this.notifService.error(msg);
+          this.notifService.error(err.error?.detail || 'No se pudo enviar la solicitud de anulación.');
         },
       });
   }
 
   onCashierRequestPin(authId: string): void {
     const authorization = this.financeService.authorizations().find((a) => a.id === authId);
-    if (!authorization) return;
-    const order =
-      authorization.requestType === 'ORDER_CANCELLATION'
-        ? this.financeService.shiftOrders().find((o) => o.id === authorization.referenceId)
-        : undefined;
-    if (order) {
-      this.openCancelOrderModal(order);
-      this.authIdToResolve.set(authId);
-    } else {
+    if (authorization) {
       this.panel.set({ kind: 'authorize', authorization });
     }
   }
 
-  confirmAuthorizeWithPin(decision: { pin: string; notes?: string }): void {
+  /** La anulación recién aprobada se ejecuta con lo que se pidió; sin ese detalle, se vuelve a abrir la venta. */
+  private applyApprovedCancellation(authorization: ShiftAuthorizationDto): void {
+    const requested = authorization.payload as (CancellationDraft & { ticketNumber: string }) | null | undefined;
+    if (authorization.requestType !== 'ORDER_CANCELLATION' || !authorization.referenceId) return;
+    if (requested?.reason) {
+      const { reason, notes, refundMethod, wasPrepared, stockDisposition } = requested;
+      this.executeCancellation(
+        authorization.referenceId,
+        { reason, notes, refundMethod, wasPrepared, stockDisposition },
+        authorization.id
+      );
+      return;
+    }
+    const order = this.financeService.shiftOrders().find((o) => o.id === authorization.referenceId);
+    if (order) {
+      this.openCancellation(order);
+    }
+  }
+
+  confirmAuthorizeWithPin(decision: { pin: string; notes?: string; refundSource?: string }): void {
     const authorization = this.authorizationToApprove();
     if (!authorization) return;
 
     this.isSubmitting.set(true);
-    this.financeService.approveAuthorizationWithPin(authorization.id, decision.pin, decision.notes).subscribe({
-      next: () => {
+    this.financeService
+      .approveAuthorizationWithPin(authorization.id, decision.pin, decision.notes, decision.refundSource)
+      .subscribe({
+      next: (approved) => {
         this.isSubmitting.set(false);
         this.closePanel();
         this.notifService.success('Solicitud autorizada.');
+        this.applyApprovedCancellation(approved);
         this.refreshAll();
       },
       error: (err) => {

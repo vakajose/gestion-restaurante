@@ -350,34 +350,7 @@
                 <h4 class="text-xs font-bold uppercase tracking-wider text-warning mb-2">
                   Devoluciones por Cancelación ({{ detail()!.refunds.length }})
                 </h4>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr class="border-b border-border dark:border-darkborder text-bodytext/70">
-                        <th class="py-2 px-2.5">Ticket</th>
-                        <th class="py-2 px-2.5">Hora</th>
-                        <th class="py-2 px-2.5">Motivo</th>
-                        <th class="py-2 px-2.5">Vía</th>
-                        <th class="py-2 px-2.5 text-right">Monto Reintegrado</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (ref of detail()!.refunds; track ref.id) {
-                        <tr class="border-b border-border/50 dark:border-darkborder/50 hover:bg-lightgray/30 dark:hover:bg-dark">
-                          <td class="py-2 px-2.5 font-mono font-bold text-link dark:text-white">
-                            {{ ref.ticketNumber || ref.id.substring(0, 8) }}
-                          </td>
-                          <td class="py-2 px-2.5 text-bodytext">{{ ref.createdAt | date:'shortTime' }}</td>
-                          <td class="py-2 px-2.5 text-bodytext">{{ ref.cancellationReason || 'Cancelado' }}</td>
-                          <td class="py-2 px-2.5 font-semibold text-primary text-[10px]">{{ ref.paymentMethod }}</td>
-                          <td class="py-2 px-2.5 font-mono font-bold text-right text-warning">
-                            Bs. {{ ref.totalAmount | number:'1.2-2' }}
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+                <app-shift-refunds-table [refunds]="detail()!.refunds"></app-shift-refunds-table>
               </div>
             }
           </div>

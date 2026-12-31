@@ -174,23 +174,21 @@ test.describe('Certificación Integral de Flujos del Sprint 5: Parámetros, Cat�
       if (await cancelBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
         await cancelBtn.click();
 
-        // 6.2 Validar modal de autorización de supervisor
-        const pinInput = page.locator('[data-testid="input-supervisor-pin"]');
-        if (await pinInput.isVisible({ timeout: 5000 }).catch(() => false)) {
-          // Probar teclado táctil: pulsar 1, 2, 3, 4
-          await page.locator('[data-testid="pin-num-1"]').click();
-          await page.locator('[data-testid="pin-num-2"]').click();
-          await page.locator('[data-testid="pin-num-3"]').click();
-          await page.locator('[data-testid="pin-num-4"]').click();
+        // 6.2 Solicitar la anulación desde el panel lateral
+        await expect(page.locator('[data-testid="cancel-sale-drawer"]')).toBeVisible({ timeout: 5000 });
+        await page.locator('[data-testid="btn-submit-cancellation"]').click();
+        await expect(page.locator('[data-testid="cancel-sale-drawer"]')).not.toBeVisible({ timeout: 10000 });
 
-          // Confirmar anulación
-          const confirmCancelBtn = page.locator('[data-testid="btn-confirm-cancel-pin"]');
-          await expect(confirmCancelBtn).toBeEnabled({ timeout: 5000 });
-          await confirmCancelBtn.click();
-
-          // Validar cierre de modal
-          await expect(pinInput).not.toBeVisible({ timeout: 10000 });
+        // 6.3 El supervisor la autoriza con su PIN en caja y la venta queda anulada
+        await page.locator('[data-testid="tab-authorizations"]').click();
+        await page.getByRole('button', { name: /Autorizar con PIN/i }).first().click();
+        for (const digit of ['1', '2', '3', '4']) {
+          await page.locator(`[data-testid="pin-num-${digit}"]`).click();
         }
+        const confirmBtn = page.locator('[data-testid="btn-confirm-authorize-pin"]');
+        await expect(confirmBtn).toBeEnabled({ timeout: 5000 });
+        await confirmBtn.click();
+        await expect(page.locator('[data-testid="authorize-pin-drawer"]')).not.toBeVisible({ timeout: 10000 });
       } else {
         // Cerrar modal de comanda si no permitía cancelación directa
         await page.locator('button:has-text("Cerrar")').last().click().catch(() => {});

@@ -731,9 +731,9 @@ export class FinanceComponent implements OnInit {
 
   // --- Autorizaciones de Turno Remotas (ADR-0019) ---
 
-  onApproveAuthorization(event: { id: string; notes?: string }): void {
+  onApproveAuthorization(event: { id: string; notes?: string; refundSource?: string }): void {
     this.isSubmitting.set(true);
-    this.financeService.approveAuthorization(event.id, event.notes).subscribe({
+    this.financeService.approveAuthorization(event.id, event.notes, event.refundSource).subscribe({
       next: () => {
         this.isSubmitting.set(false);
         this.feedbackMessage.set({

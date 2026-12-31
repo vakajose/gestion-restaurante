@@ -327,7 +327,7 @@ describe('FinanceComponent', () => {
 
     component.onApproveAuthorization({ id: 'auth-1', notes: 'Aprobado ok' });
 
-    expect(approveSpy).toHaveBeenCalledWith('auth-1', 'Aprobado ok');
+    expect(approveSpy).toHaveBeenCalledWith('auth-1', 'Aprobado ok', undefined);
     expect(component.feedbackMessage()?.type).toBe('success');
   });
 

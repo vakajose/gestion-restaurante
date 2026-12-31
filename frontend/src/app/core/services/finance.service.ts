@@ -479,11 +479,21 @@ export class FinanceService {
     return this.http.post<ValidatePinResponse>(`${this.baseUrl}/authorizations/validate-pin`, request);
   }
 
+  /** Indica si quien está en caja puede anular sin PIN; sin respuesta, se pide autorización. */
+  selfAuthorization(branchId: string): Observable<boolean> {
+    return this.http
+      .get<{ selfAuthorizes: boolean }>(`${this.baseUrl}/authorizations/self-authorization`, { params: { branchId } })
+      .pipe(
+        map((response) => response.selfAuthorizes === true),
+        catchError(() => of(false))
+      );
+  }
+
   /**
    * Aprueba una solicitud de autorización pendiente (canal SUPERVISOR).
    */
-  approveAuthorization(id: string, notes?: string): Observable<ShiftAuthorizationDto> {
-    return this.http.post<ShiftAuthorizationDto>(`${this.baseUrl}/authorizations/${id}/approve`, { notes }).pipe(
+  approveAuthorization(id: string, notes?: string, refundSource?: string): Observable<ShiftAuthorizationDto> {
+    return this.http.post<ShiftAuthorizationDto>(`${this.baseUrl}/authorizations/${id}/approve`, { notes, refundSource }).pipe(
       tap((updated) => {
         this.authorizations.update((list) => list.map((a) => (a.id === updated.id ? updated : a)));
       })
@@ -493,9 +503,14 @@ export class FinanceService {
   /**
    * Aprueba una solicitud pendiente en el acto con el PIN del supervisor, sin cambiar de sesión (BUG-1104).
    */
-  approveAuthorizationWithPin(id: string, pin: string, notes?: string): Observable<ShiftAuthorizationDto> {
+  approveAuthorizationWithPin(
+    id: string,
+    pin: string,
+    notes?: string,
+    refundSource?: string
+  ): Observable<ShiftAuthorizationDto> {
     return this.http
-      .post<ShiftAuthorizationDto>(`${this.baseUrl}/authorizations/${id}/approve-with-pin`, { pin, notes })
+      .post<ShiftAuthorizationDto>(`${this.baseUrl}/authorizations/${id}/approve-with-pin`, { pin, notes, refundSource })
       .pipe(
         tap((updated) => {
           this.authorizations.update((list) => list.map((a) => (a.id === updated.id ? updated : a)));

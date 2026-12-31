@@ -1,7 +1,9 @@
 import { Component, computed, input, model, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ShiftAuthorizationDto, formatAuthorizationTypeLabel } from '../../../../core/models/finance.models';
+import { ShiftAuthorizationDto, digitalRefundTicket, formatAuthorizationTypeLabel } from '../../../../core/models/finance.models';
+import { DigitalRefundSource } from '../../../../core/models/pos.models';
+import { RefundSourceChoiceComponent } from '../refund-source-choice/refund-source-choice.component';
 import { BadgeComponent, UiBadgeColor } from '../badge/badge.component';
 import { ButtonComponent } from '../button/button.component';
 import { IconComponent } from '../icon/icon.component';
@@ -9,7 +11,7 @@ import { IconComponent } from '../icon/icon.component';
 @Component({
   selector: 'app-authorization-queue',
   standalone: true,
-  imports: [CommonModule, FormsModule, BadgeComponent, ButtonComponent, IconComponent],
+  imports: [CommonModule, FormsModule, BadgeComponent, ButtonComponent, IconComponent, RefundSourceChoiceComponent],
   template: `
     <div class="space-y-4" data-testid="authorization-queue-container">
       <!-- Filtros de Cabecera -->
@@ -98,6 +100,28 @@ import { IconComponent } from '../icon/icon.component';
                     </div>
                   }
 
+                  @if (refundMethodLabel(auth); as method) {
+                    <p class="text-xs font-medium text-text">Medio de devolución: {{ method }}</p>
+                  }
+
+                  @if (approvingId() === auth.id) {
+                    <div class="space-y-2">
+                      <app-refund-source-choice [(source)]="refundSource" [ticketNumber]="refundTicket(auth) ?? ''"></app-refund-source-choice>
+                      <div class="flex items-center justify-end gap-2">
+                        <app-button variant="ghost" size="sm" (click)="approvingId.set(null)">Cancelar</app-button>
+                        <app-button
+                          variant="primary"
+                          size="sm"
+                          data-testid="btn-confirm-approve-refund"
+                          [disabled]="refundSource() === null"
+                          (click)="emitApprove(auth.id, refundSource())"
+                        >
+                          Aprobar devolución
+                        </app-button>
+                      </div>
+                    </div>
+                  }
+
                   <!-- Resolución si ya fue decidida -->
                   @if (auth.status !== 'PENDING') {
                     <div class="text-xs pt-1 border-t border-border/60 text-text-muted flex flex-wrap gap-2 items-center">
@@ -160,7 +184,7 @@ import { IconComponent } from '../icon/icon.component';
                           variant="primary"
                           size="sm"
                           data-testid="btn-approve-auth"
-                          (click)="confirmApprove(auth.id)"
+                          (click)="confirmApprove(auth)"
                         >
                           <app-icon name="check-circle" size="xs"></app-icon>
                           Aprobar
@@ -204,12 +228,16 @@ export class AuthorizationQueueComponent {
   readonly filterStatus = model<string>('ALL');
 
   // Outputs
-  readonly approve = output<{ id: string; notes?: string }>();
+  readonly approve = output<{ id: string; notes?: string; refundSource?: DigitalRefundSource }>();
   readonly reject = output<{ id: string; reason: string }>();
   readonly requestPin = output<string>();
 
   // Estado interno para rechazo
   readonly rejectingId = signal<string | null>(null);
+  /** Devolución digital que espera saber de dónde sale el dinero antes de aprobarse. */
+  readonly approvingId = signal<string | null>(null);
+  readonly refundSource = signal<DigitalRefundSource | null>(null);
+  readonly refundTicket = digitalRefundTicket;
   rejectReasonText = '';
 
   // Filtro reactivo computado
@@ -287,8 +315,28 @@ export class AuthorizationQueueComponent {
     }
   }
 
-  confirmApprove(id: string): void {
-    this.approve.emit({ id, notes: 'Aprobado desde consola de supervisión' });
+  refundMethodLabel(auth: ShiftAuthorizationDto): string | null {
+    const method = auth.requestType === 'ORDER_CANCELLATION' ? auth.payload?.['refundMethod'] : null;
+    if (!method) return null;
+    return method === 'CASH' ? 'Efectivo' : 'Digital';
+  }
+
+  confirmApprove(auth: ShiftAuthorizationDto): void {
+    if (digitalRefundTicket(auth) !== null) {
+      this.refundSource.set(null);
+      this.approvingId.set(auth.id);
+      return;
+    }
+    this.emitApprove(auth.id, null);
+  }
+
+  emitApprove(id: string, source: DigitalRefundSource | null): void {
+    this.approvingId.set(null);
+    this.approve.emit({
+      id,
+      notes: 'Aprobado desde consola de supervisión',
+      ...(source ? { refundSource: source } : {}),
+    });
   }
 
   startRejectPrompt(id: string): void {

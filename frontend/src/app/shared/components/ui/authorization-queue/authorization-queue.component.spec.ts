@@ -153,4 +153,31 @@ describe('AuthorizationQueueComponent', () => {
     expect(component.filteredAuthorizations().length).toBe(1);
     expect(compiled.textContent).toContain('Suscripción sin Cobro');
   });
+
+  it('el supervisor elige de dónde sale el dinero antes de aprobar una devolución digital (TASK-1128)', () => {
+    const digital: ShiftAuthorizationDto = {
+      ...mockAuthorizations[0],
+      payload: { refundMethod: 'DIGITAL', ticketNumber: '0042' },
+    };
+    fixture.componentRef.setInput('authorizations', [digital]);
+    fixture.detectChanges();
+    const approved: unknown[] = [];
+    component.approve.subscribe((event) => approved.push(event));
+    const el = (testId: string) => fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+    const click = (target: HTMLElement) => {
+      target.click();
+      fixture.detectChanges();
+    };
+
+    expect(fixture.nativeElement.textContent).toContain('Medio de devolución: Digital');
+    click(el('btn-approve-auth').querySelector('button') as HTMLButtonElement);
+    expect(approved).toEqual([]);
+
+    click(el('refund-source-external'));
+    click(el('btn-confirm-approve-refund').querySelector('button') as HTMLButtonElement);
+
+    expect(approved).toEqual([
+      { id: 'auth-1', notes: 'Aprobado desde consola de supervisión', refundSource: 'EXTERNAL' },
+    ]);
+  });
 });

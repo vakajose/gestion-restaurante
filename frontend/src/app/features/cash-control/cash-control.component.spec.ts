@@ -11,6 +11,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { CashShiftDto, ExpenseDto, ShiftAuthorizationDto } from '../../core/models/finance.models';
 import { OrderDto } from '../../core/models/pos.models';
+import { CancellationDraft } from './components/cancel-sale-drawer.component';
 
 describe('CashControlComponent', () => {
   let component: CashControlComponent;
@@ -272,56 +273,38 @@ describe('CashControlComponent', () => {
     expect(component.filteredExpenses()[0].id).toBe('exp-2');
   });
 
-  it('debe abrir modal de cancelación con datos de la orden seleccionada', () => {
-    expect(component.showCancelOrderModal()).toBe(false);
+  const cashDraft: CancellationDraft = {
+    reason: 'CUSTOMER_RETRACTED',
+    notes: 'Error en mesa',
+    refundMethod: 'CASH',
+    wasPrepared: false,
+    stockDisposition: 'RESTOCK',
+  };
 
-    component.openCancelOrderModal(mockOrders[0]);
-
-    expect(component.showCancelOrderModal()).toBe(true);
-    expect(component.orderToCancel()?.id).toBe('ord-1');
-    expect(component.cancelRefundMethod()).toBe('CASH');
-    expect(component.cancelReason()).toBe('CUSTOMER_RETRACTED');
-    expect(component.cancelWasPrepared()).toBe(false);
+  const authorization = (changes: Partial<ShiftAuthorizationDto>): ShiftAuthorizationDto => ({
+    id: 'auth-99',
+    tenantId: 'tenant-1',
+    branchId: 'branch-1',
+    requestType: 'ORDER_CANCELLATION',
+    referenceId: 'ord-1',
+    requestedBy: 'cajero-1',
+    amount: 150,
+    status: 'PENDING',
+    createdAt: '2026-11-08T01:00:00Z',
+    ...changes,
   });
 
-  it('debe invocar posService.cancelOrder al confirmar con PIN válido', () => {
-    const cancelSpy = vi.spyOn(component.posService, 'cancelOrder').mockReturnValue(
-      of({ ...mockOrders[0], orderStatus: 'CANCELLED' })
-    );
+  const spyCancel = () =>
+    vi.spyOn(component.posService, 'cancelOrder').mockReturnValue(of({ ...mockOrders[0], orderStatus: 'CANCELLED' }));
 
-    component.openCancelOrderModal(mockOrders[0]);
-    component.supervisorPin.set('9876');
-    component.cancelNotes.set('Error en mesa');
-    component.confirmCancelWithPin();
+  it('solicita la anulación con lo que necesita quien autoriza, sin códigos en inglés (TASK-1128)', () => {
+    const cancelSpy = spyCancel();
+    const authSpy = vi
+      .spyOn(component.financeService, 'createAuthorization')
+      .mockReturnValue(of(authorization({})));
 
-    expect(cancelSpy).toHaveBeenCalledWith('ord-1', {
-      cancellationReason: 'CUSTOMER_RETRACTED',
-      cancellationNotes: 'Error en mesa',
-      refundMethod: 'CASH',
-      wasPrepared: false,
-      supervisorPin: '9876',
-      authorizationRequestId: undefined,
-    });
-    expect(component.showCancelOrderModal()).toBe(false);
-  });
-
-  it('debe invocar financeService.createAuthorization al enviar a cola remota', () => {
-    const authSpy = vi.spyOn(component.financeService, 'createAuthorization').mockReturnValue(
-      of({
-        id: 'auth-99',
-        tenantId: 'tenant-1',
-        branchId: 'branch-1',
-        requestType: 'ORDER_CANCELLATION',
-        referenceId: 'ord-1',
-        requestedBy: 'cajero-1',
-        amount: 150,
-        status: 'PENDING',
-        createdAt: '2026-11-08T01:00:00Z',
-      })
-    );
-
-    component.openCancelOrderModal(mockOrders[0]);
-    component.sendToRemoteQueue();
+    component.openCancellation(mockOrders[0]);
+    component.confirmCancellation(cashDraft);
 
     expect(authSpy).toHaveBeenCalledWith({
       branchId: 'branch-1',
@@ -329,53 +312,55 @@ describe('CashControlComponent', () => {
       requestType: 'ORDER_CANCELLATION',
       referenceId: 'ord-1',
       amount: 150,
-      justification: 'Cancelación venta #1001 (CUSTOMER_RETRACTED).',
+      justification: 'Anulación de la venta #1001: Desistimiento del cliente. Error en mesa',
+      payload: {
+        ticketNumber: '1001',
+        reason: 'CUSTOMER_RETRACTED',
+        notes: 'Error en mesa',
+        refundMethod: 'CASH',
+        wasPrepared: false,
+        stockDisposition: 'RESTOCK',
+      },
     });
-    expect(component.showCancelOrderModal()).toBe(false);
+    expect(cancelSpy).not.toHaveBeenCalled();
+    expect(component.orderToCancel()).toBeNull();
   });
 
-  it('debe enviar amount=order.totalAmount al enviar devolución QR/DIGITAL o NO_REFUND a cola remota (TASK-701 / PB-077)', () => {
-    const authSpy = vi.spyOn(component.financeService, 'createAuthorization').mockReturnValue(
-      of({
-        id: 'auth-100',
-        tenantId: 'tenant-1',
-        branchId: 'branch-1',
-        requestType: 'ORDER_CANCELLATION',
-        referenceId: 'ord-3',
-        requestedBy: 'cajero-1',
-        amount: 80,
-        status: 'PENDING',
-        createdAt: '2026-11-08T01:00:00Z',
-      })
+  it('quien se autoriza solo anula directo con el origen que eligió (TASK-1128)', () => {
+    const cancelSpy = spyCancel();
+    vi.spyOn(component.financeService, 'selfAuthorization').mockReturnValue(of(true));
+
+    component.openCancellation(mockOrders[2]);
+    component.confirmCancellation({ ...cashDraft, refundMethod: 'DIGITAL', refundSource: 'EXTERNAL' });
+
+    expect(cancelSpy).toHaveBeenCalledWith('ord-3', {
+      cancellationReason: 'CUSTOMER_RETRACTED',
+      cancellationNotes: 'Error en mesa',
+      refundMethod: 'DIGITAL',
+      refundSource: 'EXTERNAL',
+      wasPrepared: false,
+      authorizationRequestId: undefined,
+    });
+  });
+
+  it('al autorizar con PIN una anulación la venta se anula en el acto (TASK-1128)', () => {
+    const cancelSpy = spyCancel();
+    const pending = authorization({
+      payload: { ticketNumber: '1001', reason: 'DUPLICATE_ORDER', refundMethod: 'CASH', stockDisposition: 'RESTOCK' },
+    });
+    vi.spyOn(component.financeService, 'approveAuthorizationWithPin').mockReturnValue(
+      of({ ...pending, status: 'APPROVED' })
     );
+    component.financeService.authorizations.set([pending]);
 
-    // Orden cobrada con QR -> openCancelOrderModal asigna cancelRefundMethod = 'DIGITAL'
-    component.openCancelOrderModal(mockOrders[2]);
-    expect(component.cancelRefundMethod()).toBe('DIGITAL');
-    component.sendToRemoteQueue();
+    component.onCashierRequestPin('auth-99');
+    component.confirmAuthorizeWithPin({ pin: '9876' });
 
-    expect(authSpy).toHaveBeenLastCalledWith({
-      branchId: 'branch-1',
-      cashShiftId: 'shift-100',
-      requestType: 'ORDER_CANCELLATION',
-      referenceId: 'ord-3',
-      amount: 80,
-      justification: 'Cancelación venta #1003 (CUSTOMER_RETRACTED).',
-    });
-
-    // También validar cuando el método de devolución es NO_REFUND
-    component.openCancelOrderModal(mockOrders[2]);
-    component.cancelRefundMethod.set('NO_REFUND' as never);
-    component.sendToRemoteQueue();
-
-    expect(authSpy).toHaveBeenLastCalledWith({
-      branchId: 'branch-1',
-      cashShiftId: 'shift-100',
-      requestType: 'ORDER_CANCELLATION',
-      referenceId: 'ord-3',
-      amount: 80,
-      justification: 'Cancelación venta #1003 (CUSTOMER_RETRACTED).',
-    });
+    expect(cancelSpy).toHaveBeenCalledWith('ord-1', expect.objectContaining({
+      cancellationReason: 'DUPLICATE_ORDER',
+      refundMethod: 'CASH',
+      authorizationRequestId: 'auth-99',
+    }));
   });
 
   it('debe alternar a pestaña de autorizaciones de turno', () => {
@@ -384,24 +369,20 @@ describe('CashControlComponent', () => {
   });
 
   it('debe enviar cancellationPolicy y stockDisposition cuando el perfil vertical usa RESTOCK_OR_DAMAGE (TASK-802)', () => {
-    const cancelSpy = vi.spyOn(component.posService, 'cancelOrder').mockReturnValue(
-      of({ ...mockOrders[0], orderStatus: 'CANCELLED' })
-    );
+    const cancelSpy = spyCancel();
+    vi.spyOn(component.financeService, 'selfAuthorization').mockReturnValue(of(true));
     component.verticalProfileService.profile.set({
       ...component.verticalProfileService.profile(),
       code: 'RETAIL',
       defaultCancellationPolicy: 'RESTOCK_OR_DAMAGE',
     });
 
-    component.openCancelOrderModal(mockOrders[0]);
-    component.cancelStockDisposition.set('WASTE');
-    component.supervisorPin.set('1234');
-    component.confirmCancelWithPin();
+    component.openCancellation(mockOrders[0]);
+    component.confirmCancellation({ ...cashDraft, stockDisposition: 'WASTE' });
 
     expect(cancelSpy).toHaveBeenCalledWith('ord-1', expect.objectContaining({
       cancellationPolicy: 'RESTOCK_OR_DAMAGE',
       stockDisposition: 'WASTE',
-      supervisorPin: '1234',
     }));
   });
 
@@ -643,7 +624,7 @@ describe('CashControlComponent', () => {
       enterPin('4321');
       click('btn-confirm-authorize-pin');
 
-      expect(spy).toHaveBeenCalledWith('auth-exp', '4321', undefined);
+      expect(spy).toHaveBeenCalledWith('auth-exp', '4321', undefined, undefined);
       expect(el('authorize-pin-drawer')).toBeNull();
     });
 
@@ -665,16 +646,16 @@ describe('CashControlComponent', () => {
       financeService.authorizations.set([
         { ...pendingExpenseAuth, id: 'auth-ok', requestType: 'ORDER_CANCELLATION', referenceId: 'ord-1', status: 'APPROVED' },
       ]);
-      component.openCancelOrderModal(mockOrders[0]);
+      component.openCancellation(mockOrders[0]);
       fixture.detectChanges();
 
-      expect(el('cancel-already-approved')).toBeTruthy();
+      expect(el('cancel-authorization-notice')?.textContent).toContain('Un supervisor ya autorizó');
       expect(el('pin-keypad')).toBeNull();
-      click('btn-confirm-cancel-pin');
+      click('btn-submit-cancellation');
 
       expect(cancelSpy).toHaveBeenCalledWith(
         'ord-1',
-        expect.objectContaining({ authorizationRequestId: 'auth-ok', supervisorPin: undefined })
+        expect.objectContaining({ authorizationRequestId: 'auth-ok' })
       );
     });
   });

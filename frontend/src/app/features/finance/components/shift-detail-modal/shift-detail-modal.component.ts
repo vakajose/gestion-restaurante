@@ -1,7 +1,8 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FinanceService } from '../../../../core/services/finance.service';
-import { ShiftAuditDetailDto, formatExpenseTypeLabel } from '../../../../core/models/finance.models';
+import { ShiftAuditDetailDto, formatExpenseTypeLabel, refundCsvRow } from '../../../../core/models/finance.models';
+import { ShiftRefundsTableComponent } from '../shift-refunds-table/shift-refunds-table.component';
 import { ShiftHistoryComponent, ShiftStatusBadgeComponent } from '../../../../shared/components/ui';
 import { exportToCsv } from '../../../../shared/utils/csv-exporter';
 
@@ -10,7 +11,7 @@ export type ShiftDetailModalTab = 'summary' | 'orders' | 'expenses';
 @Component({
   selector: 'app-shift-detail-modal',
   standalone: true,
-  imports: [CommonModule, ShiftHistoryComponent, ShiftStatusBadgeComponent],
+  imports: [CommonModule, ShiftHistoryComponent, ShiftStatusBadgeComponent, ShiftRefundsTableComponent],
   templateUrl: './shift-detail-modal.component.html',
 })
 export class ShiftDetailModalComponent {
@@ -106,17 +107,7 @@ export class ShiftDetailModalComponent {
     }
 
     // Cancelaciones con Devolución
-    for (const ref of data.refunds) {
-      rows.push([
-        'DEVOLUCIÓN',
-        ref.ticketNumber || ref.id,
-        ref.createdAt,
-        ref.cancellationReason || 'Cancelación',
-        ref.paymentMethod,
-        ref.totalAmount,
-        'CANCELLED',
-      ]);
-    }
+    rows.push(...data.refunds.map(refundCsvRow));
 
     exportToCsv(filename, headers, rows);
   }

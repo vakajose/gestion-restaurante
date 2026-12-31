@@ -11,7 +11,8 @@ import {
   ReportPrintService,
   resolveCurrencySymbol,
 } from '../../../../core/reporting/report-print.service';
-import { ShiftAuditDetailDto, OrderAuditSummaryDto, formatExpenseTypeLabel } from '../../../../core/models/finance.models';
+import { ShiftAuditDetailDto, OrderAuditSummaryDto, formatExpenseTypeLabel, refundCsvRow } from '../../../../core/models/finance.models';
+import { ShiftRefundsTableComponent } from '../shift-refunds-table/shift-refunds-table.component';
 import {
   ReportTemplate,
   SalesReceiptPrintData,
@@ -24,6 +25,7 @@ import { BadgeComponent, ShiftStatusBadgeComponent } from '../../../../shared/co
   selector: 'app-shift-sales-detail-view',
   standalone: true,
   imports: [
+    ShiftRefundsTableComponent,
     CommonModule,
     FormsModule,
     DecimalPipe,
@@ -342,17 +344,7 @@ export class ShiftSalesDetailViewComponent implements OnInit {
       ]);
     }
 
-    for (const ref of data.refunds) {
-      rows.push([
-        'DEVOLUCIÓN',
-        ref.ticketNumber || ref.id,
-        ref.createdAt,
-        ref.cancellationReason || 'Cancelación',
-        ref.paymentMethod,
-        ref.totalAmount,
-        'CANCELLED',
-      ]);
-    }
+    rows.push(...data.refunds.map(refundCsvRow));
 
     exportToCsv(filename, headers, rows);
   }
