@@ -1,5 +1,8 @@
 {
 	auto_https off
+	# Caddy evalúa `handle` antes que `respond`: sin esta línea, los bloqueos de
+	# (http_hardening) no se aplican en los sitios que enrutan con `handle`.
+	order respond before handle
 }
 
 (http_hardening) {
