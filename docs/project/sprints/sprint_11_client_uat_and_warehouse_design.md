@@ -3,6 +3,8 @@
 > **Estado:** `CONSOLIDADO — TASK-1127 CERRADA (BUG-1104, 1106, 1107, 1108 Y TASK-1126 IMPLEMENTADAS; TASK-1128 PARCIAL (GRUPO 1); PENDIENTES BUG-1105, BUG-1109 Y GRUPO 2)`  
 > **Requisito Obligatorio de UX (Google Stitch):** Antes de codificar la interfaz de **`TASK-1128`** (selector/gestión de almacenes, pestaña unificada de Autorizaciones en `/cash-control` con extracción Almacén → Mostrador y flujo guiado de Cuadre de Mostrador por Turno), el agente ejecutor **DEBE prototipar y validar las pantallas en Google Stitch** usando etiquetas 100% en español.
 
+> **Rediseño en curso (`TASK-1134`):** [sprint_11_shift_and_counter_reconciliation_design.md](./sprint_11_shift_and_counter_reconciliation_design.md) propone reemplazar las secciones 2.1 a 2.3 y sus prototipos. No construir desde aquí hasta que se confirme.
+
 ---
 
 ## 1. Clasificación Deduplicada de Bugs y Observaciones UAT (Causas Raíz Verificadas en Código)

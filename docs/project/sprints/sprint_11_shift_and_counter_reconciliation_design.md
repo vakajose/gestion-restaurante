@@ -1,0 +1,309 @@
+# Sprint 11 — Turnos, Mostrador, Almacenes y Autorizaciones (`PB-122`, `TASK-1134`)
+
+> **Estado:** `PROPUESTA — PENDIENTE DE CONFIRMACIÓN DEL INGENIERO`. No se construye nada hasta confirmarla.
+> **Origen:** sesión de co-diseño del 31/12/2026. Al confirmarse, reemplaza las secciones 2.1 a 2.3 de [sprint_11_client_uat_and_warehouse_design.md](./sprint_11_client_uat_and_warehouse_design.md).
+> **Marcas:** ✅ acordado en la sesión · 🔶 propuesta del agente que falta confirmar (reunidas en §12).
+
+## 1. Problema y objetivo
+
+Hoy un turno solo cuadra dinero, los estados del cierre son ambiguos y Finanzas reparte la revisión en cuatro vistas. Objetivo: un turno que cuadra **caja y mostrador**, un único lugar para revisarlo y consolidarlo, y restricciones de stock **solo** para quien usa Inventario.
+
+### 1.1 Fallos actuales que el diseño corrige
+
+| Fallo verificado en código | Consecuencia |
+|---|---|
+| Con cajas individuales, si no tienes turno se usa el de otro cajero | Ventas en la caja equivocada |
+| `closeShift` no comprueba de quién es el turno | Un cajero puede cerrar la caja de otro |
+| La venta ignora el turno enviado y usa el activo al llegar | Ventas sin conexión caen en el turno siguiente |
+| Una venta sobre un turno no abierto no suma y no avisa | Descuadre invisible |
+| La devolución de una anulación modifica turnos cerrados o consolidados | Cambia un cuadre ya certificado |
+| El cierre rellena el efectivo esperado y descarta las observaciones | El conteo no es ciego y se pierde la nota |
+| El botón de cerrar jornada dice que consolida, pero no lo hace | Turnos sin consolidar |
+| Un permiso de cajero puede abrir y cerrar jornadas | Falta de control |
+| `inventory.deduction_mode` anula a `inventory.allow_negative_stock` | Un parámetro visible sin efecto |
+
+## 2. Glosario
+
+| Término | Significado |
+|---|---|
+| **Jornada** | Día operativo de la sucursal. La abre y cierra un supervisor o administrador |
+| **Turno** | Trabajo de caja de una o varias personas dentro de una jornada |
+| **Cuadre** | Comparación entre lo esperado y lo contado. Un turno tiene hasta dos: caja y mostrador |
+| **Mostrador** | Lugar desde donde se vende (`COUNTER`) |
+| **Almacén** | Lugar de reserva (`STORAGE`) |
+| **Reposición** | Traslado de almacén a mostrador al abrir la jornada |
+| **Extracción** | Traslado de almacén a mostrador pedido durante el turno; requiere autorización |
+| **Consolidar** | Aprobación final del turno completo |
+
+## 3. Turno y cuadres ✅
+
+```mermaid
+stateDiagram-v2
+    [*] --> Abierto : abrir turno
+    Abierto --> EnCierre : iniciar cierre (sin autorizaciones pendientes)
+    EnCierre --> Abierto : cancelar o liberar (supervisor)
+    EnCierre --> EnRevision : confirmar todos los cuadres
+    EnRevision --> Devuelto : devolver caja o mostrador
+    Devuelto --> EnRevision : cajero corrige y confirma
+    EnRevision --> Consolidado : consolidar
+    Consolidado --> EnRevision : reabrir (supervisor, con motivo)
+    Consolidado --> [*]
+```
+
+1. **Una consolidación por turno**, con dos cuadres que se devuelven por separado. El que no se devuelve queda bloqueado.
+2. **En cierre** muestra una etiqueta amarilla y bloquea ventas y movimientos de todos los participantes. El avance se guarda: el cajero puede retomar o cancelar. Un supervisor puede liberarlo; quedan registrados quién y por qué.
+3. **Solo las autorizaciones pendientes bloquean el cierre.** Aprobadas y rechazadas lo liberan.
+4. **Conteo ciego en caja y mostrador.** La diferencia aparece después de confirmar. El servidor tampoco envía lo esperado antes de ese momento.
+5. **Compartido:** el primero que abre el turno abre el mostrador; el último cuenta y cierra. Todos los participantes ven el turno cerrado.
+6. **Propio:** solo lo cierra su dueño. El supervisor puede hacerlo como excepción registrada.
+7. **La modalidad se guarda en el turno al abrirlo**, para que cambiar el parámetro no altere turnos anteriores. Se muestra como *Común* o *Propia*.
+8. **Consolidar todos** actúa solo sobre turnos sin diferencias. Los demás se revisan uno a uno y exigen una nota.
+9. **Cerrar la jornada** con turnos en revisión pide doble confirmación, los lista y los consolida. Los turnos abiertos, en cierre o devueltos la bloquean.
+
+### 3.1 Cálculos
+
+- **Caja:** `esperado = fondo inicial + ventas en efectivo − gastos aprobados − devoluciones en efectivo`.
+- **Mostrador, por producto:** `esperado = inicial verificado + entradas − salidas − ventas + reingresos por anulación`.
+- **Diferencia** en ambos: `contado − esperado`.
+
+### 3.2 Casos límite 🔶
+
+| Caso | Regla propuesta |
+|---|---|
+| **P1.** Mostrador devuelto cuando el turno siguiente ya vende | El cajero corrige la cantidad anotada y explica el motivo; no vuelve a contar, porque el stock ya cambió |
+| **P2.** Momento en que el conteo ajusta el inventario | Al consolidar, y sumando o restando **la diferencia**, no reemplazando el stock. Así no se pisan ventas del turno siguiente |
+| **P3.** Venta sin conexión que llega después del cierre | Va a su turno original. Si está en revisión o devuelto, recalcula lo esperado y lo avisa. Si está consolidado, queda como incidencia para el supervisor, sin modificarlo |
+| **P4.** Cerrar con ventas sin sincronizar en el equipo | El equipo no permite iniciar el cierre hasta sincronizar |
+| **P5.** Anular una venta de un turno que ya no está abierto | El efectivo sale del turno abierto actual, donde está el dinero. El turno original no cambia |
+
+## 4. Mostrador y almacenes ✅
+
+### 4.1 Cuándo se activa
+Solo si la empresa usa Inventario **y** tiene productos del catálogo vinculados. En otro caso no aparecen mostrador, almacenes, pasos ni límites: manda solo el cupo de la lista de ventas, sin tope superior.
+
+### 4.2 Jerarquía de cantidades
+`Almacenes → Mostrador → Cupo de la lista de ventas`
+
+- El catálogo muestra lo disponible en el mostrador.
+- El cupo de un producto vinculado no puede superar el stock del mostrador.
+- Nunca se extrae de un almacén más de lo que tiene.
+
+### 4.3 Política al agotarse
+Una sola opción: **Bloquear**, **Avisar y permitir** o **No controlar**. Se define en la Empresa y se puede ajustar por Sucursal y por Producto; gana la más específica. Reemplaza a los dos parámetros actuales.
+
+🔶 **P6.** Equivalencia inicial: el modo estricto pasa a *Bloquear* y el permisivo a *Avisar y permitir*. Los ajustes por producto existentes se conservan.
+
+Si una venta no logra descontar inventario, aparece como **incidencia** en el cuadre en lugar de perderse en un registro técnico.
+
+### 4.4 Stock inicial del mostrador (parámetro por sucursal)
+
+| Valor | Comportamiento |
+|---|---|
+| **A. Último cierre** (predeterminado) | Parte de lo contado en el último cierre |
+| **B. Reposición automática** | Aplica la configuración guardada. Sin configuración, actúa como A |
+| **C. Todo el stock** | Pasa todo el almacén al mostrador. Es lo natural si solo existe el mostrador |
+
+Los traslados se marcan como *automáticos*. El cajero **siempre verifica el mostrador al abrir**; las diferencias quedan anotadas desde el inicio y no se cargan a su turno.
+
+### 4.5 Reposición al abrir la jornada
+Es un paso de *Abrir jornada*, después de elegir la lista de ventas, con tres salidas: **Confirmar**, **Ajustar en Inventario** (y volver) y **Continuar sin reponer**.
+
+- **Configuración diaria por mostrador:** la primera vez se proponen 10 productos con 5 unidades, o el máximo disponible. Usa los más vendidos o, en negocios nuevos, una selección cualquiera. El administrador la edita y la guarda.
+- La cantidad significa **completar hasta**, no sumar.
+- Inventario ejecuta el traslado. La jornada guarda si se hizo, quién y cuándo.
+
+### 4.6 Mostradores individuales
+El mostrador pertenece al **puesto** (Mostrador 1, 2…), no a la persona. El cajero elige uno libre al abrir; el último usado aparece seleccionado. Hay un turno activo por mostrador, las ventas descuentan de él y el cupo de la lista es común a la sucursal. El uso compartido es configurable y viene activado.
+
+## 5. Autorizaciones ✅
+
+- **Tipos:** gasto menor, anulación de venta y extracción de almacén. *Nueva solicitud* pide el tipo y sus datos. Desaparece la sección Gastos.
+- **En la pantalla del cajero:** PIN del supervisor. El teclado cambia el orden de los números en cada apertura y admite teclado físico. *Autorizar todas* muestra la lista y el total, y pide un solo PIN.
+- **En la sesión del administrador:** aprueba una o todas sin PIN.
+- El cuadre de mostrador lista las extracciones aprobadas y rechazadas, tanto al cajero como al administrador. Solo las ejecutadas suman a lo esperado.
+
+## 6. Pantallas ✅
+
+### 6.1 Caja (cajero)
+Chips: **Ventas y Pedidos · Mostrador · Autorizaciones · Mis Turnos**. *Mostrador* solo aparece según §4.1.
+
+### 6.2 Turnos y Cuadres (administrador)
+Reemplaza a "Finanzas y Arqueos" en la misma dirección. Chips: **Jornadas · Turnos · Autorizaciones**. Se retiran Abrir turno, Cerrar turno y Registrar gasto.
+
+| Sección | Contenido |
+|---|---|
+| **Jornadas** (entrada) | Aviso superior si quedan turnos de días anteriores; jornada de hoy con lo que falta para cerrarla; sus turnos; jornadas anteriores, una fila por día |
+| **Turnos** | Turnos de cualquier fecha, con *En revisión* por defecto. Columnas: cajero, horario, ventas, caja, mostrador, estado y acción. Indicadores: por revisar, con diferencia, total faltante y total sobrante |
+| **Autorizaciones** | Mismas tarjetas que en Caja, filtro por tipo y *Autorizar todas* |
+
+### 6.3 Revisión de un turno
+Una sola vista reemplaza a las cuatro actuales. Muestra los cuadres de caja y mostrador lado a lado, cada uno con su nota y su botón de devolver; debajo, ventas, gastos, devoluciones, productos y movimientos de almacén. Permite imprimir el acta y consolidar. Ocupa el módulo; *Devolver* abre un drawer relativo que pide el motivo. El cajero usa la misma vista en *Mis Turnos*, sin acciones de administrador.
+
+## 7. Permisos y Backoffice ✅
+
+| Acción | Permiso | Cajero | Gerente | Administrador |
+|---|---|:---:|:---:|:---:|
+| Abrir y cerrar turno, contar caja | `finance:shifts` | Sí | Sí | Sí |
+| Ver, verificar y contar su mostrador | `inventory:counter_count` *(nuevo)* | Sí | Sí | Sí |
+| Solicitar extracción | `inventory:extraction_request` *(nuevo)* | Sí | Sí | Sí |
+| Aprobar gastos | `finance:expenses_approve` o `finance:shifts_supervisor` | No | Sí | Sí |
+| Aprobar anulaciones y extracciones | `finance:shifts_supervisor` | No | Sí | Sí |
+| Abrir y cerrar jornada, liberar, devolver y consolidar | `finance:shifts_supervisor` | No | Sí | Sí |
+| Reponer y trasladar | `inventory:transfer` *(nuevo)* | No | Sí | Sí |
+| Administrar almacenes y mostradores | `inventory:warehouses_manage` *(nuevo)* | No | No | Sí |
+
+- El cajero no recibe costos ni el resto del inventario, tampoco en las respuestas del servidor.
+- La migración asigna los permisos nuevos a los roles estándar; los personalizados no se tocan.
+- `FINANCE_REPORTS` pasa a exigir `finance:shifts_supervisor` en lugar de `finance:reports` y se llama "Turnos y Cuadres". Se añade el programa `INVENTORY_WAREHOUSES`.
+- Se actualizan menú, tour, Wiki y constructor de menús del Backoffice. `OrderController` deja de usar dos permisos inexistentes.
+
+## 8. Arquitectura
+
+### 8.1 Estructura y límites
+
+```mermaid
+flowchart LR
+    subgraph FIN["modules.finance"]
+        FD["domain<br/>Turno, Cuadre, Jornada"]
+        FA["application<br/>casos de uso y puertos"]
+        FP["api<br/>CounterReconciliationPort<br/>AuthorizationApprovedEvent"]
+        FA --> FD
+        FA --> FP
+    end
+    subgraph INV["modules.inventory"]
+        ID["domain<br/>Almacén, Traslado, Reposición, Política"]
+        IA["application<br/>casos de uso y puertos"]
+        II["infrastructure<br/>adaptador del cuadre y listener"]
+        IA --> ID
+        II --> IA
+    end
+    II -. "implementa / escucha" .-> FP
+```
+
+- Caja define el puerto e Inventario lo implementa. **Caja nunca importa Inventario.**
+- El Kardex guarda el turno y la autorización como identificadores, sin conocer sus reglas.
+- Sin adaptador o sin productos vinculados, el puerto responde *no aplica* y el turno solo tiene cuadre de caja.
+
+### 8.2 Patrones
+
+| Patrón | Problema que resuelve |
+|---|---|
+| **State** | Ciclo de vida del turno; las transiciones ilegales no se pueden ejecutar |
+| **Strategy** | Stock inicial A, B o C |
+| **Política pura** | Resolver Producto → Sucursal → Empresa al agotarse |
+| **Handler por tipo** | Autorizaciones; se añade la extracción al mecanismo existente |
+| **Puerto y adaptador** | Cuadre de mostrador entre Caja e Inventario |
+
+### 8.3 Hexagonal: código nuevo y existente
+**Nuevo, obligatorio:** cuadres, almacenes, traslados, reposición y política de stock.
+
+🔶 **Existente, requiere aprobación** (`architectural-governance.md` §12):
+
+| | Opción 1: migrar turno, jornada y autorizaciones | Opción 2: mantener la estructura actual |
+|---|---|---|
+| **Alcance** | `CashShiftService` (1.003 líneas), `CashShift`, `ShiftAuthorizationService`, `ShiftAuthorization` y sus handlers. Gastos conserva su estructura | Los estados nuevos se añaden a las clases actuales |
+| **Beneficio** | Reglas de dinero probadas sin base de datos; servicio dividido por caso de uso | Menos cambios al inicio |
+| **Riesgo** | Regresiones en caja, ventas y anulaciones. Se reduce migrando primero, con las pruebas actuales en verde y sin cambiar el comportamiento | Un servicio ya grande crece más y mezcla dos estilos en el mismo flujo |
+
+**Recomendación:** opción 1. El rediseño cambia justamente esas reglas y evita rehacerlas dos veces.
+
+## 9. Modelo de datos
+
+```mermaid
+erDiagram
+    branch_service_sessions ||--o{ cash_shifts : agrupa
+    cash_shifts ||--|{ shift_reconciliations : "caja y mostrador"
+    cash_shifts ||--o{ shift_participants : "quién operó"
+    cash_shifts ||--o{ shift_events : "historial"
+    inventory_warehouses ||--o{ branch_stock : contiene
+    inventory_warehouses ||--o{ kardex_movements : registra
+    inventory_warehouses ||--o{ inventory_count_sessions : cuenta
+    inventory_warehouses ||--o{ replenishment_items : "configuración diaria"
+
+    cash_shifts {
+        varchar status "OPEN, CLOSING, IN_REVIEW, RETURNED, CONSOLIDATED"
+        varchar sharing_mode "SHARED, INDIVIDUAL"
+        uuid counter_id "UUID lógico, opcional"
+    }
+    shift_reconciliations {
+        uuid shift_id
+        varchar kind "CASH, COUNTER"
+        varchar status "PENDING, CONFIRMED, RETURNED"
+        text cashier_notes
+        text return_reason
+    }
+    shift_participants {
+        uuid shift_id
+        uuid user_id
+    }
+    shift_events {
+        uuid shift_id
+        varchar event_type
+        uuid actor_id
+        text reason
+        timestamptz occurred_at
+    }
+    inventory_warehouses {
+        uuid branch_id
+        varchar name
+        varchar warehouse_type "COUNTER, STORAGE"
+        boolean is_default_sales_point
+    }
+    replenishment_items {
+        uuid warehouse_id
+        uuid inventory_item_id
+        numeric target_quantity "completar hasta"
+    }
+    kardex_movements {
+        uuid warehouse_id
+        uuid cash_shift_id "UUID lógico"
+        uuid authorization_id "UUID lógico"
+        boolean is_automatic
+    }
+```
+
+- **Stock:** `branch_stock` pasa a ser único por empresa, sucursal, **almacén** y producto. El total de la sucursal es la suma.
+- **Parámetros nuevos:** uso compartido del mostrador, stock inicial (A, B o C) y política al agotarse. `inventory.require_counter_count_on_shift_close` ya no se crea: el cuadre es parte del cierre cuando aplica.
+
+### 9.1 Migración (desde `V64`, en pasos)
+1. Crear en cada sucursal con inventario un Mostrador y un Almacén. **Todo el stock y los lotes actuales pasan al Mostrador**, para no interrumpir ventas.
+2. 🔶 **P7.** Los turnos cerrados sin consolidar pasan a *En revisión*, solo con cuadre de caja. Los consolidados y abiertos conservan su estado.
+3. Sembrar permisos y programas.
+4. Actualizar `local_data/test-data/`.
+
+## 10. Verificación
+
+| Nivel | Qué se prueba |
+|---|---|
+| 1 | Transiciones del turno, cálculos de §3.1, estrategias A, B y C, política de stock y reposición |
+| 2 | Vista de revisión, cierre ciego, teclado PIN, apertura de jornada y chips según inventario |
+| 3 | Permisos y propiedad del turno, puerto Caja–Inventario, casos P1 a P5, concurrencia, migración y ArchUnit de `domain` |
+| 4 | Jornada completa con inventario y sin él |
+
+## 11. Construcción por etapas
+
+Cada etapa se entrega verificada y utilizable.
+
+1. **Prototipos** en Stitch, proyecto `PowerFit Gym POS & Attendance`, para tu validación.
+2. **Turno:** migración hexagonal si se aprueba, estados nuevos, cierre ciego, propiedad y permisos.
+3. **Turnos y Cuadres:** jornadas, turnos, revisión única y autorizaciones.
+4. **Almacenes:** mostradores, almacenes, traslados y política de stock.
+5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición.
+6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica.
+
+**Tareas afectadas:** `TASK-1126` y `TASK-1128` se amplían; `TASK-1118` espera a los almacenes. Sin impacto en `BUG-1105`, `BUG-1109` y `TASK-1123`.
+
+**Fuera de alcance:** traslados entre sucursales, venta de un mismo turno desde varios mostradores y contabilidad de diferencias.
+
+## 12. Pendiente de confirmar 🔶
+
+| | Punto | Sección |
+|---|---|---|
+| P1 | Mostrador devuelto: corregir lo anotado, sin recontar | 3.2 |
+| P2 | El inventario se ajusta al consolidar, por diferencia | 3.2 |
+| P3 | Ventas sin conexión tardías van a su turno original | 3.2 |
+| P4 | No cerrar con ventas sin sincronizar | 3.2 |
+| P5 | La devolución sale del turno abierto actual | 3.2 |
+| P6 | Equivalencia de los parámetros de stock actuales | 4.3 |
+| P7 | Turnos cerrados actuales pasan a *En revisión* | 9.1 |
+| P8 | Migrar turno, jornada y autorizaciones a hexagonal | 8.3 |

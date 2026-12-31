@@ -46,6 +46,7 @@ status: "active"
 - **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro *(articulado con `PB-053` y `PB-033`)*
 - **Prioridad:** `P1 - Alta (Sprint 11 — Bloque D)`
 - **Estado:** `En construcción: motor de autorizaciones, PIN y bloqueos de cierre construidos (Grupo 1, V63); almacenes, extracción y cuadre pendientes (Grupo 2, TASK-1128)`
+- **Rediseño propuesto (sin confirmar):** [sprint_11_shift_and_counter_reconciliation_design.md](../sprints/sprint_11_shift_and_counter_reconciliation_design.md), `TASK-1134`
 - **Alcance Congelado:**
   1. **Almacenes por Sucursal ($N$ en `inventory_warehouses`):** Seed automático de `Mostrador Principal` (`COUNTER`, `is_default_sales_point = true`) y `Almacén Principal` (`STORAGE`); migración cero-downtime de todo el stock existente hacia `COUNTER`; cadena `STORAGE → COUNTER → Catálogo → Lista de Ventas → POS` para rubros con inventario (0 impacto sin inventario).
   2. **Cuadre / Cierre de Inventario por Turno de Cajero:** Trazabilidad opcional de `warehouse_id`/`cash_shift_id` en Kardex, invitación guiada opcional al cerrar caja + parámetro `inventory.require_counter_count_on_shift_close` (default `false`) y `SHIFT_HANDOVER` en `inventory_count_sessions` con acta imprimible.
