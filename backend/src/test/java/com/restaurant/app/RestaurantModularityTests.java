@@ -1,5 +1,6 @@
 package com.restaurant.app;
 
+import com.restaurant.app.core.common.exception.DomainException;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -88,6 +89,23 @@ class RestaurantModularityTests {
             .because("POS must stay decoupled from Inventory and communicate strictly via core.inventory.api.StockAvailabilityPort and domain events");
 
         rule.check(productionClasses);
+    }
+
+    /** El dominio lanza estas excepciones: HTTP se decide solo en GlobalExceptionHandler. */
+    @Test
+    void typedExceptionsShouldBePureJava() {
+        JavaClasses productionClasses = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.restaurant.app");
+
+        classes()
+            .that().areAssignableTo(DomainException.class)
+            .or().resideInAPackage("com.restaurant.app.core.common.exception..")
+            .should().onlyDependOnClassesThat().resideInAnyPackage(
+                "java..", "com.restaurant.app.core.common.exception..", "com.restaurant.app.core.entitlements.api.."
+            )
+            .because("El dominio no conoce Spring ni HTTP (architectural-governance §12)")
+            .check(productionClasses);
     }
 
     /** Flujos hexagonales (architectural-governance §12): infrastructure → application → domain. */

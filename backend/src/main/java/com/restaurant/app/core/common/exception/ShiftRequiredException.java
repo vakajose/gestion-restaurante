@@ -1,12 +1,10 @@
 package com.restaurant.app.core.common.exception;
 
-import org.springframework.http.HttpStatus;
-
 import java.net.URI;
 
 /**
- * Excepción lanzada cuando se intenta registrar una comanda o venta en POS sin un turno de caja abierto (HTTP 409 Conflict).
- * Cumple con el estándar RFC 7807 (ADR-0013 / PB-041).
+ * Excepción lanzada cuando se intenta registrar una comanda o venta en POS sin un turno de caja abierto.
+ * Ver ADR-0013 / PB-041.
  */
 public class ShiftRequiredException extends DomainException {
 
@@ -20,6 +18,6 @@ public class ShiftRequiredException extends DomainException {
     }
 
     public ShiftRequiredException(String message) {
-        super(HttpStatus.CONFLICT, DEFAULT_ERROR_CODE, message != null ? message : DEFAULT_DETAIL, DEFAULT_TYPE, DEFAULT_TITLE);
+        super(ErrorKind.CONFLICT, DEFAULT_ERROR_CODE, message != null ? message : DEFAULT_DETAIL, DEFAULT_TYPE, DEFAULT_TITLE);
     }
 }

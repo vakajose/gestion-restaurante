@@ -1,16 +1,24 @@
 package com.restaurant.app.core.common;
 
 import com.restaurant.app.core.common.exception.BusinessRuleException;
+import com.restaurant.app.core.common.exception.DomainException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.core.common.exception.InsufficientStockException;
+import com.restaurant.app.core.common.exception.ItemSoldOutException;
+import com.restaurant.app.core.common.exception.PayloadTooLargeException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ShiftRequiredException;
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.entitlements.api.EntitlementBlockedException;
 import com.restaurant.app.core.security.TenantContextHolder;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -23,8 +31,10 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 class GlobalExceptionHandlerTest {
 
@@ -40,6 +50,31 @@ class GlobalExceptionHandlerTest {
     @AfterEach
     void tearDown() {
         TenantContextHolder.clear();
+    }
+
+    static Stream<Arguments> domainExceptions() {
+        return Stream.of(
+            arguments(new EntityNotFoundException("x"), 404, "Recurso no encontrado"),
+            arguments(new ResourceConflictException("x"), 409, "Conflicto de recurso"),
+            arguments(new ShiftRequiredException("x"), 409, "Turno de Caja Requerido"),
+            arguments(new InsufficientStockException("x"), 409, "Stock Insuficiente en Almacén"),
+            arguments(new ItemSoldOutException("x"), 409, "Ítem Agotado o Cupo Insuficiente"),
+            arguments(new BusinessRuleException("x"), 422, "Regla de negocio no procesable"),
+            arguments(new ValidationException("x"), 400, "Solicitud inválida"),
+            arguments(new UnauthorizedOperationException("x"), 403, "Operación no autorizada"),
+            arguments(EntitlementBlockedException.totalSuspension("x"), 403, "Empresa suspendida"),
+            arguments(new PayloadTooLargeException("x"), 413, "Archivo demasiado grande")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("domainExceptions")
+    void shouldTranslateEachDomainExceptionToItsHttpStatus(DomainException ex, int status, String title) {
+        ResponseEntity<ProblemDetail> response = exceptionHandler.handleDomainException(ex, request);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(status);
+        assertThat(response.getBody().getStatus()).isEqualTo(status);
+        assertThat(response.getBody().getTitle()).isEqualTo(title);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.restaurant.app.core.common;
 
 import com.restaurant.app.core.common.exception.DomainException;
+import com.restaurant.app.core.common.exception.ErrorKind;
 import com.restaurant.app.core.security.TenantContextHolder;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,24 +37,38 @@ public class GlobalExceptionHandler {
         log.warn("Regla de negocio/Validación en [{}] ({}): {}",
             request.getRequestURI(), ex.getErrorCode(), ex.getMessage());
 
-        HttpStatus status = ex.getStatus() != null ? ex.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+        HttpStatus status = statusOf(ex.getKind());
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
 
-        String title = ex.getTitle() != null ? ex.getTitle() : switch (status) {
-            case NOT_FOUND -> "Recurso no encontrado";
-            case CONFLICT -> "Conflicto de recurso";
-            case UNPROCESSABLE_ENTITY -> "Regla de negocio no procesable";
-            case BAD_REQUEST -> "Solicitud inválida";
-            case FORBIDDEN -> "Operación no autorizada";
-            default -> "Error de dominio";
-        };
-
-        problem.setTitle(title);
+        problem.setTitle(ex.getTitle() != null ? ex.getTitle() : defaultTitleOf(ex.getKind()));
         problem.setType(ex.getTypeUri() != null ? ex.getTypeUri() : URI.create("https://restaurant.com/errors/domain"));
         problem.setInstance(URI.create(request.getRequestURI()));
 
         attachMetadata(problem, ex.getErrorCode());
         return ResponseEntity.status(status).body(problem);
+    }
+
+    /** Único punto donde un error de negocio se convierte en un código HTTP. */
+    private static HttpStatus statusOf(ErrorKind kind) {
+        return switch (kind) {
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case RULE_VIOLATION -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case FORBIDDEN -> HttpStatus.FORBIDDEN;
+            case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+        };
+    }
+
+    private static String defaultTitleOf(ErrorKind kind) {
+        return switch (kind) {
+            case NOT_FOUND -> "Recurso no encontrado";
+            case CONFLICT -> "Conflicto de recurso";
+            case RULE_VIOLATION -> "Regla de negocio no procesable";
+            case INVALID -> "Solicitud inválida";
+            case FORBIDDEN -> "Operación no autorizada";
+            case TOO_LARGE -> "Contenido demasiado grande";
+        };
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

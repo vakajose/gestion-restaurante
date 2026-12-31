@@ -1,14 +1,14 @@
 package com.restaurant.app.core.entitlements.api;
 
 import com.restaurant.app.core.common.exception.DomainException;
-import org.springframework.http.HttpStatus;
+import com.restaurant.app.core.common.exception.ErrorKind;
 
 import java.net.URI;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Excepción RFC 7807 (HTTP 403) para bloqueos de suscripción, operación POS/Caja y exceso de cuotas.
+ * Excepción para bloqueos de suscripción, operación POS/Caja y exceso de cuotas.
  */
 public class EntitlementBlockedException extends DomainException {
 
@@ -19,7 +19,7 @@ public class EntitlementBlockedException extends DomainException {
 
     private EntitlementBlockedException(String errorCode, String title, String message) {
         super(
-            HttpStatus.FORBIDDEN,
+            ErrorKind.FORBIDDEN,
             errorCode,
             message,
             URI.create("https://restaurant.com/errors/" + errorCode.toLowerCase().replace('_', '-')),
