@@ -443,6 +443,12 @@ Ve a tu repositorio en **GitHub.com** $\rightarrow$ **`Settings`**.
    - **`OCI_VM1_HOST`**: IP pública reservada de `VM 1` (ej. `129.80.29.124`).
    - **`OCI_VM1_USER`**: `opc`
    - **`OCI_VM1_SSH_KEY`**: contenido completo de `~/.ssh/oci_erp_ed25519` (desde la línea de cabecera `BEGIN OPENSSH PRIVATE KEY` hasta el cierre `END OPENSSH PRIVATE KEY`, incluyendo los `-----`).
+   - **`OCI_VM1_KNOWN_HOSTS`** (`TASK-1123`): huella del servidor, para que el pipeline verifique a dónde se conecta. Tomarla de una máquina que ya se haya conectado a `VM 1`, usando el mismo valor que `OCI_VM1_HOST`, y cargarla en los dos environments:
+     ```bash
+     ssh-keygen -F <OCI_VM1_HOST> | grep -v '^#' | gh secret set OCI_VM1_KNOWN_HOSTS --env staging
+     ssh-keygen -F <OCI_VM1_HOST> | grep -v '^#' | gh secret set OCI_VM1_KNOWN_HOSTS --env production
+     ```
+     Si la VM se recrea, su huella cambia y hay que actualizar el secreto.
 2. **Variables de Repositorio (`Settings -> Secrets and variables -> Actions -> pestaña Variables -> New repository variable`):**
    *(⚠️ Importante: deben ir a nivel de **Repositorio**, no solo dentro del Environment, porque el `if: vars.OCI_STAGING_DEPLOY_ENABLED == 'true'` de `cd-staging.yml` se evalúa antes de cargar el Environment).*
    - **`OCI_STAGING_DEPLOY_ENABLED`**: `true`

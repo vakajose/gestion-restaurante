@@ -14,11 +14,17 @@ Flujo sencillo y seguro para publicar en Producción disparando `.github/workflo
 - **Prohibido** hacer push directo a `main`.
 - **NUNCA** ejecutar `git push`, crear/mergear un PR ni pushear el tag final sin pedir y recibir autorización explícita del usuario en cada hito crítico.
 
+## Qué hace el pipeline (`TASK-1123`)
+
+- **No construye ni repite pruebas.** Toma las imágenes `verified-vX.Y.Z-rc.N` del `rc` de la misma versión, las vuelve a escanear con Trivy y las re-etiqueta sin reconstruir (mismo digest).
+- Exige que `backend/`, `frontend/`, `backoffice-frontend/` y `docker/` sean idénticos entre ese `rc` y el tag final (los `.md` de `docker/` no cuentan). Si difieren, o Trivy halla una vulnerabilidad nueva, falla y hay que sacar un `rc` nuevo.
+- **Redesplegar o volver atrás:** ejecutar `CD Production Release` a mano con `version=vX.Y.Z` ya publicada. No revierte migraciones de base de datos.
+
 ## Pasos
 
 1. **Verificar estado y rama de release:**
    - Confirmar `git status` limpio, rama actual (`release/sprint-X`), último commit y último tag (`git tag --sort=-v:refname | head -n 10`).
-   - Verificar que el release ya haya sido validado en Staging.
+   - Verificar que haya un `vX.Y.Z-rc.N` de **la misma versión** con `CD Staging` en verde (job `Mark images as verified in staging`), y que no haya cambios posteriores en el código ni en `docker/`: `git diff --stat vX.Y.Z-rc.N HEAD -- backend frontend backoffice-frontend docker`.
 
 2. **Gate pre-tag obligatorio (local):**
    - Ejecutar `./scripts/security/run-security-scan.sh --quick`.

@@ -30,7 +30,10 @@ last_updated: "2026-12-31"
 
 ## 🛠️ Bloque A — Gate DevOps Pre-Siguiente Staging
 
-- [ ] **TASK-1123 [CI/CD/PIPELINES] [DEVOPS] *(prioridad antes del próximo despliegue a staging)*:** Auditar y unificar los pipelines `cd-staging.yml` y `cd-production.yml` para garantizar despliegues limpios a producción: (1) ejecutar tests backend/frontend antes o dentro del pipeline de Staging (o reutilizar artefacto ya verificado en CI), (2) promover **los mismos artefactos/imágenes GHCR** (re-tag por digest en lugar de rebuild en `cd-production.yml`) y (3) eliminar redundancia entre checks de PR y push a `main`.
+- [x] **TASK-1123 [CI/CD/PIPELINES] [DEVOPS] *(prioridad antes del próximo despliegue a staging)*:** Auditar y unificar `ci.yml`, `cd-staging.yml` y `cd-production.yml`. **✅ Cerrado (31/12/2026):** staging prueba y construye solo los módulos cuyo contenido cambió; producción promueve por digest las imágenes `verified` de un `rc` idéntico, sin reconstruir; se quitó el CI por push a `main`; staging ya no toca el proxy de producción; SSH verifica el servidor; despliegues en una sola cola; caché en GHCR; actions fijadas por commit. Se corrigió que el healthcheck posterior al despliegue nunca se ejecutaba. Decidido: código distinto al probado o vulnerabilidad nueva al promover exigen un `rc` nuevo; la configuración del proxy se aplica con el despliegue de producción. **Antes del próximo `rc`:** cargar el secreto `OCI_VM1_KNOWN_HOSTS` en `staging` y `production` (`infra/oci/RUNBOOK_OCI_QA_STAGING.md` F1). Los workflows nuevos aún no se han ejecutado en GitHub.
+- [ ] **TASK-1141 [DEVOPS] *(derivada de `TASK-1123`)*:** Vuelta atrás automática si un despliegue falla, respaldo de la base antes de migrar y healthcheck de los dos frontends (hoy solo backend).
+- [ ] **TASK-1142 [QA/DEVOPS] *(derivada de `TASK-1123`)*:** Ejecutar las pruebas E2E Playwright dentro del pipeline antes de marcar un `rc` como verificado.
+- [ ] **TASK-1143 [DEVSECOPS] *(derivada de `TASK-1123`)*:** Activar análisis de código (CodeQL) y actualizar las dependencias de desarrollo con fallos críticos o altos en ambos frontends.
 
 ---
 

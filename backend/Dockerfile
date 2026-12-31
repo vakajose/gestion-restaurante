@@ -10,10 +10,12 @@ RUN apk add --no-cache bash curl unzip
 
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-RUN --mount=type=cache,target=/root/.m2 chmod +x mvnw && ./mvnw -B dependency:go-offline
+# Las dependencias quedan en la capa (sin `--mount=type=cache`): así la caché del registro las
+# conserva entre releases y solo se descargan cuando cambia el pom (TASK-1123).
+RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
 
 COPY src/ src/
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B clean package -DskipTests \
+RUN ./mvnw -B clean package -DskipTests \
     && cp target/restaurant-pos-erp-*.jar /build/app.jar
 
 # ==============================================================================

@@ -62,10 +62,10 @@
 
 ## 3. Git Flow, 4 Ambientes, Worktrees y Quality Gates
 - **Ramas y Tags (`ci.yml`, `cd-staging.yml`, `cd-production.yml`):**
-  1. **Desarrollo (`dev`):** `feat/<modulo>-<tarea>` $\rightarrow$ PR hacia `develop`. El CI corre en PRs hacia `develop`, `release/**`, `main` y `workflow_dispatch` (0 ejecuciones automáticas en push directo a `feat/*` o `develop`).
+  1. **Desarrollo (`dev`):** `feat/<modulo>-<tarea>` $\rightarrow$ PR hacia `develop`. El CI corre en PRs hacia `develop`, `release/**`, `main`, `workflow_dispatch` y como verificación previa de CD Staging (0 ejecuciones automáticas en push directo a `feat/*`, `develop` o `main`).
   2. **Testing Local (`testing-local`):** `release/sprint-X` sobre `docker/docker-compose.testing-local.yml`.
-  3. **Staging Nube (`staging`):** Tags `vX.Y.Z-rc.N` o `vX.Y.Z-staging.N` disparan `cd-staging.yml` (`linux/arm64` + Trivy + GHCR + OCI).
-  4. **Producción (`prod`):** PR `release/sprint-X` $\rightarrow$ `main` + tag final `vX.Y.Z` (dispara `cd-production.yml` con aprobación manual). Prohibido *push* directo a `main`.
+  3. **Staging Nube (`staging`):** Tags `vX.Y.Z-rc.N` o `vX.Y.Z-staging.N` disparan `cd-staging.yml` (prueba y construye solo los módulos que cambiaron, `linux/arm64` + Trivy + GHCR + OCI, y marca las imágenes `verified-<tag>`).
+  4. **Producción (`prod`):** PR `release/sprint-X` $\rightarrow$ `main` + tag final `vX.Y.Z` (dispara `cd-production.yml` con aprobación manual). Producción **no reconstruye**: promueve las imágenes `verified` de un `rc` de la misma versión con código y `docker/` idénticos. Prohibido *push* directo a `main`.
 - **Congelamiento de Release (`RC Freeze`), Short Releases y Gate Pre-Tag:**
   - Priorizar **releases cortos y funcionales** (*short releases*): al etiquetar `vX.Y.Z-rc.1`, la rama entra en congelamiento funcional — solo entran correcciones P0 de release, CI/CD o seguridad (nuevas features pasan al siguiente sprint).
   - Antes de emitir cualquier tag `-rc.N` o `vX.Y.Z`, ejecutar `./scripts/security/run-security-scan.sh --quick` en local.
@@ -82,6 +82,7 @@
   - **Backoffice React:** `cd backoffice-frontend && npm run lint && npm test -- --run && npm run build`
   - **DevSecOps:** `./scripts/security/run-security-scan.sh --quick`
   - **E2E Playwright POM:** `./scripts/run-e2e.sh`
+  - **Scripts del pipeline (`scripts/ci/`):** `./scripts/ci/tests/pipeline.test.sh` (y `./scripts/ci/validate-caddy.sh` si cambia el proxy)
 
 ## 4. Comandos y Skills Antigravity
 - `/plan`: Diseñar y acordar el plan técnico antes de implementar tareas complejas.

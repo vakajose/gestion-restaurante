@@ -96,12 +96,12 @@ En tu repositorio en **GitHub.com $\rightarrow$ `Settings`**:
    - Actualiza **`APP_DOMAIN`** a `app.<tu-dominio>`.
 2. **`Environments -> production`:**
    - Confirma que **`Required reviewers`** está activo con tu usuario.
-   - Confirma que los 3 secrets (`OCI_VM1_HOST`, `OCI_VM1_USER`, `OCI_VM1_SSH_KEY`) están cargados.
+   - Confirma que los 4 secrets (`OCI_VM1_HOST`, `OCI_VM1_USER`, `OCI_VM1_SSH_KEY`, `OCI_VM1_KNOWN_HOSTS`) están cargados.
 
 ---
 
 ### PASO P5 — Liberación GitFlow (`main` + Tag SemVer Final)
-Según [cd-production.yml](../../.github/workflows/cd-production.yml):
+Según [cd-production.yml](../../.github/workflows/cd-production.yml) (no construye: promueve las imágenes de un `vX.Y.Z-rc.N` de la misma versión que haya pasado Staging, con código y `docker/` idénticos):
 1. Integra `develop` $\rightarrow$ `release/sprint-X` $\rightarrow$ **Pull Request hacia `main`** (con CI verde).
 2. Una vez aprobado y mergeado el PR en `main`, crea y sube el **tag SemVer final** (sin sufijos `-rc` ni `-staging`):
    ```bash
