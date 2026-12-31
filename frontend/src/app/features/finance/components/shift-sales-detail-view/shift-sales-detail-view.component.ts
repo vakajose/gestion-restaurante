@@ -150,7 +150,7 @@ export class ShiftSalesDetailViewComponent implements OnInit {
     const branchId = this.detail()?.shift.branchId;
 
     const prepareAndPrint = (tpl: ReportTemplate) => {
-      const company = this.companyService?.currentCompany?.() ?? null;
+      const company = this.companyService?.printableCompany?.() ?? null;
       const activeBranch =
         typeof this.branchContextService?.activeBranch === 'function'
           ? this.branchContextService.activeBranch()
@@ -259,7 +259,7 @@ export class ShiftSalesDetailViewComponent implements OnInit {
     const branchId = data.shift.branchId;
 
     const executePrint = (tpl: ReportTemplate) => {
-      const company = this.companyService?.currentCompany?.() ?? null;
+      const company = this.companyService?.printableCompany?.() ?? null;
       const activeBranch =
         typeof this.branchContextService?.activeBranch === 'function'
           ? this.branchContextService.activeBranch()

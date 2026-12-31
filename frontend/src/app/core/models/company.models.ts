@@ -12,6 +12,13 @@ export interface TenantDto {
   updatedAt: string;
 }
 
+/** Datos de la empresa que se imprimen en tickets, actas y reportes. */
+export interface PrintableCompany {
+  legalName: string;
+  nitOrTaxId?: string | null;
+  logoUrl?: string | null;
+}
+
 export interface PublicTenantMetadataDto {
   slug: string;
   commercialName: string;

@@ -48,6 +48,64 @@ describe('CompanyService', () => {
     httpTesting.verify();
   });
 
+  describe('empresa para imprimir (BUG-1110)', () => {
+    beforeEach(() => localStorage.clear());
+
+    it('usa el nombre del contexto cuando el usuario no puede leer la ficha de la empresa', () => {
+      service.getCompanyContext().subscribe();
+      httpTesting.expectOne('/api/v1/company/context').flush({
+        slug: 'demo-restaurant',
+        commercialName: 'Restaurante Demo',
+        logoUrl: '/logo.png',
+        active: true,
+      });
+
+      expect(service.printableCompany()).toEqual({
+        legalName: 'Restaurante Demo',
+        nitOrTaxId: null,
+        logoUrl: '/logo.png',
+      });
+    });
+
+    it('prefiere la ficha completa, que incluye el NIT', () => {
+      service.getCompanyContext().subscribe();
+      httpTesting
+        .expectOne('/api/v1/company/context')
+        .flush({ slug: 'x', commercialName: 'Contexto', active: true });
+      service.getCompany().subscribe();
+      httpTesting.expectOne('/api/v1/company').flush(mockTenant);
+
+      expect(service.printableCompany()?.legalName).toBe('Restaurante Test S.R.L.');
+      expect(service.printableCompany()?.nitOrTaxId).toBe('12345678');
+    });
+
+    it('sin conexión usa el nombre guardado en el equipo', () => {
+      localStorage.setItem(
+        'tecton_bound_tenant',
+        JSON.stringify({ slug: 'demo-restaurant', commercialName: 'Restaurante Demo' })
+      );
+
+      expect(service.printableCompany()?.legalName).toBe('Restaurante Demo');
+    });
+
+    it('nunca muestra el identificador interno como nombre', () => {
+      localStorage.setItem('tecton_bound_tenant', JSON.stringify({ slug: 'demo-restaurant' }));
+
+      expect(service.printableCompany()).toBeNull();
+    });
+
+    it('al cerrar sesión olvida la empresa anterior', () => {
+      service.getCompanyContext().subscribe();
+      httpTesting
+        .expectOne('/api/v1/company/context')
+        .flush({ slug: 'x', commercialName: 'Anterior', active: true });
+
+      service.clearCompany();
+
+      expect(service.printableCompany()).toBeNull();
+    });
+  });
+
   it('debe obtener la información de la empresa mediante GET /api/v1/company', () => {
     service.getCompany().subscribe((res) => {
       expect(res).toEqual(mockTenant);

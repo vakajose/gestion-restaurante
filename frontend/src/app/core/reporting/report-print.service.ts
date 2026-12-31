@@ -10,7 +10,7 @@ import {
   ShiftSummaryPrintData,
 } from './reporting.models';
 import { CashShiftDto, ShiftAuditDetailDto, formatShiftStatusLabel } from '../models/finance.models';
-import { BranchDto, TenantDto } from '../models/company.models';
+import { BranchDto, PrintableCompany } from '../models/company.models';
 import { OrderDto } from '../models/pos.models';
 import { ThermalPrinterService } from './thermal-printer.service';
 import { renderTemplate } from './template-engine';
@@ -90,7 +90,7 @@ export class ReportPrintService {
       companyName?: string;
       branchName?: string;
       cashierName?: string;
-      company?: TenantDto | null;
+      company?: PrintableCompany | null;
       branch?: BranchDto | null;
       customerDocument?: string;
       amountTendered?: number;
@@ -332,7 +332,7 @@ export class ReportPrintService {
     shift: CashShiftDto,
     options: {
       auditDetail?: ShiftAuditDetailDto | null;
-      company?: TenantDto | null;
+      company?: PrintableCompany | null;
       branch?: BranchDto | null;
       cashierName?: string;
     } = {}
@@ -403,7 +403,7 @@ export class ReportPrintService {
     columns: string[];
     rows: string[][];
     kpis?: { label: string; value: string }[];
-    company?: TenantDto | null;
+    company?: PrintableCompany | null;
     branch?: BranchDto | null;
   }): AnalyticsTablePrintData {
     return {

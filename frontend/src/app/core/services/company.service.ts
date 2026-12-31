@@ -8,7 +8,9 @@ import {
   UpdateCompanyRequest,
   CreateBranchRequest,
   UpdateBranchRequest,
+  PrintableCompany,
 } from '../models/company.models';
+import { TenantBindingService } from '../../features/auth/tenant-binding.service';
 import { LifecycleImpactDto } from '../models/lifecycle.models';
 
 @Injectable({
@@ -17,7 +19,32 @@ import { LifecycleImpactDto } from '../models/lifecycle.models';
 export class CompanyService {
   private readonly http = inject(HttpClient);
 
+  private readonly tenantBinding = inject(TenantBindingService);
+
   readonly currentCompany = signal<TenantDto | null>(null);
+  private readonly companyContext = signal<PublicTenantMetadataDto | null>(null);
+
+  /**
+   * Empresa que se imprime en tickets, actas y reportes. Solo quien tiene `company:read` carga la
+   * ficha completa; para el resto vale el contexto y, sin conexión, el nombre guardado en el equipo.
+   * Nunca devuelve el slug como nombre.
+   */
+  printableCompany(): PrintableCompany | null {
+    const company = this.currentCompany();
+    if (company) {
+      return {
+        legalName: company.legalName,
+        nitOrTaxId: company.nitOrTaxId,
+        logoUrl: company.logoUrl,
+      };
+    }
+    const identity = this.companyContext() ?? this.tenantBinding.getBoundTenant();
+    const name = identity?.commercialName?.trim();
+    if (!identity || !name || name === identity.slug) {
+      return null;
+    }
+    return { legalName: name, nitOrTaxId: null, logoUrl: identity.logoUrl ?? null };
+  }
 
   getCompany(): Observable<TenantDto> {
     return this.http.get<TenantDto>('/api/v1/company').pipe(
@@ -30,7 +57,9 @@ export class CompanyService {
    * (sin exigir company:read ni exponer NIT/datos fiscales).
    */
   getCompanyContext(): Observable<PublicTenantMetadataDto> {
-    return this.http.get<PublicTenantMetadataDto>('/api/v1/company/context');
+    return this.http.get<PublicTenantMetadataDto>('/api/v1/company/context').pipe(
+      tap((context) => this.companyContext.set(context))
+    );
   }
 
   updateCompany(request: UpdateCompanyRequest): Observable<TenantDto> {
@@ -41,6 +70,7 @@ export class CompanyService {
 
   clearCompany(): void {
     this.currentCompany.set(null);
+    this.companyContext.set(null);
   }
 
   getBranches(): Observable<BranchDto[]> {

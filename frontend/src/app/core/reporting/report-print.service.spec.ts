@@ -240,14 +240,9 @@ describe('ReportPrintService', () => {
 
       const receiptData = service.buildSalesReceiptData(order, {
         company: {
-          id: 't-1',
           legalName: 'PowerFit Bolivia S.R.L.',
           nitOrTaxId: '458963021',
-          slug: 'powerfit',
           logoUrl: '/uploads/logo-gym.png',
-          isActive: true,
-          createdAt: '',
-          updatedAt: '',
         },
         branch: {
           id: 'b-1',

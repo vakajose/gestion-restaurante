@@ -133,13 +133,13 @@ export class PosComponent implements OnInit {
     const order = this.lastOrder();
     if (!order) return '';
     const template = this.activeReceiptTemplate();
-    const company = this.companyService?.currentCompany?.() ?? null;
+    const company = this.companyService?.printableCompany?.() ?? null;
     const branch =
       typeof this.branchContextService.activeBranch === 'function'
         ? this.branchContextService.activeBranch()
         : null;
     const brandName = company?.legalName || this.platformBrandingService?.brandName() || 'Tecton';
-    const companyName = company?.legalName || this.authService.currentUser()?.tenantSlug || undefined;
+    const companyName = company?.legalName;
     const branchName = branch?.name;
     const cashier =
       this.authService.currentUser()?.fullName ||
@@ -2602,13 +2602,13 @@ export class PosComponent implements OnInit {
         template = FALLBACK_POS_RECEIPT_TEMPLATE;
       }
 
-      const company = this.companyService?.currentCompany?.() ?? null;
+      const company = this.companyService?.printableCompany?.() ?? null;
       const branch =
         typeof this.branchContextService.activeBranch === 'function'
           ? this.branchContextService.activeBranch()
           : null;
       const brandName = company?.legalName || this.platformBrandingService?.brandName() || 'Tecton';
-      const companyName = company?.legalName || this.authService.currentUser()?.tenantSlug || undefined;
+      const companyName = company?.legalName;
       const branchName = branch?.name;
       const cashierName = this.authService.currentUser()?.fullName || this.authService.currentUser()?.username || order.cashierName;
 

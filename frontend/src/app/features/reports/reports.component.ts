@@ -1379,7 +1379,7 @@ export class ReportsComponent implements OnInit {
       typeof this.reportPrintService.buildAnalyticsTableData === 'function'
     ) {
       const runPrint = (tpl: ReportTemplate) => {
-        const company = this.companyService?.currentCompany?.() ?? null;
+        const company = this.companyService?.printableCompany?.() ?? null;
         const data = this.reportPrintService!.buildAnalyticsTableData({
           reportTitle: payload.title,
           reportSubtitle: payload.subtitle,

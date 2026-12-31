@@ -728,13 +728,13 @@ export class CashControlComponent implements OnInit, OnDestroy {
         template = FALLBACK_POS_RECEIPT_TEMPLATE;
       }
 
-      const company = this.companyService?.currentCompany?.() ?? null;
+      const company = this.companyService?.printableCompany?.() ?? null;
       const branch =
         typeof this.branchContextService.activeBranch === 'function'
           ? this.branchContextService.activeBranch()
           : null;
       const brandName = company?.legalName || this.platformBrandingService?.brandName() || 'Tecton';
-      const companyName = company?.legalName || this.currentUser()?.tenantSlug || undefined;
+      const companyName = company?.legalName;
       const branchName = branch?.name;
       const cashierName = order.cashierName || this.currentUser()?.fullName || this.currentUser()?.username;
 
@@ -788,7 +788,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
         }
       }
 
-      const company = this.companyService?.currentCompany?.() ?? null;
+      const company = this.companyService?.printableCompany?.() ?? null;
       const branch =
         typeof this.branchContextService.activeBranch === 'function'
           ? this.branchContextService.activeBranch()
