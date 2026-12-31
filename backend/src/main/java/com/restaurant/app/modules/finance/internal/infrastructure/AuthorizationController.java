@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -60,6 +61,15 @@ class AuthorizationController {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         List<ShiftAuthorizationDto> list = shiftAuthorizationService.list(tenantId, branchId, status);
         return ResponseEntity.ok(list);
+    }
+
+    /** Indica a la caja si puede anular sin PIN ni solicitud. */
+    @GetMapping("/self-authorization")
+    @PreAuthorize("hasAnyAuthority('pos:access', 'finance:shifts') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    public ResponseEntity<Map<String, Boolean>> selfAuthorization(@RequestParam UUID branchId) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        boolean selfAuthorizes = shiftAuthorizationService.selfAuthorizer(tenantId, branchId).isPresent();
+        return ResponseEntity.ok(Map.of("selfAuthorizes", selfAuthorizes));
     }
 
     @GetMapping("/{id}")

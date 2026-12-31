@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -209,6 +210,26 @@ class AuthorizationIntegrationTests {
                 .header("Authorization", tokenWith(SystemPermissions.FINANCE_SHIFTS_SUPERVISOR)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("APPROVED"));
+    }
+
+    @Test
+    @DisplayName("GET /authorizations/self-authorization dice si quien consulta anula sin PIN (TASK-1128)")
+    void selfAuthorizationTellsWhetherAPinIsNeeded() throws Exception {
+        mockMvc.perform(get("/api/v1/finance/authorizations/self-authorization?branchId=" + branchId)
+                .header("Authorization", cashierToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.selfAuthorizes").value(false));
+
+        AppUser admin = appUserRepository.save(new AppUser(
+            qrOrder.tenantId(), branchId, "admin_" + UUID.randomUUID(), UUID.randomUUID() + "@test.com",
+            "hashed_pwd", "ADMIN_TENANT"));
+        String adminToken = "Bearer " + jwtService.generateToken(
+            admin.getId(), admin.getUsername(), admin.getRole(), qrOrder.tenantId(), branchId, "auth-test", List.of());
+
+        mockMvc.perform(get("/api/v1/finance/authorizations/self-authorization?branchId=" + branchId)
+                .header("Authorization", adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.selfAuthorizes").value(true));
     }
 
     private String tokenWith(String permission) {
