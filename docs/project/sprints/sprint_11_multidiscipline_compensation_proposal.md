@@ -192,6 +192,26 @@ El frontend **NUNCA** debe mostrar códigos técnicos internos (`PRIORITY_CASCAD
 
 ---
 
+### 5.3 Prototipos (pendientes de validación)
+Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — Design System v3`.
+
+| Pantalla | Identificador |
+|---|---|
+| Política de pago: tarjetas de reglas | `6c80a72771184e73a7ceb18186edfcdf` |
+| Política de pago: ajuste avanzado | `e06161fdfee74634811e53632aedb41e` |
+| Plan: disciplinas y reparto | `1fcbd7163392471a8a6d14a399571487` |
+| Recepción: horarios del contrato | `9ed34f905ce9478bbe9b14b8342f3fdd` |
+| Recepción: ajustar disciplinas de ingreso | `4d03d68c23234ee5a2ce8d77e107b9d8` |
+
+En la construcción, *Cupo diario* y *Reparto* son campos numéricos, no listas como en el prototipo del plan.
+
+**Casos por decidir:**
+1. **Dónde vive la regla de atribución (alto, afecta el pago a los coaches):** §3.2 pide una sola regla por sucursal y §5.2 la edita dentro de cada política. No se define qué pasa si dos políticas eligen reglas distintas. **A (recomendada):** una sola regla por sucursal, editable desde el drawer con el aviso «Este cambio aplica a toda la sucursal». **B:** sección propia de la sucursal en *Políticas de Pago*. **C (workaround):** restricción temporal que impide guardar una regla distinta de la vigente.
+2. **Nombres del modo de horario del plan (bajo):** el glosario de §5.1 no los incluye. El prototipo propone *Libre* y *De referencia*.
+3. **Monto fijo como alternativa al porcentaje (bajo):** está en el modelo de datos, pero no en el prototipo. Workaround recomendado: usar solo porcentajes.
+
+---
+
 ## 6. Redefinición de `SOLAPAMIENTO` en Horarios (`BUG-1109`)
 En `ScheduleCalendarProjector.java`, `hasOverlap = true` se dispara **únicamente** ante conflictos físicos reales en `[startTime, endTime)` dentro de la misma fecha y sucursal:
 - **Mismo colaborador (`assignedStaffId != null`)** → `COACH_CONFLICT`: *"Comparte colaborador"*.

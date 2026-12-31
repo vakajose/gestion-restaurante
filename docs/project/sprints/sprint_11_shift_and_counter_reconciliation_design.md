@@ -89,6 +89,11 @@ Toda devolución requiere autorización previa.
 - **Quien autoriza**, si aprueba una devolución digital, decide si se descuenta de la caja digital del turno del cajero o si la asume fuera del sistema. Debe elegir; no hay una opción preseleccionada.
 - En los tres casos queda registro de la venta, el monto, el medio, la opción elegida, quién la solicitó, quién la autorizó y cuándo. También aparece en el detalle de devoluciones.
 
+**Caso por decidir (alto, afecta dinero):** la devolución sale del «turno abierto actual», pero no se define qué pasa si quien solicita la anulación no tiene un turno abierto. Hoy la anulación no lo exige y descuenta el efectivo del turno original de la venta.
+- **A (recomendada, sin funcionalidad nueva):** sin turno abierto, se bloquean el efectivo y la salida digital del turno con un aviso; solo queda «La asume el administrador».
+- **B:** quien autoriza elige de qué turno abierto de la sucursal sale el dinero.
+- **C (workaround):** procedimiento manual: el cajero con turno abierto solicita la anulación.
+
 ## 4. Mostrador y almacenes
 
 ### 4.1 Cuándo se activa
@@ -175,6 +180,9 @@ Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — De
 | Móvil: Turnos | `3ebabb0a8603415cb7290f1641ebeb47` |
 | Móvil: Revisión | `9378a0b294bd4dbea95ea3526f62e285` |
 | Móvil: Cierre | `c96871b89bff409490a54c39d92ef520` |
+| Anular venta: solicitud con medio de devolución | `de2029da62fb4efb9d528d0f342c07d1` |
+| Revisión de un turno: devoluciones | `98dca89c16f843a18aedf197fe59e7ef` |
+| Móvil: devoluciones | `1587b4c1272b4bb0b90cfd3ee8ecf8e4` |
 
 ## 7. Permisos y Backoffice
 
