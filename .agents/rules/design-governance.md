@@ -23,7 +23,6 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 ## 3. Navegación interna: chips flotantes en el Topbar
 - **OBLIGATORIO:** Las secciones de un módulo se muestran como chips flotantes al centro del Topbar (`<app-module-context-chips>`, `05_design_system.md` §7).
 - **Subniveles:** al abrir un registro o un flujo (un turno, un cierre), las opciones hermanas se contraen y el mismo menú muestra `← Volver a …` y lo abierto, con `activeExtension`.
-- **Funciones secundarias:** no ocupan una opción de primer nivel. Se abren como subnivel desde un botón en la opción más relacionada, con un contador si hay pendientes.
 - **PROHIBIDO:** Pestañas subrayadas o barras de pestañas dentro del contenido, botones propios de volver, o repetir como título lo que ya indica la opción activa.
 
 ---

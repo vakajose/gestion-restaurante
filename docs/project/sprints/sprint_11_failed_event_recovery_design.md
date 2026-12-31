@@ -105,7 +105,7 @@ Estado: terminado.
 
 **Decidido (31/12/2026):** si un conteo ya había restado el producto y la venta se anula después, el producto vuelve al stock.
 
-**Por decidir.** Se muestra lo que ocurre hoy.
+**Por decidir en el Sprint 12** (`TASK-1140`). No se implementan ahora. Se muestra lo que ocurre hoy.
 
 | Caso | Qué ocurre hoy | Criticidad | Alternativas |
 |---|---|---|---|

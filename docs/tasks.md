@@ -101,4 +101,9 @@ last_updated: "2026-12-31"
 - [ ] **TASK-1022:** Bucket/storage para distribución automática de `tecton-kiosk-bridge`.
 - [ ] **BUG-1101:** Revisar `REPORTS_CENTER` por defecto en plantilla vertical `GYM`.
 - [ ] **TASK-1129 [ARQ/HEXAGONAL] [BACKEND] *(Sprint 12+; el código nuevo ya se rige por la regla general de `TASK-1133`)*:** Auditar y adoptar progresivamente **Arquitectura Hexagonal estricta** (`domain/` puro Java sin JPA/Spring Web + `application/` + `infrastructure/` + reglas ArchUnit) en el resto de módulos backend tomando como plantilla de referencia `modules.compensation` (`TASK-1125`).
+- [ ] **TASK-1140 [ANÁLISIS] *(Sprint 12, solo por decidir)*:** Casos no especificados hallados en el Sprint 11. No implementar sin decisión del usuario:
+  - Plan muy corto recuperado tarde: la membresía nace vencida (media). Workaround: `gym.recovered_subscription_start` en fecha de recuperación.
+  - Venta sin descontar, contada y luego anulada: el stock queda corto (baja). Workaround: registrar la entrada como sobrante.
+  - Colaborador con turnos cruzados en dos sucursales, sin aviso (baja, o media si comparten personal). Workaround: filtrar por colaborador en cada sucursal.
+  - Etiquetas que se salen de la tarjeta en la vista semanal de Horarios (baja). Workaround: Vista Cronológica.
 - [ ] *(Futuro `PB-120`)* Estudio e implementación de `PERIOD_CAP` y expansión completa de `ASSIGNED_CAPACITY` en compensaciones, más revisión evolutiva del esquema de `attendance_logs`.
