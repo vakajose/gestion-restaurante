@@ -176,7 +176,7 @@ El Punto de Venta está pensado para cobrar en segundos con teclado, mouse o pan
 ![Pantalla real del Punto de Venta con productos y carrito](/assets/wiki/screenshots/pos_cobro.webp)
 
 ## Flujo diario de atención
-1. Verifica que tengas un **turno de caja abierto**. Si la caja está cerrada, haz clic en el indicador **Caja cerrada** en la esquina superior derecha para abrir tu turno con el monto inicial de efectivo.
+1. Verifica que tengas un **turno de caja abierto**. Si la caja está cerrada, haz clic en el indicador **Caja cerrada** en la esquina superior derecha para abrir tu turno con el monto inicial de efectivo. No tienes que elegir menú: lo define administración.
 2. Elige productos, servicios o combos desde el catálogo o usando el buscador superior. Si necesitas aplicar notas u opciones adicionales, selecciona las variantes antes de confirmar.
 3. Si corresponde a una suscripción, cliente frecuente o facturación nominativa, vincula al **cliente o socio** antes de cobrar.
 4. Pulsa **Cobrar Pedido**, revisa el resumen rápido de ítems, selecciona el medio de pago (**Efectivo**, **QR** o **Tarjeta**) y emite el ticket o comprobante.
@@ -221,7 +221,9 @@ Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y sali
 ![Control de Caja con turno abierto, ventas y gastos del día](/assets/wiki/screenshots/control_caja.webp)
 
 ## Durante el turno
-- **Movimientos de caja menor:** Registra pagos a proveedores, compras de emergencia o ingresos adicionales desde **Control de Caja** indicando siempre un motivo claro.
+- **Gastos de caja:** Registra compras de emergencia o pagos menores desde **Control de Caja** con **Registrar Gasto**. Si tu supervisor está contigo, elige **Autorizar ahora con PIN** y el gasto queda aprobado al instante. Si no, elige **Enviar solicitud** y quedará pendiente.
+- **Autorizaciones:** En esta pestaña ves todas las solicitudes del turno. Pulsa **Autorizar con PIN** para que el supervisor las apruebe sin cerrar tu sesión.
+- **Mis Turnos:** Consulta tus turnos ya cerrados y si quedaron cuadrados, con sobrante o con faltante. Solo ves los tuyos.
 - **Reimpresión de tickets:** Desde el historial de ventas del turno o detalle de caja puedes volver a imprimir cualquier comprobante en segundos.
 
 ## Anulación de tickets cobrados
@@ -237,9 +239,13 @@ Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y sali
 > CONSEJO: Para productos elaborados, verifica siempre si los ingredientes aún están intactos antes de elegir reponer al almacén.
 
 ## Cierre de turno (Arqueo)
-1. Al finalizar tu horario, cuenta el efectivo físico de la gaveta.
-2. Ingresa el monto contado en **Cerrar Turno** para comparar el **Efectivo Esperado** contra el dinero real.
-3. Confirma el cierre para generar el resumen automático de ventas por método de pago.
+1. Resuelve las autorizaciones pendientes: mientras quede alguna, no podrás cerrar el turno.
+2. Cuenta el efectivo físico de la gaveta.
+3. Ingresa el monto contado en **Cerrar Turno** para comparar el **Efectivo Esperado** contra el dinero real.
+4. Confirma el cierre para generar el resumen automático de ventas por método de pago.
+
+??? El botón para cerrar el turno está bloqueado
+Queda al menos una autorización pendiente. Pulsa **Revisar autorizaciones**, resuélvela con el PIN del supervisor y vuelve a cerrar.
 
 ??? No veo el botón Anular
 Verifica con administración si tu usuario cuenta con permiso para anular ventas o si la política exige supervisión presencial.

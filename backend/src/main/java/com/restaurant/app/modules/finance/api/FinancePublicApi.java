@@ -58,6 +58,11 @@ public interface FinancePublicApi {
     ShiftAuthorizationDto approveAuthorization(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel);
 
     /**
+     * Aprueba in-situ una autorización pendiente con el PIN de un supervisor de la sucursal.
+     */
+    ShiftAuthorizationDto approveAuthorizationWithPin(UUID tenantId, UUID authorizationId, String pin, String notes);
+
+    /**
      * Obtiene una autorización de turno por ID.
      */
     Optional<ShiftAuthorizationDto> getAuthorization(UUID tenantId, UUID authorizationId);

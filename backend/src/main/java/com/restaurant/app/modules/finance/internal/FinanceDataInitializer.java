@@ -6,6 +6,7 @@ import com.restaurant.app.modules.company.api.BranchDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
 import com.restaurant.app.modules.company.api.TenantDto;
+import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -31,19 +32,22 @@ class FinanceDataInitializer implements CommandLineRunner {
     private final UserPublicApi userPublicApi;
     private final CashShiftRepository cashShiftRepository;
     private final ExpenseRepository expenseRepository;
+    private final ShiftAuthorizationService authorizationService;
 
     FinanceDataInitializer(
         CompanyPublicApi companyPublicApi,
         BranchPublicApi branchPublicApi,
         UserPublicApi userPublicApi,
         CashShiftRepository cashShiftRepository,
-        ExpenseRepository expenseRepository
+        ExpenseRepository expenseRepository,
+        ShiftAuthorizationService authorizationService
     ) {
         this.companyPublicApi = companyPublicApi;
         this.branchPublicApi = branchPublicApi;
         this.userPublicApi = userPublicApi;
         this.cashShiftRepository = cashShiftRepository;
         this.expenseRepository = expenseRepository;
+        this.authorizationService = authorizationService;
     }
 
     @Override
@@ -155,7 +159,11 @@ class FinanceDataInitializer implements CommandLineRunner {
                     LocalDate.now(),
                     cashier.id()
                 );
-                expenseRepository.save(pendingExpense);
+                Expense savedPending = expenseRepository.save(pendingExpense);
+                authorizationService.createRequest(tenant.id(), cashier.id(), new CreateShiftAuthorizationRequest(
+                    branch.id(), shift.getId(), ExpenseAuthHandler.TYPE, savedPending.getId(),
+                    pendingExpenseAmount, pendingExpenseDesc
+                ));
             }
         }
     }

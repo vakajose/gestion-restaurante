@@ -344,4 +344,43 @@ class OrderCancellationIntegrationTests {
         assertThat(event.wasPrepared()).isTrue();
         assertThat(event.wastePolicyApplied()).isEqualTo("ALLOW_AUTO_BUFFER_REUSE");
     }
+
+    @Test
+    @DisplayName("Anular con PIN una venta que ya tenía solicitud remota también resuelve la solicitud (BUG-1104)")
+    void cancellingWithPinResolvesPendingRemoteRequest() {
+        OrderDto order = placeSimpleOrder();
+        ShiftAuthorizationDto auth = requestCancellation(order);
+
+        posPublicApi.cancelOrder(tenantId, order.id(),
+            new CancelOrderRequest("TYPING_ERROR", "Error", "DIGITAL", false, "4321", auth.id()), cashierId);
+
+        ShiftAuthorizationDto resolved = financePublicApi.getAuthorization(tenantId, auth.id()).orElseThrow();
+        assertThat(resolved.status()).isEqualTo("APPROVED");
+        assertThat(resolved.decisionChannel()).isEqualTo("IN_SITU_PIN");
+        assertThat(resolved.decidedBy()).isEqualTo(supervisorId);
+    }
+
+    @Test
+    @DisplayName("Una autorización aprobada para otra venta no sirve para anular esta (BUG-1104)")
+    void authorizationOfAnotherOrderIsRejected() {
+        OrderDto authorized = placeSimpleOrder();
+        OrderDto other = placeSimpleOrder();
+        ShiftAuthorizationDto auth = requestCancellation(authorized);
+        financePublicApi.approveAuthorization(tenantId, supervisorId, auth.id(), "Ok", "REMOTE_SESSION");
+
+        assertThatThrownBy(() -> posPublicApi.cancelOrder(tenantId, other.id(),
+            new CancelOrderRequest("TYPING_ERROR", "Error", "DIGITAL", false, null, auth.id()), cashierId))
+            .isInstanceOf(ValidationException.class)
+            .hasMessageContaining("no corresponde a esta venta");
+    }
+
+    private OrderDto placeSimpleOrder() {
+        return posPublicApi.placeOrder(new CreateOrderRequest(UUID.randomUUID(), branchId, cashShiftId, "QR", "Venta",
+            List.of(new CreateOrderItemRequest(testDishId, 1, new BigDecimal("25.00"), null))));
+    }
+
+    private ShiftAuthorizationDto requestCancellation(OrderDto order) {
+        return financePublicApi.createAuthorizationRequest(tenantId, cashierId, new CreateShiftAuthorizationRequest(
+            branchId, cashShiftId, "ORDER_CANCELLATION", order.id(), order.totalAmount(), "Error"));
+    }
 }

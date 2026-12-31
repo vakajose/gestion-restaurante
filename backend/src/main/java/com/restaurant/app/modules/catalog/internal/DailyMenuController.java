@@ -203,11 +203,6 @@ class DailyMenuController {
         return dailyMenuService.configureServiceSession(currentTenantId(), currentUserId(), request);
     }
 
-    @PostMapping("/service-sessions/{sessionId}/close")
-    public BranchServiceSessionDto closeServiceSession(@PathVariable UUID sessionId) {
-        return dailyMenuService.closeServiceSession(currentTenantId(), sessionId);
-    }
-
     public record InstantiateShiftMenuRequest(
         @NotNull(message = "El menuTemplateId es obligatorio")
         UUID menuTemplateId,

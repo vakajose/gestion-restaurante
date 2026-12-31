@@ -39,7 +39,7 @@ sequenceDiagram
     MenuSvc-->>CatalogUI: BranchServiceSessionDto
 
     %% 2. Apertura de Turno de Caja acoplada a la Jornada
-    Cajero->>FinCtrl: POST /api/v1/finance/shifts/open (initialCash, menuTemplateId opcional)
+    Cajero->>FinCtrl: POST /api/v1/finance/shifts/open (initialCash; la UI ya no envía menuTemplateId, BUG-1107)
     FinCtrl->>CashSvc: openShift(request)
     CashSvc->>CashSvc: Leer finance.auto_open_full_catalog_session
     CashSvc->>DB: Persistir CashShift (status: OPEN)

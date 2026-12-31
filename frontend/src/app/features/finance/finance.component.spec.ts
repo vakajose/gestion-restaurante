@@ -245,6 +245,19 @@ describe('FinanceComponent', () => {
     expect(component.showOpenShiftModal()).toBe(false);
   });
 
+  it('abre el turno con el fondo inicial confirmado en el panel compartido', () => {
+    const openSpy = vi.spyOn(financeService, 'openShift');
+    component.openOpenShiftModal();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector<HTMLInputElement>('[data-testid="initial-cash-input"]')!;
+    input.value = '350';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="confirm-open-shift-btn"]') as HTMLElement).click();
+    expect(openSpy).toHaveBeenCalledWith(expect.objectContaining({ initialCash: 350 }));
+  });
+
   it('debe alternar a pestaña de autorizaciones remotas', () => {
     component.activeTab.set('authorizations');
     expect(component.activeTab()).toBe('authorizations');
@@ -536,7 +549,7 @@ describe('FinanceComponent', () => {
     it('migra Jornada, Gasto, Apertura de Turno y Consolidado a <app-drawer> relativo manteniendo Cierre Ciego en <app-modal> y usa vocabulario Lista(s) de Ventas (TASK-1054)', () => {
       component.openOpenShiftModal();
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="open-shift-drawer"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-open-shift-drawer app-drawer')).toBeTruthy();
       component.closeOpenShiftModal();
 
       component.openNewExpenseModal();

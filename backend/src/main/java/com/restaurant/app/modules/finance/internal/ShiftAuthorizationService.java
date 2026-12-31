@@ -1,103 +1,75 @@
 package com.restaurant.app.modules.finance.internal;
 
+import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.security.api.UserPublicApi;
 import com.restaurant.app.core.security.api.UserSummaryDto;
+import com.restaurant.app.modules.finance.api.AuthorizationApprovedEvent;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
 import com.restaurant.app.modules.finance.api.ValidatePinResponse;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 class ShiftAuthorizationService {
 
+    static final String CHANNEL_PIN = "IN_SITU_PIN";
+    static final String CHANNEL_REMOTE = "REMOTE_SESSION";
+
     private final ShiftAuthorizationRepository repository;
     private final UserPublicApi userPublicApi;
-    private final JdbcClient jdbcClient;
+    private final ApplicationEventPublisher eventPublisher;
+    private final Map<String, AuthorizationActionHandler> handlers;
 
     ShiftAuthorizationService(
         ShiftAuthorizationRepository repository,
         UserPublicApi userPublicApi,
-        JdbcClient jdbcClient
+        ApplicationEventPublisher eventPublisher,
+        List<AuthorizationActionHandler> handlers
     ) {
         this.repository = repository;
         this.userPublicApi = userPublicApi;
-        this.jdbcClient = jdbcClient;
+        this.eventPublisher = eventPublisher;
+        this.handlers = handlers.stream()
+            .collect(Collectors.toUnmodifiableMap(AuthorizationActionHandler::requestType, Function.identity()));
     }
 
     @Transactional
     public ShiftAuthorizationDto createRequest(UUID tenantId, UUID userId, CreateShiftAuthorizationRequest request) {
-        String normalizedType = request.requestType() != null
-            ? request.requestType().trim().toUpperCase(Locale.ROOT)
-            : "";
-        BigDecimal resolvedAmount = resolveAmount(tenantId, normalizedType, request);
+        AuthorizationActionHandler handler = request.requestType() != null
+            ? handlers.get(request.requestType().trim().toUpperCase(Locale.ROOT))
+            : null;
+        if (handler == null) {
+            throw new ValidationException("Tipo de solicitud inválido: " + request.requestType());
+        }
+        if (request.amount() != null && request.amount().signum() < 0) {
+            throw new ValidationException("El monto no puede ser negativo");
+        }
 
         ShiftAuthorization auth = new ShiftAuthorization(
             tenantId,
             request.branchId(),
             request.cashShiftId(),
-            normalizedType,
+            handler.requestType(),
             request.referenceId(),
             userId,
-            resolvedAmount,
-            request.justification()
+            handler.resolveAmount(tenantId, request),
+            request.justification(),
+            request.payload()
         );
-        ShiftAuthorization saved = repository.save(auth);
-        return toDto(saved);
-    }
-
-    private BigDecimal resolveAmount(UUID tenantId, String requestType, CreateShiftAuthorizationRequest request) {
-        if (!"EXPENSE".equals(requestType)
-            && !"ORDER_CANCELLATION".equals(requestType)
-            && !"SUBSCRIPTION_UNPAID".equals(requestType)) {
-            throw new ValidationException("Tipo de solicitud inválido: " + request.requestType());
-        }
-
-        BigDecimal requestedAmount = request.amount();
-        if ("SUBSCRIPTION_UNPAID".equals(requestType) && requestedAmount == null) {
-            return BigDecimal.ZERO;
-        }
-        if (requestedAmount != null) {
-            if ("EXPENSE".equals(requestType) && requestedAmount.compareTo(new BigDecimal("0.01")) < 0) {
-                throw new ValidationException("El monto debe ser mayor a 0");
-            }
-            if (requestedAmount.compareTo(BigDecimal.ZERO) < 0) {
-                throw new ValidationException("El monto no puede ser negativo");
-            }
-            return requestedAmount;
-        }
-
-        if ("ORDER_CANCELLATION".equals(requestType)) {
-            if (request.referenceId() == null) {
-                throw new ValidationException("El monto o la orden referenciada son obligatorios para cancelar una orden");
-            }
-            BigDecimal orderTotal = jdbcClient.sql("""
-                    SELECT total_amount
-                    FROM orders
-                    WHERE tenant_id = :tenantId AND id = :orderId
-                """)
-                .param("tenantId", tenantId)
-                .param("orderId", request.referenceId())
-                .query(BigDecimal.class)
-                .optional()
-                .orElseThrow(() -> new EntityNotFoundException("Order", request.referenceId()));
-
-            if (orderTotal.compareTo(BigDecimal.ZERO) < 0) {
-                throw new ValidationException("El monto de la orden no puede ser negativo");
-            }
-            return orderTotal;
-        }
-
-        throw new ValidationException("El monto es obligatorio");
+        return toDto(repository.save(auth));
     }
 
     @Transactional(readOnly = true)
@@ -113,34 +85,103 @@ class ShiftAuthorizationService {
         return new ValidatePinResponse(false, null, null);
     }
 
+    /** Supervisor dueño del PIN en la sucursal, o rechazo de la operación. */
+    @Transactional(readOnly = true)
+    public UUID requireSupervisorByPin(UUID tenantId, UUID branchId, String pin) {
+        ValidatePinResponse response = validateSupervisorPin(tenantId, branchId, pin);
+        if (!response.valid()) {
+            throw new ValidationException(
+                "El PIN de supervisor ingresado es inválido o no cuenta con privilegios de autorización"
+            );
+        }
+        return response.supervisorId();
+    }
+
+    @Transactional
+    public ShiftAuthorizationDto approveWithPin(UUID tenantId, UUID authorizationId, String pin, String notes) {
+        ShiftAuthorization auth = requirePending(tenantId, authorizationId);
+        UUID supervisorId = requireSupervisorByPin(tenantId, auth.getBranchId(), pin);
+        return approve(tenantId, supervisorId, authorizationId, notes, CHANNEL_PIN);
+    }
+
     @Transactional
     public ShiftAuthorizationDto approve(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel) {
-        ShiftAuthorization auth = repository.findByTenantIdAndId(tenantId, authorizationId)
-            .orElseThrow(() -> new EntityNotFoundException("ShiftAuthorization", authorizationId));
-
-        if (!"PENDING".equalsIgnoreCase(auth.getStatus())) {
-            throw new ValidationException("La solicitud ya se encuentra en estado " + auth.getStatus());
-        }
-
-        String channel = decisionChannel != null ? decisionChannel : "REMOTE_SESSION";
-        auth.approve(supervisorId, notes, channel);
-        ShiftAuthorization saved = repository.save(auth);
+        ShiftAuthorization auth = requirePending(tenantId, authorizationId);
+        auth.approve(supervisorId, notes, decisionChannel != null ? decisionChannel : CHANNEL_REMOTE);
+        ShiftAuthorization saved = applyDecision(auth);
+        eventPublisher.publishEvent(new AuthorizationApprovedEvent(
+            saved.getId(),
+            saved.getTenantId(),
+            saved.getBranchId(),
+            saved.getCashShiftId(),
+            saved.getRequestType(),
+            saved.getReferenceId(),
+            saved.getRequestedBy(),
+            saved.getDecidedBy(),
+            saved.getDecidedAt(),
+            saved.getPayload()
+        ));
         return toDto(saved);
     }
 
     @Transactional
     public ShiftAuthorizationDto reject(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel) {
+        ShiftAuthorization auth = requirePending(tenantId, authorizationId);
+        auth.reject(supervisorId, notes, decisionChannel != null ? decisionChannel : CHANNEL_REMOTE);
+        return toDto(applyDecision(auth));
+    }
+
+    private ShiftAuthorization applyDecision(ShiftAuthorization auth) {
+        ShiftAuthorization saved = repository.save(auth);
+        Optional.ofNullable(handlers.get(saved.getRequestType())).ifPresent(handler -> handler.onDecided(saved));
+        return saved;
+    }
+
+    private ShiftAuthorization requirePending(UUID tenantId, UUID authorizationId) {
         ShiftAuthorization auth = repository.findByTenantIdAndId(tenantId, authorizationId)
             .orElseThrow(() -> new EntityNotFoundException("ShiftAuthorization", authorizationId));
-
         if (!"PENDING".equalsIgnoreCase(auth.getStatus())) {
             throw new ValidationException("La solicitud ya se encuentra en estado " + auth.getStatus());
         }
+        return auth;
+    }
 
-        String channel = decisionChannel != null ? decisionChannel : "REMOTE_SESSION";
-        auth.reject(supervisorId, notes, channel);
-        ShiftAuthorization saved = repository.save(auth);
-        return toDto(saved);
+    @Transactional(readOnly = true)
+    public Optional<UUID> findPendingId(UUID tenantId, String requestType, UUID referenceId) {
+        return repository.findFirstByTenantIdAndRequestTypeAndReferenceIdAndStatus(tenantId, requestType, referenceId, "PENDING")
+            .map(ShiftAuthorization::getId);
+    }
+
+    @Transactional(readOnly = true)
+    public void assertNonePendingInShift(UUID tenantId, UUID cashShiftId) {
+        assertNonePending(repository.findByTenantIdAndCashShiftIdAndStatus(tenantId, cashShiftId, "PENDING"), "el turno");
+    }
+
+    @Transactional(readOnly = true)
+    public void assertNonePendingInBranch(UUID tenantId, UUID branchId) {
+        assertNonePending(
+            repository.findByTenantIdAndBranchIdAndStatusOrderByCreatedAtDesc(tenantId, branchId, "PENDING"), "la jornada"
+        );
+    }
+
+    private void assertNonePending(List<ShiftAuthorization> pending, String subject) {
+        if (pending.isEmpty()) {
+            return;
+        }
+        String detail = pending.stream()
+            .collect(Collectors.groupingBy(a -> labelOf(a.getRequestType()), TreeMap::new, Collectors.counting()))
+            .entrySet().stream()
+            .map(entry -> entry.getKey() + ": " + entry.getValue())
+            .collect(Collectors.joining(", "));
+        String count = pending.size() == 1 ? "1 autorización pendiente" : pending.size() + " autorizaciones pendientes";
+        throw new BusinessRuleException(
+            "No se puede cerrar " + subject + " con " + count + " (" + detail + "). Resuélvelas en la pestaña Autorizaciones."
+        );
+    }
+
+    private String labelOf(String requestType) {
+        AuthorizationActionHandler handler = handlers.get(requestType);
+        return handler != null ? handler.label() : "Otra solicitud";
     }
 
     @Transactional(readOnly = true)
@@ -191,7 +232,8 @@ class ShiftAuthorizationService {
             auth.getDecisionNotes(),
             auth.getDecisionChannel(),
             auth.getCreatedAt(),
-            auth.getDecidedAt()
+            auth.getDecidedAt(),
+            auth.getPayload()
         );
     }
 

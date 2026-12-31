@@ -28,7 +28,7 @@ export class AuthPage {
     } else {
       await this.loginWithCredentials('demo-restaurant', 'cajero', 'cajero123');
     }
-    await this.page.waitForURL('**/pos', { timeout: 15000 });
+    await this.page.waitForURL((url) => !url.pathname.includes('/auth/login'), { timeout: 15000 });
   }
 
   async loginAsAdmin(): Promise<void> {

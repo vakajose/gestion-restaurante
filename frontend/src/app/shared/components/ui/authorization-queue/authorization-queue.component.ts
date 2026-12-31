@@ -1,7 +1,7 @@
 import { Component, computed, input, model, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ShiftAuthorizationDto } from '../../../../core/models/finance.models';
+import { ShiftAuthorizationDto, formatAuthorizationTypeLabel } from '../../../../core/models/finance.models';
 import { BadgeComponent, UiBadgeColor } from '../badge/badge.component';
 import { ButtonComponent } from '../button/button.component';
 import { IconComponent } from '../icon/icon.component';
@@ -24,8 +24,8 @@ import { IconComponent } from '../icon/icon.component';
               class="text-xs bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-text focus:outline-none focus:ring-1 focus:ring-primary"
             >
               <option value="ALL">Todos los Tipos</option>
-              <option value="ORDER_CANCELLATION">Cancelación de Pedido</option>
-              <option value="EXPENSE">Gasto Excedente</option>
+              <option value="ORDER_CANCELLATION">Anulaciones de venta</option>
+              <option value="EXPENSE">Gastos de caja</option>
               <option value="SUBSCRIPTION_UNPAID">Suscripciones sin Cobro</option>
             </select>
           </div>
@@ -183,7 +183,7 @@ import { IconComponent } from '../icon/icon.component';
                         (click)="requestPin.emit(auth.id)"
                       >
                         <app-icon name="shield-user" size="xs"></app-icon>
-                        Ingresar PIN
+                        Autorizar con PIN
                       </app-button>
                     </div>
                   }
@@ -227,18 +227,7 @@ export class AuthorizationQueueComponent {
     return list;
   });
 
-  getTypeName(type: string): string {
-    switch (type) {
-      case 'ORDER_CANCELLATION':
-        return 'Cancelación de Pedido';
-      case 'EXPENSE':
-        return 'Gasto Excedente';
-      case 'SUBSCRIPTION_UNPAID':
-        return 'Suscripción sin Cobro';
-      default:
-        return type;
-    }
-  }
+  readonly getTypeName = formatAuthorizationTypeLabel;
 
   getTypeBadgeColor(type: string): UiBadgeColor {
     switch (type) {

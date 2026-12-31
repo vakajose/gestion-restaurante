@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, tap, catchError, of } from 'rxjs';
+import { Observable, tap, catchError, map, of } from 'rxjs';
 import {
   CashShiftDto,
   CashShiftSummaryDto,
@@ -264,6 +264,19 @@ export class FinanceService {
   }
 
   /**
+   * Turnos cerrados del usuario en sesión, del más reciente al más antiguo (TASK-1126).
+   */
+  getMyClosedShifts(page: number, size: number): Observable<{ items: CashShiftDto[]; total: number }> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http
+      .get<{ content?: CashShiftDto[]; totalElements?: number; page?: { totalElements: number } }>(
+        `${this.baseUrl}/shifts/mine`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.content ?? [], total: res.page?.totalElements ?? res.totalElements ?? 0 })));
+  }
+
+  /**
    * Obtiene la auditoría en profundidad de un turno con órdenes, gastos y devoluciones (ADR-0023).
    */
   getShiftAuditDetail(shiftId: string): Observable<ShiftAuditDetailDto> {
@@ -471,6 +484,19 @@ export class FinanceService {
         this.authorizations.update((list) => list.map((a) => (a.id === updated.id ? updated : a)));
       })
     );
+  }
+
+  /**
+   * Aprueba una solicitud pendiente en el acto con el PIN del supervisor, sin cambiar de sesión (BUG-1104).
+   */
+  approveAuthorizationWithPin(id: string, pin: string, notes?: string): Observable<ShiftAuthorizationDto> {
+    return this.http
+      .post<ShiftAuthorizationDto>(`${this.baseUrl}/authorizations/${id}/approve-with-pin`, { pin, notes })
+      .pipe(
+        tap((updated) => {
+          this.authorizations.update((list) => list.map((a) => (a.id === updated.id ? updated : a)));
+        })
+      );
   }
 
   /**

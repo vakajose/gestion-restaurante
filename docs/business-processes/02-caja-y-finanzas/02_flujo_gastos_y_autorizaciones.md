@@ -10,7 +10,7 @@ tags:
   - control-dual
   - merma
   - obsidian
-last_updated: "2026-11-17"
+last_updated: "2026-12-31"
 status: "verified"
 ---
 
@@ -22,19 +22,25 @@ Regula los dos flujos sensibles dentro de un turno activo en **`Control de Caja`
 
 ---
 
-## 1. Gastos Menores de Caja Chica (`Gastos de Caja Menor`)
+## 1. Gastos Menores de Caja Chica (`Gastos Caja Menor`)
 
-1. **Registro:** El operador indica descripción, categoría, monto, si sale del cajón (`paidFromCashDrawer = true`) o fondo externo, y opcionalmente escribe una referencia en **`URL / Comprobante de Evidencia (Opcional)`**.
+1. **Registro:** El operador indica descripción, categoría, monto, si sale del cajón (`paidFromCashDrawer = true`) o fondo externo, y opcionalmente escribe una referencia en **`Enlace del comprobante (opcional)`**.
    - *Nota real de la versión actual:* El formulario admite enlace o texto de referencia; no incluye captura/subida binaria de foto desde cámara en gastos.
 2. **Tope de Caja Chica (`finance.max_petty_cash_expense`):** Cuando `paidFromCashDrawer = true`, el sistema valida el tope máximo permitido por gasto (por defecto `Bs. 100,00`).
 3. **Control Dual vs Auto-Aprobación:**
    - Si el usuario tiene rol **`ADMIN_TENANT`**, sus propios gastos se registran directamente como `APPROVED`.
-   - Para cajeros u otros roles, si `finance.expense_allow_self_approval = false` *(default)*, el gasto queda en estado `PENDING` hasta que un supervisor lo apruebe o rechace en la pestaña **`Autorizaciones de Turno`**.
+   - Para cajeros u otros roles, si `finance.expense_allow_self_approval = false` *(default)*, hay dos caminos: **`Autorizar ahora con PIN`** (el supervisor escribe su PIN en el mismo formulario y el gasto nace `APPROVED`) o **`Enviar solicitud`** (queda `PENDING` hasta que un supervisor lo resuelva con PIN en la pestaña **`Autorizaciones`** o desde su propia sesión).
    - Únicamente los gastos `APPROVED` con `paidFromCashDrawer = true` se restan del efectivo esperado al cerrar el turno.
 
 ---
 
-## 2. Anulación de Pedidos (`Comandas y Ventas del Turno`)
+### Bloqueo de cierre por autorizaciones pendientes
+- **Cierre de turno:** se rechaza mientras exista alguna solicitud `PENDING` de ese turno, sea gasto, anulación o suscripción sin cobro. La pantalla deshabilita el botón y enlaza a **`Autorizaciones`**.
+- **Cierre de jornada:** se rechaza si queda alguna solicitud `PENDING` en la sucursal dentro de esa jornada.
+
+---
+
+## 2. Anulación de Pedidos (`Ventas y Pedidos`)
 
 Toda anulación de un pedido pagado durante el turno exige autorización de supervisor (por regla operativa vigente en backend) mediante **PIN presencial** o **cola de aprobación remota**:
 
@@ -43,7 +49,7 @@ flowchart TD
     Req["Cajero selecciona pedido y pulsa Anular"] --> Form["Ingresar Motivo + Devolución (CASH / DIGITAL) + ¿Ya Preparado?"]
     Form --> AuthChoice{"¿Cómo autoriza el supervisor?"}
     AuthChoice -- "PIN Presencial" --> Pin["Supervisor ingresa PIN 4-6 dígitos en pantalla"]
-    AuthChoice -- "Enviar a Cola Remota" --> Queue["Crea solicitud PENDING en Autorizaciones de Turno"]
+    AuthChoice -- "Enviar solicitud" --> Queue["Crea solicitud PENDING en Autorizaciones"]
     Queue --> SupApprove{"Supervisor aprueba o rechaza"}
     SupApprove -- "Rechaza" --> Keep["Pedido sigue PAID sin cambios"]
     SupApprove -- "Aprueba" --> Exec["Ejecuta Anulación de Pedido"]

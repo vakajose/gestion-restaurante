@@ -3,13 +3,13 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { CashControlComponent } from './cash-control.component';
 import { FinanceService } from '../../core/services/finance.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { CashShiftDto, ExpenseDto } from '../../core/models/finance.models';
+import { CashShiftDto, ExpenseDto, ShiftAuthorizationDto } from '../../core/models/finance.models';
 import { OrderDto } from '../../core/models/pos.models';
 
 describe('CashControlComponent', () => {
@@ -294,22 +294,6 @@ describe('CashControlComponent', () => {
     expect(component.cancelRefundMethod()).toBe('CASH');
     expect(component.cancelReason()).toBe('CUSTOMER_RETRACTED');
     expect(component.cancelWasPrepared()).toBe(false);
-  });
-
-  it('debe manipular el PIN táctil correctamente', () => {
-    component.openCancelOrderModal(mockOrders[0]);
-
-    component.appendPinDigit('1');
-    component.appendPinDigit('2');
-    component.appendPinDigit('3');
-    component.appendPinDigit('4');
-    expect(component.supervisorPin()).toBe('1234');
-
-    component.removePinLastDigit();
-    expect(component.supervisorPin()).toBe('123');
-
-    component.clearPin();
-    expect(component.supervisorPin()).toBe('');
   });
 
   it('debe invocar posService.cancelOrder al confirmar con PIN válido', () => {
@@ -601,5 +585,214 @@ describe('CashControlComponent', () => {
       }),
       expect.stringContaining('SHIFT-10')
     );
+  });
+
+  describe('Autorizaciones con PIN en caja (BUG-1104)', () => {
+    const pendingExpenseAuth: ShiftAuthorizationDto = {
+      id: 'auth-exp',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+      cashShiftId: 'shift-100',
+      requestType: 'EXPENSE',
+      referenceId: 'exp-1',
+      requestedBy: 'cajero-1',
+      requestedByName: 'cajero1',
+      amount: 20,
+      status: 'PENDING',
+      justification: 'Hielo bolsa grande',
+      createdAt: '2026-10-30T10:45:00Z',
+    };
+    const el = (testId: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement | null;
+    const click = (testId: string) => {
+      const host = el(testId)!;
+      ((host.matches('button') ? host : host.querySelector('button')) as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+    const fill = (testId: string, value: string) => {
+      const input = el(testId) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const enterPin = (pin: string) => [...pin].forEach((n) => click(`pin-num-${n}`));
+
+    it('registra un gasto autorizándolo en el acto con el PIN del supervisor', () => {
+      const spy = vi.spyOn(financeService, 'createExpense').mockReturnValue(
+        of({ ...mockExpenses[0], approvalStatus: 'APPROVED' as const })
+      );
+      click('btn-new-expense');
+      fill('input-expense-desc', 'Bolsa de hielo');
+      fill('input-expense-amount', '35');
+      click('expense-auth-pin');
+      expect((el('btn-submit-expense') as HTMLButtonElement).disabled).toBe(true);
+      enterPin('4321');
+      click('btn-submit-expense');
+
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          branchId: 'branch-1',
+          cashShiftId: 'shift-100',
+          description: 'Bolsa de hielo',
+          amount: 35,
+          supervisorPin: '4321',
+        })
+      );
+      expect(el('input-expense-desc')).toBeNull();
+    });
+
+    it('sin PIN envía el gasto a autorización y avisa que queda pendiente', () => {
+      const spy = vi.spyOn(financeService, 'createExpense').mockReturnValue(of(mockExpenses[0]));
+      const info = vi.spyOn(component.notifService, 'info');
+      click('btn-new-expense');
+      fill('input-expense-desc', 'Taxi');
+      fill('input-expense-amount', '15');
+      click('btn-submit-expense');
+
+      expect(spy.mock.calls[0][0].supervisorPin).toBeUndefined();
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('pendiente'));
+    });
+
+    it('conserva el formulario del gasto si el PIN es rechazado', () => {
+      vi.spyOn(financeService, 'createExpense').mockReturnValue(
+        throwError(() => ({ error: { detail: 'El PIN de supervisor ingresado es inválido' } }))
+      );
+      click('btn-new-expense');
+      fill('input-expense-desc', 'Bolsa de hielo');
+      fill('input-expense-amount', '35');
+      click('expense-auth-pin');
+      enterPin('1111');
+      click('btn-submit-expense');
+
+      expect((el('input-expense-desc') as HTMLInputElement).value).toBe('Bolsa de hielo');
+    });
+
+    it('autoriza con PIN cualquier solicitud de la cola, no solo anulaciones', () => {
+      const spy = vi.spyOn(financeService, 'approveAuthorizationWithPin').mockReturnValue(
+        of({ ...pendingExpenseAuth, status: 'APPROVED' as const })
+      );
+      financeService.authorizations.set([pendingExpenseAuth]);
+      component.activeTab.set('authorizations');
+      fixture.detectChanges();
+
+      expect(el('pending-auth-notice')?.textContent).toContain('1 autorización pendiente');
+      click('btn-request-pin');
+      expect(el('authorize-pin-drawer')?.textContent).toContain('Hielo bolsa grande');
+      enterPin('4321');
+      click('btn-confirm-authorize-pin');
+
+      expect(spy).toHaveBeenCalledWith('auth-exp', '4321', undefined);
+      expect(el('authorize-pin-drawer')).toBeNull();
+    });
+
+    it('impide cerrar el turno mientras tenga autorizaciones pendientes', () => {
+      const closeSpy = vi.spyOn(financeService, 'closeShift');
+      financeService.authorizations.set([
+        pendingExpenseAuth,
+        { ...pendingExpenseAuth, id: 'auth-other', cashShiftId: 'shift-999' },
+      ]);
+      component.openCloseShiftModal();
+      fixture.detectChanges();
+
+      expect(el('close-shift-pending-auth')?.textContent).toContain('1 autorización pendiente');
+      expect((el('ui-modal-confirm-btn') as HTMLElement).querySelector('button')?.disabled).toBe(true);
+      component.confirmCloseShift();
+      expect(closeSpy).not.toHaveBeenCalled();
+
+      click('btn-review-pending-auth');
+      expect(component.showCloseShiftModal()).toBe(false);
+      expect(component.activeTab()).toBe('authorizations');
+    });
+
+    it('ejecuta sin PIN una anulación que el supervisor ya aprobó en remoto', () => {
+      const cancelSpy = vi
+        .spyOn(component.posService, 'cancelOrder')
+        .mockReturnValue(of({ ...mockOrders[0], orderStatus: 'CANCELLED' }));
+      financeService.authorizations.set([
+        { ...pendingExpenseAuth, id: 'auth-ok', requestType: 'ORDER_CANCELLATION', referenceId: 'ord-1', status: 'APPROVED' },
+      ]);
+      component.openCancelOrderModal(mockOrders[0]);
+      fixture.detectChanges();
+
+      expect(el('cancel-already-approved')).toBeTruthy();
+      expect(el('pin-keypad')).toBeNull();
+      click('btn-confirm-cancel-pin');
+
+      expect(cancelSpy).toHaveBeenCalledWith(
+        'ord-1',
+        expect.objectContaining({ authorizationRequestId: 'auth-ok', supervisorPin: undefined })
+      );
+    });
+  });
+
+  describe('Mis Turnos (TASK-1126)', () => {
+    const closedShift: CashShiftDto = {
+      ...mockShift,
+      id: 'shift-old',
+      status: 'CLOSED',
+      closedAt: '2026-10-29T22:00:00Z',
+      actualCash: 490,
+      difference: -10,
+    };
+
+    it('lista los turnos propios paginados y abre su detalle', () => {
+      const listSpy = vi
+        .spyOn(financeService, 'getMyClosedShifts')
+        .mockReturnValue(of({ items: [closedShift], total: 23 }));
+      const detailSpy = vi.spyOn(financeService, 'getShiftAuditDetail').mockReturnValue(
+        of({ shift: closedShift, cashSales: 350, cardSales: 120, qrSales: 55, transferSales: 25, orders: [], expenses: [], refunds: [] })
+      );
+      component.onContextTabChange('my-shifts');
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(listSpy).toHaveBeenCalledWith(0, 10);
+      expect(root.querySelector('[data-testid="my-shift-row"]')?.textContent).toContain('Faltante');
+
+      (root.querySelector('[data-testid="my-shifts-pagination-page-1"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(listSpy).toHaveBeenLastCalledWith(1, 10);
+
+      (root.querySelector('[data-testid="my-shift-detail-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(detailSpy).toHaveBeenCalledWith('shift-old');
+      expect(root.querySelector('[data-testid="my-shift-detail"]')?.textContent).toContain('490.00');
+    });
+
+    it('muestra estado vacío si aún no cerró turnos', () => {
+      vi.spyOn(financeService, 'getMyClosedShifts').mockReturnValue(of({ items: [], total: 0 }));
+      component.onContextTabChange('my-shifts');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Aún no tienes turnos cerrados');
+    });
+  });
+
+  it('abre turno con el panel compartido usando la sucursal activa (BUG-1107)', () => {
+    financeService.loadCurrentShift = () => {
+      financeService.currentShift.set(null);
+      return of(null);
+    };
+    financeService.loadActiveShifts = () => {
+      financeService.activeShifts.set([]);
+      return of([]);
+    };
+    component.selectedShiftId.set(null);
+    component.refreshAll();
+    fixture.detectChanges();
+    const spy = vi.spyOn(financeService, 'openShift').mockReturnValue(of(mockShift));
+    const root = fixture.nativeElement as HTMLElement;
+
+    (root.querySelector('[data-testid="btn-open-shift"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="confirm-open-shift-btn"]') as HTMLButtonElement).click();
+
+    expect(spy).toHaveBeenCalledWith({ branchId: 'branch-1', initialCash: 200 });
+  });
+
+  it('el indicador de gastos muestra solo los del turno activo, no los de toda la sucursal', () => {
+    financeService.expenses.set([{ ...mockExpenses[1], cashShiftId: 'shift-anterior', amount: 75 }]);
+    fixture.detectChanges();
+    const kpi = fixture.nativeElement.querySelector('[data-testid="kpi-approved-expenses"]') as HTMLElement;
+    expect(kpi.textContent).toContain('50.00');
   });
 });

@@ -89,6 +89,12 @@ class FinanceServiceImpl implements FinancePublicApi {
     }
 
     @Override
+    @Transactional
+    public ShiftAuthorizationDto approveAuthorizationWithPin(UUID tenantId, UUID authorizationId, String pin, String notes) {
+        return shiftAuthorizationService.approveWithPin(tenantId, authorizationId, pin, notes);
+    }
+
+    @Override
     public Optional<ShiftAuthorizationDto> getAuthorization(UUID tenantId, UUID authorizationId) {
         return shiftAuthorizationService.getById(tenantId, authorizationId);
     }

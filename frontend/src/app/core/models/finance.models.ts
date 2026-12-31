@@ -83,6 +83,8 @@ export interface CreateExpenseRequest {
   paidFromCashDrawer: boolean;
   evidenceUrl?: string;
   expenseDate?: string;
+  /** Si viaja, el supervisor autoriza el gasto en el mismo registro. */
+  supervisorPin?: string;
 }
 
 export interface ExpenseApprovalRequest {
@@ -98,6 +100,19 @@ export interface CashShiftSummaryDto {
 }
 
 export type AuthorizationRequestType = 'EXPENSE' | 'ORDER_CANCELLATION' | 'SUBSCRIPTION_UNPAID';
+export function formatAuthorizationTypeLabel(type: AuthorizationRequestType | string): string {
+  switch (type) {
+    case 'ORDER_CANCELLATION':
+      return 'Anulación de venta';
+    case 'EXPENSE':
+      return 'Gasto de caja';
+    case 'SUBSCRIPTION_UNPAID':
+      return 'Suscripción sin Cobro';
+    default:
+      return 'Otra solicitud';
+  }
+}
+
 export type AuthorizationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type AuthorizationChannel = 'IN_SITU_PIN' | 'REMOTE_SESSION';
 

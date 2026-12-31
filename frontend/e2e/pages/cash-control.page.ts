@@ -6,6 +6,13 @@ export class CashControlPage {
   readonly btnNewExpense: Locator;
   readonly tabOrders: Locator;
   readonly tabExpenses: Locator;
+  readonly tabMyShifts: Locator;
+  readonly confirmCloseBtn: Locator;
+  readonly closePendingNotice: Locator;
+  readonly reviewPendingBtn: Locator;
+  readonly pendingAuthNotice: Locator;
+  readonly myShiftRows: Locator;
+  readonly myShiftDetail: Locator;
   readonly inputInitialCash: Locator;
   readonly inputActualCash: Locator;
   readonly expectedDrawerCash: Locator;
@@ -21,7 +28,14 @@ export class CashControlPage {
     this.btnNewExpense = this.page.locator('[data-testid="btn-new-expense"]');
     this.tabOrders = this.page.locator('[data-testid="tab-orders"]');
     this.tabExpenses = this.page.locator('[data-testid="tab-expenses"]');
-    this.inputInitialCash = this.page.locator('[data-testid="input-initial-cash"]');
+    this.tabMyShifts = this.page.locator('[data-testid="tab-my-shifts"]');
+    this.confirmCloseBtn = this.page.locator('[data-testid="ui-modal-confirm-btn"] button');
+    this.closePendingNotice = this.page.locator('[data-testid="close-shift-pending-auth"]');
+    this.reviewPendingBtn = this.page.locator('[data-testid="btn-review-pending-auth"]');
+    this.pendingAuthNotice = this.page.locator('[data-testid="pending-auth-notice"]');
+    this.myShiftRows = this.page.locator('[data-testid="my-shift-row"]');
+    this.myShiftDetail = this.page.locator('[data-testid="my-shift-detail"]');
+    this.inputInitialCash = this.page.locator('[data-testid="initial-cash-input"]');
     this.inputActualCash = this.page.locator('[data-testid="input-actual-cash"]');
     this.expectedDrawerCash = this.page.locator('[data-testid="expected-drawer-cash"]');
     this.inputExpenseDesc = this.page.locator('[data-testid="input-expense-desc"]');
@@ -41,8 +55,47 @@ export class CashControlPage {
     await this.btnOpenShift.click();
     await expect(this.inputInitialCash).toBeVisible();
     await this.inputInitialCash.fill(initialCash);
-    await this.page.locator('button:has-text("Abrir Turno")').last().click();
+    await this.page.locator('[data-testid="confirm-open-shift-btn"]').click();
     await expect(this.inputInitialCash).not.toBeVisible({ timeout: 10000 });
+  }
+
+  async ensureShiftOpen(initialCash = '200.00'): Promise<void> {
+    await expect(this.btnOpenShift.or(this.btnCloseShift)).toBeVisible({ timeout: 10000 });
+    if (await this.btnOpenShift.isVisible()) {
+      await this.openShift(initialCash);
+    }
+    await expect(this.btnCloseShift).toBeVisible({ timeout: 10000 });
+  }
+
+  private async enterPin(pin: string): Promise<void> {
+    for (const digit of pin) {
+      await this.page.locator(`[data-testid="pin-num-${digit}"]`).click();
+    }
+  }
+
+  async registerExpenseWithPin(desc: string, amount: string, pin: string): Promise<void> {
+    await this.btnNewExpense.click();
+    await this.inputExpenseDesc.fill(desc);
+    await this.inputExpenseAmount.fill(amount);
+    await this.page.locator('[data-testid="expense-auth-pin"]').click();
+    await this.enterPin(pin);
+    await this.page.locator('[data-testid="btn-submit-expense"]').click();
+    await expect(this.inputExpenseDesc).not.toBeVisible({ timeout: 10000 });
+  }
+
+  /** Autoriza una a una todas las solicitudes pendientes visibles en la pestaña Autorizaciones. */
+  async authorizePendingWithPin(pin: string): Promise<void> {
+    const pending = this.page.locator('[data-testid="btn-request-pin"]');
+    const drawer = this.page.locator('[data-testid="authorize-pin-drawer"]');
+    await expect(pending.first()).toBeVisible();
+    for (let left = await pending.count(); left > 0; left--) {
+      await pending.first().click();
+      await expect(drawer).toBeVisible();
+      await this.enterPin(pin);
+      await this.page.locator('[data-testid="btn-confirm-authorize-pin"]').click();
+      await expect(drawer).toBeHidden();
+      await expect(pending).toHaveCount(left - 1);
+    }
   }
 
   async registerExpense(desc: string, amount: string): Promise<void> {
@@ -51,7 +104,7 @@ export class CashControlPage {
     await expect(this.inputExpenseDesc).toBeVisible();
     await this.inputExpenseDesc.fill(desc);
     await this.inputExpenseAmount.fill(amount);
-    await this.page.locator('button:has-text("Registrar Gasto")').last().click();
+    await this.page.locator('[data-testid="btn-submit-expense"]').click();
     await expect(this.inputExpenseDesc).not.toBeVisible({ timeout: 10000 });
   }
 

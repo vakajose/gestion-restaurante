@@ -7,9 +7,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -56,6 +61,10 @@ class ShiftAuthorization {
     @Column(name = "decision_channel", length = 30)
     private String decisionChannel;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "payload_json")
+    private Map<String, Object> payload;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -66,7 +75,8 @@ class ShiftAuthorization {
     ShiftAuthorization() {}
 
     ShiftAuthorization(UUID tenantId, UUID branchId, UUID cashShiftId, String requestType,
-                       UUID referenceId, UUID requestedBy, BigDecimal amount, String justification) {
+                       UUID referenceId, UUID requestedBy, BigDecimal amount, String justification,
+                       Map<String, Object> payload) {
         this.tenantId = tenantId;
         this.branchId = branchId;
         this.cashShiftId = cashShiftId;
@@ -75,6 +85,7 @@ class ShiftAuthorization {
         this.requestedBy = requestedBy;
         this.amount = amount != null ? amount : BigDecimal.ZERO;
         this.justification = justification;
+        this.payload = payload == null ? null : new HashMap<>(payload);
         this.status = "PENDING";
         this.createdAt = Instant.now();
     }
@@ -197,6 +208,10 @@ class ShiftAuthorization {
 
     public void setDecisionChannel(String decisionChannel) {
         this.decisionChannel = decisionChannel;
+    }
+
+    public Map<String, Object> getPayload() {
+        return payload == null ? null : Collections.unmodifiableMap(payload);
     }
 
     public Instant getCreatedAt() {

@@ -515,6 +515,38 @@ class SubscriptionsAndAccessIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
+            // 6. Autorizar en el acto con PIN resuelve la solicitud pendiente: no debe quedar bloqueando el cierre de turno
+            MvcResult pendingRes = mockMvc.perform(post("/api/v1/finance/authorizations")
+                    .header("Authorization", "Bearer " + cashierToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {
+                          "branchId": "%s",
+                          "requestType": "SUBSCRIPTION_UNPAID",
+                          "referenceId": "%s",
+                          "amount": 0,
+                          "justification": "Cortesía autorizada en mostrador"
+                        }
+                        """.formatted(branchId, planId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+            UUID pendingAuthId = UUID.fromString(objectMapper.readTree(pendingRes.getResponse().getContentAsString()).get("id").asText());
+
+            mockMvc.perform(post("/api/v1/subscriptions/manual")
+                    .header("Authorization", "Bearer " + cashierToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {
+                          "customerId": "%s",
+                          "planId": "%s",
+                          "branchId": "%s",
+                          "supervisorPin": "4321",
+                          "authorizationRequestId": "%s"
+                        }
+                        """.formatted(customerId, planId, branchId, pendingAuthId)))
+                .andExpect(status().isCreated());
+            assertThat(financePublicApi.getAuthorization(tenantId, pendingAuthId).orElseThrow().status()).isEqualTo("APPROVED");
+
             // Limpiar plan
             mockMvc.perform(patch("/api/v1/subscription-plans/{id}/status", planId)
                     .header("Authorization", "Bearer " + jwtToken)

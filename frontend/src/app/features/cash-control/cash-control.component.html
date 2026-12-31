@@ -1,6 +1,6 @@
-<div class="space-y-6">
+<app-page-wrapper [fluid]="true">
   <!-- Header de Control de Caja (v3.0) -->
-  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
       <div class="flex items-center gap-3">
         <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
@@ -67,7 +67,7 @@
           variant="neutral"
           size="md"
           iconLeft="receipt-list"
-          (btnClick)="openNewExpenseModal()"
+          (btnClick)="openPanel('expense')"
         >
           Registrar Gasto
         </app-button>
@@ -87,7 +87,7 @@
           variant="primary"
           size="md"
           iconLeft="unlock"
-          (btnClick)="openOpenShiftModal()"
+          (btnClick)="openPanel('open-shift')"
         >
           Abrir Turno de Caja
         </app-button>
@@ -178,8 +178,8 @@
         }
       </div>
       <div class="mt-2">
-        <div class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-          Bs. {{ (hasActiveShift() ? financeService.totalApprovedExpenses() : 0) | number:'1.2-2' }}
+        <div class="text-2xl font-bold text-gray-900 dark:text-gray-100" data-testid="kpi-approved-expenses">
+          Bs. {{ (hasActiveShift() ? activeShift()?.totalCashExpenses || 0 : 0) | number:'1.2-2' }}
         </div>
         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
           Egresos autorizados de gaveta
@@ -554,7 +554,7 @@
               variant="primary"
               size="sm"
               iconLeft="plus"
-              (btnClick)="openNewExpenseModal()"
+              (btnClick)="openPanel('expense')"
             >
               Nuevo Gasto
             </app-button>
@@ -658,8 +658,13 @@
   <!-- TAB 3: COLA DE AUTORIZACIONES DE TURNO (ADR-0019 / TASK-504) -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'authorizations') {
-    <div class="space-y-4" data-testid="tab-authorizations-content">
-      <app-card title="Autorizaciones del Turno Activo" subtitle="Supervisión de solicitudes de anulación de ventas y retiros de gaveta">
+    <div class="flex flex-col gap-4" data-testid="tab-authorizations-content">
+      @if (pendingShiftAuthorizations().length; as pendingCount) {
+        <div role="status" data-testid="pending-auth-notice" class="p-3 rounded-md bg-lightwarning border border-warning/40 text-xs text-link">
+          Hay {{ pendingCount }} {{ pendingCount === 1 ? 'autorización pendiente' : 'autorizaciones pendientes' }} en este turno. Resuelve lo pendiente antes de cerrarlo.
+        </div>
+      }
+      <app-card title="Autorizaciones del Turno Activo" subtitle="Solicitudes pendientes y resueltas. Deben resolverse antes de cerrar el turno">
         <app-authorization-queue
           [authorizations]="financeService.authorizations()"
           [viewMode]="'CASHIER'"
@@ -668,37 +673,35 @@
       </app-card>
     </div>
   }
-</div>
 
-<!-- ========================================================================= -->
-<!-- MODAL: ABRIR TURNO DE CAJA -->
-<!-- ========================================================================= -->
-<app-modal
-  [isOpen]="showOpenShiftModal()"
-  title="Apertura de Turno de Caja"
-  subtitle="Establezca el fondo de caja inicial para la gaveta física"
-  confirmLabel="Abrir Turno"
-  confirmVariant="primary"
-  [confirmLoading]="isSubmitting()"
-  (closeModal)="closeOpenShiftModal()"
-  (confirmModal)="confirmOpenShift()"
->
-  <div class="space-y-4">
-    <app-form-field label="Fondo Inicial en Gaveta (Bs.)" [required]="true">
-      <input
-        data-testid="input-initial-cash"
-        type="number"
-        step="0.50"
-        min="0"
-        [(ngModel)]="initialCashInput"
-        class="w-full text-base font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-      />
-    </app-form-field>
-    <p class="text-xs text-gray-500">
-      Este monto servirá de base física para cambios y vueltos durante la operativa del turno.
-    </p>
-  </div>
-</app-modal>
+  @if (activeTab() === 'my-shifts') {
+    <app-my-shifts data-testid="tab-my-shifts-content" (viewDetail)="viewShiftDetail($event)"></app-my-shifts>
+  }
+
+  <app-open-shift-drawer
+    pageDrawer
+    [isOpen]="panel()?.kind === 'open-shift'"
+    [isSubmitting]="isSubmitting()"
+    (closed)="closePanel()"
+    (confirmed)="confirmOpenShift($event)"
+  ></app-open-shift-drawer>
+  <app-expense-form-drawer
+    pageDrawer
+    [isOpen]="panel()?.kind === 'expense'"
+    [isSubmitting]="isSubmitting()"
+    [requiresAuthorization]="expenseNeedsAuthorization()"
+    (closed)="closePanel()"
+    (confirmed)="confirmNewExpense($event)"
+  ></app-expense-form-drawer>
+  <app-authorize-pin-drawer
+    pageDrawer
+    [authorization]="authorizationToApprove()"
+    [isSubmitting]="isSubmitting()"
+    (closed)="closePanel()"
+    (confirmed)="confirmAuthorizeWithPin($event)"
+  ></app-authorize-pin-drawer>
+  <app-shift-detail-drawer pageDrawer [detail]="shiftDetail()" (closed)="closePanel()"></app-shift-detail-drawer>
+</app-page-wrapper>
 
 <!-- ========================================================================= -->
 <!-- MODAL: CERRAR TURNO Y ARQUEO CIEGO -->
@@ -710,10 +713,27 @@
   confirmLabel="Cerrar y Asentar Arqueo"
   confirmVariant="danger"
   [confirmLoading]="isSubmitting()"
+  [confirmDisabled]="pendingShiftAuthorizations().length > 0"
   (closeModal)="closeCloseShiftModal()"
   (confirmModal)="confirmCloseShift()"
 >
-  <div class="space-y-5">
+  <div class="flex flex-col gap-5">
+    @if (pendingShiftAuthorizations().length; as pendingCount) {
+      <div role="alert" data-testid="close-shift-pending-auth" class="p-3 rounded-md bg-lightwarning border border-warning/40 text-xs text-link flex flex-wrap items-center justify-between gap-2">
+        <span>
+          Hay <strong>{{ pendingCount }} {{ pendingCount === 1 ? 'autorización pendiente' : 'autorizaciones pendientes' }}</strong>.
+          Resuelve lo pendiente antes de cerrar el turno.
+        </span>
+        <button
+          type="button"
+          data-testid="btn-review-pending-auth"
+          (click)="reviewPendingAuthorizations()"
+          class="font-semibold text-primary hover:underline cursor-pointer"
+        >
+          Revisar autorizaciones
+        </button>
+      </div>
+    }
     <app-form-field label="Efectivo Físico Contado (Bs.)" [required]="true">
       <input
         data-testid="input-actual-cash"
@@ -782,77 +802,6 @@
         placeholder="Notas sobre faltantes, sobrantes o incidencias del turno..."
         class="w-full text-xs p-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
       ></textarea>
-    </app-form-field>
-  </div>
-</app-modal>
-
-<!-- ========================================================================= -->
-<!-- MODAL: REGISTRAR GASTO DE CAJA MENOR -->
-<!-- ========================================================================= -->
-<app-modal
-  [isOpen]="showNewExpenseModal()"
-  title="Registrar Gasto de Caja Menor"
-  subtitle="Egresos operativos menores pagados en efectivo"
-  confirmLabel="Registrar Gasto"
-  confirmVariant="primary"
-  [confirmLoading]="isSubmitting()"
-  (closeModal)="closeNewExpenseModal()"
-  (confirmModal)="confirmNewExpense()"
->
-  <div class="space-y-4">
-    <app-form-field label="Descripción del Gasto" [required]="true">
-      <input
-        data-testid="input-expense-desc"
-        type="text"
-        [(ngModel)]="expenseDesc"
-        placeholder="Ej: Compra de verduras urgentes, hielo, taxi..."
-        class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-      />
-    </app-form-field>
-
-    <div class="grid grid-cols-2 gap-4">
-      <app-form-field label="Monto (Bs.)" [required]="true">
-        <input
-          data-testid="input-expense-amount"
-          type="number"
-          step="0.50"
-          min="0.50"
-          [(ngModel)]="expenseAmount"
-          class="w-full text-sm font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-        />
-      </app-form-field>
-
-      <app-form-field label="Categoría" [required]="true">
-        <select
-          data-testid="select-expense-type"
-          [(ngModel)]="expenseType"
-          class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-        >
-          <option value="DAILY_OPERATIONAL">Operativo Diario</option>
-          <option value="MONTHLY_FIXED_PRORATED">Fijo Mensual Prorrateado</option>
-        </select>
-      </app-form-field>
-    </div>
-
-    <div class="flex items-center gap-2 pt-1">
-      <input
-        type="checkbox"
-        id="paidFromDrawer"
-        [(ngModel)]="expensePaidDrawer"
-        class="rounded text-primary focus:ring-primary"
-      />
-      <label for="paidFromDrawer" class="text-xs text-gray-700 dark:text-gray-300 select-none cursor-pointer">
-        Descontar dinero directamente de la gaveta física
-      </label>
-    </div>
-
-    <app-form-field label="URL / Comprobante de Evidencia (Opcional)">
-      <input
-        type="text"
-        [(ngModel)]="expenseEvidence"
-        placeholder="https://..."
-        class="w-full text-xs py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-      />
     </app-form-field>
   </div>
 </app-modal>
@@ -1169,62 +1118,19 @@
         ></textarea>
       </app-form-field>
 
-      <!-- Autorización Dual: In-Situ con PIN vs Remota -->
+      <!-- Autorización: ya aprobada en remoto, PIN presencial o envío a la cola -->
       <div class="pt-3 border-t border-border space-y-3">
-        <div class="text-center">
-          <span class="font-bold text-xs uppercase tracking-wider text-text block">Autorización de Supervisor Requerida</span>
-          <span class="text-[11px] text-text-muted">Ingrese PIN de 4-6 dígitos del supervisor o envíe a la cola remota</span>
-        </div>
-
-        <!-- Teclado Numérico Táctil -->
-        <div class="max-w-[240px] mx-auto space-y-2" data-testid="pin-keypad">
-          <input
-            type="password"
-            maxlength="6"
-            readonly
-            [value]="supervisorPin()"
-            placeholder="••••"
-            class="w-full text-center text-xl font-mono tracking-widest py-2 rounded-lg bg-surface border border-border font-bold text-text select-none"
-            data-testid="input-supervisor-pin"
-          />
-
-          <div class="grid grid-cols-3 gap-1.5">
-            @for (num of ['1','2','3','4','5','6','7','8','9']; track num) {
-              <button
-                type="button"
-                [attr.data-testid]="'pin-num-' + num"
-                (click)="appendPinDigit(num)"
-                class="py-2.5 rounded-lg bg-canvas hover:bg-canvas/80 text-sm font-bold text-text border border-border transition-colors active:scale-95"
-              >
-                {{ num }}
-              </button>
-            }
-            <button
-              type="button"
-              data-testid="pin-clear-btn"
-              (click)="clearPin()"
-              class="py-2.5 rounded-lg bg-canvas hover:bg-canvas/80 text-xs font-semibold text-text-muted border border-border transition-colors"
-            >
-              C
-            </button>
-            <button
-              type="button"
-              data-testid="pin-num-0"
-              (click)="appendPinDigit('0')"
-              class="py-2.5 rounded-lg bg-canvas hover:bg-canvas/80 text-sm font-bold text-text border border-border transition-colors active:scale-95"
-            >
-              0
-            </button>
-            <button
-              type="button"
-              data-testid="pin-backspace-btn"
-              (click)="removePinLastDigit()"
-              class="py-2.5 rounded-lg bg-canvas hover:bg-canvas/80 text-xs font-semibold text-text-muted border border-border transition-colors"
-            >
-              ⌫
-            </button>
+        @if (approvedCancellationId()) {
+          <p class="p-3 rounded-md bg-lightsuccess border border-success/30 text-link" data-testid="cancel-already-approved">
+            Un supervisor ya autorizó esta anulación. Puedes confirmarla sin PIN.
+          </p>
+        } @else {
+          <div class="text-center">
+            <span class="font-bold text-xs uppercase tracking-wider text-text block">Autorización de Supervisor Requerida</span>
+            <span class="text-[11px] text-text-muted">Ingresa el PIN del supervisor o envía la solicitud para que la apruebe</span>
           </div>
-        </div>
+          <app-pin-keypad [(pin)]="supervisorPin"></app-pin-keypad>
+        }
       </div>
     </div>
   }
@@ -1241,22 +1147,24 @@
       </app-button>
 
       <div class="flex items-center gap-2">
-        <app-button
-          variant="neutral"
-          size="sm"
-          data-testid="btn-send-remote-auth"
-          [disabled]="isSubmittingCancel()"
-          (btnClick)="sendToRemoteQueue()"
-        >
-          Enviar a Cola Remota
-        </app-button>
+        @if (!approvedCancellationId() && !authIdToResolve()) {
+          <app-button
+            variant="neutral"
+            size="sm"
+            data-testid="btn-send-remote-auth"
+            [disabled]="isSubmittingCancel()"
+            (btnClick)="sendToRemoteQueue()"
+          >
+            Enviar solicitud
+          </app-button>
+        }
 
         <app-button
           variant="danger"
           size="sm"
           data-testid="btn-confirm-cancel-pin"
           [loading]="isSubmittingCancel()"
-          [disabled]="supervisorPin().length < 4 || isSubmittingCancel()"
+          [disabled]="!canConfirmCancel()"
           (btnClick)="confirmCancelWithPin()"
         >
           Confirmar Anulación

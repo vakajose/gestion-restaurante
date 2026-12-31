@@ -734,6 +734,12 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<BranchServiceSessionDto> findServiceSession(UUID tenantId, UUID sessionId) {
+        return branchServiceSessionRepository.findByIdAndTenantId(sessionId, tenantId).map(this::toServiceSessionDto);
+    }
+
+    @Override
     public BranchServiceSessionDto closeServiceSession(UUID tenantId, UUID sessionId) {
         BranchServiceSession session = branchServiceSessionRepository.findByIdAndTenantId(sessionId, tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Jornada de Sucursal", sessionId));

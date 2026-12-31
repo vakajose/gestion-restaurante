@@ -45,16 +45,13 @@ import {
   ComboDto,
   ComboItemDto,
   CourseType,
-  CreateDailyMenuRequest,
-  DailyMenuDto,
   ModifierDto,
   ModifierGroupDto,
   ShiftMenuDto,
   ShiftMenuItemDto,
-  SuggestedMenuResponse,
 } from '../../core/models/catalog.models';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
-import { IconComponent } from '../../shared/components/ui';
+import { IconComponent, OpenShiftDrawerComponent } from '../../shared/components/ui';
 
 export type PosCatalogEntry =
   | { kind: 'COMBO'; id: string; code: string; name: string; sortOrder: number; combo: ComboDto }
@@ -85,7 +82,7 @@ export type PosFavoriteEntry =
 @Component({
   selector: 'app-pos',
   standalone: true,
-  imports: [CommonModule, FormsModule, BottomSheetComponent, IconComponent],
+  imports: [CommonModule, FormsModule, BottomSheetComponent, IconComponent, OpenShiftDrawerComponent],
   templateUrl: './pos.component.html',
   host: {
     '(document:keydown.escape)': 'onEscapeKey()',
@@ -304,10 +301,14 @@ export class PosComponent implements OnInit {
 
   // Control de Turno de Caja (TASK-403 / PB-041 / ADR-0013)
   readonly showOpenShiftModal = signal<boolean>(false);
-  readonly initialCashInput = signal<number>(200);
   readonly isOpeningShift = signal<boolean>(false);
   readonly hasNoCatalogDishes = computed(() => this.posService.products().length === 0);
-  readonly awaitingEmptyCatalogConfirm = signal<boolean>(false);
+  readonly openShiftSessionLabel = computed<string | null>(() => {
+    const session = this.activeBranchSession();
+    if (!session) return null;
+    if (session.menuMode !== 'DAILY_MENU') return 'Catálogo Completo';
+    return session.menuNames?.join(' + ') || session.dailyMenuName || 'Asignada';
+  });
 
   // Menú del Día de Turno Activo y Jornada de Sucursal (ADR-0015 / TASK-634 / TASK-811)
   readonly shiftMenu = signal<ShiftMenuDto | null>(null);
@@ -320,52 +321,6 @@ export class PosComponent implements OnInit {
     if (sess?.menuMode === 'DAILY_MENU') return true;
     return (shift.menuName || '').trim().toLowerCase() !== 'carta completa';
   });
-
-  // Plantillas de Menú para el Modal de Apertura de Turno (PB-050 / PB-079)
-  readonly dailyMenuTemplates = signal<DailyMenuDto[]>([]);
-  readonly selectableCustomMenus = computed(() =>
-    this.dailyMenuTemplates().filter((t) => !t.isFullCatalog)
-  );
-  readonly suggestedMenuResponse = signal<SuggestedMenuResponse | null>(null);
-  readonly suggestedMenuId = computed(() => this.suggestedMenuResponse()?.suggestedMenu?.id ?? null);
-  readonly selectedMenuTemplateId = signal<string>('');
-
-  // Creación rápida inline de Menú desde Apertura de Turno (PB-050)
-  readonly showQuickCreateMenu = signal<boolean>(false);
-  readonly isSavingQuickMenu = signal<boolean>(false);
-  readonly quickMenuError = signal<string | null>(null);
-  readonly quickMenuName = signal<string>('');
-  readonly quickMenuDefaultDay = signal<string>('');
-  readonly quickMenuSearch = signal<string>('');
-  readonly quickMenuSelectedDishes = signal<
-    {
-      dishId: string;
-      dishName: string;
-      dishCode: string;
-      basePrice: number;
-      suggestedQuota: number;
-      isUnlimited: boolean;
-      overridePrice: number | null;
-    }[]
-  >([]);
-  readonly quickMenuFilteredCatalog = computed(() => {
-    const q = this.quickMenuSearch().toLowerCase().trim();
-    const selectedIds = new Set(this.quickMenuSelectedDishes().map((d) => d.dishId));
-    return this.posService
-      .products()
-      .filter((p) => !selectedIds.has(p.id) && (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)))
-      .slice(0, 12);
-  });
-  readonly quickMenuDayOptions: { value: string; label: string }[] = [
-    { value: '', label: 'Ninguno' },
-    { value: 'MONDAY', label: 'Lunes' },
-    { value: 'TUESDAY', label: 'Martes' },
-    { value: 'WEDNESDAY', label: 'Miércoles' },
-    { value: 'THURSDAY', label: 'Jueves' },
-    { value: 'FRIDAY', label: 'Viernes' },
-    { value: 'SATURDAY', label: 'Sábado' },
-    { value: 'SUNDAY', label: 'Domingo' },
-  ];
 
   // Parámetro y Permisos de Descuentos Granulares y Precio Libre (TASK-714 / TASK-715)
   readonly allowManualPriceOverrideParam = signal<boolean>(true);
@@ -788,12 +743,11 @@ export class PosComponent implements OnInit {
     this.loadReceiptTemplates();
 
     const shouldOpenShift = this.route?.snapshot?.queryParamMap?.get('openShift') === '1';
-    const returnMenuId = this.route?.snapshot?.queryParamMap?.get('menuId') || undefined;
     if (shouldOpenShift && !this.financeService.hasOpenShift() && this.canOpenShift()) {
-      this.openOpenShiftModal(returnMenuId);
+      this.openOpenShiftModal();
       if (this.router) {
         void this.router.navigate([], {
-          queryParams: { openShift: null, menuId: null },
+          queryParams: { openShift: null },
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
@@ -987,210 +941,34 @@ export class PosComponent implements OnInit {
     });
   }
 
-  openOpenShiftModal(preselectedMenuId?: string): void {
+  openOpenShiftModal(): void {
     if (!this.canOpenShift()) {
       this.showNotification('warning', 'No tienes permisos para abrir turnos de caja');
       return;
     }
-    this.initialCashInput.set(200);
-    this.selectedMenuTemplateId.set(preselectedMenuId || '');
-    this.awaitingEmptyCatalogConfirm.set(false);
-    this.suggestedMenuResponse.set(null);
-    this.showQuickCreateMenu.set(false);
-    this.quickMenuError.set(null);
-
     const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
     this.catalogService.getCurrentServiceSession?.(branchId || null).subscribe({
       next: (session) => this.activeBranchSession.set(session),
       error: () => this.activeBranchSession.set(null),
     });
 
-    this.catalogService.getDailyMenus(branchId || undefined, true).subscribe({
-      next: (templates) => {
-        const list = templates || [];
-        this.dailyMenuTemplates.set(list);
-        if (preselectedMenuId) {
-          this.onMenuTemplateChange(preselectedMenuId);
-        } else if (this.selectedMenuTemplateId()) {
-          this.onMenuTemplateChange(this.selectedMenuTemplateId());
-        } else {
-          const defaultToday = list.find((t) => t.isDefaultForToday && !t.isFullCatalog);
-          if (defaultToday) {
-            this.onMenuTemplateChange(defaultToday.id);
-          }
-        }
-      },
-      error: () => {
-        this.dailyMenuTemplates.set([]);
-      },
-    });
-
-    this.catalogService.getSuggestedMenu?.(branchId || null).subscribe({
-      next: (suggested) => {
-        this.suggestedMenuResponse.set(suggested);
-        if (!preselectedMenuId && suggested?.hasDefaultForToday && suggested.suggestedMenu?.id) {
-          const suggestedMenu = suggested.suggestedMenu;
-          this.dailyMenuTemplates.update((curr) =>
-            curr.some((t) => t.id === suggestedMenu.id) ? curr : [suggestedMenu, ...curr]
-          );
-          this.onMenuTemplateChange(suggestedMenu.id);
-        }
-      },
-      error: () => {
-        this.suggestedMenuResponse.set(null);
-      },
-    });
-
     this.showOpenShiftModal.set(true);
-  }
-
-  onMenuTemplateChange(templateId: string): void {
-    this.selectedMenuTemplateId.set(templateId);
-  }
-
-  useSuggestedMenu(): void {
-    const id = this.suggestedMenuId();
-    if (id) {
-      this.onMenuTemplateChange(id);
-    }
-  }
-
-  getDayLabel(day?: string | null): string {
-    if (!day) return '';
-    return this.quickMenuDayOptions.find((d) => d.value === day)?.label || day;
-  }
-
-  toggleQuickCreateMenu(): void {
-    const next = !this.showQuickCreateMenu();
-    this.showQuickCreateMenu.set(next);
-    this.quickMenuError.set(null);
-    if (next) {
-      this.quickMenuName.set('');
-      this.quickMenuDefaultDay.set('');
-      this.quickMenuSearch.set('');
-      this.quickMenuSelectedDishes.set([]);
-    }
-  }
-
-  addDishToQuickMenu(prod: CachedProduct): void {
-    if (this.quickMenuSelectedDishes().some((d) => d.dishId === prod.id)) return;
-    this.quickMenuError.set(null);
-    this.quickMenuSelectedDishes.update((list) => [
-      ...list,
-      {
-        dishId: prod.id,
-        dishName: prod.name,
-        dishCode: prod.code,
-        basePrice: prod.salePrice,
-        suggestedQuota: 20,
-        isUnlimited: false,
-        overridePrice: null,
-      },
-    ]);
-  }
-
-  removeDishFromQuickMenu(dishId: string): void {
-    this.quickMenuSelectedDishes.update((list) => list.filter((d) => d.dishId !== dishId));
-  }
-
-  updateQuickMenuDish(
-    dishId: string,
-    patch: Partial<{ suggestedQuota: number; isUnlimited: boolean; overridePrice: number | null }>
-  ): void {
-    this.quickMenuSelectedDishes.update((list) =>
-      list.map((d) => (d.dishId === dishId ? { ...d, ...patch } : d))
-    );
-  }
-
-  saveQuickMenu(): void {
-    const name = this.quickMenuName().trim();
-    const dishes = this.quickMenuSelectedDishes();
-    if (!name) {
-      this.quickMenuError.set('Ingresa un nombre para el menú.');
-      return;
-    }
-    if (dishes.length === 0) {
-      this.quickMenuError.set('Agrega al menos un ítem del catálogo.');
-      return;
-    }
-
-    const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId || null;
-    const req: CreateDailyMenuRequest = {
-      branchId,
-      name,
-      description: 'Creado rápidamente desde Apertura de Turno POS',
-      defaultDayOfWeek: this.quickMenuDefaultDay() || null,
-      priceMode: 'INDIVIDUAL_ITEMS',
-      isTemplate: true,
-      items: dishes.map((d, idx) => ({
-        dishId: d.dishId,
-        suggestedQuota: d.isUnlimited ? 0 : Math.max(0, Number(d.suggestedQuota) || 0),
-        isUnlimited: d.isUnlimited,
-        overridePrice:
-          d.overridePrice !== null && d.overridePrice !== undefined && !isNaN(Number(d.overridePrice))
-            ? Number(d.overridePrice)
-            : null,
-        sortOrder: idx + 1,
-        allowIndividualSale: true,
-      })),
-    };
-
-    this.isSavingQuickMenu.set(true);
-    this.quickMenuError.set(null);
-    this.catalogService.createDailyMenu?.(req).subscribe({
-      next: (created) => {
-        this.isSavingQuickMenu.set(false);
-        this.dailyMenuTemplates.update((curr) => [created, ...curr.filter((c) => c.id !== created.id)]);
-        this.onMenuTemplateChange(created.id);
-        this.showQuickCreateMenu.set(false);
-        this.showNotification('success', `Menú "${created.name}" creado y seleccionado`);
-      },
-      error: (err) => {
-        this.isSavingQuickMenu.set(false);
-        const msg = err?.error?.detail || err?.error?.message || 'No se pudo crear el menú rápido';
-        this.quickMenuError.set(msg);
-      },
-    });
-  }
-
-  goToCatalogMenusFromOpenShift(): void {
-    if (!this.router) return;
-    this.showOpenShiftModal.set(false);
-    void this.router.navigate(['/catalog'], {
-      queryParams: { tab: 'menus', returnTo: '/pos' },
-    });
   }
 
   closeOpenShiftModal(): void {
     this.showOpenShiftModal.set(false);
   }
 
-  confirmOpenShift(): void {
+  confirmOpenShift(initialCash: number): void {
     const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
     if (!branchId) {
       this.showNotification('error', 'No hay una sucursal activa seleccionada');
       return;
     }
-    const amount = this.initialCashInput();
-    if (amount < 0) {
-      this.showNotification('error', 'El fondo inicial no puede ser negativo');
-      return;
-    }
-
-    if (this.hasNoCatalogDishes() && !this.awaitingEmptyCatalogConfirm()) {
-      this.awaitingEmptyCatalogConfirm.set(true);
-      return;
-    }
-
-    const existingSession = this.activeBranchSession();
-    const templateId = existingSession ? null : (this.selectedMenuTemplateId() || null);
-
     this.isOpeningShift.set(true);
     this.financeService.openShift({
       branchId,
-      initialCash: amount,
-      menuTemplateId: templateId,
-      customQuotas: null,
+      initialCash,
     }).subscribe({
       next: (shift) => {
         this.isOpeningShift.set(false);

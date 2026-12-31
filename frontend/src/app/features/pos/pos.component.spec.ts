@@ -75,8 +75,6 @@ describe('PosComponent', () => {
     getDailyMenus: ReturnType<typeof vi.fn>;
     getShiftMenu: ReturnType<typeof vi.fn>;
     getCurrentServiceSession: ReturnType<typeof vi.fn>;
-    getSuggestedMenu: ReturnType<typeof vi.fn>;
-    createDailyMenu: ReturnType<typeof vi.fn>;
   };
   let mockBranchContextService: {
     activeBranchId: ReturnType<typeof signal<string | null>>;
@@ -263,8 +261,6 @@ describe('PosComponent', () => {
       getDailyMenus: vi.fn().mockReturnValue(of([])),
       getShiftMenu: vi.fn().mockReturnValue(of(null)),
       getCurrentServiceSession: vi.fn().mockReturnValue(of(null)),
-      getSuggestedMenu: vi.fn().mockReturnValue(of(null)),
-      createDailyMenu: vi.fn(),
     };
 
     mockBranchContextService = {
@@ -1002,10 +998,9 @@ describe('PosComponent', () => {
       fixture.detectChanges();
 
       expect(component.showOpenShiftModal()).toBe(true);
-      expect(fixture.nativeElement.querySelector('[data-testid="open-shift-modal"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="open-shift-drawer"]')).toBeTruthy();
 
-      component.initialCashInput.set(300);
-      component.confirmOpenShift();
+      component.confirmOpenShift(300);
 
       expect(mockFinanceService.openShift).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1017,30 +1012,21 @@ describe('PosComponent', () => {
       expect(component.notification()?.type).toBe('success');
     });
 
-    it('debe advertir y pedir segunda confirmación al abrir turno sin platos registrados (TASK-627)', () => {
+    it('no pide menú y advierte si el catálogo está vacío (BUG-1107 / TASK-627)', () => {
       mockFinanceService.hasOpenShift.set(false);
       mockPosService.products.set([]);
-      fixture.detectChanges();
-
       component.openOpenShiftModal();
       fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
 
-      const warning = fixture.nativeElement.querySelector('[data-testid="empty-catalog-warning"]');
-      expect(warning?.textContent).toContain('Vas a abrir tu turno sin ningún ítem registrado. ¿Estás seguro?');
-
-      // Primer clic: exige confirmación explícita y NO abre turno todavía
-      component.confirmOpenShift();
-      fixture.detectChanges();
-
-      expect(component.awaitingEmptyCatalogConfirm()).toBe(true);
+      expect(root.querySelector('[data-testid="select-menu-template"]')).toBeNull();
+      expect(mockCatalogService.getDailyMenus).not.toHaveBeenCalled();
+      expect(root.querySelector('[data-testid="empty-catalog-warning"]')).toBeTruthy();
+      const confirm = root.querySelector('[data-testid="confirm-open-shift-btn"]') as HTMLButtonElement;
+      confirm.click();
       expect(mockFinanceService.openShift).not.toHaveBeenCalled();
-
-      // Segundo clic: confirma y abre el turno
-      component.confirmOpenShift();
-      fixture.detectChanges();
-
-      expect(mockFinanceService.openShift).toHaveBeenCalledTimes(1);
-      expect(component.showOpenShiftModal()).toBe(false);
+      confirm.click();
+      expect(mockFinanceService.openShift).toHaveBeenCalledWith({ branchId: 'branch-100', initialCash: 200 });
     });
 
     it('debe mostrar mensaje de supervisor si el colaborador no posee permiso para abrir turno', () => {
@@ -1257,54 +1243,6 @@ describe('PosComponent', () => {
   });
 
   describe('Menú del Día y Control de Cupos Reactivo (TASK-409 / ADR-0015 / PB-043 / PB-044)', () => {
-    it('debe cargar plantillas de menú al abrir el modal de turno sin permitir modificar cupos desde caja', () => {
-      const mockTemplates = [
-        {
-          id: 'tpl-1',
-          name: 'Menú Ejecutivo',
-          dayOfWeek: 'VIERNES',
-          basePrice: 25,
-          isActive: true,
-          isTemplate: true,
-          items: [
-            {
-              id: 'it-1',
-              dishId: 'p-1',
-              dishName: 'Hamburguesa Doble',
-              dishCode: 'HAMB-01',
-              courseType: 'SEGUNDO' as const,
-              suggestedQuota: 20,
-              priceMode: 'INCLUDED' as const,
-              surcharge: 0,
-              sortOrder: 1,
-            },
-          ],
-        },
-      ];
-      mockCatalogService.getDailyMenus.mockReturnValue(of(mockTemplates));
-
-      component.openOpenShiftModal();
-      fixture.detectChanges();
-      expect(mockCatalogService.getDailyMenus).toHaveBeenCalledWith('branch-100', true);
-      expect(component.dailyMenuTemplates().length).toBe(1);
-
-      // Seleccionar la plantilla y verificar que no se rendericen inputs editables de cupos para cajero
-      component.onMenuTemplateChange('tpl-1');
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelectorAll('[data-testid^="quota-input-"]').length).toBe(0);
-
-      // Confirmar apertura de turno sin enviar customQuotas desde POS
-      component.confirmOpenShift();
-      expect(mockFinanceService.openShift).toHaveBeenCalledWith(
-        expect.objectContaining({
-          branchId: 'branch-100',
-          initialCash: 200,
-          menuTemplateId: 'tpl-1',
-          customQuotas: null,
-        })
-      );
-    });
-
     it('debe mapear cupos reactivos sobre los productos y marcar AGOTADO si el cupo es 0', () => {
       const mockShiftMenu = {
         id: 'assign-1',
@@ -1882,94 +1820,6 @@ describe('PosComponent', () => {
       );
     });
 
-    it('debe preseleccionar el menú sugerido para hoy al abrir turno y soportar creación rápida inline', () => {
-      mockFinanceService.hasOpenShift.set(false);
-      const fullCatalogSystemMenu = {
-        id: 'menu-system-full',
-        name: 'Catálogo Completo',
-        priceMode: 'INDIVIDUAL_ITEMS' as const,
-        isActive: true,
-        isTemplate: true,
-        isFullCatalog: true,
-        items: [],
-      };
-      const fridayMenu = {
-        id: 'menu-friday',
-        name: 'Menú Viernes Grill',
-        defaultDayOfWeek: 'FRIDAY',
-        isDefaultForToday: true,
-        priceMode: 'INDIVIDUAL_ITEMS' as const,
-        isActive: true,
-        isTemplate: true,
-        isFullCatalog: false,
-        items: [
-          {
-            id: 'dmi-1',
-            dishId: 'p-1',
-            dishName: 'Hamburguesa Doble',
-            dishCode: 'HAMB-01',
-            suggestedQuota: 15,
-            overridePrice: 32,
-            sortOrder: 1,
-            allowIndividualSale: true,
-            isUnlimited: false,
-          },
-        ],
-      };
-
-      mockCatalogService.getDailyMenus.mockReturnValue(of([fullCatalogSystemMenu, fridayMenu]));
-      mockCatalogService.getSuggestedMenu.mockReturnValue(
-        of({
-          branchId: 'branch-100',
-          branchTimezone: 'America/La_Paz',
-          serviceDate: '2026-11-20',
-          dayOfWeek: 'FRIDAY',
-          suggestedMenu: fridayMenu,
-          fallbackFullCatalogMenu: fullCatalogSystemMenu,
-          hasDefaultForToday: true,
-        })
-      );
-
-      component.openOpenShiftModal();
-      fixture.detectChanges();
-
-      expect(component.selectedMenuTemplateId()).toBe('menu-friday');
-      const badge = fixture.nativeElement.querySelector('[data-testid="suggested-menu-badge"]');
-      expect(badge?.textContent).toContain('Sugerido para hoy');
-
-      // Carta Completa sistema no se duplica como segunda opción (solo option "" + menús custom)
-      const options = Array.from(
-        fixture.nativeElement.querySelectorAll('[data-testid="select-menu-template"] option')
-      ) as HTMLOptionElement[];
-      expect(options.length).toBe(2);
-      expect(options[0].value).toBe('');
-
-      // Cambiar libremente a Carta Completa ("") sigue funcionando
-      component.onMenuTemplateChange('');
-      expect(component.selectedMenuTemplateId()).toBe('');
-
-      // Creación rápida inline (+ Crear nuevo menú)
-      const createdQuick = {
-        ...fridayMenu,
-        id: 'menu-quick-new',
-        name: 'Menú Express Hoy',
-        isDefaultForToday: false,
-      };
-      mockCatalogService.createDailyMenu.mockReturnValue(of(createdQuick));
-
-      component.toggleQuickCreateMenu();
-      component.quickMenuName.set('Menú Express Hoy');
-      component.addDishToQuickMenu(sampleProducts[0]);
-      component.saveQuickMenu();
-
-      expect(mockCatalogService.createDailyMenu).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: 'Menú Express Hoy',
-          items: expect.arrayContaining([expect.objectContaining({ dishId: 'p-1' })]),
-        })
-      );
-      expect(component.selectedMenuTemplateId()).toBe('menu-quick-new');
-    });
   });
 
   describe('Parámetros POS dinámicos y overridePrice del Menú del Turno (TASK-711)', () => {

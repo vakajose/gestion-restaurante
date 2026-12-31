@@ -23,3 +23,5 @@ export * from './table-pagination/table-pagination.component';
 export * from './lifecycle-impact-modal/lifecycle-impact-modal.component';
 export * from './module-context-chips/module-context-chips.component';
 export * from './column-picker/column-picker.component';
+export * from './pin-keypad/pin-keypad.component';
+export * from './open-shift-drawer/open-shift-drawer.component';

@@ -1,6 +1,6 @@
 # Sprint 11 — Clasificación UAT Cliente & Especificación SDD Congelada `PB-122` (`TASK-1127`)
 
-> **Estado:** `CONSOLIDADO — TASK-1127 CERRADA (LISTO PARA IMPLEMENTAR BUG-1104..1109, TASK-1126 y TASK-1128)`  
+> **Estado:** `CONSOLIDADO — TASK-1127 CERRADA (BUG-1104, 1106, 1107, 1108 Y TASK-1126 IMPLEMENTADAS; TASK-1128 PARCIAL (GRUPO 1); PENDIENTES BUG-1105, BUG-1109 Y GRUPO 2)`  
 > **Requisito Obligatorio de UX (Google Stitch):** Antes de codificar la interfaz de **`TASK-1128`** (selector/gestión de almacenes, pestaña unificada de Autorizaciones en `/cash-control` con extracción Almacén → Mostrador y flujo guiado de Cuadre de Mostrador por Turno), el agente ejecutor **DEBE prototipar y validar las pantallas en Google Stitch** usando etiquetas 100% en español.
 
 ---
@@ -125,6 +125,17 @@ flowchart TD
      - Con `inventory.require_counter_count_on_shift_close = false` *(default)*: muestra tarjeta/CTA guiado **"Realizar cuadre físico de mostrador"** hacia `/inventory?tab=counts&warehouse=<COUNTER>&shiftId=<ID>` (reutilizando `inventory_count_sessions` con `count_purpose = SHIFT_HANDOVER`).
      - Con `inventory.require_counter_count_on_shift_close = true`: exige completar el conteo `SHIFT_HANDOVER` del turno antes de sellar el cierre definitivo de caja.
   3. **Reporte / Acta de Entrega de Turno:** Muestra *Stock Inicial del Turno + Reposiciones/Extracciones − Ventas del Turno = Stock Esperado vs. Conteo Físico = Diferencia*, imprimible para entrega al siguiente cajero y auditoría del administrador.
+
+#### Reparto de construcción de `TASK-1128` por grupos (decisión 2026-12-31)
+
+| Parte | Grupo | Estado |
+| :--- | :---: | :--- |
+| Motor de handlers, `AuthorizationApprovedEvent`, `payload_json`, PIN inline, bloqueo de cierre de turno y jornada (`V63`) | 1 | ✅ Construido |
+| Pestaña Autorizaciones con PIN para cualquier tipo | 1 | ✅ Construido |
+| `WarehouseExtractionAuthHandler` y formulario de extracción (requiere `inventory_warehouses`) | 2 | Pendiente. Hasta registrar su handler, el backend rechaza `WAREHOUSE_EXTRACTION` |
+| Cuadre de mostrador al cerrar y parámetro `inventory.require_counter_count_on_shift_close` | 2 | Pendiente. `finance` no puede depender de `inventory` (ciclo): la exigencia entra por un puerto que expone `finance` e implementa `inventory` |
+
+**Prototipos Stitch** (proyecto `12846191429763141458`): Autorizaciones con PIN y extracción (`b3c246bdfc0d44adb8fd72900756eee5`), Cierre y entrega de turno en 3 pasos (`5c3578e03ab14e988df6042dd38d2733`) y Mis Turnos con apertura (`10fb542cdc1e4e07be8542fde14e9680`). *Pendientes de validación del usuario antes de construir extracción y cuadre.*
 
 ### 2.4 Glosario SSOT en Español para UI (`TASK-1128` — Cero Enums en Inglés)
 

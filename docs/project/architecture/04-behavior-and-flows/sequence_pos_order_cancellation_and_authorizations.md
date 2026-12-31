@@ -84,8 +84,10 @@ sequenceDiagram
 1. **Precondición de Estado:** Solo órdenes en estado `PAID` admiten cancelación (`OrderServiceImpl.cancelOrder`).
 2. **Motivos de Anulación Tipados (`V12`):** `CUSTOMER_RETRACTED`, `TYPING_ERROR`, `KITCHEN_ISSUE`, `QUALITY_COMPLAINT`, `DUPLICATE_ORDER`.
 3. **Validación Dual-Control (`AuthorizationController`):**
-   - El canal presencial valida el hash BCrypt (`app_users.pin_hash`) de un supervisor autorizado para la sucursal (`POST /api/v1/finance/authorizations/validate-pin` o directamente en `cancelOrder`).
+   - El canal presencial valida el hash BCrypt (`app_users.pin_hash`) de un supervisor autorizado para la sucursal (`POST /api/v1/finance/authorizations/validate-pin` o directamente en `cancelOrder`). Una solicitud ya encolada se aprueba en la sesión del cajero con `POST /api/v1/finance/authorizations/{id}/approve-with-pin`.
    - El canal remoto registra un `ShiftAuthorization` (`PENDING`) y exige aprobación explícita mediante `POST` o `PUT` sobre `/api/v1/finance/authorizations/{id}/approve` (requiere privilegio `finance:shifts_supervisor`, `finance:expenses_approve` o rol gerencial).
+   - **Motor por tipo (`BUG-1104`, `V63`):** `ShiftAuthorizationService` delega monto y efecto en el `AuthorizationActionHandler` del `request_type` y publica `AuthorizationApprovedEvent` en la misma transacción. Una autorización solo sirve para el pedido que la originó.
+   - **Bloqueo de cierre:** mientras exista una solicitud `PENDING`, `closeShift` y `closeServiceSession` se rechazan.
 4. **Impacto en Arqueo de Caja (`V12`):** Únicamente los reintegros con `refundMethod == "CASH"` incrementan `cash_shifts.total_cash_refunds`, reduciendo el efectivo esperado (`expected_cash`).
 
 ## Enlaces Relacionados

@@ -49,10 +49,10 @@ export class Sprint10Page {
     const openShiftBtn = this.page.locator('[data-testid="welcome-open-shift-btn"]');
     if (await openShiftBtn.isVisible().catch(() => false)) {
       await openShiftBtn.click();
-      await expect(this.page.locator('[data-testid="open-shift-modal"]')).toBeVisible();
+      await expect(this.page.locator('[data-testid="open-shift-drawer"]')).toBeVisible();
       await this.page.locator('[data-testid="initial-cash-input"]').fill('200.00');
       await this.page.locator('[data-testid="confirm-open-shift-btn"]').click();
-      await expect(this.page.locator('[data-testid="open-shift-modal"]')).toBeHidden({
+      await expect(this.page.locator('[data-testid="open-shift-drawer"]')).toBeHidden({
         timeout: 15000,
       });
     }

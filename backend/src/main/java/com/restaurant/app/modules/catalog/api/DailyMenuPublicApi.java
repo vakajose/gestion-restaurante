@@ -42,6 +42,8 @@ public interface DailyMenuPublicApi {
         boolean allowAutoFullCatalog
     );
 
+    Optional<BranchServiceSessionDto> findServiceSession(UUID tenantId, UUID sessionId);
+
     BranchServiceSessionDto closeServiceSession(UUID tenantId, UUID sessionId);
 
     default List<BranchServiceSessionDto> listServiceSessions(UUID tenantId, UUID branchId, int limit) {

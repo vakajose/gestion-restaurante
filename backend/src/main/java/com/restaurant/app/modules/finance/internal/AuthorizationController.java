@@ -1,6 +1,7 @@
 package com.restaurant.app.modules.finance.internal;
 
 import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.modules.finance.api.ApproveWithPinRequest;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.DecideAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
@@ -80,6 +81,17 @@ class AuthorizationController {
         String notes = request != null ? request.notes() : null;
         ShiftAuthorizationDto dto = shiftAuthorizationService.approve(tenantId, supervisorId, id, notes, "REMOTE_SESSION");
         return ResponseEntity.ok(dto);
+    }
+
+    /** Aprobación in-situ: autoriza el dueño del PIN, no la sesión activa del cajero. */
+    @PostMapping("/{id}/approve-with-pin")
+    @PreAuthorize("hasAnyAuthority('pos:access', 'finance:shifts', 'finance:expenses_create', 'subscriptions:manage') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    public ResponseEntity<ShiftAuthorizationDto> approveWithPin(
+        @PathVariable UUID id,
+        @Valid @RequestBody ApproveWithPinRequest request
+    ) {
+        UUID tenantId = TenantContextHolder.getRequiredTenantId();
+        return ResponseEntity.ok(shiftAuthorizationService.approveWithPin(tenantId, id, request.pin(), request.notes()));
     }
 
     @RequestMapping(value = "/{id}/reject", method = {RequestMethod.PUT, RequestMethod.POST})

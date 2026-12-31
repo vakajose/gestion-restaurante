@@ -1000,6 +1000,15 @@ class OrderServiceImpl implements PosPublicApi {
         return List.of();
     }
 
+    private ShiftAuthorizationDto requireCancellationAuthorization(UUID tenantId, UUID orderId, UUID authorizationId) {
+        ShiftAuthorizationDto auth = financePublicApi.getAuthorization(tenantId, authorizationId)
+            .orElseThrow(() -> new ValidationException("Solicitud de autorización no encontrada"));
+        if (!"ORDER_CANCELLATION".equalsIgnoreCase(auth.requestType()) || !orderId.equals(auth.referenceId())) {
+            throw new ValidationException("La solicitud de autorización no corresponde a esta venta");
+        }
+        return auth;
+    }
+
     @Override
     public OrderDto cancelOrder(UUID tenantId, UUID orderId, CancelOrderRequest request, UUID currentUserId) {
         Order order = orderRepository.findByIdAndTenantId(orderId, tenantId)
@@ -1016,9 +1025,16 @@ class OrderServiceImpl implements PosPublicApi {
                 throw new ValidationException("El PIN de supervisor ingresado es inválido o no cuenta con privilegios de autorización");
             }
             authorizedBy = pinResp.supervisorId();
+            if (request.authorizationRequestId() != null) {
+                ShiftAuthorizationDto auth = requireCancellationAuthorization(tenantId, orderId, request.authorizationRequestId());
+                if ("PENDING".equalsIgnoreCase(auth.status())) {
+                    financePublicApi.approveAuthorizationWithPin(
+                        tenantId, auth.id(), request.supervisorPin(), "Anulación autorizada con PIN de supervisor"
+                    );
+                }
+            }
         } else if (request.authorizationRequestId() != null) {
-            ShiftAuthorizationDto auth = financePublicApi.getAuthorization(tenantId, request.authorizationRequestId())
-                .orElseThrow(() -> new ValidationException("Solicitud de autorización no encontrada"));
+            ShiftAuthorizationDto auth = requireCancellationAuthorization(tenantId, orderId, request.authorizationRequestId());
             if (!"APPROVED".equalsIgnoreCase(auth.status())) {
                 throw new ValidationException("La solicitud de autorización aún no ha sido aprobada");
             }

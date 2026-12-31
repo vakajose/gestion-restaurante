@@ -552,31 +552,23 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                     "PIN de supervisor inválido o sin permisos para autorizar suscripciones"
                 );
             }
+            if (request.authorizationRequestId() != null) {
+                ShiftAuthorizationDto pending = requireUnpaidAuthorization(tenantId, planId, request.authorizationRequestId());
+                if ("PENDING".equalsIgnoreCase(pending.status())) {
+                    financePublicApi.approveAuthorizationWithPin(
+                        tenantId, pending.id(), request.supervisorPin().trim(), "Suscripción autorizada con PIN de supervisor"
+                    );
+                }
+            }
             return;
         }
 
         if (request.authorizationRequestId() != null) {
-            ShiftAuthorizationDto auth = financePublicApi.getAuthorization(tenantId, request.authorizationRequestId())
-                .orElseThrow(() -> new BusinessRuleException(
-                    "SUBSCRIPTION_AUTH_NOT_FOUND",
-                    "Solicitud de autorización no encontrada"
-                ));
-            if (!"SUBSCRIPTION_UNPAID".equalsIgnoreCase(auth.requestType())) {
-                throw new BusinessRuleException(
-                    "SUBSCRIPTION_AUTH_INVALID_TYPE",
-                    "La solicitud de autorización no corresponde a una suscripción sin cobro"
-                );
-            }
+            ShiftAuthorizationDto auth = requireUnpaidAuthorization(tenantId, planId, request.authorizationRequestId());
             if (!"APPROVED".equalsIgnoreCase(auth.status())) {
                 throw new BusinessRuleException(
                     "SUBSCRIPTION_AUTH_NOT_APPROVED",
                     "La autorización de supervisor aún está pendiente o fue rechazada"
-                );
-            }
-            if (auth.referenceId() != null && !auth.referenceId().equals(planId)) {
-                throw new BusinessRuleException(
-                    "SUBSCRIPTION_AUTH_PLAN_MISMATCH",
-                    "La autorización aprobada corresponde a otro plan de suscripción"
                 );
             }
             return;
@@ -586,5 +578,26 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
             "SUBSCRIPTION_PAYMENT_REQUIRED",
             "Se requiere cobrar este plan en POS o contar con autorización de supervisor para asignarlo sin pago"
         );
+    }
+
+    private ShiftAuthorizationDto requireUnpaidAuthorization(UUID tenantId, UUID planId, UUID authorizationId) {
+        ShiftAuthorizationDto auth = financePublicApi.getAuthorization(tenantId, authorizationId)
+            .orElseThrow(() -> new BusinessRuleException(
+                "SUBSCRIPTION_AUTH_NOT_FOUND",
+                "Solicitud de autorización no encontrada"
+            ));
+        if (!"SUBSCRIPTION_UNPAID".equalsIgnoreCase(auth.requestType())) {
+            throw new BusinessRuleException(
+                "SUBSCRIPTION_AUTH_INVALID_TYPE",
+                "La solicitud de autorización no corresponde a una suscripción sin cobro"
+            );
+        }
+        if (auth.referenceId() != null && !auth.referenceId().equals(planId)) {
+            throw new BusinessRuleException(
+                "SUBSCRIPTION_AUTH_PLAN_MISMATCH",
+                "La autorización aprobada corresponde a otro plan de suscripción"
+            );
+        }
+        return auth;
     }
 }

@@ -540,7 +540,7 @@ erDiagram
         uuid tenant_id FK
         uuid branch_id FK
         uuid cash_shift_id FK
-        varchar request_type "EXPENSE|ORDER_CANCELLATION"
+        varchar request_type "EXPENSE|ORDER_CANCELLATION|SUBSCRIPTION_UNPAID|WAREHOUSE_EXTRACTION (V63)"
         uuid reference_id
         uuid requested_by FK
         numeric amount
@@ -549,6 +549,7 @@ erDiagram
         uuid decided_by FK
         text decision_notes
         varchar decision_channel "IN_SITU_PIN|REMOTE_SESSION"
+        jsonb payload_json "V63 datos propios del tipo de solicitud"
         timestamptz created_at
         timestamptz decided_at
     }

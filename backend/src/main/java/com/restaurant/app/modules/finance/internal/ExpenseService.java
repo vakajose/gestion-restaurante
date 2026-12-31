@@ -12,6 +12,7 @@ import com.restaurant.app.core.security.api.UserSummaryDto;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.finance.api.CreateExpenseRequest;
+import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.ExpenseApprovalRequest;
 import com.restaurant.app.modules.finance.api.ExpenseDto;
 import org.springframework.stereotype.Service;
@@ -36,17 +37,20 @@ class ExpenseService {
     private final CashShiftRepository cashShiftRepository;
     private final UserPublicApi userPublicApi;
     private final ConfigurationPublicApi configurationPublicApi;
+    private final ShiftAuthorizationService authorizationService;
 
     ExpenseService(
         ExpenseRepository expenseRepository,
         CashShiftRepository cashShiftRepository,
         UserPublicApi userPublicApi,
-        ConfigurationPublicApi configurationPublicApi
+        ConfigurationPublicApi configurationPublicApi,
+        ShiftAuthorizationService authorizationService
     ) {
         this.expenseRepository = expenseRepository;
         this.cashShiftRepository = cashShiftRepository;
         this.userPublicApi = userPublicApi;
         this.configurationPublicApi = configurationPublicApi;
+        this.authorizationService = authorizationService;
     }
 
     private UUID currentTenantId() {
@@ -152,6 +156,11 @@ class ExpenseService {
             approvedBy = null;
         }
 
+        boolean needsApproval = "PENDING_APPROVAL".equals(approvalStatus);
+        UUID pinSupervisorId = needsApproval && request.supervisorPin() != null && !request.supervisorPin().isBlank()
+            ? authorizationService.requireSupervisorByPin(tenantId, request.branchId(), request.supervisorPin())
+            : null;
+
         BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
         LocalDate expenseDate = request.expenseDate() != null ? request.expenseDate() : LocalDate.now();
 
@@ -171,7 +180,23 @@ class ExpenseService {
         expense.setApprovedBy(approvedBy);
 
         Expense saved = expenseRepository.save(expense);
+        if (needsApproval) {
+            UUID authorizationId = requestAuthorization(saved);
+            if (pinSupervisorId != null) {
+                authorizationService.approve(
+                    tenantId, pinSupervisorId, authorizationId, "Autorizado con PIN de supervisor",
+                    ShiftAuthorizationService.CHANNEL_PIN
+                );
+            }
+        }
         return toDto(saved);
+    }
+
+    private UUID requestAuthorization(Expense expense) {
+        return authorizationService.createRequest(expense.getTenantId(), expense.getCreatedBy(), new CreateShiftAuthorizationRequest(
+            expense.getBranchId(), expense.getCashShiftId(), ExpenseAuthHandler.TYPE, expense.getId(),
+            expense.getAmount(), expense.getDescription()
+        )).id();
     }
 
     public ExpenseDto approveExpense(UUID expenseId, ExpenseApprovalRequest request) {
@@ -202,12 +227,19 @@ class ExpenseService {
             throw new ValidationException("El estado debe ser APPROVED o REJECTED");
         }
 
-        expense.setApprovalStatus(newStatus);
-        expense.setApprovedBy(userId);
-        expense.setApprovalNotes(request.approvalNotes());
-
-        Expense updated = expenseRepository.save(expense);
-        return toDto(updated);
+        // La cola de autorizaciones es la única que decide; el handler refleja el resultado en el gasto.
+        UUID authorizationId = authorizationService.findPendingId(tenantId, ExpenseAuthHandler.TYPE, expenseId)
+            .orElseGet(() -> requestAuthorization(expense));
+        if ("APPROVED".equals(newStatus)) {
+            authorizationService.approve(
+                tenantId, userId, authorizationId, request.approvalNotes(), ShiftAuthorizationService.CHANNEL_REMOTE
+            );
+        } else {
+            authorizationService.reject(
+                tenantId, userId, authorizationId, request.approvalNotes(), ShiftAuthorizationService.CHANNEL_REMOTE
+            );
+        }
+        return toDto(expense);
     }
 
     @Transactional(readOnly = true)

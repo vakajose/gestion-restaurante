@@ -3,16 +3,15 @@ import { Page, Locator, expect } from '@playwright/test';
 export class PosPage {
   readonly closedShiftState: Locator;
   readonly welcomeOpenShiftBtn: Locator;
-  readonly openShiftModal: Locator;
+  readonly openShiftDrawer: Locator;
   readonly initialCashInput: Locator;
-  readonly selectMenuTemplate: Locator;
   readonly confirmOpenShiftBtn: Locator;
   readonly openCheckoutBtn: Locator;
   readonly checkoutModal: Locator;
   readonly confirmCheckoutBtn: Locator;
   readonly ticketModal: Locator;
   readonly closeTicketBtn: Locator;
-  readonly ticketCashierName: Locator;
+  readonly ticketPreview: Locator;
   readonly orderTypeDineIn: Locator;
   readonly orderTypeTakeout: Locator;
   readonly orderTypeDelivery: Locator;
@@ -21,16 +20,15 @@ export class PosPage {
   constructor(private readonly page: Page) {
     this.closedShiftState = this.page.locator('[data-testid="pos-closed-shift-state"]');
     this.welcomeOpenShiftBtn = this.page.locator('[data-testid="welcome-open-shift-btn"]');
-    this.openShiftModal = this.page.locator('[data-testid="open-shift-modal"]');
+    this.openShiftDrawer = this.page.locator('[data-testid="open-shift-drawer"]');
     this.initialCashInput = this.page.locator('[data-testid="initial-cash-input"]');
-    this.selectMenuTemplate = this.page.locator('[data-testid="select-menu-template"]');
     this.confirmOpenShiftBtn = this.page.locator('[data-testid="confirm-open-shift-btn"]');
     this.openCheckoutBtn = this.page.locator('[data-testid="open-checkout-btn"]');
     this.checkoutModal = this.page.locator('[data-testid="pos-payment-panel"]');
     this.confirmCheckoutBtn = this.page.locator('[data-testid="confirm-checkout-btn"]');
     this.ticketModal = this.page.locator('[data-testid="pos-confirmation-view"], [data-testid="ticket-modal"]').first();
     this.closeTicketBtn = this.page.locator('[data-testid="close-ticket-btn"]');
-    this.ticketCashierName = this.page.locator('[data-testid="ticket-cashier-name"]');
+    this.ticketPreview = this.page.frameLocator('[data-testid="pos-receipt-preview-iframe"]').locator('body');
     this.orderTypeDineIn = this.page.locator('[data-testid="order-type-dine-in"]');
     this.orderTypeTakeout = this.page.locator('[data-testid="order-type-takeout"]');
     this.orderTypeDelivery = this.page.locator('[data-testid="order-type-delivery"]');
@@ -57,7 +55,7 @@ export class PosPage {
     await expect(this.welcomeOpenShiftBtn).toBeVisible();
   }
 
-  async openShift(initialCash = '200.00', templateIndex = 0): Promise<void> {
+  async openShift(initialCash = '200.00'): Promise<void> {
     if (await this.welcomeOpenShiftBtn.isVisible()) {
       await this.welcomeOpenShiftBtn.click();
     } else {
@@ -66,18 +64,11 @@ export class PosPage {
         await topBtn.click();
       }
     }
-    await expect(this.openShiftModal).toBeVisible();
+    await expect(this.openShiftDrawer).toBeVisible();
     await this.initialCashInput.fill(initialCash);
 
-    if (await this.selectMenuTemplate.isVisible()) {
-      const options = await this.selectMenuTemplate.locator('option').all();
-      if (options.length > 1) {
-        await this.selectMenuTemplate.selectOption({ index: templateIndex });
-      }
-    }
-
     await this.confirmOpenShiftBtn.click();
-    await expect(this.openShiftModal).not.toBeVisible({ timeout: 10000 });
+    await expect(this.openShiftDrawer).not.toBeVisible({ timeout: 10000 });
   }
 
   async addDishByCode(code: string): Promise<void> {

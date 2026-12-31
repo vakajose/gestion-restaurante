@@ -365,13 +365,6 @@ export class CatalogService {
   }
 
   /**
-   * Cierra la jornada operativa de servicio de la sucursal
-   */
-  closeServiceSession(sessionId: string): Observable<BranchServiceSessionDto> {
-    return this.http.post<BranchServiceSessionDto>(`${this.baseUrl}/service-sessions/${sessionId}/close`, {});
-  }
-
-  /**
    * Instancia una plantilla de menú para un turno de caja específico
    */
   instantiateShiftMenu(shiftId: string, req: InstantiateShiftMenuRequest): Observable<ShiftMenuDto> {

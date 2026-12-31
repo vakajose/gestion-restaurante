@@ -2,6 +2,7 @@ package com.restaurant.app.modules.finance.api;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 public record ShiftAuthorizationDto(
@@ -21,5 +22,6 @@ public record ShiftAuthorizationDto(
     String decisionNotes,
     String decisionChannel,
     Instant createdAt,
-    Instant decidedAt
+    Instant decidedAt,
+    Map<String, Object> payload
 ) {}

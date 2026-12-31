@@ -3,6 +3,7 @@ package com.restaurant.app.modules.finance.api;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -28,5 +29,15 @@ public record CreateExpenseRequest(
 
     String evidenceUrl,
 
-    LocalDate expenseDate
-) {}
+    LocalDate expenseDate,
+
+    @Pattern(regexp = "^\\d{4,6}$", message = "El PIN debe tener entre 4 y 6 dígitos")
+    String supervisorPin
+) {
+    public CreateExpenseRequest(
+        UUID branchId, UUID cashShiftId, String expenseType, String description, BigDecimal amount,
+        boolean paidFromCashDrawer, String evidenceUrl, LocalDate expenseDate
+    ) {
+        this(branchId, cashShiftId, expenseType, description, amount, paidFromCashDrawer, evidenceUrl, expenseDate, null);
+    }
+}

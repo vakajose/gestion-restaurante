@@ -36,6 +36,7 @@ import {
   AuthorizationQueueComponent,
   ModuleContextChipsComponent,
   ModuleContextTab,
+  OpenShiftDrawerComponent,
 } from '../../shared/components/ui';
 
 @Component({
@@ -55,6 +56,7 @@ import {
     FormFieldComponent,
     IconComponent,
     AuthorizationQueueComponent,
+    OpenShiftDrawerComponent,
     ModuleContextChipsComponent,
     ShiftDetailModalComponent,
     ShiftSalesDetailViewComponent,
@@ -145,7 +147,6 @@ export class FinanceComponent implements OnInit {
 
   // Modal: Abrir Turno
   readonly showOpenShiftModal = signal<boolean>(false);
-  readonly initialCashInput = signal<number>(200);
 
   // Modal: Cerrar Turno / Arqueo
   readonly showCloseShiftModal = signal<boolean>(false);
@@ -562,7 +563,6 @@ export class FinanceComponent implements OnInit {
 
   openOpenShiftModal(): void {
     this.closeAllDrawers();
-    this.initialCashInput.set(200);
     this.feedbackMessage.set(null);
     this.showOpenShiftModal.set(true);
   }
@@ -571,7 +571,7 @@ export class FinanceComponent implements OnInit {
     this.showOpenShiftModal.set(false);
   }
 
-  confirmOpenShift(): void {
+  confirmOpenShift(initialCash: number): void {
     const branchId = this.authService.currentUser()?.branchId;
     if (!branchId) {
       this.feedbackMessage.set({ type: 'error', text: 'No hay una sucursal activa asignada.' });
@@ -579,7 +579,7 @@ export class FinanceComponent implements OnInit {
     }
 
     this.isSubmitting.set(true);
-    this.financeService.openShift({ branchId, initialCash: this.initialCashInput() }).subscribe({
+    this.financeService.openShift({ branchId, initialCash }).subscribe({
       next: () => {
         this.isSubmitting.set(false);
         this.showOpenShiftModal.set(false);

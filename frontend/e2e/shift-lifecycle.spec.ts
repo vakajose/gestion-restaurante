@@ -48,9 +48,10 @@ test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arq
       customerName: 'Carlos Mendoza',
     });
 
-    // Validar emisión de ticket con cajero
+    // Validar el ticket emitido: cliente y medio de pago
     await expect(posPage.ticketModal).toBeVisible();
-    await expect(posPage.ticketCashierName).toBeVisible();
+    await expect(posPage.ticketPreview).toContainText('Carlos Mendoza');
+    await expect(posPage.ticketPreview).toContainText('EFECTIVO');
 
     // Cerrar ticket para volver al catálogo
     await posPage.closeTicket();

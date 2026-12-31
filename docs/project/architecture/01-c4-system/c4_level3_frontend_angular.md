@@ -106,7 +106,7 @@ No existen rutas `/kds` ni `/analytics`. Todas las rutas de negocio usan carga p
   - **Efectos DOM:** sincroniza clase `html.dark` y atributos `data-surface` y `data-brand` en el elemento raíz.
   - **Métodos:** `applyCompanyDefaults(...)` (aplica branding configurado para la empresa/sucursal en login) y `resetToDefaults()`.
 - **Catálogo de UI Kit (`shared/components/ui/index.ts`, 13 componentes):**
-  - `app-icon`, `app-page-wrapper`, `app-button`, `app-badge`, `app-card`, `app-modal`, `app-form-field`, `app-toast-portal`, `app-theme-customizer`, `app-authorization-queue`, `app-image-cropper-modal`, `app-emoji-picker`, `app-context-help`.
+  - `app-icon`, `app-page-wrapper`, `app-button`, `app-badge`, `app-card`, `app-modal`, `app-form-field`, `app-toast-portal`, `app-theme-customizer`, `app-authorization-queue`, `app-pin-keypad`, `app-open-shift-drawer`, `app-image-cropper-modal`, `app-emoji-picker`, `app-context-help`.
   - Complementos móviles/globales: `app-bottom-sheet` (`shared/components/bottom-sheet/`) e `InactivityModal` / `ProductTour` (`core/components/`).
 
 ## Capa DAL Offline-First (`core/db` y `core/repositories`)

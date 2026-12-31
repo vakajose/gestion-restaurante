@@ -20,7 +20,13 @@ import {
 } from '../../core/reporting/report-print.service';
 import { ReportingService } from '../../core/reporting/reporting.service';
 import { ReportTemplate, formatCompactReceiptTemplateLabel } from '../../core/reporting/reporting.models';
-import { CashShiftDto, ExpenseDto, ExpenseType, formatExpenseTypeLabel } from '../../core/models/finance.models';
+import {
+  CashShiftDto,
+  ExpenseDto,
+  ShiftAuditDetailDto,
+  ShiftAuthorizationDto,
+  formatExpenseTypeLabel,
+} from '../../core/models/finance.models';
 import { OrderDto, CancellationReason, RefundMethod } from '../../core/models/pos.models';
 
 import {
@@ -34,10 +40,28 @@ import {
   ColumnPickerComponent,
   ModuleContextChipsComponent,
   ModuleContextTab,
+  OpenShiftDrawerComponent,
+  PageWrapperComponent,
+  PinKeypadComponent,
   TableColumnDef,
   loadPersistedColumns,
   savePersistedColumns,
+  isCompletePin,
 } from '../../shared/components/ui';
+import { todayInTimezone } from '../../shared/utils/business-date.utils';
+import { AuthorizePinDrawerComponent } from './components/authorize-pin-drawer.component';
+import { ExpenseDraft, ExpenseFormDrawerComponent } from './components/expense-form-drawer.component';
+import { MyShiftsComponent } from './components/my-shifts.component';
+import { ShiftDetailDrawerComponent } from './components/shift-detail-drawer.component';
+
+type CashControlTab = 'orders' | 'expenses' | 'authorizations' | 'my-shifts';
+
+/** Solo un panel lateral puede estar abierto a la vez. */
+type CashControlPanel =
+  | { kind: 'open-shift' }
+  | { kind: 'expense' }
+  | { kind: 'authorize'; authorization: ShiftAuthorizationDto }
+  | { kind: 'shift-detail'; detail: ShiftAuditDetailDto };
 
 @Component({
   selector: 'app-cash-control',
@@ -57,6 +81,13 @@ import {
     AuthorizationQueueComponent,
     ColumnPickerComponent,
     ModuleContextChipsComponent,
+    OpenShiftDrawerComponent,
+    PageWrapperComponent,
+    PinKeypadComponent,
+    AuthorizePinDrawerComponent,
+    ExpenseFormDrawerComponent,
+    MyShiftsComponent,
+    ShiftDetailDrawerComponent,
   ],
   templateUrl: './cash-control.component.html',
 })
@@ -95,7 +126,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
   );
 
   // Navegación de pestañas (proyectada al Topbar Contextual)
-  readonly activeTab = signal<'orders' | 'expenses' | 'authorizations'>('orders');
+  readonly activeTab = signal<CashControlTab>('orders');
   readonly contextTabs = computed<ModuleContextTab[]>(() => [
     {
       key: 'orders',
@@ -118,11 +149,18 @@ export class CashControlComponent implements OnInit, OnDestroy {
       badge: this.financeService.pendingAuthorizationCount() || null,
       testId: 'tab-authorizations',
     },
+    {
+      key: 'my-shifts',
+      label: 'Mis Turnos',
+      icon: 'clock',
+      testId: 'tab-my-shifts',
+    },
   ]);
 
   onContextTabChange(key: string): void {
-    if (key === 'orders' || key === 'expenses' || key === 'authorizations') {
-      this.activeTab.set(key);
+    if (this.contextTabs().some((tab) => tab.key === key)) {
+      this.panel.set(null);
+      this.activeTab.set(key as CashControlTab);
     }
   }
 
@@ -185,23 +223,32 @@ export class CashControlComponent implements OnInit, OnDestroy {
   // Estados de Formulario / Acciones
   readonly isSubmitting = signal<boolean>(false);
 
-  // Modal: Abrir Turno
-  readonly showOpenShiftModal = signal<boolean>(false);
-  readonly initialCashInput = signal<number>(200);
+  // Panel lateral activo (apertura, gasto, autorización con PIN o detalle de turno)
+  readonly panel = signal<CashControlPanel | null>(null);
+  readonly authorizationToApprove = computed(() => {
+    const panel = this.panel();
+    return panel?.kind === 'authorize' ? panel.authorization : null;
+  });
+  readonly shiftDetail = computed(() => {
+    const panel = this.panel();
+    return panel?.kind === 'shift-detail' ? panel.detail : null;
+  });
 
   // Modal: Cerrar Turno / Arqueo
   readonly showCloseShiftModal = signal<boolean>(false);
   readonly actualCashInput = signal<number>(0);
   readonly closingNotes = signal<string>('');
 
-  // Modal: Nuevo Gasto Menor
-  readonly showNewExpenseModal = signal<boolean>(false);
-  readonly expenseDesc = signal<string>('');
-  readonly expenseAmount = signal<number>(0);
-  readonly expenseType = signal<ExpenseType>('DAILY_OPERATIONAL');
-  readonly expensePaidDrawer = signal<boolean>(true);
-  readonly expenseEvidence = signal<string>('');
-  readonly expenseDate = signal<string>(new Date().toISOString().substring(0, 10));
+  /** Solicitudes que impiden cerrar el turno en pantalla (el backend aplica la misma regla). */
+  readonly pendingShiftAuthorizations = computed(() => {
+    const shiftId = this.activeShift()?.id;
+    return this.financeService.authorizations().filter((a) => a.status === 'PENDING' && a.cashShiftId === shiftId);
+  });
+
+  /** El administrador registra gastos ya aprobados; el resto necesita autorización. */
+  readonly expenseNeedsAuthorization = computed(
+    () => !['ADMIN_TENANT', 'SUPERADMIN'].includes(this.currentUser()?.role || '')
+  );
 
   // Modal: Cancelación de Comanda (ADR-0019 / TASK-504)
   readonly showCancelOrderModal = signal<boolean>(false);
@@ -213,6 +260,19 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly supervisorPin = signal<string>('');
   readonly isSubmittingCancel = signal<boolean>(false);
   readonly authIdToResolve = signal<string | null>(null);
+  /** Anulación que un supervisor ya aprobó en remoto: puede ejecutarse sin volver a pedir PIN. */
+  readonly approvedCancellationId = computed(() => {
+    const orderId = this.orderToCancel()?.id;
+    if (!orderId) return null;
+    return (
+      this.financeService
+        .authorizations()
+        .find((a) => a.requestType === 'ORDER_CANCELLATION' && a.status === 'APPROVED' && a.referenceId === orderId)?.id ?? null
+    );
+  });
+  readonly canConfirmCancel = computed(
+    () => !this.isSubmittingCancel() && (this.approvedCancellationId() !== null || isCompletePin(this.supervisorPin()))
+  );
 
   private autoRefreshSub?: Subscription;
 
@@ -441,27 +501,26 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   // --- Acciones de Apertura y Cierre ---
 
-  openOpenShiftModal(): void {
-    this.initialCashInput.set(200);
-    this.showOpenShiftModal.set(true);
+  openPanel(kind: 'open-shift' | 'expense'): void {
+    this.panel.set({ kind });
   }
 
-  closeOpenShiftModal(): void {
-    this.showOpenShiftModal.set(false);
+  closePanel(): void {
+    this.panel.set(null);
   }
 
-  confirmOpenShift(): void {
-    const branchId = this.currentUser()?.branchId;
+  confirmOpenShift(initialCash: number): void {
+    const branchId = this.currentBranchId();
     if (!branchId) {
       this.notifService.error('No hay una sucursal activa asignada.');
       return;
     }
 
     this.isSubmitting.set(true);
-    this.financeService.openShift({ branchId, initialCash: this.initialCashInput() }).subscribe({
+    this.financeService.openShift({ branchId, initialCash }).subscribe({
       next: (newShift) => {
         this.isSubmitting.set(false);
-        this.showOpenShiftModal.set(false);
+        this.closePanel();
         this.selectedShiftId.set(newShift.id);
         this.notifService.success('Turno de caja abierto correctamente.');
         this.refreshAll();
@@ -485,9 +544,14 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.showCloseShiftModal.set(false);
   }
 
+  reviewPendingAuthorizations(): void {
+    this.closeCloseShiftModal();
+    this.activeTab.set('authorizations');
+  }
+
   confirmCloseShift(): void {
     const shift = this.activeShift();
-    if (!shift) return;
+    if (!shift || this.pendingShiftAuthorizations().length > 0) return;
 
     this.isSubmitting.set(true);
     this.financeService
@@ -691,46 +755,28 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   // --- Acciones de Gastos Menores ---
 
-  openNewExpenseModal(): void {
-    this.expenseDesc.set('');
-    this.expenseAmount.set(0);
-    this.expenseType.set('DAILY_OPERATIONAL');
-    this.expensePaidDrawer.set(true);
-    this.expenseEvidence.set('');
-    this.expenseDate.set(new Date().toISOString().substring(0, 10));
-    this.showNewExpenseModal.set(true);
-  }
-
-  closeNewExpenseModal(): void {
-    this.showNewExpenseModal.set(false);
-  }
-
-  confirmNewExpense(): void {
-    const branchId = this.currentUser()?.branchId;
+  confirmNewExpense(draft: ExpenseDraft): void {
+    const branchId = this.currentBranchId();
     if (!branchId) return;
 
-    if (!this.expenseDesc().trim() || this.expenseAmount() <= 0) {
-      this.notifService.warning('Complete la descripción y un monto mayor a 0.');
-      return;
-    }
-
+    const timezone = this.branchContextService.activeBranch?.()?.timezone;
     this.isSubmitting.set(true);
     this.financeService
       .createExpense({
+        ...draft,
         branchId,
         cashShiftId: this.activeShift()?.id,
-        expenseType: this.expenseType(),
-        description: this.expenseDesc().trim(),
-        amount: this.expenseAmount(),
-        paidFromCashDrawer: this.expensePaidDrawer(),
-        evidenceUrl: this.expenseEvidence().trim() || undefined,
-        expenseDate: this.expenseDate(),
+        expenseDate: todayInTimezone(timezone),
       })
       .subscribe({
-        next: () => {
+        next: (created) => {
           this.isSubmitting.set(false);
-          this.showNewExpenseModal.set(false);
-          this.notifService.success('Gasto registrado correctamente.');
+          this.closePanel();
+          if (created.approvalStatus === 'PENDING_APPROVAL') {
+            this.notifService.info('Gasto registrado: queda pendiente de autorización del supervisor.');
+          } else {
+            this.notifService.success('Gasto registrado y autorizado.');
+          }
           this.refreshAll();
         },
         error: (err) => {
@@ -804,25 +850,12 @@ export class CashControlComponent implements OnInit, OnDestroy {
     this.authIdToResolve.set(null);
   }
 
-  appendPinDigit(digit: string): void {
-    if (this.supervisorPin().length < 6) {
-      this.supervisorPin.update((p) => p + digit);
-    }
-  }
-
-  clearPin(): void {
-    this.supervisorPin.set('');
-  }
-
-  removePinLastDigit(): void {
-    this.supervisorPin.update((p) => p.slice(0, -1));
-  }
-
   confirmCancelWithPin(): void {
     const order = this.orderToCancel();
     if (!order) return;
-    const pin = this.supervisorPin().trim();
-    if (pin.length < 4) {
+    const approvedId = this.approvedCancellationId();
+    const pin = this.supervisorPin();
+    if (!approvedId && !isCompletePin(pin)) {
       this.notifService.warning('Ingrese un PIN de supervisor de 4 a 6 dígitos.');
       return;
     }
@@ -834,8 +867,8 @@ export class CashControlComponent implements OnInit, OnDestroy {
       cancellationNotes: this.cancelNotes().trim() || undefined,
       refundMethod: this.cancelRefundMethod(),
       wasPrepared: this.cancelWasPrepared(),
-      supervisorPin: pin,
-      authorizationRequestId: this.authIdToResolve() || undefined,
+      supervisorPin: approvedId ? undefined : pin,
+      authorizationRequestId: approvedId || this.authIdToResolve() || undefined,
     };
     const requestPayload =
       activePolicy === 'KITCHEN_PREP_CHECK'
@@ -897,14 +930,46 @@ export class CashControlComponent implements OnInit, OnDestroy {
   }
 
   onCashierRequestPin(authId: string): void {
-    const auth = this.financeService.authorizations().find((a) => a.id === authId);
-    if (!auth) return;
-    const order = this.financeService.shiftOrders().find((o) => o.id === auth.referenceId);
+    const authorization = this.financeService.authorizations().find((a) => a.id === authId);
+    if (!authorization) return;
+    const order =
+      authorization.requestType === 'ORDER_CANCELLATION'
+        ? this.financeService.shiftOrders().find((o) => o.id === authorization.referenceId)
+        : undefined;
     if (order) {
       this.openCancelOrderModal(order);
       this.authIdToResolve.set(authId);
     } else {
-      this.notifService.info(`Autorización #${authId.substring(0, 8)}: Ingrese PIN en la consola.`);
+      this.panel.set({ kind: 'authorize', authorization });
     }
+  }
+
+  confirmAuthorizeWithPin(decision: { pin: string; notes?: string }): void {
+    const authorization = this.authorizationToApprove();
+    if (!authorization) return;
+
+    this.isSubmitting.set(true);
+    this.financeService.approveAuthorizationWithPin(authorization.id, decision.pin, decision.notes).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.closePanel();
+        this.notifService.success('Solicitud autorizada.');
+        this.refreshAll();
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        const msg = err.error?.detail || err.error?.message || 'No se pudo autorizar la solicitud.';
+        this.notifService.error(msg);
+      },
+    });
+  }
+
+  // --- Mis Turnos (TASK-1126) ---
+
+  viewShiftDetail(shiftId: string): void {
+    this.financeService.getShiftAuditDetail(shiftId).subscribe({
+      next: (detail) => this.panel.set({ kind: 'shift-detail', detail }),
+      error: () => this.notifService.error('No se pudo cargar el detalle del turno.'),
+    });
   }
 }

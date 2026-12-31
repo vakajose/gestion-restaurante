@@ -11,6 +11,7 @@ import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -99,6 +100,15 @@ class FinanceController {
     public ResponseEntity<List<CashShiftDto>> getShifts(@RequestParam(required = false) UUID branchId) {
         List<CashShiftDto> shifts = cashShiftService.getShifts(branchId);
         return ResponseEntity.ok(shifts);
+    }
+
+    @GetMapping("/shifts/mine")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<Page<CashShiftDto>> getMyClosedShifts(
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size
+    ) {
+        return ResponseEntity.ok(cashShiftService.getMyClosedShifts(page, size));
     }
 
     @GetMapping("/shifts/{shiftId}")

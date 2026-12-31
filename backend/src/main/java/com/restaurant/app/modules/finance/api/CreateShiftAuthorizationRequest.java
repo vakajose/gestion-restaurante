@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 public record CreateShiftAuthorizationRequest(
@@ -16,5 +17,12 @@ public record CreateShiftAuthorizationRequest(
     UUID referenceId,
     @DecimalMin(value = "0.00", message = "El monto no puede ser negativo")
     BigDecimal amount,
-    String justification
-) {}
+    String justification,
+    Map<String, Object> payload
+) {
+    public CreateShiftAuthorizationRequest(
+        UUID branchId, UUID cashShiftId, String requestType, UUID referenceId, BigDecimal amount, String justification
+    ) {
+        this(branchId, cashShiftId, requestType, referenceId, amount, justification, null);
+    }
+}

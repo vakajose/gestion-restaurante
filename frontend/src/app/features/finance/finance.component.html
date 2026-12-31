@@ -890,33 +890,12 @@
   <!-- ========================================================================= -->
   <!-- SIDEBAR RELATIVO: APERTURA DE TURNO DE CAJA -->
   <!-- ========================================================================= -->
-  <app-drawer
-    data-testid="open-shift-drawer"
+  <app-open-shift-drawer
     [isOpen]="showOpenShiftModal()"
-    title="Apertura de Turno de Caja"
-    subtitle="Establezca el fondo de caja inicial para la gaveta física"
-    [hasFooter]="true"
+    [isSubmitting]="isSubmitting()"
     (closed)="closeOpenShiftModal()"
-  >
-    <div class="space-y-4">
-      <app-form-field label="Fondo Inicial en Gaveta (Bs.)" [required]="true">
-        <input
-          type="number"
-          step="0.50"
-          min="0"
-          [(ngModel)]="initialCashInput"
-          class="w-full text-base font-bold py-2 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-      </app-form-field>
-    </div>
-
-    <div drawerFooter class="flex items-center justify-end gap-2 w-full">
-      <app-button variant="neutral" size="sm" (btnClick)="closeOpenShiftModal()">Cancelar</app-button>
-      <app-button variant="primary" size="sm" [loading]="isSubmitting()" (btnClick)="confirmOpenShift()">
-        Abrir Turno
-      </app-button>
-    </div>
-  </app-drawer>
+    (confirmed)="confirmOpenShift($event)"
+  />
 
   <!-- ========================================================================= -->
   <!-- SIDEBAR RELATIVO: REGISTRAR GASTO DE CAJA MENOR -->

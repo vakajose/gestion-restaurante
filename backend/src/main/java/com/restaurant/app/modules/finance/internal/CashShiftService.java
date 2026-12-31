@@ -26,7 +26,10 @@ import com.restaurant.app.modules.finance.api.OrderAuditSummaryDto;
 import com.restaurant.app.modules.finance.api.OrderPaymentSummaryDto;
 import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
+import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -45,7 +48,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -62,6 +64,7 @@ class CashShiftService {
     private final BranchPublicApi branchPublicApi;
     private final JdbcClient jdbcClient;
     private final TenantEntitlementService tenantEntitlementService;
+    private final ShiftAuthorizationService authorizationService;
 
     CashShiftService(
         CashShiftRepository cashShiftRepository,
@@ -71,7 +74,8 @@ class CashShiftService {
         DailyMenuPublicApi dailyMenuPublicApi,
         BranchPublicApi branchPublicApi,
         JdbcClient jdbcClient,
-        TenantEntitlementService tenantEntitlementService
+        TenantEntitlementService tenantEntitlementService,
+        ShiftAuthorizationService authorizationService
     ) {
         this.cashShiftRepository = cashShiftRepository;
         this.expenseRepository = expenseRepository;
@@ -81,6 +85,7 @@ class CashShiftService {
         this.branchPublicApi = branchPublicApi;
         this.jdbcClient = jdbcClient;
         this.tenantEntitlementService = tenantEntitlementService;
+        this.authorizationService = authorizationService;
     }
 
     private UUID currentTenantId() {
@@ -257,6 +262,7 @@ class CashShiftService {
         if (!"OPEN".equalsIgnoreCase(shift.getStatus())) {
             throw new BusinessRuleException("El turno de caja ya se encuentra cerrado");
         }
+        authorizationService.assertNonePendingInShift(tenantId, shiftId);
 
         // 1. Totales de ventas acumulados en el turno
         BigDecimal totalCashSales = shift.getTotalCashSales() != null ? shift.getTotalCashSales() : BigDecimal.ZERO;
@@ -315,7 +321,10 @@ class CashShiftService {
         } else {
             shifts = cashShiftRepository.findByTenantIdOrderByOpenedAtDesc(tenantId);
         }
-        return shifts.stream().map(s -> "OPEN".equals(s.getStatus()) ? enrichActiveShiftDto(s) : toDto(s, s.getExpectedCash())).toList();
+        return shifts.stream()
+            .filter(this::isVisibleToCurrentUser)
+            .map(s -> "OPEN".equals(s.getStatus()) ? enrichActiveShiftDto(s) : toDto(s, s.getExpectedCash()))
+            .toList();
     }
 
     @Transactional(readOnly = true)
@@ -371,6 +380,7 @@ class CashShiftService {
             : null;
 
         UUID filterBranchId = effectiveBranchId;
+        UUID ownerId = seesOnlyOwnShifts() ? currentUserId() : null;
         Instant effectiveStartUtc = startUtc;
         Instant effectiveEndUtc = endUtc;
 
@@ -386,7 +396,9 @@ class CashShiftService {
             if (effectiveEndUtc != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("openedAt"), effectiveEndUtc));
             }
-            if (cashierId != null) {
+            if (ownerId != null) {
+                predicates.add(ownedBy(root, cb, ownerId));
+            } else if (cashierId != null) {
                 predicates.add(cb.equal(root.get("openedBy"), cashierId));
             }
             if (normalizedStatus != null) {
@@ -411,6 +423,43 @@ class CashShiftService {
         return shifts.stream()
             .map(s -> "OPEN".equals(s.getStatus()) ? enrichActiveShiftDto(s) : toDto(s, s.getExpectedCash()))
             .toList();
+    }
+
+    /** Cierres del usuario actual: los turnos que abrió o los que cerró (TASK-1126). */
+    @Transactional(readOnly = true)
+    public Page<CashShiftDto> getMyClosedShifts(int page, int size) {
+        UUID tenantId = currentTenantId();
+        UUID userId = currentUserId();
+        Pageable pageable = PageRequest.of(
+            Math.max(0, page), Math.clamp(size, 1, 100), Sort.by(Sort.Direction.DESC, "closedAt").and(Sort.by("id"))
+        );
+        Specification<CashShift> spec = (root, query, cb) -> cb.and(
+            cb.equal(root.get("tenantId"), tenantId),
+            cb.notEqual(root.get("status"), "OPEN"),
+            ownedBy(root, cb, userId)
+        );
+        return cashShiftRepository.findAll(spec, pageable).map(s -> toDto(s, s.getExpectedCash()));
+    }
+
+    private static Predicate ownedBy(Root<CashShift> root, CriteriaBuilder cb, UUID userId) {
+        return cb.or(cb.equal(root.get("openedBy"), userId), cb.equal(root.get("closedBy"), userId));
+    }
+
+    /** Sin permiso de supervisión ni de reportes, un usuario solo consulta sus propios turnos. */
+    private boolean seesOnlyOwnShifts() {
+        return TenantContextHolder.getContext()
+            .map(context -> !context.hasPermission(SystemPermissions.FINANCE_SHIFTS_SUPERVISOR)
+                && !context.hasPermission(SystemPermissions.FINANCE_REPORTS))
+            .orElse(false);
+    }
+
+    /** Un turno abierto es visible para toda la sucursal: varios cajeros pueden operarlo. */
+    private boolean isVisibleToCurrentUser(CashShift shift) {
+        if (!seesOnlyOwnShifts() || "OPEN".equalsIgnoreCase(shift.getStatus())) {
+            return true;
+        }
+        UUID userId = currentUserId();
+        return userId.equals(shift.getOpenedBy()) || userId.equals(shift.getClosedBy());
     }
 
     private record OrderAuditRow(
@@ -442,6 +491,7 @@ class CashShiftService {
     public ShiftAuditDetailDto getShiftAuditDetail(UUID shiftId) {
         UUID tenantId = currentTenantId();
         CashShift shift = cashShiftRepository.findByIdAndTenantId(shiftId, tenantId)
+            .filter(this::isVisibleToCurrentUser)
             .orElseThrow(() -> new EntityNotFoundException("Turno de caja", shiftId));
 
         CashShiftDto shiftDto = "OPEN".equals(shift.getStatus())
@@ -579,7 +629,8 @@ class CashShiftService {
     public CashShiftDto getShiftById(UUID shiftId) {
         UUID tenantId = currentTenantId();
         CashShift shift = cashShiftRepository.findByIdAndTenantId(shiftId, tenantId)
-            .orElseThrow(() -> new NoSuchElementException("Turno no encontrado con ID: " + shiftId));
+            .filter(this::isVisibleToCurrentUser)
+            .orElseThrow(() -> new EntityNotFoundException("Turno de caja", shiftId));
         return "OPEN".equals(shift.getStatus()) ? enrichActiveShiftDto(shift) : toDto(shift, shift.getExpectedCash());
     }
 
@@ -875,6 +926,9 @@ class CashShiftService {
         if (cashShiftRepository.existsByTenantIdAndServiceSessionIdAndStatus(tenantId, sessionId, "OPEN")) {
             throw new BusinessRuleException("No se puede cerrar la jornada mientras existan turnos de caja abiertos.");
         }
+        BranchServiceSessionDto session = dailyMenuPublicApi.findServiceSession(tenantId, sessionId)
+            .orElseThrow(() -> new EntityNotFoundException("Jornada", sessionId));
+        authorizationService.assertNonePendingInBranch(tenantId, session.branchId());
         BranchServiceSessionDto closed = dailyMenuPublicApi.closeServiceSession(tenantId, sessionId);
         List<CashShiftDto> attachedShifts = cashShiftRepository
             .findByTenantIdAndServiceSessionIdOrderByOpenedAtDesc(tenantId, closed.id())

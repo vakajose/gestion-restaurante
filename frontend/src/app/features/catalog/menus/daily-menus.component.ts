@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, input, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BranchContextService } from '../../../core/services/branch-context.service';
@@ -76,7 +76,6 @@ export class DailyMenusComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
   private readonly notificationService = inject(NotificationService);
   private readonly route = inject(ActivatedRoute, { optional: true });
-  private readonly router = inject(Router, { optional: true });
   readonly branchContextService = inject(BranchContextService);
   readonly authService = inject(AuthService);
   private readonly verticalProfileService = inject(VerticalProfileService, { optional: true });
@@ -105,10 +104,6 @@ export class DailyMenusComponent implements OnInit {
   );
   readonly branches = this.branchContextService.branches;
   private lastLoadedBranchId: string | null | undefined = undefined;
-
-  // Flujo de retorno fluido hacia Apertura de Turno en POS
-  readonly returnToPosOpenShift = signal<boolean>(false);
-  readonly lastCreatedMenuId = signal<string | null>(null);
 
   // Estados de Datos
   readonly menus = signal<DailyMenuDto[]>([]);
@@ -316,23 +311,10 @@ export class DailyMenusComponent implements OnInit {
 
   ngOnInit(): void {
     const params = this.route?.snapshot?.queryParamMap;
-    if (params?.get('returnTo') === '/pos') {
-      this.returnToPosOpenShift.set(true);
-    }
     this.loadData();
     if (params?.get('create') === '1') {
       this.openCreateModal();
     }
-  }
-
-  returnToPosShiftOpening(): void {
-    const menuId = this.lastCreatedMenuId();
-    this.router?.navigate(['/pos'], {
-      queryParams: {
-        openShift: '1',
-        ...(menuId ? { menuId } : {}),
-      },
-    });
   }
 
   loadData(): void {
@@ -819,7 +801,6 @@ export class DailyMenusComponent implements OnInit {
     obs$.subscribe({
       next: (saved) => {
         this.isSaving.set(false);
-        this.lastCreatedMenuId.set(saved.id);
         this.closeCreateModal();
         this.notifySuccess(`${this.entitySingular()} "${saved.name}" ${verb} exitosamente.`);
         this.loadData();
