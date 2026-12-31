@@ -725,6 +725,45 @@ describe('CashControlComponent', () => {
     });
   });
 
+  describe('Filas para móvil (TASK-1135)', () => {
+    const cellText = (row: Element | null, slot: string): string =>
+      row?.querySelector(`[data-stacked-cell="${slot}"]`)?.textContent ?? '';
+    const labelsOf = (row: Element | null): (string | null)[] =>
+      Array.from(row?.querySelectorAll('[data-stacked-cell="value"]') ?? []).map((c) => c.getAttribute('data-stacked-label'));
+    const firstRow = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('table.stacked-rows tbody tr[role="row"]');
+
+    it('ventas: destaca ticket y total, e identifica los demás datos', () => {
+      component.onContextTabChange('orders');
+      fixture.detectChanges();
+
+      expect(cellText(firstRow(), 'title')).toContain(`#${component.filteredOrders()[0].ticketNumber}`);
+      expect(cellText(firstRow(), 'status')).toContain('Bs.');
+      expect(labelsOf(firstRow())).toEqual(['Hora', 'Modalidad', 'Cliente', 'Cajero', 'Método de pago', 'Ítems']);
+    });
+
+    it('gastos: destaca descripción y estado, e identifica los demás datos', () => {
+      component.onContextTabChange('expenses');
+      fixture.detectChanges();
+
+      expect(cellText(firstRow(), 'title')).toContain(component.filteredExpenses()[0].description);
+      expect(cellText(firstRow(), 'status')).toMatch(/Aprobado|Pendiente|Rechazado/);
+      expect(labelsOf(firstRow())).toEqual(['Categoría', 'Gaveta', 'Monto']);
+    });
+
+    it('detalle de una venta: destaca producto y subtotal', () => {
+      component.onContextTabChange('my-shifts');
+      component.viewOrderDetail(mockOrders[0]);
+      fixture.detectChanges();
+      const title = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-stacked-cell="title"]')).find((c) =>
+        c.textContent?.includes(mockOrders[0].items[0].dishName)
+      );
+
+      expect(cellText(title?.parentElement ?? null, 'status')).toContain('Bs.');
+      expect(labelsOf(title?.parentElement ?? null)).toEqual(['Cantidad', 'Precio unitario']);
+    });
+  });
+
   describe('Mis Turnos (TASK-1126)', () => {
     const closedShift: CashShiftDto = {
       ...mockShift,
@@ -757,6 +796,18 @@ describe('CashControlComponent', () => {
       fixture.detectChanges();
       expect(detailSpy).toHaveBeenCalledWith('shift-old');
       expect(root.querySelector('[data-testid="my-shift-detail"]')?.textContent).toContain('490.00');
+    });
+
+    it('en móvil presenta cada turno como fila con sus importes identificados (TASK-1135)', () => {
+      vi.spyOn(financeService, 'getMyClosedShifts').mockReturnValue(of({ items: [closedShift], total: 1 }));
+      component.onContextTabChange('my-shifts');
+      fixture.detectChanges();
+      const row = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="my-shift-row"]') as HTMLElement;
+      const labels = Array.from(row.querySelectorAll('[data-stacked-cell="value"]')).map((c) => c.getAttribute('data-stacked-label'));
+
+      expect(labels).toEqual(['Fondo inicial', 'Ventas', 'Efectivo esperado', 'Efectivo contado']);
+      expect(row.querySelector('[data-stacked-cell="status"]')?.textContent).toContain('Faltante');
+      expect(row.querySelector('[data-stacked-cell="action"] button')).toBeTruthy();
     });
 
     it('muestra estado vacío si aún no cerró turnos', () => {

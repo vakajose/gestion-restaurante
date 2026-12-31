@@ -2,14 +2,22 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, output, signal } from '@angular/core';
 import { CashShiftDto } from '../../../core/models/finance.models';
 import { FinanceService } from '../../../core/services/finance.service';
-import { CardComponent, TablePaginationComponent } from '../../../shared/components/ui';
+import { CardComponent, StackedCellDirective, StackedRowsDirective, TablePaginationComponent } from '../../../shared/components/ui';
 import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.component';
 
 /** Historial paginado de los turnos cerrados del propio cajero (TASK-1126). */
 @Component({
   selector: 'app-my-shifts',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, CardComponent, TablePaginationComponent, ShiftDifferenceBadgeComponent],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    CardComponent,
+    StackedCellDirective,
+    StackedRowsDirective,
+    TablePaginationComponent,
+    ShiftDifferenceBadgeComponent,
+  ],
   host: { class: 'block' },
   template: `
     <app-card [noPadding]="true">
@@ -22,7 +30,7 @@ import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.componen
         <div class="py-12 text-center text-sm text-bodytext">Aún no tienes turnos cerrados.</div>
       } @else {
         <div class="overflow-x-auto" [attr.aria-busy]="isLoading()">
-          <table class="w-full text-left text-xs text-link">
+          <table appStackedRows class="w-full text-left text-xs text-link">
             <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-bodytext uppercase tracking-wider">
               <tr>
                 <th class="py-2.5 px-3">Apertura</th>
@@ -37,19 +45,19 @@ import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.componen
             </thead>
             <tbody class="divide-y divide-border">
               @for (shift of shifts(); track shift.id) {
-                <tr data-testid="my-shift-row" class="hover:bg-canvas/40 transition-colors">
-                  <td class="py-3 px-3 whitespace-nowrap">{{ shift.openedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-                  <td class="py-3 px-3 whitespace-nowrap">{{ shift.closedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-                  <td class="py-3 px-3 text-right">{{ shift.initialCash | number: '1.2-2' }}</td>
-                  <td class="py-3 px-3 text-right font-semibold">
+                <tr role="row" data-testid="my-shift-row" class="hover:bg-canvas/40 transition-colors">
+                  <td appStackedCell="title" class="py-3 px-3 whitespace-nowrap">{{ shift.openedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td appStackedCell="meta" stackedLabel="Cierre" class="py-3 px-3 whitespace-nowrap">{{ shift.closedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td appStackedCell="value" stackedLabel="Fondo inicial" class="py-3 px-3 text-right">{{ shift.initialCash | number: '1.2-2' }}</td>
+                  <td appStackedCell="value" stackedLabel="Ventas" class="py-3 px-3 text-right font-semibold">
                     {{ shift.totalCashSales + shift.totalCardSales + shift.totalOtherSales | number: '1.2-2' }}
                   </td>
-                  <td class="py-3 px-3 text-right">{{ shift.expectedCash | number: '1.2-2' }}</td>
-                  <td class="py-3 px-3 text-right">{{ shift.actualCash | number: '1.2-2' }}</td>
-                  <td class="py-3 px-3 text-center">
+                  <td appStackedCell="value" stackedLabel="Efectivo esperado" class="py-3 px-3 text-right">{{ shift.expectedCash | number: '1.2-2' }}</td>
+                  <td appStackedCell="value" stackedLabel="Efectivo contado" class="py-3 px-3 text-right">{{ shift.actualCash | number: '1.2-2' }}</td>
+                  <td appStackedCell="status" class="py-3 px-3 text-center">
                     <app-shift-difference-badge [difference]="shift.difference"></app-shift-difference-badge>
                   </td>
-                  <td class="py-3 px-3 text-center">
+                  <td appStackedCell="action" class="py-3 px-3 text-center">
                     <button
                       type="button"
                       data-testid="my-shift-detail-btn"

@@ -40,6 +40,8 @@ export interface ModuleContextExtension {
 @Component({
   selector: 'app-module-context-chips',
   standalone: true,
+  // Permite encoger en el Topbar: si no, el menú ensancha la pantalla en móvil en vez de desplazarse.
+  host: { class: 'min-w-0 max-w-full' },
   imports: [CommonModule, IconComponent],
   template: `
     @if (!shouldPortal()) {

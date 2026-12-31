@@ -1054,3 +1054,117 @@ html, body {
     }
   }
 }
+
+/* ==========================================================================
+   FILAS APILADAS EN MÓVIL (Design System v3.3 · appStackedRows)
+   Por debajo de md (768px) cada registro es una fila de tarjeta, no una tabla.
+   ========================================================================== */
+@media (max-width: 767.98px) {
+  .stacked-rows,
+  .stacked-rows > tbody {
+    display: block;
+  }
+
+  .stacked-rows > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .stacked-rows > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 1rem;
+    padding: 1rem;
+  }
+
+  .stacked-rows [data-stacked-cell] {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    max-width: none;
+    font-family: inherit;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .stacked-rows [data-stacked-cell='title'] {
+    order: 0;
+    align-self: center;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  /* Apilado hay sitio para el texto completo. */
+  .stacked-rows [data-stacked-cell='title'] .truncate {
+    white-space: normal;
+  }
+
+  .stacked-rows [data-stacked-cell='status'] {
+    order: 1;
+    grid-column: 2;
+    justify-self: end;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .stacked-rows [data-stacked-cell='meta'] {
+    order: 2;
+    grid-column: 1 / -1;
+    color: var(--text-body);
+    font-size: 0.8125rem;
+  }
+
+  .stacked-rows [data-stacked-cell='value'] {
+    order: 3;
+    font-size: 0.875rem;
+  }
+
+  .stacked-rows [data-stacked-cell='action'] {
+    order: 4;
+    grid-column: 1 / -1;
+  }
+
+  /* Sin botones no hay acción que mostrar; con varios, se reparten el ancho. */
+  .stacked-rows [data-stacked-cell='action']:not(:has(button, a)) {
+    display: none;
+  }
+
+  .stacked-rows [data-stacked-cell='action'] app-button {
+    display: block;
+    flex: 1;
+  }
+
+  /* Mensajes de tabla vacía. */
+  .stacked-rows td:not([data-stacked-cell]) {
+    grid-column: 1 / -1;
+  }
+
+  .stacked-rows [data-stacked-label]::before {
+    content: attr(data-stacked-label);
+    display: block;
+    color: var(--text-body);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .stacked-rows [data-stacked-cell='meta'][data-stacked-label]::before {
+    content: attr(data-stacked-label) ' ';
+    display: inline;
+    font-size: inherit;
+  }
+
+  .stacked-rows [data-stacked-cell='action'] :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--border-default);
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+  }
+}

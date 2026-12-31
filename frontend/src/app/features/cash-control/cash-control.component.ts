@@ -47,6 +47,8 @@ import {
   loadPersistedColumns,
   savePersistedColumns,
   isCompletePin,
+  StackedCellDirective,
+  StackedRowsDirective,
 } from '../../shared/components/ui';
 import { todayInTimezone } from '../../shared/utils/business-date.utils';
 import { AuthorizePinDrawerComponent } from './components/authorize-pin-drawer.component';
@@ -84,6 +86,8 @@ type CashControlPanel =
     OpenShiftDrawerComponent,
     PageWrapperComponent,
     PinKeypadComponent,
+    StackedCellDirective,
+    StackedRowsDirective,
     AuthorizePinDrawerComponent,
     ExpenseFormDrawerComponent,
     MyShiftsComponent,

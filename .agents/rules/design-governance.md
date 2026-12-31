@@ -20,7 +20,8 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 
 ## 3. Navegación interna: chips flotantes en el Topbar
 - **OBLIGATORIO:** Las secciones de un módulo se muestran como chips flotantes al centro del Topbar (`<app-module-context-chips>`, `05_design_system.md` §7).
-- **PROHIBIDO:** Pestañas subrayadas o barras de pestañas dentro del contenido.
+- **Subniveles:** al abrir un registro o un flujo (un turno, un cierre), las opciones hermanas se contraen y el mismo menú muestra `← Volver a …` y lo abierto, con `activeExtension`.
+- **PROHIBIDO:** Pestañas subrayadas o barras de pestañas dentro del contenido, botones propios de volver, o repetir como título lo que ya indica la opción activa.
 
 ---
 
@@ -32,13 +33,22 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 
 ---
 
-## 5. Revisión antes de presentar un prototipo
+## 5. Tablas: paginación y móvil
+- **OBLIGATORIO:** Toda tabla que pueda crecer usa `<app-table-pagination>`.
+- **OBLIGATORIO:** Por debajo de `md` (768px) cada registro es una fila apilada con `appStackedRows` (`05_design_system.md` §9), sin desplazamiento horizontal.
+- **Adopción gradual:** se aplica a las tablas nuevas y a las de cada función en la que se trabaje. Las demás se migran cuando toque su módulo.
+
+---
+
+## 6. Revisión antes de presentar un prototipo
 
 Los generadores no conocen estas reglas: hay que **escribirlas en la instrucción** y **comprobar la imagen resultante**. Si un punto falla, se corrige antes de enviarlo al usuario.
 
 - [ ] Está en el proyecto de Stitch por defecto o en su alternativa autorizada.
 - [ ] Usa el shell, los colores y la tipografía de Design System v3.
-- [ ] La navegación interna son chips en el Topbar, con los nombres vigentes en la aplicación.
+- [ ] La navegación interna son chips en el Topbar, con los nombres vigentes en la aplicación. En un subnivel se contraen y muestran `← Volver a …`.
+- [ ] Ningún título repite la opción activa.
+- [ ] Las tablas que crecen tienen paginación y su versión móvil en filas.
 - [ ] El drawer es relativo: el contenido sigue visible y sin fondo oscuro.
 - [ ] Textos en español, moneda `Bs.` y fechas `dd/MM/yyyy`.
 - [ ] No muestra menús, botones ni datos que no existan o no se hayan acordado.

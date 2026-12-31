@@ -348,7 +348,7 @@
       <!-- Tabla de Comandas Cronológica Descendente -->
       <app-card [noPadding]="true">
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
+          <table appStackedRows class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
             <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
               <tr>
                 @if (isOrderColVisible('time')) { <th class="py-3 px-4">Hora</th> }
@@ -364,14 +364,14 @@
             </thead>
             <tbody class="divide-y divide-border">
               @for (order of filteredOrders(); track order.id) {
-                <tr class="hover:bg-canvas/40 transition-colors">
+                <tr role="row" class="hover:bg-canvas/40 transition-colors">
                   @if (isOrderColVisible('time')) {
-                    <td class="py-3.5 px-4 font-mono font-medium text-gray-600 dark:text-gray-400">
+                    <td appStackedCell="value" stackedLabel="Hora" class="py-3.5 px-4 font-mono font-medium text-gray-600 dark:text-gray-400">
                       {{ order.createdAt | date:'HH:mm:ss' }}
                     </td>
                   }
                   @if (isOrderColVisible('ticket')) {
-                    <td class="py-3.5 px-4">
+                    <td appStackedCell="title" class="py-3.5 px-4">
                       <div class="inline-flex items-center gap-1.5">
                         <app-badge color="primary" [pill]="true" size="sm">
                           #{{ order.ticketNumber }}
@@ -388,7 +388,7 @@
                     </td>
                   }
                   @if (isOrderColVisible('modality')) {
-                    <td class="py-3.5 px-4">
+                    <td appStackedCell="value" stackedLabel="Modalidad" class="py-3.5 px-4">
                       @switch (order.orderType) {
                         @case ('DINE_IN') {
                           <app-badge color="neutral" size="sm">🍽️ Mesa</app-badge>
@@ -409,7 +409,7 @@
                     </td>
                   }
                   @if (isOrderColVisible('customer')) {
-                    <td class="py-3.5 px-4">
+                    <td appStackedCell="value" stackedLabel="Cliente" class="py-3.5 px-4">
                       <div class="flex flex-col gap-0.5">
                         @if (order.customerName) {
                           <span class="text-xs text-link font-medium truncate max-w-[160px]">
@@ -427,12 +427,12 @@
                     </td>
                   }
                   @if (isOrderColVisible('cashier')) {
-                    <td class="py-3.5 px-4 font-medium text-gray-800 dark:text-gray-200">
+                    <td appStackedCell="value" stackedLabel="Cajero" class="py-3.5 px-4 font-medium text-gray-800 dark:text-gray-200">
                       {{ order.cashierName || order.cashierId || 'Cajero' }}
                     </td>
                   }
                   @if (isOrderColVisible('payment')) {
-                    <td class="py-3.5 px-4">
+                    <td appStackedCell="value" stackedLabel="Método de pago" class="py-3.5 px-4">
                       @switch (order.paymentMethod.toUpperCase()) {
                         @case ('CASH') {
                           <app-badge color="success" size="sm">Efectivo</app-badge>
@@ -450,7 +450,7 @@
                     </td>
                   }
                   @if (isOrderColVisible('items')) {
-                    <td class="py-3.5 px-4">
+                    <td appStackedCell="value" stackedLabel="Ítems" class="py-3.5 px-4">
                       <button
                         type="button"
                         (click)="viewOrderDetail(order)"
@@ -462,12 +462,12 @@
                     </td>
                   }
                   @if (isOrderColVisible('total')) {
-                    <td class="py-3.5 px-4 text-right font-bold text-gray-900 dark:text-gray-100 text-sm">
+                    <td appStackedCell="status" class="py-3.5 px-4 text-right font-bold text-gray-900 dark:text-gray-100 text-sm">
                       Bs. {{ order.totalAmount | number:'1.2-2' }}
                     </td>
                   }
                   @if (isOrderColVisible('actions')) {
-                    <td class="py-3.5 px-4 text-center">
+                    <td appStackedCell="action" class="py-3.5 px-4 text-center">
                     <app-button
                       size="xs"
                       variant="neutral"
@@ -565,7 +565,7 @@
       <!-- Tabla de Gastos -->
       <app-card [noPadding]="true">
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
+          <table appStackedRows class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
             <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
               <tr>
                 <th class="py-2.5 px-3">Fecha</th>
@@ -579,30 +579,30 @@
             </thead>
             <tbody class="divide-y divide-border">
               @for (exp of filteredExpenses(); track exp.id) {
-                <tr class="hover:bg-canvas/40 transition-colors">
-                  <td class="py-3 px-3 font-mono whitespace-nowrap">
+                <tr role="row" class="hover:bg-canvas/40 transition-colors">
+                  <td appStackedCell="meta" stackedLabel="Fecha" class="py-3 px-3 font-mono whitespace-nowrap">
                     {{ exp.expenseDate | date:'dd/MM/yyyy' }}
                   </td>
-                  <td class="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap">
+                  <td appStackedCell="value" stackedLabel="Categoría" class="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap">
                     {{ formatExpenseType(exp.expenseType) }}
                   </td>
-                  <td class="py-3 px-3 max-w-[220px]">
+                  <td appStackedCell="title" class="py-3 px-3 max-w-[220px]">
                     <div class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ exp.description }}</div>
                     @if (exp.createdByName) {
                       <div class="text-[11px] text-gray-400 truncate">Por: {{ exp.createdByName }}</div>
                     }
                   </td>
-                  <td class="py-3 px-3 whitespace-nowrap">
+                  <td appStackedCell="value" stackedLabel="Gaveta" class="py-3 px-3 whitespace-nowrap">
                     @if (exp.paidFromCashDrawer) {
                       <app-badge color="neutral" size="sm">Gaveta Física</app-badge>
                     } @else {
                       <span class="text-gray-400 text-xs">Externo</span>
                     }
                   </td>
-                  <td class="py-3 px-3 text-right font-bold text-gray-900 dark:text-gray-100 text-sm whitespace-nowrap">
+                  <td appStackedCell="value" stackedLabel="Monto" class="py-3 px-3 text-right font-bold text-gray-900 dark:text-gray-100 text-sm whitespace-nowrap">
                     Bs. {{ exp.amount | number:'1.2-2' }}
                   </td>
-                  <td class="py-3 px-3 text-center whitespace-nowrap">
+                  <td appStackedCell="status" class="py-3 px-3 text-center whitespace-nowrap">
                     @switch (exp.approvalStatus) {
                       @case ('APPROVED') {
                         <app-badge color="success" size="sm">Aprobado</app-badge>
@@ -615,7 +615,7 @@
                       }
                     }
                   </td>
-                  <td class="py-3.5 px-4 text-center">
+                  <td appStackedCell="action" class="py-3.5 px-4 text-center">
                     @if (exp.approvalStatus === 'PENDING_APPROVAL' && canApprove()) {
                       <div class="flex items-center justify-center gap-2">
                         <app-button
@@ -874,7 +874,7 @@
 
       <!-- Tabla de Ítems del Ticket -->
       <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
+        <table appStackedRows class="w-full text-left text-xs">
           <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase">
             <tr>
               <th class="py-2 px-3">Producto / Servicio</th>
@@ -885,8 +885,8 @@
           </thead>
           <tbody class="divide-y divide-border">
             @for (item of ord.items; track item.id || $index) {
-              <tr>
-                <td class="py-2.5 px-3">
+              <tr role="row">
+                <td appStackedCell="title" class="py-2.5 px-3">
                   <div class="font-medium text-gray-900 dark:text-gray-100">{{ item.dishName }}</div>
                   @if (item.modifiers && item.modifiers.length > 0) {
                     <div class="text-[11px] text-primary mt-1 flex flex-wrap gap-1">
@@ -903,11 +903,11 @@
                     </div>
                   }
                 </td>
-                <td class="py-2.5 px-3 text-center font-bold">{{ item.quantity }}</td>
-                <td class="py-2.5 px-3 text-right text-gray-600 dark:text-gray-400">
+                <td appStackedCell="value" stackedLabel="Cantidad" class="py-2.5 px-3 text-center font-bold">{{ item.quantity }}</td>
+                <td appStackedCell="value" stackedLabel="Precio unitario" class="py-2.5 px-3 text-right text-gray-600 dark:text-gray-400">
                   Bs. {{ item.unitPrice | number:'1.2-2' }}
                 </td>
-                <td class="py-2.5 px-3 text-right font-medium text-gray-900 dark:text-gray-100">
+                <td appStackedCell="status" class="py-2.5 px-3 text-right font-medium text-gray-900 dark:text-gray-100">
                   Bs. {{ item.subtotal | number:'1.2-2' }}
                 </td>
               </tr>
@@ -970,7 +970,7 @@
         }
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 ml-auto shrink-0">
+      <div class="flex flex-wrap items-center justify-end gap-2 ml-auto min-w-0">
         @if (ord.orderStatus === 'PAID') {
           <app-button
             data-testid="btn-cancel-order"

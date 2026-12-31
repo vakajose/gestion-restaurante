@@ -44,10 +44,10 @@ import { IconComponent } from '../icon/icon.component';
             [disabled]="page() <= 0"
             (click)="goToPage(page() - 1)"
             aria-label="Página anterior"
-            class="px-2.5 py-1.5 rounded-md border border-border bg-surface text-link hover:border-primary disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 font-semibold transition-colors"
+            class="min-h-[44px] min-w-[44px] justify-center md:min-h-0 md:min-w-0 px-2.5 py-1.5 rounded-md border border-border bg-surface text-link hover:border-primary disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 font-semibold transition-colors"
           >
             <app-icon name="arrow-left" size="xs"></app-icon>
-            <span class="hidden sm:inline">Anterior</span>
+            <span class="hidden md:inline">Anterior</span>
           </button>
 
           @for (p of visiblePages(); track p) {
@@ -61,7 +61,7 @@ import { IconComponent } from '../icon/icon.component';
               [class.bg-surface]="p !== page()"
               [class.text-link]="p !== page()"
               [class.border-border]="p !== page()"
-              class="min-w-[30px] h-[30px] px-2 rounded-md border text-xs font-bold hover:border-primary cursor-pointer transition-colors"
+              class="hidden md:inline-block min-w-[30px] h-[30px] px-2 rounded-md border text-xs font-bold hover:border-primary cursor-pointer transition-colors"
             >
               {{ p + 1 }}
             </button>
@@ -73,9 +73,9 @@ import { IconComponent } from '../icon/icon.component';
             [disabled]="page() >= totalPages() - 1"
             (click)="goToPage(page() + 1)"
             aria-label="Página siguiente"
-            class="px-2.5 py-1.5 rounded-md border border-border bg-surface text-link hover:border-primary disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 font-semibold transition-colors"
+            class="min-h-[44px] min-w-[44px] justify-center md:min-h-0 md:min-w-0 px-2.5 py-1.5 rounded-md border border-border bg-surface text-link hover:border-primary disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 font-semibold transition-colors"
           >
-            <span class="hidden sm:inline">Siguiente</span>
+            <span class="hidden md:inline">Siguiente</span>
             <app-icon name="alt-arrow-right" size="xs"></app-icon>
           </button>
         </div>

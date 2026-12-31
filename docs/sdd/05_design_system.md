@@ -98,7 +98,7 @@ Usar siempre las clases semánticas (`bg-canvas`, `bg-surface`, `bg-surface-mute
 | 13 | **`<app-context-help>`** | `ui/context-help/context-help.component.ts` | Botón `(?)` y popover con `impact` y `example` para parámetros del sistema (`help`, `paramName`) |
 | 14 | **`<app-drawer>`** | `ui/drawer/drawer.component.ts` | Drawer relativo del módulo (`isOpen`, `title`, `subtitle`, `width`, `isDirty`, `hasFooter`, `closed`). Ver §8 |
 | 15 | **`<app-module-context-chips>`** | `ui/module-context-chips/module-context-chips.component.ts` | Chips de navegación interna en el Topbar. Ver §7 |
-| 16 | **`<app-table-pagination>`** | `ui/table-pagination/table-pagination.component.ts` | Paginación de tablas y grillas (`page`, `pageSize`, `totalItems`) |
+| 16 | **`<app-table-pagination>`** | `ui/table-pagination/table-pagination.component.ts` | Paginación de tablas y grillas (`page`, `pageSize`, `totalItems`). Por debajo de `md` solo muestra anterior y siguiente, de 44px |
 | 17 | **`<app-column-picker>`** | `ui/column-picker/column-picker.component.ts` | Selector de columnas visibles (`columns`, `visibleKeys`) |
 | 18 | **`<app-searchable-select>`** | `ui/searchable-select/searchable-select.component.ts` | Desplegable con buscador (`options`, `value`) |
 | 19 | **`<app-multi-select-chips>`** | `ui/multi-select-chips/multi-select-chips.component.ts` | Selección múltiple con chips (`options`, `selectedValues`) |
@@ -110,6 +110,7 @@ Usar siempre las clases semánticas (`bg-canvas`, `bg-surface`, `bg-surface-mute
 | 25 | **`<app-live-attendance-sidebar>`** | `ui/live-attendance-sidebar/live-attendance-sidebar.component.ts` | Panel absoluto de accesos en vivo. Ver §8 |
 | 26 | **`<app-open-shift-drawer>`** | `ui/open-shift-drawer/open-shift-drawer.component.ts` | Apertura de turno única |
 | 27 | **`<app-pin-keypad>`** | `ui/pin-keypad/pin-keypad.component.ts` | PIN de supervisor, táctil y con teclado físico |
+| 28 | **`appStackedRows`** y **`appStackedCell`** | `ui/stacked-rows/stacked-rows.directive.ts` | Directivas que muestran una tabla como filas apiladas en móvil. Ver §9 |
 
 *Componente móvil complementario en `shared/components/bottom-sheet/`:* **`<app-bottom-sheet>`** (`isOpen`, `title`, `maxHeight`, `dismissible`, swipe-down táctil).
 
@@ -148,6 +149,7 @@ A partir de v3.2, toda aplicación con navegación interna por pestañas proyect
   - `dense` (`4–5` pestañas: Inventario, Empresa, Personal, Finanzas): textos visibles desde `2xl` (`>=1536px`), ícono circular debajo.
   - `ultra` (`6+` pestañas: Catálogo): íconos circulares compactos (`36×36`) para maximizar el aire de las pestañas centradas.
 - **Módulos estandarizados:** `/inventory`, `/catalog`, `/cash-control`, `/company`, `/staff`, `/finance` y `/scheduling` (fallback automático inline en tests unitarios aislados cuando `AppComponent` no está montado).
+- **Subniveles:** al abrir un registro o flujo, `activeExtension` contrae las opciones y muestra `← Volver a … | lo abierto [estado]`. No se añade otro botón de volver ni un título que lo repita.
 
 ---
 
@@ -162,3 +164,30 @@ A partir de v3.2, toda aplicación con navegación interna por pestañas proyect
 - En pantallas menores a `lg` (`1024px`) el drawer relativo se superpone.
 - Si el contenido no cabe en `lg` (por ejemplo, una tabla ancha), se usa una vista completa dentro del módulo, no un drawer absoluto.
 - Estos anchos sustituyen a los `540–560px` previstos inicialmente en ADR-0037.
+
+---
+
+## 9. Tablas en móvil: filas apiladas (`TASK-1135`)
+
+Por debajo de `md` (`768px`) una tabla se muestra como filas apiladas. Es la misma tabla: no se duplica el marcado ni se pierde su significado para lectores de pantalla.
+
+```html
+<table appStackedRows>
+  <tr role="row">
+    <td appStackedCell="title">Ana Rojas</td>
+    <td appStackedCell="status">En revisión</td>
+    <td appStackedCell="value" stackedLabel="Ventas">Bs. 3.480,00</td>
+  </tr>
+</table>
+```
+
+| Zona | Uso | Posición en móvil |
+| :--- | :--- | :--- |
+| `title` | Qué es el registro | Arriba a la izquierda, destacado |
+| `status` | Estado o importe principal | Arriba a la derecha |
+| `meta` | Fecha u otro dato secundario | Segunda línea |
+| `value` | Datos con `stackedLabel` | Dos columnas, con su nombre |
+| `action` | Botones | Abajo, a todo el ancho y de 44px. Se oculta si no hay botones |
+
+- Los estilos están en `.stacked-rows` (`styles.css`) y usan los tokens de los temas.
+- **Aplicado en:** Ventas y Pedidos, Gastos, Mis Turnos y el detalle de una venta. Las tablas de Finanzas lo recibirán al reconstruirse; el resto, al trabajar en su módulo.
