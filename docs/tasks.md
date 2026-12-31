@@ -58,7 +58,7 @@ last_updated: "2026-12-31"
 
 ## 🔴 Bloque C — Control y Compensación Multidisciplina (`PB-120` / `ADR-0041`)
 
-- [ ] **BUG-1113 [GYM/SUBSCRIPTIONS] [FULLSTACK] (`P1`, *hallado en `TASK-1125`, ya presente*):** El formulario de planes envía el alcance `MULTI_BRANCH` ("Multisucursal Seleccionada") y el backend solo admite `SELECTED_BRANCHES`, así que guardar ese plan falla. Workaround: usar "Todas las sucursales" o sede única.
+- [x] **BUG-1113 [GYM/SUBSCRIPTIONS] [FULLSTACK] (`P1`, *hallado en `TASK-1125`, ya presente*):** El formulario de planes envía el alcance `MULTI_BRANCH` ("Multisucursal Seleccionada") y el backend solo admite `SELECTED_BRANCHES`, así que guardar ese plan falla. **✅ 31/12/2026:** el formulario usa `SELECTED_BRANCHES`, con prueba que elige la opción en pantalla.
 
 - [x] **TASK-1147 [COMPENSATION/GYM] [FULLSTACK] (`PB-120`, *decisiones sobre los casos de `TASK-1125`*):** Al guardar un plan existente con disciplinas cambiadas se avisa y se ofrece crear un plan nuevo con otro nombre, desactivando (sin archivar) el original, o cambiar el mismo. Un ingreso de un período pagado se muestra con aviso y no se puede ajustar. **✅ 31/12/2026.**
   - Las reglas de venta y alta pasan al plan nuevo solo si el original se desactiva; si no, se quedan en él, para que una venta no active dos planes.
