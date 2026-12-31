@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { Sprint8Page } from './pages/sprint8.page';
 
 test.describe('Sprint 8 Multi-Rubro, Onboarding Split-Screen, Guía Spotlight y Wiki (TASK-806)', () => {
-  test('1. Entrada raíz redirige a /onboarding, completa 3 pasos, ejecuta Side Panel Guía + Spotlight y navega por Sidebar 2 niveles a /help/wiki', async ({
+  test('1. Entrada raíz redirige a /onboarding, completa 3 pasos, revisa la Guía y navega por Aplicaciones hasta /help/wiki', async ({
     page,
   }) => {
     const s8 = new Sprint8Page(page);
@@ -16,7 +16,7 @@ test.describe('Sprint 8 Multi-Rubro, Onboarding Split-Screen, Guía Spotlight y 
     );
 
     await s8.verifyGuidePanelPasoZeroAndClose();
-    await s8.verifyTwoLevelSidebarAndWiki();
+    await s8.verifyAppsNavigationAndWiki();
 
     await expect(page.locator('[data-testid="wiki-article-reader"] script')).toHaveCount(0);
   });

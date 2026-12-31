@@ -1,7 +1,12 @@
 import { Page, expect } from '@playwright/test';
+import { NavigationPage } from './navigation.page';
 
 export class Sprint10Page {
-  constructor(private readonly page: Page) {}
+  private readonly nav: NavigationPage;
+
+  constructor(private readonly page: Page) {
+    this.nav = new NavigationPage(page);
+  }
 
   async onboardGymTenantAndOpenShift(
     legalName: string,
@@ -174,7 +179,7 @@ export class Sprint10Page {
   }
 
   async verifyCashControlPrintBadgeAndShiftSummary(): Promise<void> {
-    await this.page.locator('[data-testid="nav-cash-control"]').click();
+    await this.nav.openApp('cash-control');
     await this.page.waitForURL('**/cash-control', { timeout: 15000 });
 
     await expect(this.page.locator('[data-testid="cash-order-print-count"]').first()).toContainText('1');
@@ -195,7 +200,7 @@ export class Sprint10Page {
     ci: string
   ): Promise<void> {
     // 1. Planes con steppers + servicio inline
-    await this.page.locator('[data-testid="nav-gym-plans"]').click();
+    await this.nav.openApp('gym-plans');
     await this.page.waitForURL('**/subscriptions/plans', { timeout: 15000 });
 
     await this.page.locator('[data-testid="plans-grid"], [data-testid="new-plan-btn"]').first().waitFor({
@@ -235,7 +240,7 @@ export class Sprint10Page {
     });
 
     // 2. Socios paginado + QR
-    await this.page.locator('[data-testid="nav-customers"]').click();
+    await this.nav.openApp('customers');
     await this.page.waitForURL('**/customers', { timeout: 15000 });
 
     await this.page.locator('[data-testid="new-member-btn"] button').or(
@@ -251,7 +256,7 @@ export class Sprint10Page {
     });
 
     // 3. Recepción: drawer asignación manual + check-in
-    await this.page.locator('[data-testid="nav-gym-reception"]').click();
+    await this.nav.openApp('gym-reception');
     await this.page.waitForURL('**/subscriptions/reception', { timeout: 15000 });
 
     await this.page.locator('[data-testid="open-manual-sub-btn"] button').or(
@@ -270,21 +275,14 @@ export class Sprint10Page {
   }
 
   async verifyCoachesAndReportsCenter(coachName: string): Promise<void> {
-    await this.page.locator('[data-testid="nav-gym-coaches"]').click();
-    await this.page.waitForURL('**/coaches', { timeout: 15000 });
+    await this.nav.openApp('staff');
 
-    await expect(this.page.locator('[data-testid="coaches-kpis"]')).toBeVisible();
-    await this.page.locator('[data-testid="new-coach-btn"] button').or(
-      this.page.locator('[data-testid="new-coach-btn"]')
-    ).first().click();
-    await expect(this.page.locator('[data-testid="coach-drawer"]')).toBeVisible();
-    await this.page.locator('#coach-form-name').fill(coachName);
-    await this.page.locator('[data-testid="coach-drawer"] button:has-text("Registrar Coach")').click();
-    await expect(this.page.locator('[data-testid="coaches-table"]')).toContainText(coachName, {
-      timeout: 15000,
-    });
+    await this.page.locator('[data-testid="new-staff-btn"] button').click();
+    await this.page.locator('#st-name').fill(coachName);
+    await this.page.locator('[data-testid="save-staff-btn"] button').click();
+    await expect(this.page.locator('app-staff')).toContainText(coachName, { timeout: 15000 });
 
-    await this.page.locator('[data-testid="nav-reports"]').click();
+    await this.nav.openApp('reports-center');
     await this.page.waitForURL('**/reports', { timeout: 15000 });
     await expect(this.page.locator('app-reports app-interactive-bar-chart svg').first()).toBeVisible({
       timeout: 15000,

@@ -16,6 +16,8 @@ export class PosPage {
   readonly orderTypeTakeout: Locator;
   readonly orderTypeDelivery: Locator;
   readonly inputCustomerName: Locator;
+  readonly inputDeliveryAddress: Locator;
+  readonly cart: Locator;
 
   constructor(private readonly page: Page) {
     this.closedShiftState = this.page.locator('[data-testid="pos-closed-shift-state"]');
@@ -33,6 +35,8 @@ export class PosPage {
     this.orderTypeTakeout = this.page.locator('[data-testid="order-type-takeout"]');
     this.orderTypeDelivery = this.page.locator('[data-testid="order-type-delivery"]');
     this.inputCustomerName = this.page.locator('[data-testid="input-customer-name"]');
+    this.inputDeliveryAddress = this.page.locator('[data-testid="input-delivery-address"]');
+    this.cart = this.page.locator('[data-testid="pos-cart"]');
   }
 
   async goto(): Promise<void> {
@@ -84,6 +88,15 @@ export class PosPage {
     }
   }
 
+  async addDishWithExtra(code: string, extraName: string): Promise<void> {
+    await this.page.locator(`[data-testid="add-btn-${code}"]`).click();
+    const modal = this.page.locator('[data-testid="modifier-selection-modal"]');
+    await expect(modal).toBeVisible();
+    await modal.getByText(extraName).click();
+    await this.page.locator('[data-testid="confirm-modifiers-btn"]').click();
+    await expect(modal).toBeHidden();
+  }
+
   async openCheckout(): Promise<void> {
     await expect(this.openCheckoutBtn).toBeVisible();
     await expect(this.openCheckoutBtn).toBeEnabled();
@@ -91,7 +104,7 @@ export class PosPage {
     await expect(this.checkoutModal).toBeVisible();
   }
 
-  async checkoutExactCash(options?: { orderType?: 'DINE_IN' | 'TAKEOUT' | 'DELIVERY'; customerName?: string }): Promise<void> {
+  async checkoutExactCash(options?: { orderType?: 'DINE_IN' | 'TAKEOUT' | 'DELIVERY'; customerName?: string; deliveryAddress?: string }): Promise<void> {
     if (options?.orderType === 'TAKEOUT') {
       await this.orderTypeTakeout.click();
     } else if (options?.orderType === 'DELIVERY') {
@@ -102,6 +115,10 @@ export class PosPage {
 
     if (options?.customerName) {
       await this.inputCustomerName.fill(options.customerName);
+    }
+
+    if (options?.deliveryAddress) {
+      await this.inputDeliveryAddress.fill(options.deliveryAddress);
     }
 
     // Click exact amount button

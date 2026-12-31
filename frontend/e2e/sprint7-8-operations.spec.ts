@@ -1,11 +1,12 @@
 import { test, expect, Page } from '@playwright/test';
-import * as fs from 'fs';
-import * as path from 'path';
 import { AuthPage } from './pages/auth.page';
+import { NavigationPage } from './pages/navigation.page';
 import { PosPage } from './pages/pos.page';
 
-const SCREENSHOT_DIR =
-  '/home/jvaca/.gemini/antigravity/brain/f59a3bd4-3c0c-4f5c-af5e-3f840bae753e/scratch/e2e-screenshots';
+/** Captura de apoyo: se guarda en la carpeta temporal de resultados de Playwright. */
+async function capture(page: Page, name: string): Promise<void> {
+  await page.screenshot({ path: test.info().outputPath(name), animations: 'disabled' });
+}
 
 function attachStabilityListeners(page: Page): { pageErrors: string[]; serverErrors: string[] } {
   const pageErrors: string[] = [];
@@ -25,11 +26,7 @@ function attachStabilityListeners(page: Page): { pageErrors: string[]; serverErr
 }
 
 test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () => {
-  test.beforeAll(() => {
-    fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
-  });
-
-  test('1. [S8-01..05] Split-Screen Claro/Oscuro, Sidebar 2 Niveles + Mini-Rail, Guía V31 + Spotlight Dark y Wiki ERP', async ({
+  test('1. [S8-01..05] Split-Screen Claro/Oscuro, Aplicaciones + Mini-Rail, Guía en Oscuro y Wiki ERP', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -40,26 +37,17 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator('[data-testid="legal-name-input"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '01_onboarding_light.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '01_onboarding_light.png');
 
     await page.locator('[data-testid="theme-toggle-btn"]').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '02_onboarding_dark.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '02_onboarding_dark.png');
 
     // 1.2 Login unificado Split-Screen y entrada Admin
     await page.locator('[data-testid="onboarding-go-login-btn"]').click();
     await page.waitForURL('**/auth/login', { timeout: 10000 });
     await expect(page.locator('[data-testid="go-to-onboarding-link"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '03_login_dark.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '03_login_dark.png');
 
     await page.locator('[data-testid="theme-toggle-btn"]').click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
@@ -68,28 +56,21 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await page.locator('[data-testid="login-submit-btn"]').click();
     await page.waitForURL((u) => !u.pathname.includes('/auth/login'), { timeout: 15000 });
 
-    // 1.3 Sidebar 2 niveles con ?tab= y Mini-Rail (76px) popover flyout encima del contenido
-    const invToggle = page.locator('[data-testid="nav-inventory-toggle"]');
-    await expect(invToggle).toBeVisible();
-    await invToggle.click();
-    const batchNav = page.locator('[data-testid="nav-inventory-batch-load"]');
-    await expect(batchNav).toBeVisible();
-    await batchNav.click();
-    await page.waitForURL('**/inventory?tab=batch-load', { timeout: 10000 });
-    await expect(page.locator('[data-testid="tab-batch-load"]')).toHaveAttribute(
-      'aria-selected',
-      'true'
-    );
+    // 1.3 Portada de aplicaciones, secciones en el Topbar y menú lateral compacto
+    const nav = new NavigationPage(page);
+    await nav.openApp('inventory');
+    await nav.openSection('tab-batch-load');
+    await page.goto('/inventory?tab=counts');
+    await expect(page.locator('[data-testid="tab-counts"]')).toHaveAttribute('aria-selected', 'true');
 
     const sidebarToggle = page.locator('[data-testid="sidebar-toggle-btn"]');
+    const compactLabel = page.locator('[data-testid="mini-rail-label"]').first();
+    await expect(compactLabel).toBeHidden();
     await sidebarToggle.click();
-    await page.locator('[data-testid="nav-catalog"]').hover();
-    await expect(page.locator('[data-testid="sidebar-flyout-catalog"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '04_minirail_flyout.png'),
-      animations: 'disabled',
-    });
+    await expect(compactLabel).toBeVisible();
+    await capture(page, '04_minirail.png');
     await sidebarToggle.click();
+    await expect(compactLabel).toBeHidden();
 
     // 1.4 Guía Inicial Side Panel + Paso 0 + Persistencia BD V31 + Spotlight Dark
     const loadGuidePromise = page.waitForResponse(
@@ -126,30 +107,20 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await reloadGuidePromise;
     await expect(page.locator('[data-testid="tour-check-open-shift"]')).toBeChecked();
 
-    // Spotlight en modo oscuro (sin bloquear header topbar)
+    // La guía convive con el modo oscuro
     await page.locator('[data-testid="theme-toggle-btn"]').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await page.locator('[data-testid="tour-spotlight-btn"]').click();
-    const stopSpotlight = page.locator('[data-testid="stop-spotlight-btn"]');
-    await expect(stopSpotlight).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '05_spotlight_dark.png'),
-      animations: 'disabled',
-    });
-    await stopSpotlight.click();
     await expect(guidePanel).toBeVisible();
+    await capture(page, '05_guide_dark.png');
     await page.locator('[data-testid="tour-skip-btn"]').click();
     await expect(guidePanel).toBeHidden();
 
     // 1.5 Wiki In-App ERP (/help/wiki)
-    await page.locator('[data-testid="nav-help-wiki"]').click();
+    await nav.openApp('help-wiki');
     await page.waitForURL('**/help/wiki', { timeout: 10000 });
     await page.locator('[data-testid="wiki-search-input"]').fill('ESC/POS');
     await expect(page.locator('[data-testid="wiki-article-reader"]')).toContainText('ESC/POS');
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '06_erp_wiki_dark.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '06_erp_wiki_dark.png');
 
     await page.locator('[data-testid="theme-toggle-btn"]').click();
     expect(guard.pageErrors).toEqual([]);
@@ -183,10 +154,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
       () => document.querySelector('main')?.getBoundingClientRect().width ?? 0
     );
     expect(mainWidth).toBeGreaterThan(600);
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '07_reporting_thermal.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '07_reporting_thermal.png');
 
     // Con reporting.tcp_printing_enabled = false, el backend rechaza limpiamente sin crash
     const testBtn = page.locator('[data-testid="test-thermal-print-btn"] button');
@@ -220,10 +188,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await page.locator('[data-testid="tab-batch-load"]').click();
     await expect(page.locator('[data-testid="purchase-with-invoice-toggle"]')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="purchase-lines-grid"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '08_inventory_batch_load.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '08_inventory_batch_load.png');
 
     await page.locator('[data-testid="open-purchase-history-btn"] button').click();
     await expect(page.locator('[data-testid="extension-purchase-history"]')).toBeVisible();
@@ -270,10 +235,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await page.locator('[data-testid="item-discount-value-input"]').fill('2');
     await page.locator('[data-testid="confirm-item-discount-btn"]').click();
     await expect(page.locator('[data-testid="item-discount-badge"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '09_pos_discounts_override.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '09_pos_discounts_override.png');
 
     await pos.openCheckout();
     await pos.checkoutExactCash({ orderType: 'TAKEOUT' });
@@ -295,10 +257,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await expect(page.locator('[data-testid="cancel-order-modal-content"]')).toBeVisible();
     await expect(page.locator('[data-testid="switch-was-prepared"]')).toBeVisible();
     await expect(page.locator('[data-testid="select-cancellation-reason"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '10_cash_control_cancel_policy.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '10_cash_control_cancel_policy.png');
     await page.keyboard.press('Escape');
 
     // 4.3 Finanzas: Resumen Modal vs Ver Detalle completo y retorno
@@ -309,10 +268,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
 
     const goFullBtn = page.locator('[data-testid="btn-summary-to-full-detail"]');
     await expect(goFullBtn).toBeVisible({ timeout: 10000 });
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '11_finance_summary_modal.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '11_finance_summary_modal.png');
 
     await goFullBtn.click();
     await expect(page.locator('[data-testid="shift-sales-detail-view"]')).toBeVisible({
@@ -320,10 +276,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     });
     await expect(page.locator('text=Cargando desglose contable')).toBeHidden({ timeout: 15000 });
     await expect(page.locator('[data-testid="select-print-format"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '12_finance_detail_view.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '12_finance_detail_view.png');
 
     await page.locator('[data-testid="btn-back-to-finance"]').click();
     await expect(page.locator('[data-testid^="btn-view-shift-detail-"]').first()).toBeVisible({
@@ -369,30 +322,24 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
 
     await page.getByRole('button', { name: /Nuevo Inquilino/i }).click();
     const retailOption = page.locator('option:has-text("Tienda / Retail (Próximamente)")');
-    const gymOption = page.locator('option:has-text("Gimnasio / Fitness (Próximamente)")');
+    const gymOption = page.locator('option:has-text("Gimnasio / Fitness (Activo)")');
     await expect(retailOption).toBeDisabled();
-    await expect(gymOption).toBeDisabled();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '13_backoffice_tenants_vertical.png'),
-      animations: 'disabled',
-    });
+    await expect(gymOption).toBeEnabled();
+    await capture(page, '13_backoffice_tenants_vertical.png');
     await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Wiki / Manuales' }).click();
     await page.waitForURL('**/platform/wiki', { timeout: 10000 });
-    await page.locator('[data-testid="bo-wiki-search"]').fill('ssrf');
+    await page.locator('[data-testid="bo-wiki-search"]').fill('red local');
     await expect(page.locator('[data-testid="bo-wiki-reader"]')).toContainText(
-      'reporting.tcp_printing_enabled'
+      'restringe conexiones hacia direcciones externas'
     );
 
     const themeBtn = page.locator('button[aria-label*="modo"]');
     if (await themeBtn.isVisible().catch(() => false)) {
       await themeBtn.click();
     }
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '14_backoffice_wiki_dark.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '14_backoffice_wiki_dark.png');
 
     expect(guard.pageErrors).toEqual([]);
     expect(guard.serverErrors).toEqual([]);
@@ -406,23 +353,20 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     const auth = new AuthPage(page);
     await auth.loginAsAdmin();
 
-    // 6.1 Header empresa + Sidebar Gestión del Restaurante + Footer global + ausencia de [•••] en POS
+    // 6.1 Nombre de la empresa en el menú + Footer global + ausencia de [•••] en POS
     await page.goto('/pos');
     await expect(page.locator('[data-testid="restaurant-brand-name"]')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('[data-testid="app-global-footer"]')).toBeVisible();
-    await expect(page.locator('[data-testid="main-sidebar"]')).toContainText('Gestión del Restaurante');
+    await expect(page.locator('[data-testid="main-sidebar"]')).toContainText('Restaurante Demo');
     await expect(page.locator('[data-testid="pos-context-menu-btn"]')).toHaveCount(0);
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '15_pos_header_footer_clean.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '15_pos_header_footer_clean.png');
 
     // 6.2 Tour guiado 100vh flex-push sin solapar <main> + Hito 1 Catálogo/Wiki
     await page.locator('[data-testid="restart-tour-btn"]').click();
     const tourDrawer = page.locator('[data-testid="product-tour-modal"]');
     await expect(tourDrawer).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="tour-check-customize-catalog"]')).toBeVisible();
-    await expect(page.locator('[data-testid="tour-open-wiki-btn"]')).toBeVisible();
+    await expect(tourDrawer.getByRole('button', { name: 'Ver guía básica' })).toBeVisible();
 
     const tourBox = await tourDrawer.boundingBox();
     const mainBox = await page.locator('main').boundingBox();
@@ -432,10 +376,7 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
       expect(tourBox.height).toBeGreaterThanOrEqual(760);
       expect(mainBox.x + mainBox.width).toBeLessThanOrEqual(tourBox.x + 4);
     }
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '16_tour_flex_push.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '16_tour_flex_push.png');
     await page.locator('[data-testid="tour-skip-btn"]').click();
     await expect(tourDrawer).toBeHidden();
 
@@ -458,21 +399,15 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await expect(page.locator('[data-testid="default-day-chip-MONDAY"]')).toBeVisible();
     await expect(page.locator('[data-testid="default-day-chip-SUNDAY"]')).toBeVisible();
     await expect(page.locator('[data-testid="select-item-dish-trigger"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '17_catalog_rules_and_menus.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '17_catalog_rules_and_menus.png');
 
     // 6.4 Finanzas: Tab Jornadas (?tab=sessions) y Modal Abrir Jornada Multi-Menú
     await page.goto('/finance?tab=sessions');
-    await expect(page.locator('[data-testid="tab-sessions"]')).toHaveClass(/border-primary/);
+    await expect(page.locator('[data-testid="tab-sessions"]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[data-testid="finance-sessions-panel"]')).toBeVisible({ timeout: 15000 });
     await page.locator('[data-testid="btn-open-service-session"]').first().click();
     await expect(page.locator('[data-testid="open-service-session-modal"]')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, '18_finance_sessions_modal.png'),
-      animations: 'disabled',
-    });
+    await capture(page, '18_finance_sessions_modal.png');
     const openSessionRespPromise = page.waitForResponse(
       (res) =>
         res.url().includes('/api/v1/finance/service-sessions/open') &&

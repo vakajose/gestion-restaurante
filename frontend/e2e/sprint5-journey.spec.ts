@@ -84,11 +84,11 @@ test.describe('Certificación Integral de Flujos del Sprint 5: Parámetros, Cat�
   test('3. [CATALOG / PB-048 & PB-036] Catálogo Maestro con Emojis, SKU Asistido e Imágenes', async ({ page }) => {
     await authPage.loginAsAdmin();
     await page.goto('/catalog');
-    await expect(page.locator('h1')).toContainText('Catálogo Maestro y Recetas');
+    await expect(page.locator('h1')).toContainText('Catálogo');
 
     // 3.1 Pestaña Categorías
     await page.locator('[data-testid="tab-categories"]').click();
-    await expect(page.locator('table')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="category-prefix-badge"]').first()).toBeVisible({ timeout: 10000 });
 
     // 3.2 Pestaña Platos y verificación de visualización
     await page.locator('[data-testid="tab-dishes"]').click();
@@ -141,16 +141,14 @@ test.describe('Certificación Integral de Flujos del Sprint 5: Parámetros, Cat�
       await confirmModifiersBtn.click();
     }
 
-    // 5.2 Abrir checkout y seleccionar DELIVERY
+    // 5.2 Abrir checkout
     await posPage.openCheckout();
-    if (await posPage.orderTypeDelivery.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await posPage.orderTypeDelivery.click();
-    }
 
     // 5.3 Cobrar comanda con datos de despacho
     await posPage.checkoutExactCash({
       orderType: 'DELIVERY',
       customerName: 'Cliente Delivery Express',
+      deliveryAddress: 'Av. Principal #420',
     });
 
     // 5.4 Validar ticket emitido

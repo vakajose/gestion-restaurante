@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { AuthPage } from './pages/auth.page';
 import { PosPage } from './pages/pos.page';
+import { givenDishWithExtra } from './pages/catalog-setup';
 
 test.describe('Punto de Venta (POS) y Dexie.js Offline First', () => {
   let authPage: AuthPage;
@@ -16,7 +17,6 @@ test.describe('Punto de Venta (POS) y Dexie.js Offline First', () => {
   });
 
   test('debe mostrar el estado de conectividad en línea y los productos disponibles', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Punto de Venta');
     await expect(page.locator('[data-testid="catalog-grid-view"]')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="offline-warning-bar"]')).not.toBeVisible();
 
@@ -44,35 +44,20 @@ test.describe('Punto de Venta (POS) y Dexie.js Offline First', () => {
     await expect(cartAside.locator('text=Total a Cobrar:')).toBeVisible();
   });
 
-  test('debe seleccionar modificadores y extras actualizando el precio (TASK-210)', async ({ page }) => {
-    const addBurgerBtn = page.locator('[data-testid="add-btn-DISH-BURGER-01"]');
-    if (await addBurgerBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await addBurgerBtn.click();
+  test('debe sumar al total el complemento elegido (TASK-210)', async ({ page, request }) => {
+    const restoreDish = await givenDishWithExtra(request, 'DISH-BURGER-01', {
+      name: 'Queso extra E2E',
+      price: 5,
+    });
+    try {
+      await page.reload();
+      await posPage.addDishWithExtra('DISH-BURGER-01', 'Queso extra E2E');
 
-      // Modal de modificadores debe abrirse
-      const confirmModifiersBtn = page.locator('[data-testid="confirm-modifiers-btn"]');
-      await expect(confirmModifiersBtn).toBeVisible({ timeout: 5000 });
-
-      // Seleccionar modificador extra si existe
-      const extraOpt = page.locator('[data-testid^="modifier-opt-"]').first();
-      if (await extraOpt.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await extraOpt.click();
-      }
-      await confirmModifiersBtn.click();
-    } else {
-      // Fallback: seleccionar cualquier plato con modificadores
-      const anyAddBtn = page.locator('[data-testid^="add-btn-"]').first();
-      await anyAddBtn.click();
-      const confirmModifiersBtn = page.locator('[data-testid="confirm-modifiers-btn"]');
-      if (await confirmModifiersBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await confirmModifiersBtn.click();
-      }
+      await expect(posPage.cart).toContainText('Queso extra E2E');
+      await expect(posPage.cart).toContainText('Bs. 40.00');
+    } finally {
+      await restoreDish();
     }
-
-    // Verificar en el carrito
-    const cartAside = page.locator('[data-testid="pos-cart"]');
-    await expect(cartAside).toBeVisible();
-    await expect(cartAside.locator('text=Total a Cobrar:')).toBeVisible();
   });
 
   test('debe completar el flujo de cobro en efectivo y emitir ticket transaccional', async ({ page }) => {
@@ -91,8 +76,8 @@ test.describe('Punto de Venta (POS) y Dexie.js Offline First', () => {
     await posPage.checkoutExactCash({ orderType: 'TAKEOUT', customerName: 'Cliente POS Test' });
 
     // Debe abrir el modal de comprobante con el ticket transaccional
-    await expect(page.locator('#printable-ticket')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('#printable-ticket')).toContainText('T-');
+    await expect(posPage.ticketPreview).toContainText('T-');
+    await expect(posPage.ticketPreview).toContainText('Restaurante Demo');
 
     // Cerrar ticket
     await posPage.closeTicket();
@@ -118,14 +103,14 @@ test.describe('Punto de Venta (POS) y Dexie.js Offline First', () => {
     await posPage.openCheckout();
     await posPage.checkoutExactCash();
 
-    // Debe emitir ticket offline con prefijo LOCAL- o T-
-    await expect(page.locator('#printable-ticket')).toBeVisible({ timeout: 10000 });
+    // Debe emitir un ticket local mientras no hay conexión
+    await expect(posPage.ticketPreview).toContainText('LOCAL-');
 
     // Cerrar ticket con Nueva Venta
     await posPage.closeTicket();
 
-    // Debe mostrar botón de limpiar cola indicando órdenes guardadas
-    await expect(page.locator('[data-testid="clear-offline-queue-btn"]')).toBeVisible({ timeout: 10000 });
+    // La venta queda en la cola pendiente de sincronizar
+    await expect(page.locator('[data-testid="inspect-offline-queue-btn"]')).toContainText('(1)');
 
     // Restaurar red: posService auto-sincroniza automáticamente en background
     await page.context().setOffline(false);

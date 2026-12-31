@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { NavigationPage } from './navigation.page';
 
 export class Sprint8Page {
   constructor(private readonly page: Page) {}
@@ -60,28 +61,22 @@ export class Sprint8Page {
     await this.page.locator('[data-testid="copy-direct-link-btn"]').click();
     await expect(this.page.locator('[data-testid="copy-direct-link-btn"]')).toContainText('¡Copiado!');
 
-    await this.page.locator('[data-testid="tour-spotlight-btn"]').click();
-    const stopBtn = this.page.locator('[data-testid="stop-spotlight-btn"]');
-    await expect(stopBtn).toBeVisible();
-    await stopBtn.click();
-
     await expect(panel).toBeVisible();
     await this.page.locator('[data-testid="tour-skip-btn"]').click();
     await expect(panel).toBeHidden();
   }
 
-  async verifyTwoLevelSidebarAndWiki(): Promise<void> {
+  async verifyAppsNavigationAndWiki(): Promise<void> {
     await expect(this.page.locator('[data-testid="restaurant-brand-name"]')).toBeVisible();
     await expect(this.page.locator('[data-testid="app-global-footer"]')).toBeVisible();
     await expect(this.page.locator('[data-testid="main-sidebar"]')).toBeVisible();
 
-    const catalogToggle = this.page.locator('[data-testid="nav-catalog-toggle"]');
-    await expect(catalogToggle).toBeVisible();
-    await catalogToggle.click();
-    await expect(this.page.locator('[data-testid="nav-catalog-menus"]')).toBeVisible();
-    await expect(this.page.locator('[data-testid="nav-catalog-rules"]')).toBeVisible();
+    const nav = new NavigationPage(this.page);
+    await nav.openApp('catalog');
+    await nav.openSection('tab-menus');
+    await nav.openSection('tab-rules');
 
-    await this.page.locator('[data-testid="nav-help-wiki"]').click();
+    await nav.openApp('help-wiki');
     await this.page.waitForURL('**/help/wiki', { timeout: 15000 });
     await expect(this.page.locator('[data-testid="wiki-article-list"]')).toBeVisible();
 
