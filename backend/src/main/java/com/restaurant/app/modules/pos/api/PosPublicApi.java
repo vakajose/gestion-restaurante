@@ -12,6 +12,9 @@ public interface PosPublicApi {
      */
     OrderDto cancelOrder(UUID tenantId, UUID orderId, CancelOrderRequest request, UUID currentUserId);
 
+    /** Verdadero si la venta existe y está anulada. */
+    boolean isOrderCancelled(UUID tenantId, UUID orderId);
+
     /**
      * Retorna el resumen de ventas agregadas (efectivo, tarjeta, otros métodos) para un turno de caja.
      */

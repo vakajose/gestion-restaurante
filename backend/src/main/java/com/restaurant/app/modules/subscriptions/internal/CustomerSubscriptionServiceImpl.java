@@ -6,6 +6,7 @@ import com.restaurant.app.modules.finance.api.FinancePublicApi;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
 import com.restaurant.app.modules.finance.api.ValidatePinResponse;
 import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.core.recovery.api.ProcessRecovery;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
@@ -15,6 +16,7 @@ import com.restaurant.app.modules.customers.api.CustomerPublicApi;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.pos.api.PosPublicApi;
 import com.restaurant.app.modules.subscriptions.api.AccessAnalyticsSnapshotDto;
 import com.restaurant.app.modules.subscriptions.api.AccessDecision;
 import com.restaurant.app.modules.subscriptions.api.CancelSubscriptionRequest;
@@ -56,6 +58,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
     private final ConfigurationPublicApi configurationPublicApi;
     private final AccessControlServiceImpl accessControlService;
     private final FinancePublicApi financePublicApi;
+    private final PosPublicApi posPublicApi;
+    private final ProcessRecovery processRecovery;
 
     CustomerSubscriptionServiceImpl(
         CustomerSubscriptionRepository subscriptionRepository,
@@ -66,7 +70,9 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         BranchPublicApi branchPublicApi,
         ConfigurationPublicApi configurationPublicApi,
         AccessControlServiceImpl accessControlService,
-        FinancePublicApi financePublicApi
+        FinancePublicApi financePublicApi,
+        PosPublicApi posPublicApi,
+        ProcessRecovery processRecovery
     ) {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
@@ -77,6 +83,8 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
         this.configurationPublicApi = configurationPublicApi;
         this.accessControlService = accessControlService;
         this.financePublicApi = financePublicApi;
+        this.posPublicApi = posPublicApi;
+        this.processRecovery = processRecovery;
     }
 
     @Override
@@ -269,7 +277,12 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
             return;
         }
 
+        if (posPublicApi.isOrderCancelled(tenantId, event.orderId())) {
+            return;
+        }
+
         LocalDate branchToday = BranchDateSupport.nowInBranch(branchPublicApi, event.branchId()).toLocalDate();
+        LocalDate earliestStart = earliestStart(event, branchToday);
         String startStrategy = configurationPublicApi.getString(
             SystemParameter.GYM_SUBSCRIPTION_DEFAULT_START_STRATEGY,
             event.branchId(),
@@ -302,7 +315,7 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                 }
                 List<CustomerSubscription> existing = subscriptionRepository
                     .findByTenantIdAndCustomerIdOrderByEndDateDescCreatedAtDesc(tenantId, customerId);
-                LocalDate startDate = SubscriptionStateEngine.resolveStartDate(branchToday, startStrategy, existing);
+                LocalDate startDate = SubscriptionStateEngine.resolveStartDate(earliestStart, startStrategy, existing);
                 int qty = Math.max(1, item.quantity()) * Math.max(1, trigger.getQuantityMultiplier());
                 BigDecimal rawPaid = item.subtotal() != null
                     ? item.subtotal()
@@ -325,6 +338,17 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                 );
             }
         }
+    }
+
+    /** Si la activación falló al cobrar, manda la opción guardada en ese momento, no la vigente. */
+    private LocalDate earliestStart(OrderPaidEvent event, LocalDate branchToday) {
+        LocalDate paymentDate = event.paidAt()
+            .atZone(BranchDateSupport.resolveZone(branchPublicApi, event.branchId()))
+            .toLocalDate();
+        return processRecovery.policyAtFailure(SubscriptionRecovery.SALE_ACTIVATION, event.tenantId(), event.orderId())
+            .filter("PAYMENT_DATE"::equals)
+            .map(policy -> paymentDate)
+            .orElse(branchToday);
     }
 
     @Transactional
@@ -350,6 +374,7 @@ class CustomerSubscriptionServiceImpl implements SubscriptionPublicApi {
                 subscriptionRepository.save(sub);
             }
         }
+        processRecovery.settle(SubscriptionRecovery.SALE_ACTIVATION, event.tenantId(), event.orderId());
     }
 
     @Transactional

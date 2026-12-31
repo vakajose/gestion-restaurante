@@ -22,14 +22,9 @@ class DishAsInventoryUnitStrategy implements InventoryDeductionStrategy {
     private static final Logger log = LoggerFactory.getLogger(DishAsInventoryUnitStrategy.class);
 
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
-    private final StockLedgerEngine stockLedgerEngine;
 
-    DishAsInventoryUnitStrategy(
-        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
-        StockLedgerEngine stockLedgerEngine
-    ) {
+    DishAsInventoryUnitStrategy(ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider) {
         this.consumptionResolverProvider = consumptionResolverProvider;
-        this.stockLedgerEngine = stockLedgerEngine;
     }
 
     @Override
@@ -38,17 +33,17 @@ class DishAsInventoryUnitStrategy implements InventoryDeductionStrategy {
     }
 
     @Override
-    public void deduct(UUID tenantId, UUID branchId, UUID orderId, OrderItemSummary item, boolean allowNegative) {
+    public List<StockLedgerEngine.OutboundCommand> consumptionOf(UUID tenantId, OrderItemSummary item, boolean allowNegative) {
         ConsumptionResolverPort resolver = consumptionResolverProvider != null
             ? consumptionResolverProvider.getIfAvailable()
             : null;
         if (resolver == null || item.dishId() == null) {
-            return;
+            return List.of();
         }
         Optional<SellableConsumptionSpec> specOpt = resolver.resolveSellableConsumption(tenantId, item.dishId());
         if (specOpt.isEmpty() || specOpt.get().lines().isEmpty()) {
             log.warn("Ítem vendible directo '{}' ({}) sin inventory_item_id vinculado; se omite deducción.", item.dishName(), item.dishId());
-            return;
+            return List.of();
         }
 
         BigDecimal orderQty = BigDecimal.valueOf(item.quantity());
@@ -69,8 +64,6 @@ class DishAsInventoryUnitStrategy implements InventoryDeductionStrategy {
                 false
             ));
         }
-        if (!commands.isEmpty()) {
-            stockLedgerEngine.processOutboundBatch(tenantId, branchId, commands, orderId, null);
-        }
+        return commands;
     }
 }

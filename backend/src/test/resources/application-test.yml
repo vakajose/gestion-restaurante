@@ -26,6 +26,8 @@ spring:
     enabled: false
 
 app:
+  recovery:
+    delay-ms: 86400000
   security:
     rate-limit:
       enabled: false

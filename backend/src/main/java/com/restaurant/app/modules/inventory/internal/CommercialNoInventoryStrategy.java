@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -19,7 +20,8 @@ class CommercialNoInventoryStrategy implements InventoryDeductionStrategy {
     }
 
     @Override
-    public void deduct(UUID tenantId, UUID branchId, UUID orderId, OrderItemSummary item, boolean allowNegative) {
+    public List<StockLedgerEngine.OutboundCommand> consumptionOf(UUID tenantId, OrderItemSummary item, boolean allowNegative) {
         log.debug("Ítem comercial/servicio libre '{}' ({}). Sin afectación en Kardex ni almacén.", item.dishName(), item.dishId());
+        return List.of();
     }
 }

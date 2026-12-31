@@ -36,6 +36,7 @@ public enum SystemParameter {
     REPORTING_TCP_PRINTING_ENABLED("reporting.tcp_printing_enabled"),
     REPORTING_DEFAULT_PRINTER_MODE("reporting.default_printer_mode"),
     GYM_SUBSCRIPTION_DEFAULT_START_STRATEGY("gym.subscription_default_start_strategy"),
+    GYM_RECOVERED_SUBSCRIPTION_START("gym.recovered_subscription_start"),
     GYM_SUBSCRIPTION_CANCEL_USED_POLICY("gym.subscription_cancel_used_policy"),
     GYM_ACCESS_GRACE_DAYS("gym.access_grace_days"),
     GYM_SUBSCRIPTION_EXPIRING_WARNING_DAYS("gym.subscription_expiring_warning_days"),

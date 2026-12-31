@@ -1,6 +1,9 @@
 package com.restaurant.app;
 
+import com.restaurant.app.core.recovery.internal.domain.ProcessStatus;
 import com.restaurant.app.modules.finance.internal.domain.ShiftStatus;
+import com.restaurant.app.modules.inventory.internal.orderstock.domain.ItemOutcome;
+import com.restaurant.app.modules.inventory.internal.orderstock.domain.StockOperation;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.junit.jupiter.api.DisplayName;
@@ -1329,5 +1332,25 @@ class FlywayMigrationTest {
             assertThat(sql).contains("CREATE TABLE IF NOT EXISTS " + table);
         }
         assertThat(sql).doesNotContain("DO $$");
+    }
+
+    @Test
+    @DisplayName("Valida la migración V65: estados y resultados coinciden con el dominio (TASK-1138)")
+    void shouldValidateV65FailedEventRecovery() throws Exception {
+        ClassPathResource resource = new ClassPathResource("db/migration/V65__failed_event_recovery.sql");
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        for (Enum<?>[] values : List.of(ProcessStatus.values(), StockOperation.values(), ItemOutcome.values())) {
+            for (Enum<?> value : values) {
+                assertThat(sql).contains("'" + value.name() + "'");
+            }
+        }
+        assertThat(sql)
+            .contains("UNIQUE (tenant_id, reference_id, process)")
+            .contains("UNIQUE (tenant_id, order_id, operation)")
+            .doesNotContain("DO $$");
     }
 }

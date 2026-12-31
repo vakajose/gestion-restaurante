@@ -37,7 +37,7 @@ class SystemParameterCatalogTest {
                 new TypeReference<List<SystemParameterCatalog.ParameterDefinition>>() {}
             );
 
-            assertThat(catalog).as("El catálogo debe contener exactamente 49 parámetros").hasSize(49);
+            assertThat(catalog).as("El catálogo debe contener exactamente 50 parámetros").hasSize(50);
 
             Set<String> catalogKeys = catalog.stream()
                 .map(SystemParameterCatalog.ParameterDefinition::key)

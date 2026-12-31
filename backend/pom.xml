@@ -91,6 +91,11 @@
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-jpa</artifactId>
         </dependency>
+        <!-- Ya viene con el starter; aquí se declara para leer los eventos pendientes (core.recovery) -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-events-core</artifactId>
+        </dependency>
 
         <!-- Database & Flyway -->
         <dependency>

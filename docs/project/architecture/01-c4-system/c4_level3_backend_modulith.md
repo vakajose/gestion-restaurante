@@ -22,6 +22,7 @@ flowchart TB
         CoreConfig["core.config\nPlatformSetting, TenantSetting, BranchSetting\n.api: BranchConfigService, TenantConfigService, PlatformSettingsService"]
         CoreEntitlements["core.entitlements\nTenantEntitlementServiceImpl (Cache ConcurrentHashMap)\n.api: TenantEntitlementService, TenantEntitlementPort"]
         CoreStorage["core.storage\nMediaStorageServiceImpl (LocalStorageStrategy / S3CompatibleStorageStrategy)\n.api: MediaStorageService"]
+        CoreRecovery["core.recovery\nHexagonal: reintento de procesos fallidos\nRecoveryScheduler\n.api: ProcessRecovery, FailedProcessQueryApi"]
     end
 
     %% Módulos de Negocio
@@ -64,6 +65,9 @@ flowchart TB
     Backoffice -->|"provisionTenantFromBackoffice\n(OnboardingPublicApi)"| Company
     Backoffice -->|"testStorageConnection\n(MediaStorageService)"| CoreStorage
     Backoffice -->|"PlatformSettingsService"| CoreConfig
+    Backoffice -->|"FailedProcessQueryApi"| CoreRecovery
+    Inventory -->|"ProcessRecovery / FailedProcessQueryApi"| CoreRecovery
+    Subscriptions -->|"ProcessRecovery"| CoreRecovery
 
     %% Eventos Asíncronos Persistentes (Spring Modulith Outbox)
     POS -.->|"OrderPaidEvent\n(@ApplicationModuleListener)"| Inventory

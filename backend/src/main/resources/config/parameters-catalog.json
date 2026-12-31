@@ -711,6 +711,25 @@
     ]
   },
   {
+    "key": "gym.recovered_subscription_start",
+    "name": "Inicio de Membresía Recuperada",
+    "description": "Define desde cuándo cuenta un plan que no se activó al cobrar y se activó después.",
+    "category": "GYM",
+    "type": "ENUM",
+    "defaultValue": "PAYMENT_DATE",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Se aplica la opción vigente cuando ocurrió la falla. Cambiarla después solo afecta a fallas nuevas.",
+      "example": "Pagó el lunes y su plan se activó el miércoles: con Fecha de pago cuenta desde el lunes; con Día de activación, desde el miércoles."
+    },
+    "options": [
+      { "value": "PAYMENT_DATE", "label": "Fecha de pago", "description": "El plan cuenta desde el día en que el socio pagó." },
+      { "value": "ACTIVATION_DATE", "label": "Día de activación", "description": "El plan cuenta desde el día en que quedó activo." }
+    ]
+  },
+  {
     "key": "gym.subscription_cancel_used_policy",
     "name": "Política de Anulación de Planes Consumidos",
     "description": "Controla si una suscripción con asistencias registradas puede ser anulada.",

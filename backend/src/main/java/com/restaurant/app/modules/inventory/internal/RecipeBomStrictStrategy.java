@@ -22,14 +22,9 @@ class RecipeBomStrictStrategy implements InventoryDeductionStrategy {
     private static final Logger log = LoggerFactory.getLogger(RecipeBomStrictStrategy.class);
 
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
-    private final StockLedgerEngine stockLedgerEngine;
 
-    RecipeBomStrictStrategy(
-        ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
-        StockLedgerEngine stockLedgerEngine
-    ) {
+    RecipeBomStrictStrategy(ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider) {
         this.consumptionResolverProvider = consumptionResolverProvider;
-        this.stockLedgerEngine = stockLedgerEngine;
     }
 
     @Override
@@ -38,13 +33,13 @@ class RecipeBomStrictStrategy implements InventoryDeductionStrategy {
     }
 
     @Override
-    public void deduct(UUID tenantId, UUID branchId, UUID orderId, OrderItemSummary item, boolean allowNegative) {
+    public List<StockLedgerEngine.OutboundCommand> consumptionOf(UUID tenantId, OrderItemSummary item, boolean allowNegative) {
         ConsumptionResolverPort resolver = consumptionResolverProvider != null
             ? consumptionResolverProvider.getIfAvailable()
             : null;
         if (resolver == null) {
-            log.debug("ConsumptionResolverPort no disponible; omitiendo deducción BOM para orden {}.", orderId);
-            return;
+            log.debug("ConsumptionResolverPort no disponible; omitiendo deducción BOM.");
+            return List.of();
         }
 
         List<UUID> targetSellables = new ArrayList<>();
@@ -82,8 +77,6 @@ class RecipeBomStrictStrategy implements InventoryDeductionStrategy {
             }
         }
 
-        if (!commands.isEmpty()) {
-            stockLedgerEngine.processOutboundBatch(tenantId, branchId, commands, orderId, null);
-        }
+        return commands;
     }
 }

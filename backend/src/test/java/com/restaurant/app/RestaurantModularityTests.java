@@ -115,7 +115,11 @@ class RestaurantModularityTests {
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("com.restaurant.app");
 
-        for (String flow : List.of("com.restaurant.app.modules.finance.internal")) {
+        for (String flow : List.of(
+            "com.restaurant.app.core.recovery.internal",
+            "com.restaurant.app.modules.finance.internal",
+            "com.restaurant.app.modules.inventory.internal.orderstock"
+        )) {
             classes()
                 .that().resideInAPackage(flow + ".domain..")
                 .should().onlyDependOnClassesThat().resideInAnyPackage(

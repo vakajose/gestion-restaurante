@@ -397,6 +397,9 @@ erDiagram
     cash_shifts ||--o{ shift_participants : "vendedores_V64"
     cash_shifts ||--o{ shift_events : "historial_V64"
 
+    orders ||--o{ order_stock_applications : "constancia_V65"
+    order_stock_applications ||--o{ order_stock_application_lines : "resultado_V65"
+
     orders ||--o{ order_items : "contiene"
     order_items ||--o{ order_item_modifiers : "extras"
     order_items ||--o{ order_item_selections : "selecciones_combo_V23"
@@ -519,6 +522,38 @@ erDiagram
         uuid consolidated_by FK "V10"
         timestamptz consolidated_at "V10"
         text consolidation_notes "V10"
+    }
+
+    order_stock_applications {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid order_id "UNIQUE con tenant_id y operation"
+        varchar ticket_number
+        varchar operation "DEDUCTION|CANCELLATION"
+        timestamptz occurred_at
+        timestamptz applied_at
+    }
+
+    order_stock_application_lines {
+        uuid application_id PK,FK
+        uuid inventory_item_id PK,FK
+        numeric quantity
+        varchar outcome "APPLIED|COVERED_BY_COUNT|CANCELLED_BEFORE_APPLY"
+        timestamptz counted_at
+    }
+
+    failed_processes {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        varchar process
+        uuid reference_id "UNIQUE con tenant_id y process"
+        varchar policy "regla vigente al fallar"
+        varchar status "RETRYING|NEEDS_ATTENTION|RESOLVED"
+        int retries
+        timestamptz next_attempt_at
+        varchar last_error
     }
 
     shift_reconciliations {

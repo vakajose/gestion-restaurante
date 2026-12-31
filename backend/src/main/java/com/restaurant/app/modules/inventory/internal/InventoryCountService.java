@@ -11,6 +11,7 @@ import com.restaurant.app.modules.inventory.api.CountPreviewRequest;
 import com.restaurant.app.modules.inventory.api.InventoryCountLineDto;
 import com.restaurant.app.modules.inventory.api.InventoryCountSessionDto;
 import com.restaurant.app.modules.inventory.api.InventoryCountStatus;
+import com.restaurant.app.modules.inventory.internal.orderstock.application.OrderStockService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -47,6 +48,7 @@ class InventoryCountService {
     private final InventoryCategoryService categoryService;
     private final StockLedgerEngine stockLedgerEngine;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
+    private final OrderStockService orderStockService;
 
     InventoryCountService(
         InventoryCountSessionRepository sessionRepository,
@@ -57,7 +59,8 @@ class InventoryCountService {
         InventoryCategoryRepository categoryRepository,
         InventoryCategoryService categoryService,
         StockLedgerEngine stockLedgerEngine,
-        ObjectProvider<BranchPublicApi> branchPublicApiProvider
+        ObjectProvider<BranchPublicApi> branchPublicApiProvider,
+        OrderStockService orderStockService
     ) {
         this.sessionRepository = sessionRepository;
         this.lineRepository = lineRepository;
@@ -68,6 +71,7 @@ class InventoryCountService {
         this.categoryService = categoryService;
         this.stockLedgerEngine = stockLedgerEngine;
         this.branchPublicApiProvider = branchPublicApiProvider;
+        this.orderStockService = orderStockService;
     }
 
     InventoryCountSessionDto preview(
@@ -242,6 +246,10 @@ class InventoryCountService {
         }
 
         List<InventoryCountLine> lines = lineRepository.findBySessionIdOrderByIdAsc(session.getId());
+        Set<UUID> countedItemIds = lines.stream().map(InventoryCountLine::getInventoryItemId).collect(Collectors.toSet());
+        stockLedgerEngine.lockForOrder(tenantId, session.getBranchId(), countedItemIds);
+        orderStockService.requireCountUpToDate(tenantId, session.getBranchId(), countedItemIds, session.getCreatedAt());
+
         List<StockLedgerEngine.CountAdjustmentCommand> commands = new ArrayList<>();
         for (InventoryCountLine line : lines) {
             if (line.getVarianceQuantity() != null && line.getVarianceQuantity().compareTo(BigDecimal.ZERO) != 0) {

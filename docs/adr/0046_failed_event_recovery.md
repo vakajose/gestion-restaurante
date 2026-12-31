@@ -2,7 +2,7 @@
 title: "ADR-0046: Recuperación de Eventos Fallidos de Inventario y Membresías"
 category: "adr"
 adr_number: "0046"
-status: "proposed"
+status: "accepted"
 date: "2026-12-31"
 tags:
   - adr
@@ -26,7 +26,8 @@ Spring Modulith guarda los eventos que fallan, pero el proyecto no los reintenta
 2. Guardar una constancia por venta y operación, en la misma transacción que mueve el stock.
 3. No descontar un producto contado después de la venta; dejar nota.
 4. No recuperar las fallas anteriores.
-5. Mostrar lo no resuelto a la plataforma, con reintento, y al encargado, en solo lectura.
+5. Una membresía recuperada empieza en la fecha de pago o de activación, según parámetro. El valor se guarda al fallar.
+6. Mostrar lo no resuelto a la plataforma, con reintento, y al encargado, en solo lectura.
 
 ## Alternativas descartadas
 - **Republicar al reiniciar:** depende de reinicios e incluye estadísticas, que se duplicarían.
@@ -36,4 +37,5 @@ Spring Modulith guarda los eventos que fallan, pero el proyecto no los reintenta
 ## Consecuencias
 - Anular una venta sin descuento deja de inflar el stock.
 - Un conteo puede pedir recalcularse si entra una venta atrasada.
+- Un descuento rechazado por stock insuficiente ya no se pierde: se reintenta y queda visible.
 - Estadísticas y auditoría siguen sin reintento.

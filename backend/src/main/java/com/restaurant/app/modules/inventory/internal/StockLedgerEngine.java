@@ -709,6 +709,10 @@ class StockLedgerEngine {
     }
 
     LocalDate resolveBranchToday(UUID branchId) {
+        return LocalDate.now(resolveBranchZone(branchId));
+    }
+
+    ZoneId resolveBranchZone(UUID branchId) {
         String tz = DEFAULT_TIMEZONE;
         BranchPublicApi branchApi = branchPublicApiProvider != null ? branchPublicApiProvider.getIfAvailable() : null;
         if (branchApi != null && branchId != null) {
@@ -721,7 +725,7 @@ class StockLedgerEngine {
                 tz = DEFAULT_TIMEZONE;
             }
         }
-        return LocalDate.now(ZoneId.of(tz));
+        return ZoneId.of(tz);
     }
 
     ValuationMethod resolveValuationMethod(UUID tenantId) {
@@ -999,6 +1003,12 @@ class StockLedgerEngine {
         boolean allowNegative,
         boolean allowExpiredExplicitly
     ) {
+        OutboundCommand withNoteSuffix(String suffix) {
+            return new OutboundCommand(
+                inventoryItemId, quantity, explicitLotId, movementType, movementReason,
+                notes + suffix, allowNegative, allowExpiredExplicitly
+            );
+        }
     }
 
     record OutboundResult(

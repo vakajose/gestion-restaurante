@@ -7,6 +7,7 @@ import com.restaurant.app.core.inventory.api.CatalogConsumptionPolicy;
 import com.restaurant.app.core.inventory.api.ConsumptionLine;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.core.inventory.api.SellableConsumptionSpec;
+import com.restaurant.app.core.recovery.api.ProcessRecovery;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
@@ -22,6 +23,8 @@ import com.restaurant.app.modules.inventory.api.MovementReason;
 import com.restaurant.app.modules.inventory.api.StockAdjustmentRequest;
 import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.inventory.api.TenantInventoryMetricsDto;
+import com.restaurant.app.modules.inventory.internal.orderstock.application.OrderStockService;
+import com.restaurant.app.modules.inventory.internal.orderstock.domain.OrderRef;
 import com.restaurant.app.modules.pos.api.ModifierItemSummary;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
@@ -37,6 +40,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,6 +59,7 @@ import java.util.stream.Collectors;
 class KardexService implements InventoryPublicApi {
 
     private static final Logger log = LoggerFactory.getLogger(KardexService.class);
+    private static final DateTimeFormatter SALE_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final BranchStockRepository branchStockRepository;
     private final KardexMovementRepository kardexMovementRepository;
@@ -67,6 +72,8 @@ class KardexService implements InventoryPublicApi {
     private final InventoryStrategyFactory inventoryStrategyFactory;
     private final ConfigurationPublicApi configurationPublicApi;
     private final PreparedDishBufferRepository preparedDishBufferRepository;
+    private final OrderStockService orderStockService;
+    private final ProcessRecovery processRecovery;
 
     KardexService(
         BranchStockRepository branchStockRepository,
@@ -79,7 +86,9 @@ class KardexService implements InventoryPublicApi {
         TenantConfigService tenantConfigService,
         InventoryStrategyFactory inventoryStrategyFactory,
         ConfigurationPublicApi configurationPublicApi,
-        PreparedDishBufferRepository preparedDishBufferRepository
+        PreparedDishBufferRepository preparedDishBufferRepository,
+        OrderStockService orderStockService,
+        ProcessRecovery processRecovery
     ) {
         this.branchStockRepository = branchStockRepository;
         this.kardexMovementRepository = kardexMovementRepository;
@@ -92,6 +101,8 @@ class KardexService implements InventoryPublicApi {
         this.inventoryStrategyFactory = inventoryStrategyFactory;
         this.configurationPublicApi = configurationPublicApi;
         this.preparedDishBufferRepository = preparedDishBufferRepository;
+        this.orderStockService = orderStockService;
+        this.processRecovery = processRecovery;
     }
 
     public void processOrderDeduction(OrderPaidEvent event) {
@@ -112,44 +123,68 @@ class KardexService implements InventoryPublicApi {
         ConsumptionResolverPort resolver = getConsumptionResolver();
 
         log.info("Procesando deducción polimórfica para ticket {} ({} ítems)...", event.ticketNumber(), event.items().size());
-        stockLedgerEngine.lockForOrder(tenantId, branchId, collectQuantities(tenantId, event.items(), resolver).keySet());
+        List<StockLedgerEngine.OutboundCommand> exits = new ArrayList<>();
         for (OrderItemSummary orderItem : event.items()) {
-            Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
-                ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
-                : Optional.empty();
-            CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
-                .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
+            exits.addAll(exitsOf(tenantId, orderItem, resolver, globalAllowNegative));
+        }
+        Map<UUID, BigDecimal> quantities = new LinkedHashMap<>();
+        exits.forEach(exit -> quantities.merge(exit.inventoryItemId(), exit.quantity(), BigDecimal::add));
 
-            boolean allowNegative = specOpt.flatMap(s -> Optional.ofNullable(s.allowNegativeStockOverride()))
-                .orElse(globalAllowNegative);
+        stockLedgerEngine.lockForOrder(tenantId, branchId, quantities.keySet());
+        OrderRef order = new OrderRef(tenantId, branchId, event.orderId(), event.ticketNumber());
+        orderStockService.registerDeduction(order, event.paidAt(), quantities).ifPresent(application -> {
+            Set<UUID> toDeduct = application.appliedItems();
+            String saleDate = application.isLate() ? saleDateNote(branchId, event.paidAt()) : "";
+            stockLedgerEngine.processOutboundBatch(
+                tenantId,
+                branchId,
+                exits.stream()
+                    .filter(exit -> toDeduct.contains(exit.inventoryItemId()))
+                    .map(exit -> exit.withNoteSuffix(saleDate))
+                    .toList(),
+                event.orderId(),
+                null
+            );
+        });
+    }
 
-            InventoryDeductionStrategy deductionStrategy = inventoryStrategyFactory.getStrategy(policy);
-            deductionStrategy.deduct(tenantId, branchId, event.orderId(), orderItem, allowNegative);
+    private List<StockLedgerEngine.OutboundCommand> exitsOf(
+        UUID tenantId,
+        OrderItemSummary orderItem,
+        ConsumptionResolverPort resolver,
+        boolean globalAllowNegative
+    ) {
+        Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
+            ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
+            : Optional.empty();
+        CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
+            .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
+        boolean allowNegative = specOpt.flatMap(s -> Optional.ofNullable(s.allowNegativeStockOverride()))
+            .orElse(globalAllowNegative);
 
-            if (orderItem.modifiers() != null && !orderItem.modifiers().isEmpty()) {
-                BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
-                List<StockLedgerEngine.OutboundCommand> modCommands = new ArrayList<>();
-                for (ModifierItemSummary mod : orderItem.modifiers()) {
-                    if (mod.inventoryItemId() != null && mod.quantityConsumed() != null
-                        && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
-                        BigDecimal neededQty = mod.quantityConsumed().multiply(orderQty);
-                        modCommands.add(new StockLedgerEngine.OutboundCommand(
-                            mod.inventoryItemId(),
-                            neededQty,
-                            null,
-                            "SALE_CONSUMPTION",
-                            null,
-                            "Extra POS: " + mod.name(),
-                            allowNegative,
-                            false
-                        ));
-                    }
-                }
-                if (!modCommands.isEmpty()) {
-                    stockLedgerEngine.processOutboundBatch(tenantId, branchId, modCommands, event.orderId(), null);
-                }
+        List<StockLedgerEngine.OutboundCommand> exits = new ArrayList<>(
+            inventoryStrategyFactory.getStrategy(policy).consumptionOf(tenantId, orderItem, allowNegative));
+        BigDecimal orderQty = BigDecimal.valueOf(orderItem.quantity());
+        for (ModifierItemSummary mod : orderItem.modifiers()) {
+            if (mod.inventoryItemId() != null && mod.quantityConsumed() != null
+                && mod.quantityConsumed().compareTo(BigDecimal.ZERO) > 0) {
+                exits.add(new StockLedgerEngine.OutboundCommand(
+                    mod.inventoryItemId(),
+                    mod.quantityConsumed().multiply(orderQty),
+                    null,
+                    "SALE_CONSUMPTION",
+                    null,
+                    "Extra POS: " + mod.name(),
+                    allowNegative,
+                    false
+                ));
             }
         }
+        return exits;
+    }
+
+    private String saleDateNote(UUID branchId, Instant soldAt) {
+        return " · Vendido el " + SALE_DATE_FORMAT.format(soldAt.atZone(stockLedgerEngine.resolveBranchZone(branchId)));
     }
 
     public void processOrderCancellation(OrderCancelledEvent event) {
@@ -176,24 +211,25 @@ class KardexService implements InventoryPublicApi {
             return;
         }
 
-        ConsumptionResolverPort resolver = getConsumptionResolver();
+        OrderRef order = new OrderRef(tenantId, branchId, orderId, event.ticketNumber());
+        Instant cancelledAt = event.cancelledAt() != null ? event.cancelledAt() : Instant.now();
+        Map<UUID, BigDecimal> qtyByItemId = collectQuantities(tenantId, event.items(), getConsumptionResolver());
 
         if ("RESTOCK_OR_DAMAGE".equals(cancellationPolicy)) {
             boolean restock = "RESTOCK".equals(stockDisposition);
-            Map<UUID, BigDecimal> qtyByItemId = collectQuantities(tenantId, event.items(), resolver);
             if (restock) {
-                stockLedgerEngine.processOrderReversalBatch(tenantId, branchId, orderId, qtyByItemId, "RETURN_IN", null);
-            } else {
+                returnToStock(order, cancelledAt, qtyByItemId, "RETURN_IN");
+            } else if (orderStockService.registerCancellationWithoutReturn(order, cancelledAt)) {
                 stockLedgerEngine.recordWasteAuditBatch(tenantId, branchId, orderId, qtyByItemId, "WASTE_OUT", null);
             }
             return;
         }
 
         if (!wasPrepared) {
-            Map<UUID, BigDecimal> qtyByItemId = collectQuantities(tenantId, event.items(), resolver);
-            stockLedgerEngine.processOrderReversalBatch(tenantId, branchId, orderId, qtyByItemId, "CANCELLATION_REVERSAL", null);
+            returnToStock(order, cancelledAt, qtyByItemId, "CANCELLATION_REVERSAL");
+        } else if (!orderStockService.registerCancellationWithoutReturn(order, cancelledAt)) {
+            log.info("La anulación del ticket {} ya estaba procesada en Kardex", event.ticketNumber());
         } else if ("STRICT_WASTE".equalsIgnoreCase(wastePolicy)) {
-            Map<UUID, BigDecimal> qtyByItemId = collectQuantities(tenantId, event.items(), resolver);
             stockLedgerEngine.recordWasteAuditBatch(tenantId, branchId, orderId, qtyByItemId, "WASTE_ADJUSTMENT", null);
         } else {
             for (OrderItemSummary orderItem : event.items()) {
@@ -211,6 +247,19 @@ class KardexService implements InventoryPublicApi {
                 }
             }
         }
+    }
+
+    private void returnToStock(
+        OrderRef order,
+        Instant cancelledAt,
+        Map<UUID, BigDecimal> soldQuantities,
+        String movementType
+    ) {
+        stockLedgerEngine.lockForOrder(order.tenantId(), order.branchId(), soldQuantities.keySet());
+        Map<UUID, BigDecimal> toReturn = orderStockService.registerReturn(order, cancelledAt, soldQuantities);
+        stockLedgerEngine.processOrderReversalBatch(
+            order.tenantId(), order.branchId(), order.orderId(), toReturn, movementType, null);
+        processRecovery.settle(InventoryRecovery.SALE_DEDUCTION, order.tenantId(), order.orderId());
     }
 
     private Map<UUID, BigDecimal> collectQuantities(

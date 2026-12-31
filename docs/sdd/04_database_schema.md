@@ -95,6 +95,9 @@ status: "verified"
 | `expenses` | `V1` | Egresos operativos diarios y gastos de caja menor (`expense_date`, `approval_status`, `evidence_url`) |
 | `shift_authorizations` | `V12` (`V63`) | Cola única de autorizaciones (`EXPENSE` \| `ORDER_CANCELLATION` \| `SUBSCRIPTION_UNPAID` \| `WAREHOUSE_EXTRACTION`) con decisión in-situ por PIN o remota y `payload_json`. Toda solicitud `PENDING` bloquea el cierre de turno y de jornada |
 | `audit_logs` | `V1` | Tabla reservada para auditoría transversal ERP (`core.audit`) |
+| `failed_processes` | `V65` | Procesos de Inventario y Membresías que fallaron, con reintentos, estado y regla vigente al fallar |
+| `order_stock_applications` | `V65` | Constancia de que una venta o su anulación ya se procesó en el stock |
+| `order_stock_application_lines` | `V65` | Resultado por producto: aplicado, cubierto por un conteo o anulado antes de aplicarse |
 | `event_publication` | `V2` | Outbox transaccional de eventos Spring Modulith |
 | `event_publication_archive` | `V2` | Histórico de eventos completados de Spring Modulith |
 

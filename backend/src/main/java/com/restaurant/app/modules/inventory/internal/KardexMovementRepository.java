@@ -1,9 +1,12 @@
 package com.restaurant.app.modules.inventory.internal;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 interface KardexMovementRepository extends JpaRepository<KardexMovement, UUID> {
@@ -34,5 +37,29 @@ interface KardexMovementRepository extends JpaRepository<KardexMovement, UUID> {
         UUID branchId,
         UUID referenceId,
         UUID inventoryItemId
+    );
+
+    List<KardexMovement> findByTenantIdAndBranchIdAndReferenceIdAndMovementTypeIn(
+        UUID tenantId,
+        UUID branchId,
+        UUID referenceId,
+        Set<String> movementTypes
+    );
+
+    /** Los ajustes de un conteo llevan su sesión como referencia; los manuales no llevan ninguna. */
+    @Query("""
+        SELECT new com.restaurant.app.modules.inventory.internal.InventoryStockHistory$ItemMoment(
+            m.inventoryItemId, MAX(m.movementDate))
+        FROM KardexMovement m
+        WHERE m.tenantId = :tenantId AND m.branchId = :branchId AND m.inventoryItemId IN :itemIds
+          AND m.movementType = 'PHYSICAL_COUNT_ADJUSTMENT' AND m.referenceId IS NULL
+          AND m.movementDate > :since
+        GROUP BY m.inventoryItemId
+        """)
+    List<InventoryStockHistory.ItemMoment> findLastManualAdjustments(
+        @Param("tenantId") UUID tenantId,
+        @Param("branchId") UUID branchId,
+        @Param("itemIds") Set<UUID> itemIds,
+        @Param("since") Instant since
     );
 }

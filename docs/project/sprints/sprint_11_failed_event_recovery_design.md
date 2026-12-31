@@ -1,7 +1,7 @@
 ---
 title: "Especificación — Recuperación de descuentos y membresías fallidas"
 category: "sprint"
-status: "en revisión"
+status: "aprobado"
 date: "2026-12-31"
 tags:
   - inventory
@@ -12,7 +12,7 @@ tags:
 
 # Recuperación de descuentos y membresías fallidas (`TASK-1138`)
 
-Decisión de arquitectura: [ADR-0046](../../adr/0046_failed_event_recovery.md). Aún no hay código.
+Decisión de arquitectura: [ADR-0046](../../adr/0046_failed_event_recovery.md). Aprobado el 31/12/2026. El backend está construido; las pantallas esperan la validación de sus prototipos.
 
 ## 1. Problema
 
@@ -27,6 +27,7 @@ Hay un segundo riesgo: anular una venta cuyo descuento falló **devuelve al stoc
 | Fallas anteriores a esta mejora | No se recuperan. El stock se corrige con un conteo físico. |
 | Producto contado después de la venta | No se descuenta. Queda una nota con la fecha del conteo. |
 | Alcance | Inventario y membresías. Estadísticas, auditoría y altas de empresa quedan fuera. |
+| Inicio de una membresía recuperada | Parámetro `gym.recovered_subscription_start`: **fecha de pago** (por defecto) o fecha de activación. Se guarda el valor vigente al fallar; cambiarlo después solo afecta a fallas nuevas. |
 | Quién resuelve tras 5 intentos | La plataforma ve el error y puede reintentar. El encargado ve en Inventario qué ventas no descontaron. |
 
 ## 3. Reintento
@@ -46,16 +47,17 @@ Hay un segundo riesgo: anular una venta cuyo descuento falló **devuelve al stoc
    - Contar un solo lote cubre el producto completo.
 3. **Conteo en curso.** Si se descuenta una venta atrasada entre la creación y la aplicación de un conteo, este se rechaza y pide recalcularse. Sin esto se restaría dos veces.
 4. **Anulación.** Solo devuelve lo que la venta descontó de verdad:
-   - Descuento aplicado: devuelve como hoy, salvo los productos cubiertos por un conteo.
+   - Descuento aplicado: devuelve como hoy, salvo los productos cubiertos por un conteo. Una devolución atrasada tampoco se suma si el producto se contó después de anular.
    - Descuento pendiente y el producto vuelve al stock: ambos se cierran sin movimientos.
-   - Descuento pendiente y el producto se perdió: primero se descuenta y luego se registra la merma.
+   - Descuento pendiente y el producto se perdió: se registra la merma y el descuento sigue su propio reintento. El stock final es el mismo.
 5. El movimiento lleva la fecha en que se registra e indica la fecha original de la venta. No se modifican días ya cerrados.
 
 ## 5. Reglas de Membresías
 
 1. Una línea de venta activa el plan una sola vez, como hoy.
 2. Si la venta ya se anuló, el plan no se activa.
-3. **Por confirmar:** el plan empieza el día en que se activa, como hoy, para que el socio no pierda los días en que no pudo entrar.
+3. Un plan recuperado empieza según `gym.recovered_subscription_start`, con el valor guardado al fallar por primera vez. Una activación sin fallas no cambia.
+4. Con **fecha de pago**, un plan muy corto recuperado tarde puede quedar vencido al activarse.
 
 ## 6. Diseño técnico
 
@@ -63,18 +65,21 @@ Hay un segundo riesgo: anular una venta cuyo descuento falló **devuelve al stoc
   - `domain`: `RecoverableProcess` con sus estados `RETRYING`, `NEEDS_ATTENTION` y `RESOLVED`, y la política de espera.
   - `application`: registrar fallo, marcar resuelto, reintentar los vencidos y reintentar a mano.
   - `infrastructure`: tarea programada, JPA y adaptador de Spring Modulith.
-  - `.api`: `ProcessFailureRecorder` y `FailedProcessQueryApi`.
+  - `.api`: `ProcessRecovery` (ejecuta un oyente y registra su resultado) y `FailedProcessQueryApi`.
+- **`modules.inventory.internal.orderstock`** (nuevo, hexagonal estricta): constancia por venta y regla del conteo posterior.
+- **Stock insuficiente:** antes se perdía sin aviso; ahora también se registra y se reintenta.
 - **Reenvío:** se usa el de Spring Modulith, filtrado por los identificadores vencidos. No se usa su lote por defecto: aplica el límite antes del filtro, y las fallas excluidas podrían bloquear a las demás.
 - **Identificador fijo por oyente** (`@ApplicationModuleListener(id = …)`): renombrar una clase no pierde eventos, y las fallas antiguas quedan fuera porque tienen otro identificador.
-- **Migración `V65`** (número por reservar al implementar):
-  - `failed_processes`: empresa, sucursal, proceso, referencia, ticket, intentos, próximo intento, último error y estado. Única por proceso y referencia.
-  - `order_stock_applications`: empresa, venta, operación y resultado por producto (`APPLIED`, `COVERED_BY_COUNT`, `CANCELLED_BEFORE_APPLY`). Única por empresa, venta y operación.
+- **Migración `V65`:**
+  - `failed_processes`: empresa, sucursal, proceso, referencia, ticket, intentos, próximo intento, último error, regla vigente al fallar (`policy`) y estado. Única por empresa, referencia y proceso.
+  - `order_stock_applications`: empresa, venta y operación. Única por esos tres datos.
+  - `order_stock_application_lines`: resultado por producto (`APPLIED`, `COVERED_BY_COUNT`, `CANCELLED_BEFORE_APPLY`) y fecha del conteo.
 - **Ventas anteriores a `V65`:** no tienen constancia. Para anularlas se usa el Kardex: si hay salida por esa venta, se devuelve.
-- **API:** `GET /platform/failed-processes` y `POST /platform/failed-processes/{id}/retry` (plataforma); `GET /inventory/pending-deductions` (permiso de lectura de Inventario, solo sus sucursales).
+- **API:** `GET /api/v1/backoffice/observability/failed-processes` y `POST …/{id}/retry` (plataforma, con auditoría); `GET /api/v1/inventory/pending-deductions?coveredByCount=` (permiso de lectura de Inventario, solo sus sucursales).
 
 ## 7. Pantallas
 
-Se prototipan en Stitch antes de construirlas.
+Prototipos en Stitch `TectonERP`, por validar: "Inventario — Ventas sin descontar", su versión móvil "Cubiertas por un conteo" y "Backoffice — Procesos fallidos".
 
 - **Backoffice → Observabilidad → Procesos fallidos:** empresa, proceso, ticket, intentos, último error y botón Reintentar.
 - **ERP → Inventario → Ventas sin descontar:** ticket, fecha, productos, estado y, si aplica, la nota del conteo. Solo lectura y sin errores técnicos. La opción muestra un número cuando algo requiere atención.
@@ -93,3 +98,9 @@ Se prototipan en Stitch antes de construirlas.
 1. Constancia por venta y anulación correcta. Resuelve por sí sola el stock inflado al anular.
 2. Reintento automático de Inventario y Membresías.
 3. Pantallas del Backoffice y del ERP.
+
+Estado: 1 y 2 terminados, con las consultas de 3.
+
+## 10. Por decidir
+
+Un producto cubierto por un conteo cuya venta se anula **después** de ese conteo: hoy no se devuelve, y si volvió físicamente al estante el stock queda corto hasta el siguiente conteo. Propuesta: devolverlo cuando la anulación es posterior al conteo.

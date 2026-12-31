@@ -80,7 +80,8 @@ sequenceDiagram
             %% 7. Consumidores @ApplicationModuleListener
             par Procesamiento Asíncrono Persistente
                 Outbox-)InvListener: OrderPaidEvent (items, componentDishIds, modifiers)
-                InvListener->>InvListener: KardexService.processOrderDeduction() según estrategia
+                InvListener->>InvListener: KardexService.processOrderDeduction() según estrategia + constancia (V65)
+                Note over InvListener: Si falla, core.recovery lo registra y reintenta<br/>a 2 min, 10 min, 30 min, 2 h y 12 h
             and
                 Outbox-)BoListener: OrderPaidEvent
                 BoListener->>BoListener: Incrementar tenant_daily_telemetry (orders_count, gross_sales)
@@ -99,6 +100,8 @@ sequenceDiagram
    - El decremento atómico de cupos (`DailyMenuPublicApi.enforceAndDecrementQuota`) suma cantidades tanto de `dishId` como de cada `selectedDishId` en `selections` (o `componentDishIds`).
 3. **Invariante de Turno y Contrato RFC 7807 (`ADR-0013`):**
    - Si la caja de la sucursal no tiene un turno `OPEN`, `ShiftRequiredException` responde `409 Conflict` con `errorCode: "SHIFT_REQUIRED_ERROR"` y `type: "https://api.restaurant.com/errors/shift-required"`.
+
+4. **Reintento del descuento (`V65`, `ADR-0046`):** la constancia por venta (`order_stock_applications`) evita descontar dos veces. Un producto contado después de la venta no se descuenta y queda anotado.
 
 ## Enlaces Relacionados
 

@@ -830,6 +830,14 @@ class OrderServiceImpl implements PosPublicApi {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isOrderCancelled(UUID tenantId, UUID orderId) {
+        return orderRepository.findByIdAndTenantId(orderId, tenantId)
+            .map(order -> "CANCELLED".equals(order.getOrderStatus()))
+            .orElse(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ShiftSalesSummaryDto getShiftSalesSummary(UUID tenantId, UUID cashShiftId) {
         if (tenantId == null || cashShiftId == null) {
             return new ShiftSalesSummaryDto(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0);
