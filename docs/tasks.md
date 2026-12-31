@@ -74,7 +74,7 @@ last_updated: "2026-12-31"
 - [x] **TASK-1121 / TASK-1122:** Skills `deploy-staging` / `deploy-production`, fix `ParameterCacheService` y liberación **`v1.1.1`** en Producción (`tecton.work`).
 - [x] **TASK-1130 [DEVEX/AGENTS] (2026-12-31):** Integración de Claude Code con SSOT `.agents/`: `CLAUDE.md` (imports de `AGENTS.md` y reglas), symlink `.claude/skills`, 4 subagentes wrapper en `.claude/agents/` y permisos de proyecto en `.claude/settings.json` (`git push` y lectura de secretos denegados).
 - [x] **TASK-1132 [DESIGN-SYSTEM/STITCH/DOCS] (2026-12-31):** Reglas de diseño en `.agents/rules/design-governance.md` (Design System v3 en toda la UI, Stitch por defecto en `PowerFit Gym POS & Attendance`, chips en el Topbar, drawer relativo y lista de revisión de prototipos) y `05_design_system.md` puesto al día con los 8 temas, el UI Kit completo y los dos niveles de drawer.
-- [x] **TASK-1133 [ARQ/HEXAGONAL/DOCS] (2026-12-31):** Arquitectura hexagonal estricta como regla general (`architectural-governance.md` §12): obligatoria en módulos nuevos y en flujos que se creen o rehagan. `TASK-1129` conserva la auditoría y migración del código restante.
+- [x] **TASK-1133 [ARQ/HEXAGONAL/DOCS] (2026-12-31):** Arquitectura hexagonal estricta como regla general (`architectural-governance.md` §12): transición gradual desde el enfoque híbrido inicial; obligatoria en código nuevo y, en el existente, al trabajar cada módulo y previa consulta con el ingeniero. `TASK-1129` conserva la auditoría general.
 
 ---
 
@@ -92,5 +92,5 @@ last_updated: "2026-12-31"
 - [ ] **TASK-1102 (`PB-116`):** Análisis técnico de capacidades nativas de PostgreSQL 19.
 - [ ] **TASK-1022:** Bucket/storage para distribución automática de `tecton-kiosk-bridge`.
 - [ ] **BUG-1101:** Revisar `REPORTS_CENTER` por defecto en plantilla vertical `GYM`.
-- [ ] **TASK-1129 [ARQ/HEXAGONAL] [BACKEND] *(Sprint 12+; lo nuevo y lo rehecho ya se rige por la regla general de `TASK-1133`)*:** Auditar y adoptar progresivamente **Arquitectura Hexagonal estricta** (`domain/` puro Java sin JPA/Spring Web + `application/` + `infrastructure/` + reglas ArchUnit) en el resto de módulos backend tomando como plantilla de referencia `modules.compensation` (`TASK-1125`).
+- [ ] **TASK-1129 [ARQ/HEXAGONAL] [BACKEND] *(Sprint 12+; el código nuevo ya se rige por la regla general de `TASK-1133`)*:** Auditar y adoptar progresivamente **Arquitectura Hexagonal estricta** (`domain/` puro Java sin JPA/Spring Web + `application/` + `infrastructure/` + reglas ArchUnit) en el resto de módulos backend tomando como plantilla de referencia `modules.compensation` (`TASK-1125`).
 - [ ] *(Futuro `PB-120`)* Estudio e implementación de `PERIOD_CAP` y expansión completa de `ASSIGNED_CAPACITY` en compensaciones, más revisión evolutiva del esquema de `attendance_logs`.

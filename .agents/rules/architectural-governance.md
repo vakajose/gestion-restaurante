@@ -89,7 +89,9 @@ Este documento establece las directrices técnicas obligatorias para `backend/`,
 ---
 
 ## 12. Arquitectura Hexagonal Estricta (`backend/`)
-- **Alcance:** obligatoria en todo módulo nuevo y en todo flujo que se cree o se rehaga dentro de un módulo existente. El código que no se toca no se migra por adelantado; la migración restante se planifica en `TASK-1129`. Los *hotfixes* acotados no obligan a migrar.
+- **Contexto:** el proyecto empezó con un enfoque pragmático, híbrido entre hexagonal y clean, adecuado a su tamaño inicial. Está en transición hacia hexagonal estricta de forma **gradual**, según las tareas y la necesidad, nunca de golpe.
+- **Código nuevo (obligatorio):** todo módulo, función o flujo nuevo nace con esta estructura.
+- **Código existente (progresivo y consultado):** se migra al trabajar en su módulo. Antes de hacerlo, el agente **siempre** lo menciona, explica alcance, beneficio y riesgo, y espera la aprobación del ingeniero. Sin ella, se respeta la estructura actual. La auditoría general está en `TASK-1129`.
 - **OBLIGATORIO:** dentro de `modules.<modulo>.internal`:
   1. **`domain/`:** reglas, estados e invariantes en Java puro. Sin Spring, JPA, Jackson, HTTP ni SQL.
   2. **`application/`:** casos de uso y puertos de salida (interfaces que implementa `infrastructure`). Aquí se abre la transacción y se publican los eventos.
