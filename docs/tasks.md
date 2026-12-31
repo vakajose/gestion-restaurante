@@ -77,6 +77,7 @@ last_updated: "2026-12-31"
   - [ ] **Parte Grupo 2 (almacenes):** `inventory_warehouses`, handler y formulario de `WAREHOUSE_EXTRACTION`, y cuadre de mostrador al cerrar. *Requiere validar antes los prototipos Stitch.*
   - [x] **Parte devoluciones:** toda devolución se registra en un turno abierto (`V66`, `refund_records`); en digital, quien autoriza elige de dónde sale el dinero; las anulaciones las decide quien supervisa turnos; drawer "Anular venta" y tabla de devoluciones del turno. Los permisos de almacenes y de Supervisión de Ventas (§7) quedan para las etapas 3 a 5. E2E actualizadas, sin ejecutar.
     - Caso sin definir, sin cambios: una devolución en efectivo puede superar el efectivo que hay en la caja, igual que antes.
+- [ ] **TASK-1146 [CORE/ARQ] [ANÁLISIS] *(futura)*:** Evaluar qué conceptos suben a nivel de empresa y cuáles quedan por sucursal (disciplinas, entre otros). Mientras tanto, un plan de varias sucursales solo admite disciplinas comunes a todas (decidido el 31/12/2026).
 - [ ] **TASK-1118 [INVENTORY/CATALOG/AUTO-PARAM] [BACKEND/FRONTEND] *(retenida en Sprint 11)*:** Evaluar e implementar **Opción C** parametrizable por empresa (`inventory.auto_publish_merchandise_to_catalog`, default `false` para restaurantes y activable en gimnasios/retail).
 
 ---

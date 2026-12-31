@@ -114,6 +114,14 @@ public sealed interface AttributionOutcome {
    - **`PRIORITY_CASCADE`:** Desacoplada de Capa 0; lee `membership_plan_disciplines` y aplica su sub-configuración:
      - `orderingMode`: `PLAN_PRIORITY_FIRST` *(usa `attribution_priority` + `daily_limit` del plan)* o `CHRONOLOGICAL_ORDER`.
      - Ventana de tolerancia configurable **`[-preClassToleranceMinutes, +postClassToleranceMinutes]`** (ej. `-15 min` antes de inicio / `+15 min` después de inicio; si `post` es `null` cubre toda la duración del turno).
+**Criterios de `PRIORITY_CASCADE`** (recuperados de la v3; confirmados el 31/12/2026):
+
+- **Candidatas:** las disciplinas del plan con un turno ese día que acepte la hora del ingreso. En una disciplina *De referencia* la ventana es la de tolerancia; en una *Libre*, todo el turno.
+- **Según prioridad del plan:** gana la de menor `attribution_priority` que todavía no alcanzó su `daily_limit` del día.
+- **Según orden de llegada:** ignora la prioridad y el cupo del plan; cada ingreso, en orden de llegada, va primero a las clases dirigidas activas y después a las áreas abiertas.
+- **Horario habitual del contrato:** la franja acepta desde los minutos previos hasta su fin. Se evalúa sobre todo el día antes de repartir cupos con la cascada.
+- **Un ingreso cuenta solo si un turno de esa disciplina lo cubre**, también cuando lo asigna el operador.
+
 3. **Estado `UNRESOLVED` (solo red de seguridad resiliente):** En operación normal con `PRIORITY_CASCADE` al final de la cadena, prácticamente el 100% resuelve automáticamente; `UNRESOLVED` solo actúa como *fail-safe* sin errores ni pagos inventados cuando el admin elige intencionalmente operar sin respaldo (ej. solo `["OPERATOR_OVERRIDE"]` o ingreso fuera de todo horario).
 
 ```mermaid
@@ -154,7 +162,26 @@ stateDiagram-v2
 2. **`multiAccessCapMode` (Alcance Sprint 11):**
    - Solo **`DAILY_BUDGET_SPLIT`** (tope de 1 cuota diaria dividida entre las $k$ entradas válidas del día en esa disciplina) y **`UNCAPPED`** (sin tope).
    - *(Diferido a sprint futuro: `PERIOD_CAP` y expansión completa de `ASSIGNED_CAPACITY`, ya que el cliente actual opera con `EFFECTIVE_ATTENDANCES`).*
+**Fórmulas** ([`ADR-0041` §7.2](../../adr/0041_staff_scheduling_and_operational_compensation.md)), con `P` = lo pagado y `P_k = P × peso_k / 100`:
+
+| Caso | Valor de un ingreso a la disciplina `k` |
+|---|---|
+| Paquete de sesiones | `P_k / sesiones` (el paquete admite varias disciplinas) |
+| Duración, asistencias efectivas | `P_k` prorrateado al período / asistencias válidas de la suscripción en `k` |
+| Duración, cupo asignado | `P_k / divisor` |
+
+- **`DAILY_BUDGET_SPLIT` solo actúa con cupo asignado:** `(P_k / divisor) / entradas válidas de ese día en k`. Es el valor por defecto. Con asistencias efectivas el reparto ya es exacto y no cambia.
+- **Planes sin disciplinas configuradas:** se calculan como hasta ahora.
+- **Ingresos pendientes de revisión:** no entran en ningún divisor ni se pagan.
+
 3. **Deduplicación por `(customerId, disciplineId)`:** Evita que dos ingresos legítimos en disciplinas distintas dentro de `scheduling.attendance_dedup_minutes` se descarten entre sí.
+
+---
+
+### 4.1 Casos decididos el 31/12/2026
+
+- **Planes de varias sucursales:** solo admiten disciplinas comunes a todas (sin sucursal propia), porque una disciplina de una sucursal no existe en las demás. Restricción temporal hasta revisar qué conceptos suben a nivel de empresa.
+- **Doble marcado en un plan combinado con cupo diario:** el segundo ingreso pasa a la siguiente disciplina. Se acepta; el operador puede corregirlo.
 
 ---
 
