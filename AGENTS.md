@@ -53,6 +53,12 @@
      2. **Registrar inmediatamente la tarea en `docs/tasks.md`** (creando un nuevo `TASK-XXX` o `BUG-XXX` si surgió ad-hoc y marcándolo `[x]`) y actualizar `docs/testing/inventario_de_pruebas.md` si cambió el conteo o cobertura de pruebas.
      3. **Ejecutar `git commit` local atómico automáticamente al finalizar la tarea** (staging selectivo solo de los archivos de esa tarea, usando *Conventional Commits* e incluyendo el ID `TASK-XXX`/`BUG-XXX`), dejando el árbol de trabajo limpio antes de entregar la respuesta final — manteniendo **estrictamente prohibido `git push`** sin orden directa del usuario.
      4. **Archivado al Cierre de Sprint / Versión Mayor:** Al cerrar un sprint o cortar `vX.Y.0`, archivar inmediatamente `docs/tasks.md` en `docs/project/sprints/sprint_XX_backlog.md`, sincronizar `docs/project/product_backlog/` y reiniciar `docs/tasks.md` limpio para el siguiente sprint (evitando tableros inflados).
+11. **Corte de Alcance y Casos No Especificados:**
+   - Al detectar un caso que la tarea no define, **marcarlo explícitamente** y presentarlo al usuario con: qué pasa, qué tan crítico es (alto, medio o bajo, y por qué), alternativas y una recomendación.
+   - Al menos una alternativa debe ser un **workaround** sin funcionalidad nueva: procedimiento manual, aviso en pantalla, restricción temporal, configuración existente, valor por defecto u otro.
+   - **PROHIBIDO** inferir la solución o ampliar la tarea para cubrirlo. Decide el usuario. Si elige una funcionalidad nueva, va como `TASK-XXX` propia, sin retrasar lo ya planificado del sprint.
+   - Mientras decide, seguir con el resto de la tarea. Detenerse solo si el caso la bloquea o afecta dinero, seguridad o algo irreversible.
+   - Registrar el caso y lo decidido en la especificación o en la tarea de `docs/tasks.md`.
 
 ## 3. Git Flow, 4 Ambientes, Worktrees y Quality Gates
 - **Ramas y Tags (`ci.yml`, `cd-staging.yml`, `cd-production.yml`):**
@@ -83,4 +89,4 @@
 - `/ub-mode`: Disciplina obligatoria de implementación progresiva y pruebas honestas (*First Make it Work $\rightarrow$ Then Make it Right $\rightarrow$ Follow Practice*, TDD + V-Model).
 - `/diagram-design`: Generación de diagramas editoriales HTML/SVG/PNG para manuales de usuario final (`docs/manuals/`).
 - `/boost`: Para concurrencia avanzada, Kardex o sincronización offline Dexie.
-- `/learn`: Para persistir preferencias o patrones corregidos por el usuario.
+- `/learn`: Para persistir preferencias o patrones corregidos por el usuario. Toda regla que el usuario dé a un agente se escribe aquí o en `.agents/`, para que valga para todos.

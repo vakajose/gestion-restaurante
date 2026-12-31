@@ -25,6 +25,6 @@
 
 - `/boost` → subir el nivel de esfuerzo, planificar antes en plan mode y cargar la skill pertinente (`offline-dexie-sync`, `spring-modulith-patterns`).
 - `/grill-me` → entrevistar al usuario con preguntas concretas (`AskUserQuestion`), una decisión a la vez, antes de congelar specs.
-- `/learn` → si es una regla del proyecto, proponer al usuario el cambio en `AGENTS.md` o `.agents/`; si es una preferencia personal, guardarla en la memoria de Claude (`/memory`).
+- `/learn` → toda regla o preferencia de trabajo que dé el usuario se escribe **siempre** en `AGENTS.md` o `.agents/`, en la misma tarea y sin que lo pida, para que Antigravity también la siga. La memoria de Claude puede repetirla, nunca ser el único lugar.
 
 **Precedencia:** el "Push to the main line" de `ub-mode` queda anulado por `AGENTS.md`: nunca `git push` sin orden explícita del usuario. Además está denegado en `.claude/settings.json`.

@@ -14,6 +14,8 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 ## 2. Proyecto de Stitch por defecto
 - **OBLIGATORIO:** Todo prototipo se genera en **`PowerFit Gym POS & Attendance`** (`16813916984018249661`), salvo que el usuario indique explícitamente otro proyecto.
 - **Alternativa autorizada (31/12/2026):** **`TectonERP`** (`1983076949992787988`), porque Stitch rechaza generar en PowerFit desde agentes. Usa el mismo Design System v3 (`Tecton Claro — Design System v3`), que se indica en cada generación.
+- **Corregir en sitio:** reunir todas las observaciones y cambiar solo lo observado en las pantallas existentes. Para ajustes pequeños, descargar el HTML, corregirlo y subirlo con `update_screen` al mismo id. Usar `edit_screens` solo para cambios de estructura, porque crea otra pantalla, y generar desde cero solo las que no existen.
+- **PROHIBIDO:** Acumular copias corregidas junto a las originales.
 - **PROHIBIDO:** Crear otro proyecto por iniciativa propia. Si Stitch rechaza la generación, detenerse e informar al usuario del error exacto.
 
 ---
@@ -21,6 +23,7 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 ## 3. Navegación interna: chips flotantes en el Topbar
 - **OBLIGATORIO:** Las secciones de un módulo se muestran como chips flotantes al centro del Topbar (`<app-module-context-chips>`, `05_design_system.md` §7).
 - **Subniveles:** al abrir un registro o un flujo (un turno, un cierre), las opciones hermanas se contraen y el mismo menú muestra `← Volver a …` y lo abierto, con `activeExtension`.
+- **Funciones secundarias:** no ocupan una opción de primer nivel. Se abren como subnivel desde un botón en la opción más relacionada, con un contador si hay pendientes.
 - **PROHIBIDO:** Pestañas subrayadas o barras de pestañas dentro del contenido, botones propios de volver, o repetir como título lo que ya indica la opción activa.
 
 ---

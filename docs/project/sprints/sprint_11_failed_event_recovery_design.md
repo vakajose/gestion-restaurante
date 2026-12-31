@@ -101,12 +101,13 @@ Prototipos aprobados en Stitch `TectonERP`: "Inventario — Ventas sin descontar
 
 Estado: terminado.
 
-## 10. Casos conocidos con comportamiento por defecto
+## 10. Casos no especificados
 
-Se dejan así a propósito. Solo se cambian si el usuario lo pide.
+**Decidido (31/12/2026):** si un conteo ya había restado el producto y la venta se anula después, el producto vuelve al stock.
 
-| Caso | Comportamiento |
-|---|---|
-| Producto cubierto por un conteo y venta anulada después | Se devuelve al stock (decidido el 31/12/2026). |
-| Venta que aún no descontó, contada y luego anulada | No mueve stock. Se corrige con el siguiente conteo. |
-| Plan muy corto recuperado tarde con fecha de pago | Puede quedar vencido al activarse. |
+**Por decidir.** Se muestra lo que ocurre hoy.
+
+| Caso | Qué ocurre hoy | Criticidad | Alternativas |
+|---|---|---|---|
+| Venta que aún no descontó, contada y luego anulada | La devolución no suma y el stock queda corto por esa cantidad | Baja: exige tres hechos seguidos | **Workaround (recomendado):** registrar la entrada como sobrante en Kardex y Bajas. Esperar al siguiente conteo. Sumarla automáticamente, en tarea propia |
+| Plan muy corto recuperado tarde con fecha de pago | La membresía puede activarse ya vencida | Media: el socio pagó y no puede entrar | **Workaround (recomendado):** poner `gym.recovered_subscription_start` en fecha de recuperación. Dar cortesía o extender a mano. Avisar al recuperarla, en tarea propia |
