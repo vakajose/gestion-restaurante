@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SubscriptionService } from '../../../core/services/subscription.service';
@@ -12,6 +12,10 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { FinanceService } from '../../../core/services/finance.service';
 import { HeldCartPayload, PosHeldCartsService } from '../../../core/services/pos-held-carts.service';
+import { AttributionService } from '../../../core/services/attribution.service';
+import { VisitReview } from '../../../core/models/attribution.models';
+import { AdjustVisitDrawerComponent } from './components/adjust-visit-drawer.component';
+import { ContractSchedulesDrawerComponent } from './components/contract-schedules-drawer.component';
 import { ComboDto, DishPriceDto } from '../../../core/models/catalog.models';
 import { ShiftAuthorizationDto } from '../../../core/models/finance.models';
 import {
@@ -46,6 +50,8 @@ import {
   selector: 'app-gym-reception',
   standalone: true,
   imports: [
+    AdjustVisitDrawerComponent,
+    ContractSchedulesDrawerComponent,
     CommonModule,
     FormsModule,
     PageWrapperComponent,
@@ -298,6 +304,14 @@ import {
                         @if (sub.status !== 'CANCELLED' && sub.status !== 'EXPIRED') {
                           <button
                             type="button"
+                            [attr.data-testid]="'schedules-sub-btn-' + sub.id"
+                            (click)="scheduleTarget.set(sub)"
+                            class="px-2 py-1 rounded border border-border bg-surface hover:border-primary text-[11px] font-semibold cursor-pointer"
+                          >
+                            Horarios
+                          </button>
+                          <button
+                            type="button"
                             (click)="cancelSubscription(sub)"
                             class="px-2 py-1 rounded border border-border bg-surface text-error hover:bg-lighterror text-[11px] font-semibold cursor-pointer"
                           >
@@ -345,6 +359,7 @@ import {
           </div>
           <div class="divide-y divide-border/80" data-testid="reception-attendance-logs">
             @for (log of logs(); track log.id) {
+              <div>
               <div class="px-4 py-3 flex items-start justify-between gap-2 text-xs hover:bg-surface-muted/40 transition-colors">
                 <div class="min-w-0 space-y-1">
                   <p class="font-bold text-link truncate">{{ log.customerName || 'Desconocido' }}</p>
@@ -371,6 +386,28 @@ import {
                   {{ log.decisionLabel || log.decision }}
                 </app-badge>
               </div>
+              @if (visits().get(log.id); as visit) {
+                <div class="px-4 pb-3 flex flex-wrap items-center gap-1.5 text-[11px]" [attr.data-testid]="'visit-disciplines-' + log.id">
+                  @if (visit.source === null) {
+                    <span class="px-1.5 py-0.5 rounded bg-lightwarning text-warning font-semibold">Pendiente de revisión</span>
+                  } @else {
+                    @for (name of disciplineNames(visit); track name) {
+                      <span class="px-1.5 py-0.5 rounded bg-lightprimary text-primary font-semibold">{{ name }}</span>
+                    }
+                    @if (visit.source === 'OPERATOR_OVERRIDE') {
+                      <span class="text-bodytext">Ajustado por operador</span>
+                    }
+                  }
+                  @if (visit.adjustable) {
+                    <button type="button" [attr.data-testid]="'adjust-visit-btn-' + log.id"
+                      (click)="adjustingVisit.set({ visit: visit, memberName: log.customerName || 'Socio' })"
+                      class="ml-auto font-semibold text-primary hover:underline cursor-pointer">
+                      Ajustar
+                    </button>
+                  }
+                </div>
+              }
+              </div>
             } @empty {
               <div class="p-8 text-center text-xs text-bodytext">Sin ingresos registrados aún.</div>
             }
@@ -388,6 +425,23 @@ import {
           ></app-table-pagination>
         </section>
       </div>
+
+      <app-contract-schedules-drawer
+        pageDrawer
+        [contract]="scheduleTarget()"
+        [branchId]="activeBranchId()"
+        [canManage]="canManageSubscriptions()"
+        (closed)="scheduleTarget.set(null)"
+      />
+
+      <app-adjust-visit-drawer
+        pageDrawer
+        [visit]="adjustingVisit()?.visit ?? null"
+        [memberName]="adjustingVisit()?.memberName ?? ''"
+        [timezone]="branchTimezone()"
+        (saved)="adjustingVisit.set(null); loadVisits()"
+        (closed)="adjustingVisit.set(null)"
+      />
 
       <!-- Drawer: Asignación de Plan / Venta POS / Autorización con Steppers Colapsables -->
       <app-drawer
@@ -705,6 +759,7 @@ export class ReceptionComponent implements OnInit {
   private readonly catalogService = inject(CatalogService, { optional: true });
   private readonly financeService = inject(FinanceService, { optional: true });
   private readonly posHeldCartsService = inject(PosHeldCartsService);
+  private readonly attributionService = inject(AttributionService);
   private readonly router = inject(Router, { optional: true });
 
   readonly dishes = signal<DishPriceDto[]>([]);
@@ -738,6 +793,11 @@ export class ReceptionComponent implements OnInit {
   readonly logsPage = signal<number>(0);
   readonly logsPageSize = signal<number>(8);
   readonly logsTotal = signal<number>(0);
+  readonly visits = signal<Map<string, VisitReview>>(new Map());
+  readonly adjustingVisit = signal<{ visit: VisitReview; memberName: string } | null>(null);
+  readonly scheduleTarget = signal<CustomerSubscriptionDto | null>(null);
+  readonly activeBranchId = computed(() => this.branchContextService.activeBranchId() || null);
+  readonly canManageSubscriptions = computed(() => this.authService?.hasPermission?.('subscriptions:manage') ?? true);
 
   readonly statusFilter = signal<SubscriptionStatus | ''>('');
   readonly expiringSoonOnly = signal<boolean>(false);
@@ -917,8 +977,42 @@ export class ReceptionComponent implements OnInit {
         const content = res?.content ?? [];
         this.logs.set(content);
         this.logsTotal.set(res?.totalElements ?? content.length);
+        this.loadVisits();
       },
     });
+  }
+
+  /** A qué disciplina cuentan los ingresos que se ven en la bitácora. */
+  loadVisits(): void {
+    const branchId = this.branchContextService.activeBranchId();
+    const days = this.logs()
+      .map((log) => formatDate(log.checkedInAt, 'yyyy-MM-dd', 'en-US', this.utcOffset(log.checkedInAt)))
+      .sort();
+    this.visits.set(new Map());
+    if (!branchId || days.length === 0 || !this.canSeeVisits()) return;
+    const last = days[days.length - 1];
+    const earliest = formatDate(Date.parse(`${last}T00:00:00Z`) - 30 * 86_400_000, 'yyyy-MM-dd', 'en-US', 'UTC');
+    this.attributionService.listVisits(branchId, days[0] > earliest ? days[0] : earliest, last).subscribe({
+      next: (rows) => this.visits.set(new Map(rows.map((row) => [row.attendanceId, row]))),
+      error: () => undefined,
+    });
+  }
+
+  disciplineNames(visit: VisitReview): string[] {
+    return visit.disciplineIds.map((id) => visit.options.find((o) => o.disciplineId === id)?.name ?? 'Disciplina');
+  }
+
+  private utcOffset(instant: string): string {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: this.branchTimezone(), timeZoneName: 'longOffset' })
+      .formatToParts(new Date(instant))
+      .find((part) => part.type === 'timeZoneName')?.value;
+    return name?.replace('GMT', '') || '+00:00';
+  }
+
+  private canSeeVisits(): boolean {
+    const auth = this.authService;
+    if (!auth?.hasPermission) return true;
+    return auth.hasPermission('compensation:read') || auth.hasPermission('compensation:override_attendance');
   }
 
   onLogsPageChange(nextPage: number): void {

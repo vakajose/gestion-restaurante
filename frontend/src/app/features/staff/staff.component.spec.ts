@@ -20,6 +20,7 @@ import {
   StaffSettlementBatchDto,
 } from '../../core/models/compensation.models';
 import { LifecycleImpactDto } from '../../core/models/lifecycle.models';
+import { AttributionService } from '../../core/services/attribution.service';
 
 describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
   let fixture: ComponentFixture<StaffComponent>;
@@ -326,6 +327,11 @@ describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
     archiveStaffMember: vi.fn(),
   };
 
+  const attributionMock = {
+    getRule: vi.fn(),
+    saveRule: vi.fn(),
+  };
+
   const schedulingServiceMock = {
     listDisciplines: vi.fn(),
     getCalendar: vi.fn(),
@@ -401,6 +407,10 @@ describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
     compensationServiceMock.voidSettlement.mockReturnValue(of({ ...mockBatch, status: 'VOIDED', statusLabel: 'Anulado' }));
     userServiceMock.getUsers.mockReturnValue(of([]));
     authServiceMock.hasPermission.mockReturnValue(true);
+    attributionMock.getRule.mockReturnValue(
+      of({ chain: ['PRIORITY_CASCADE'], ordering: 'PLAN_PRIORITY_FIRST', preMinutes: 15, postMinutes: 15, allowCashier: false })
+    );
+    attributionMock.saveRule.mockImplementation((_branch: string, rule: unknown) => of(rule));
 
     await TestBed.configureTestingModule({
       imports: [StaffComponent],
@@ -409,6 +419,7 @@ describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
         { provide: StaffService, useValue: staffServiceMock },
         { provide: SchedulingService, useValue: schedulingServiceMock },
         { provide: CompensationService, useValue: compensationServiceMock },
+        { provide: AttributionService, useValue: attributionMock },
         { provide: UserService, useValue: userServiceMock },
         { provide: BranchContextService, useValue: branchContextMock },
         { provide: AuthService, useValue: authServiceMock },
@@ -471,9 +482,27 @@ describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
         config: {
           sessionValuationBasis: 'ASSIGNED_CAPACITY',
           workingDaysDivisor: 26,
+          multiAccessCapMode: 'DAILY_BUDGET_SPLIT',
         },
       })
     );
+  });
+
+  it('muestra y cambia la regla de ingresos de la sucursal desde Políticas de Pago (TASK-1125)', () => {
+    component.setTab('policies');
+    fixture.detectChanges();
+    const el = (testId: string) => fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+    expect(el('attribution-rule-card').textContent).toContain('Prioridad automática');
+
+    el('change-attribution-rule-btn').click();
+    fixture.detectChanges();
+    el('rule-preset-manual').click();
+    fixture.detectChanges();
+    el('save-attribution-rule-btn').click();
+    fixture.detectChanges();
+
+    expect(attributionMock.saveRule).toHaveBeenCalledWith('branch-1', expect.objectContaining({ chain: ['OPERATOR_OVERRIDE'] }));
+    expect(el('attribution-rule-card').textContent).toContain('Solo asignación manual del operador');
   });
 
   it('muestra paginación en Coberturas y Excepciones', () => {

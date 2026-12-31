@@ -356,6 +356,21 @@
 
   <!-- PESTAÑA 3: CATÁLOGO REUTILIZABLE DE POLÍTICAS DE PAGO (1:N) -->
   @if (activeTab() === 'policies' && canReadCompensation()) {
+    @if (attributionRule(); as rule) {
+      <section class="tecton-card p-4 mb-4 flex flex-wrap items-center justify-between gap-3" data-testid="attribution-rule-card">
+        <div>
+          <h3 class="text-sm font-bold text-link">Cómo se cuentan los ingresos</h3>
+          <p class="text-xs text-bodytext">
+            {{ presetLabel(rule.chain) }} · regla única de esta sucursal para socios con planes de varias disciplinas
+          </p>
+        </div>
+        <button type="button" data-testid="change-attribution-rule-btn" (click)="attributionRuleOpen.set(true)"
+          class="px-3 py-1.5 rounded-md border border-border text-xs font-semibold text-link cursor-pointer hover:border-primary">
+          {{ canWriteCompensation() ? 'Cambiar' : 'Ver' }}
+        </button>
+      </section>
+    }
+
     <section class="tecton-card p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3 flex-1">
         <div class="min-w-[240px] flex-1 max-w-sm">
@@ -1175,6 +1190,16 @@
     </div>
   </app-drawer>
 
+  <app-attribution-rule-drawer
+    pageDrawer
+    [isOpen]="attributionRuleOpen()"
+    [rule]="attributionRule()"
+    [canWrite]="canWriteCompensation()"
+    [saving]="isSavingAttributionRule()"
+    (saved)="saveAttributionRule($event)"
+    (closed)="attributionRuleOpen.set(false)"
+  />
+
   <!-- DRAWER 2: CREAR / EDITAR POLÍTICA REUTILIZABLE DE PAGO -->
   <app-drawer
     pageDrawer
@@ -1294,6 +1319,22 @@
                 Si indicas un valor menor a los días del plan (por ejemplo <strong>26</strong> días hábiles), el costo del plan se dividirá entre ese número; si lo dejas vacío, se usarán los días calendario del plan.
               </p>
             </div>
+
+            <fieldset class="space-y-1.5" data-testid="cpol-cap">
+              <legend class="text-xs font-semibold text-link mb-1">Si el socio ingresa varias veces el mismo día</legend>
+              @for (opt of multiAccessCapOptions; track opt.value) {
+                <label class="flex items-center gap-2 text-xs text-link cursor-pointer">
+                  <input
+                    type="radio"
+                    name="multiAccessCap"
+                    [value]="opt.value"
+                    [ngModel]="catalogPolicyCap()"
+                    (ngModelChange)="catalogPolicyCap.set($event); catalogPolicyDrawerDirty.set(true)"
+                  />
+                  <span>{{ opt.label }}</span>
+                </label>
+              }
+            </fieldset>
           }
         </div>
       }

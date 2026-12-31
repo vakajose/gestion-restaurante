@@ -22,9 +22,17 @@ export type SettlementItemType =
   | 'MANUAL_DEDUCTION'
   | 'LEGACY_COMMISSION';
 
+export type MultiAccessCapMode = 'DAILY_BUDGET_SPLIT' | 'UNCAPPED';
+
+export const MULTI_ACCESS_CAP_OPTIONS: { value: MultiAccessCapMode; label: string }[] = [
+  { value: 'DAILY_BUDGET_SPLIT', label: 'Repartir cuota diaria entre ingresos del mismo día' },
+  { value: 'UNCAPPED', label: 'Sin tope diario (tarifa completa por ingreso)' },
+];
+
 export interface CompensationPolicyConfigDto {
   sessionValuationBasis?: SessionValuationBasis | null;
   workingDaysDivisor?: number | null;
+  multiAccessCapMode?: MultiAccessCapMode | null;
 }
 
 export interface CompensationPolicyDto {

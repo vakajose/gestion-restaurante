@@ -1,5 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Observable, map, of, switchMap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -34,6 +34,7 @@ import {
   StepSectionComponent,
   TablePaginationComponent,
 } from '../../../shared/components/ui';
+import { PlanDisciplinesEditorComponent } from './components/plan-disciplines-editor.component';
 
 interface EditableTriggerRow {
   triggerSource: TriggerSource;
@@ -47,6 +48,7 @@ interface EditableTriggerRow {
   selector: 'app-gym-plans',
   standalone: true,
   imports: [
+    PlanDisciplinesEditorComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -706,6 +708,27 @@ interface EditableTriggerRow {
               }
             </div>
           </app-step-section>
+
+          <!-- PASO 4: DISCIPLINAS Y REPARTO -->
+          <app-step-section
+            testId="plan-step-4"
+            [stepNumber]="4"
+            title="Disciplinas y reparto del plan"
+            subtitle="Opcional. Qué disciplinas incluye y cuánto de lo pagado toca a cada una."
+            [summary]="disciplinesSummary()"
+            [expanded]="activePlanStep() === 4"
+            [completed]="(disciplinesEditor()?.items()?.length ?? 0) > 0"
+            (headerClick)="activePlanStep.set(4)"
+          >
+            @if (drawerOpen()) {
+              <app-plan-disciplines-editor
+                [planId]="selectedPlan()?.id ?? null"
+                [planBranchId]="planBranchId()"
+                [branchId]="activeBranchId()"
+                (changed)="isDirty.set(true)"
+              />
+            }
+          </app-step-section>
         </div>
 
         <div drawerFooter class="flex items-center justify-end gap-2">
@@ -770,7 +793,10 @@ export class PlansComponent implements OnInit {
   readonly drawerOpen = signal<boolean>(false);
   readonly isDirty = signal<boolean>(false);
   readonly selectedPlan = signal<SubscriptionPlanDto | null>(null);
-  readonly activePlanStep = signal<1 | 2 | 3>(1);
+  readonly activePlanStep = signal<1 | 2 | 3 | 4>(1);
+  private readonly disciplinesEditor = viewChild(PlanDisciplinesEditorComponent);
+  readonly activeBranchId = computed(() => this.branchContextService.activeBranchId() || null);
+  readonly planBranchId = computed(() => (this.branchScope() === 'SINGLE_BRANCH' ? this.activeBranchId() : null));
 
   readonly planSearch = signal<string>('');
   readonly planStatusFilter = signal<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
@@ -919,6 +945,11 @@ export class PlansComponent implements OnInit {
   onPlanStatusFilterChange(status: 'ALL' | 'ACTIVE' | 'INACTIVE'): void {
     this.planStatusFilter.set(status);
     this.plansPage.set(0);
+  }
+
+  disciplinesSummary(): string {
+    const count = this.disciplinesEditor()?.items().length ?? 0;
+    return count === 0 ? 'Sin disciplinas' : `${count} disciplina${count === 1 ? '' : 's'}`;
   }
 
   openCreateDrawer(): void {
@@ -1119,6 +1150,10 @@ export class PlansComponent implements OnInit {
     if (!this.name().trim() || this.isSaving()) {
       return;
     }
+    if (this.disciplinesEditor()?.error()) {
+      this.activePlanStep.set(4);
+      return;
+    }
     this.isSaving.set(true);
     const activeBranchId = this.branchContextService.activeBranchId() || null;
 
@@ -1150,17 +1185,24 @@ export class PlansComponent implements OnInit {
     };
 
     const existing = this.selectedPlan();
+    const editor = this.disciplinesEditor();
     const save$ = existing
       ? this.subscriptionService.updatePlan(existing.id, payload)
       : this.subscriptionService.createPlan(payload);
+    // Si el plan pasa a varias sucursales, primero quedan sus disciplinas comunes: así el cambio de alcance es válido.
+    const disciplinesFirst$ =
+      existing && editor && payload.branchScope !== 'SINGLE_BRANCH' ? editor.save(existing.id) : of(null);
+    let savedPlanId: string | null = null;
 
-    save$.subscribe({
-      next: (savedPlan) => {
-        const validTriggers = this.editableTriggers().filter(
-          (t) => t.triggerSource === 'CUSTOMER_ONBOARDING' || !!t.catalogItemId
-        );
-        this.subscriptionService
-          .replaceTriggers(savedPlan.id, {
+    disciplinesFirst$
+      .pipe(
+        switchMap(() => save$),
+        switchMap((savedPlan) => {
+          savedPlanId = savedPlan.id;
+          const validTriggers = this.editableTriggers().filter(
+            (t) => t.triggerSource === 'CUSTOMER_ONBOARDING' || !!t.catalogItemId
+          );
+          return this.subscriptionService.replaceTriggers(savedPlan.id, {
             triggers: validTriggers.map((t) => ({
               triggerSource: t.triggerSource,
               catalogItemId: t.triggerSource === 'CATALOG_ITEM' ? t.catalogItemId : null,
@@ -1168,24 +1210,27 @@ export class PlansComponent implements OnInit {
               quantityMultiplier: t.quantityMultiplier,
               isActive: t.isActive,
             })),
-          })
-          .subscribe({
-            next: (finalPlan) => {
-              this.isSaving.set(false);
-              this.isDirty.set(false);
-              this.selectedPlan.set(finalPlan);
-              this.loadPlans();
-              this.notificationService?.show('success', 'Plan y disparadores guardados correctamente.');
-            },
-            error: () => {
-              this.isSaving.set(false);
-            },
           });
-      },
-      error: () => {
-        this.isSaving.set(false);
-      },
-    });
+        }),
+        switchMap((finalPlan) => (editor ? editor.save(finalPlan.id).pipe(map(() => finalPlan)) : of(finalPlan)))
+      )
+      .subscribe({
+        next: (finalPlan) => {
+          this.isSaving.set(false);
+          this.isDirty.set(false);
+          this.selectedPlan.set(finalPlan);
+          this.loadPlans();
+          this.notificationService?.show('success', 'Plan y disparadores guardados correctamente.');
+        },
+        error: () => {
+          this.isSaving.set(false);
+          // El plan ya existe: seguir sobre él evita crearlo dos veces al reintentar.
+          if (!existing && savedPlanId) {
+            this.drawerOpen.set(false);
+            this.loadPlans();
+          }
+        },
+      });
   }
 
   togglePlanStatus(plan: SubscriptionPlanDto): void {

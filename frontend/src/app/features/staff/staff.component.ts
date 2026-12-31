@@ -35,6 +35,10 @@ import { SchedulingService } from '../../core/services/scheduling.service';
 import { CompensationService } from '../../core/services/compensation.service';
 import { UserService } from '../../core/services/user.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { AttributionService } from '../../core/services/attribution.service';
+import { AttributionRule } from '../../core/models/attribution.models';
+import { MULTI_ACCESS_CAP_OPTIONS, MultiAccessCapMode } from '../../core/models/compensation.models';
+import { AttributionRuleDrawerComponent, presetLabel } from './components/attribution-rule-drawer.component';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import {
@@ -79,6 +83,7 @@ export function formatStaffUiDate(isoDate?: string | null): string {
   selector: 'app-staff',
   standalone: true,
   imports: [
+    AttributionRuleDrawerComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -99,6 +104,7 @@ export class StaffComponent implements OnInit {
   private readonly staffService = inject(StaffService);
   private readonly schedulingService = inject(SchedulingService);
   private readonly compensationService = inject(CompensationService);
+  private readonly attributionService = inject(AttributionService);
   private readonly userService = inject(UserService, { optional: true });
   private readonly branchContextService = inject(BranchContextService);
   private readonly authService = inject(AuthService, { optional: true });
@@ -111,6 +117,8 @@ export class StaffComponent implements OnInit {
   readonly engagementTypeOptions = ENGAGEMENT_TYPE_OPTIONS;
   readonly compensationModeOptions = COMPENSATION_MODE_OPTIONS;
   readonly sessionValuationBasisOptions = SESSION_VALUATION_BASIS_OPTIONS;
+  readonly multiAccessCapOptions = MULTI_ACCESS_CAP_OPTIONS;
+  readonly presetLabel = presetLabel;
   readonly compensationPeriodOptions = COMPENSATION_PERIOD_OPTIONS;
   readonly settlementStatusOptions = SETTLEMENT_STATUS_OPTIONS;
 
@@ -307,6 +315,11 @@ export class StaffComponent implements OnInit {
   readonly catalogPolicyRate = signal<number>(40);
   readonly catalogPolicyBasis = signal<SessionValuationBasis>('EFFECTIVE_ATTENDANCES');
   readonly catalogPolicyWorkingDays = signal<number | null>(null);
+  readonly catalogPolicyCap = signal<MultiAccessCapMode>('DAILY_BUDGET_SPLIT');
+
+  readonly attributionRule = signal<AttributionRule | null>(null);
+  readonly attributionRuleOpen = signal(false);
+  readonly isSavingAttributionRule = signal(false);
   readonly catalogPolicyNotes = signal<string>('');
 
   readonly selectedModeDescription = computed<string>(
@@ -488,6 +501,7 @@ export class StaffComponent implements OnInit {
     if (this.canReadCompensation()) {
       this.loadCatalogPolicies();
       this.loadAllCurrentAssignments();
+      this.loadAttributionRule();
     }
     if (this.activeTab() === 'coverage') {
       this.loadCoverage();
@@ -522,6 +536,31 @@ export class StaffComponent implements OnInit {
         this.isLoadingPolicies.set(false);
       },
       error: () => this.isLoadingPolicies.set(false),
+    });
+  }
+
+  loadAttributionRule(): void {
+    const branchId = this.branchContextService.activeBranchId();
+    this.attributionRule.set(null);
+    if (!branchId) return;
+    this.attributionService.getRule(branchId).subscribe({
+      next: (rule) => this.attributionRule.set(rule),
+      error: () => undefined,
+    });
+  }
+
+  saveAttributionRule(rule: AttributionRule): void {
+    const branchId = this.branchContextService.activeBranchId();
+    if (!branchId) return;
+    this.isSavingAttributionRule.set(true);
+    this.attributionService.saveRule(branchId, rule).subscribe({
+      next: (saved) => {
+        this.attributionRule.set(saved);
+        this.isSavingAttributionRule.set(false);
+        this.attributionRuleOpen.set(false);
+        this.notificationService?.success('Regla de ingresos guardada.');
+      },
+      error: () => this.isSavingAttributionRule.set(false),
     });
   }
 
@@ -852,6 +891,7 @@ export class StaffComponent implements OnInit {
     this.catalogPolicyRate.set(40);
     this.catalogPolicyBasis.set('EFFECTIVE_ATTENDANCES');
     this.catalogPolicyWorkingDays.set(null);
+    this.catalogPolicyCap.set('DAILY_BUDGET_SPLIT');
     this.catalogPolicyNotes.set('');
     this.catalogPolicyDrawerDirty.set(false);
     this.catalogPolicyDrawerOpen.set(true);
@@ -865,6 +905,7 @@ export class StaffComponent implements OnInit {
     this.catalogPolicyRate.set(pol.rateAmount);
     this.catalogPolicyBasis.set(pol.config?.sessionValuationBasis ?? 'EFFECTIVE_ATTENDANCES');
     this.catalogPolicyWorkingDays.set(pol.config?.workingDaysDivisor ?? null);
+    this.catalogPolicyCap.set(pol.config?.multiAccessCapMode ?? 'DAILY_BUDGET_SPLIT');
     this.catalogPolicyNotes.set(pol.notes ?? '');
     this.catalogPolicyDrawerDirty.set(false);
     this.catalogPolicyDrawerOpen.set(true);
@@ -891,6 +932,9 @@ export class StaffComponent implements OnInit {
                 this.catalogPolicyBasis() === 'ASSIGNED_CAPACITY' && this.catalogPolicyWorkingDays()
                   ? Math.max(1, Number(this.catalogPolicyWorkingDays()))
                   : null,
+              ...(this.catalogPolicyBasis() === 'ASSIGNED_CAPACITY'
+                ? { multiAccessCapMode: this.catalogPolicyCap() }
+                : {}),
             }
           : null,
       notes: this.catalogPolicyNotes().trim() || null,

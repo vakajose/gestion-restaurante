@@ -18,6 +18,8 @@ import { ConfigurationService } from '../../core/services/configuration.service'
 import { AccessAudioService } from '../../core/services/access-audio.service';
 import { FinanceService } from '../../core/services/finance.service';
 import { PosHeldCartsService } from '../../core/services/pos-held-carts.service';
+import { AttributionService } from '../../core/services/attribution.service';
+import { SchedulingService } from '../../core/services/scheduling.service';
 import { Router } from '@angular/router';
 
 describe('Gym Feature Views Suite (N2)', () => {
@@ -179,6 +181,20 @@ describe('Gym Feature Views Suite (N2)', () => {
     }),
   };
 
+  const attributionMock = {
+    listVisits: vi.fn(),
+    getPlanDisciplines: vi.fn(),
+    savePlanDisciplines: vi.fn(),
+    getSchedules: vi.fn(),
+    disciplineWarnings: vi.fn(),
+  };
+
+  const schedulingMock = {
+    listDisciplines: vi.fn(),
+    listSpaces: vi.fn(),
+    listTemplates: vi.fn(),
+  };
+
   const authMock = {
     enableKioskKeepAlive: vi.fn(),
     disableKioskKeepAlive: vi.fn(),
@@ -207,10 +223,20 @@ describe('Gym Feature Views Suite (N2)', () => {
     localStorage.clear();
     authMock.hasPermission.mockReturnValue(true);
     authMock.hasRole.mockReturnValue(true);
+    attributionMock.listVisits.mockReset().mockReturnValue(of([]));
+    attributionMock.getPlanDisciplines.mockReset().mockReturnValue(of([]));
+    attributionMock.savePlanDisciplines.mockReset().mockReturnValue(of([]));
+    attributionMock.getSchedules.mockReset().mockReturnValue(of([]));
+    attributionMock.disciplineWarnings.mockReset().mockReturnValue(of([]));
+    schedulingMock.listDisciplines.mockReset().mockReturnValue(of([{ id: 'cf', name: 'CrossFit', branchId: null }]));
+    schedulingMock.listSpaces.mockReset().mockReturnValue(of([]));
+    schedulingMock.listTemplates.mockReset().mockReturnValue(of([]));
     await TestBed.configureTestingModule({
       imports: [MembersComponent, PlansComponent, ReceptionComponent, KioskComponent],
       providers: [
         provideRouter([]),
+        { provide: AttributionService, useValue: attributionMock },
+        { provide: SchedulingService, useValue: schedulingMock },
         { provide: CustomerService, useValue: customerMock },
         { provide: SubscriptionService, useValue: subscriptionMock },
         { provide: AccessControlService, useValue: accessMock },
@@ -398,6 +424,53 @@ describe('Gym Feature Views Suite (N2)', () => {
         maxCheckinsPerDay: 2,
       })
     );
+  });
+
+  const click = (fixture: { nativeElement: HTMLElement; detectChanges(): void }, testId: string) => {
+    (fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement).click();
+    fixture.detectChanges();
+  };
+
+  it('PlansComponent guarda las disciplinas junto con el plan nuevo (TASK-1125)', () => {
+    subscriptionMock.createPlan.mockReturnValue(of({ id: 'plan-new-2', name: 'Combo', planMode: 'DURATION', branchScope: 'SINGLE_BRANCH', triggers: [] }));
+    subscriptionMock.replaceTriggers.mockReturnValue(of({ id: 'plan-new-2', name: 'Combo', planMode: 'DURATION', branchScope: 'SINGLE_BRANCH', triggers: [] }));
+    const fixture = TestBed.createComponent(PlansComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateDrawer();
+    fixture.componentInstance.name.set('Combo');
+    fixture.detectChanges();
+
+    click(fixture, 'add-discipline-btn');
+    fixture.componentInstance.savePlan();
+
+    expect(attributionMock.savePlanDisciplines).toHaveBeenCalledWith('plan-new-2', [
+      expect.objectContaining({ disciplineId: 'cf', revenueWeightPct: 100 }),
+    ]);
+  });
+
+  it('ReceptionComponent muestra en la bitácora a qué disciplina cuenta cada ingreso y permite ajustarlo (TASK-1125)', () => {
+    attributionMock.listVisits.mockReturnValue(
+      of([
+        {
+          attendanceId: 'log-den-1',
+          checkedInAt: '2026-12-17T14:00:00Z',
+          source: null,
+          disciplineIds: [],
+          options: [{ disciplineId: 'cf', name: 'CrossFit' }],
+          adjustable: true,
+        },
+      ])
+    );
+    const fixture = TestBed.createComponent(ReceptionComponent);
+    fixture.detectChanges();
+
+    expect(attributionMock.listVisits).toHaveBeenCalledWith('b1', '2026-12-17', '2026-12-17');
+    expect(fixture.nativeElement.querySelector('[data-testid="visit-disciplines-log-den-1"]').textContent).toContain(
+      'Pendiente de revisión'
+    );
+    click(fixture, 'adjust-visit-btn-log-den-1');
+
+    expect(fixture.nativeElement.querySelector('[data-testid="adjust-visit-drawer"]').textContent).toContain('CrossFit');
   });
 
   it('ReceptionComponent muestra KPIs y ejecuta check-in rápido', async () => {
