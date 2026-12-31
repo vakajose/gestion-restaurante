@@ -52,7 +52,7 @@ graph TD
         SDD02["[02_backend_spec.md](./sdd/02_backend_spec.md)<br/>Backend & Contratos .api"]
         SDD03["[03_frontend_spec.md](./sdd/03_frontend_spec.md)<br/>Angular 22 & Dexie"]
         SDD04["[04_database_schema.md](./sdd/04_database_schema.md)<br/>Catálogo 56 Tablas V1-V24"]
-        SDD05["[05_design_system.md](./sdd/05_design_system.md)<br/>TailwindAdmin v3.0 (13 UI Kit)"]
+        SDD05["[05_design_system.md](./sdd/05_design_system.md)<br/>Design System v3 y UI Kit"]
     end
 
     subgraph SecManuals["📘 05. Manuales y Procesos (manuals/ & business-processes/)"]
@@ -135,7 +135,7 @@ graph TD
 - [**`02_backend_spec.md`**](./sdd/02_backend_spec.md): Contratos `.api` verificados, perfiles (`dev`/`testing-local`/`staging`/`prod`/`test`), 20 parámetros y endpoints REST.
 - [**`03_frontend_spec.md`**](./sdd/03_frontend_spec.md): Angular 22 (`provideZonelessChangeDetection()`, `ReactiveFormsModule`/`FormsModule` con Signals), rutas reales, `apiBaseUrlInterceptor` + `runtime-env.ts` y store `RestaurantPosDb` (`appDb`).
 - [**`04_database_schema.md`**](./sdd/04_database_schema.md): Catálogo maestro de las **56 tablas** y migraciones Flyway **`V1`–`V24`**.
-- [**`05_design_system.md`**](./sdd/05_design_system.md): Sistema visual **TailwindAdmin v3.0**, variables CSS en caliente, shell colapsable y los **13 componentes UI Kit**.
+- [**`05_design_system.md`**](./sdd/05_design_system.md): Sistema visual **Design System v3**: temas curados, chips en el Topbar, drawers en dos niveles y UI Kit.
 
 ### 📘 5. Manuales Operativos (`manuals/`) y Procesos de Negocio (`business-processes/`)
 - **Manuales para Restaurante (`manuals/restaurante/`):** [**Índice Restaurante**](./manuals/restaurante/README.md)

@@ -6,6 +6,7 @@
 @.agents/rules/architectural-governance.md
 @.agents/rules/multi-agent-squad-protocol.md
 @.agents/rules/testing-governance.md
+@.agents/rules/design-governance.md
 
 ## Equivalencias Claude Code
 

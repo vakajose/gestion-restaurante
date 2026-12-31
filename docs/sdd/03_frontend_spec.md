@@ -72,7 +72,7 @@ Todo acceso a IndexedDB está aislado en el Data Access Layer (`frontend/src/app
 
 ## 4. Ergonomía Móvil, Seguridad de Sesiones y Capacidades UI
 
-- **TailwindAdmin v3.0 & UI Kit:** 13 componentes standalone en `shared/components/ui/` + `BottomSheetComponent` (`app-bottom-sheet`) para comanda móvil y tarjetas de inventario (`ADR-0012`, [05_design_system.md](05_design_system.md)).
+- **Design System v3 y UI Kit:** componentes standalone en `shared/components/ui/` + `BottomSheetComponent` (`app-bottom-sheet`) para comanda móvil y tarjetas de inventario (`ADR-0012`, [05_design_system.md](05_design_system.md)).
 - **Modo Offline Silencioso:** En estado normal online sin pendientes no ocupa espacio vertical; si `!isOnline()` o `pendingCount() > 0`, muestra la barra ámbar con el contador local.
 - **Vistas POS y Catálogo Visual:** Selector triple (`'grid'` | `'compact'` | `'list'`) inicializado desde `pos.display_dish_images` con persistencia en `localStorage`, recorte WebP 4:3 (`<app-image-cropper-modal>`), `<app-emoji-picker>`, asistente de SKU secuencial y selección dinámica de bloques `MENU_COURSE` en combos y menús diarios.
 - **Módulo de Inactividad y Salvaguarda Kiosko (`IdleTimerService` — [ADR-0035](../adr/0035_httponly_cookie_ram_session_offline_kiosk_safeguards.md)):** Monitorea actividad (`mousemove`, `keydown`, `click`, `scroll`, `touchstart`) y dispara `InactivityWarningModalComponent` con cuenta regresiva de `120` segundos. Expone `KIOSK_EXEMPT_PERMISSION = 'access:checkin_kiosk'`, `isKioskExempt`, `setKioskExemption()` y `evaluateKioskExemption()`, integrados con `AuthService.enableKioskKeepAlive()` / `disableKioskKeepAlive()` para mantener vivas futuras terminales Kiosko `GYM` mediante silent refresh continuo mientras haya conectividad.

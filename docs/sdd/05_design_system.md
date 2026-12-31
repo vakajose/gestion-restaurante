@@ -1,5 +1,5 @@
 ---
-title: "05. Sistema de Diseño - Especificación TailwindAdmin v3.0 (Dynamic Theme & UI Kit)"
+title: "05. Sistema de Diseño v3 (v3.2) — Temas, Shell y UI Kit"
 category: "sdd"
 tags:
   - sdd
@@ -8,22 +8,22 @@ tags:
   - ui-kit
   - solar-icons
   - dynamic-themes
-last_updated: "2026-11-17"
+last_updated: "2026-12-31"
 status: "verified"
 ---
 
-# 05. Sistema de Diseño - Especificación TailwindAdmin v3.0 (Dynamic Theme & UI Kit)
+# 05. Sistema de Diseño v3 (v3.2) — Temas, Shell y UI Kit
 
 > [!IMPORTANT]
-> Esta especificación define la arquitectura visual **v3.0** del ERP basada en **TailwindAdmin**, incorporando el **Motor de Temas Dinámico en Caliente (`CSS Custom Properties`)**, el **Shell Colapsable Universal (`270px` / `76px` / `0px`)**, la **Escala Canónica de Capas (`z-index`)**, la **Iconografía Vectorial Offline-First (`Solar` / `Tabler`)** y la **Suite de 13 Componentes Web Standalone (`UI Kit`)** en `frontend/src/app/shared/components/ui/` (más `BottomSheetComponent` en `shared/components/bottom-sheet/`). Ver [ADR-0014](../adr/0014_tailwindadmin_v3_dynamic_theme_and_uikit.md).
+> Especificación visual vigente del ERP: **8 temas curados `60-30-10`**, Topbar transparente con **chips contextuales**, **drawers en dos niveles**, escala de capas, iconografía offline y **UI Kit** en `frontend/src/app/shared/components/ui/`. Es de uso obligatorio en toda la interfaz: ver [design-governance.md](../../.agents/rules/design-governance.md). Origen: [ADR-0014](../adr/0014_tailwindadmin_v3_dynamic_theme_and_uikit.md) y [ADR-0037](../adr/0037_design_system_v31_curated_themes_transparent_shell_and_drawers.md).
 > *(Para el sistema visual en React 19 del Backoffice SaaS con variables `--bo-*` y `darkMode: 'class'`, ver [04_backoffice_frontend_react_spec.md](../backoffice/sdd/04_backoffice_frontend_react_spec.md)).*
 
 ---
 
 ## 1. Identidad Visual y Principios de Diseño
 
-1. **Jerarquía de Superficies y Cero Fatiga Visual (`OBS-UI-01`):** Separación clara entre el lienzo de fondo (`--bg-canvas`: `#f1f5f9`), superficies elevadas (`--bg-surface`: `#ffffff`) y barra lateral (`--bg-sidebar`), con bordes nítidos (`1px solid #dce3ec`) y sombras multicapa (`--theme-shadow-md`).
-2. **Motor de Temas en Caliente (`Zero-Reload`):** Variables CSS en `:root` actualizadas por `ThemeService` en `0ms` entre Modo Claro/Oscuro, 3 presets de superficie, 5 paletas de marca y 2 modos de colapso de sidebar.
+1. **Jerarquía de Superficies y Cero Fatiga Visual (`OBS-UI-01`):** Separación clara entre el lienzo de fondo (`--bg-canvas`), superficies elevadas (`--bg-surface`) y barra lateral (`--bg-sidebar`), con bordes nítidos (`1px`, `--border-default`) y sombras multicapa (`--theme-shadow-md`).
+2. **Motor de Temas en Caliente (`Zero-Reload`):** `ThemeService` cambia de tema mediante `html[data-theme]`, sin recargar.
 3. **Escala Relativa y Accesibilidad (WCAG 2.2 AA):** Tipografía `DM Sans` en unidades `rem` y paleta de alto contraste reforzado para insignias (`<app-badge>`) en claro y oscuro.
 4. **Iconografía Vectorial Offline-First:** Trazos SVG locales de **Solar Icons** (CC BY 4.0) y **Tabler Icons** (MIT) en `<app-icon>` (sin dependencias de CDN externo), junto a emojis gastronómicos en categorías/menús.
 
@@ -39,35 +39,30 @@ status: "verified"
 
 ---
 
-## 3. Motor de Temas Dinámico en Caliente (`ThemeService` & `frontend/src/styles.css`)
+## 3. Temas Curados (`ThemeService` y `frontend/src/styles.css`)
 
 ```mermaid
 flowchart LR
-    UI["<app-theme-customizer>\nPopover de Apariencia"] --> TS["ThemeService (Signals)\nthemeMode | surfacePreset | brandPalette | sidebarCollapseMode"]
-    TS --> LS["localStorage ('app_ui_preferences')"]
-    TS --> ATTR["Atributos <html>\nclass='light|dark', data-surface, data-brand"]
-    ATTR --> CSS["CSS Custom Properties (:root)\n--bg-canvas, --bg-surface, --color-primary..."]
+    UI["Topbar: selector de tema y Claro/Oscuro"] --> TS["ThemeService (Signals)<br/>activeThemeId, themeMode, sidebarCollapseMode"]
+    TS --> LS["localStorage: app_ui_preferences"]
+    TS --> ATTR["html: data-theme y clase dark"]
+    ATTR --> CSS["Variables CSS<br/>--bg-canvas, --bg-surface, --color-primary"]
 ```
 
-### 3.1 Superficies (`data-surface`)
-| Variable CSS | Clase Tailwind | `slate-clean` (Default) | `warm-tinted` | `dark-nav` | `.dark` |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `--bg-canvas` | `bg-canvas` | `#f1f5f9` | `#f3f5f8` | `#f1f5f9` | `#141c2b` |
-| `--bg-surface` | `bg-surface` | `#ffffff` | `#ffffff` | `#ffffff` | `#1e293b` |
-| `--bg-sidebar` | `bg-sidebar` | `#ffffff` | `#f8fafc` | `#1e293b` | `#1e293b` |
-| `--bg-topbar` | `bg-topbar` | `rgba(255,255,255,0.92)` | `rgba(255,255,255,0.92)` | `rgba(255,255,255,0.92)` | `rgba(30,41,59,0.92)` |
-| `--border-default` | `border-border` | `#dce3ec` | `#e2e8f0` | `#dce3ec` | `#334155` |
-| `--text-heading` | `text-link` | `#1e293b` | `#1e293b` | `#1e293b` | `#f8fafc` |
-| `--text-body` | `text-bodytext` | `#475569` | `#475569` | `#475569` | `#94a3b8` |
+Tema por defecto: `tecton-light`. Los valores provienen de `styles.css`; si cambian allí, se actualiza esta tabla.
 
-### 3.2 Paletas de Marca (`data-brand`, verificadas en `frontend/src/styles.css`)
-| Preset (`brandPalette`) | `--color-primary` | `--color-primary-emphasis` | `--color-lightprimary` (Light) | `--color-secondary` |
-| :--- | :---: | :---: | :---: | :---: |
-| **`blue` (Default)** | `#5d87ff` | `#4570ea` | `#ecf2ff` | `#49beff` |
-| **`aqua`** | `#0074ba` | `#005e96` | `#eff9ff` | `#47d7bc` |
-| **`purple`** | `#763ebd` | `#61309e` | `#f4effb` | `#49beff` |
-| **`emerald`** | `#0f766e` | `#0d5f59` | `#f0fdfa` | `#10b981` |
-| **`orange`** | `#ea580c` | `#c2410c` | `#fff7ed` | `#0ea5e9` |
+| Tema | `--bg-canvas` | `--bg-surface` | `--bg-surface-muted` | `--border-default` | `--text-heading` | `--text-body` | `--color-primary` | `--color-accent` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Tecton Claro** (`tecton-light`) | `#eef2f7` | `#ffffff` | `#f3f6fa` | `#d5dee9` | `#1e293b` | `#475569` | `#5d87ff` | `#ea580c` |
+| **Tecton Oscuro** (`tecton-dark`) | `#141c2b` | `#1e293b` | `#263449` | `#334155` | `#f1f5f9` | `#94a3b8` | `#5d87ff` | `#f97316` |
+| **Forest Claro** (`forest-light`) | `#f4ead5` | `#fcf8ee` | `#efe2c8` | `#dccca9` | `#1b2e25` | `#485b51` | `#1e3b2f` | `#b9382c` |
+| **Forest Oscuro** (`forest-dark`) | `#13201a` | `#1c2e26` | `#243b31` | `#2f4a3e` | `#f4ead5` | `#b2c3b9` | `#4f9d7a` | `#df5a49` |
+| **Océano Claro** (`ocean-light`) | `#edf4f7` | `#ffffff` | `#e4eef3` | `#cbdce4` | `#132028` | `#516570` | `#0e7490` | `#ea580c` |
+| **Océano Oscuro** (`ocean-dark`) | `#0f1b24` | `#172834` | `#12202a` | `#253d4f` | `#ebf6fa` | `#92b0c0` | `#22d3ee` | `#ea580c` |
+| **Burdeos Claro** (`wine-light`) | `#f6f0f2` | `#ffffff` | `#efe5e8` | `#e0cfd4` | `#221419` | `#69535a` | `#881337` | `#d97706` |
+| **Burdeos Oscuro** (`wine-dark`) | `#1c1216` | `#291b20` | `#211519` | `#422b33` | `#faf0f3` | `#ba9fa8` | `#fb7185` | `#d97706` |
+
+Usar siempre las clases semánticas (`bg-canvas`, `bg-surface`, `bg-surface-muted`, `border-border`, `text-link`, `text-bodytext`, `text-primary`), nunca colores fijos. Los antiguos `data-surface` y `data-brand` están retirados.
 
 ---
 
@@ -84,7 +79,7 @@ flowchart LR
 
 ---
 
-## 5. Suite de 13 Componentes Standalone (`frontend/src/app/shared/components/ui/index.ts`)
+## 5. UI Kit (`frontend/src/app/shared/components/ui/index.ts`)
 
 | # | Selector | Archivo / Ubicación | Rol y Contrato Principal |
 | :---: | :--- | :--- | :--- |
@@ -96,11 +91,25 @@ flowchart LR
 | 6 | **`<app-modal>`** | `ui/modal/modal.component.ts` | Diálogo accesible `z-[100]`, cierre `Escape`, banner `formErrorSummary` y footer estandarizado |
 | 7 | **`<app-form-field>`** | `ui/form-field/form-field.component.ts` | Wrapper de controles con estado `.has-error` y mensaje inline |
 | 8 | **`<app-toast-portal>`** | `ui/toast-portal/toast-portal.component.ts` | Portal global `z-[9999]` enlazado a `NotificationService` y `errorInterceptor` |
-| 9 | **`<app-theme-customizer>`** | `ui/theme-customizer/theme-customizer.component.ts` | Selector en vivo de brillo, superficie, paleta de marca y modo de colapso de sidebar |
+| 9 | **`<app-theme-customizer>`** | `ui/theme-customizer/theme-customizer.component.ts` | Selector de tema (4 familias) y modo de colapso del sidebar |
 | 10 | **`<app-authorization-queue>`** | `ui/authorization-queue/authorization-queue.component.ts` | Cola presentacional pura de autorizaciones (`authorizations`, `viewMode`, `filterType`, `filterStatus`, outputs `approve`, `reject`, `requestPin`) |
 | 11 | **`<app-image-cropper-modal>`** | `ui/image-cropper-modal/image-cropper-modal.component.ts` | Recortador nativo Canvas sin deps npm (`imageFile`, `aspectRatio` 4:3, `400x300` WebP, outputs `cropped`, `cancelled`) |
 | 12 | **`<app-emoji-picker>`** | `ui/emoji-picker/emoji-picker.component.ts` | Selector popover nativo de emojis gastronómicos en 6 secciones y búsqueda (`selectedEmoji`, `disabled`, `emojiSelected`) |
 | 13 | **`<app-context-help>`** | `ui/context-help/context-help.component.ts` | Botón `(?)` y popover con `impact` y `example` para parámetros del sistema (`help`, `paramName`) |
+| 14 | **`<app-drawer>`** | `ui/drawer/drawer.component.ts` | Drawer relativo del módulo (`isOpen`, `title`, `subtitle`, `width`, `isDirty`, `hasFooter`, `closed`). Ver §8 |
+| 15 | **`<app-module-context-chips>`** | `ui/module-context-chips/module-context-chips.component.ts` | Chips de navegación interna en el Topbar. Ver §7 |
+| 16 | **`<app-table-pagination>`** | `ui/table-pagination/table-pagination.component.ts` | Paginación de tablas y grillas (`page`, `pageSize`, `totalItems`) |
+| 17 | **`<app-column-picker>`** | `ui/column-picker/column-picker.component.ts` | Selector de columnas visibles (`columns`, `visibleKeys`) |
+| 18 | **`<app-searchable-select>`** | `ui/searchable-select/searchable-select.component.ts` | Desplegable con buscador (`options`, `value`) |
+| 19 | **`<app-multi-select-chips>`** | `ui/multi-select-chips/multi-select-chips.component.ts` | Selección múltiple con chips (`options`, `selectedValues`) |
+| 20 | **`<app-sellable-filter>`** | `ui/sellable-filter/sellable-filter.component.ts` | Búsqueda y filtro de vendibles por categoría y tipo |
+| 21 | **`<app-step-section>`** | `ui/step-section/step-section.component.ts` | Paso colapsable con resumen para flujos guiados |
+| 22 | **`<app-interactive-bar-chart>`** | `ui/bar-chart/interactive-bar-chart.component.ts` | Gráfico de barras interactivo (`data`, `series`) |
+| 23 | **`<app-lifecycle-impact-modal>`** | `ui/lifecycle-impact-modal/lifecycle-impact-modal.component.ts` | Confirmación de archivo o baja con su impacto |
+| 24 | **`<app-camera-capture-modal>`** | `ui/camera-capture-modal/camera-capture-modal.component.ts` | Captura de fotografía con la cámara |
+| 25 | **`<app-live-attendance-sidebar>`** | `ui/live-attendance-sidebar/live-attendance-sidebar.component.ts` | Panel absoluto de accesos en vivo. Ver §8 |
+| 26 | **`<app-open-shift-drawer>`** | `ui/open-shift-drawer/open-shift-drawer.component.ts` | Apertura de turno única |
+| 27 | **`<app-pin-keypad>`** | `ui/pin-keypad/pin-keypad.component.ts` | PIN de supervisor, táctil y con teclado físico |
 
 *Componente móvil complementario en `shared/components/bottom-sheet/`:* **`<app-bottom-sheet>`** (`isOpen`, `title`, `maxHeight`, `dismissible`, swipe-down táctil).
 
@@ -139,3 +148,17 @@ A partir de v3.2, toda aplicación con navegación interna por pestañas proyect
   - `dense` (`4–5` pestañas: Inventario, Empresa, Personal, Finanzas): textos visibles desde `2xl` (`>=1536px`), ícono circular debajo.
   - `ultra` (`6+` pestañas: Catálogo): íconos circulares compactos (`36×36`) para maximizar el aire de las pestañas centradas.
 - **Módulos estandarizados:** `/inventory`, `/catalog`, `/cash-control`, `/company`, `/staff`, `/finance` y `/scheduling` (fallback automático inline en tests unitarios aislados cuando `AppComponent` no está montado).
+
+---
+
+## 8. Drawers en dos niveles y modales
+
+| Nivel | Cuándo | Comportamiento | Implementación |
+| :--- | :--- | :--- | :--- |
+| **Relativo** (por defecto) | Formularios, detalles y flujos guiados de un módulo | Empuja el contenido bajo el Topbar, sin fondo oscuro. Con cambios sin guardar, pide confirmación al salir | `<app-drawer pageDrawer>`: `md` `400px` (`460px` en `xl`) y `lg` `440px` (`500px` en `xl`) |
+| **Absoluto** (caso especial) | Paneles que acompañan a toda la aplicación | Altura completa, desplaza Topbar y contenido. Solo uno abierto a la vez | `<app-product-tour>` y `<app-live-attendance-sidebar>`, montados en `AppComponent` |
+| **Modal** | Decisiones críticas: cierres, anulaciones, archivo, pagos | Bloquea la pantalla | `<app-modal>` |
+
+- En pantallas menores a `lg` (`1024px`) el drawer relativo se superpone.
+- Si el contenido no cabe en `lg` (por ejemplo, una tabla ancha), se usa una vista completa dentro del módulo, no un drawer absoluto.
+- Estos anchos sustituyen a los `540–560px` previstos inicialmente en ADR-0037.

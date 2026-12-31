@@ -73,6 +73,7 @@ last_updated: "2026-12-31"
 - [x] **TASK-1116 / TASK-1117 / BUG-1102 / BUG-1103:** Sincronización bidireccional Inventario ↔ Catálogo + Alta Masiva con publicación POS, separación de proyecciones públicas RBAC, fix `fixed` en `<app-column-picker>` y limpieza botón redundante en `/apps`.
 - [x] **TASK-1121 / TASK-1122:** Skills `deploy-staging` / `deploy-production`, fix `ParameterCacheService` y liberación **`v1.1.1`** en Producción (`tecton.work`).
 - [x] **TASK-1130 [DEVEX/AGENTS] (2026-12-31):** Integración de Claude Code con SSOT `.agents/`: `CLAUDE.md` (imports de `AGENTS.md` y reglas), symlink `.claude/skills`, 4 subagentes wrapper en `.claude/agents/` y permisos de proyecto en `.claude/settings.json` (`git push` y lectura de secretos denegados).
+- [x] **TASK-1132 [DESIGN-SYSTEM/STITCH/DOCS] (2026-12-31):** Reglas de diseño en `.agents/rules/design-governance.md` (Design System v3 en toda la UI, Stitch por defecto en `PowerFit Gym POS & Attendance`, chips en el Topbar, drawer relativo y lista de revisión de prototipos) y `05_design_system.md` puesto al día con los 8 temas, el UI Kit completo y los dos niveles de drawer.
 
 ---
 

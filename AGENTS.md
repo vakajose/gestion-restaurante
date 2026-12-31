@@ -35,7 +35,8 @@
 7. **Dependencias Externas y Anti-Duplicación Visual:**
    - Investigar librerías maduras vs alternativa propia (impacto en bundle) antes de añadir dependencias.
    - Reutilizar primitivos compartidos en `frontend/src/app/shared/components/ui/` y `backoffice-frontend/src/components/`.
-   - Referencia: [architectural-governance.md](.agents/rules/architectural-governance.md).
+   - **Design System v3 obligatorio en toda la UI** (chips en Topbar, drawer relativo por defecto) y prototipos siempre en el proyecto Stitch `PowerFit Gym POS & Attendance`, salvo indicación explícita del usuario.
+   - Referencias: [architectural-governance.md](.agents/rules/architectural-governance.md) y [design-governance.md](.agents/rules/design-governance.md).
 8. **Sincronización Autónoma (`doc-architect`) y Diagramas de Manuales (`/diagram-design`):**
    - Al concluir cualquier implementación, actualizar sistemáticamente `docs/tasks.md` (`[x]`), `docs/project/product_backlog/`, `docs/project/sprints/`, diagramas técnicos Mermaid en `docs/project/architecture/`, `docs/sdd/`, `docs/backoffice/`, manuales y `docs/testing/inventario_de_pruebas.md`.
    - **Documentación para Usuario Final (`docs/manuals/` y Wiki In-App `/help/wiki`, `/platform/wiki`):** Organizada por **flujos y módulos de uso** en lenguaje **100% no técnico** (prohibido citar clases, tablas, migraciones, endpoints, DTOs o ADRs), utilizando **`/diagram-design`** (HTML/SVG/PNG editoriales + guía clara paso a paso) y reemplazando progresivamente los Mermaid existentes al actualizar un manual. Se actualiza **solo** cuando nace o cambia un flujo visible para el usuario (nunca por tareas puramente técnicas de infra, caché o estrés). Mermaid permanece únicamente para arquitectura técnica SDD (`docs/project/architecture/`).
