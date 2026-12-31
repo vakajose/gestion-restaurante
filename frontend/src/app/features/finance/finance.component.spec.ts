@@ -1,157 +1,137 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { of } from 'rxjs';
 import { FinanceComponent } from './finance.component';
 import { FinanceService } from '../../core/services/finance.service';
 import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
-import { CashShiftDto, CashShiftSummaryDto, ExpenseDto, ServiceSessionOverviewDto } from '../../core/models/finance.models';
+import { CashShiftDto, ServiceSessionOverviewDto, ShiftAuthorizationDto } from '../../core/models/finance.models';
 import { DailyMenuDto } from '../../core/models/catalog.models';
+import { todayInTimezone } from '../../shared/utils/business-date.utils';
 
-describe('FinanceComponent', () => {
-  let component: FinanceComponent;
-  let fixture: ComponentFixture<FinanceComponent>;
-  let financeService: FinanceService;
+const today = todayInTimezone('America/La_Paz');
+const todayNoon = new Date(`${today}T16:00:00Z`).toISOString();
 
-  const mockShift: CashShiftDto = {
-    id: 'shift-1',
+function shiftOf(id: string, overrides: Partial<CashShiftDto> = {}): CashShiftDto {
+  return {
+    id,
     tenantId: 'tenant-1',
     branchId: 'branch-1',
-    openedBy: 'user-1',
-    openedByName: 'admin',
-    openedAt: '2026-10-01T10:00:00Z',
-    initialCash: 200,
+    openedBy: `user-${id}`,
+    openedByName: `Cajero ${id}`,
+    openedAt: todayNoon,
+    closedAt: todayNoon,
+    initialCash: 100,
     totalCashSales: 150,
     totalCardSales: 50,
-    totalOtherSales: 20,
-    totalCashExpenses: 25,
-    expectedCash: 325,
-    status: 'OPEN',
+    totalOtherSales: 0,
+    totalCashExpenses: 0,
+    expectedCash: 250,
+    actualCash: 250,
+    difference: 0,
+    status: 'IN_REVIEW',
+    sharingMode: 'INDIVIDUAL',
+    ...overrides,
   };
+}
 
-  const mockExpenses: ExpenseDto[] = [
-    {
-      id: 'exp-1',
+function sessionOf(id: string, shifts: CashShiftDto[], overrides: Partial<ServiceSessionOverviewDto['session']> = {}): ServiceSessionOverviewDto {
+  return {
+    session: {
+      id,
       tenantId: 'tenant-1',
       branchId: 'branch-1',
-      cashShiftId: 'shift-1',
-      expenseType: 'DAILY_OPERATIONAL',
-      description: 'Compra de hielo',
-      amount: 15,
-      paidFromCashDrawer: true,
-      approvalStatus: 'PENDING_APPROVAL',
-      expenseDate: '2026-10-01',
-      createdBy: 'cajero1',
-      createdAt: '2026-10-01T11:00:00Z',
+      serviceDate: today,
+      menuMode: 'DAILY_MENU',
+      menuIds: ['m-am'],
+      menuNames: ['Menú Desayuno'],
+      status: 'ACTIVE',
+      createdAt: todayNoon,
+      ...overrides,
     },
-    {
-      id: 'exp-2',
-      tenantId: 'tenant-1',
-      branchId: 'branch-1',
-      cashShiftId: 'shift-1',
-      expenseType: 'DAILY_OPERATIONAL',
-      description: 'Bolsas y servilletas',
-      amount: 25,
-      paidFromCashDrawer: true,
-      approvalStatus: 'APPROVED',
-      expenseDate: '2026-10-01',
-      createdBy: 'admin',
-      createdAt: '2026-10-01T09:00:00Z',
-    },
-  ];
+    configuredByName: 'Carla',
+    shifts,
+    openShiftsCount: shifts.filter((s) => s.status === 'OPEN' || s.status === 'CLOSING').length,
+    closedShiftsCount: shifts.length,
+    totalInitialCash: 100,
+    totalCashSales: 400,
+    totalCardSales: 100,
+    totalOtherSales: 150,
+    totalCashExpenses: 0,
+    totalCashRefunds: 0,
+    totalExpectedCash: 500,
+    totalActualCash: 500,
+    totalDifference: 0,
+    salesByPaymentMethod: { CASH: 400, QR: 90, CARD: 100, TRANSFER: 60 },
+  };
+}
 
-  const mockMenusForSessions: DailyMenuDto[] = [
-    {
-      id: 'm-am',
-      name: 'Menú Desayuno',
-      priceMode: 'INDIVIDUAL_ITEMS',
-      isActive: true,
-      isTemplate: true,
-      isDefaultForToday: true,
-      items: [
-        {
-          id: 'mi-1',
-          dishId: 'dish-1',
-          dishName: 'Café Americano',
-          dishCode: 'CAF-1',
-          suggestedQuota: 20,
-          sortOrder: 1,
-          allowIndividualSale: true,
-          isUnlimited: false,
-        },
-      ],
-      comboIds: ['combo-1'],
-    },
-    {
-      id: 'm-pm-compat',
-      name: 'Menú Cena',
-      priceMode: 'INDIVIDUAL_ITEMS',
-      isActive: true,
-      isTemplate: true,
-      items: [
-        {
-          id: 'mi-2',
-          dishId: 'dish-2',
-          dishName: 'Silpancho',
-          dishCode: 'SIL-1',
-          suggestedQuota: 15,
-          sortOrder: 1,
-          allowIndividualSale: true,
-          isUnlimited: false,
-        },
-      ],
-      comboIds: [],
-    },
-    {
-      id: 'm-overlap',
-      name: 'Menú Solapado',
-      priceMode: 'INDIVIDUAL_ITEMS',
-      isActive: true,
-      isTemplate: true,
-      items: [
-        {
-          id: 'mi-3',
-          dishId: 'dish-1',
-          dishName: 'Café Americano',
-          dishCode: 'CAF-1',
-          suggestedQuota: 10,
-          sortOrder: 1,
-          allowIndividualSale: true,
-          isUnlimited: false,
-        },
-      ],
-      comboIds: [],
-    },
-  ];
+const authorization = (id: string, overrides: Partial<ShiftAuthorizationDto> = {}): ShiftAuthorizationDto => ({
+  id,
+  tenantId: 'tenant-1',
+  branchId: 'branch-1',
+  requestType: 'EXPENSE',
+  requestedBy: 'user-9',
+  requestedByName: 'Ana',
+  amount: 30,
+  status: 'PENDING',
+  justification: `Gasto ${id}`,
+  createdAt: todayNoon,
+  ...overrides,
+});
 
-  let authService: AuthService;
+const menu = (id: string, name: string, dishId: string): DailyMenuDto => ({
+  id,
+  name,
+  priceMode: 'INDIVIDUAL_ITEMS',
+  isActive: true,
+  isTemplate: true,
+  items: [
+    { id: `item-${id}`, dishId, dishName: 'Café', dishCode: 'CAF', suggestedQuota: 1, sortOrder: 1, allowIndividualSale: true, isUnlimited: false },
+  ],
+  comboIds: [],
+});
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+describe('FinanceComponent · Supervisión de Ventas (TASK-1128)', () => {
+  let fixture: ComponentFixture<FinanceComponent>;
+  let finance: FinanceService;
+
+  const balanced = shiftOf('a');
+  const short = shiftOf('b', { difference: -40, actualCash: 210 });
+  const older = shiftOf('c', { openedAt: '2026-01-05T16:00:00Z', difference: 5 });
+
+  let history: CashShiftDto[];
+  let sessions: ServiceSessionOverviewDto[];
+  let authorizations: ShiftAuthorizationDto[];
+
+  beforeEach(() => {
+    history = [balanced, short, older];
+    sessions = [sessionOf('sess-1', [balanced, short])];
+    authorizations = [];
+  });
+
+  function open(tab?: string): void {
+    TestBed.configureTestingModule({
       imports: [FinanceComponent],
       providers: [
         provideRouter([]),
-        FinanceService,
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap(tab ? { tab } : {})) } },
         {
           provide: CatalogService,
           useValue: {
-            getDailyMenus: vi.fn().mockReturnValue(of(mockMenusForSessions)),
-            getSuggestedMenu: vi.fn().mockReturnValue(of({ suggestedMenu: mockMenusForSessions[0], hasDefaultForToday: true })),
-            getCombos: vi.fn().mockReturnValue(of([{ id: 'combo-1', name: 'Combo Mañana', code: 'CMB-1', categoryId: 'c1', basePrice: 20, isActive: true, items: [] }])),
+            getDailyMenus: vi.fn().mockReturnValue(of([menu('m-am', 'Desayuno', 'd-1'), menu('m-dup', 'Solapado', 'd-1')])),
+            getSuggestedMenu: vi.fn().mockReturnValue(of({ suggestedMenu: { id: 'm-am' } })),
+            getCombos: vi.fn().mockReturnValue(of([])),
           },
         },
-        AuthService,
-        provideHttpClient(),
-        provideHttpClientTesting(),
       ],
-    }).compileComponents();
-
-    financeService = TestBed.inject(FinanceService);
-    authService = TestBed.inject(AuthService);
-    authService.currentUser.set({
+    });
+    finance = TestBed.inject(FinanceService);
+    TestBed.inject(AuthService).currentUser.set({
       id: 'user-1',
       username: 'admin',
       email: 'admin@test.com',
@@ -159,459 +139,200 @@ describe('FinanceComponent', () => {
       tenantId: 'tenant-1',
       branchId: 'branch-1',
     });
-
-    // Mock HTTP methods with synchronous observable returns
-    financeService.loadCurrentShift = () => {
-      financeService.currentShift.set(mockShift);
-      return of(mockShift);
-    };
-    financeService.loadShifts = () => {
-      financeService.shifts.set([mockShift]);
-      return of([mockShift]);
-    };
-    financeService.loadShiftsHistory = () => {
-      financeService.shifts.set([mockShift]);
-      return of([mockShift]);
-    };
-    financeService.loadExpenses = () => {
-      financeService.expenses.set(mockExpenses);
-      return of(mockExpenses);
-    };
-    financeService.loadAuthorizations = () => {
-      financeService.authorizations.set([]);
-      return of([]);
-    };
-    financeService.loadServiceSessions = () => {
-      financeService.serviceSessions.set([]);
-      return of([]);
-    };
+    vi.spyOn(finance, 'getShiftsHistory').mockImplementation((filters) =>
+      of(history.filter((s) => !filters?.status || s.status === filters.status))
+    );
+    vi.spyOn(finance, 'loadServiceSessions').mockImplementation(() => {
+      finance.serviceSessions.set(sessions);
+      return of(sessions);
+    });
+    vi.spyOn(finance, 'loadAuthorizations').mockImplementation(() => {
+      finance.authorizations.set(authorizations);
+      return of(authorizations);
+    });
+    vi.spyOn(finance, 'consolidateBalanced').mockReturnValue(of([balanced]));
+    vi.spyOn(finance, 'closeServiceSession').mockReturnValue(
+      of(sessionOf('sess-1', [balanced, short], { status: 'CLOSED' }))
+    );
+    vi.spyOn(finance, 'openServiceSession').mockReturnValue(of(sessionOf('sess-1', [])));
+    vi.spyOn(finance, 'approveAuthorization').mockReturnValue(of(authorization('x', { status: 'APPROVED' })));
+    vi.spyOn(finance, 'getShiftAuditDetail').mockReturnValue(
+      of({ shift: short, cashSales: 0, cardSales: 0, qrSales: 0, transferSales: 0, orders: [], expenses: [], refunds: [], history: [] })
+    );
 
     fixture = TestBed.createComponent(FinanceComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  }
 
-  it('debe crearse correctamente e inicializar datos', () => {
-    expect(component).toBeTruthy();
-    expect(financeService.currentShift()).toEqual(mockShift);
-    expect(financeService.hasOpenShift()).toBe(true);
-    expect(financeService.expenses().length).toBe(2);
-  });
-
-  it('debe alternar entre pestañas de turnos y gastos', () => {
-    expect(component.activeTab()).toBe('shifts');
-    component.activeTab.set('expenses');
-    expect(component.activeTab()).toBe('expenses');
-    expect(component.filteredExpenses().length).toBe(2);
-  });
-
-  it('debe filtrar gastos por estado correctamente', () => {
-    component.activeTab.set('expenses');
-    component.expenseFilter.set('PENDING_APPROVAL');
-    expect(component.filteredExpenses().length).toBe(1);
-    expect(component.filteredExpenses()[0].id).toBe('exp-1');
-
-    component.expenseFilter.set('APPROVED');
-    expect(component.filteredExpenses().length).toBe(1);
-    expect(component.filteredExpenses()[0].id).toBe('exp-2');
-  });
-
-  describe('Revisión de turnos (TASK-1137)', () => {
-    const el = (id: string): HTMLElement | null => fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
-    const reviewed = (status: CashShiftDto['status'], difference = -5): CashShiftDto => ({
-      ...financeService.shifts()[0],
-      id: 'shift-rev',
-      status,
-      actualCash: 320,
-      difference,
-    });
-    const show = (shift: CashShiftDto): void => {
-      component.activeTab.set('shifts');
-      financeService.shifts.set([shift]);
-      fixture.detectChanges();
-    };
-    const confirmButton = (): HTMLButtonElement =>
-      el('shift-review-dialog')?.querySelector('[data-testid="ui-modal-confirm-btn"] button') as HTMLButtonElement;
-    const write = (text: string): void => {
-      const input = el('input-consolidation-notes') as HTMLTextAreaElement;
-      input.value = text;
-      input.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-    };
-
-    it('consolidar con diferencia exige una nota', () => {
-      const spy = vi.spyOn(financeService, 'consolidateShift').mockReturnValue(of(reviewed('CONSOLIDATED')));
-      show(reviewed('IN_REVIEW'));
-      (el('btn-consolidate-shift-rev') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      expect(confirmButton().disabled).toBe(true);
-      write('Se descuenta al cajero');
-      confirmButton().click();
-      expect(spy).toHaveBeenCalledWith('shift-rev', 'Se descuenta al cajero');
-    });
-
-    it('consolidar sin diferencia no exige nota', () => {
-      show(reviewed('IN_REVIEW', 0));
-      (el('btn-consolidate-shift-rev') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      expect(confirmButton().disabled).toBe(false);
-    });
-
-    it('devuelve un turno en revisión con motivo', () => {
-      const spy = vi.spyOn(financeService, 'returnShift').mockReturnValue(of(reviewed('RETURNED')));
-      show(reviewed('IN_REVIEW'));
-      (el('btn-return-shift-rev') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      expect(confirmButton().disabled).toBe(true);
-      write('Revisa los billetes');
-      confirmButton().click();
-      expect(spy).toHaveBeenCalledWith('shift-rev', 'Revisa los billetes');
-    });
-
-    it('reabre un turno consolidado con motivo', () => {
-      const spy = vi.spyOn(financeService, 'reopenShift').mockReturnValue(of(reviewed('IN_REVIEW')));
-      show(reviewed('CONSOLIDATED'));
-      expect(el('btn-consolidate-shift-rev')).toBeNull();
-      (el('btn-reopen-shift-rev') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      write('Faltó un gasto');
-      confirmButton().click();
-      expect(spy).toHaveBeenCalledWith('shift-rev', 'Faltó un gasto');
-    });
-
-    it('el cierre se hace en Caja, no aquí', () => {
-      expect(el('btn-close-shift')).toBeNull();
-    });
-  });
-
-  it('debe abrir y cerrar modal de apertura de turno', () => {
-    component.openOpenShiftModal();
-    expect(component.showOpenShiftModal()).toBe(true);
-
-    component.closeOpenShiftModal();
-    expect(component.showOpenShiftModal()).toBe(false);
-  });
-
-  it('abre el turno con el fondo inicial confirmado en el panel compartido', () => {
-    const openSpy = vi.spyOn(financeService, 'openShift');
-    component.openOpenShiftModal();
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const query = <T extends HTMLElement = HTMLElement>(testId: string): T | null =>
+    root().querySelector<T>(`[data-testid="${testId}"]`);
+  const text = (testId: string): string => (query(testId)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const rows = (testId: string): string[] =>
+    Array.from(root().querySelectorAll(`[data-testid="${testId}"]`)).map((row) =>
+      (row.textContent ?? '').replace(/\s+/g, ' ').trim()
+    );
+  function click(testId: string): void {
+    query(testId)!.click();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
-    const input = root.querySelector<HTMLInputElement>('[data-testid="initial-cash-input"]')!;
-    input.value = '350';
-    input.dispatchEvent(new Event('input'));
+  }
+
+  it('entra en Jornadas y ya no abre turnos ni registra gastos', () => {
+    open();
+
+    const chips = rows('module-context-chips')[0];
+    expect(chips).toContain('Jornadas');
+    expect(chips).toContain('Turnos');
+    expect(chips).toContain('Autorizaciones');
+    expect(chips).not.toContain('Gastos');
+    expect(query('jornadas-view')).toBeTruthy();
+    expect(query('btn-open-shift')).toBeNull();
+    expect(query('btn-new-expense')).toBeNull();
+  });
+
+  it('avisa los turnos de días anteriores sin revisar y lleva a Turnos', () => {
+    open();
+
+    expect(text('older-shifts-banner')).toContain('1 turno de días anteriores por revisar');
+    click('btn-review-older');
+
+    expect(query('shifts-view')).toBeTruthy();
+  });
+
+  it('dice qué falta para cerrar la jornada y no deja cerrarla mientras tanto', () => {
+    sessions = [sessionOf('sess-1', [shiftOf('o', { status: 'OPEN', closedAt: undefined, difference: undefined }), short])];
+    authorizations = [authorization('1'), authorization('2')];
+    open();
+
+    expect(text('today-session')).toContain('Abierta por Carla');
+    expect(text('close-blockers')).toBe('Falta cerrar 1 turno y resolver 2 autorizaciones.');
+    expect(query<HTMLButtonElement>('btn-close-session')!.disabled).toBe(true);
+    expect(rows('today-shift-row')).toHaveLength(2);
+    expect(rows('today-shift-row')[1]).toContain('Faltan Bs. 40.00');
+  });
+
+  it('antes de cerrar con turnos en revisión los lista y pide confirmación', () => {
+    open();
+
+    click('btn-close-session');
+    expect(finance.closeServiceSession).not.toHaveBeenCalled();
+    expect(rows('confirm-close-shift')).toHaveLength(2);
+    expect(text('confirm-close-session')).toContain('quedan por revisar');
+
+    click('btn-confirm-close-session');
+
+    expect(finance.closeServiceSession).toHaveBeenCalledWith('sess-1');
+    expect(text('session-consolidation-modal')).toContain('Turnos cerrados');
+    expect(text('session-payment-breakdown')).toContain('90.00');
+    expect(text('session-payment-breakdown')).toContain('60.00');
+  });
+
+  it('consolida solo los turnos cuadrados de la jornada', () => {
+    open();
+
+    click('btn-consolidate-balanced');
+
+    expect(finance.consolidateBalanced).toHaveBeenCalledWith(['a']);
+  });
+
+  it('lista las jornadas anteriores con su estado', () => {
+    sessions = [
+      sessionOf('sess-1', []),
+      sessionOf('sess-0', [older], { status: 'CLOSED', serviceDate: '2026-01-05' }),
+    ];
+    open();
+
+    expect(rows('past-session-row')).toHaveLength(1);
+    expect(rows('past-session-row')[0]).toContain('05/01/2026');
+    expect(rows('past-session-row')[0]).toContain('Turnos por revisar');
+  });
+
+  it('sin jornada abierta ofrece abrirla y no deja combinar listas repetidas', () => {
+    sessions = [];
+    open();
+    click('btn-open-service-session');
+
+    expect(query('open-service-session-modal')).toBeTruthy();
+    click('session-menu-option-m-dup');
+    expect(text('session-menu-overlap-warning')).toContain('Lista de ventas incompatible');
+    expect(query<HTMLButtonElement>('confirm-open-service-session-btn')!.disabled).toBe(true);
+
+    click('session-menu-option-m-dup');
+    click('confirm-open-service-session-btn');
+
+    expect(finance.openServiceSession).toHaveBeenCalledWith(
+      expect.objectContaining({ branchId: 'branch-1', menuMode: 'DAILY_MENU', menuIds: ['m-am'] })
+    );
+  });
+
+  it('Turnos muestra lo que está en revisión con sus indicadores', () => {
+    open('shifts');
+
+    expect(finance.getShiftsHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ branchId: 'branch-1', status: 'IN_REVIEW' })
+    );
+    expect(rows('shift-row')).toHaveLength(3);
+    expect(text('kpi-to-review')).toContain('3');
+    expect(text('kpi-with-difference')).toContain('2');
+    expect(text('kpi-shortage')).toContain('40.00');
+    expect(text('kpi-surplus')).toContain('5.00');
+    expect(text('btn-consolidate-filtered')).toContain('(1)');
+  });
+
+  it('filtra por diferencia y consolida los cuadrados que se ven', () => {
+    open('shifts');
+    const difference = query<HTMLSelectElement>('filter-difference')!;
+    difference.value = 'SHORT';
+    difference.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    (root.querySelector('[data-testid="confirm-open-shift-btn"]') as HTMLElement).click();
-    expect(openSpy).toHaveBeenCalledWith(expect.objectContaining({ initialCash: 350 }));
+
+    expect(rows('shift-row')).toHaveLength(1);
+    expect(rows('shift-row')[0]).toContain('Cajero b');
+    expect(query<HTMLButtonElement>('btn-consolidate-filtered')!.disabled).toBe(true);
   });
 
-  it('debe alternar a pestaña de autorizaciones remotas', () => {
-    component.activeTab.set('authorizations');
-    expect(component.activeTab()).toBe('authorizations');
+  it('revisar un turno abre el subnivel y permite volver', () => {
+    open('shifts');
+
+    (root().querySelectorAll('[data-testid="btn-review-shift"]')[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(query('shift-review')).toBeTruthy();
+    expect(text('module-context-extension-chip')).toContain('Turno de Cajero b');
+    expect(text('module-context-extension-chip')).toContain('En revisión');
+    expect(text('module-context-back-btn')).toContain('Volver a Turnos');
+
+    click('module-context-back-btn');
+    expect(query('shift-review')).toBeNull();
+    expect(query('shifts-view')).toBeTruthy();
   });
 
-  it('debe invocar financeService.approveAuthorization al aprobar solicitud', () => {
-    const approveSpy = vi.spyOn(financeService, 'approveAuthorization').mockReturnValue(
-      of({
-        id: 'auth-1',
-        tenantId: 'tenant-1',
-        branchId: 'branch-1',
+  it('el enlace antiguo ?tab=sessions sigue llevando a Jornadas', () => {
+    open('sessions');
+
+    expect(query('jornadas-view')).toBeTruthy();
+  });
+
+  it('autorizar todas muestra la lista y el total, y deja fuera las devoluciones digitales', () => {
+    authorizations = [
+      authorization('1'),
+      authorization('2', { amount: 12.5 }),
+      authorization('3', {
         requestType: 'ORDER_CANCELLATION',
-        referenceId: 'ord-1',
-        requestedBy: 'user-1',
-        amount: 150,
-        status: 'APPROVED',
-        createdAt: '2026-11-08T01:00:00Z',
-      })
-    );
+        payload: { refundMethod: 'DIGITAL', ticketNumber: '77' },
+      }),
+    ];
+    open('authorizations');
 
-    component.onApproveAuthorization({ id: 'auth-1', notes: 'Aprobado ok' });
+    click('btn-approve-all');
+    expect(rows('approve-all-item')).toHaveLength(2);
+    expect(text('approve-all-total')).toContain('42.50');
+    expect(text('approve-all-excluded')).toContain('1 devolución digital');
 
-    expect(approveSpy).toHaveBeenCalledWith('auth-1', 'Aprobado ok', undefined);
-    expect(component.feedbackMessage()?.type).toBe('success');
-  });
+    click('btn-confirm-approve-all');
 
-  it('debe invocar financeService.rejectAuthorization al rechazar solicitud', () => {
-    const rejectSpy = vi.spyOn(financeService, 'rejectAuthorization').mockReturnValue(
-      of({
-        id: 'auth-1',
-        tenantId: 'tenant-1',
-        branchId: 'branch-1',
-        requestType: 'ORDER_CANCELLATION',
-        referenceId: 'ord-1',
-        requestedBy: 'user-1',
-        amount: 150,
-        status: 'REJECTED',
-        createdAt: '2026-11-08T01:00:00Z',
-      })
-    );
-
-    component.onRejectAuthorization({ id: 'auth-1', reason: 'Rechazado por política' });
-
-    expect(rejectSpy).toHaveBeenCalledWith('auth-1', 'Rechazado por política');
-    expect(component.feedbackMessage()?.type).toBe('success');
-  });
-
-  it('debe aplicar presets de rango de fechas correctamente', () => {
-    const historySpy = vi.spyOn(financeService, 'loadShiftsHistory');
-
-    component.setPresetDateRange('today');
-    expect(component.filterStartDate()).toBeTruthy();
-    expect(component.filterEndDate()).toBe(component.filterStartDate());
-    expect(historySpy).toHaveBeenCalled();
-
-    component.setPresetDateRange('last7days');
-    expect(component.filterStartDate()).not.toBe(component.filterEndDate());
-
-    component.setPresetDateRange('thisMonth');
-    expect(component.filterStartDate().endsWith('-01')).toBe(true);
-  });
-
-  it('debe invocar loadShiftsHistory con los filtros seleccionados', () => {
-    const historySpy = vi.spyOn(financeService, 'loadShiftsHistory');
-
-    component.filterStartDate.set('2026-10-01');
-    component.filterEndDate.set('2026-10-15');
-    component.filterCashierId.set('user-1');
-    component.filterDiscrepancy.set('FALTANTE');
-    component.filterShiftStatus.set('IN_REVIEW');
-
-    component.applyShiftFilters();
-
-    expect(historySpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        startDate: '2026-10-01',
-        endDate: '2026-10-15',
-        cashierId: 'user-1',
-        discrepancyType: 'FALTANTE',
-        status: 'IN_REVIEW',
-        limit: 100,
-      })
-    );
-  });
-
-  it('debe abrir y cerrar el modal de detalle exhaustivo de turno', () => {
-    expect(component.isDetailModalOpen()).toBe(false);
-    expect(component.selectedShiftForDetail()).toBeNull();
-
-    component.openShiftDetail('shift-123');
-    expect(component.isDetailModalOpen()).toBe(true);
-    expect(component.selectedShiftForDetail()).toBe('shift-123');
-
-    component.closeShiftDetail();
-    expect(component.isDetailModalOpen()).toBe(false);
-    expect(component.selectedShiftForDetail()).toBeNull();
-  });
-
-  it('debe exportar la lista de turnos a CSV', () => {
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
-
-    component.exportShiftsListCsv();
-
-    expect(clickSpy).toHaveBeenCalled();
-    clickSpy.mockRestore();
-  });
-
-  it('debe limpiar los filtros al invocar clearShiftFilters', () => {
-    const historySpy = vi.spyOn(financeService, 'loadShiftsHistory');
-
-    component.filterStartDate.set('2026-10-01');
-    component.filterEndDate.set('2026-10-15');
-    component.filterCashierId.set('user-1');
-    component.filterDiscrepancy.set('SOBRANTE');
-    component.filterShiftStatus.set('CLOSED');
-    component.searchShiftQuery.set('cajero');
-
-    component.clearShiftFilters();
-
-    expect(component.filterStartDate()).toBe('');
-    expect(component.filterEndDate()).toBe('');
-    expect(component.filterCashierId()).toBe('ALL');
-    expect(component.filterDiscrepancy()).toBe('ALL');
-    expect(component.filterShiftStatus()).toBe('ALL');
-    expect(component.searchShiftQuery()).toBe('');
-    expect(historySpy).toHaveBeenCalled();
-  });
-
-  describe('Diferenciación Resumen vs Ver Detalle (TASK-717)', () => {
-    it('debe abrir el modal responsivo sintetizado al invocar viewShiftSummary', () => {
-      const summarySpy = vi.spyOn(financeService, 'getShiftSummary').mockReturnValue(of({
-        shiftId: 'shift-1',
-        totalCashSales: 150,
-        totalCardSales: 50,
-        totalOtherSales: 20,
-        totalCashExpenses: 25,
-        totalRefunds: 0,
-      } as unknown as CashShiftSummaryDto));
-
-      component.viewShiftSummary(mockShift);
-
-      expect(component.isSummaryModalOpen()).toBe(true);
-      expect(component.selectedHistoricalShift()).toEqual(mockShift);
-      expect(summarySpy).toHaveBeenCalledWith('shift-1');
-      // La vista completa no debe abrirse en el click de Resumen
-      expect(component.selectedShiftForFullView()).toBeNull();
-    });
-
-    it('debe abrir ShiftSalesDetailViewComponent a pantalla completa al invocar openFullShiftDetail', () => {
-      component.openFullShiftDetail('shift-1');
-
-      expect(component.selectedShiftForFullView()).toBe('shift-1');
-    });
-
-    it('debe volver a Finanzas conservando filtros al invocar closeFullShiftDetail', () => {
-      component.filterCashierId.set('user-1');
-      component.filterDiscrepancy.set('FALTANTE');
-      component.openFullShiftDetail('shift-1');
-
-      expect(component.selectedShiftForFullView()).toBe('shift-1');
-
-      component.closeFullShiftDetail();
-
-      expect(component.selectedShiftForFullView()).toBeNull();
-      // Los filtros se conservan intactos
-      expect(component.filterCashierId()).toBe('user-1');
-      expect(component.filterDiscrepancy()).toBe('FALTANTE');
-    });
-  });
-
-  describe('Jornadas Operativas de Sucursal y Consolidación (TASK-812)', () => {
-    it('debe detectar incompatibilidad cliente cuando dos menús comparten plato o combo y permitir menús disjuntos', () => {
-      component.activeTab.set('sessions');
-      component.openOpenSessionModal();
-      fixture.detectChanges();
-
-      // Pre-sugiere hoy (m-am) sin tocar configuración semanal
-      expect(component.selectedSessionMenuIds()).toEqual(['m-am']);
-
-      // Combinar con Menú Cena (disjunto) -> válido
-      component.toggleSessionMenuSelection('m-pm-compat');
-      expect(component.selectedSessionMenuOverlaps()).toEqual([]);
-
-      // Agregar Menú Solapado (comparte dish-1 con m-am) -> Menú incompatible
-      component.toggleSessionMenuSelection('m-overlap');
-      fixture.detectChanges();
-      expect(component.selectedSessionMenuOverlaps().length).toBeGreaterThan(0);
-      const alert = fixture.nativeElement.querySelector('[data-testid="session-menu-overlap-warning"]');
-      expect(alert?.textContent).toContain('Lista de ventas incompatible');
-    });
-
-    it('debe bloquear cierre si hay turnos OPEN y abrir el modal consolidado al cerrar una jornada sin turnos abiertos', () => {
-      const openSessionOverview: ServiceSessionOverviewDto = {
-        session: {
-          id: 'sess-open-1',
-          tenantId: 'tenant-1',
-          branchId: 'branch-1',
-          serviceDate: '2026-11-21',
-          menuMode: 'DAILY_MENU',
-          dailyMenuId: 'm-am',
-          dailyMenuName: 'Menú Desayuno + Menú Cena',
-          menuIds: ['m-am', 'm-pm-compat'],
-          menuNames: ['Menú Desayuno', 'Menú Cena'],
-          status: 'ACTIVE',
-          createdAt: '2026-11-21T08:00:00Z',
-        },
-        shifts: [mockShift],
-        openShiftsCount: 1,
-        closedShiftsCount: 0,
-        totalInitialCash: 200,
-        totalCashSales: 150,
-        totalCardSales: 50,
-        totalOtherSales: 20,
-        totalCashExpenses: 25,
-        totalCashRefunds: 0,
-        totalExpectedCash: 325,
-        totalActualCash: 0,
-        totalDifference: 0,
-      };
-
-      const closeSpy = vi.spyOn(financeService, 'closeServiceSession');
-      component.closeAndConsolidateSession(openSessionOverview);
-      expect(closeSpy).not.toHaveBeenCalled();
-      expect(component.feedbackMessage()?.type).toBe('error');
-
-      const closedReadyOverview: ServiceSessionOverviewDto = {
-        ...openSessionOverview,
-        openShiftsCount: 0,
-        closedShiftsCount: 2,
-        totalActualCash: 500,
-        totalDifference: 15,
-      };
-      closeSpy.mockReturnValue(of({
-        ...closedReadyOverview,
-        session: { ...closedReadyOverview.session, status: 'CLOSED' },
-      }));
-
-      component.closeAndConsolidateSession(closedReadyOverview);
-      fixture.detectChanges();
-
-      expect(closeSpy).toHaveBeenCalledWith('sess-open-1');
-      expect(component.consolidatedSessionOverview()?.closedShiftsCount).toBe(2);
-      expect(component.consolidatedSessionOverview()?.totalDifference).toBe(15);
-      expect(fixture.nativeElement.querySelector('[data-testid="session-consolidation-modal"]')).toBeTruthy();
-    });
-
-    it('debe mostrar desglose real por cada método de pago en el cierre/consolidado de jornada (TASK-1002)', () => {
-      const overviewWithBreakdown: ServiceSessionOverviewDto = {
-        session: {
-          id: 'sess-mix-1',
-          tenantId: 'tenant-1',
-          branchId: 'branch-1',
-          serviceDate: '2026-12-08',
-          menuMode: 'FULL_CATALOG',
-          status: 'IN_REVIEW',
-          createdAt: '2026-12-08T08:00:00Z',
-        },
-        shifts: [],
-        openShiftsCount: 0,
-        closedShiftsCount: 1,
-        totalInitialCash: 200,
-        totalCashSales: 400,
-        totalCardSales: 100,
-        totalOtherSales: 150,
-        totalCashExpenses: 20,
-        totalCashRefunds: 0,
-        totalExpectedCash: 580,
-        totalActualCash: 580,
-        totalDifference: 0,
-        salesByPaymentMethod: {
-          CASH: 400,
-          QR: 90,
-          CARD: 100,
-          TRANSFER: 60,
-        },
-      };
-
-      component.openSessionConsolidationModal(overviewWithBreakdown);
-      fixture.detectChanges();
-
-      const breakdown = document.body.querySelector('[data-testid="session-payment-breakdown"]') as HTMLElement;
-      expect(breakdown).toBeTruthy();
-      expect(breakdown.textContent).toContain('400.00');
-      expect(breakdown.textContent).toContain('90.00');
-      expect(breakdown.textContent).toContain('100.00');
-      expect(breakdown.textContent).toContain('60.00');
-    });
-
-    it('migra Jornada, Gasto, Apertura de Turno y Consolidado a <app-drawer> relativo manteniendo Cierre Ciego en <app-modal> y usa vocabulario Lista(s) de Ventas (TASK-1054)', () => {
-      component.openOpenShiftModal();
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('app-open-shift-drawer app-drawer')).toBeTruthy();
-      component.closeOpenShiftModal();
-
-      component.openNewExpenseModal();
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('app-drawer[data-testid="new-expense-drawer"]')).toBeTruthy();
-      component.closeNewExpenseModal();
-
-      component.openOpenSessionModal();
-      fixture.detectChanges();
-      const sessionDrawer = fixture.nativeElement.querySelector('app-drawer[data-testid="open-session-drawer"]') as HTMLElement;
-      expect(sessionDrawer).toBeTruthy();
-      expect(sessionDrawer.textContent).toContain('Lista(s) de Ventas');
-      expect(sessionDrawer.textContent).toContain('Crear / Editar Listas de Venta');
-      expect(sessionDrawer.textContent).not.toContain('Menú(s) del Día');
-      component.closeOpenSessionModal();
-    });
+    expect(finance.approveAuthorization).toHaveBeenCalledTimes(2);
+    expect(finance.approveAuthorization).toHaveBeenCalledWith('1', expect.any(String));
+    expect(finance.approveAuthorization).toHaveBeenCalledWith('2', expect.any(String));
   });
 });

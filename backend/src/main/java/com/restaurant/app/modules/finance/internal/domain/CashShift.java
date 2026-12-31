@@ -229,6 +229,11 @@ public final class CashShift {
         log(ShiftEventType.CONSOLIDATED, supervisorId, recordedNotes, now);
     }
 
+    /** En revisión y sin diferencia: se puede consolidar sin revisarlo uno a uno. */
+    public boolean isBalancedInReview() {
+        return status == ShiftStatus.IN_REVIEW && cashCount.difference().signum() == 0;
+    }
+
     /** Conserva la nota de la consolidación anulada. */
     public void reopenForReview(UUID supervisorId, String reason, Instant now) {
         requireStatus(ShiftStatus.CONSOLIDATED, "Solo se puede reabrir un turno consolidado");

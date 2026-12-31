@@ -311,6 +311,81 @@ class ShiftClosingIntegrationTest {
             .andExpect(jsonPath("$.status").value("IN_REVIEW"));
     }
 
+    @Test
+    @DisplayName("Cerrar la jornada consolida los turnos cuadrados y deja en revisión los que tienen diferencia")
+    void closingServiceSessionConsolidatesOnlyBalancedShifts() {
+        individualShifts();
+        UUID balanced = openShift();
+        UUID sessionId = queryService.getShiftById(balanced).serviceSessionId();
+        lifecycleService.startClosing(balanced);
+        confirm(balanced, "100.00");
+        actAs(otherCashier);
+        UUID short_ = openShift();
+        lifecycleService.startClosing(short_);
+        confirm(short_, "90.00");
+
+        actAsSupervisor();
+        var closed = serviceSessionService.closeServiceSession(sessionId);
+
+        assertThat(closed.session().status()).isEqualTo("CLOSED");
+        assertThat(queryService.getShiftById(balanced).status()).isEqualTo("CONSOLIDATED");
+        assertThat(queryService.getShiftById(balanced).consolidatedBy()).isEqualTo(supervisor.getId());
+        assertThat(queryService.getShiftById(short_).status()).isEqualTo("IN_REVIEW");
+        assertThat(closed.shifts()).extracting(CashShiftDto::status)
+            .containsExactlyInAnyOrder("CONSOLIDATED", "IN_REVIEW");
+    }
+
+    @Test
+    @DisplayName("API: consolidar cuadrados solo toca los turnos en revisión sin diferencia y es del supervisor")
+    void consolidateBalancedSkipsShiftsWithDifference() throws Exception {
+        individualShifts();
+        UUID balanced = openShift();
+        lifecycleService.startClosing(balanced);
+        confirm(balanced, "100.00");
+        actAs(otherCashier);
+        UUID short_ = openShift();
+        lifecycleService.startClosing(short_);
+        confirm(short_, "90.00");
+        String body = "{\"shiftIds\": [\"%s\", \"%s\"]}".formatted(balanced, short_);
+        String url = "/api/v1/finance/shifts/consolidate-balanced";
+
+        mockMvc.perform(post(url).header("Authorization", token(cashier, SystemPermissions.FINANCE_SHIFTS))
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post(url).header("Authorization", token(supervisor, SystemPermissions.FINANCE_SHIFTS_SUPERVISOR))
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(balanced.toString()))
+            .andExpect(jsonPath("$[0].status").value("CONSOLIDATED"));
+
+        actAsSupervisor();
+        assertThat(queryService.getShiftById(short_).status()).isEqualTo("IN_REVIEW");
+    }
+
+    @Test
+    @DisplayName("API: abrir y cerrar la jornada es del supervisor, también por la vía del catálogo")
+    void serviceSessionsBelongToTheSupervisor() throws Exception {
+        UUID shiftId = openShift();
+        UUID sessionId = queryService.getShiftById(shiftId).serviceSessionId();
+        String cashierToken = token(cashier, SystemPermissions.FINANCE_SHIFTS, "catalog:read", "catalog:write");
+        String body = "{\"branchId\": \"%s\", \"menuMode\": \"FULL_CATALOG\"}".formatted(branchId);
+
+        for (String url : List.of("/api/v1/finance/service-sessions/open", "/api/v1/catalog/service-sessions/configure")) {
+            mockMvc.perform(post(url).header("Authorization", cashierToken)
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(post("/api/v1/finance/service-sessions/" + sessionId + "/close")
+                .header("Authorization", cashierToken))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/finance/service-sessions/open")
+                .header("Authorization", token(supervisor, SystemPermissions.FINANCE_SHIFTS_SUPERVISOR))
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.configuredByName").value(supervisor.getUsername()));
+    }
+
     private UUID openShift() {
         return lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00"))).id();
     }

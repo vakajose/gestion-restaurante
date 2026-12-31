@@ -31,6 +31,7 @@ stateDiagram-v2
     IN_REVIEW --> RETURNED : POST /shifts/{id}/return (motivo)
     RETURNED --> IN_REVIEW : POST /shifts/{id}/close (corrección)
     IN_REVIEW --> CONSOLIDATED : POST /shifts/{id}/consolidate (nota si hay diferencia)
+    IN_REVIEW --> CONSOLIDATED : consolidate-balanced o cierre de jornada (sin diferencia)
     CONSOLIDATED --> IN_REVIEW : POST /shifts/{id}/reopen (motivo)
     CONSOLIDATED --> [*]
 ```

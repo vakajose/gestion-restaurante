@@ -24,6 +24,7 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 - **OBLIGATORIO:** Las secciones de un módulo se muestran como chips flotantes al centro del Topbar (`<app-module-context-chips>`, `05_design_system.md` §7).
 - **Subniveles:** al abrir un registro o un flujo (un turno, un cierre), las opciones hermanas se contraen y el mismo menú muestra `← Volver a …` y lo abierto, con `activeExtension`.
 - **PROHIBIDO:** Pestañas subrayadas o barras de pestañas dentro del contenido, botones propios de volver, o repetir como título lo que ya indica la opción activa.
+- **Permitido:** chips que filtran una lista dentro del detalle de un registro (por ejemplo, *Ventas · Gastos · Devoluciones* en la revisión de un turno). No navegan el módulo: cambian qué lista se ve.
 
 ---
 

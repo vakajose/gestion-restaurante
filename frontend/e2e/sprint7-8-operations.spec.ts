@@ -260,28 +260,18 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await capture(page, '10_cash_control_cancel_policy.png');
     await page.keyboard.press('Escape');
 
-    // 4.3 Finanzas: Resumen Modal vs Ver Detalle completo y retorno
-    await page.goto('/finance');
-    const summaryBtn = page.getByRole('button', { name: 'Resumen' }).first();
-    await expect(summaryBtn).toBeVisible({ timeout: 15000 });
-    await summaryBtn.click();
+    // 4.3 Supervisión de Ventas: revisión de un turno y retorno
+    await page.goto('/finance?tab=shifts');
+    await page.locator('[data-testid="filter-status"]').selectOption('ALL');
+    const reviewBtn = page.locator('[data-testid="btn-review-shift"]').first();
+    await expect(reviewBtn).toBeVisible({ timeout: 15000 });
+    await reviewBtn.click();
+    await expect(page.locator('[data-testid="review-cash-card"]')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-testid="review-sales"]')).toBeVisible();
+    await capture(page, '11_finance_shift_review.png');
 
-    const goFullBtn = page.locator('[data-testid="btn-summary-to-full-detail"]');
-    await expect(goFullBtn).toBeVisible({ timeout: 10000 });
-    await capture(page, '11_finance_summary_modal.png');
-
-    await goFullBtn.click();
-    await expect(page.locator('[data-testid="shift-sales-detail-view"]')).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(page.locator('text=Cargando desglose contable')).toBeHidden({ timeout: 15000 });
-    await expect(page.locator('[data-testid="select-print-format"]')).toBeVisible();
-    await capture(page, '12_finance_detail_view.png');
-
-    await page.locator('[data-testid="btn-back-to-finance"]').click();
-    await expect(page.locator('[data-testid^="btn-view-shift-detail-"]').first()).toBeVisible({
-      timeout: 15000,
-    });
+    await page.locator('[data-testid="module-context-back-btn"]').click();
+    await expect(page.locator('[data-testid="shifts-view"]')).toBeVisible({ timeout: 15000 });
 
     expect(guard.pageErrors).toEqual([]);
     expect(guard.serverErrors).toEqual([]);
@@ -401,10 +391,10 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
     await expect(page.locator('[data-testid="select-item-dish-trigger"]')).toBeVisible();
     await capture(page, '17_catalog_rules_and_menus.png');
 
-    // 6.4 Finanzas: Tab Jornadas (?tab=sessions) y Modal Abrir Jornada Multi-Menú
+    // 6.4 Supervisión de Ventas: Jornadas (?tab=sessions) y Modal Abrir Jornada Multi-Menú
     await page.goto('/finance?tab=sessions');
     await expect(page.locator('[data-testid="tab-sessions"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-testid="finance-sessions-panel"]')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-testid="jornadas-view"]')).toBeVisible({ timeout: 15000 });
     await page.locator('[data-testid="btn-open-service-session"]').first().click();
     await expect(page.locator('[data-testid="open-service-session-modal"]')).toBeVisible();
     await capture(page, '18_finance_sessions_modal.png');
@@ -413,11 +403,11 @@ test.describe('Sprint 7 & 8 Live E2E + UI/UX Audit (Bloque A & Bloque B)', () =>
         res.url().includes('/api/v1/finance/service-sessions/open') &&
         res.request().method() === 'POST'
     );
-    await page.locator('[data-testid="confirm-open-service-session-btn"] button').click();
+    await page.locator('[data-testid="confirm-open-service-session-btn"]').click();
     const openSessionResp = await openSessionRespPromise;
     expect(openSessionResp.status()).toBe(200);
     await expect(page.locator('[data-testid="open-service-session-modal"]')).toBeHidden();
-    await expect(page.locator('[data-testid="active-service-session-card"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-close-session"]')).toBeVisible();
 
     expect(guard.pageErrors).toEqual([]);
     expect(guard.serverErrors).toEqual([]);

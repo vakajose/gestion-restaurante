@@ -20,7 +20,8 @@ public record ServiceSessionOverviewDto(
     BigDecimal totalExpectedCash,
     BigDecimal totalActualCash,
     BigDecimal totalDifference,
-    Map<String, BigDecimal> salesByPaymentMethod
+    Map<String, BigDecimal> salesByPaymentMethod,
+    String configuredByName
 ) {
     public ServiceSessionOverviewDto {
         shifts = shifts != null ? List.copyOf(shifts) : List.of();
@@ -34,28 +35,5 @@ public record ServiceSessionOverviewDto(
         totalActualCash = totalActualCash != null ? totalActualCash : BigDecimal.ZERO;
         totalDifference = totalDifference != null ? totalDifference : BigDecimal.ZERO;
         salesByPaymentMethod = salesByPaymentMethod != null ? Map.copyOf(salesByPaymentMethod) : Map.of();
-    }
-
-    public ServiceSessionOverviewDto(
-        BranchServiceSessionDto session,
-        List<CashShiftDto> shifts,
-        int openShiftsCount,
-        int closedShiftsCount,
-        BigDecimal totalInitialCash,
-        BigDecimal totalCashSales,
-        BigDecimal totalCardSales,
-        BigDecimal totalOtherSales,
-        BigDecimal totalCashExpenses,
-        BigDecimal totalCashRefunds,
-        BigDecimal totalExpectedCash,
-        BigDecimal totalActualCash,
-        BigDecimal totalDifference
-    ) {
-        this(
-            session, shifts, openShiftsCount, closedShiftsCount,
-            totalInitialCash, totalCashSales, totalCardSales, totalOtherSales,
-            totalCashExpenses, totalCashRefunds, totalExpectedCash, totalActualCash,
-            totalDifference, Map.of()
-        );
     }
 }

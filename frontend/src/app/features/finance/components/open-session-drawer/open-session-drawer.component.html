@@ -1,0 +1,138 @@
+<app-drawer
+  data-testid="open-session-drawer"
+  [isOpen]="isOpen()"
+  title="Configurar / Abrir Jornada de Sucursal"
+  subtitle="Elige Catálogo Completo o combina múltiples listas de ventas sin ítems ni combos repetidos."
+  width="lg"
+  [hasFooter]="true"
+  (closed)="closed.emit()"
+>
+  <div class="space-y-4 text-xs" data-testid="open-service-session-modal">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <label
+        for="sessionModeDailyMenuRadio"
+        class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+        [ngClass]="mode() === 'DAILY_MENU' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+      >
+        <input
+          id="sessionModeDailyMenuRadio"
+          type="radio"
+          name="sessionMenuMode"
+          value="DAILY_MENU"
+          [ngModel]="mode()"
+          (ngModelChange)="mode.set($event)"
+          class="mt-0.5"
+          data-testid="session-mode-daily-radio"
+        />
+        <div>
+          <div class="font-bold text-link dark:text-white">🛍️ Lista(s) de Ventas</div>
+          <p class="text-bodytext mt-0.5">Selecciona 1 o varias listas de ventas compatibles (ej. Mañana + Tarde).</p>
+        </div>
+      </label>
+
+      <label
+        for="sessionModeFullCatalogRadio"
+        class="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+        [ngClass]="mode() === 'FULL_CATALOG' ? 'border-primary bg-lightprimary/20' : 'border-border'"
+      >
+        <input
+          id="sessionModeFullCatalogRadio"
+          type="radio"
+          name="sessionMenuMode"
+          value="FULL_CATALOG"
+          [ngModel]="mode()"
+          (ngModelChange)="mode.set($event)"
+          class="mt-0.5"
+          data-testid="session-mode-full-radio"
+        />
+        <div>
+          <div class="font-bold text-link dark:text-white">📖 Catálogo Completo</div>
+          <p class="text-bodytext mt-0.5">Habilita todo el catálogo y combos activos de la sucursal.</p>
+        </div>
+      </label>
+    </div>
+
+    @if (mode() === 'DAILY_MENU') {
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-link dark:text-white uppercase tracking-wider">
+            Selecciona Listas de Ventas Compatibles ({{ selectedIds().length }})
+          </span>
+          <a routerLink="/catalog" [queryParams]="{ tab: 'menus' }" class="text-primary hover:underline font-semibold">
+            Crear / Editar Listas de Venta →
+          </a>
+        </div>
+
+        @if (selectableMenus().length === 0) {
+          <p class="p-4 rounded-lg border border-dashed border-border text-center text-bodytext">
+            No hay listas de ventas personalizadas creadas en esta sucursal. Puedes usar Catálogo Completo o crear una en Catálogo → Listas de Venta.
+          </p>
+        } @else {
+          <div class="space-y-2 max-h-60 overflow-y-auto p-2 rounded-lg border border-border dark:border-darkborder">
+            @for (menu of selectableMenus(); track menu.id) {
+              <label
+                [for]="'session-menu-checkbox-' + menu.id"
+                class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer transition-colors"
+                [ngClass]="isSelected(menu.id) ? 'border-primary bg-lightprimary/20' : 'border-transparent hover:bg-canvas'"
+              >
+                <input
+                  [id]="'session-menu-checkbox-' + menu.id"
+                  type="checkbox"
+                  [checked]="isSelected(menu.id)"
+                  (change)="toggle(menu.id)"
+                  [attr.data-testid]="'session-menu-option-' + menu.id"
+                  class="mt-0.5 w-4 h-4 rounded text-primary"
+                />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-link dark:text-white">{{ menu.name }}</span>
+                    @if (menu.isDefaultForToday || suggestedMenuId() === menu.id) {
+                      <app-badge color="success" size="sm">⭐ Por defecto hoy</app-badge>
+                    }
+                  </div>
+                  <p class="text-[11px] text-bodytext mt-0.5">
+                    {{ menu.resolvedItemCount ?? menu.items.length }} ítem(s) · {{ menu.comboIds?.length || 0 }} combo(s)
+                  </p>
+                </div>
+              </label>
+            }
+          </div>
+        }
+
+        @if (overlaps().length > 0) {
+          <div
+            class="p-3 rounded-lg bg-lighterror text-error border border-error/30 font-semibold"
+            data-testid="session-menu-overlap-warning"
+          >
+            ⚠️ Lista de ventas incompatible: hay elementos duplicados entre las listas elegidas ({{ overlaps().join(', ') }}). Desmarca una para continuar.
+          </div>
+        }
+      </div>
+    }
+
+    <div>
+      <label for="sessionNotesField" class="block font-semibold text-link dark:text-white mb-1">Notas Operativas (Opcional)</label>
+      <input
+        id="sessionNotesField"
+        type="text"
+        [ngModel]="notes()"
+        (ngModelChange)="notes.set($event)"
+        placeholder="Ej. Servicio mañana y tarde fin de semana"
+        class="form-control text-xs"
+      />
+    </div>
+  </div>
+
+  <div drawerFooter class="flex items-center justify-end gap-2 w-full">
+    <app-button variant="neutral" size="sm" (btnClick)="closed.emit()">Cancelar</app-button>
+    <button
+      type="button"
+      data-testid="confirm-open-service-session-btn"
+      [disabled]="!canConfirm()"
+      (click)="confirm()"
+      class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+    >
+      {{ submitting() ? 'Guardando…' : 'Guardar y Activar Jornada' }}
+    </button>
+  </div>
+</app-drawer>

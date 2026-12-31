@@ -35,19 +35,22 @@ public class ServiceSessionService {
     private final PlanGuard planGuard;
     private final ShiftAuthorizationService authorizations;
     private final ShiftDtoAssembler assembler;
+    private final ShiftLifecycleService lifecycle;
 
     ServiceSessionService(
         ServiceSessions sessions,
         CashShiftStore shifts,
         PlanGuard planGuard,
         ShiftAuthorizationService authorizations,
-        ShiftDtoAssembler assembler
+        ShiftDtoAssembler assembler,
+        ShiftLifecycleService lifecycle
     ) {
         this.sessions = sessions;
         this.shifts = shifts;
         this.planGuard = planGuard;
         this.authorizations = authorizations;
         this.assembler = assembler;
+        this.lifecycle = lifecycle;
     }
 
     @Transactional(readOnly = true)
@@ -81,9 +84,11 @@ public class ServiceSessionService {
         return overview(tenantId, sessions.configure(tenantId, userId, request));
     }
 
+    /** Consolida los turnos cuadrados; los que tienen diferencia siguen en revisión con la jornada cerrada. */
     public ServiceSessionOverviewDto closeServiceSession(UUID sessionId) {
         UUID tenantId = Caller.tenantId();
-        if (shifts.listByServiceSession(tenantId, sessionId).stream().anyMatch(ServiceSessionService::isUnfinished)) {
+        List<CashShift> dayShifts = shifts.listByServiceSession(tenantId, sessionId);
+        if (dayShifts.stream().anyMatch(ServiceSessionService::isUnfinished)) {
             throw new BusinessRuleException(
                 "No se puede cerrar la jornada mientras existan turnos de caja abiertos, en cierre o devueltos."
             );
@@ -91,6 +96,7 @@ public class ServiceSessionService {
         BranchServiceSessionDto session = sessions.find(tenantId, sessionId)
             .orElseThrow(() -> new EntityNotFoundException("Jornada", sessionId));
         authorizations.assertNonePendingInBranch(tenantId, session.branchId());
+        lifecycle.consolidateBalanced(dayShifts.stream().map(CashShift::id).toList());
         return overview(tenantId, sessions.close(tenantId, sessionId));
     }
 
@@ -104,7 +110,7 @@ public class ServiceSessionService {
         );
     }
 
-    private static ServiceSessionOverviewDto overview(BranchServiceSessionDto session, List<CashShiftDto> shifts) {
+    private ServiceSessionOverviewDto overview(BranchServiceSessionDto session, List<CashShiftDto> shifts) {
         int openCount = (int) shifts.stream().filter(shift -> ShiftStatus.valueOf(shift.status()).occupiesDrawer()).count();
         SalesByMethod salesByMethod = shifts.stream()
             .map(CashShiftDto::salesByPaymentMethod)
@@ -123,7 +129,8 @@ public class ServiceSessionService {
             total(shifts, CashShiftDto::expectedCash),
             total(shifts, CashShiftDto::actualCash),
             total(shifts, CashShiftDto::difference),
-            salesByMethod.asMap()
+            salesByMethod.asMap(),
+            assembler.nameOf(session.configuredBy())
         );
     }
 

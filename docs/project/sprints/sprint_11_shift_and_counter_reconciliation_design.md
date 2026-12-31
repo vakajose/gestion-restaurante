@@ -96,6 +96,11 @@ Reglas de construcción (aceptadas el 31/12/2026):
 - Con caja compartida, si un cajero la tiene abierta, ese es el turno abierto y la devolución se registra allí.
 - La autoaprobación sigue la regla de los gastos (`finance.expense_allow_self_approval`): el administrador siempre; quien solo tiene permiso de aprobar, si el parámetro lo permite. `finance.require_supervisor_pin_cancel` sigue sin leerse.
 
+### 3.4 Conteo del mostrador (decidido el 31/12/2026)
+
+- Para continuar el cierre hay que anotar **todos** los productos del mostrador; ninguno queda sin contar.
+- Si el cajero anota **0** en un producto, debe explicar el motivo antes de continuar. El conteo es ciego, así que se pide aunque lo esperado también fuera 0.
+
 ## 4. Mostrador y almacenes
 
 ### 4.1 Cuándo se activa
@@ -132,7 +137,7 @@ Es un paso de *Abrir jornada*, después de elegir la lista de ventas, con tres s
 - La cantidad significa **completar hasta**, no sumar.
 - Inventario ejecuta el traslado. La jornada guarda si se hizo, quién y cuándo.
 - **Mostrador pequeño:** la tabla completa se revisa en el drawer.
-- **Mostrador grande:** el drawer muestra un resumen (productos, unidades y sin stock suficiente), un bloque destacado que sugiere ir a Inventario y solo los productos que requieren atención. Se puede confirmar o continuar allí mismo. El límite propuesto es más de 20 productos, configurable; **pendiente de confirmar**.
+- **Mostrador grande:** el drawer muestra un resumen (productos, unidades y sin stock suficiente), un bloque destacado que sugiere ir a Inventario y solo los productos que requieren atención. Se puede confirmar o continuar allí mismo. El límite inicial es más de 20 productos, configurable (confirmado el 31/12/2026).
 
 ### 4.6 Mostradores individuales
 El mostrador pertenece al **puesto** (Mostrador 1, 2…), no a la persona. El cajero elige uno libre al abrir; el último usado aparece seleccionado. Hay un turno activo por mostrador, las ventas descuentan de él y el cupo de la lista es común a la sucursal. El uso compartido es configurable y viene activado.
@@ -168,7 +173,12 @@ Una sola vista reemplaza a las cuatro actuales. Muestra los cuadres de caja y mo
 **Tablas:** jornadas anteriores, turnos y cada lista del detalle llevan paginación. En móvil se muestran como filas apiladas ([Design System §9](../../sdd/05_design_system.md)).
 
 ### 6.4 Prototipos
-Validados el 31/12/2026 para devoluciones: solicitud de anulación, devoluciones del turno (escritorio y móvil) y autorizaciones con PIN. El resto está pendiente de validación.
+Validados el 31/12/2026:
+
+- **Devoluciones:** solicitud de anulación, devoluciones del turno (escritorio y móvil) y autorizaciones con PIN.
+- **Supervisión de Ventas:** Jornadas, Turnos y Revisión de un turno, con sus dos versiones móviles. En móvil, cada cuadre muestra también la nota del cajero.
+
+**Etapas 4 y 5 (decidido el 31/12/2026):** se construyen directamente con el Design System v3, sin validar antes prototipos en Stitch. Las pantallas de cierre y apertura de la tabla sirven de referencia; el cierre en móvil debe incluir la nota, *Cancelar cierre* y quién lo inició, y el conteo debe listar las extracciones aprobadas y rechazadas (§5).
 
 Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — Design System v3`. Si hay dos versiones de una pantalla, vale la indicada aquí.
 
@@ -344,7 +354,14 @@ Cada etapa se entrega verificada y utilizable.
 
 1. **Prototipos** en Stitch, proyecto `TectonERP` (§6.4), para validación del ingeniero. Las filas para móvil ya están construidas y aplicadas en Caja (`TASK-1135`).
 2. **Turno:** migración hexagonal sin cambiar comportamiento (hecha, `TASK-1136`); estados nuevos, cierre ciego y propiedad (hechos, `TASK-1137`). Devoluciones (§3.3 y P5) hechas en `TASK-1128`. De los permisos (§7), los de almacenes y los de Supervisión de Ventas se construyen con sus etapas (3 a 5), porque aún no hay pantallas que proteger.
-3. **Supervisión de Ventas:** jornadas, turnos, revisión única y autorizaciones.
+3. **Supervisión de Ventas:** jornadas, turnos, revisión única y autorizaciones. **Construida el 31/12/2026** (`V68`). Lo que depende del mostrador (columna *Mostrador*, indicador de *Reposición* y las listas *Productos* y *Movimientos de almacén*) llega con las etapas 4 y 5.
+
+**Decisiones de la etapa 3:**
+- *Autorizar todas* deja fuera las devoluciones digitales, porque en cada una hay que elegir de dónde sale el dinero (§3.3). La pantalla lo avisa.
+- Se conservan la búsqueda y el filtro por medio de pago de las ventas, la reimpresión de tickets y la exportación a CSV del detalle y de la lista de turnos.
+- El cajero ve en *Mis Turnos* la misma revisión, sin acciones.
+
+**Caso sin definir, pendiente de decisión (criticidad media):** al cerrar la jornada, §3.9 dice que los turnos en revisión se consolidan, pero §3.8 exige una nota si hay diferencia. De momento se consolidan los cuadrados; los que tienen diferencia siguen *En revisión* con la jornada cerrada. Alternativas: (A) dejarlo así, recomendada; (B) pedir una nota en la confirmación y consolidar todos con ella; (C) sin función nueva, no dejar cerrar la jornada hasta revisar uno por uno los que tienen diferencia.
 4. **Almacenes:** mostradores, almacenes, traslados y política de stock.
 5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición.
 6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica.

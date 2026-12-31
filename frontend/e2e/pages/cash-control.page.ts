@@ -31,7 +31,7 @@ export class CashControlPage {
     this.closingResult = this.page.locator('[data-testid="closing-result"]');
     this.pendingAuthNotice = this.page.locator('[data-testid="pending-auth-notice"]');
     this.myShiftRows = this.page.locator('[data-testid="my-shift-row"]');
-    this.myShiftDetail = this.page.locator('[data-testid="my-shift-detail"]');
+    this.myShiftDetail = this.page.locator('[data-testid="shift-review"]');
     this.inputInitialCash = this.page.locator('[data-testid="initial-cash-input"]');
     this.inputActualCash = this.page.locator('[data-testid="input-actual-cash"]');
     this.inputExpenseDesc = this.page.locator('[data-testid="input-expense-desc"]');

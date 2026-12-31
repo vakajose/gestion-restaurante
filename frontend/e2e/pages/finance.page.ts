@@ -1,60 +1,51 @@
 import { Page, Locator, expect } from '@playwright/test';
 
+/** Supervisión de Ventas (`/finance`): Jornadas, Turnos, revisión de un turno y Autorizaciones. */
 export class FinancePage {
+  readonly tabSessions: Locator;
   readonly tabShifts: Locator;
-  readonly tabExpenses: Locator;
-  readonly btnApproveExpense: Locator;
-  readonly btnOpenConsolidate: Locator;
+  readonly tabAuthorizations: Locator;
+  readonly review: Locator;
   readonly inputConsolidationNotes: Locator;
+  readonly btnConsolidate: Locator;
+  readonly btnBack: Locator;
 
   constructor(private readonly page: Page) {
+    this.tabSessions = this.page.locator('[data-testid="tab-sessions"]');
     this.tabShifts = this.page.locator('[data-testid="tab-shifts"]');
-    this.tabExpenses = this.page.locator('[data-testid="tab-expenses"]');
-    this.btnApproveExpense = this.page.locator('[data-testid="btn-approve-expense"]');
-    this.btnOpenConsolidate = this.page.locator('[data-testid="btn-open-consolidate"]');
+    this.tabAuthorizations = this.page.locator('[data-testid="tab-authorizations"]');
+    this.review = this.page.locator('[data-testid="shift-review"]');
     this.inputConsolidationNotes = this.page.locator('[data-testid="input-consolidation-notes"]');
+    this.btnConsolidate = this.page.locator('[data-testid="btn-consolidate-shift"]');
+    this.btnBack = this.page.locator('[data-testid="module-context-back-btn"]');
   }
 
   async goto(): Promise<void> {
     await this.page.goto('/finance');
-    await expect(this.page.locator('h1:has-text("Finanzas")')).toBeVisible({ timeout: 15000 });
+    await expect(this.page.locator('[data-testid="jornadas-view"]')).toBeVisible({ timeout: 15000 });
   }
 
-  async selectTab(tab: 'shifts' | 'expenses'): Promise<void> {
-    if (tab === 'shifts') {
-      await this.tabShifts.click();
-    } else {
-      await this.tabExpenses.click();
-    }
+  async selectTab(tab: 'sessions' | 'shifts' | 'authorizations'): Promise<void> {
+    await { sessions: this.tabSessions, shifts: this.tabShifts, authorizations: this.tabAuthorizations }[tab].click();
   }
 
-  async approveExpense(expenseDesc?: string): Promise<void> {
-    await this.selectTab('expenses');
-    let btn = this.page.locator('button:has-text("Aprobar"), [data-testid="btn-approve-expense"]').first();
-    if (expenseDesc) {
-      const row = this.page.locator(`tr:has-text("${expenseDesc}")`);
-      btn = row.locator('button:has-text("Aprobar"), [data-testid="btn-approve-expense"]');
-    }
-    await expect(btn).toBeVisible({ timeout: 10000 });
-    await btn.click();
+  /** Aprueba la solicitud cuyo motivo contiene el texto. */
+  async approveAuthorization(text: string): Promise<void> {
+    await this.selectTab('authorizations');
+    const request = this.page.locator('[data-testid="authorization-item"]').filter({ hasText: text });
+    await request.locator('[data-testid="btn-approve-auth"]').click();
+    await expect(request.getByText('Aprobada')).toBeVisible({ timeout: 10000 });
   }
 
+  /** Abre el primer turno en revisión y lo consolida con la nota. */
   async consolidateShift(notes = 'Consolidación certificada E2E'): Promise<void> {
     await this.selectTab('shifts');
-    // Ensure we are viewing closed shifts
-    const filterClosedBtn = this.page.locator('[data-testid="filter-shifts-in-review"]');
-    if (await filterClosedBtn.isVisible()) {
-      await filterClosedBtn.click();
-    }
-
-    const consolidateBtn = this.page.locator('table button:has-text("Consolidar")').first();
-    await expect(consolidateBtn).toBeVisible({ timeout: 10000 });
-    await consolidateBtn.click();
-
-    await expect(this.inputConsolidationNotes).toBeVisible({ timeout: 5000 });
+    await this.page.locator('[data-testid="btn-review-shift"]').first().click();
+    await expect(this.review.locator('[data-testid="review-cash-card"]')).toBeVisible({ timeout: 10000 });
     await this.inputConsolidationNotes.fill(notes);
-
-    await this.page.locator('[data-testid="shift-review-dialog"] [data-testid="ui-modal-confirm-btn"] button').click();
-    await expect(this.inputConsolidationNotes).not.toBeVisible({ timeout: 10000 });
+    await this.btnConsolidate.click();
+    await expect(this.page.locator('[data-testid="review-feedback"]')).toContainText('Turno consolidado', {
+      timeout: 10000,
+    });
   }
 }

@@ -7,6 +7,8 @@ import { FinancePage } from './pages/finance.page';
 test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arqueo y Consolidación (PB-046 / TASK-412)', () => {
   test.describe.configure({ mode: 'serial' });
 
+  const expenseDesc = 'Hielo y servilletas urgentes ' + Date.now();
+
   let authPage: AuthPage;
   let posPage: PosPage;
   let cashControlPage: CashControlPage;
@@ -69,7 +71,6 @@ test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arq
     await cashControlPage.filterByCashier('ALL');
 
     // Registrar solicitud de gasto menor de emergencia
-    const expenseDesc = 'Hielo y servilletas urgentes ' + Date.now();
     await cashControlPage.registerExpense(expenseDesc, '35.00');
 
     // Cambiar a la pestaña de gastos para verificar estado inicial Pendiente
@@ -79,19 +80,11 @@ test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arq
     await expect(expenseRow.locator('text=Pendiente')).toBeVisible();
   });
 
-  test('4. Paso 4: Administrador Aprueba el Gasto Menor en Finanzas', async ({ page }) => {
+  test('4. Paso 4: el administrador autoriza el gasto en Supervisión de Ventas', async () => {
     await authPage.loginAsAdmin();
     await financePage.goto();
 
-    // Navegar a Gastos y aprobar gastos pendientes
-    await financePage.selectTab('expenses');
-    const approveButtons = page.locator('button:has-text("Aprobar"), [data-testid="btn-approve-expense"]');
-
-    if (await approveButtons.first().isVisible({ timeout: 5000 }).catch(() => false)) {
-      await financePage.approveExpense();
-      // Validar feedback de aprobación reactivo
-      await expect(page.locator('text=aprobado').first()).toBeVisible({ timeout: 10000 });
-    }
+    await financePage.approveAuthorization(expenseDesc);
   });
 
   test('5. Paso 5: Arqueo Físico Exacto y Cierre de Turno en Control de Caja', async () => {
@@ -106,22 +99,10 @@ test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arq
     await expect(cashControlPage.btnOpenShift).toBeVisible({ timeout: 15000 });
   });
 
-  test('6. Paso 6: Consolidación y Certificación Contable Gerencial en Finanzas', async ({ page }) => {
+  test('6. Paso 6: consolidación del turno en Supervisión de Ventas', async () => {
     await authPage.loginAsAdmin();
     await financePage.goto();
-    await financePage.selectTab('shifts');
 
-    // Filtrar turnos cerrados para consolidar
-    const filterClosedBtn = page.locator('[data-testid="filter-shifts-in-review"]');
-    if (await filterClosedBtn.isVisible()) {
-      await filterClosedBtn.click();
-    }
-
-    // Si hay un turno cerrado disponible, consolidarlo formalmente
-    const consolidateBtn = page.locator('table button:has-text("Consolidar")').first();
-    if (await consolidateBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await financePage.consolidateShift('Turno auditado y consolidado por gerencia');
-      await expect(page.locator('text=consolidado').first()).toBeVisible({ timeout: 10000 });
-    }
+    await financePage.consolidateShift('Turno auditado y consolidado por gerencia');
   });
 });

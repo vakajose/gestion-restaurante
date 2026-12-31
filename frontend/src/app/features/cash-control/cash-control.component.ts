@@ -23,10 +23,10 @@ import { ReportTemplate, formatCompactReceiptTemplateLabel } from '../../core/re
 import {
   CashShiftDto,
   ExpenseDto,
-  ShiftAuditDetailDto,
   ShiftAuthorizationDto,
   ShiftCountDraft,
   formatExpenseTypeLabel,
+  formatShiftStatusLabel,
 } from '../../core/models/finance.models';
 import {
   OrderDto,
@@ -61,7 +61,7 @@ import { AuthorizePinDrawerComponent } from './components/authorize-pin-drawer.c
 import { ExpenseDraft, ExpenseFormDrawerComponent } from './components/expense-form-drawer.component';
 import { MyShiftsComponent } from './components/my-shifts.component';
 import { ShiftClosingComponent, ShiftClosingStep } from './components/shift-closing.component';
-import { ShiftDetailDrawerComponent } from './components/shift-detail-drawer.component';
+import { ShiftReviewComponent } from '../finance/components/shift-review/shift-review.component';
 
 type CashControlTab = 'orders' | 'expenses' | 'authorizations' | 'my-shifts';
 
@@ -70,8 +70,7 @@ type CashControlPanel =
   | { kind: 'open-shift' }
   | { kind: 'expense' }
   | { kind: 'authorize'; authorization: ShiftAuthorizationDto }
-  | { kind: 'cancel-sale'; order: OrderDto }
-  | { kind: 'shift-detail'; detail: ShiftAuditDetailDto };
+  | { kind: 'cancel-sale'; order: OrderDto };
 
 @Component({
   selector: 'app-cash-control',
@@ -100,7 +99,7 @@ type CashControlPanel =
     MyShiftsComponent,
     ShiftClosingComponent,
     ShiftStatusBadgeComponent,
-    ShiftDetailDrawerComponent,
+    ShiftReviewComponent,
   ],
   templateUrl: './cash-control.component.html',
 })
@@ -172,6 +171,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
   onContextTabChange(key: string): void {
     if (this.contextTabs().some((tab) => tab.key === key)) {
       this.panel.set(null);
+      this.reviewingShiftId.set(null);
       this.activeTab.set(key as CashControlTab);
     }
   }
@@ -241,9 +241,18 @@ export class CashControlComponent implements OnInit, OnDestroy {
     const panel = this.panel();
     return panel?.kind === 'authorize' ? panel.authorization : null;
   });
-  readonly shiftDetail = computed(() => {
-    const panel = this.panel();
-    return panel?.kind === 'shift-detail' ? panel.detail : null;
+
+  // Revisión de un turno propio (subnivel de Mis Turnos)
+  readonly reviewingShiftId = signal<string | null>(null);
+  private readonly reviewedShift = signal<CashShiftDto | null>(null);
+  readonly reviewExtension = computed<ModuleContextExtension | null>(() => {
+    if (!this.reviewingShiftId()) return null;
+    const shift = this.reviewedShift();
+    return {
+      backLabel: 'Volver a Mis Turnos',
+      label: shift ? `Turno del ${new Date(shift.openedAt).toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit' })}` : 'Turno',
+      badge: shift ? formatShiftStatusLabel(shift.status) : null,
+    };
   });
 
   // Cierre de turno (subnivel del módulo): turno que se cuenta, avance y paso
@@ -1044,9 +1053,22 @@ export class CashControlComponent implements OnInit, OnDestroy {
   // --- Mis Turnos (TASK-1126) ---
 
   viewShiftDetail(shiftId: string): void {
-    this.financeService.getShiftAuditDetail(shiftId).subscribe({
-      next: (detail) => this.panel.set({ kind: 'shift-detail', detail }),
-      error: () => this.notifService.error('No se pudo cargar el detalle del turno.'),
-    });
+    this.closePanel();
+    this.reviewedShift.set(null);
+    this.reviewingShiftId.set(shiftId);
+  }
+
+  onReviewLoaded(shift: CashShiftDto): void {
+    this.reviewedShift.set(shift);
+  }
+
+  leaveReview(): void {
+    this.reviewingShiftId.set(null);
+  }
+
+  /** El subnivel abierto es un cierre o la revisión de un turno. */
+  leaveSublevel(): void {
+    if (this.closingShift()) this.leaveClosing();
+    else this.leaveReview();
   }
 }

@@ -3,7 +3,6 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap, catchError, map, of } from 'rxjs';
 import {
   CashShiftDto,
-  CashShiftSummaryDto,
   CloseShiftRequest,
   CreateExpenseRequest,
   ExpenseApprovalRequest,
@@ -22,6 +21,16 @@ import { OrderDto } from '../models/pos.models';
 import { AuthService } from './auth.service';
 import { LocalShiftRepository } from '../repositories/local-shift.repository';
 import { ActiveShiftEntity } from '../models/pos.models';
+
+export interface ShiftHistoryFilters {
+  branchId?: string;
+  startDate?: string;
+  endDate?: string;
+  cashierId?: string;
+  status?: string;
+  discrepancyType?: string;
+  limit?: number;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -167,6 +176,13 @@ export class FinanceService {
     );
   }
 
+  /** Consolida de una vez los turnos en revisión sin diferencia (supervisor). */
+  consolidateBalanced(shiftIds: string[]): Observable<CashShiftDto[]> {
+    return this.http
+      .post<CashShiftDto[]>(`${this.baseUrl}/shifts/consolidate-balanced`, { shiftIds })
+      .pipe(tap((shifts) => shifts.forEach((shift) => this.applyShift(shift))));
+  }
+
   /** Regresa a revisión un turno consolidado (supervisor). */
   reopenShift(shiftId: string, reason: string): Observable<CashShiftDto> {
     return this.changeShift(this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'reopen'), { reason }), 'Error al reabrir el turno');
@@ -232,19 +248,8 @@ export class FinanceService {
     );
   }
 
-  /**
-   * Carga el historial de turnos con filtros avanzados multicriterio (ADR-0023 / PB-030).
-   */
-  loadShiftsHistory(filters?: {
-    branchId?: string;
-    startDate?: string;
-    endDate?: string;
-    cashierId?: string;
-    status?: string;
-    discrepancyType?: string;
-    limit?: number;
-  }): Observable<CashShiftDto[]> {
-    this.isLoading.set(true);
+  /** Consulta el historial de turnos sin tocar el estado compartido. */
+  getShiftsHistory(filters?: ShiftHistoryFilters): Observable<CashShiftDto[]> {
     let params = new HttpParams();
     if (filters?.branchId) params = params.set('branchId', filters.branchId);
     if (filters?.startDate) params = params.set('startDate', filters.startDate);
@@ -253,18 +258,7 @@ export class FinanceService {
     if (filters?.status) params = params.set('status', filters.status);
     if (filters?.discrepancyType) params = params.set('discrepancyType', filters.discrepancyType);
     if (filters?.limit) params = params.set('limit', filters.limit.toString());
-
-    return this.http.get<CashShiftDto[]>(`${this.baseUrl}/shifts/history`, { params }).pipe(
-      tap((data) => {
-        this.shifts.set(data || []);
-        this.isLoading.set(false);
-      }),
-      catchError(() => {
-        this.isLoading.set(false);
-        this.errorMessage.set('Error al cargar historial de turnos.');
-        return of([]);
-      })
-    );
+    return this.http.get<CashShiftDto[]>(`${this.baseUrl}/shifts/history`, { params });
   }
 
   /**
@@ -341,13 +335,6 @@ export class FinanceService {
         return of([]);
       })
     );
-  }
-
-  /**
-   * Obtiene el desglose consolidado de un turno (órdenes, gastos aprobados y pendientes).
-   */
-  getShiftSummary(shiftId: string): Observable<CashShiftSummaryDto> {
-    return this.http.get<CashShiftSummaryDto>(`${this.baseUrl}/shifts/${shiftId}/summary`);
   }
 
   /**

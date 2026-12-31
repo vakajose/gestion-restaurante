@@ -88,7 +88,7 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             List.of("inventory:read", "inventory:adjust")),
         seed("INVENTORY_KARDEX", "INVENTORY_STOCK", "/inventory", Map.of("tab", "kardex"), "Kardex y Bajas", "Kardex", "list", "nav-inventory-kardex", false, "INVENTORY", 73,
             List.of("inventory:read", "inventory:adjust")),
-        seed("FINANCE_REPORTS", null, "/finance", Map.of(), "Finanzas y Arqueos", "Finanzas", "chart-square", "nav-finance", false, "FINANCE", 80,
+        seed("FINANCE_REPORTS", null, "/finance", Map.of(), "Supervisión de Ventas", "Supervisión", "chart-square", "nav-finance", false, "FINANCE", 80,
             List.of("finance:reports", "finance:shifts_supervisor", "finance:expenses_approve", "reports:view")),
         seed("REPORTS_CENTER", null, "/reports", Map.of(), "Centro de Reportes", "Reportes", "pie-chart", "nav-reports", false, "REPORTS", 82,
             List.of("reports:view", "compensation:read")),

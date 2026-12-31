@@ -806,17 +806,12 @@ export class NavigationRegistryService {
           },
           {
             id: 'finance',
-            label: 'Finanzas y Arqueos',
-            shortLabel: 'Finanzas',
+            label: 'Supervisión de Ventas',
+            shortLabel: 'Supervisión',
             icon: 'chart-square',
             route: '/finance',
             testId: 'nav-finance',
-            anyPermissions: [
-              'finance:reports',
-              'finance:shifts_supervisor',
-              'finance:expenses_approve',
-              'reports:view',
-            ],
+            anyPermissions: ['finance:shifts_supervisor'],
           },
           {
             id: 'reports-center',

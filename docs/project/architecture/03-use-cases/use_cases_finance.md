@@ -17,7 +17,7 @@ status: "verified"
 
 # 💰 Casos de Uso - Módulo de Finanzas, Control de Caja y Autorizaciones
 
-El módulo de **Finanzas** (`modules.finance`) gobierna los turnos de caja (único por sucursal o concurrente por cajero), los gastos menores de caja chica, la bandeja unificada de autorizaciones (incluyendo PIN rápido de supervisor), el control de caja operativo en `/cash-control` y la auditoría histórica gerencial con exportación CSV en `/finance`.
+El módulo de **Finanzas** (`modules.finance`) gobierna los turnos de caja (único por sucursal o concurrente por cajero), los gastos menores de caja chica, la bandeja unificada de autorizaciones (incluyendo PIN rápido de supervisor), el control de caja operativo en `/cash-control` y la Supervisión de Ventas en `/finance` (jornadas, turnos, revisión de cada turno y autorizaciones, con exportación CSV).
 
 ---
 
@@ -137,7 +137,7 @@ flowchart TB
 | :--- | :--- |
 | **Identificador** | `UC-FIN-08` |
 | **Actor Principal** | Supervisor / Administrador (`finance:shifts_supervisor`) |
-| **Flujo Principal** | 1. Con el turno en `IN_REVIEW`, el supervisor lo consolida (`POST …/consolidate`, nota obligatoria si hay diferencia) o lo devuelve al cajero (`POST …/return`, motivo obligatorio).<br/>2. Puede regresar un turno `CONSOLIDATED` a `IN_REVIEW` con `POST …/reopen` y un motivo. |
+| **Flujo Principal** | 1. Con el turno en `IN_REVIEW`, el supervisor lo consolida (`POST …/consolidate`, nota obligatoria si hay diferencia) o lo devuelve al cajero (`POST …/return`, motivo obligatorio).<br/>2. Puede regresar un turno `CONSOLIDATED` a `IN_REVIEW` con `POST …/reopen` y un motivo.<br/>3. Puede consolidar de una vez los turnos sin diferencia (`POST /shifts/consolidate-balanced`); cerrar la jornada hace lo mismo con los suyos. |
 
 ---
 

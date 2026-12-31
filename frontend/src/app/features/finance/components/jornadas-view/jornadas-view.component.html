@@ -1,0 +1,202 @@
+<div class="space-y-4" data-testid="jornadas-view">
+  @if (olderToReview() > 0) {
+    <div
+      data-testid="older-shifts-banner"
+      class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md border border-warning/40 bg-lightwarning text-xs text-link"
+    >
+      <span>Quedan {{ olderToReview() }} {{ olderToReview() === 1 ? 'turno' : 'turnos' }} de días anteriores por revisar.</span>
+      <button type="button" data-testid="btn-review-older" (click)="showReviewQueue.emit()" class="font-semibold text-primary hover:underline cursor-pointer">
+        Revisar turnos
+      </button>
+    </div>
+  }
+
+  <section class="p-4 rounded-md border border-border bg-surface space-y-4" data-testid="today-session">
+    @if (current(); as overview) {
+      <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold text-link">
+              {{ overview.session.serviceDate === today() ? 'Jornada de hoy' : 'Jornada abierta' }} · {{ overview.session.serviceDate | date: 'dd/MM/yyyy' }}
+            </h2>
+            <app-badge color="success" size="sm">Abierta</app-badge>
+          </div>
+          <p class="text-xs text-bodytext mt-0.5">
+            Abierta{{ overview.configuredByName ? ' por ' + overview.configuredByName : '' }} a las
+            {{ overview.session.activatedAt || overview.session.createdAt | date: 'HH:mm' }}
+          </p>
+        </div>
+        <div class="flex flex-col items-end gap-1">
+          <div class="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              data-testid="btn-open-service-session"
+              (click)="openSession.emit()"
+              class="px-3 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary cursor-pointer"
+            >
+              Cambiar lista de ventas
+            </button>
+            <button
+              type="button"
+              data-testid="btn-consolidate-balanced"
+              [disabled]="submitting() || balancedCount() === 0"
+              (click)="consolidateBalanced()"
+              class="px-3 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Consolidar cuadrados
+            </button>
+            <button
+              type="button"
+              data-testid="btn-close-session"
+              [disabled]="submitting() || closeBlockers() !== ''"
+              (click)="closeSession.emit(overview)"
+              class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Cerrar jornada
+            </button>
+          </div>
+          @if (closeBlockers()) {
+            <p class="text-xs text-bodytext" data-testid="close-blockers">{{ closeBlockers() }}</p>
+          }
+        </div>
+      </header>
+
+      <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="p-3 rounded-md bg-canvas border border-border">
+          <dt class="text-bodytext">Lista de ventas</dt>
+          <dd class="font-semibold text-link mt-0.5">{{ menuNames() }}</dd>
+        </div>
+        <div class="p-3 rounded-md bg-canvas border border-border">
+          <dt class="text-bodytext">Turnos</dt>
+          <dd class="font-semibold text-link mt-0.5">{{ shiftsSummary() }}</dd>
+        </div>
+        <div class="p-3 rounded-md bg-canvas border border-border">
+          <dt class="text-bodytext">Autorizaciones</dt>
+          <dd class="mt-0.5">
+            @if (pendingAuthorizations() > 0) {
+              <button type="button" (click)="showAuthorizations.emit()" class="font-semibold text-primary hover:underline cursor-pointer">
+                {{ pendingAuthorizations() }} {{ pendingAuthorizations() === 1 ? 'pendiente' : 'pendientes' }}
+              </button>
+            } @else {
+              <span class="font-semibold text-link">Sin pendientes</span>
+            }
+          </dd>
+        </div>
+      </dl>
+
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-bodytext mb-2">Turnos de la jornada</h3>
+        @if (overview.shifts.length === 0) {
+          <p class="py-6 text-center text-xs text-bodytext">Todavía no se abrió ningún turno.</p>
+        } @else {
+          <div class="rounded-md border border-border">
+            <table appStackedRows class="w-full text-left text-xs text-link">
+              <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-bodytext uppercase tracking-wider">
+                <tr>
+                  <th class="py-2.5 px-3">Cajero</th>
+                  <th class="py-2.5 px-3">Horario</th>
+                  <th class="py-2.5 px-3 text-right">Ventas</th>
+                  <th class="py-2.5 px-3">Caja</th>
+                  <th class="py-2.5 px-3">Estado</th>
+                  <th class="py-2.5 px-3 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                @for (shift of overview.shifts; track shift.id) {
+                  <tr role="row" data-testid="today-shift-row">
+                    <td appStackedCell="title" class="py-2.5 px-3 font-semibold">
+                      {{ shift.openedByName || 'Cajero' }}
+                      <app-badge color="neutral" size="sm">{{ isShared(shift) ? 'Común' : 'Propia' }}</app-badge>
+                    </td>
+                    <td appStackedCell="meta" class="py-2.5 px-3 whitespace-nowrap">
+                      {{ shift.openedAt | date: 'HH:mm' }}–{{ shift.closedAt ? (shift.closedAt | date: 'HH:mm') : 'en curso' }}
+                    </td>
+                    <td appStackedCell="value" stackedLabel="Ventas" class="py-2.5 px-3 text-right font-mono">Bs. {{ sales(shift) | number: '1.2-2' }}</td>
+                    <td appStackedCell="value" stackedLabel="Caja" class="py-2.5 px-3">
+                      <app-shift-cash-difference [difference]="shift.difference"></app-shift-cash-difference>
+                    </td>
+                    <td appStackedCell="status" class="py-2.5 px-3"><app-shift-status-badge [status]="shift.status"></app-shift-status-badge></td>
+                    <td appStackedCell="action" class="py-2.5 px-3 text-right">
+                      <button type="button" data-testid="btn-review-shift" (click)="review.emit(shift.id)" class="text-primary font-semibold hover:underline cursor-pointer">
+                        {{ shift.status === 'IN_REVIEW' ? 'Revisar' : 'Ver' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-link">No hay jornada abierta</h2>
+          <p class="text-xs text-bodytext mt-0.5">Ábrela y elige la lista de ventas para que se pueda vender.</p>
+        </div>
+        <button
+          type="button"
+          data-testid="btn-open-service-session"
+          (click)="openSession.emit()"
+          class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis cursor-pointer"
+        >
+          Abrir jornada
+        </button>
+      </div>
+    }
+  </section>
+
+  <section class="p-4 rounded-md border border-border bg-surface space-y-3">
+    <h2 class="text-sm font-bold text-link">Jornadas anteriores</h2>
+    @if (past().length === 0) {
+      <p class="py-6 text-center text-xs text-bodytext">Aún no hay jornadas anteriores.</p>
+    } @else {
+      <div class="rounded-md border border-border">
+        <table appStackedRows class="w-full text-left text-xs text-link">
+          <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-bodytext uppercase tracking-wider">
+            <tr>
+              <th class="py-2.5 px-3">Fecha</th>
+              <th class="py-2.5 px-3">Turnos</th>
+              <th class="py-2.5 px-3 text-right">Ventas</th>
+              <th class="py-2.5 px-3">Diferencia</th>
+              <th class="py-2.5 px-3">Estado</th>
+              <th class="py-2.5 px-3 text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (overview of visiblePast(); track overview.session.id) {
+              <tr role="row" data-testid="past-session-row">
+                <td appStackedCell="title" class="py-2.5 px-3 font-semibold">{{ overview.session.serviceDate | date: 'dd/MM/yyyy' }}</td>
+                <td appStackedCell="value" stackedLabel="Turnos" class="py-2.5 px-3">{{ overview.shifts.length }}</td>
+                <td appStackedCell="value" stackedLabel="Ventas" class="py-2.5 px-3 text-right font-mono">Bs. {{ totalSales(overview) | number: '1.2-2' }}</td>
+                <td appStackedCell="value" stackedLabel="Diferencia" class="py-2.5 px-3">
+                  <app-shift-cash-difference [difference]="difference(overview)"></app-shift-cash-difference>
+                </td>
+                <td appStackedCell="status" class="py-2.5 px-3">
+                  @if (needsReview(overview)) {
+                    <app-badge color="warning" size="sm">Turnos por revisar</app-badge>
+                  } @else {
+                    <app-badge color="neutral" size="sm">Cerrada</app-badge>
+                  }
+                </td>
+                <td appStackedCell="action" class="py-2.5 px-3 text-right">
+                  <button type="button" (click)="viewSession.emit(overview)" class="text-primary font-semibold hover:underline cursor-pointer">Ver</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <app-table-pagination
+          testId="past-sessions-pagination"
+          itemLabel="jornadas"
+          [pageSizeOptions]="[5, 10, 20]"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [totalItems]="past().length"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event)"
+        ></app-table-pagination>
+      </div>
+    }
+  </section>
+</div>

@@ -199,6 +199,7 @@ class DailyMenuController {
     }
 
     @PostMapping("/service-sessions/configure")
+    @PreAuthorize("hasAuthority('finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public BranchServiceSessionDto configureServiceSession(@Valid @RequestBody ConfigureServiceSessionRequest request) {
         return dailyMenuService.configureServiceSession(currentTenantId(), currentUserId(), request);
     }

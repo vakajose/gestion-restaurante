@@ -895,7 +895,14 @@ describe('CashControlComponent', () => {
       (root.querySelector('[data-testid="my-shift-detail-btn"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(detailSpy).toHaveBeenCalledWith('shift-old');
-      expect(root.querySelector('[data-testid="my-shift-detail"]')?.textContent).toContain('490.00');
+      expect(root.querySelector('[data-testid="review-cash-card"]')?.textContent).toContain('490.00');
+      expect(root.querySelector('[data-testid="module-context-extension-chip"]')?.textContent).toContain('En revisión');
+      expect(root.querySelector('[data-testid="btn-consolidate-shift"]')).toBeNull();
+
+      (root.querySelector('[data-testid="module-context-back-btn"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="shift-review"]')).toBeNull();
+      expect(root.querySelector('[data-testid="my-shift-row"]')).toBeTruthy();
     });
 
     it('en móvil presenta cada turno como fila con sus importes identificados (TASK-1135)', () => {

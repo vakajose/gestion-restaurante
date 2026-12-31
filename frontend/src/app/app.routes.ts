@@ -125,7 +125,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/finance/finance.component').then((m) => m.FinanceComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { anyPermissions: ['finance:reports', 'finance:shifts_supervisor', 'finance:expenses_approve', 'reports:view'] },
+    data: { anyPermissions: ['finance:shifts_supervisor'] },
   },
   {
     path: 'company',

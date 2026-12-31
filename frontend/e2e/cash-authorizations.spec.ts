@@ -43,6 +43,6 @@ test.describe('Caja: autorizaciones con PIN, bloqueo de cierre y Mis Turnos (BUG
     await cash.tabMyShifts.click();
     await expect(cash.myShiftRows.first()).toContainText('En revisión');
     await cash.myShiftRows.first().getByRole('button', { name: 'Ver detalle' }).click();
-    await expect(cash.myShiftDetail).toContainText('Arqueo de efectivo');
+    await expect(cash.myShiftDetail.locator('[data-testid="review-cash-card"]')).toContainText('Esperado');
   });
 });

@@ -204,39 +204,24 @@ test.describe('Certificación Integral de Flujos del Sprint 5: Parámetros, Cat�
     await cashControlPage.closeShift('200.00', 'Cierre formal de turno Sprint 5 E2E');
   });
 
-  test('8. [FINANCE / PB-030] Auditoría Gerencial de Turnos, Modal Drill-Down y Exportación CSV', async ({ page }) => {
+  test('8. [FINANCE / PB-030] Auditoría gerencial de turnos, revisión y exportación CSV', async ({ page }) => {
     await authPage.loginAsAdmin();
     await financePage.goto();
 
-    // 8.1 Seleccionar pestaña Turnos y verificar histórico
+    // 8.1 Turnos de cualquier fecha y estado
     await financePage.selectTab('shifts');
-    await expect(page.locator('[data-testid="filter-start-date"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="filter-start"]')).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="filter-status"]').selectOption('ALL');
+    await expect(page.locator('[data-testid="btn-export-shifts"]')).toBeEnabled({ timeout: 10000 });
 
-    // 8.2 Aplicar filtro de fecha rápida "Hoy"
-    const presetToday = page.locator('[data-testid="preset-today"]');
-    if (await presetToday.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await presetToday.click();
-    }
-
-    // 8.3 Abrir modal de detalle de auditoría (Drill-Down) si existe fila de turno
-    const viewDetailBtn = page.locator('[data-testid="btn-view-shift-detail"]').first();
-    if (await viewDetailBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await viewDetailBtn.click();
-      const modal = page.locator('[data-testid="shift-detail-modal"]');
-      await expect(modal).toBeVisible({ timeout: 10000 });
-
-      // Validar pestañas del modal (Resumen, Comandas, Gastos)
-      await expect(page.locator('[data-testid="tab-modal-summary"]')).toBeVisible();
-      await page.locator('[data-testid="tab-modal-orders"]').click();
-      await page.locator('[data-testid="tab-modal-expenses"]').click();
-
-      // Cerrar modal
-      await page.locator('[data-testid="btn-close-modal"]').click();
-      await expect(modal).not.toBeVisible({ timeout: 5000 });
-    }
-
-    // 8.4 Probar botón de Exportación CSV
-    const exportBtn = page.locator('[data-testid="btn-export-shifts-csv"]');
-    await expect(exportBtn).toBeVisible({ timeout: 10000 });
+    // 8.2 Revisión de un turno con sus listas
+    await page.locator('[data-testid="btn-review-shift"]').first().click();
+    await expect(page.locator('[data-testid="review-cash-card"]')).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="detail-chip-expenses"]').click();
+    await expect(page.locator('[data-testid="review-expenses"]')).toBeVisible();
+    await page.locator('[data-testid="detail-chip-history"]').click();
+    await expect(page.locator('[data-testid="shift-history"]')).toBeVisible();
+    await financePage.btnBack.click();
+    await expect(page.locator('[data-testid="shifts-view"]')).toBeVisible();
   });
 });

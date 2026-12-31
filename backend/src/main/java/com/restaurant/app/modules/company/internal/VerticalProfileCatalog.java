@@ -855,8 +855,8 @@ class VerticalProfileCatalog {
                     ),
                     new VerticalMenuItemDto(
                         "finance",
-                        "Finanzas y Arqueos",
-                        "Finanzas",
+                        "Supervisión de Ventas",
+                        "Supervisión",
                         "chart-square",
                         "/finance",
                         Map.of(),
@@ -866,12 +866,7 @@ class VerticalProfileCatalog {
                         true,
                         null,
                         List.of(),
-                        List.of(
-                            "finance:reports",
-                            "finance:shifts_supervisor",
-                            "finance:expenses_approve",
-                            "reports:view"
-                        ),
+                        List.of("finance:shifts_supervisor"),
                         List.of(),
                         List.of(),
                         "FINANCE_REPORTS"
@@ -1393,8 +1388,8 @@ class VerticalProfileCatalog {
                     ),
                     new VerticalMenuItemDto(
                         "finance",
-                        "Finanzas y Arqueos",
-                        "Finanzas",
+                        "Supervisión de Ventas",
+                        "Supervisión",
                         "chart-square",
                         "/finance",
                         Map.of(),
@@ -1404,12 +1399,7 @@ class VerticalProfileCatalog {
                         true,
                         null,
                         List.of(),
-                        List.of(
-                            "finance:reports",
-                            "finance:shifts_supervisor",
-                            "finance:expenses_approve",
-                            "reports:view"
-                        ),
+                        List.of("finance:shifts_supervisor"),
                         List.of(),
                         List.of(),
                         "FINANCE_REPORTS"
@@ -1484,8 +1474,8 @@ class VerticalProfileCatalog {
                     ),
                     new VerticalMenuItemDto(
                         "finance",
-                        "Finanzas y Arqueos",
-                        "Finanzas",
+                        "Supervisión de Ventas",
+                        "Supervisión",
                         "chart-square",
                         "/finance",
                         Map.of(),
@@ -1495,7 +1485,7 @@ class VerticalProfileCatalog {
                         true,
                         null,
                         List.of(),
-                        List.of("finance:reports", "finance:shifts_supervisor", "finance:expenses_approve", "reports:view"),
+                        List.of("finance:shifts_supervisor"),
                         List.of("ADMIN_TENANT", "BRANCH_MANAGER", "SUPERADMIN"),
                         List.of(),
                         "FINANCE_REPORTS"

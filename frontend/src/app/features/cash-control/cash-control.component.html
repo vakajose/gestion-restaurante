@@ -3,10 +3,10 @@
   <app-module-context-chips
     [items]="contextTabs()"
     [activeKey]="activeTab()"
-    [activeExtension]="closingExtension()"
+    [activeExtension]="closingExtension() || reviewExtension()"
     ariaLabel="Secciones de Control de Caja"
     (tabChange)="onContextTabChange($event)"
-    (exitExtension)="leaveClosing()"
+    (exitExtension)="leaveSublevel()"
   ></app-module-context-chips>
 
   @if (closingShift(); as closing) {
@@ -21,6 +21,8 @@
       (cancelled)="cancelClosing($event)"
       (finished)="finishClosing()"
     ></app-shift-closing>
+  } @else if (reviewingShiftId(); as reviewId) {
+    <app-shift-review [shiftId]="reviewId" (loaded)="onReviewLoaded($event)"></app-shift-review>
   } @else {
   <!-- Header de Control de Caja (v3.0) -->
   <div class="flex flex-wrap items-center justify-between gap-4">
@@ -750,7 +752,6 @@
     (closed)="closePanel()"
     (confirmed)="confirmCancellation($event)"
   ></app-cancel-sale-drawer>
-  <app-shift-detail-drawer pageDrawer [detail]="shiftDetail()" (closed)="closePanel()"></app-shift-detail-drawer>
 </app-page-wrapper>
 
 <!-- ========================================================================= -->

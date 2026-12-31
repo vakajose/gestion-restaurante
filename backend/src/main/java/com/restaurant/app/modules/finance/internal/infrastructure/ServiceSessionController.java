@@ -37,7 +37,7 @@ class ServiceSessionController {
     }
 
     @PostMapping("/service-sessions/open")
-    @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor', 'finance:shifts', 'catalog:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    @PreAuthorize("hasAuthority('finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<ServiceSessionOverviewDto> openServiceSession(
         @Valid @RequestBody ConfigureServiceSessionRequest request
     ) {
@@ -45,7 +45,7 @@ class ServiceSessionController {
     }
 
     @PostMapping("/service-sessions/{sessionId}/close")
-    @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor', 'finance:shifts') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    @PreAuthorize("hasAuthority('finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<ServiceSessionOverviewDto> closeServiceSession(@PathVariable UUID sessionId) {
         return ResponseEntity.ok(serviceSessionService.closeServiceSession(sessionId));
     }

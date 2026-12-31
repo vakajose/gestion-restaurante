@@ -3,6 +3,7 @@ package com.restaurant.app.modules.finance.internal.infrastructure;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CashShiftSummaryDto;
 import com.restaurant.app.modules.finance.api.CloseShiftRequest;
+import com.restaurant.app.modules.finance.api.ConsolidateBalancedRequest;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.SaveShiftCountRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
@@ -116,6 +117,12 @@ class CashShiftController {
         String notes = body != null ? body.get("notes") : null;
         CashShiftDto shift = lifecycleService.consolidateShift(shiftId, notes);
         return ResponseEntity.ok(shift);
+    }
+
+    @PostMapping("/shifts/consolidate-balanced")
+    @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<List<CashShiftDto>> consolidateBalanced(@Valid @RequestBody ConsolidateBalancedRequest request) {
+        return ResponseEntity.ok(lifecycleService.consolidateBalanced(request.shiftIds()));
     }
 
     @PostMapping("/shifts/{shiftId}/reopen")

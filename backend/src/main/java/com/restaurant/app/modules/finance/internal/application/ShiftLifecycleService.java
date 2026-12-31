@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -126,6 +127,24 @@ public class ShiftLifecycleService {
 
     public CashShiftDto consolidateShift(UUID shiftId, String notes) {
         return change(shiftId, shift -> shift.consolidate(Caller.userId(), notes, Instant.now()));
+    }
+
+    /** Consolida de una vez los turnos cuadrados; los demás se revisan uno a uno y se ignoran aquí. */
+    public List<CashShiftDto> consolidateBalanced(Collection<UUID> shiftIds) {
+        UUID tenantId = Caller.tenantId();
+        UUID supervisorId = Caller.userId();
+        Instant now = Instant.now();
+        // Se bloquean siempre en el mismo orden para que dos consolidaciones no se esperen entre sí.
+        return shiftIds.stream()
+            .distinct()
+            .sorted()
+            .flatMap(shiftId -> shifts.lock(tenantId, shiftId).stream())
+            .filter(shift -> Caller.mayOperate(shift) && shift.isBalancedInReview())
+            .map(shift -> {
+                shift.consolidate(supervisorId, null, now);
+                return assembler.toDto(shifts.save(shift));
+            })
+            .toList();
     }
 
     public CashShiftDto reopenShift(UUID shiftId, String reason) {

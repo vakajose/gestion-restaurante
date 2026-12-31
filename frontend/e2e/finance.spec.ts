@@ -3,7 +3,7 @@ import { AuthPage } from './pages/auth.page';
 import { FinancePage } from './pages/finance.page';
 import { CashControlPage } from './pages/cash-control.page';
 
-test.describe('Finanzas, Arqueo de Caja y Gastos Menores (TailwindAdmin)', () => {
+test.describe('Supervisión de Ventas y Control de Caja', () => {
   let authPage: AuthPage;
   let financePage: FinancePage;
   let cashControlPage: CashControlPage;
@@ -17,40 +17,34 @@ test.describe('Finanzas, Arqueo de Caja y Gastos Menores (TailwindAdmin)', () =>
     await authPage.loginAsAdmin();
   });
 
-  test('debe navegar a Finanzas y mostrar los KPIs de turno y arqueo', async ({ page }) => {
+  test('entra en Jornadas con sus tres secciones y sin acciones de cajero', async ({ page }) => {
     await financePage.goto();
-    await expect(page.locator('h1')).toContainText('Finanzas y Arqueos');
 
-    // Tarjetas KPI ejecutivas de Finanzas
-    await expect(page.locator('text=Turnos Registrados')).toBeVisible();
-    await expect(page.locator('text=Ventas Históricas')).toBeVisible();
-    await expect(page.locator('text=Gastos Aprobados')).toBeVisible();
-    await expect(page.locator('text=Discrepancia Neta')).toBeVisible();
-
-    // Pestañas
-    await expect(page.locator('[data-testid="tab-shifts"]')).toBeVisible();
-    await expect(page.locator('[data-testid="tab-expenses"]')).toBeVisible();
+    await expect(financePage.tabSessions).toHaveAttribute('aria-selected', 'true');
+    await expect(financePage.tabShifts).toBeVisible();
+    await expect(financePage.tabAuthorizations).toBeVisible();
+    await expect(page.locator('[data-testid="today-session"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-open-shift"], [data-testid="btn-new-expense"]')).toHaveCount(0);
   });
 
-  test('debe listar el historial de turnos y permitir filtrar por estado', async ({ page }) => {
+  test('lista los turnos en revisión por defecto y permite ver otros estados', async ({ page }) => {
     await financePage.goto();
     await financePage.selectTab('shifts');
 
-    // Filtros de estado
-    await expect(page.locator('button:has-text("Abiertos"), [data-testid="filter-shifts-open"]')).toBeVisible();
-    await expect(page.locator('button:has-text("Pendientes de Consolidar"), [data-testid="filter-shifts-in-review"]')).toBeVisible();
-    await expect(page.locator('button:has-text("Consolidados"), [data-testid="filter-shifts-consolidated"]')).toBeVisible();
+    const status = page.locator('[data-testid="filter-status"]');
+    await expect(status).toHaveValue('IN_REVIEW');
+    await expect(page.locator('[data-testid="kpi-to-review"]')).toBeVisible();
 
-    // Tabla de turnos visible
-    await expect(page.locator('table').first()).toBeVisible({ timeout: 10000 });
+    await status.selectOption('CONSOLIDATED');
+    await expect(page.locator('[data-testid="btn-consolidate-filtered"]')).toBeDisabled();
   });
 
-  test('debe alternar a pestaña de gastos y auditar egresos', async ({ page }) => {
+  test('muestra la bandeja de autorizaciones de la sucursal', async ({ page }) => {
     await financePage.goto();
-    await financePage.selectTab('expenses');
+    await financePage.selectTab('authorizations');
 
-    // Tabla de egresos o estado vacío
-    await expect(page.locator('table').or(page.locator('text=Sin egresos registrados')).first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="authorization-queue-container"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-approve-all"]')).toBeVisible();
   });
 
   test('debe acceder a Control de Caja chica y visualizar arqueo en vivo', async ({ page }) => {

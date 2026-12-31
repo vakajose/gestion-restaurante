@@ -115,13 +115,6 @@ export interface ExpenseApprovalRequest {
   approvalNotes?: string;
 }
 
-export interface CashShiftSummaryDto {
-  shift: CashShiftDto;
-  totalOrders: number;
-  approvedExpensesCount: number;
-  pendingExpensesCount: number;
-}
-
 export type AuthorizationRequestType = 'EXPENSE' | 'ORDER_CANCELLATION' | 'SUBSCRIPTION_UNPAID';
 export function formatAuthorizationTypeLabel(type: AuthorizationRequestType | string): string {
   switch (type) {
@@ -292,6 +285,8 @@ export interface ShiftEventDto {
 
 export interface ServiceSessionOverviewDto {
   session: BranchServiceSessionDto;
+  /** Quién abrió la jornada. */
+  configuredByName?: string | null;
   shifts: CashShiftDto[];
   openShiftsCount: number;
   closedShiftsCount: number;

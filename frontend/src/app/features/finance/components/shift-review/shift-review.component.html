@@ -1,0 +1,341 @@
+<div class="flex flex-col lg:flex-row items-start gap-5 w-full relative min-w-0">
+  <div class="flex-1 min-w-0 w-full space-y-4" data-testid="shift-review">
+    @if (feedback(); as message) {
+      <div
+        role="status"
+        data-testid="review-feedback"
+        class="p-3 rounded-md border text-xs text-link"
+        [class]="message.type === 'error' ? 'bg-lighterror border-error/40' : 'bg-lightsuccess border-success/40'"
+      >
+        {{ message.text }}
+      </div>
+    }
+
+    @if (loadFailed()) {
+      <p role="alert" data-testid="review-error" class="py-12 text-center text-sm text-bodytext">
+        No se pudo cargar el turno.
+      </p>
+    } @else if (detail(); as d) {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-sm text-link">
+          <span class="font-semibold">
+            {{ d.shift.openedAt | date: 'dd/MM/yyyy' }} · {{ d.shift.openedAt | date: 'HH:mm' }}–{{ d.shift.closedAt ? (d.shift.closedAt | date: 'HH:mm') : 'en curso' }}
+          </span>
+          <app-badge color="neutral" size="sm">{{ d.shift.sharingMode === 'SHARED' ? 'Caja común' : 'Caja propia' }}</app-badge>
+          <app-shift-status-badge [status]="d.shift.status"></app-shift-status-badge>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="btn-export-shift-detail"
+            (click)="exportCsv()"
+            class="px-3 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary cursor-pointer"
+          >
+            Exportar CSV
+          </button>
+          <button
+            type="button"
+            data-testid="btn-print-shift-summary"
+            [disabled]="printing()"
+            (click)="printSummary()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary disabled:opacity-50 cursor-pointer"
+          >
+            <app-icon name="receipt-list" size="xs"></app-icon>
+            Imprimir acta
+          </button>
+          @if (supervising() && d.shift.status === 'CLOSING') {
+            <button
+              type="button"
+              data-testid="btn-release-closing"
+              (click)="askReason('RELEASE')"
+              class="px-3 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis cursor-pointer"
+            >
+              Liberar cierre
+            </button>
+          }
+          @if (supervising() && d.shift.status === 'CONSOLIDATED') {
+            <button
+              type="button"
+              data-testid="btn-reopen-shift"
+              (click)="askReason('REOPEN')"
+              class="px-3 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary cursor-pointer"
+            >
+              Reabrir turno
+            </button>
+          }
+          @if (inReview()) {
+            <button
+              type="button"
+              data-testid="btn-consolidate-shift"
+              [disabled]="!canConsolidate()"
+              (click)="consolidate()"
+              class="max-md:hidden px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Consolidar turno
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (inReview() && hasDifference() && !note().trim()) {
+        <p class="text-xs text-bodytext text-right">Escribe la nota para consolidar.</p>
+      }
+
+      <section class="p-4 rounded-md border border-border bg-surface space-y-3 text-xs text-link" data-testid="review-cash-card">
+        <header class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold">Caja</h2>
+          <app-shift-cash-difference [difference]="d.shift.difference"></app-shift-cash-difference>
+        </header>
+
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-3" [class.max-md:hidden]="!showBreakdown()">
+            <dt class="text-bodytext">Fondo inicial</dt>
+            <dd class="font-mono">Bs. {{ d.shift.initialCash | number: '1.2-2' }}</dd>
+          </div>
+          <div class="flex justify-between gap-3" [class.max-md:hidden]="!showBreakdown()">
+            <dt class="text-bodytext">Ventas en efectivo</dt>
+            <dd class="font-mono">Bs. {{ d.shift.totalCashSales | number: '1.2-2' }}</dd>
+          </div>
+          <div class="flex justify-between gap-3" [class.max-md:hidden]="!showBreakdown()">
+            <dt class="text-bodytext">Gastos aprobados</dt>
+            <dd class="font-mono">− Bs. {{ d.shift.totalCashExpenses | number: '1.2-2' }}</dd>
+          </div>
+          <div class="flex justify-between gap-3" [class.max-md:hidden]="!showBreakdown()">
+            <dt class="text-bodytext">Devoluciones en efectivo</dt>
+            <dd class="font-mono">− Bs. {{ d.shift.totalCashRefunds || 0 | number: '1.2-2' }}</dd>
+          </div>
+          <div class="flex justify-between gap-3 font-semibold border-t border-border pt-1.5">
+            <dt>Esperado</dt>
+            <dd class="font-mono">
+              @if (d.shift.expectedCash !== null && d.shift.expectedCash !== undefined) {
+                Bs. {{ d.shift.expectedCash | number: '1.2-2' }}
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3 font-semibold">
+            <dt>Contado</dt>
+            <dd class="font-mono">
+              @if (d.shift.actualCash !== null && d.shift.actualCash !== undefined) {
+                Bs. {{ d.shift.actualCash | number: '1.2-2' }}
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+        </dl>
+
+        <button
+          type="button"
+          data-testid="btn-toggle-breakdown"
+          (click)="showBreakdown.set(!showBreakdown())"
+          class="md:hidden text-primary font-semibold hover:underline cursor-pointer"
+        >
+          {{ showBreakdown() ? 'Ocultar detalle' : 'Ver detalle' }}
+        </button>
+
+        <dl class="flex flex-wrap gap-x-5 gap-y-1 text-bodytext" data-testid="review-sales-by-method">
+          <dt class="font-semibold">Fuera de la caja:</dt>
+          @for (method of otherMethods(); track method.label) {
+            <dd>{{ method.label }} <span class="font-mono text-link">Bs. {{ method.amount | number: '1.2-2' }}</span></dd>
+          }
+        </dl>
+
+        @if (d.shift.cashierNotes) {
+          <p class="p-2.5 rounded-md bg-canvas border border-border">
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-bodytext">Nota del cajero</span>
+            {{ d.shift.cashierNotes }}
+          </p>
+        }
+        @if (d.shift.status === 'RETURNED' && d.shift.returnReason) {
+          <p class="p-2.5 rounded-md bg-lighterror border border-error/40">
+            <span class="block text-[11px] font-semibold uppercase tracking-wider">Devuelto para revisar</span>
+            {{ d.shift.returnReason }}
+          </p>
+        }
+        @if (d.shift.status === 'CONSOLIDATED') {
+          <p class="p-2.5 rounded-md bg-canvas border border-border">
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-bodytext">
+              Consolidado{{ d.shift.consolidatedByName ? ' por ' + d.shift.consolidatedByName : '' }}
+            </span>
+            {{ d.shift.consolidationNotes || 'Sin nota.' }}
+          </p>
+        }
+
+        @if (inReview()) {
+          <button
+            type="button"
+            data-testid="btn-return-shift"
+            (click)="askReason('RETURN')"
+            class="max-md:w-full px-3 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary cursor-pointer"
+          >
+            Devolver caja
+          </button>
+        }
+      </section>
+
+      @if (inReview()) {
+        <div>
+          <app-form-field
+            [label]="hasDifference() ? 'Nota de consolidación (obligatoria porque hay una diferencia)' : 'Nota de consolidación (opcional)'"
+            fieldId="consolidation-note"
+          >
+            <textarea
+              id="consolidation-note"
+              data-testid="input-consolidation-notes"
+              rows="2"
+              maxlength="1000"
+              [ngModel]="note()"
+              (ngModelChange)="note.set($event)"
+              class="w-full text-xs p-2.5 rounded-md bg-surface text-link border border-border focus:border-primary focus:outline-none"
+            ></textarea>
+          </app-form-field>
+        </div>
+      }
+
+      <section class="p-4 rounded-md border border-border bg-surface space-y-3">
+        <h2 class="text-sm font-bold text-link">Detalle del turno</h2>
+        <!-- Filtran qué lista se ve; no navegan el módulo (design-governance §3). -->
+        <div role="group" aria-label="Listas del turno" class="flex flex-wrap gap-1.5">
+          @for (item of lists(); track item.key) {
+            <button
+              type="button"
+              [attr.data-testid]="'detail-chip-' + item.key"
+              [attr.aria-pressed]="list() === item.key"
+              (click)="list.set(item.key)"
+              class="h-8 px-3.5 rounded-full text-xs font-semibold border cursor-pointer"
+              [class]="list() === item.key ? 'bg-lightprimary border-primary/30 text-primary' : 'border-border text-bodytext hover:text-link'"
+            >
+              {{ item.label }}{{ item.count === undefined ? '' : ' ' + item.count }}
+            </button>
+          }
+        </div>
+
+        @switch (list()) {
+          @case ('sales') {
+            <app-shift-sales-table
+              [orders]="d.orders"
+              [branchId]="d.shift.branchId"
+              [cashierName]="d.shift.openedByName"
+            ></app-shift-sales-table>
+          }
+          @case ('expenses') {
+            <div data-testid="review-expenses">
+              @if (d.expenses.length === 0) {
+                <p class="py-8 text-center text-xs text-bodytext">No hay gastos en este turno.</p>
+              } @else {
+                <div class="rounded-md border border-border">
+                  <table appStackedRows class="w-full text-left text-xs text-link">
+                    <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-bodytext uppercase tracking-wider">
+                      <tr>
+                        <th class="py-2.5 px-3">Fecha</th>
+                        <th class="py-2.5 px-3">Descripción</th>
+                        <th class="py-2.5 px-3">Categoría</th>
+                        <th class="py-2.5 px-3 text-right">Monto</th>
+                        <th class="py-2.5 px-3 text-center">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                      @for (expense of visibleExpenses(); track expense.id) {
+                        <tr role="row">
+                          <td appStackedCell="meta" class="py-2.5 px-3">{{ expense.expenseDate | date: 'dd/MM/yyyy' }}</td>
+                          <td appStackedCell="title" class="py-2.5 px-3 font-semibold">{{ expense.description }}</td>
+                          <td appStackedCell="value" stackedLabel="Categoría" class="py-2.5 px-3">{{ formatExpenseType(expense.expenseType) }}</td>
+                          <td appStackedCell="status" class="py-2.5 px-3 text-right font-mono font-bold">Bs. {{ expense.amount | number: '1.2-2' }}</td>
+                          <td appStackedCell="value" stackedLabel="Estado" class="py-2.5 px-3 text-center">
+                            {{ approvalLabels[expense.approvalStatus] ?? expense.approvalStatus }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                  <app-table-pagination
+                    testId="review-expenses-pagination"
+                    itemLabel="gastos"
+                    [pageSizeOptions]="[5, 10, 20]"
+                    [page]="expensePage()"
+                    [pageSize]="expensePageSize()"
+                    [totalItems]="d.expenses.length"
+                    (pageChange)="expensePage.set($event)"
+                    (pageSizeChange)="expensePageSize.set($event)"
+                  ></app-table-pagination>
+                </div>
+              }
+            </div>
+          }
+          @case ('refunds') {
+            <app-shift-refunds-table [refunds]="d.refunds"></app-shift-refunds-table>
+          }
+          @case ('history') {
+            <app-shift-history [events]="d.history"></app-shift-history>
+          }
+        }
+      </section>
+
+      @if (inReview()) {
+        <div class="md:hidden sticky bottom-0 z-20 flex gap-2 p-3 -mx-1 bg-surface border-t border-border">
+          <button
+            type="button"
+            data-testid="btn-consolidate-shift-mobile"
+            [disabled]="!canConsolidate()"
+            (click)="consolidate()"
+            class="flex-1 px-4 py-2.5 rounded-md text-xs font-bold bg-primary text-white disabled:opacity-50 cursor-pointer"
+          >
+            Consolidar turno
+          </button>
+          <button
+            type="button"
+            aria-label="Imprimir acta"
+            [disabled]="printing()"
+            (click)="printSummary()"
+            class="px-3 rounded-md border border-border text-link cursor-pointer"
+          >
+            <app-icon name="receipt-list" size="sm"></app-icon>
+          </button>
+        </div>
+      }
+    } @else {
+      <p class="py-12 text-center text-sm text-bodytext">Cargando turno…</p>
+    }
+  </div>
+
+  <app-drawer
+    [isOpen]="reasonAction() !== null"
+    [title]="reasonText().title"
+    [hasFooter]="true"
+    (closed)="reasonAction.set(null)"
+  >
+    <app-form-field [label]="reasonText().label" [required]="true" fieldId="review-reason">
+      <textarea
+        id="review-reason"
+        data-testid="input-review-reason"
+        rows="3"
+        maxlength="500"
+        [ngModel]="reason()"
+        (ngModelChange)="reason.set($event)"
+        class="w-full text-xs p-2.5 rounded-md bg-surface text-link border border-border focus:border-primary focus:outline-none"
+      ></textarea>
+    </app-form-field>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <button
+        type="button"
+        (click)="reasonAction.set(null)"
+        class="px-4 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary cursor-pointer"
+      >
+        Cancelar
+      </button>
+      <button
+        type="button"
+        data-testid="btn-confirm-reason"
+        [disabled]="submitting() || !reason().trim()"
+        (click)="confirmReason()"
+        class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+      >
+        {{ reasonText().confirm }}
+      </button>
+    </div>
+  </app-drawer>
+</div>
