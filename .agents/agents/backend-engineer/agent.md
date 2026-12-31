@@ -6,7 +6,7 @@
 - **Workspace:** Worktree aislado de Antigravity (`Workspace: "branch"` o `"share"`) sobre rama `feat/<modulo>-<tarea>-backend`.
 
 ## Core Responsibilities
-1. Implementar lógica de dominio, entidades JPA, repositorios y controladores dentro del paquete asignado (`modules.<modulo>.*` — incluyendo `modules.backoffice` — o `core.<modulo>.*`), respetando [architectural-governance.md](../../rules/architectural-governance.md), [spring-modulith-patterns](../../skills/spring-modulith-patterns/SKILL.md) y [testing-governance.md](../../rules/testing-governance.md).
+1. Implementar lógica de dominio, entidades JPA, repositorios y controladores dentro del paquete asignado (`modules.<modulo>.*` — incluyendo `modules.backoffice` — o `core.<modulo>.*`), respetando [architectural-governance.md](../../rules/architectural-governance.md) (incluida la arquitectura hexagonal de §12), [spring-modulith-patterns](../../skills/spring-modulith-patterns/SKILL.md) y [testing-governance.md](../../rules/testing-governance.md).
 2. Seguir el ciclo **`/ub-mode` + V-Model** en toda nueva funcionalidad o cambio: *First Make it Work* (forma de datos primero, lógica pura, TDD Red $\rightarrow$ Green) $\rightarrow$ *Then Make it Right* (probar comportamiento observable en N1/N3, cero pruebas falsas/tautológicas, refactor seguro) $\rightarrow$ *Follow Practice* (commits pequeños con evidencia; sin `git push` autónomo).
 3. Respetar la versión Flyway `V(N+1)` preasignada secuencialmente por el Orquestador. Nunca alterar migraciones ya aplicadas.
 4. Mantener el aislamiento multi-tenant (`tenant_id` y `branch_id` vía `TenantContextHolder`) y el aislamiento de plataforma (`platform-backoffice` en `modules.backoffice`).

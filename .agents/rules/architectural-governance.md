@@ -85,3 +85,17 @@ Este documento establece las directrices técnicas obligatorias para `backend/`,
   1. En `backoffice-frontend/`: reutilizar `src/components/` (`AppLayout`, `ProtectedRoute`, `AlertBanner`, `Badge`, `StatusBadge`, `Card`, `EmptyState`, `TableEmptyRow`, `KpiCard`, `Modal`, `QuotaBar`, `DailySalesChart`) con soporte completo de modo oscuro (`dark:` y variables `--bo-*`).
   2. En `frontend/`: reutilizar los primitivos compartidos de `src/app/shared/components/ui/`.
   3. Acompañar los primitivos compartidos con pruebas unitarias de comportamiento en Vitest.
+
+---
+
+## 12. Arquitectura Hexagonal Estricta (`backend/`)
+- **Alcance:** obligatoria en todo módulo nuevo y en todo flujo que se cree o se rehaga dentro de un módulo existente. El código que no se toca no se migra por adelantado; la migración restante se planifica en `TASK-1129`. Los *hotfixes* acotados no obligan a migrar.
+- **OBLIGATORIO:** dentro de `modules.<modulo>.internal`:
+  1. **`domain/`:** reglas, estados e invariantes en Java puro. Sin Spring, JPA, Jackson, HTTP ni SQL.
+  2. **`application/`:** casos de uso y puertos de salida (interfaces que implementa `infrastructure`). Aquí se abre la transacción y se publican los eventos.
+  3. **`infrastructure/`:** adaptadores de entrada (controladores, listeners) y de salida (JPA, clientes de otros módulos vía `.api`). Las entidades JPA viven aquí y se convierten a objetos de dominio.
+- **Dirección de dependencias:** `infrastructure → application → domain`, nunca al revés.
+- **Visibilidad:** los subpaquetes pueden requerir clases `public`; siguen siendo internas porque Spring Modulith solo expone `.api`.
+- **PROHIBIDO:** reglas de negocio en controladores, listeners o entidades JPA. En flujos hexagonales, el modelo rico de §6 es el del dominio, no la entidad JPA.
+- **Patrones:** usar uno solo cuando resuelva una variación o un problema real, y nombrarlo en la especificación (por ejemplo, State para ciclos de vida, Strategy para políticas configurables, Handler por tipo de solicitud). No añadir capas o interfaces sin un segundo uso o una frontera que proteger.
+- **Verificación:** cada flujo hexagonal añade su paquete a una regla ArchUnit en `RestaurantModularityTests` que impide a `domain` depender de frameworks y de las otras dos capas. El dominio se prueba en Nivel 1, sin Spring ni base de datos.

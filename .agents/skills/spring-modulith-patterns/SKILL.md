@@ -21,7 +21,7 @@ description: >-
 ## 2. Reglas de Paquetes y Clases `public` en `core.*`
 - En cada `modules.<modulo>/`:
   - **`.api`:** Único paquete público expuesto a otros módulos (interfaces públicas, eventos y records/DTOs inmutables).
-  - **`.internal`:** Implementaciones, entidades JPA, repositorios y controladores package-private.
+  - **`.internal`:** Implementaciones, entidades JPA, repositorios y controladores package-private. Los módulos nuevos y los flujos que se creen o rehagan se dividen en `domain/`, `application/` e `infrastructure/` según [architectural-governance.md](../../rules/architectural-governance.md) §12.
 - **Uso correcto de clases `public` en `core.*`:** Aunque varias clases de infraestructura y repositorios en `core.common`, `core.config` y `core.security` tienen visibilidad `public`, los módulos `modules.*` **deben consumir `core` exclusivamente a través de sus contratos `.api`**, `TenantContextHolder` y excepciones/superclases comunes. Queda **prohibido** inyectar `AppUserRepository`, `BranchRepository`, `TenantRepository`, `RoleRepository`, etc. directamente en `modules.*`.
 - **Inversión de Dependencias (`core.entitlements` $\leftrightarrow$ `modules.backoffice`):** `modules.backoffice` consume `.api` de módulos ERP, por lo que los módulos ERP nunca dependen de `modules.backoffice`; consumen `TenantEntitlementService` (`core.entitlements.api`), cuya implementación SPI (`TenantEntitlementPortImpl`) vive en `modules.backoffice.internal`.
 - **Prohibido:** Importar repositorios de otro módulo, crear ciclos de dependencias o mutar tablas de otro módulo sin pasar por `.api` o eventos.

@@ -13,6 +13,7 @@
 1. **Límites Modulares (Spring Modulith & DAL):**
    - La suite debe verificar `ApplicationModules.of(RestaurantApplication.class).verify()`.
    - Prohibido inyectar repositorios de otros módulos o de `core`; consumir exclusivamente interfaces `.api` o eventos.
+   - **Hexagonal estricta** (`domain` / `application` / `infrastructure`) en todo módulo nuevo y en todo flujo que se cree o rehaga; el código no tocado no se migra por adelantado (§12 de `architectural-governance.md`).
    - En frontend ERP, aislar Dexie.js (`RestaurantPosDb` / `appDb`) tras repositorios DAL.
    - Referencias: [architectural-governance.md](.agents/rules/architectural-governance.md) y [spring-modulith-patterns](.agents/skills/spring-modulith-patterns/SKILL.md).
 2. **Eventos Asíncronos Desacoplados:**
