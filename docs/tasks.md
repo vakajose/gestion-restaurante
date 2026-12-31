@@ -95,7 +95,7 @@ last_updated: "2026-12-31"
   - [ ] Aplicar en `VM 1` (con el siguiente despliegue de producción o a mano, solo por orden del usuario).
   - [ ] Aplicar en `VM 2`, con respaldo verificado y aprobación previa.
   - Sin decidir, vulnerabilidades restantes (baja a media): imagen propia de Caddy compilada con Go corregido, o repetir el escaneo cuando salga una nueva. Workaround: conservar la imagen oficial.
-  - Sin decidir, hallado al probar y ya presente con Caddy 2.9 (baja): en `APP_DOMAIN`, `ADMIN_DOMAIN` y sus equivalentes de staging no se aplican los bloqueos de rutas sensibles y de subidas de `http_hardening`, porque `handle` se evalúa antes que `respond`. Los de `/actuator/*` sí. Workaround: el Nginx de cada frontend ya bloquea archivos ocultos y extensiones de sondeo; lo que va al backend (`/uploads/dishes/*`, `/uploads/customers/*`) no tiene esa segunda barrera.
+  - [x] Hallado al probar y ya presente con Caddy 2.9 (baja): los bloqueos de rutas sensibles y de subidas de `http_hardening` no se aplicaban en los sitios con `handle`. **✅ Resuelto por `TASK-1145`.**
   - `docker/.env.cloud.example` aún cita `caddy:2.9-alpine` en un comentario (los agentes no pueden leerlo ni editarlo).
 
 ---

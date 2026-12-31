@@ -184,3 +184,6 @@ jobs:
 
       - name: Validate Caddy configuration
         run: ./scripts/ci/validate-caddy.sh
+
+      - name: Caddy hardening tests
+        run: ./scripts/ci/tests/caddy-hardening.test.sh
