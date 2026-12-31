@@ -669,7 +669,7 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 1. Ingresa a **Planes de Suscripción**, crea el plan eligiendo si funciona por **días calendario** o por **paquete de sesiones**, define las sucursales habilitadas, los días de la semana, el rango horario permitido, el límite de ingresos diarios y cuántos días de congelamiento admite.
 2. En **Reglas de Asignación Automática**, busca y enlaza el servicio del catálogo que activa el plan al venderse, o usa **+ Crear Servicio equivalente y asociar** para crear el producto vendible en ese mismo momento sin cambiar de pantalla. También puedes añadir una regla de **Alta de Nuevo Socio** si deseas otorgar una prueba gratuita al registro.
 3. Cuando registres o cobres la membresía en el **Punto de Venta**, selecciona al socio antes de confirmar el pago: su vigencia se activará de inmediato o quedará programada automáticamente para iniciar al vencer su plan actual.
-4. Si el plan incluye varias disciplinas, complétalo en **Disciplinas y reparto del plan**: agrega cada una, ordénalas por prioridad y revisa que el reparto sume **100 %**. Los planes que sirven en varias sucursales solo admiten disciplinas comunes a todas.
+4. Si el plan incluye varias disciplinas, complétalo en **Disciplinas y reparto del plan**: agrega cada una, ordénalas por prioridad y revisa que el reparto sume **100 %**. Los planes que sirven en varias sucursales solo admiten disciplinas comunes a todas. Si cambias las de un plan que ya usas, al guardar puedes **crear un plan nuevo** y desactivar el original, o cambiar el mismo plan.
 5. Si necesitas pausar un cobro para atender a otra persona o recibes un alta pendiente desde **Socios** o **Recepción**, usa los botones **En espera** y **En Espera (N)** para guardar y retomar ventas locales sin perder ningún artículo.
 
 > IMPORTANTE: Las membresías pagas no se activan sin un cobro confirmado en el Punto de Venta, salvo que cuentes con permiso especial de cortesía o con la autorización de un supervisor (por PIN presencial o solicitud remota). Si anulas una venta cuando el socio aún no registró asistencias en esa membresía, la suscripción se cancela automáticamente.
@@ -875,7 +875,7 @@ En la tarjeta **Cómo se cuentan los ingresos** de **Políticas de Pago** eliges
 
 ![A qué disciplina cuenta cada ingreso](/assets/wiki-diagrams/como_se_cuenta_un_ingreso.svg)
 
-> IMPORTANTE: Si cambias las disciplinas o porcentajes de un plan, los períodos aún sin liquidar se calculan con los valores nuevos. Los cortes ya pagados no cambian.
+> IMPORTANTE: Si cambias las disciplinas o porcentajes de un plan, los períodos aún sin liquidar se calculan con los valores nuevos. Los ingresos de un período ya pagado no se pueden ajustar.
 
 ## Auditar Coberturas y Evaluar en Vivo
 - En **Coberturas y Excepciones** (con paginación para períodos largos) verificas **Programados**, **Cubiertos**, **Suplencias** (indicando quién era el titular), **Ausencias** y **Cancelados** antes de liquidar.

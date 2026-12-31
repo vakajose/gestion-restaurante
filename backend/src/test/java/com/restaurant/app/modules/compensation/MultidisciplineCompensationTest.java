@@ -212,6 +212,53 @@ class MultidisciplineCompensationTest {
     }
 
     @Test
+    void aVisitAlreadyPaidToACoachCannotBeAdjusted() throws Exception {
+        String pilates = discipline("Pilates");
+        String funcional = discipline("Funcional");
+        String paidCoach = coach(pilates);
+        String document = "CI-" + UUID.randomUUID().toString().substring(0, 8);
+        String customerId = create("/api/v1/customers", """
+            {"fullName":"Socio Pagado","documentNumber":"%s","phone":"70000003"}
+            """.formatted(document));
+        String planId = create("/api/v1/subscription-plans", """
+            {"name":"Pagado %s","planMode":"DURATION","durationDays":30,"branchScope":"SINGLE_BRANCH","defaultBranchId":"%s"}
+            """.formatted(document, branchId));
+        send(put("/api/v1/subscription-plans/{id}/disciplines", planId), """
+            [{"disciplineId":"%s","scheduleMode":"OPEN","revenueWeightPct":50},
+             {"disciplineId":"%s","scheduleMode":"OPEN","revenueWeightPct":50}]
+            """.formatted(pilates, funcional)).andExpect(status().isOk());
+        create("/api/v1/subscriptions/manual", """
+            {"customerId":"%s","planId":"%s","branchId":"%s","startDate":"%s"}
+            """.formatted(customerId, planId, branchId, today));
+        send(post("/api/v1/access/check-in"), """
+            {"branchId":"%s","credentialType":"CI","credentialValue":"%s","clientEventId":"%s"}
+            """.formatted(branchId, document, UUID.randomUUID()))
+            .andExpect(jsonPath("$.decision").value("GRANTED"));
+        JsonNode visit = visitOf(customerId);
+        assertThat(visit.get("paid").asBoolean()).isFalse();
+
+        create("/api/v1/compensation/settlements", """
+            {"branchId":"%s","staffMemberId":"%s","periodFrom":"%s","periodTo":"%s","markAsPaid":true}
+            """.formatted(branchId, paidCoach, today, today));
+
+        assertThat(visitOf(customerId).get("paid").asBoolean()).isTrue();
+        for (String body : new String[] {"{\"disciplineIds\":[\"" + funcional + "\"]}", "{\"disciplineIds\":[]}"}) {
+            send(put("/api/v1/compensation/attributions/{id}", visit.get("attendanceId").asText()), body)
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.detail").value("Este ingreso ya está en un período pagado y no se puede ajustar."));
+        }
+    }
+
+    private JsonNode visitOf(String customerId) throws Exception {
+        for (JsonNode row : attributions()) {
+            if (customerId.equals(row.get("customerId").asText())) {
+                return row;
+            }
+        }
+        throw new AssertionError("El ingreso del socio no aparece");
+    }
+
+    @Test
     void plansOfSeveralBranchesOnlyTakeDisciplinesCommonToAll() throws Exception {
         String ofThisBranch = discipline("Spinning");
         String planId = create("/api/v1/subscription-plans", """

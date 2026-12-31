@@ -38,6 +38,8 @@ export interface VisitReview {
   options: { disciplineId: string; name: string }[];
   notes?: string | null;
   adjustable: boolean;
+  /** Cae en un período ya pagado: se puede ver pero no cambiar. */
+  paid: boolean;
 }
 
 export const ATTRIBUTION_STEP_LABELS: Record<AttributionStep, string> = {

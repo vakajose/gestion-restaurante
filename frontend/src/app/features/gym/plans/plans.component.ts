@@ -35,6 +35,7 @@ import {
   TablePaginationComponent,
 } from '../../../shared/components/ui';
 import { PlanDisciplinesEditorComponent } from './components/plan-disciplines-editor.component';
+import { PlanChangeModalComponent, PlanCloneRequest } from './components/plan-change-modal.component';
 
 interface EditableTriggerRow {
   triggerSource: TriggerSource;
@@ -49,6 +50,7 @@ interface EditableTriggerRow {
   standalone: true,
   imports: [
     PlanDisciplinesEditorComponent,
+    PlanChangeModalComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -747,7 +749,17 @@ interface EditableTriggerRow {
         </div>
       </app-drawer>
 
-      <app-lifecycle-impact-modal
+      <app-plan-change-modal
+      [isOpen]="planChangeOpen()"
+      [originalName]="selectedPlan()?.name ?? ''"
+      [suggestedName]="name()"
+      [saving]="isSaving()"
+      (clone)="savePlan($event)"
+      (changeSame)="savePlan('same')"
+      (closed)="planChangeOpen.set(false)"
+    />
+
+    <app-lifecycle-impact-modal
         [isOpen]="lifecycleModalOpen()"
         [impact]="lifecycleImpact()"
         [isLoadingImpact]="isLoadingLifecycleImpact()"
@@ -795,6 +807,7 @@ export class PlansComponent implements OnInit {
   readonly selectedPlan = signal<SubscriptionPlanDto | null>(null);
   readonly activePlanStep = signal<1 | 2 | 3 | 4>(1);
   private readonly disciplinesEditor = viewChild(PlanDisciplinesEditorComponent);
+  readonly planChangeOpen = signal(false);
   readonly activeBranchId = computed(() => this.branchContextService.activeBranchId() || null);
   readonly planBranchId = computed(() => (this.branchScope() === 'SINGLE_BRANCH' ? this.activeBranchId() : null));
 
@@ -1146,7 +1159,10 @@ export class PlansComponent implements OnInit {
     this.isDirty.set(true);
   }
 
-  savePlan(): void {
+  /**
+   * @param choice qué hacer con un plan existente cuyas disciplinas cambiaron; sin él, se pregunta.
+   */
+  savePlan(choice?: 'same' | PlanCloneRequest): void {
     if (!this.name().trim() || this.isSaving()) {
       return;
     }
@@ -1154,6 +1170,11 @@ export class PlansComponent implements OnInit {
       this.activePlanStep.set(4);
       return;
     }
+    if (!choice && this.selectedPlan() && this.disciplinesEditor()?.hasChanges()) {
+      this.planChangeOpen.set(true);
+      return;
+    }
+    this.planChangeOpen.set(false);
     this.isSaving.set(true);
     const activeBranchId = this.branchContextService.activeBranchId() || null;
 
@@ -1186,6 +1207,10 @@ export class PlansComponent implements OnInit {
 
     const existing = this.selectedPlan();
     const editor = this.disciplinesEditor();
+    if (existing && editor && choice && choice !== 'same') {
+      this.clonePlan(existing, editor, { ...payload, name: choice.name }, choice.deactivateOriginal);
+      return;
+    }
     const save$ = existing
       ? this.subscriptionService.updatePlan(existing.id, payload)
       : this.subscriptionService.createPlan(payload);
@@ -1199,18 +1224,7 @@ export class PlansComponent implements OnInit {
         switchMap(() => save$),
         switchMap((savedPlan) => {
           savedPlanId = savedPlan.id;
-          const validTriggers = this.editableTriggers().filter(
-            (t) => t.triggerSource === 'CUSTOMER_ONBOARDING' || !!t.catalogItemId
-          );
-          return this.subscriptionService.replaceTriggers(savedPlan.id, {
-            triggers: validTriggers.map((t) => ({
-              triggerSource: t.triggerSource,
-              catalogItemId: t.triggerSource === 'CATALOG_ITEM' ? t.catalogItemId : null,
-              catalogItemKind: t.triggerSource === 'CATALOG_ITEM' ? t.catalogItemKind : null,
-              quantityMultiplier: t.quantityMultiplier,
-              isActive: t.isActive,
-            })),
-          });
+          return this.subscriptionService.replaceTriggers(savedPlan.id, { triggers: this.triggersToSave() });
         }),
         switchMap((finalPlan) => (editor ? editor.save(finalPlan.id).pipe(map(() => finalPlan)) : of(finalPlan)))
       )
@@ -1228,6 +1242,64 @@ export class PlansComponent implements OnInit {
           if (!existing && savedPlanId) {
             this.drawerOpen.set(false);
             this.loadPlans();
+          }
+        },
+      });
+  }
+
+  private triggersToSave() {
+    return this.editableTriggers()
+      .filter((t) => t.triggerSource === 'CUSTOMER_ONBOARDING' || !!t.catalogItemId)
+      .map((t) => ({
+        triggerSource: t.triggerSource,
+        catalogItemId: t.triggerSource === 'CATALOG_ITEM' ? t.catalogItemId : null,
+        catalogItemKind: t.triggerSource === 'CATALOG_ITEM' ? t.catalogItemKind : null,
+        quantityMultiplier: t.quantityMultiplier,
+        isActive: t.isActive,
+      }));
+  }
+
+  /**
+   * Crea el plan nuevo y deja el original como estaba. Las reglas de venta solo pasan al nuevo si el
+   * original se desactiva (antes de copiarlas), para que una venta nunca active los dos.
+   */
+  private clonePlan(
+    original: SubscriptionPlanDto,
+    editor: PlanDisciplinesEditorComponent,
+    payload: CreateSubscriptionPlanRequest,
+    deactivateOriginal: boolean
+  ): void {
+    const triggers = deactivateOriginal ? this.triggersToSave() : [];
+    let created: SubscriptionPlanDto | null = null;
+    this.subscriptionService
+      .createPlan(payload)
+      .pipe(
+        switchMap((plan) => {
+          created = plan;
+          return editor.save(plan.id);
+        }),
+        switchMap(() =>
+          deactivateOriginal ? this.subscriptionService.togglePlanStatus(original.id, false) : of(null)
+        ),
+        switchMap(() => this.subscriptionService.replaceTriggers(created!.id, { triggers }))
+      )
+      .subscribe({
+        next: (plan) => {
+          this.isSaving.set(false);
+          this.isDirty.set(false);
+          this.openEditDrawer(plan);
+          this.loadPlans();
+          this.notificationService?.show('success', `Plan «${plan.name}» creado.`);
+        },
+        error: () => {
+          this.isSaving.set(false);
+          if (created) {
+            this.drawerOpen.set(false);
+            this.loadPlans();
+            this.notificationService?.show(
+              'warning',
+              `El plan «${created.name}» se creó, pero quedó incompleto. Revísalo antes de usarlo.`
+            );
           }
         },
       });

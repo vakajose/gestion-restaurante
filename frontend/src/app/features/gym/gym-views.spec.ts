@@ -427,7 +427,8 @@ describe('Gym Feature Views Suite (N2)', () => {
   });
 
   const click = (fixture: { nativeElement: HTMLElement; detectChanges(): void }, testId: string) => {
-    (fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement).click();
+    const target = fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+    (target.querySelector('button') ?? target).click();
     fixture.detectChanges();
   };
 
@@ -446,6 +447,89 @@ describe('Gym Feature Views Suite (N2)', () => {
     expect(attributionMock.savePlanDisciplines).toHaveBeenCalledWith('plan-new-2', [
       expect.objectContaining({ disciplineId: 'cf', revenueWeightPct: 100 }),
     ]);
+  });
+
+  describe('PlansComponent al cambiar las disciplinas de un plan existente (TASK-1147)', () => {
+    const original = {
+      id: 'plan-1',
+      tenantId: 't1',
+      name: 'Plan Mensual Full',
+      planMode: 'DURATION' as const,
+      durationDays: 30,
+      branchScope: 'SINGLE_BRANCH' as const,
+      allowedBranchIds: [],
+      allowFreeze: false,
+      maxFreezeDays: 0,
+      selectionPriority: 100,
+      isActive: true,
+      triggers: [
+        { triggerSource: 'CATALOG_ITEM' as const, catalogItemId: 'dish-1', catalogItemKind: 'DISH' as const, quantityMultiplier: 1, isActive: true },
+      ],
+    };
+    const clone = { ...original, id: 'plan-copy', name: 'Plan Mensual 2', triggers: [] };
+
+    function changeDisciplines() {
+      subscriptionMock.createPlan.mockReset().mockReturnValue(of(clone));
+      subscriptionMock.updatePlan.mockReset().mockReturnValue(of(original));
+      subscriptionMock.replaceTriggers.mockReset().mockReturnValue(of(clone));
+      subscriptionMock.togglePlanStatus.mockReset().mockReturnValue(of({ ...original, isActive: false }));
+      const fixture = TestBed.createComponent(PlansComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.openEditDrawer(original as never);
+      fixture.detectChanges();
+      click(fixture, 'add-discipline-btn');
+      fixture.componentInstance.savePlan();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    const nameClone = (fixture: ReturnType<typeof changeDisciplines>, name: string) => {
+      const input = fixture.nativeElement.querySelector('[data-testid="clone-plan-name"]') as HTMLInputElement;
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    it('avisa antes de guardar', () => {
+      const fixture = changeDisciplines();
+
+      expect(fixture.nativeElement.textContent).toContain('períodos que aún no liquidaste');
+      expect(subscriptionMock.updatePlan).not.toHaveBeenCalled();
+      expect(attributionMock.savePlanDisciplines).not.toHaveBeenCalled();
+    });
+
+    it('crea el plan nuevo con las disciplinas, le pasa las reglas y desactiva el original sin archivarlo', () => {
+      const fixture = changeDisciplines();
+      nameClone(fixture, 'Plan Mensual 2');
+      click(fixture, 'clone-plan-btn');
+
+      expect(subscriptionMock.createPlan).toHaveBeenCalledWith(expect.objectContaining({ name: 'Plan Mensual 2' }));
+      expect(attributionMock.savePlanDisciplines).toHaveBeenCalledWith('plan-copy', [
+        expect.objectContaining({ disciplineId: 'cf' }),
+      ]);
+      expect(subscriptionMock.togglePlanStatus).toHaveBeenCalledWith('plan-1', false);
+      expect(subscriptionMock.replaceTriggers).toHaveBeenCalledWith('plan-copy', {
+        triggers: [expect.objectContaining({ catalogItemId: 'dish-1' })],
+      });
+      expect(subscriptionMock.updatePlan).not.toHaveBeenCalled();
+    });
+
+    it('si el original sigue activo, sus reglas se quedan en él para no activar dos planes por una venta', () => {
+      const fixture = changeDisciplines();
+      click(fixture, 'clone-plan-deactivate');
+      click(fixture, 'clone-plan-btn');
+
+      expect(subscriptionMock.togglePlanStatus).not.toHaveBeenCalled();
+      expect(subscriptionMock.replaceTriggers).toHaveBeenCalledWith('plan-copy', { triggers: [] });
+    });
+
+    it('permite cambiar el mismo plan después del aviso', () => {
+      const fixture = changeDisciplines();
+      click(fixture, 'change-same-plan-btn');
+
+      expect(subscriptionMock.updatePlan).toHaveBeenCalledWith('plan-1', expect.anything());
+      expect(subscriptionMock.createPlan).not.toHaveBeenCalled();
+    });
   });
 
   it('ReceptionComponent muestra en la bitácora a qué disciplina cuenta cada ingreso y permite ajustarlo (TASK-1125)', () => {

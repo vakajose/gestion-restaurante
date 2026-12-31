@@ -35,6 +35,6 @@ Dos marcaciones seguidas en la misma disciplina dentro de la ventana anti-rebote
 
 ## Paso 3 · Revisar antes de pagar
 
-Revisa en la **Bitácora de Ingresos** los que digan **Pendiente de revisión**: no suman a ningún entrenador hasta que alguien elija la disciplina. Un corte ya pagado no cambia aunque después se ajuste un ingreso.
+Revisa en la **Bitácora de Ingresos** los que digan **Pendiente de revisión**: no suman a ningún entrenador hasta que alguien elija la disciplina. Si el día de un ingreso ya se le pagó a un entrenador de esas disciplinas, el ingreso **no se puede ajustar**; para corregir un pago, usa un bono o descuento en el siguiente corte.
 
-> ⚠️ Si cambias las disciplinas o porcentajes de un plan, los períodos que aún no liquidaste se calculan con los valores nuevos.
+> ⚠️ Si cambias las disciplinas o porcentajes de un plan, los períodos que aún no liquidaste se calculan con los valores nuevos. Al guardar puedes crear un plan nuevo para no afectarlos ([Manual 01](./01_planes_y_pos.md)).

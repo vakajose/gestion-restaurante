@@ -10,6 +10,7 @@ import com.restaurant.app.modules.compensation.internal.domain.AttributionRule;
 import com.restaurant.app.modules.compensation.internal.domain.AttributionStep;
 import com.restaurant.app.modules.compensation.internal.domain.CheckIn;
 import com.restaurant.app.modules.compensation.internal.domain.ClassShift;
+import com.restaurant.app.modules.compensation.internal.domain.PaidPeriods;
 import com.restaurant.app.modules.compensation.internal.domain.DisciplineShare;
 import com.restaurant.app.modules.compensation.internal.domain.DisciplineShares;
 import com.restaurant.app.modules.compensation.internal.domain.DisciplineWarnings;
@@ -24,11 +25,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /** Casos de uso de la atribución de ingresos a disciplinas. */
@@ -94,6 +97,7 @@ public class AttributionService {
         Map<UUID, String> names = activity.disciplineNames(tenantId);
         AttributionRule rule = rule(tenantId, branchId);
         boolean adjustable = rule.chain().contains(AttributionStep.OPERATOR_OVERRIDE) && mayAdjust(actor, rule);
+        Predicate<Visit> paid = alreadyPaid(tenantId, branchId, from, to, plans);
         return visits.stream()
             .filter(visit -> attributions.containsKey(visit.attendanceId()))
             .map(visit -> {
@@ -106,7 +110,8 @@ public class AttributionService {
                         .map(p -> new VisitReview.Option(p.disciplineId(), names.getOrDefault(p.disciplineId(), "Disciplina")))
                         .toList(),
                     adjustment != null ? adjustment.notes() : null,
-                    adjustable);
+                    adjustable,
+                    paid.test(visit));
             })
             .toList();
     }
@@ -122,12 +127,17 @@ public class AttributionService {
             throw new UnauthorizedOperationException("No tienes permiso para ajustar la disciplina de un ingreso.");
         }
         List<UUID> chosen = disciplineIds == null ? List.of() : disciplineIds.stream().distinct().toList();
+        LocalDate day = moment.checkedInAt().atZone(activity.zone(moment.branchId())).toLocalDate();
+        List<Visit> own = activity.visits(tenantId, moment.branchId(), day, day).stream()
+            .filter(visit -> visit.attendanceId().equals(attendanceId))
+            .toList();
+        Map<UUID, List<PlanDiscipline>> plans = plansOf(tenantId, own);
+        if (own.stream().anyMatch(alreadyPaid(tenantId, moment.branchId(), day, day, plans))) {
+            throw new BusinessRuleException("Este ingreso ya está en un período pagado y no se puede ajustar.");
+        }
         if (!chosen.isEmpty()) {
-            LocalDate day = moment.checkedInAt().atZone(activity.zone(moment.branchId())).toLocalDate();
-            List<Visit> ofDay = activity.visits(tenantId, moment.branchId(), day, day);
-            List<UUID> allowed = ofDay.stream()
-                .filter(visit -> visit.attendanceId().equals(attendanceId))
-                .flatMap(visit -> plansOf(tenantId, List.of(visit)).getOrDefault(visit.planId(), List.of()).stream())
+            List<UUID> allowed = own.stream()
+                .flatMap(visit -> plans.getOrDefault(visit.planId(), List.of()).stream())
                 .map(PlanDiscipline::disciplineId)
                 .toList();
             if (!allowed.containsAll(chosen)) {
@@ -155,6 +165,27 @@ public class AttributionService {
         Set<UUID> staff = coaches.values().stream().flatMap(Set::stream).collect(Collectors.toSet());
         return DisciplineWarnings.of(
             weights, activity.disciplineNames(tenantId), coaches, coachPay.paidBySessionValue(tenantId, staff));
+    }
+
+    /** Un ingreso está pagado si algún colaborador de las disciplinas del plan cobró ese día. */
+    private Predicate<Visit> alreadyPaid(
+        UUID tenantId, UUID branchId, LocalDate from, LocalDate to, Map<UUID, List<PlanDiscipline>> plans
+    ) {
+        PaidPeriods paid = coachPay.paidPeriods(tenantId, branchId, from, to);
+        ZoneId zone = activity.zone(branchId);
+        Map<LocalDate, Map<UUID, Set<UUID>>> coaches = new HashMap<>();
+        return visit -> {
+            LocalDate day = visit.checkedInAt().atZone(zone).toLocalDate();
+            if (!paid.anyOn(day)) {
+                return false;
+            }
+            Map<UUID, Set<UUID>> ofDay = coaches.computeIfAbsent(
+                day, d -> activity.coachesByDiscipline(tenantId, branchId, d, d));
+            List<UUID> staff = plans.getOrDefault(visit.planId(), List.of()).stream()
+                .flatMap(plan -> ofDay.getOrDefault(plan.disciplineId(), Set.of()).stream())
+                .toList();
+            return paid.covers(staff, day);
+        };
     }
 
     /** Doble control: el permiso y, fuera de administración, que la regla de la sucursal lo admita. */

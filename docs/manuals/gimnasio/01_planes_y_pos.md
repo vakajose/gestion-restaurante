@@ -24,6 +24,9 @@
    - **Cupo diario** y **Salón**, si aplican.
    - Si una disciplina tiene porcentaje y ningún colaborador en los próximos 14 días, o tiene 0 % y sus colaboradores cobran por valor de sesión, verás un aviso antes de guardar.
    - Los planes que sirven en **varias sucursales** solo admiten disciplinas comunes a todas.
+7. **Cambiar las disciplinas de un plan que ya usas:** al guardar, el sistema te avisa y puedes:
+   - **Crear plan nuevo** con otro nombre y los cambios. Si dejas marcado **Desactivar** el original, ya no se asigna (no se archiva y sus socios no cambian) y las reglas de venta pasan al nuevo. Si no lo marcas, las reglas se quedan en el original.
+   - **Cambiar este plan**, sabiendo que los períodos aún sin liquidar se calcularán con los valores nuevos.
 
 > 💡 **Productos físicos y bebidas:** El agua, suplementos o accesorios siguen registrándose como artículos físicos con control de inventario y conviven en el mismo Punto de Venta.
 

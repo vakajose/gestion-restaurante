@@ -109,6 +109,8 @@ export class PlanDisciplinesEditorComponent {
   /** Mientras no se sabe qué tenía el plan no se puede editar ni sobrescribir. */
   readonly loaded = signal(false);
   private readonly dirty = signal(false);
+  /** Hay cambios sin guardar respecto a lo que tenía el plan. */
+  readonly hasChanges = computed(() => this.loaded() && this.dirty());
   private readonly check = new Subject<void>();
 
   private readonly available = computed(() =>

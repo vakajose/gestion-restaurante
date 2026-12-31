@@ -21,6 +21,7 @@ describe('Ajustar disciplinas de un ingreso (TASK-1125)', () => {
       { disciplineId: 'gym', name: 'Musculación' },
     ],
     adjustable: true,
+    paid: false,
   };
 
   beforeEach(() => {
@@ -59,6 +60,16 @@ describe('Ajustar disciplinas de un ingreso (TASK-1125)', () => {
     click('revert-visit-adjustment-btn');
 
     expect(http.expectOne('/api/v1/compensation/attributions/att-1').request.body.disciplineIds).toEqual([]);
+  });
+
+  it('avisa que un ingreso de un período pagado no se puede cambiar', () => {
+    fixture.componentRef.setInput('visit', { ...visit, source: 'OPERATOR_OVERRIDE', paid: true });
+    fixture.detectChanges();
+
+    expect(el('visit-paid-notice').textContent).toContain('período ya pagado');
+    expect((el('visit-discipline-gym') as HTMLInputElement).disabled).toBe(true);
+    expect((el('save-visit-adjustment-btn') as HTMLButtonElement).disabled).toBe(true);
+    expect(el('revert-visit-adjustment-btn')).toBeNull();
   });
 
   it('pide al menos una disciplina para guardar', () => {
