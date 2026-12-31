@@ -21,8 +21,8 @@ flowchart TB
 
     %% Capa Edge / Proxy
     subgraph Edge["Capa Edge y TLS (Docker Host)"]
-        Caddy["Caddy 2.9 Reverse Proxy\n(caddy:2.9-alpine | TLS Automático\nAPP_DOMAIN, ADMIN_DOMAIN, API_DOMAIN, LOGS_DOMAIN)"]
-        Dozzle["Dozzle Log Viewer\n(amir20/dozzle:v8.12.7\nAcceso docker.sock:ro)"]
+        Caddy["Caddy 2.11 Reverse Proxy\n(caddy:2.11.9-alpine | TLS Automático\nAPP_DOMAIN, ADMIN_DOMAIN, API_DOMAIN, LOGS_DOMAIN)"]
+        Dozzle["Dozzle Log Viewer\n(amir20/dozzle:v11.6.7\nAcceso docker.sock:ro)"]
     end
 
     %% Capa Clientes SPA
@@ -68,14 +68,14 @@ flowchart TB
 
 | Contenedor / Servicio | Tecnología Verificada | Responsabilidad Principal | Referencia de Diseño |
 | :--- | :--- | :--- | :--- |
-| **Reverse Proxy (`caddy`)** | `caddy:2.9-alpine` | Terminación TLS automática y enrutamiento por subdominio (`APP_DOMAIN`, `ADMIN_DOMAIN`, `API_DOMAIN`, `LOGS_DOMAIN`) sin montar `docker.sock`. | [ADR-0026](../../../adr/0026_cloud_infrastructure_and_deployment_stack.md) |
+| **Reverse Proxy (`caddy`)** | `caddy:2.11.9-alpine` | Terminación TLS automática y enrutamiento por subdominio (`APP_DOMAIN`, `ADMIN_DOMAIN`, `API_DOMAIN`, `LOGS_DOMAIN`) sin montar `docker.sock`. | [ADR-0026](../../../adr/0026_cloud_infrastructure_and_deployment_stack.md) |
 | **ERP Frontend (`erp-frontend`)** | Angular 22 (Zoneless, Standalone, Signals) + TailwindAdmin v3.0 + `runtime-env.ts` | Operación diaria del restaurante: POS táctil/escritorio, control de caja, menús del día, inventario Kardex, RBAC, parámetros y perfil. Lee `window.__ENV__.API_BASE_URL` en runtime y resuelve URLs multimedia cross-origin mediante `resolveMediaUrl`. | [C4 Nivel 3 - Frontend Angular](./c4_level3_frontend_angular.md), [ADR-0014](../../../adr/0014_tailwindadmin_v3_dynamic_theme_and_uikit.md), [ADR-0033](../../../adr/0033_spa_runtime_env_and_cross_origin_media.md) |
 | **Persistencia Local (`RestaurantPosDb`)** | IndexedDB vía Dexie.js v4 | Caché local del catálogo (`cachedCategories`, `cachedProducts`), estado del turno (`activeShift`) y cola transaccional idempotente (`pendingOrders` v2 segmentada por `tenantId`, `branchId` y `syncStatus`). | [Esquema Local Dexie.js](../02-domain-and-data/dexie_local_schema.md), [Sincronización Offline POS](../04-behavior-and-flows/sequence_pos_offline_sync.md), [ADR-0003](../../../adr/0003_offline_first_dexie_sync.md) |
 | **Backoffice Frontend (`backoffice-frontend`)** | React 19 (`^19.2.0`), `react-router-dom` (`^7.5.0`), Vite 6, Tailwind CSS 3.4 | Consola administrativa SaaS aislada del ERP: gestión de tenants, planes de suscripción, cobros/pagos, cuotas, telemetría operativa y configuración global de plataforma (`platform_settings`). | [C4 Backoffice System](../../../backoffice/architecture/c4_backoffice_system.md), [ADR-0029](../../../adr/0029_backoffice_subscriptions_quotas_and_telemetry.md) |
 | **Backend Monolito Modular (`backend`)** | Java 25 LTS (Virtual Threads), Spring Boot 4.1.x, Spring Modulith | Núcleo `core` (`common`, `config`, `entitlements`, `storage`, `security`, `audit`) y módulos de negocio (`company`, `configuration`, `catalog`, `pos`, `inventory`, `finance`, `backoffice`). Comunicación desacoplada por interfaces `.api` y eventos Modulith persistentes. | [C4 Nivel 3 - Backend Spring Modulith](./c4_level3_backend_modulith.md), [ADR-0001](../../../adr/0001_spring_modulith_monolith.md) |
 | **Base de Datos (`postgres`)** | PostgreSQL 16+ con Flyway (`V1`–`V24`) | Almacenamiento relacional multi-tenant con **56 tablas** (`47` ERP + Outbox Modulith y `9` Backoffice). Garantiza atomicidad financiera/inventario, idempotencia por `client_transaction_id` y fechas/zonas según ADR-0006. | [Modelo Entidad-Relación ERP](../02-domain-and-data/database_erd.md), [ERD Backoffice](../../../backoffice/architecture/domain_and_erd_subscriptions.md), [ADR-0002](../../../adr/0002_hybrid_tenancy_and_dynamic_settings.md), [ADR-0006](../../../adr/0006_datetime_and_timezone_handling.md) |
 | **Storage Multimedia (`core.storage`)** | `MediaStorageServiceImpl` (`LOCAL` o `S3` OCI Object Storage) | Abstracción de almacenamiento para imágenes de platos y activos multimedia. En modo `LOCAL` sirve desde `/uploads/dishes/`; en modo `S3` sube a bucket compatible S3 (`S3_ENDPOINT`, `S3_BUCKET`, `S3_PUBLIC_BASE_URL`) y prueba conectividad desde Backoffice. | [ADR-0028](../../../adr/0028_agnostic_media_storage_and_platform_settings.md), [ADR-0033](../../../adr/0033_spa_runtime_env_and_cross_origin_media.md) |
-| **Observabilidad de Contenedores (`dozzle`)** | `amir20/dozzle:v8.12.7` | Visor de logs en tiempo real expuesto detrás de Caddy (`LOGS_DOMAIN`) montando `/var/run/docker.sock:ro` únicamente para diagnóstico operativo. | [ADR-0026](../../../adr/0026_cloud_infrastructure_and_deployment_stack.md) |
+| **Observabilidad de Contenedores (`dozzle`)** | `amir20/dozzle:v11.6.7` | Visor de logs en tiempo real expuesto detrás de Caddy (`LOGS_DOMAIN`) montando `/var/run/docker.sock:ro` únicamente para diagnóstico operativo. | [ADR-0026](../../../adr/0026_cloud_infrastructure_and_deployment_stack.md) |
 
 ## Invariantes de Comunicación entre Contenedores
 

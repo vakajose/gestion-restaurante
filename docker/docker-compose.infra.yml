@@ -17,12 +17,14 @@ x-logging: &default-logging
 
 services:
   dozzle:
-    image: amir20/dozzle:v8.12.7
+    image: amir20/dozzle:v11.6.7
     container_name: restaurant-infra-dozzle
     restart: unless-stopped
     environment:
       DOZZLE_NO_ANALYTICS: "true"
       DOZZLE_ENABLE_ACTIONS: "false"
+      # v11 abre un asistente de configuración en instalaciones nuevas; el acceso ya lo controla Caddy
+      DOZZLE_DISABLE_SETUP_WIZARD: "true"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     logging: *default-logging
@@ -30,7 +32,7 @@ services:
       - restaurant_edge
 
   caddy:
-    image: caddy:2.9-alpine
+    image: caddy:2.11.9-alpine
     container_name: restaurant-infra-caddy
     restart: unless-stopped
     ports:

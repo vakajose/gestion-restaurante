@@ -396,8 +396,8 @@ echo "JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
 echo "PLATFORM_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
 
 # Genera el hash de password para Dozzle y Staging Basic Auth (duplica cada '$' como '$$' para Docker Compose):
-docker run --rm caddy:2.9-alpine caddy hash-password --plaintext 'TU_PASSWORD_DOZZLE' | sed 's/\$/\$\$/g'
-docker run --rm caddy:2.9-alpine caddy hash-password --plaintext 'TU_PASSWORD_STAGING_QA' | sed 's/\$/\$\$/g'
+docker run --rm caddy:2.11.9-alpine caddy hash-password --plaintext 'TU_PASSWORD_DOZZLE' | sed 's/\$/\$\$/g'
+docker run --rm caddy:2.11.9-alpine caddy hash-password --plaintext 'TU_PASSWORD_STAGING_QA' | sed 's/\$/\$\$/g'
 ```
 
 Crea `/opt/gestion-restaurante/.env` a partir de la plantilla `docker/.env.cloud.example` (`chmod 600`):

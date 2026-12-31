@@ -129,3 +129,68 @@ Según [cd-production.yml](../../.github/workflows/cd-production.yml) (no constr
    docker compose -f docker/docker-compose.infra.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
    docker compose -f docker/docker-compose.staging.yml --profile staging down
    ```
+
+---
+
+## Actualizar las imágenes de infraestructura (`TASK-1144`)
+
+Versiones fijadas y medidas el 31/12/2026 con Trivy (`linux/arm64`, solo `HIGH`/`CRITICAL` con parche):
+
+| Imagen | Antes | Ahora | Pendiente |
+| :--- | :--- | :--- | :--- |
+| Caddy | `2.9-alpine`: 7 críticas, 89 altas | `2.11.9-alpine`: 0 y 21 | 13 en paquetes de Alpine y 8 en el binario, hasta que se publique una imagen nueva |
+| Dozzle | `v8.12.7`: 2 y 57 | `v11.6.7`: 0 y 0 | — |
+| PostgreSQL | `19-alpine` (etiqueta móvil) | `19.0-alpine3.25`: 1 y 32 | La crítica y 29 altas son de `gosu`; `govulncheck -mode=binary` no halla en él ninguna función afectada |
+
+El CI no escanea estas tres imágenes. Para repetir la medición:
+
+```bash
+docker run --rm aquasec/trivy:latest image --image-src remote --platform linux/arm64 --severity HIGH,CRITICAL --ignore-unfixed caddy:2.11.9-alpine
+```
+
+### VM 1: Caddy y Dozzle
+
+Caddy atiende producción y staging; se interrumpe unos segundos al recrearse. El despliegue de producción copia `docker/` y aplica las versiones nuevas. **Mientras `TASK-1123` no esté integrada, el despliegue de staging también las aplica.** Para hacerlo a mano:
+
+1. Respaldar el compose y los certificados:
+   ```bash
+   cd /opt/gestion-restaurante
+   cp docker/docker-compose.infra.yml ~/docker-compose.infra.yml.anterior
+   docker run --rm -v restaurant-infra_caddy_data:/data:ro caddy:2.9-alpine tar czf - -C /data . > ~/caddy_data.tgz
+   ```
+2. Desde el equipo local, copiar el archivo nuevo:
+   ```bash
+   scp docker/docker-compose.infra.yml <usuario>@<VM1>:/opt/gestion-restaurante/docker/
+   ```
+3. Descargar y validar la configuración con la imagen nueva, sin tocar el proxy en marcha:
+   ```bash
+   docker compose -f docker/docker-compose.infra.yml --env-file .env pull
+   docker compose -f docker/docker-compose.infra.yml --env-file .env run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+   ```
+4. Aplicar:
+   ```bash
+   docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
+   ```
+5. Comprobar que `app`, `admin` y `https://api.<dominio>/actuator/health` responden, y que `logs.<dominio>` pide contraseña y muestra registros en vivo.
+
+**Vuelta atrás:** restaurar `~/docker-compose.infra.yml.anterior` en `docker/` y repetir el paso 4.
+
+**Dozzle 11:** cambia la interfaz. No usamos su inicio de sesión ni sus acciones: el acceso lo sigue controlando Caddy. No vincular *Dozzle Cloud* ni crear alertas con *webhook*, porque enviarían registros fuera del servidor.
+
+### VM 2: PostgreSQL
+
+Reinicia la base de producción **y** de staging. Requiere respaldo verificado y aprobación explícita antes del paso 3. No es urgente: el paso de `19-alpine` a `19.0-alpine3.25` mantiene la versión 19.0.
+
+1. Anotar la imagen actual, para la vuelta atrás:
+   ```bash
+   docker inspect restaurant-vm2-postgres --format '{{.Image}}'
+   ```
+2. Respaldar `erp_prod` como indica el paso D4 de [`RUNBOOK_OCI_QA_STAGING.md`](./RUNBOOK_OCI_QA_STAGING.md) y restaurarlo en una base temporal (*Restore Drill*).
+3. Con la aprobación, cambiar en `/opt/gestion-restaurante/postgres-vm2/docker-compose.db.yml` la línea `image:` a `postgres:19.0-alpine3.25` y, desde esa misma carpeta (así se conserva el volumen de datos):
+   ```bash
+   docker compose -f docker-compose.db.yml --env-file .env pull
+   docker compose -f docker-compose.db.yml --env-file .env up -d
+   ```
+4. Comprobar `docker compose -f docker-compose.db.yml ps` (`healthy`) y `/actuator/health` de producción.
+
+**Vuelta atrás:** poner en `image:` el identificador anotado en el paso 1 y repetir `up -d`.

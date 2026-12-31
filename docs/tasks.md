@@ -89,6 +89,12 @@ last_updated: "2026-12-31"
 - [x] **TASK-1130 [DEVEX/AGENTS] (2026-12-31):** Integración de Claude Code con SSOT `.agents/`: `CLAUDE.md` (imports de `AGENTS.md` y reglas), symlink `.claude/skills`, 4 subagentes wrapper en `.claude/agents/` y permisos de proyecto en `.claude/settings.json` (`git push` y lectura de secretos denegados).
 - [x] **TASK-1132 [DESIGN-SYSTEM/STITCH/DOCS] (2026-12-31):** Reglas de diseño en `.agents/rules/design-governance.md` (Design System v3 en toda la UI, Stitch por defecto en `PowerFit Gym POS & Attendance`, chips en el Topbar, drawer relativo y lista de revisión de prototipos) y `05_design_system.md` puesto al día con los 8 temas, el UI Kit completo y los dos niveles de drawer.
 - [x] **TASK-1133 [ARQ/HEXAGONAL/DOCS] (2026-12-31):** Arquitectura hexagonal estricta como regla general (`architectural-governance.md` §12): transición gradual desde el enfoque híbrido inicial; obligatoria en código nuevo y, en el existente, al trabajar cada módulo y previa consulta con el ingeniero. `TASK-1129` conserva la auditoría general.
+- [x] **TASK-1144 [DEVSECOPS/INFRA] (`P1`, *hallado en la auditoría de `TASK-1123`*):** Actualizar y fijar las imágenes de infraestructura, que el CI no escanea. Caddy `2.9-alpine` → `2.11.9-alpine` (de 7 críticas y 89 altas a 0 y 21), Dozzle `v8.12.7` → `v11.6.7` (de 2 y 57 a 0 y 0) y PostgreSQL `19-alpine` → `19.0-alpine3.25` (1 y 32, sin imagen mejor). **✅ Cerrado en el repositorio (31/12/2026).** Pasos para las VM en [`RUNBOOK_OCI_PROD.md`](../infra/oci/RUNBOOK_OCI_PROD.md).
+  - [ ] Aplicar en `VM 1` (con el siguiente despliegue de producción o a mano, solo por orden del usuario).
+  - [ ] Aplicar en `VM 2`, con respaldo verificado y aprobación previa.
+  - Sin decidir, vulnerabilidades restantes (baja a media): imagen propia de Caddy compilada con Go corregido, o repetir el escaneo cuando salga una nueva. Workaround: conservar la imagen oficial.
+  - Sin decidir, hallado al probar y ya presente con Caddy 2.9 (baja): en `APP_DOMAIN`, `ADMIN_DOMAIN` y sus equivalentes de staging no se aplican los bloqueos de rutas sensibles y de subidas de `http_hardening`, porque `handle` se evalúa antes que `respond`. Los de `/actuator/*` sí. Workaround: el Nginx de cada frontend ya bloquea archivos ocultos y extensiones de sondeo; lo que va al backend (`/uploads/dishes/*`, `/uploads/customers/*`) no tiene esa segunda barrera.
+  - `docker/.env.cloud.example` aún cita `caddy:2.9-alpine` en un comentario (los agentes no pueden leerlo ni editarlo).
 
 ---
 
