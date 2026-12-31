@@ -192,7 +192,7 @@ El frontend **NUNCA** debe mostrar códigos técnicos internos (`PRIORITY_CASCAD
 
 ---
 
-### 5.3 Prototipos (pendientes de validación)
+### 5.3 Prototipos (validados el 31/12/2026)
 Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — Design System v3`.
 
 | Pantalla | Identificador |
@@ -207,8 +207,8 @@ En la construcción, *Cupo diario* y *Reparto* son campos numéricos, no listas 
 
 **Casos por decidir:**
 1. **Dónde vive la regla de atribución (alto, afecta el pago a los coaches):** §3.2 pide una sola regla por sucursal y §5.2 la edita dentro de cada política. No se define qué pasa si dos políticas eligen reglas distintas. **A (recomendada):** una sola regla por sucursal, editable desde el drawer con el aviso «Este cambio aplica a toda la sucursal». **B:** sección propia de la sucursal en *Políticas de Pago*. **C (workaround):** restricción temporal que impide guardar una regla distinta de la vigente.
-2. **Nombres del modo de horario del plan (bajo):** el glosario de §5.1 no los incluye. El prototipo propone *Libre* y *De referencia*.
-3. **Monto fijo como alternativa al porcentaje (bajo):** está en el modelo de datos, pero no en el prototipo. Workaround recomendado: usar solo porcentajes.
+
+**Decididos el 31/12/2026:** el modo de horario del plan se llama *Libre* o *De referencia*, y el reparto se define solo con porcentajes (sin monto fijo en la interfaz).
 
 ---
 

@@ -89,10 +89,12 @@ Toda devolución requiere autorización previa.
 - **Quien autoriza**, si aprueba una devolución digital, decide si se descuenta de la caja digital del turno del cajero o si la asume fuera del sistema. Debe elegir; no hay una opción preseleccionada.
 - En los tres casos queda registro de la venta, el monto, el medio, la opción elegida, quién la solicitó, quién la autorizó y cuándo. También aparece en el detalle de devoluciones.
 
-**Caso por decidir (alto, afecta dinero):** la devolución sale del «turno abierto actual», pero no se define qué pasa si quien solicita la anulación no tiene un turno abierto. Hoy la anulación no lo exige y descuenta el efectivo del turno original de la venta.
-- **A (recomendada, sin funcionalidad nueva):** sin turno abierto, se bloquean el efectivo y la salida digital del turno con un aviso; solo queda «La asume el administrador».
-- **B:** quien autoriza elige de qué turno abierto de la sucursal sale el dinero.
-- **C (workaround):** procedimiento manual: el cajero con turno abierto solicita la anulación.
+**Anulación sin turno abierto (decidido el 31/12/2026):** la decide el administrador. Si decide devolver, abre un turno, registra la devolución y lo cierra; queda bajo su responsabilidad. Su autorización es automática si tiene el permiso.
+
+Lectura por confirmar antes de construir:
+- Toda devolución se registra en un turno abierto, también la que asume el administrador, que no cambia importes.
+- Con caja compartida, si un cajero la tiene abierta, ese es el turno abierto y la devolución se registra allí.
+- La autoaprobación sigue la regla de los gastos (`finance.expense_allow_self_approval`): el administrador siempre; quien solo tiene permiso de aprobar, si el parámetro lo permite. Hoy las anulaciones no tienen esta regla y `finance.require_supervisor_pin_cancel` no se lee.
 
 ## 4. Mostrador y almacenes
 
@@ -165,7 +167,9 @@ Una sola vista reemplaza a las cuatro actuales. Muestra los cuadres de caja y mo
 
 **Tablas:** jornadas anteriores, turnos y cada lista del detalle llevan paginación. En móvil se muestran como filas apiladas ([Design System §9](../../sdd/05_design_system.md)).
 
-### 6.4 Prototipos (pendientes de validación)
+### 6.4 Prototipos
+Validados el 31/12/2026 para devoluciones: solicitud de anulación, devoluciones del turno (escritorio y móvil) y autorizaciones con PIN. El resto está pendiente de validación.
+
 Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — Design System v3`. Si hay dos versiones de una pantalla, vale la indicada aquí.
 
 | Pantalla | Identificador |
