@@ -294,7 +294,8 @@ class AgnosticPosAndCatalogIntegrationTest {
                 "4321",
                 null,
                 "NO_PHYSICAL_IMPACT",
-                "NONE"
+                "NONE",
+                "BUSINESS_ACCOUNT"
             ),
             cashierId
         );

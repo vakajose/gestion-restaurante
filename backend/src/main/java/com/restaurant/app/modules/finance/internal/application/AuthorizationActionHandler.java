@@ -20,6 +20,16 @@ public interface AuthorizationActionHandler {
     /** Valida la solicitud y resuelve su monto; el servicio ya descartó montos negativos. */
     BigDecimal resolveAmount(UUID tenantId, CreateShiftAuthorizationRequest request);
 
+    /** Aprobarlo exige supervisar turnos; no basta con aprobar gastos ni anular ítems. */
+    default boolean requiresShiftSupervisor() {
+        return false;
+    }
+
+    /** Origen del dinero que queda registrado con la aprobación, si la solicitud lo necesita. */
+    default String refundSource(ShiftAuthorization authorization, String chosen) {
+        return null;
+    }
+
     /** Efecto dentro de la misma transacción de la decisión. */
     default void onDecided(ShiftAuthorization authorization) {}
 }

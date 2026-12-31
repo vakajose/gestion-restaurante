@@ -11,6 +11,6 @@ public record ShiftAuditDetailDto(
     BigDecimal transferSales,
     List<OrderAuditSummaryDto> orders,
     List<ExpenseDto> expenses,
-    List<OrderAuditSummaryDto> refunds,
+    List<RefundDto> refunds,
     List<ShiftEventDto> history
 ) {}

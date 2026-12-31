@@ -25,7 +25,7 @@ class ShiftSalesJdbcReader implements ShiftSalesReader {
             INNER JOIN orders o ON o.id = op.order_id
             WHERE o.tenant_id = :tenantId
               AND o.cash_shift_id = :shiftId
-              AND UPPER(o.order_status) = 'PAID'
+              AND UPPER(o.order_status) IN ('PAID', 'CANCELLED')
             GROUP BY UPPER(op.payment_method)
             """, tenantId, shiftId, MethodAmount.class);
     }

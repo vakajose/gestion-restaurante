@@ -9,6 +9,8 @@ import com.restaurant.app.modules.finance.api.OrderPaymentSummaryDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
 import com.restaurant.app.modules.finance.api.ShiftEventDto;
 import com.restaurant.app.modules.finance.internal.application.ShiftSalesReader.SoldOrder;
+import com.restaurant.app.modules.finance.api.RefundDto;
+import com.restaurant.app.modules.finance.internal.domain.Refund;
 import com.restaurant.app.modules.finance.internal.domain.AuditedSales;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import com.restaurant.app.modules.finance.internal.domain.MethodAmount;
@@ -41,6 +43,7 @@ public class ShiftQueryService {
     private final ShiftExpenses expenses;
     private final ShiftSettings settings;
     private final ShiftDtoAssembler assembler;
+    private final RefundStore refunds;
 
     ShiftQueryService(
         CashShiftStore shifts,
@@ -48,7 +51,8 @@ public class ShiftQueryService {
         ShiftSalesReader salesReader,
         ShiftExpenses expenses,
         ShiftSettings settings,
-        ShiftDtoAssembler assembler
+        ShiftDtoAssembler assembler,
+        RefundStore refunds
     ) {
         this.shifts = shifts;
         this.shiftsInCourse = shiftsInCourse;
@@ -56,6 +60,7 @@ public class ShiftQueryService {
         this.expenses = expenses;
         this.settings = settings;
         this.assembler = assembler;
+        this.refunds = refunds;
     }
 
     /** Turno abierto del usuario actual: el propio o el común de la sucursal, nunca el de otro cajero. */
@@ -162,7 +167,8 @@ public class ShiftQueryService {
         List<OrderAuditSummaryDto> orders = auditedOrders(tenantId, shiftId);
         AuditedSales sales = AuditedSales.of(
             orders.stream()
-                .filter(order -> "PAID".equalsIgnoreCase(order.orderStatus()))
+                // Una venta anulada se cobró: sigue contando y su devolución resta aparte.
+                .filter(order -> !"PENDING".equalsIgnoreCase(order.orderStatus()))
                 .flatMap(order -> order.payments().stream())
                 .map(payment -> new MethodAmount(payment.paymentMethod(), payment.amount()))
                 .toList(),
@@ -176,8 +182,16 @@ public class ShiftQueryService {
             sales.transfer(),
             orders,
             expenses.list(tenantId, shiftId),
-            orders.stream().filter(order -> "CANCELLED".equalsIgnoreCase(order.orderStatus())).toList(),
+            refunds.listByShift(tenantId, shiftId).stream().map(this::toDto).toList(),
             shifts.history(tenantId, shiftId).stream().map(this::toDto).toList()
+        );
+    }
+
+    private RefundDto toDto(Refund refund) {
+        return new RefundDto(
+            refund.id(), refund.orderId(), refund.ticketNumber(), refund.amount(), refund.method().name(),
+            refund.source().name(), refund.reason(), refund.fromEarlierShift(),
+            assembler.nameOf(refund.requestedBy()), assembler.nameOf(refund.authorizedBy()), refund.createdAt()
         );
     }
 

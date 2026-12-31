@@ -2,6 +2,7 @@ package com.restaurant.app.modules.finance.internal.application;
 
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.modules.finance.api.AuthorizationApprovedEvent;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
@@ -35,6 +36,7 @@ public class ShiftAuthorizationService {
     private final CashShiftStore shifts;
     private final UserDirectory users;
     private final ApplicationEventPublisher eventPublisher;
+    private final ShiftSettings settings;
     private final Map<String, AuthorizationActionHandler> handlers;
 
     ShiftAuthorizationService(
@@ -42,12 +44,14 @@ public class ShiftAuthorizationService {
         CashShiftStore shifts,
         UserDirectory users,
         ApplicationEventPublisher eventPublisher,
+        ShiftSettings settings,
         List<AuthorizationActionHandler> handlers
     ) {
         this.store = store;
         this.shifts = shifts;
         this.users = users;
         this.eventPublisher = eventPublisher;
+        this.settings = settings;
         this.handlers = handlers.stream()
             .collect(Collectors.toUnmodifiableMap(AuthorizationActionHandler::requestType, Function.identity()));
     }
@@ -98,7 +102,15 @@ public class ShiftAuthorizationService {
     /** Supervisor dueño del PIN en la sucursal, o rechazo de la operación. */
     @Transactional(readOnly = true)
     public UUID requireSupervisorByPin(UUID tenantId, UUID branchId, String pin) {
-        ValidatePinResponse response = validateSupervisorPin(tenantId, branchId, pin);
+        return requireValid(validateSupervisorPin(tenantId, branchId, pin));
+    }
+
+    private boolean requiresShiftSupervisor(ShiftAuthorization auth) {
+        AuthorizationActionHandler handler = handlers.get(auth.type());
+        return handler != null && handler.requiresShiftSupervisor();
+    }
+
+    private static UUID requireValid(ValidatePinResponse response) {
         if (!response.valid()) {
             throw new ValidationException(
                 "El PIN de supervisor ingresado es inválido o no cuenta con privilegios de autorización"
@@ -107,17 +119,58 @@ public class ShiftAuthorizationService {
         return response.supervisorId();
     }
 
+    @Transactional(readOnly = true)
+    public ValidatePinResponse validateShiftSupervisorPin(UUID tenantId, UUID branchId, String pin) {
+        return users.shiftSupervisorByPin(tenantId, branchId, pin)
+            .map(supervisor -> new ValidatePinResponse(true, supervisor.id(), supervisor.name()))
+            .orElseGet(() -> new ValidatePinResponse(false, null, null));
+    }
+
+    /**
+     * Quien ejecuta, cuando su autorización es automática: el administrador siempre; quien supervisa turnos,
+     * solo si la sucursal permite la autoaprobación, igual que con los gastos.
+     */
+    @Transactional(readOnly = true)
+    public Optional<UUID> selfAuthorizer(UUID tenantId, UUID branchId) {
+        boolean authorized = Caller.isAdmin()
+            || (Caller.supervisesShifts() && settings.allowsSelfApproval(tenantId, branchId));
+        return authorized ? Optional.of(Caller.userId()) : Optional.empty();
+    }
+
+    /** La sesión remota debe tener el permiso que pide el tipo de solicitud. */
+    @Transactional(readOnly = true)
+    public void assertCallerMayDecide(UUID tenantId, UUID authorizationId) {
+        if (requiresShiftSupervisor(requirePending(tenantId, authorizationId)) && !Caller.supervisesShifts()) {
+            throw new UnauthorizedOperationException("Solo quien supervisa turnos puede decidir esta solicitud");
+        }
+    }
+
     @Transactional
-    public ShiftAuthorizationDto approveWithPin(UUID tenantId, UUID authorizationId, String pin, String notes) {
+    public ShiftAuthorizationDto approveWithPin(
+        UUID tenantId, UUID authorizationId, String pin, String notes, String refundSource
+    ) {
         ShiftAuthorization auth = requirePending(tenantId, authorizationId);
-        UUID supervisorId = requireSupervisorByPin(tenantId, auth.branchId(), pin);
-        return approve(tenantId, supervisorId, authorizationId, notes, CHANNEL_PIN);
+        ValidatePinResponse owner = requiresShiftSupervisor(auth)
+            ? validateShiftSupervisorPin(tenantId, auth.branchId(), pin)
+            : validateSupervisorPin(tenantId, auth.branchId(), pin);
+        return approve(tenantId, requireValid(owner), authorizationId, notes, CHANNEL_PIN, refundSource);
     }
 
     @Transactional
     public ShiftAuthorizationDto approve(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel) {
+        return approve(tenantId, supervisorId, authorizationId, notes, decisionChannel, null);
+    }
+
+    @Transactional
+    public ShiftAuthorizationDto approve(
+        UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel, String refundSource
+    ) {
         ShiftAuthorization auth = requirePending(tenantId, authorizationId);
-        auth.approve(supervisorId, notes, decisionChannel != null ? decisionChannel : CHANNEL_REMOTE, Instant.now());
+        AuthorizationActionHandler handler = handlers.get(auth.type());
+        auth.approve(
+            supervisorId, notes, decisionChannel != null ? decisionChannel : CHANNEL_REMOTE, Instant.now(),
+            handler == null ? null : handler.refundSource(auth, refundSource)
+        );
         ShiftAuthorization saved = applyDecision(auth);
         eventPublisher.publishEvent(new AuthorizationApprovedEvent(
             saved.id(),
@@ -224,7 +277,8 @@ public class ShiftAuthorizationService {
             decision.channel(),
             request.createdAt(),
             decision.at(),
-            request.payload()
+            request.payload(),
+            decision.refundSource()
         );
     }
 

@@ -46,6 +46,9 @@ public interface UserPublicApi {
 
     Optional<UserSummaryDto> validateSupervisorPin(UUID tenantId, UUID branchId, String pin);
 
+    /** Dueño del PIN solo si administra o supervisa turnos: aprobar gastos o anular ítems no basta. */
+    Optional<UserSummaryDto> validateShiftSupervisorPin(UUID tenantId, UUID branchId, String pin);
+
     long countUsersByTenant(UUID tenantId, boolean activeOnly);
 
     void recordLoginTimestamp(UUID userId);

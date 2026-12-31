@@ -34,7 +34,7 @@ class ShiftAuthorizationTest {
         authorization.approve(supervisor, "Conforme", "IN_SITU_PIN", NOW);
 
         assertThat(authorization.status()).isEqualTo(AuthorizationStatus.APPROVED);
-        assertThat(authorization.decision()).isEqualTo(new Decision(supervisor, "Conforme", "IN_SITU_PIN", NOW));
+        assertThat(authorization.decision()).isEqualTo(new Decision(supervisor, "Conforme", "IN_SITU_PIN", NOW, null));
     }
 
     @Test

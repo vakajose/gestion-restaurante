@@ -664,6 +664,19 @@ class UserManagementServiceImpl implements UserPublicApi {
     @Override
     @Transactional(readOnly = true)
     public Optional<UserSummaryDto> validateSupervisorPin(UUID tenantId, UUID branchId, String pin) {
+        return pinOwner(tenantId, branchId, pin, Set.of(
+            SystemPermissions.FINANCE_SHIFTS_SUPERVISOR,
+            SystemPermissions.FINANCE_EXPENSES_APPROVE,
+            SystemPermissions.POS_VOID_ITEM));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserSummaryDto> validateShiftSupervisorPin(UUID tenantId, UUID branchId, String pin) {
+        return pinOwner(tenantId, branchId, pin, Set.of(SystemPermissions.FINANCE_SHIFTS_SUPERVISOR));
+    }
+
+    private Optional<UserSummaryDto> pinOwner(UUID tenantId, UUID branchId, String pin, Set<String> accepted) {
         if (pin == null || pin.isBlank()) {
             return Optional.empty();
         }
@@ -680,9 +693,7 @@ class UserManagementServiceImpl implements UserPublicApi {
 
                 if (!isSupervisor && user.getRoleId() != null) {
                     List<String> permissions = rolePermissionRepository.findPermissionsByRoleId(user.getRoleId());
-                    isSupervisor = permissions.contains(SystemPermissions.FINANCE_SHIFTS_SUPERVISOR) ||
-                        permissions.contains(SystemPermissions.FINANCE_EXPENSES_APPROVE) ||
-                        permissions.contains(SystemPermissions.POS_VOID_ITEM);
+                    isSupervisor = permissions.stream().anyMatch(accepted::contains);
                 }
 
                 if (isSupervisor) {

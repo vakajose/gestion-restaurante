@@ -42,9 +42,20 @@ public interface FinancePublicApi {
     void recordSale(UUID tenantId, UUID branchId, UUID cashShiftId, String paymentMethod, java.math.BigDecimal amount);
 
     /**
-     * Registra el reintegro de efectivo de una comanda cancelada en el turno activo (ADR-0019 / PB-031).
+     * Registra la devolución de una venta anulada en el turno abierto de quien la ejecuta. Solo el efectivo
+     * resta de la caja (§3.3).
      */
-    void recordRefund(UUID tenantId, UUID branchId, UUID cashShiftId, java.math.BigDecimal amount);
+    void registerRefund(RegisterRefundCommand command);
+
+    /**
+     * PIN de quien puede autorizar una anulación: debe supervisar turnos.
+     */
+    ValidatePinResponse validateShiftSupervisorPin(UUID tenantId, UUID branchId, String pin);
+
+    /**
+     * Quien ejecuta, si su autorización es automática.
+     */
+    Optional<UUID> selfAuthorizer(UUID tenantId, UUID branchId);
 
     /**
      * Valida el PIN numérico de un supervisor para operaciones in-situ.
@@ -59,12 +70,23 @@ public interface FinancePublicApi {
     /**
      * Aprueba una autorización de turno.
      */
-    ShiftAuthorizationDto approveAuthorization(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel);
+    default ShiftAuthorizationDto approveAuthorization(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel) {
+        return approveAuthorization(tenantId, supervisorId, authorizationId, notes, decisionChannel, null);
+    }
+
+    /**
+     * Aprueba indicando de dónde sale el dinero de una devolución digital.
+     */
+    ShiftAuthorizationDto approveAuthorization(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel, String refundSource);
 
     /**
      * Aprueba in-situ una autorización pendiente con el PIN de un supervisor de la sucursal.
      */
-    ShiftAuthorizationDto approveAuthorizationWithPin(UUID tenantId, UUID authorizationId, String pin, String notes);
+    default ShiftAuthorizationDto approveAuthorizationWithPin(UUID tenantId, UUID authorizationId, String pin, String notes) {
+        return approveAuthorizationWithPin(tenantId, authorizationId, pin, notes, null);
+    }
+
+    ShiftAuthorizationDto approveAuthorizationWithPin(UUID tenantId, UUID authorizationId, String pin, String notes, String refundSource);
 
     /**
      * Obtiene una autorización de turno por ID.

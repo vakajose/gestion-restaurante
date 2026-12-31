@@ -60,11 +60,16 @@ public final class ShiftAuthorization {
     }
 
     public void approve(UUID supervisorId, String notes, String channel, Instant now) {
-        decide(AuthorizationStatus.APPROVED, new Decision(supervisorId, notes, channel, now));
+        approve(supervisorId, notes, channel, now, null);
+    }
+
+    /** {@code refundSource} solo aplica a la anulación que se devuelve en digital. */
+    public void approve(UUID supervisorId, String notes, String channel, Instant now, String refundSource) {
+        decide(AuthorizationStatus.APPROVED, new Decision(supervisorId, notes, channel, now, refundSource));
     }
 
     public void reject(UUID supervisorId, String notes, String channel, Instant now) {
-        decide(AuthorizationStatus.REJECTED, new Decision(supervisorId, notes, channel, now));
+        decide(AuthorizationStatus.REJECTED, new Decision(supervisorId, notes, channel, now, null));
     }
 
     private void decide(AuthorizationStatus newStatus, Decision newDecision) {

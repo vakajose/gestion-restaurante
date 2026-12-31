@@ -12,6 +12,7 @@ import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
+import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.FinancePublicApi;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
@@ -191,5 +192,31 @@ class AuthorizationIntegrationTests {
                 .content(body))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    @DisplayName("Aprobar gastos no basta para decidir una anulación: exige supervisar turnos (TASK-1128)")
+    void expenseApproverCannotDecideACancellation() throws Exception {
+        UUID authorizationId = financePublicApi.createAuthorizationRequest(
+            qrOrder.tenantId(), TenantContextHolder.getUserId(), new CreateShiftAuthorizationRequest(
+                branchId, shiftId, "ORDER_CANCELLATION", qrOrder.id(), qrOrder.totalAmount(), "Error de cobro")).id();
+
+        mockMvc.perform(post("/api/v1/finance/authorizations/" + authorizationId + "/approve")
+                .header("Authorization", tokenWith(SystemPermissions.FINANCE_EXPENSES_APPROVE)))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/finance/authorizations/" + authorizationId + "/approve")
+                .header("Authorization", tokenWith(SystemPermissions.FINANCE_SHIFTS_SUPERVISOR)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("APPROVED"));
+    }
+
+    private String tokenWith(String permission) {
+        AppUser user = appUserRepository.save(new AppUser(
+            qrOrder.tenantId(), branchId, "aprobador_" + UUID.randomUUID(), UUID.randomUUID() + "@test.com",
+            "hashed_pwd", "SUPERVISOR_CUSTOM"));
+        return "Bearer " + jwtService.generateToken(
+            user.getId(), user.getUsername(), user.getRole(), qrOrder.tenantId(), branchId, "auth-test",
+            List.of(permission));
     }
 }

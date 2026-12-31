@@ -23,5 +23,6 @@ public record ShiftAuthorizationDto(
     String decisionChannel,
     Instant createdAt,
     Instant decidedAt,
-    Map<String, Object> payload
+    Map<String, Object> payload,
+    String refundSource
 ) {}

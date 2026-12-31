@@ -63,6 +63,9 @@ class ShiftAuthorizationEntity {
     @Column(name = "decision_channel", length = 30)
     private String decisionChannel;
 
+    @Column(name = "refund_source", length = 20)
+    private String refundSource;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "payload_json")
     private Map<String, Object> payload;
@@ -94,6 +97,7 @@ class ShiftAuthorizationEntity {
         decidedBy = decision.by();
         decisionNotes = decision.notes();
         decisionChannel = decision.channel();
+        refundSource = decision.refundSource();
         decidedAt = decision.at();
     }
 
@@ -105,7 +109,7 @@ class ShiftAuthorizationEntity {
                 createdAt
             ),
             AuthorizationStatus.valueOf(status),
-            new Decision(decidedBy, decisionNotes, decisionChannel, decidedAt)
+            new Decision(decidedBy, decisionNotes, decisionChannel, decidedAt, refundSource)
         );
     }
 }

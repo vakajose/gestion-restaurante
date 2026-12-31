@@ -12,5 +12,8 @@ public interface ShiftSettings {
 
     boolean opensFullCatalogByDefault(UUID tenantId, UUID branchId);
 
+    /** Regla de autoaprobación compartida con los gastos. */
+    boolean allowsSelfApproval(UUID tenantId, UUID branchId);
+
     ZoneId timezoneOf(UUID branchId);
 }

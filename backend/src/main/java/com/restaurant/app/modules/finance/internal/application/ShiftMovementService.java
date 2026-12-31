@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Ventas y devoluciones que se acumulan en el turno. */
+/** Ventas que se acumulan en el turno. */
 @Service
 @Transactional
 public class ShiftMovementService {
@@ -63,15 +63,6 @@ public class ShiftMovementService {
             UUID sellerId = TenantContextHolder.getUserId();
             lockShift(tenantId, branchId, cashShiftId).ifPresent(shift -> {
                 shift.recordSale(sellerId, paymentMethod, amount, Instant.now());
-                shifts.save(shift);
-            });
-        }
-    }
-
-    public void recordRefund(UUID tenantId, UUID branchId, UUID cashShiftId, BigDecimal amount) {
-        if (isPositive(amount)) {
-            lockShift(tenantId, branchId, cashShiftId).ifPresent(shift -> {
-                shift.recordRefund(amount);
                 shifts.save(shift);
             });
         }

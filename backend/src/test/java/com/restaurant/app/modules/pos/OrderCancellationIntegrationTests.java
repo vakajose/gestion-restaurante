@@ -242,7 +242,8 @@ class OrderCancellationIntegrationTests {
                 "ORDER_CANCELLATION",
                 created.id(),
                 created.totalAmount(),
-                "Cliente pagó por QR pero se cayó el sistema"
+                "Cliente pagó por QR pero se cayó el sistema",
+                java.util.Map.of("refundMethod", "DIGITAL")
             )
         );
         assertThat(authReq.status()).isEqualTo("PENDING");
@@ -261,7 +262,8 @@ class OrderCancellationIntegrationTests {
             .hasMessageContaining("no ha sido aprobada");
 
         // 4. El supervisor aprueba la solicitud
-        financePublicApi.approveAuthorization(tenantId, supervisorId, authReq.id(), "Aprobado remotamente", "REMOTE_SESSION");
+        financePublicApi.approveAuthorization(
+            tenantId, supervisorId, authReq.id(), "Aprobado remotamente", "REMOTE_SESSION", "BUSINESS_ACCOUNT");
 
         // 5. Ahora la anulación debe proceder exitosamente
         OrderDto cancelled = posPublicApi.cancelOrder(tenantId, created.id(), cancelReq, cashierId);
@@ -351,7 +353,7 @@ class OrderCancellationIntegrationTests {
         ShiftAuthorizationDto auth = requestCancellation(order);
 
         posPublicApi.cancelOrder(tenantId, order.id(),
-            new CancelOrderRequest("TYPING_ERROR", "Error", "DIGITAL", false, "4321", auth.id()), cashierId);
+            new CancelOrderRequest("TYPING_ERROR", "Error", "DIGITAL", false, "4321", auth.id(), null, null, "EXTERNAL"), cashierId);
 
         ShiftAuthorizationDto resolved = financePublicApi.getAuthorization(tenantId, auth.id()).orElseThrow();
         assertThat(resolved.status()).isEqualTo("APPROVED");

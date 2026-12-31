@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.finance.internal.application;
 
+import com.restaurant.app.modules.finance.api.RegisterRefundCommand;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.FinancePublicApi;
@@ -20,17 +21,20 @@ class FinanceServiceImpl implements FinancePublicApi {
     private final ShiftMovementService movementService;
     private final ShiftQueryService queryService;
     private final ShiftAuthorizationService shiftAuthorizationService;
+    private final RefundService refundService;
 
     FinanceServiceImpl(
         ShiftLifecycleService lifecycleService,
         ShiftMovementService movementService,
         ShiftQueryService queryService,
-        ShiftAuthorizationService shiftAuthorizationService
+        ShiftAuthorizationService shiftAuthorizationService,
+        RefundService refundService
     ) {
         this.lifecycleService = lifecycleService;
         this.movementService = movementService;
         this.queryService = queryService;
         this.shiftAuthorizationService = shiftAuthorizationService;
+        this.refundService = refundService;
     }
 
     @Override
@@ -82,8 +86,18 @@ class FinanceServiceImpl implements FinancePublicApi {
 
     @Override
     @Transactional
-    public void recordRefund(UUID tenantId, UUID branchId, UUID cashShiftId, BigDecimal amount) {
-        movementService.recordRefund(tenantId, branchId, cashShiftId, amount);
+    public void registerRefund(RegisterRefundCommand command) {
+        refundService.register(command);
+    }
+
+    @Override
+    public ValidatePinResponse validateShiftSupervisorPin(UUID tenantId, UUID branchId, String pin) {
+        return shiftAuthorizationService.validateShiftSupervisorPin(tenantId, branchId, pin);
+    }
+
+    @Override
+    public Optional<UUID> selfAuthorizer(UUID tenantId, UUID branchId) {
+        return shiftAuthorizationService.selfAuthorizer(tenantId, branchId);
     }
 
     @Override
@@ -99,14 +113,14 @@ class FinanceServiceImpl implements FinancePublicApi {
 
     @Override
     @Transactional
-    public ShiftAuthorizationDto approveAuthorization(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel) {
-        return shiftAuthorizationService.approve(tenantId, supervisorId, authorizationId, notes, decisionChannel);
+    public ShiftAuthorizationDto approveAuthorization(UUID tenantId, UUID supervisorId, UUID authorizationId, String notes, String decisionChannel, String refundSource) {
+        return shiftAuthorizationService.approve(tenantId, supervisorId, authorizationId, notes, decisionChannel, refundSource);
     }
 
     @Override
     @Transactional
-    public ShiftAuthorizationDto approveAuthorizationWithPin(UUID tenantId, UUID authorizationId, String pin, String notes) {
-        return shiftAuthorizationService.approveWithPin(tenantId, authorizationId, pin, notes);
+    public ShiftAuthorizationDto approveAuthorizationWithPin(UUID tenantId, UUID authorizationId, String pin, String notes, String refundSource) {
+        return shiftAuthorizationService.approveWithPin(tenantId, authorizationId, pin, notes, refundSource);
     }
 
     @Override

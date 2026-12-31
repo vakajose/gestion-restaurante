@@ -4,6 +4,9 @@ import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.internal.application.AuthorizationActionHandler;
+import com.restaurant.app.modules.finance.internal.domain.RefundMethod;
+import com.restaurant.app.modules.finance.internal.domain.RefundSource;
+import com.restaurant.app.modules.finance.internal.domain.ShiftAuthorization;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +31,19 @@ class OrderCancellationAuthHandler implements AuthorizationActionHandler {
     @Override
     public String label() {
         return "Anulación de venta";
+    }
+
+    @Override
+    public boolean requiresShiftSupervisor() {
+        return true;
+    }
+
+    @Override
+    public String refundSource(ShiftAuthorization authorization, String chosen) {
+        Object method = authorization.payload() == null ? null : authorization.payload().get("refundMethod");
+        return method != null && RefundMethod.parse(method.toString()) == RefundMethod.DIGITAL
+            ? RefundSource.of(RefundMethod.DIGITAL, chosen).name()
+            : null;
     }
 
     @Override

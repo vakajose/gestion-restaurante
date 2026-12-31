@@ -31,6 +31,7 @@ import com.restaurant.app.modules.catalog.api.ShiftMenuItemDto;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
+import com.restaurant.app.modules.finance.api.RegisterRefundCommand;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.FinancePublicApi;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
@@ -1018,6 +1019,64 @@ class OrderServiceImpl implements PosPublicApi {
         return auth;
     }
 
+    private record CancellationApproval(UUID authorizedBy, String refundSource, UUID authorizationId) {}
+
+    /**
+     * Quién autoriza y, en digital, de dónde sale el dinero: la solicitud aprobada, el PIN de quien supervisa
+     * turnos o la autorización automática de quien ejecuta.
+     */
+    private CancellationApproval approveCancellation(Order order, CancelOrderRequest request, String refundMethod) {
+        UUID tenantId = order.getTenantId();
+        ShiftAuthorizationDto auth = null;
+        if (request.authorizationRequestId() != null) {
+            auth = requireCancellationAuthorization(tenantId, order.getId(), request.authorizationRequestId());
+            requireSameRefundMethod(auth, refundMethod);
+        }
+
+        boolean hasPin = request.supervisorPin() != null && !request.supervisorPin().isBlank();
+        ValidatePinResponse pinOwner = hasPin ? requireCancellationPin(order, request.supervisorPin()) : null;
+        if (hasPin && auth != null && "PENDING".equalsIgnoreCase(auth.status())) {
+            auth = financePublicApi.approveAuthorizationWithPin(
+                tenantId, auth.id(), request.supervisorPin(), "Anulación autorizada con PIN de supervisor",
+                request.refundSource()
+            );
+        }
+
+        if (auth != null && "APPROVED".equalsIgnoreCase(auth.status())) {
+            String source = auth.refundSource() != null || !hasPin ? auth.refundSource() : request.refundSource();
+            return new CancellationApproval(auth.decidedBy(), source, auth.id());
+        }
+        if (hasPin) {
+            return new CancellationApproval(
+                pinOwner.supervisorId(), request.refundSource(), request.authorizationRequestId());
+        }
+        if (auth != null) {
+            throw new ValidationException("La solicitud de autorización aún no ha sido aprobada");
+        }
+        UUID self = financePublicApi.selfAuthorizer(tenantId, order.getBranchId())
+            .orElseThrow(() -> new ValidationException(
+                "Debe proporcionar el PIN del supervisor o el ID de una solicitud de autorización aprobada"));
+        return new CancellationApproval(self, request.refundSource(), null);
+    }
+
+    private ValidatePinResponse requireCancellationPin(Order order, String pin) {
+        ValidatePinResponse response =
+            financePublicApi.validateShiftSupervisorPin(order.getTenantId(), order.getBranchId(), pin);
+        if (!response.valid()) {
+            throw new ValidationException(
+                "El PIN de supervisor ingresado es inválido o no cuenta con privilegios de autorización");
+        }
+        return response;
+    }
+
+    private static void requireSameRefundMethod(ShiftAuthorizationDto auth, String refundMethod) {
+        Object requested = auth.payload() == null ? null : auth.payload().get("refundMethod");
+        if (requested != null && !requested.toString().equalsIgnoreCase(refundMethod)) {
+            throw new BusinessRuleException(
+                "La autorización es para devolver por otro medio. Solicita una nueva autorización.");
+        }
+    }
+
     @Override
     public OrderDto cancelOrder(UUID tenantId, UUID orderId, CancelOrderRequest request, UUID currentUserId) {
         Order order = orderRepository.findByIdAndTenantId(orderId, tenantId)
@@ -1027,30 +1086,8 @@ class OrderServiceImpl implements PosPublicApi {
             throw new BusinessRuleException("Solo se pueden anular órdenes en estado PAGADO (PAID)");
         }
 
-        UUID authorizedBy = null;
-        if (request.supervisorPin() != null && !request.supervisorPin().isBlank()) {
-            ValidatePinResponse pinResp = financePublicApi.validateSupervisorPin(tenantId, order.getBranchId(), request.supervisorPin());
-            if (!pinResp.valid()) {
-                throw new ValidationException("El PIN de supervisor ingresado es inválido o no cuenta con privilegios de autorización");
-            }
-            authorizedBy = pinResp.supervisorId();
-            if (request.authorizationRequestId() != null) {
-                ShiftAuthorizationDto auth = requireCancellationAuthorization(tenantId, orderId, request.authorizationRequestId());
-                if ("PENDING".equalsIgnoreCase(auth.status())) {
-                    financePublicApi.approveAuthorizationWithPin(
-                        tenantId, auth.id(), request.supervisorPin(), "Anulación autorizada con PIN de supervisor"
-                    );
-                }
-            }
-        } else if (request.authorizationRequestId() != null) {
-            ShiftAuthorizationDto auth = requireCancellationAuthorization(tenantId, orderId, request.authorizationRequestId());
-            if (!"APPROVED".equalsIgnoreCase(auth.status())) {
-                throw new ValidationException("La solicitud de autorización aún no ha sido aprobada");
-            }
-            authorizedBy = auth.decidedBy();
-        } else {
-            throw new ValidationException("Debe proporcionar el PIN del supervisor o el ID de una solicitud de autorización aprobada");
-        }
+        String refundMethod = request.refundMethod() != null ? request.refundMethod().trim().toUpperCase() : "CASH";
+        CancellationApproval approval = approveCancellation(order, request, refundMethod);
 
         String effectivePolicy = resolveEffectiveCancellationPolicy(request);
         String effectiveDisposition;
@@ -1079,10 +1116,20 @@ class OrderServiceImpl implements PosPublicApi {
             }
         }
 
-        String refundMethod = request.refundMethod() != null ? request.refundMethod().trim().toUpperCase() : "CASH";
-        if ("CASH".equals(refundMethod)) {
-            financePublicApi.recordRefund(tenantId, order.getBranchId(), order.getCashShiftId(), order.getTotalAmount());
-        }
+        financePublicApi.registerRefund(new RegisterRefundCommand(
+            tenantId,
+            order.getBranchId(),
+            order.getId(),
+            order.getTicketNumber(),
+            order.getCashShiftId(),
+            order.getTotalAmount(),
+            refundMethod,
+            approval.refundSource(),
+            request.cancellationReason(),
+            approval.authorizationId(),
+            currentUserId,
+            approval.authorizedBy()
+        ));
 
         order.cancel(
             request.cancellationReason(),
@@ -1090,7 +1137,7 @@ class OrderServiceImpl implements PosPublicApi {
             refundMethod,
             wastePolicy,
             currentUserId,
-            authorizedBy
+            approval.authorizedBy()
         );
 
         Order saved = orderRepository.save(order);

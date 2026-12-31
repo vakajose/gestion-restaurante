@@ -95,7 +95,7 @@ class OrderController {
     }
 
     @PostMapping("/{orderId}/prints")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('pos:access', 'finance:read', 'finance:manage_shifts') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('pos:access', 'finance:shifts', 'finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER', 'CASHIER')")
     public ResponseEntity<OrderDto> recordOrderPrint(@PathVariable("orderId") UUID orderId) {
         UUID tenantId = com.restaurant.app.core.security.TenantContextHolder.getRequiredTenantId();
         UUID userId = com.restaurant.app.core.security.TenantContextHolder.getUserId();

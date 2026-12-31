@@ -45,6 +45,12 @@ class ConfigurationShiftSettings implements ShiftSettings {
     }
 
     @Override
+    public boolean allowsSelfApproval(UUID tenantId, UUID branchId) {
+        return readOr(false, () ->
+            configuration.getBoolean(SystemParameter.FINANCE_EXPENSE_ALLOW_SELF_APPROVAL, branchId, tenantId));
+    }
+
+    @Override
     public ZoneId timezoneOf(UUID branchId) {
         String timezone = branchId == null ? null : readOr(null, () -> branches.getBranchTimezone(branchId));
         return ZoneId.of(timezone == null || timezone.isBlank() ? DEFAULT_TIMEZONE : timezone);

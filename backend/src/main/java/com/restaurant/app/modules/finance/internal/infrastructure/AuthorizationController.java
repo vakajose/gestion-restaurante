@@ -80,7 +80,10 @@ class AuthorizationController {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         UUID supervisorId = TenantContextHolder.getUserId();
         String notes = request != null ? request.notes() : null;
-        ShiftAuthorizationDto dto = shiftAuthorizationService.approve(tenantId, supervisorId, id, notes, "REMOTE_SESSION");
+        String refundSource = request != null ? request.refundSource() : null;
+        shiftAuthorizationService.assertCallerMayDecide(tenantId, id);
+        ShiftAuthorizationDto dto = shiftAuthorizationService.approve(
+            tenantId, supervisorId, id, notes, "REMOTE_SESSION", refundSource);
         return ResponseEntity.ok(dto);
     }
 
@@ -92,7 +95,8 @@ class AuthorizationController {
         @Valid @RequestBody ApproveWithPinRequest request
     ) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
-        return ResponseEntity.ok(shiftAuthorizationService.approveWithPin(tenantId, id, request.pin(), request.notes()));
+        return ResponseEntity.ok(shiftAuthorizationService.approveWithPin(
+            tenantId, id, request.pin(), request.notes(), request.refundSource()));
     }
 
     @RequestMapping(value = "/{id}/reject", method = {RequestMethod.PUT, RequestMethod.POST})
@@ -104,6 +108,7 @@ class AuthorizationController {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         UUID supervisorId = TenantContextHolder.getUserId();
         String notes = request != null ? request.notes() : null;
+        shiftAuthorizationService.assertCallerMayDecide(tenantId, id);
         ShiftAuthorizationDto dto = shiftAuthorizationService.reject(tenantId, supervisorId, id, notes, "REMOTE_SESSION");
         return ResponseEntity.ok(dto);
     }

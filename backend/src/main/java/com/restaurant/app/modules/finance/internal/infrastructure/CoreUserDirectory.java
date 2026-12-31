@@ -28,6 +28,12 @@ class CoreUserDirectory implements UserDirectory {
             .map(supervisor -> new Person(supervisor.id(), displayName(supervisor)));
     }
 
+    @Override
+    public Optional<Person> shiftSupervisorByPin(UUID tenantId, UUID branchId, String pin) {
+        return users.validateShiftSupervisorPin(tenantId, branchId, pin)
+            .map(supervisor -> new Person(supervisor.id(), displayName(supervisor)));
+    }
+
     private static String displayName(UserSummaryDto user) {
         return user.fullName() != null && !user.fullName().isBlank() ? user.fullName() : user.username();
     }

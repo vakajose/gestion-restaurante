@@ -12,4 +12,7 @@ public interface UserDirectory {
     Optional<String> nameOf(UUID userId);
 
     Optional<Person> supervisorByPin(UUID tenantId, UUID branchId, String pin);
+
+    /** Dueño del PIN solo si supervisa turnos. */
+    Optional<Person> shiftSupervisorByPin(UUID tenantId, UUID branchId, String pin);
 }
