@@ -26,6 +26,11 @@ import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.OrderAuditSummaryDto;
 import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
+import com.restaurant.app.modules.finance.internal.application.CashShiftStore;
+import com.restaurant.app.modules.finance.internal.application.ServiceSessionService;
+import com.restaurant.app.modules.finance.internal.application.ShiftLifecycleService;
+import com.restaurant.app.modules.finance.internal.application.ShiftMovementService;
+import com.restaurant.app.modules.finance.internal.application.ShiftQueryService;
 import com.restaurant.app.modules.pos.api.CreateOrderItemRequest;
 import com.restaurant.app.modules.pos.api.CreateOrderPaymentRequest;
 import com.restaurant.app.modules.pos.api.CreateOrderRequest;
@@ -41,6 +46,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -54,7 +60,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CashShiftServiceTest {
 
     @Autowired
-    private CashShiftService cashShiftService;
+    private ShiftLifecycleService lifecycleService;
+
+    @Autowired
+    private ShiftMovementService movementService;
+
+    @Autowired
+    private ShiftQueryService queryService;
+
+    @Autowired
+    private ServiceSessionService serviceSessionService;
 
     @Autowired
     private ExpenseService expenseService;
@@ -69,7 +84,7 @@ class CashShiftServiceTest {
     private CatalogPublicApi catalogPublicApi;
 
     @Autowired
-    private CashShiftRepository cashShiftRepository;
+    private CashShiftStore shifts;
 
     @Autowired
     private ExpenseRepository expenseRepository;
@@ -103,10 +118,10 @@ class CashShiftServiceTest {
         TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
 
         // Limpiar turnos existentes para pruebas aisladas
-        cashShiftRepository.findByTenantIdAndBranchIdAndStatus(tenantId, branchId, "OPEN")
-            .ifPresent(s -> {
-                s.setStatus("CLOSED");
-                cashShiftRepository.save(s);
+        shifts.findSingleOpen(tenantId, branchId)
+            .ifPresent(shift -> {
+                shift.close(adminId, BigDecimal.ZERO, BigDecimal.ZERO, Instant.now());
+                shifts.save(shift);
             });
     }
 
@@ -119,7 +134,7 @@ class CashShiftServiceTest {
     @DisplayName("Debe abrir un turno de caja exitosamente con saldo inicial")
     void shouldOpenShiftSuccessfully() {
         OpenShiftRequest request = new OpenShiftRequest(branchId, new BigDecimal("150.00"));
-        CashShiftDto shift = cashShiftService.openShift(request);
+        CashShiftDto shift = lifecycleService.openShift(request);
 
         assertThat(shift).isNotNull();
         assertThat(shift.id()).isNotNull();
@@ -131,9 +146,9 @@ class CashShiftServiceTest {
     @Test
     @DisplayName("Debe rechazar la apertura de un segundo turno si ya existe uno abierto en la sucursal")
     void shouldFailWhenOpeningSecondShiftForSameBranch() {
-        cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
 
-        assertThatThrownBy(() -> cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00"))))
+        assertThatThrownBy(() -> lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00"))))
             .isInstanceOf(ResourceConflictException.class)
             .hasMessageContaining("Ya existe un turno de caja abierto en esta sucursal");
     }
@@ -142,7 +157,7 @@ class CashShiftServiceTest {
     @DisplayName("Debe calcular correctamente el arqueo de caja con fórmula expected_cash y diferencia")
     void shouldCalculateExpectedCashAndArqueoDifferenceOnClose() {
         // 1. Abrir turno con Bs. 200.00
-        CashShiftDto openShift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
+        CashShiftDto openShift = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
         UUID shiftId = openShift.id();
 
         // 2. Registrar venta en efectivo de Bs. 70.00
@@ -171,7 +186,7 @@ class CashShiftServiceTest {
         // expected_cash = 200.00 (inicial) + 70.00 (ventas efectivo) - 20.00 (gastos gaveta) = 250.00
         // actual_cash = 248.00
         // difference = 248.00 - 250.00 = -2.00 (faltante)
-        CashShiftDto closedShift = cashShiftService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("248.00"), "Faltante 2 Bs"));
+        CashShiftDto closedShift = lifecycleService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("248.00"), "Faltante 2 Bs"));
 
         assertThat(closedShift.status()).isEqualTo("CLOSED");
         assertThat(closedShift.totalCashSales()).isEqualByComparingTo("70.00");
@@ -185,7 +200,7 @@ class CashShiftServiceTest {
     @DisplayName("Workflow de aprobación de gastos: cajero crea pendiente, manager aprueba y se descuenta del arqueo")
     void shouldEnforceExpenseApprovalWorkflow() {
         // 1. Abrir turno con Bs. 100.00
-        CashShiftDto openShift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        CashShiftDto openShift = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
         UUID shiftId = openShift.id();
 
         // 2. Cajero registra gasto pagado de gaveta -> queda en PENDING_APPROVAL
@@ -204,7 +219,7 @@ class CashShiftServiceTest {
         assertThat(pendingExpense.approvalStatus()).isEqualTo("PENDING_APPROVAL");
 
         // Gasto pendiente NO debe descontarse del arqueo aún
-        CashShiftDto currentBeforeApproval = cashShiftService.getCurrentShift(branchId).orElseThrow();
+        CashShiftDto currentBeforeApproval = queryService.getCurrentShift(branchId).orElseThrow();
         assertThat(currentBeforeApproval.totalCashExpenses()).isEqualByComparingTo("0.00");
         assertThat(currentBeforeApproval.expectedCash()).isEqualByComparingTo("100.00");
 
@@ -218,7 +233,7 @@ class CashShiftServiceTest {
         assertThat(approvedExpense.approvalStatus()).isEqualTo("APPROVED");
 
         // Ahora el gasto SÍ se descuenta del efectivo esperado
-        CashShiftDto currentAfterApproval = cashShiftService.getCurrentShift(branchId).orElseThrow();
+        CashShiftDto currentAfterApproval = queryService.getCurrentShift(branchId).orElseThrow();
         assertThat(currentAfterApproval.totalCashExpenses()).isEqualByComparingTo("15.00");
         assertThat(currentAfterApproval.expectedCash()).isEqualByComparingTo("85.00");
     }
@@ -238,7 +253,7 @@ class CashShiftServiceTest {
 
         // Cajero sin permiso de supervisor intenta abrir turno -> 403 / UnauthorizedOperationException
         TenantContextHolder.set(new TenantContext(tenantId, branchId, cashierId, "cajero1", "CASHIER"));
-        assertThatThrownBy(() -> cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00"))))
+        assertThatThrownBy(() -> lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00"))))
             .isInstanceOf(UnauthorizedOperationException.class)
             .hasMessageContaining("Caja Cerrada — Esperando apertura de turno por parte de un supervisor");
 
@@ -247,7 +262,7 @@ class CashShiftServiceTest {
             tenantId, branchId, cashierId, "supervisor1", "SUPERVISOR", null,
             java.util.Set.of(SystemPermissions.FINANCE_SHIFTS_SUPERVISOR)
         ));
-        CashShiftDto shift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        CashShiftDto shift = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
         assertThat(shift.status()).isEqualTo("OPEN");
 
         configurationPublicApi.resetOverride(
@@ -261,7 +276,7 @@ class CashShiftServiceTest {
     @Test
     @DisplayName("Debe rechazar gastos de gaveta que superen el límite finance.max_petty_cash_expense (100.00)")
     void shouldRejectPettyCashExpenseExceedingLimitWhenPaidFromDrawer() {
-        CashShiftDto shift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
+        CashShiftDto shift = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
 
         // Gasto pagado de gaveta que excede 100.00 -> Rechazado con ValidationException (HTTP 400)
         CreateExpenseRequest exceedingRequest = new CreateExpenseRequest(
@@ -297,7 +312,7 @@ class CashShiftServiceTest {
     @Test
     @DisplayName("Debe aplicar dual-control (PENDING_APPROVAL) para usuario con finance:expenses_approve si self-approval es false, y autoaprobar si es true o ADMIN_TENANT")
     void shouldEnforceExpenseSelfApprovalPolicy() {
-        CashShiftDto shift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
+        CashShiftDto shift = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
 
         // Contexto de Branch Manager con permiso finance:expenses_approve
         TenantContext managerContext = new TenantContext(
@@ -385,25 +400,25 @@ class CashShiftServiceTest {
 
         // 1. Cajero 1 abre su turno
         TenantContextHolder.set(new TenantContext(tenantId, branchId, cashierId, "cajero1", "CASHIER"));
-        CashShiftDto shift1 = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        CashShiftDto shift1 = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
         assertThat(shift1).isNotNull();
         assertThat(shift1.status()).isEqualTo("OPEN");
 
         // 2. Cajero 2 abre su propio turno en la misma sucursal
         TenantContextHolder.set(new TenantContext(tenantId, branchId, cashier2Id, "cajero2", "CASHIER"));
-        CashShiftDto shift2 = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("150.00")));
+        CashShiftDto shift2 = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("150.00")));
         assertThat(shift2).isNotNull();
         assertThat(shift2.status()).isEqualTo("OPEN");
         assertThat(shift2.id()).isNotEqualTo(shift1.id());
 
         // 3. Cajero 1 no puede abrir otro turno mientras tenga uno abierto
         TenantContextHolder.set(new TenantContext(tenantId, branchId, cashierId, "cajero1", "CASHIER"));
-        assertThatThrownBy(() -> cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("50.00"))))
+        assertThatThrownBy(() -> lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("50.00"))))
             .isInstanceOf(ResourceConflictException.class)
             .hasMessageContaining("Ya tienes un turno de caja abierto");
 
         // 4. getActiveShifts debe retornar ambos turnos abiertos
-        List<CashShiftDto> activeShifts = cashShiftService.getActiveShifts(branchId);
+        List<CashShiftDto> activeShifts = queryService.getActiveShifts(branchId);
         assertThat(activeShifts).hasSize(2);
 
         // Reset
@@ -421,22 +436,22 @@ class CashShiftServiceTest {
         TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
 
         // 1. Crear turno CUADRADO (esperado 100, real 100 -> diff 0)
-        CashShiftDto shiftCuadrado = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
-        cashShiftService.closeShift(shiftCuadrado.id(), new CloseShiftRequest(new BigDecimal("100.00"), "Cierre exacto"));
+        CashShiftDto shiftCuadrado = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        lifecycleService.closeShift(shiftCuadrado.id(), new CloseShiftRequest(new BigDecimal("100.00"), "Cierre exacto"));
 
         // 2. Crear turno FALTANTE (esperado 100, real 80 -> diff -20)
-        CashShiftDto shiftFaltante = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
-        cashShiftService.closeShift(shiftFaltante.id(), new CloseShiftRequest(new BigDecimal("80.00"), "Faltó dinero"));
+        CashShiftDto shiftFaltante = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        lifecycleService.closeShift(shiftFaltante.id(), new CloseShiftRequest(new BigDecimal("80.00"), "Faltó dinero"));
 
         // 3. Crear turno SOBRANTE (esperado 100, real 120 -> diff +20)
-        CashShiftDto shiftSobrante = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
-        cashShiftService.closeShift(shiftSobrante.id(), new CloseShiftRequest(new BigDecimal("120.00"), "Sobró dinero"));
+        CashShiftDto shiftSobrante = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        lifecycleService.closeShift(shiftSobrante.id(), new CloseShiftRequest(new BigDecimal("120.00"), "Sobró dinero"));
 
         LocalDate today = LocalDate.now();
         String todayStr = today.toString();
 
         // Filtro FALTANTE
-        List<CashShiftDto> faltantes = cashShiftService.getShiftsHistory(
+        List<CashShiftDto> faltantes = queryService.getShiftsHistory(
             branchId, todayStr, todayStr, null, "CLOSED", "FALTANTE", 50
         );
         assertThat(faltantes).isNotEmpty();
@@ -444,7 +459,7 @@ class CashShiftServiceTest {
         assertThat(faltantes.stream().anyMatch(s -> s.id().equals(shiftFaltante.id()))).isTrue();
 
         // Filtro SOBRANTE
-        List<CashShiftDto> sobrantes = cashShiftService.getShiftsHistory(
+        List<CashShiftDto> sobrantes = queryService.getShiftsHistory(
             branchId, todayStr, todayStr, null, "CLOSED", "SOBRANTE", 50
         );
         assertThat(sobrantes).isNotEmpty();
@@ -452,7 +467,7 @@ class CashShiftServiceTest {
         assertThat(sobrantes.stream().anyMatch(s -> s.id().equals(shiftSobrante.id()))).isTrue();
 
         // Filtro CUADRADO
-        List<CashShiftDto> cuadrados = cashShiftService.getShiftsHistory(
+        List<CashShiftDto> cuadrados = queryService.getShiftsHistory(
             branchId, todayStr, todayStr, null, "CLOSED", "CUADRADO", 50
         );
         assertThat(cuadrados).isNotEmpty();
@@ -466,7 +481,7 @@ class CashShiftServiceTest {
         TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
 
         // 1. Abrir turno
-        CashShiftDto shift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
+        CashShiftDto shift = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("200.00")));
 
         // 2. Registrar egreso de caja menor (auto-aprobado por ser creado por admin)
         ExpenseDto expense = expenseService.createExpense(new CreateExpenseRequest(
@@ -481,11 +496,11 @@ class CashShiftServiceTest {
         ));
 
         // 3. Simular ventas agregadas en el turno
-        cashShiftService.updateRunningSales(tenantId, branchId, shift.id(), "CASH", new BigDecimal("150.00"));
-        cashShiftService.updateRunningSales(tenantId, branchId, shift.id(), "CARD", new BigDecimal("80.00"));
+        movementService.recordSale(tenantId, branchId, shift.id(), "CASH", new BigDecimal("150.00"));
+        movementService.recordSale(tenantId, branchId, shift.id(), "CARD", new BigDecimal("80.00"));
 
         // 4. Obtener detalle de auditoría
-        ShiftAuditDetailDto detail = cashShiftService.getShiftAuditDetail(shift.id());
+        ShiftAuditDetailDto detail = queryService.getShiftAuditDetail(shift.id());
 
         assertThat(detail).isNotNull();
         assertThat(detail.shift().id()).isEqualTo(shift.id());
@@ -502,9 +517,9 @@ class CashShiftServiceTest {
     void shouldReturnShiftHistoryWhenOptionalFiltersAreNull() {
         TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
 
-        List<CashShiftDto> historyWithAll = cashShiftService.getShiftsHistory(null, null, null, null, "ALL", "ALL", 50);
-        List<CashShiftDto> historyWithNulls = cashShiftService.getShiftsHistory(null, null, null, null, null, null, 50);
-        List<CashShiftDto> historyUnknownBranch = cashShiftService.getShiftsHistory(UUID.randomUUID(), null, null, null, null, null, 50);
+        List<CashShiftDto> historyWithAll = queryService.getShiftsHistory(null, null, null, null, "ALL", "ALL", 50);
+        List<CashShiftDto> historyWithNulls = queryService.getShiftsHistory(null, null, null, null, null, null, 50);
+        List<CashShiftDto> historyUnknownBranch = queryService.getShiftsHistory(UUID.randomUUID(), null, null, null, null, null, 50);
 
         assertThat(historyWithAll).hasSameSizeAs(historyWithNulls);
         assertThat(historyUnknownBranch).isEmpty();
@@ -515,7 +530,7 @@ class CashShiftServiceTest {
     void shouldPersistMixedPaymentAndExposeRealBreakdownAcrossShiftAndSessionClosings() {
         TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
 
-        CashShiftDto shift = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
+        CashShiftDto shift = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
         List<DishPriceDto> dishes = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId);
         assertThat(dishes).isNotEmpty();
         DishPriceDto dish = dishes.stream().filter(DishPriceDto::isAvailable).findFirst().orElseThrow();
@@ -559,7 +574,7 @@ class CashShiftServiceTest {
         assertThat(mixedOrder.payments().get(1).paymentMethod()).isEqualTo("CASH");
         assertThat(mixedOrder.payments().get(1).amount()).isEqualByComparingTo(unitPrice);
 
-        ShiftAuditDetailDto audit = cashShiftService.getShiftAuditDetail(shift.id());
+        ShiftAuditDetailDto audit = queryService.getShiftAuditDetail(shift.id());
         assertThat(audit.cashSales()).isEqualByComparingTo(unitPrice);
         assertThat(audit.qrSales()).isEqualByComparingTo(qrPart);
         assertThat(audit.cardSales()).isEqualByComparingTo("0.00");
@@ -567,14 +582,14 @@ class CashShiftServiceTest {
         assertThat(audit.orders()).hasSize(1);
         assertThat(audit.orders().getFirst().payments()).hasSize(2);
 
-        CashShiftDto closed = cashShiftService.closeShift(shift.id(), new CloseShiftRequest(new BigDecimal("100.00").add(unitPrice), "Cierre con pago mixto"));
+        CashShiftDto closed = lifecycleService.closeShift(shift.id(), new CloseShiftRequest(new BigDecimal("100.00").add(unitPrice), "Cierre con pago mixto"));
         assertThat(closed.salesByPaymentMethod().get("CASH")).isEqualByComparingTo(unitPrice);
         assertThat(closed.salesByPaymentMethod().get("QR")).isEqualByComparingTo(qrPart);
         assertThat(closed.salesByPaymentMethod().get("CARD")).isEqualByComparingTo("0.00");
         assertThat(closed.salesByPaymentMethod().get("TRANSFER")).isEqualByComparingTo("0.00");
 
         if (closed.serviceSessionId() != null) {
-            ServiceSessionOverviewDto sessionOverview = cashShiftService.listServiceSessions(branchId, 20).stream()
+            ServiceSessionOverviewDto sessionOverview = serviceSessionService.listServiceSessions(branchId, 20).stream()
                 .filter(ov -> closed.serviceSessionId().equals(ov.session().id()))
                 .findFirst()
                 .orElseThrow();

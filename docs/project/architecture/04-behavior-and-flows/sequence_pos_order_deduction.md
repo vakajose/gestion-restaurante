@@ -24,7 +24,7 @@ sequenceDiagram
     participant OrderCtrl as OrderController (/api/v1/pos/orders)
     participant OrderSvc as OrderServiceImpl
     participant EntSvc as TenantEntitlementService
-    participant FinApi as FinancePublicApi (CashShiftService)
+    participant FinApi as FinancePublicApi (ShiftMovementService)
     participant Promo as PromotionEngine
     participant MenuApi as DailyMenuPublicApi
     participant Outbox as Spring Modulith Outbox

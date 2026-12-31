@@ -144,8 +144,8 @@ Chips: **Ventas y Pedidos · Mostrador · Autorizaciones · Mis Turnos**. *Mostr
 
 **Cierre de turno:** es un flujo de todo el turno, no de *Mostrador*. Se abre como subnivel de Caja: los chips se contraen y el menú muestra **← Volver a Caja | Cierre de turno · Paso 2 de 3**. Volver guarda el avance y el turno sigue *En cierre*.
 
-### 6.2 Turnos y Cuadres (administrador)
-> Nombre provisional: el ingeniero elegirá uno más general entre tres opciones. Aparece en el menú, no como título de la página, porque la opción activa ya se lee en el Topbar.
+### 6.2 Supervisión de Ventas (administrador)
+> Nombre elegido el 31/12/2026. Aparece en el menú, no como título de la página, porque la opción activa ya se lee en el Topbar.
 
 Reemplaza a "Finanzas y Arqueos" en la misma dirección. Chips: **Jornadas · Turnos · Autorizaciones**. Se retiran Abrir turno, Cerrar turno y Registrar gasto.
 
@@ -191,7 +191,7 @@ Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — De
 
 - El cajero no recibe costos ni el resto del inventario, tampoco en las respuestas del servidor.
 - La migración asigna los permisos nuevos a los roles estándar; los personalizados no se tocan.
-- `FINANCE_REPORTS` pasa a exigir `finance:shifts_supervisor` en lugar de `finance:reports` y se llama "Turnos y Cuadres". Se añade el programa `INVENTORY_WAREHOUSES`.
+- `FINANCE_REPORTS` pasa a exigir `finance:shifts_supervisor` en lugar de `finance:reports` y se llama "Supervisión de Ventas". Se añade el programa `INVENTORY_WAREHOUSES`.
 - Se actualizan menú, tour, Wiki y constructor de menús del Backoffice. `OrderController` deja de usar dos permisos inexistentes.
 
 ## 8. Arquitectura
@@ -331,8 +331,8 @@ erDiagram
 Cada etapa se entrega verificada y utilizable.
 
 1. **Prototipos** en Stitch, proyecto `TectonERP` (§6.4), para validación del ingeniero. Las filas para móvil ya están construidas y aplicadas en Caja (`TASK-1135`).
-2. **Turno:** migración hexagonal sin cambiar comportamiento; después, estados nuevos, cierre ciego, propiedad, devoluciones y permisos.
-3. **Turnos y Cuadres:** jornadas, turnos, revisión única y autorizaciones.
+2. **Turno:** migración hexagonal sin cambiar comportamiento (hecha, `TASK-1136`); después, estados nuevos, cierre ciego, propiedad, devoluciones y permisos.
+3. **Supervisión de Ventas:** jornadas, turnos, revisión única y autorizaciones.
 4. **Almacenes:** mostradores, almacenes, traslados y política de stock.
 5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición.
 6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica.

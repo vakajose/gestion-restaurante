@@ -1,4 +1,4 @@
-package com.restaurant.app.modules.finance.internal;
+package com.restaurant.app.modules.finance.internal.infrastructure;
 
 import com.restaurant.app.core.lifecycle.api.LifecycleAction;
 import com.restaurant.app.core.lifecycle.api.LifecycleDependencyContributor;
@@ -30,7 +30,7 @@ class FinanceLifecycleContributor implements LifecycleDependencyContributor {
             return;
         }
         if (entityType == LifecycleEntityType.BRANCH && action == LifecycleAction.DISABLE) {
-            List<CashShift> openShifts = cashShiftRepository
+            List<CashShiftEntity> openShifts = cashShiftRepository
                 .findByTenantIdAndBranchIdAndStatusOrderByOpenedAtDesc(tenantId, entityId, "OPEN");
             if (!openShifts.isEmpty()) {
                 accumulator.addBlocker(

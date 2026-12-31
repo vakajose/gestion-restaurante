@@ -7,6 +7,9 @@ import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 
+import java.util.List;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 class RestaurantModularityTests {
@@ -85,5 +88,33 @@ class RestaurantModularityTests {
             .because("POS must stay decoupled from Inventory and communicate strictly via core.inventory.api.StockAvailabilityPort and domain events");
 
         rule.check(productionClasses);
+    }
+
+    /** Flujos hexagonales (architectural-governance §12): infrastructure → application → domain. */
+    @Test
+    void hexagonalFlowsShouldPointInwards() {
+        JavaClasses productionClasses = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.restaurant.app");
+
+        for (String flow : List.of("com.restaurant.app.modules.finance.internal")) {
+            classes()
+                .that().resideInAPackage(flow + ".domain..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage(
+                    "java..", flow + ".domain..", "com.restaurant.app.core.common.exception.."
+                )
+                .because("El dominio es Java puro; solo usa las excepciones tipadas del proyecto")
+                .check(productionClasses);
+
+            noClasses()
+                .that().resideInAPackage(flow + ".application..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                    flow, flow + ".infrastructure..", "jakarta.persistence..", "org.hibernate..",
+                    "org.springframework.data..", "org.springframework.jdbc..", "org.springframework.web..",
+                    "org.springframework.http.."
+                )
+                .because("Los casos de uso llegan a la base de datos, HTTP y otros módulos por sus puertos")
+                .check(productionClasses);
+        }
     }
 }

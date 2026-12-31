@@ -50,7 +50,7 @@ flowchart TD
 | **POS** | `pos.cancellation_prepared_waste_policy` | `BRANCH` | `MEDIUM` | `ALLOW_AUTO_BUFFER_REUSE` | ⚠️ Enforced en backend (`STRICT_WASTE` genera `WASTE_ADJUSTMENT` en Kardex; buffer `prepared_dish_buffer` aún sin pantalla UI dedicada). |
 | **Finanzas** | `finance.max_petty_cash_expense` | `BRANCH` | `MEDIUM` | `100.00` | ✅ Enforced en `ExpenseService` para pagos con efectivo de caja. |
 | **Finanzas** | `finance.require_supervisor_pin_cancel` | `TENANT` | `HIGH` | `true` | ✅ Guardado; `OrderServiceImpl.cancelOrder` exige siempre PIN o autorización remota aprobada hoy. |
-| **Finanzas** | `finance.shift_opening_policy` | `BRANCH` | `MEDIUM` | `ALL_AUTHORIZED` | ✅ Enforced en `CashShiftService.openShift` (`ALL_AUTHORIZED` vs `SUPERVISOR_ONLY`). |
+| **Finanzas** | `finance.shift_opening_policy` | `BRANCH` | `MEDIUM` | `ALL_AUTHORIZED` | ✅ Enforced en `ShiftLifecycleService.openShift` (`ALL_AUTHORIZED` vs `SUPERVISOR_ONLY`). |
 | **Finanzas** | `finance.shift_concurrency_mode` | `BRANCH` | `HIGH` | `SINGLE_PER_BRANCH` | ✅ Enforced (`SINGLE_PER_BRANCH` vs `INDIVIDUAL_PER_CASHIER`). |
 | **Finanzas** | `finance.expense_allow_self_approval` | `BRANCH` | `MEDIUM` | `false` | ✅ Enforced en `ExpenseService` (`ADMIN_TENANT`/`SUPERADMIN` siempre auto-aprueban). |
 | **Finanzas** | `finance.auto_open_full_catalog_session` | `BRANCH` | `HIGH` | `true` | ✅ Enforced al abrir primer turno del día (`Toda la Carta` automática). |

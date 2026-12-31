@@ -22,6 +22,12 @@ import com.restaurant.app.modules.finance.api.ExpenseApprovalRequest;
 import com.restaurant.app.modules.finance.api.ExpenseDto;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
+import com.restaurant.app.modules.finance.internal.application.CashShiftStore;
+import com.restaurant.app.modules.finance.internal.application.ServiceSessionService;
+import com.restaurant.app.modules.finance.internal.application.ShiftAuthorizationService;
+import com.restaurant.app.modules.finance.internal.application.ShiftLifecycleService;
+import com.restaurant.app.modules.finance.internal.application.ShiftQueryService;
+import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,10 +75,12 @@ class ShiftAuthorizationWorkflowIntegrationTest {
     @Autowired private AppUserRepository appUserRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private CatalogPublicApi catalogPublicApi;
-    @Autowired private CashShiftService cashShiftService;
+    @Autowired private ShiftLifecycleService lifecycleService;
+    @Autowired private ShiftQueryService queryService;
+    @Autowired private ServiceSessionService serviceSessionService;
     @Autowired private ExpenseService expenseService;
     @Autowired private ShiftAuthorizationService authorizationService;
-    @Autowired private CashShiftRepository cashShiftRepository;
+    @Autowired private CashShiftStore shifts;
     @Autowired private ApplicationEvents events;
 
     private MockMvc mockMvc;
@@ -98,7 +107,7 @@ class ShiftAuthorizationWorkflowIntegrationTest {
 
         actAs(cashier);
         catalogPublicApi.seedDemoCatalog(tenantId, branchId, "FAST_FOOD");
-        shiftId = cashShiftService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00"))).id();
+        shiftId = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00"))).id();
     }
 
     @AfterEach
@@ -115,40 +124,40 @@ class ShiftAuthorizationWorkflowIntegrationTest {
             .isInstanceOf(BusinessRuleException.class)
             .hasMessageContaining("1 autorización pendiente")
             .hasMessageContaining("Anulación de venta");
-        assertThat(cashShiftService.getShiftById(shiftId).status()).isEqualTo("OPEN");
+        assertThat(queryService.getShiftById(shiftId).status()).isEqualTo("OPEN");
 
         authorizationService.reject(tenantId, supervisor.getId(), auth.id(), "No procede", "REMOTE_SESSION");
-        assertThat(cashShiftService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("100.00"), null)).status())
+        assertThat(lifecycleService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("100.00"), null)).status())
             .isEqualTo("CLOSED");
     }
 
     @Test
     @DisplayName("La jornada no cierra si queda una autorización pendiente en la sucursal, aunque no tenga turno (BUG-1104)")
     void pendingAuthorizationBlocksServiceSessionClose() {
-        UUID sessionId = cashShiftService.getShiftById(shiftId).serviceSessionId();
+        UUID sessionId = queryService.getShiftById(shiftId).serviceSessionId();
         assertThat(sessionId).isNotNull();
         closeShift();
         ShiftAuthorizationDto auth = requestCancellation(null);
 
-        assertThatThrownBy(() -> cashShiftService.closeServiceSession(sessionId))
+        assertThatThrownBy(() -> serviceSessionService.closeServiceSession(sessionId))
             .isInstanceOf(BusinessRuleException.class)
             .hasMessageContaining("1 autorización pendiente");
-        assertThat(cashShiftService.listServiceSessions(branchId, 5).getFirst().session().status()).isNotEqualTo("CLOSED");
+        assertThat(serviceSessionService.listServiceSessions(branchId, 5).getFirst().session().status()).isNotEqualTo("CLOSED");
 
         authorizationService.reject(tenantId, supervisor.getId(), auth.id(), "No procede", "REMOTE_SESSION");
-        assertThat(cashShiftService.closeServiceSession(sessionId).session().status()).isEqualTo("CLOSED");
+        assertThat(serviceSessionService.closeServiceSession(sessionId).session().status()).isEqualTo("CLOSED");
     }
 
     @Test
     @DisplayName("Catálogo no ofrece una vía alterna para cerrar la jornada sin validaciones de caja (BUG-1104)")
     void catalogCannotCloseServiceSessionBypassingFinance() throws Exception {
-        UUID sessionId = cashShiftService.getShiftById(shiftId).serviceSessionId();
+        UUID sessionId = queryService.getShiftById(shiftId).serviceSessionId();
 
         mockMvc.perform(post("/api/v1/catalog/service-sessions/" + sessionId + "/close")
             .header("Authorization", token(supervisor, SystemPermissions.FINANCE_SHIFTS_SUPERVISOR)));
 
         actAs(cashier);
-        assertThat(cashShiftService.listServiceSessions(branchId, 5).getFirst().session().status()).isNotEqualTo("CLOSED");
+        assertThat(serviceSessionService.listServiceSessions(branchId, 5).getFirst().session().status()).isNotEqualTo("CLOSED");
     }
 
     @Test
@@ -167,7 +176,7 @@ class ShiftAuthorizationWorkflowIntegrationTest {
         ExpenseDto approved = expenseService.getExpenseById(expense.id());
         assertThat(approved.approvalStatus()).isEqualTo("APPROVED");
         assertThat(approved.approvedBy()).isEqualTo(supervisor.getId());
-        assertThat(cashShiftService.getShiftById(shiftId).expectedCash()).isEqualByComparingTo("85.00");
+        assertThat(queryService.getShiftById(shiftId).expectedCash()).isEqualByComparingTo("85.00");
     }
 
     @Test
@@ -203,7 +212,7 @@ class ShiftAuthorizationWorkflowIntegrationTest {
         ShiftAuthorizationDto auth = authorizationService.list(tenantId, branchId, "APPROVED").getFirst();
         assertThat(auth.decisionChannel()).isEqualTo("IN_SITU_PIN");
         assertThat(auth.requestedBy()).isEqualTo(cashier.getId());
-        assertThat(cashShiftService.getShiftById(shiftId).expectedCash()).isEqualByComparingTo("87.50");
+        assertThat(queryService.getShiftById(shiftId).expectedCash()).isEqualByComparingTo("87.50");
     }
 
     @Test
@@ -277,13 +286,13 @@ class ShiftAuthorizationWorkflowIntegrationTest {
         UUID foreignShift = closedShiftOf(otherCashier);
 
         actAs(cashier, SystemPermissions.FINANCE_SHIFTS);
-        assertThatThrownBy(() -> cashShiftService.getShiftAuditDetail(foreignShift)).isInstanceOf(EntityNotFoundException.class);
-        assertThatThrownBy(() -> cashShiftService.getShiftSummary(foreignShift)).isInstanceOf(EntityNotFoundException.class);
-        assertThat(cashShiftService.getShifts(branchId)).extracting("id").containsExactly(shiftId);
-        assertThat(cashShiftService.getShiftAuditDetail(shiftId).shift().id()).isEqualTo(shiftId);
+        assertThatThrownBy(() -> queryService.getShiftAuditDetail(foreignShift)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> queryService.getShiftSummary(foreignShift)).isInstanceOf(EntityNotFoundException.class);
+        assertThat(queryService.getShifts(branchId)).extracting("id").containsExactly(shiftId);
+        assertThat(queryService.getShiftAuditDetail(shiftId).shift().id()).isEqualTo(shiftId);
 
         actAs(supervisor, SystemPermissions.FINANCE_SHIFTS_SUPERVISOR);
-        assertThat(cashShiftService.getShiftAuditDetail(foreignShift).shift().id()).isEqualTo(foreignShift);
+        assertThat(queryService.getShiftAuditDetail(foreignShift).shift().id()).isEqualTo(foreignShift);
     }
 
     @Test
@@ -319,7 +328,7 @@ class ShiftAuthorizationWorkflowIntegrationTest {
     }
 
     private void closeShift() {
-        cashShiftService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("100.00"), null));
+        lifecycleService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("100.00"), null));
     }
 
     private ShiftAuthorizationDto requestCancellation(UUID cashShiftId) {
@@ -342,10 +351,8 @@ class ShiftAuthorizationWorkflowIntegrationTest {
     }
 
     private UUID closedShift(AppUser openedBy, AppUser closedBy) {
-        CashShift shift = new CashShift(tenantId, branchId, openedBy.getId(), BigDecimal.TEN);
-        shift.setStatus("CLOSED");
-        shift.setClosedBy(closedBy.getId());
-        shift.setClosedAt(java.time.Instant.now());
-        return cashShiftRepository.saveAndFlush(shift).getId();
+        CashShift shift = CashShift.open(tenantId, branchId, openedBy.getId(), BigDecimal.TEN, Instant.now());
+        shift.close(closedBy.getId(), BigDecimal.TEN, BigDecimal.ZERO, Instant.now());
+        return shifts.save(shift).id();
     }
 }

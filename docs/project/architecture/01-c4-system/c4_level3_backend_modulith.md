@@ -31,7 +31,7 @@ flowchart TB
         Catalog["modules.catalog\nCatalogController, DailyMenuController\nCatalogServiceImpl, DailyMenuServiceImpl\n.api: CatalogPublicApi, DailyMenuPublicApi"]
         POS["modules.pos\nOrderController, PromotionController\nOrderServiceImpl, PromotionService, PromotionEngine\n.api: PosPublicApi\nEvents: OrderPaidEvent, OrderCancelledEvent"]
         Inventory["modules.inventory\nInventoryController, InventoryEventListener, KardexService\nInventoryStrategyFactory + DeductionStrategy legado\n.api: InventoryPublicApi"]
-        Finance["modules.finance\nFinanceController, AuthorizationController\nCashShiftService, ExpenseService, ShiftAuthorizationService\n.api: FinancePublicApi"]
+        Finance["modules.finance\nHexagonal: turno, jornada y autorizaciones\n(domain · application · infrastructure)\nExpenseController, ExpenseService\n.api: FinancePublicApi"]
         Customers["modules.customers\nCustomerController, CustomerServiceImpl\n.api: CustomerPublicApi\nEvent: CustomerCreatedEvent"]
         Subscriptions["modules.subscriptions\nSubscriptionPlanController, CustomerSubscriptionController, AccessControlController\nCheckInPolicyEngine, SubscriptionStateEngine, AccessLiveStreamService (SSE)\n.api: SubscriptionPublicApi\nEvent: AccessCheckInRecordedEvent"]
         Staff["modules.staff\nStaffController, StaffServiceImpl, StaffRecycleBinContributor\n.api: StaffPublicApi, StaffArchiveGuard"]
@@ -166,9 +166,12 @@ com.restaurant.app
     │                 ParameterCacheService, SystemParameterCatalog, SecurityPasswordPolicyAdapter, SystemParameterValue)
     ├── finance
     │   ├── api (FinancePublicApi, DTOs)
-    │   └── internal (FinanceController, AuthorizationController, FinanceServiceImpl, CashShiftService,
-    │                 ExpenseService, ShiftAuthorizationService, FinanceDataInitializer,
-    │                 entity: CashShift, Expense, ShiftAuthorization)
+    │   └── internal (ExpenseController, ExpenseService, ShiftExpensesAdapter, FinanceDataInitializer)
+    │       ├── domain (CashShift, ShiftAuthorization, SalesByMethod, AuditedSales; Java puro)
+    │       ├── application (ShiftLifecycleService, ShiftMovementService, ShiftQueryService,
+    │       │                ServiceSessionService, ShiftAuthorizationService, FinanceServiceImpl y puertos)
+    │       └── infrastructure (CashShiftController, ServiceSessionController, AuthorizationController,
+    │                           almacenes JPA, lector JDBC de ventas y clientes de otros módulos)
     ├── inventory
     │   ├── api (InventoryPublicApi, DTOs)
     │   └── internal (InventoryController, InventoryEventListener, KardexService, InventoryStrategyFactory,

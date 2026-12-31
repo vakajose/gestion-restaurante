@@ -2,6 +2,8 @@ package com.restaurant.app.modules.finance.internal;
 
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
+import com.restaurant.app.modules.finance.internal.application.AuthorizationActionHandler;
+import com.restaurant.app.modules.finance.internal.domain.ShiftAuthorization;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -42,15 +44,15 @@ class ExpenseAuthHandler implements AuthorizationActionHandler {
 
     @Override
     public void onDecided(ShiftAuthorization authorization) {
-        if (authorization.getReferenceId() == null) {
+        if (authorization.referenceId() == null) {
             return;
         }
-        expenseRepository.findByIdAndTenantId(authorization.getReferenceId(), authorization.getTenantId())
+        expenseRepository.findByIdAndTenantId(authorization.referenceId(), authorization.tenantId())
             .filter(expense -> "PENDING_APPROVAL".equals(expense.getApprovalStatus()))
             .ifPresent(expense -> {
-                expense.setApprovalStatus(authorization.getStatus());
-                expense.setApprovedBy(authorization.getDecidedBy());
-                expense.setApprovalNotes(authorization.getDecisionNotes());
+                expense.setApprovalStatus(authorization.status().name());
+                expense.setApprovedBy(authorization.decision().by());
+                expense.setApprovalNotes(authorization.decision().notes());
             });
     }
 }

@@ -22,7 +22,7 @@ sequenceDiagram
     participant AuthCtrl as AuthorizationController (/api/v1/finance/authorizations)
     participant OrderCtrl as OrderController (/api/v1/pos/orders)
     participant OrderSvc as OrderServiceImpl
-    participant FinApi as FinancePublicApi (ShiftAuthorizationService / CashShiftService)
+    participant FinApi as FinancePublicApi (ShiftAuthorizationService / ShiftMovementService)
     participant ConfigApi as ConfigurationPublicApi
     participant Outbox as Spring Modulith Outbox
     participant InvListener as InventoryEventListener + KardexService

@@ -7,6 +7,9 @@ import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.company.api.CompanyPublicApi;
 import com.restaurant.app.modules.company.api.TenantDto;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
+import com.restaurant.app.modules.finance.internal.application.CashShiftStore;
+import com.restaurant.app.modules.finance.internal.application.ShiftAuthorizationService;
+import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -30,7 +34,7 @@ class FinanceDataInitializer implements CommandLineRunner {
     private final CompanyPublicApi companyPublicApi;
     private final BranchPublicApi branchPublicApi;
     private final UserPublicApi userPublicApi;
-    private final CashShiftRepository cashShiftRepository;
+    private final CashShiftStore shifts;
     private final ExpenseRepository expenseRepository;
     private final ShiftAuthorizationService authorizationService;
 
@@ -38,14 +42,14 @@ class FinanceDataInitializer implements CommandLineRunner {
         CompanyPublicApi companyPublicApi,
         BranchPublicApi branchPublicApi,
         UserPublicApi userPublicApi,
-        CashShiftRepository cashShiftRepository,
+        CashShiftStore shifts,
         ExpenseRepository expenseRepository,
         ShiftAuthorizationService authorizationService
     ) {
         this.companyPublicApi = companyPublicApi;
         this.branchPublicApi = branchPublicApi;
         this.userPublicApi = userPublicApi;
-        this.cashShiftRepository = cashShiftRepository;
+        this.shifts = shifts;
         this.expenseRepository = expenseRepository;
         this.authorizationService = authorizationService;
     }
@@ -103,15 +107,14 @@ class FinanceDataInitializer implements CommandLineRunner {
 
         for (BranchDto branch : branches) {
             // 1. Verificar si ya existe un turno abierto para esta sucursal
-            Optional<CashShift> existingShift = cashShiftRepository.findByTenantIdAndBranchIdAndStatus(
-                tenant.id(), branch.id(), "OPEN"
-            );
+            Optional<CashShift> existingShift = shifts.findSingleOpen(tenant.id(), branch.id());
 
             CashShift shift;
             if (existingShift.isEmpty()) {
                 log.info("Initializing demo open cash shift for branch '{}' (tenant '{}')...", branch.name(), tenant.legalName());
-                shift = new CashShift(tenant.id(), branch.id(), admin.id(), initialCashFloat);
-                shift = cashShiftRepository.save(shift);
+                shift = shifts.save(
+                    CashShift.open(tenant.id(), branch.id(), admin.id(), initialCashFloat, Instant.now())
+                );
             } else {
                 shift = existingShift.get();
             }
@@ -128,7 +131,7 @@ class FinanceDataInitializer implements CommandLineRunner {
                 Expense approvedExpense = new Expense(
                     tenant.id(),
                     branch.id(),
-                    shift.getId(),
+                    shift.id(),
                     "DAILY_OPERATIONAL",
                     approvedExpenseDesc,
                     approvedExpenseAmount,
@@ -149,7 +152,7 @@ class FinanceDataInitializer implements CommandLineRunner {
                 Expense pendingExpense = new Expense(
                     tenant.id(),
                     branch.id(),
-                    shift.getId(),
+                    shift.id(),
                     "DAILY_OPERATIONAL",
                     pendingExpenseDesc,
                     pendingExpenseAmount,
@@ -161,7 +164,7 @@ class FinanceDataInitializer implements CommandLineRunner {
                 );
                 Expense savedPending = expenseRepository.save(pendingExpense);
                 authorizationService.createRequest(tenant.id(), cashier.id(), new CreateShiftAuthorizationRequest(
-                    branch.id(), shift.getId(), ExpenseAuthHandler.TYPE, savedPending.getId(),
+                    branch.id(), shift.id(), ExpenseAuthHandler.TYPE, savedPending.getId(),
                     pendingExpenseAmount, pendingExpenseDesc
                 ));
             }

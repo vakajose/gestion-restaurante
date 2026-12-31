@@ -93,7 +93,7 @@ Este documento establece las directrices técnicas obligatorias para `backend/`,
 - **Código nuevo (obligatorio):** todo módulo, función o flujo nuevo nace con esta estructura.
 - **Código existente (progresivo y consultado):** se migra al trabajar en su módulo. Antes de hacerlo, el agente **siempre** lo menciona, explica alcance, beneficio y riesgo, y espera la aprobación del ingeniero. Sin ella, se respeta la estructura actual. La auditoría general está en `TASK-1129`.
 - **OBLIGATORIO:** dentro de `modules.<modulo>.internal`:
-  1. **`domain/`:** reglas, estados e invariantes en Java puro. Sin Spring, JPA, Jackson, HTTP ni SQL.
+  1. **`domain/`:** reglas, estados e invariantes en Java puro. Sin Spring, JPA, Jackson, HTTP ni SQL. Su única dependencia externa son las excepciones tipadas de §3.
   2. **`application/`:** casos de uso y puertos de salida (interfaces que implementa `infrastructure`). Aquí se abre la transacción y se publican los eventos.
   3. **`infrastructure/`:** adaptadores de entrada (controladores, listeners) y de salida (JPA, clientes de otros módulos vía `.api`). Las entidades JPA viven aquí y se convierten a objetos de dominio.
 - **Dirección de dependencias:** `infrastructure → application → domain`, nunca al revés.

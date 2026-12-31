@@ -1,6 +1,7 @@
-package com.restaurant.app.modules.finance.internal;
+package com.restaurant.app.modules.finance.internal.application;
 
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
+import com.restaurant.app.modules.finance.internal.domain.ShiftAuthorization;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -9,7 +10,7 @@ import java.util.UUID;
  * Reglas propias de un tipo de solicitud. Agregar un tipo es agregar un bean: el ciclo
  * PENDING → APPROVED / REJECTED y los canales (PIN o remoto) son comunes a todos.
  */
-interface AuthorizationActionHandler {
+public interface AuthorizationActionHandler {
 
     String requestType();
 

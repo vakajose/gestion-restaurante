@@ -23,7 +23,7 @@ sequenceDiagram
     participant ProfileCtrl as ProfileController (/api/v1/profile)
     participant RoleSvc as RoleManagementServiceImpl / SessionServiceImpl
     participant PolicyPort as SecurityPasswordPolicyAdapter (Configuration)
-    participant FinCtrl as FinanceController (/api/v1/finance)
+    participant FinCtrl as CashShiftController (/api/v1/finance)
 
     %% 1. Asignación de Rol, Sucursales y Reseteo Delegado
     Admin->>UserCtrl: POST/PUT /api/v1/users (roleId, roleValidUntil, branchIds)

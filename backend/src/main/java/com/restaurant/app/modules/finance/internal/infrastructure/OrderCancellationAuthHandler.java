@@ -1,8 +1,9 @@
-package com.restaurant.app.modules.finance.internal;
+package com.restaurant.app.modules.finance.internal.infrastructure;
 
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
+import com.restaurant.app.modules.finance.internal.application.AuthorizationActionHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 

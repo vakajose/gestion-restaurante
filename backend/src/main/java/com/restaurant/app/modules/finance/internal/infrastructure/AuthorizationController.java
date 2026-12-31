@@ -1,4 +1,4 @@
-package com.restaurant.app.modules.finance.internal;
+package com.restaurant.app.modules.finance.internal.infrastructure;
 
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.finance.api.ApproveWithPinRequest;
@@ -7,6 +7,7 @@ import com.restaurant.app.modules.finance.api.DecideAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
 import com.restaurant.app.modules.finance.api.ValidatePinRequest;
 import com.restaurant.app.modules.finance.api.ValidatePinResponse;
+import com.restaurant.app.modules.finance.internal.application.ShiftAuthorizationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

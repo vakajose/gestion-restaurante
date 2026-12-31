@@ -1,4 +1,4 @@
-package com.restaurant.app.modules.finance.internal;
+package com.restaurant.app.modules.finance.internal.application;
 
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
@@ -16,18 +16,27 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 class FinanceServiceImpl implements FinancePublicApi {
 
-    private final CashShiftService cashShiftService;
+    private final ShiftLifecycleService lifecycleService;
+    private final ShiftMovementService movementService;
+    private final ShiftQueryService queryService;
     private final ShiftAuthorizationService shiftAuthorizationService;
 
-    FinanceServiceImpl(CashShiftService cashShiftService, ShiftAuthorizationService shiftAuthorizationService) {
-        this.cashShiftService = cashShiftService;
+    FinanceServiceImpl(
+        ShiftLifecycleService lifecycleService,
+        ShiftMovementService movementService,
+        ShiftQueryService queryService,
+        ShiftAuthorizationService shiftAuthorizationService
+    ) {
+        this.lifecycleService = lifecycleService;
+        this.movementService = movementService;
+        this.queryService = queryService;
         this.shiftAuthorizationService = shiftAuthorizationService;
     }
 
     @Override
     @Transactional
     public CashShiftDto openShift(com.restaurant.app.modules.finance.api.OpenShiftRequest request) {
-        return cashShiftService.openShift(request);
+        return lifecycleService.openShift(request);
     }
 
     @Override
@@ -35,7 +44,7 @@ class FinanceServiceImpl implements FinancePublicApi {
         if (tenantId == null || branchId == null) {
             return Optional.empty();
         }
-        return cashShiftService.findActiveShift(tenantId, branchId);
+        return queryService.findActiveShift(tenantId, branchId);
     }
 
     @Override
@@ -43,7 +52,7 @@ class FinanceServiceImpl implements FinancePublicApi {
         if (tenantId == null || branchId == null || userId == null) {
             return Optional.empty();
         }
-        return cashShiftService.findActiveShiftForUser(tenantId, branchId, userId);
+        return queryService.findActiveShiftForUser(tenantId, branchId, userId);
     }
 
     @Override
@@ -51,7 +60,7 @@ class FinanceServiceImpl implements FinancePublicApi {
         if (tenantId == null || branchId == null) {
             return java.util.List.of();
         }
-        return cashShiftService.listActiveShifts(tenantId, branchId);
+        return queryService.listActiveShifts(tenantId, branchId);
     }
 
     @Override
@@ -62,13 +71,13 @@ class FinanceServiceImpl implements FinancePublicApi {
     @Override
     @Transactional
     public void recordSale(UUID tenantId, UUID branchId, UUID cashShiftId, String paymentMethod, BigDecimal amount) {
-        cashShiftService.updateRunningSales(tenantId, branchId, cashShiftId, paymentMethod, amount);
+        movementService.recordSale(tenantId, branchId, cashShiftId, paymentMethod, amount);
     }
 
     @Override
     @Transactional
     public void recordRefund(UUID tenantId, UUID branchId, UUID cashShiftId, BigDecimal amount) {
-        cashShiftService.recordRefund(tenantId, branchId, cashShiftId, amount);
+        movementService.recordRefund(tenantId, branchId, cashShiftId, amount);
     }
 
     @Override

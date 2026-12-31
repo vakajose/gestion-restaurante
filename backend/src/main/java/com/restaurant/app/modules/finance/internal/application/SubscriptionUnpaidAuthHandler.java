@@ -1,4 +1,4 @@
-package com.restaurant.app.modules.finance.internal;
+package com.restaurant.app.modules.finance.internal.application;
 
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import org.springframework.stereotype.Component;

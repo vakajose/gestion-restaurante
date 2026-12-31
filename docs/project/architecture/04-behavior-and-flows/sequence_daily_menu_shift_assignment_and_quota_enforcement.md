@@ -20,8 +20,8 @@ sequenceDiagram
     actor Cajero as Cajero
     participant CatalogUI as DailyMenus / CashControl UI
     participant MenuCtrl as DailyMenuController (/api/v1/catalog)
-    participant FinCtrl as FinanceController (/api/v1/finance)
-    participant CashSvc as CashShiftService
+    participant FinCtrl as CashShiftController (/api/v1/finance)
+    participant CashSvc as ShiftLifecycleService
     participant MenuSvc as DailyMenuServiceImpl
     participant OrderSvc as OrderServiceImpl
     participant DB as PostgreSQL (branch_service_sessions, shift_menu_items)

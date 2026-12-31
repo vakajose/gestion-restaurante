@@ -11,7 +11,7 @@ status: "verified"
 
 Máquinas de estados de `CashShift` (`OPEN -> CLOSED -> CONSOLIDATED` + reapertura gerencial `CONSOLIDATED -> CLOSED`) y de aprobación de `Expense` (`PENDING_APPROVAL -> APPROVED | REJECTED`), reflejando concurrencia multi-cajero, deducción por devoluciones en efectivo y control dual RBAC (`finance:expenses_approve` + `finance.expense_allow_self_approval`).
 
-## 1. Ciclo de Vida del Turno de Caja (`CashShiftService`)
+## 1. Ciclo de Vida del Turno de Caja (`domain.CashShift`)
 
 ```mermaid
 stateDiagram-v2
@@ -42,7 +42,7 @@ stateDiagram-v2
 2. **Política de Apertura (`finance.shift_opening_policy`, `ADR-0013`):**
    - `ALL_AUTHORIZED`: Cualquier usuario autorizado en caja puede abrir turno.
    - `SUPERVISOR_ONLY`: Solo `ADMIN_TENANT`, `SUPERADMIN` o usuarios con privilegio `finance:shifts_supervisor`.
-3. **Fórmula Canónica de Arqueo (`CashShiftService.closeShift`, `V12`, `ADR-0019`):**
+3. **Fórmula Canónica de Arqueo (`CashShift.close`, `V12`, `ADR-0019`):**
    $$\text{expected\_cash} = \text{initial\_cash} + \text{total\_cash\_sales} - \text{total\_cash\_expenses\_approved} - \text{total\_cash\_refunds}$$
    $$\text{difference} = \text{actual\_cash} - \text{expected\_cash}$$
 4. **Reapertura Gerencial (`reopenShift`):** Permite devolver un turno `CONSOLIDATED` al estado `CLOSED` tras validar entitlements del tenant (`assertPosAndShiftOperationsAllowed`), manteniendo intacta la traza histórica de ventas.
