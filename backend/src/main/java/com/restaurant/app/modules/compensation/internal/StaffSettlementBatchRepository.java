@@ -50,8 +50,8 @@ interface StaffSettlementBatchRepository extends JpaRepository<StaffSettlementBa
           AND (:branchId IS NULL OR b.branchId = :branchId)
           AND (:staffMemberId IS NULL OR b.staffMemberId = :staffMemberId)
           AND (:status IS NULL OR b.status = :status)
-          AND (:fromDate IS NULL OR b.periodTo >= :fromDate)
-          AND (:toDate IS NULL OR b.periodFrom <= :toDate)
+          AND (CAST(:fromDate AS LocalDate) IS NULL OR b.periodTo >= :fromDate)
+          AND (CAST(:toDate AS LocalDate) IS NULL OR b.periodFrom <= :toDate)
         ORDER BY b.periodTo DESC, b.createdAt DESC
         """)
     List<StaffSettlementBatch> searchBatches(
