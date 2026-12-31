@@ -13,6 +13,7 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 
 ## 2. Proyecto de Stitch por defecto
 - **OBLIGATORIO:** Todo prototipo se genera en **`PowerFit Gym POS & Attendance`** (`16813916984018249661`), salvo que el usuario indique explícitamente otro proyecto.
+- **Alternativa autorizada (31/12/2026):** **`TectonERP`** (`1983076949992787988`), porque Stitch rechaza generar en PowerFit desde agentes. Usa el mismo Design System v3 (`Tecton Claro — Design System v3`), que se indica en cada generación.
 - **PROHIBIDO:** Crear otro proyecto por iniciativa propia. Si Stitch rechaza la generación, detenerse e informar al usuario del error exacto.
 
 ---
@@ -35,7 +36,7 @@ Normas obligatorias para prototipar y construir interfaz del ERP (`frontend/`). 
 
 Los generadores no conocen estas reglas: hay que **escribirlas en la instrucción** y **comprobar la imagen resultante**. Si un punto falla, se corrige antes de enviarlo al usuario.
 
-- [ ] Está en el proyecto de Stitch por defecto.
+- [ ] Está en el proyecto de Stitch por defecto o en su alternativa autorizada.
 - [ ] Usa el shell, los colores y la tipografía de Design System v3.
 - [ ] La navegación interna son chips en el Topbar, con los nombres vigentes en la aplicación.
 - [ ] El drawer es relativo: el contenido sigue visible y sin fondo oscuro.

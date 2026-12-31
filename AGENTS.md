@@ -36,7 +36,7 @@
 7. **Dependencias Externas y Anti-Duplicación Visual:**
    - Investigar librerías maduras vs alternativa propia (impacto en bundle) antes de añadir dependencias.
    - Reutilizar primitivos compartidos en `frontend/src/app/shared/components/ui/` y `backoffice-frontend/src/components/`.
-   - **Design System v3 obligatorio en toda la UI** (chips en Topbar, drawer relativo por defecto) y prototipos siempre en el proyecto Stitch `PowerFit Gym POS & Attendance`, salvo indicación explícita del usuario.
+   - **Design System v3 obligatorio en toda la UI** (chips en Topbar, drawer relativo por defecto) y prototipos siempre en el proyecto Stitch `PowerFit Gym POS & Attendance` (o su alternativa autorizada `TectonERP`), salvo indicación explícita del usuario.
    - Referencias: [architectural-governance.md](.agents/rules/architectural-governance.md) y [design-governance.md](.agents/rules/design-governance.md).
 8. **Sincronización Autónoma (`doc-architect`) y Diagramas de Manuales (`/diagram-design`):**
    - Al concluir cualquier implementación, actualizar sistemáticamente `docs/tasks.md` (`[x]`), `docs/project/product_backlog/`, `docs/project/sprints/`, diagramas técnicos Mermaid en `docs/project/architecture/`, `docs/sdd/`, `docs/backoffice/`, manuales y `docs/testing/inventario_de_pruebas.md`.

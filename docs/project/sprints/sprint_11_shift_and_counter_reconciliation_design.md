@@ -85,7 +85,8 @@ Toda devolución requiere autorización previa.
 | **Digital, sale de la cuenta del negocio** | Se registra como salida digital del turno abierto actual. No afecta al efectivo esperado |
 | **Digital, la asume el administrador** | Se devuelve fuera del sistema y no afecta a ningún turno |
 
-- En una devolución digital, el sistema **pregunta** cuál de las dos opciones corresponde. Responde quien autoriza, y no hay una opción preseleccionada.
+- **El cajero** elige el medio de devolución (efectivo o digital) como parte de la solicitud.
+- **Quien autoriza**, si aprueba una devolución digital, decide si se descuenta de la caja digital del turno del cajero o si la asume fuera del sistema. Debe elegir; no hay una opción preseleccionada.
 - En los tres casos queda registro de la venta, el monto, el medio, la opción elegida, quién la solicitó, quién la autorizó y cuándo. También aparece en el detalle de devoluciones.
 
 ## 4. Mostrador y almacenes
@@ -150,6 +151,18 @@ Reemplaza a "Finanzas y Arqueos" en la misma dirección. Chips: **Jornadas · Tu
 
 ### 6.3 Revisión de un turno
 Una sola vista reemplaza a las cuatro actuales. Muestra los cuadres de caja y mostrador lado a lado, cada uno con su nota y su botón de devolver; debajo, ventas, gastos, devoluciones, productos y movimientos de almacén. Permite imprimir el acta y consolidar. Ocupa el módulo; *Devolver* abre un drawer relativo que pide el motivo. El cajero usa la misma vista en *Mis Turnos*, sin acciones de administrador.
+
+### 6.4 Prototipos (pendientes de validación)
+Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — Design System v3`. Si hay dos versiones de una pantalla, vale la indicada aquí.
+
+| Pantalla | Identificador |
+|---|---|
+| Jornadas | `1b61bc0e98df4e99ab1b3014c39c8d0b` |
+| Turnos | `24634df36e07428da9311150bf454348` |
+| Revisión de un turno | `29fcc6b143d94de4a8e0588732600098` |
+| Cierre con conteo ciego | `65d408f09b0f4d4fa226661aa8b8708f` |
+| Autorizaciones con PIN | `dd03b470f1fc41e8a2f43fb302b13b73` |
+| Apertura de jornada con reposición | `ff34be1933384fac90a287bf17571d08` |
 
 ## 7. Permisos y Backoffice
 
@@ -305,7 +318,7 @@ erDiagram
 
 Cada etapa se entrega verificada y utilizable.
 
-1. **Prototipos** en Stitch, proyecto `PowerFit Gym POS & Attendance`, para tu validación.
+1. **Prototipos** en Stitch, proyecto `TectonERP` (§6.4), para validación del ingeniero.
 2. **Turno:** migración hexagonal sin cambiar comportamiento; después, estados nuevos, cierre ciego, propiedad, devoluciones y permisos.
 3. **Turnos y Cuadres:** jornadas, turnos, revisión única y autorizaciones.
 4. **Almacenes:** mostradores, almacenes, traslados y política de stock.
