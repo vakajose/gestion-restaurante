@@ -138,6 +138,7 @@ stateDiagram-v2
 ### 3.2 Coherencia Multi-Coach y Compatibilidad con Políticas Generales vs. por Disciplina
 - **Compatibilidad 100% preservada:** La precedencia existente de `CompensationServiceImpl.resolvePolicyForShift` (*política específica por disciplina del coach → política general del coach*) sigue intacta y funcional.
 - **Punto de coherencia arquitectónica:** Como la atribución de un ingreso a una disciplina afecta a **todos** los coaches de esa sucursal simultáneamente (un mismo check-in no puede atribuirse a Disciplina A al evaluar al Coach 1 y a Disciplina B al evaluar al Coach 2), la **cadena de atribución (`attributionChain` + tolerancias + permiso de cajero)** debe mantenerse consistente a nivel de **configuración de sucursal/política** (definiendo una única regla activa de atribución por sucursal/política de valor de sesión).
+- **Decidido el 31/12/2026:** la regla de atribución es **una sola por sucursal y vive fuera de las políticas de pago**, en la tarjeta *Cómo se cuentan los ingresos* de *Políticas de Pago*. La política conserva solo lo que forma parte de su cálculo (tope diario).
 - **Control de permisos de ajuste manual:** Control doble — configuración (`allowCashierRole`) + permiso RBAC `compensation:override_attendance` (Admin por defecto, delegable a Cajero/Recepcionista).
 
 ---
@@ -185,7 +186,7 @@ El frontend **NUNCA** debe mostrar códigos técnicos internos (`PRIORITY_CASCAD
    - Lista visual con switches On/Off y botones `↑`/`↓` para activar y ordenar los 3 pasos.
    - Controles contextuales (visibles solo si el paso está activo): permiso para cajeros/recepcionistas, criterio de ordenamiento y 2 inputs de tolerancia (`min antes` / `min después` del inicio de clase) con ejemplo vivo (*"Clase 07:00 → acepta de 06:45 a 07:15"*).
 3. **Pantallas a diseñar/validar en Google Stitch en `TASK-1125`:**
-   - Drawer de **Políticas de Pago** (`/staff`, UX progresiva en 2 niveles).
+   - Drawer **Cómo se cuentan los ingresos** (`/staff`, Políticas de Pago, UX progresiva en 2 niveles).
    - Sección **Disciplinas y Reparto del Plan** en `/subscriptions/plans` (con Warning Banner pre-vuelo).
    - Sección **Horarios del Contrato** al asignar/editar suscripción en `/subscriptions/reception`.
    - Popover/Drawer ligero de **Ajustar disciplinas de ingreso** (`1..N` checkboxes) para operadores autorizados.
@@ -197,16 +198,14 @@ Proyecto de Stitch `TectonERP` (`1983076949992787988`), con `Tecton Claro — De
 
 | Pantalla | Identificador |
 |---|---|
-| Política de pago: tarjetas de reglas | `6c80a72771184e73a7ceb18186edfcdf` |
-| Política de pago: ajuste avanzado | `e06161fdfee74634811e53632aedb41e` |
+| Regla de ingresos: tarjetas | `fb14ce9b9a3c4750b0b32f05888953ef` |
+| Regla de ingresos: ajuste avanzado | `b8c33cacd9cd4eeca37fe7f3d1ffe806` |
+| Política de pago (tope diario) | `9bd7cd3c3cce455ca43b44a4a349cf57` |
 | Plan: disciplinas y reparto | `1fcbd7163392471a8a6d14a399571487` |
 | Recepción: horarios del contrato | `9ed34f905ce9478bbe9b14b8342f3fdd` |
 | Recepción: ajustar disciplinas de ingreso | `4d03d68c23234ee5a2ce8d77e107b9d8` |
 
 En la construcción, *Cupo diario* y *Reparto* son campos numéricos, no listas como en el prototipo del plan.
-
-**Casos por decidir:**
-1. **Dónde vive la regla de atribución (alto, afecta el pago a los coaches):** §3.2 pide una sola regla por sucursal y §5.2 la edita dentro de cada política. No se define qué pasa si dos políticas eligen reglas distintas. **A (recomendada):** una sola regla por sucursal, editable desde el drawer con el aviso «Este cambio aplica a toda la sucursal». **B:** sección propia de la sucursal en *Políticas de Pago*. **C (workaround):** restricción temporal que impide guardar una regla distinta de la vigente.
 
 **Decididos el 31/12/2026:** el modo de horario del plan se llama *Libre* o *De referencia*, y el reparto se define solo con porcentajes (sin monto fijo en la interfaz).
 
