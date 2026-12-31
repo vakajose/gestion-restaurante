@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StaffComponent } from './staff.component';
 import { StaffService } from '../../core/services/staff.service';
@@ -79,6 +79,7 @@ describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
     coverageStatusLabel: 'Suplencia',
     hasOverlap: true,
     overlappingCount: 2,
+    overlapReasons: ['COACH_CONFLICT'],
     adHoc: false,
   };
 
@@ -482,6 +483,7 @@ describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
     expect(schedulingServiceMock.getCalendar).toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[data-testid="coverage-pagination"]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Suplencia');
+    expect(fixture.nativeElement.textContent).toContain('Solapamiento: colaborador');
   });
 
   it('muestra Hero Banner, evidencia agrupada por plan/cortesía, liquidación con bonos/descuentos y visor histórico en Evaluación y Pagos', () => {
@@ -528,5 +530,59 @@ describe('StaffComponent (TASK-1061 / TASK-1071)', () => {
     component.openCriticalBatchModal(mockBatch, 'PAY');
     component.confirmCriticalBatchAction();
     expect(compensationServiceMock.paySettlement).toHaveBeenCalledWith('batch-1');
+  });
+
+  describe('filtro de disciplinas en Evaluación y Pagos (BUG-1105)', () => {
+    const discipline = (id: string, name: string): DisciplineDto => ({ ...mockDiscipline, id, name });
+    const options = () =>
+      Array.from(fixture.nativeElement.querySelectorAll('#eval-disc option')).map((o) =>
+        (o as HTMLOptionElement).textContent?.trim()
+      );
+
+    beforeEach(() => {
+      component.disciplines.set([
+        discipline('disc-1', 'Musculación'),
+        discipline('disc-2', 'Spinning'),
+        discipline('disc-3', 'Yoga'),
+      ]);
+      compensationServiceMock.evaluateStaff.mockReturnValue(
+        of({ ...mockEvaluation, activeAssignments: [{ ...mockAssignment, disciplineId: 'disc-2' }] })
+      );
+    });
+
+    it('ofrece solo las disciplinas de sus turnos del período y de sus políticas', () => {
+      component.setTab('compensation');
+      fixture.detectChanges();
+
+      expect(options()).toEqual(['Todas las disciplinas', 'Musculación', 'Spinning']);
+      expect(schedulingServiceMock.getCalendar).toHaveBeenLastCalledWith({
+        branchId: 'branch-1',
+        staffMemberId: 'staff-1',
+        from: component.evalFrom(),
+        to: component.evalTo(),
+      });
+    });
+
+    it('conserva las opciones al elegir una y las renueva al cambiar el período', () => {
+      component.setTab('compensation');
+      fixture.detectChanges();
+      component.evalDisciplineId.set('disc-1');
+      component.runEvaluation();
+      fixture.detectChanges();
+      expect(options()).toEqual(['Todas las disciplinas', 'Musculación', 'Spinning']);
+
+      schedulingServiceMock.getCalendar.mockReturnValue(of([{ ...mockCalendarShift, disciplineId: 'disc-3' }]));
+      component.evalDisciplineId.set('');
+      component.evalFrom.set('2026-11-01');
+      fixture.detectChanges();
+      expect(options()).toEqual(['Todas las disciplinas', 'Spinning', 'Yoga']);
+    });
+
+    it('ofrece todas si no se pudieron consultar sus turnos', () => {
+      schedulingServiceMock.getCalendar.mockReturnValue(throwError(() => new Error('sin red')));
+      component.setTab('compensation');
+      fixture.detectChanges();
+      expect(options()).toEqual(['Todas las disciplinas', 'Musculación', 'Spinning', 'Yoga']);
+    });
   });
 });

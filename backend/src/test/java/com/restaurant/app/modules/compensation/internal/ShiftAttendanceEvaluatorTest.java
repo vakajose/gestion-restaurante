@@ -38,21 +38,21 @@ class ShiftAttendanceEvaluatorTest {
             day, LocalTime.of(6, 0), LocalTime.of(10, 0),
             discOpenId, "Musculación Abierta", "#0EA5E9", DisciplineMode.OPEN_AREA, true,
             null, null, coachAnaId, "Ana Pérez", coachAnaId, "Ana Pérez",
-            ShiftCoverageStatus.SCHEDULED, "Programado", true, 2, false, null
+            ShiftCoverageStatus.SCHEDULED, "Programado", true, 2, List.of(), false, null
         );
         CalendarShiftDto spinOverlap = new CalendarShiftDto(
             "t2:" + day, UUID.randomUUID(), null, branchId, "Spinning 08h",
             day, LocalTime.of(8, 0), LocalTime.of(9, 0),
             discSpinId, "Spinning", "#F97316", DisciplineMode.DIRECTED_CLASS, false,
             null, null, coachLuisId, "Luis Gómez", coachLuisId, "Luis Gómez",
-            ShiftCoverageStatus.COVERED, "Cubierto", true, 2, false, null
+            ShiftCoverageStatus.COVERED, "Cubierto", true, 2, List.of(), false, null
         );
         CalendarShiftDto cancelledShift = new CalendarShiftDto(
             "t3:" + day, UUID.randomUUID(), UUID.randomUUID(), branchId, "Tarde Cancelado",
             day, LocalTime.of(15, 0), LocalTime.of(17, 0),
             discSpinId, "Spinning", "#F97316", DisciplineMode.DIRECTED_CLASS, false,
             null, null, coachAnaId, "Ana Pérez", coachAnaId, "Ana Pérez",
-            ShiftCoverageStatus.CANCELLED, "Cancelado", false, 0, false, null
+            ShiftCoverageStatus.CANCELLED, "Cancelado", false, 0, List.of(), false, null
         );
 
         UUID customer1 = UUID.randomUUID();

@@ -810,7 +810,7 @@ La pestaña **Calendario** muestra todos los turnos proyectados a partir de tus 
 - **Turno extraordinario:** usa el botón **Turno extraordinario** cuando necesites programar una clase especial, taller de fin de semana o refuerzo puntual fuera de tus plantillas semanales.
 
 ## Casos complejos y solapamientos
-- **Actividades simultáneas en la misma franja:** si de 18:00 a 19:00 funcionan *Musculación Abierta* con un instructor y *Spinning* en otra sala con otro instructor, ambos turnos mostrarán la etiqueta **Solapamiento** como advertencia visual. Esto te ayuda a evitar asignar a la misma persona en dos salones al mismo tiempo y a revisar con criterio las asistencias captadas en esa hora.
+- **Actividades simultáneas en la misma franja:** si de 18:00 a 19:00 funcionan *Musculación Abierta* con un instructor y *Spinning* en otra sala con otro instructor, no hay ningún conflicto. La etiqueta **Solapamiento** aparece solo cuando dos turnos del mismo horario comparten **colaborador** o **salón**, e indica cuál. Para resolverlo, cambia la asignación o la hora de uno de los dos.
 - **Socios con horario libre frente a clases simultáneas:** cuando tus socios tienen acceso libre a cualquier hora sin reserva por clase, las asistencias en esa franja se reflejarán en el turno del área abierta por defecto o aparecerán advertidas en la evaluación cuando coexistan varias disciplinas, para que coordinación tome la decisión final al revisar el detalle.
 
 > IMPORTANTE: Ninguna modificación en una ocurrencia puntual del calendario altera las plantillas futuras. Para cambiar definitivamente el horario o el titular de todas las semanas siguientes, edita directamente la plantilla correspondiente.

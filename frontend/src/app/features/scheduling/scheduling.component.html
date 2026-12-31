@@ -203,6 +203,7 @@
                     <div class="flex flex-wrap gap-1 pt-1">
                       @if (shift.hasOverlap) {
                         <app-badge color="warning" size="sm">Solapamiento</app-badge>
+                        <span class="w-full text-[11px] text-bodytext">Comparte {{ overlapReasonLabel(shift) }}</span>
                       }
                       @if (shift.adHoc) {
                         <app-badge color="info" size="sm">Extraordinario</app-badge>
@@ -265,7 +266,7 @@
                   <td class="px-3.5 py-2.5">
                     <div class="flex flex-wrap gap-1">
                       @if (shift.hasOverlap) {
-                        <app-badge color="warning" size="sm">Solapamiento</app-badge>
+                        <app-badge color="warning" size="sm">Solapamiento: {{ overlapReasonLabel(shift) }}</app-badge>
                       }
                       @if (shift.adHoc) {
                         <app-badge color="info" size="sm">Extraordinario</app-badge>
@@ -567,10 +568,12 @@
     (closed)="occurrenceDrawerOpen.set(false)"
   >
     <div class="space-y-4">
-      @if (editingShift()?.hasOverlap) {
-        <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-          Este turno se solapa en horario con otro turno activo en la misma sucursal. Verifica la asignación de instructor y salón.
-        </div>
+      @if (editingShift(); as shift) {
+        @if (shift.hasOverlap) {
+          <div data-testid="overlap-notice" class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+            Comparte {{ overlapReasonLabel(shift) }} con otro turno en el mismo horario. Cambia la asignación o la hora de uno de los dos.
+          </div>
+        }
       }
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

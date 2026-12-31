@@ -19,7 +19,7 @@ import {
   StaffPolicyAssignmentDto,
   StaffSettlementBatchDto,
 } from '../../core/models/compensation.models';
-import { CalendarShiftDto, DisciplineDto, ShiftCoverageStatus } from '../../core/models/scheduling.models';
+import { CalendarShiftDto, DisciplineDto, ShiftCoverageStatus, overlapReasonLabel } from '../../core/models/scheduling.models';
 import {
   ENGAGEMENT_TYPE_OPTIONS,
   EngagementType,
@@ -130,6 +130,7 @@ export class StaffComponent implements OnInit {
   );
 
   readonly activeTab = signal<StaffTab>('directory');
+  readonly overlapReasonLabel = overlapReasonLabel;
   readonly contextTabs = computed<ModuleContextTab[]>(() => {
     const tabs: ModuleContextTab[] = [
       { key: 'directory', label: 'Colaboradores', icon: 'users-group', testId: 'staff-tab-directory' },
@@ -320,6 +321,8 @@ export class StaffComponent implements OnInit {
   readonly evalTo = signal<string>(toIsoDateLocal(new Date()));
   readonly evalDisciplineId = signal<string>('');
   readonly evalTimeRange = signal<string>('');
+  /** Disciplinas de los turnos del colaborador en el período. `null` si no se pudieron consultar. */
+  private readonly evalShiftDisciplineIds = signal<ReadonlySet<string> | null>(new Set());
   readonly evidenceViewMode = signal<EvidenceViewMode>('byShiftAndPlan');
   readonly isLoadingEvaluation = signal<boolean>(false);
   readonly evaluationSnapshot = signal<StaffEvaluationSnapshotDto | null>(null);
@@ -341,6 +344,15 @@ export class StaffComponent implements OnInit {
       if (line.timeRangeLabel) unique.add(line.timeRangeLabel);
     }
     return Array.from(unique).sort();
+  });
+
+  readonly evalDisciplineOptions = computed<DisciplineDto[]>(() => {
+    const fromShifts = this.evalShiftDisciplineIds();
+    if (!fromShifts) return this.disciplines();
+    const assigned = new Set<string | null | undefined>(fromShifts);
+    for (const a of this.evaluationSnapshot()?.activeAssignments ?? []) assigned.add(a.disciplineId);
+    assigned.add(this.evalDisciplineId());
+    return this.disciplines().filter((d) => assigned.has(d.id));
   });
 
   readonly showDisciplineFilter = computed<boolean>(() => {
@@ -416,6 +428,22 @@ export class StaffComponent implements OnInit {
   private lastLoadedBranchId: string | null | undefined = undefined;
 
   constructor() {
+    effect((onCleanup) => {
+      const staffMemberId = this.selectedEvalStaffId();
+      if (this.activeTab() !== 'compensation' || !staffMemberId) return;
+      const request = this.schedulingService
+        .getCalendar({
+          branchId: this.branchContextService.activeBranchId(),
+          staffMemberId,
+          from: this.evalFrom(),
+          to: this.evalTo(),
+        })
+        .subscribe({
+          next: (shifts) => this.evalShiftDisciplineIds.set(new Set(shifts.map((s) => s.disciplineId))),
+          error: () => this.evalShiftDisciplineIds.set(null),
+        });
+      onCleanup(() => request.unsubscribe());
+    });
     effect(() => {
       const branchId = this.branchContextService.activeBranchId();
       if (this.lastLoadedBranchId === undefined) return;

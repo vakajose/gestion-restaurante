@@ -194,6 +194,8 @@ El frontend **NUNCA** debe mostrar códigos técnicos internos (`PRIORITY_CASCAD
 
 ## 6. Redefinición de `SOLAPAMIENTO` en Horarios (`BUG-1109`)
 En `ScheduleCalendarProjector.java`, `hasOverlap = true` se dispara **únicamente** ante conflictos físicos reales en `[startTime, endTime)` dentro de la misma fecha y sucursal:
-- **Mismo colaborador (`assignedStaffId != null`)** → *"Conflicto de coach en este horario"*.
-- **Mismo salón (`spaceId != null`)** → *"Conflicto de salón ocupado en este horario"*.
+- **Mismo colaborador (`assignedStaffId != null`)** → `COACH_CONFLICT`: *"Comparte colaborador"*.
+- **Mismo salón (`spaceId != null`)** → `SPACE_CONFLICT`: *"Comparte salón"*.
 - Turnos simultáneos con distintos coaches y distintos salones → **`hasOverlap = false`**.
+
+Implementado el 31/12/2026. Los motivos van en `overlapReasons`, que puede tener ambos. El aviso de **asistencias compartidas** en Evaluación y Pagos es independiente y sigue igual.

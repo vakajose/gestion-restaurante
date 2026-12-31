@@ -2,6 +2,7 @@ package com.restaurant.app.modules.scheduling.api;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 public record CalendarShiftDto(
@@ -28,6 +29,7 @@ public record CalendarShiftDto(
     String coverageStatusLabel,
     boolean hasOverlap,
     int overlappingCount,
+    List<ShiftOverlapReason> overlapReasons,
     boolean adHoc,
     String notes
 ) {

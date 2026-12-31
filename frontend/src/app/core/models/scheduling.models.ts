@@ -2,6 +2,9 @@ export type DisciplineMode = 'DIRECTED_CLASS' | 'OPEN_AREA';
 export type SchedulingStatus = 'ACTIVE' | 'INACTIVE';
 export type ShiftCoverageStatus = 'SCHEDULED' | 'COVERED' | 'SUBSTITUTED' | 'ABSENT' | 'CANCELLED';
 
+/** Recurso compartido por dos turnos con horarios cruzados. */
+export type ShiftOverlapReason = 'COACH_CONFLICT' | 'SPACE_CONFLICT';
+
 export interface DisciplineDto {
   id: string;
   tenantId: string;
@@ -139,6 +142,7 @@ export interface CalendarShiftDto {
   coverageStatusLabel: string;
   hasOverlap: boolean;
   overlappingCount: number;
+  overlapReasons: ShiftOverlapReason[];
   adHoc: boolean;
   notes?: string | null;
 }
@@ -178,3 +182,13 @@ export const WEEKDAY_BITS: { bit: number; shortLabel: string; fullLabel: string 
   { bit: 32, shortLabel: 'Sáb', fullLabel: 'Sábado' },
   { bit: 64, shortLabel: 'Dom', fullLabel: 'Domingo' },
 ];
+
+const OVERLAP_REASON_LABELS: Record<ShiftOverlapReason, string> = {
+  COACH_CONFLICT: 'colaborador',
+  SPACE_CONFLICT: 'salón',
+};
+
+/** Lo que el turno comparte con otro del mismo horario: "colaborador", "salón" o ambos. */
+export function overlapReasonLabel(shift: Pick<CalendarShiftDto, 'overlapReasons'>): string {
+  return shift.overlapReasons.map((reason) => OVERLAP_REASON_LABELS[reason]).join(' y ');
+}

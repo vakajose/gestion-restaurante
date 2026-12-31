@@ -3,14 +3,17 @@ package com.restaurant.app.modules.scheduling.internal;
 import com.restaurant.app.modules.scheduling.api.CalendarShiftDto;
 import com.restaurant.app.modules.scheduling.api.DisciplineMode;
 import com.restaurant.app.modules.scheduling.api.ShiftCoverageStatus;
+import com.restaurant.app.modules.scheduling.api.ShiftOverlapReason;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 final class ScheduleCalendarProjector {
@@ -149,22 +152,13 @@ final class ScheduleCalendarProjector {
         List<CalendarShiftDto> result = new ArrayList<>(drafts.size());
         for (int i = 0; i < drafts.size(); i++) {
             DraftShift current = drafts.get(i);
+            Set<ShiftOverlapReason> reasons = EnumSet.noneOf(ShiftOverlapReason.class);
             int overlapPeers = 0;
-            if (current.coverageStatus().countsAsWorkedShift()) {
-                for (int j = 0; j < drafts.size(); j++) {
-                    if (i == j) {
-                        continue;
-                    }
-                    DraftShift other = drafts.get(j);
-                    if (!other.coverageStatus().countsAsWorkedShift()) {
-                        continue;
-                    }
-                    if (!current.shiftDate().equals(other.shiftDate()) || !current.branchId().equals(other.branchId())) {
-                        continue;
-                    }
-                    if (current.startTime().isBefore(other.endTime()) && other.startTime().isBefore(current.endTime())) {
-                        overlapPeers++;
-                    }
+            for (int j = 0; j < drafts.size(); j++) {
+                Set<ShiftOverlapReason> shared = i == j ? Set.of() : conflicts(current, drafts.get(j));
+                if (!shared.isEmpty()) {
+                    overlapPeers++;
+                    reasons.addAll(shared);
                 }
             }
             boolean hasOverlap = overlapPeers > 0;
@@ -193,12 +187,37 @@ final class ScheduleCalendarProjector {
                 current.coverageStatus().displayName(),
                 hasOverlap,
                 overlappingCount,
+                List.copyOf(reasons),
                 current.adHoc(),
                 current.notes()
             ));
         }
 
         return List.copyOf(result);
+    }
+
+    /** Qué comparten dos turnos activos con horarios cruzados. Sin nada en común pueden ser simultáneos. */
+    private static Set<ShiftOverlapReason> conflicts(DraftShift a, DraftShift b) {
+        Set<ShiftOverlapReason> shared = EnumSet.noneOf(ShiftOverlapReason.class);
+        if (!crossesInTime(a, b)) {
+            return shared;
+        }
+        if (a.assignedStaffId() != null && a.assignedStaffId().equals(b.assignedStaffId())) {
+            shared.add(ShiftOverlapReason.COACH_CONFLICT);
+        }
+        if (a.spaceId() != null && a.spaceId().equals(b.spaceId())) {
+            shared.add(ShiftOverlapReason.SPACE_CONFLICT);
+        }
+        return shared;
+    }
+
+    private static boolean crossesInTime(DraftShift a, DraftShift b) {
+        return a.coverageStatus().countsAsWorkedShift()
+            && b.coverageStatus().countsAsWorkedShift()
+            && a.shiftDate().equals(b.shiftDate())
+            && a.branchId().equals(b.branchId())
+            && a.startTime().isBefore(b.endTime())
+            && b.startTime().isBefore(a.endTime());
     }
 
     private static String key(UUID templateId, LocalDate date) {

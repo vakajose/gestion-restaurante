@@ -53,6 +53,7 @@ describe('SchedulingService (TASK-1060)', () => {
         coverageStatusLabel: 'Programado',
         hasOverlap: false,
         overlappingCount: 0,
+        overlapReasons: [],
         adHoc: false,
       },
     ]);
@@ -90,6 +91,7 @@ describe('SchedulingService (TASK-1060)', () => {
       coverageStatusLabel: 'Suplencia',
       hasOverlap: false,
       overlappingCount: 0,
+      overlapReasons: [],
       adHoc: false,
     });
   });

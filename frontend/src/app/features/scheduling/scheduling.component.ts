@@ -13,6 +13,7 @@ import {
   ShiftCoverageStatus,
   ShiftTemplateDto,
   WEEKDAY_BITS,
+  overlapReasonLabel,
 } from '../../core/models/scheduling.models';
 import { StaffMemberDto } from '../../core/models/staff.models';
 import { LifecycleImpactDto } from '../../core/models/lifecycle.models';
@@ -117,6 +118,7 @@ export class SchedulingComponent implements OnInit {
   readonly canDelete = computed<boolean>(() => this.authService?.hasPermission?.('scheduling:delete') ?? true);
 
   readonly activeTab = signal<SchedulingTab>('calendar');
+  readonly overlapReasonLabel = overlapReasonLabel;
   readonly contextTabs: ModuleContextTab[] = [
     { key: 'calendar', label: 'Calendario', icon: 'calendar', testId: 'scheduling-tab-calendar' },
     { key: 'templates', label: 'Plantillas de Turnos', icon: 'clock', testId: 'scheduling-tab-templates' },

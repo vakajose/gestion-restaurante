@@ -123,6 +123,7 @@ describe('SchedulingComponent (TASK-1060)', () => {
     coverageStatusLabel: 'Cubierto',
     hasOverlap: true,
     overlappingCount: 2,
+    overlapReasons: ['COACH_CONFLICT'],
     adHoc: false,
     notes: 'Cobertura normal',
   };
@@ -235,7 +236,7 @@ describe('SchedulingComponent (TASK-1060)', () => {
     expect(text).toContain('Horarios y Turnos');
     expect(text).toContain('Musculación Abierta');
     expect(text).toContain('Cubierto');
-    expect(text).toContain('Solapamiento');
+    expect(text).toContain('Comparte colaborador');
 
     component.setCalendarViewMode('list');
     fixture.detectChanges();
@@ -335,5 +336,16 @@ describe('SchedulingComponent (TASK-1060)', () => {
         capacity: 20,
       })
     );
+  });
+
+  it('explica qué comparten los turnos cruzados al abrir la cobertura (BUG-1109)', () => {
+    component.openOccurrenceDrawer({ ...mockShift, overlapReasons: ['COACH_CONFLICT', 'SPACE_CONFLICT'] });
+    fixture.detectChanges();
+    const notice = () => fixture.nativeElement.querySelector('[data-testid="overlap-notice"]') as HTMLElement | null;
+    expect(notice()?.textContent).toContain('Comparte colaborador y salón');
+
+    component.openOccurrenceDrawer({ ...mockShift, hasOverlap: false, overlapReasons: [] });
+    fixture.detectChanges();
+    expect(notice()).toBeNull();
   });
 });

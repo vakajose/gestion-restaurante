@@ -322,7 +322,7 @@
                         {{ sh.coverageStatusLabel }}
                       </app-badge>
                       @if (sh.hasOverlap) {
-                        <app-badge color="warning" size="sm">Solapamiento</app-badge>
+                        <app-badge color="warning" size="sm">Solapamiento: {{ overlapReasonLabel(sh) }}</app-badge>
                       }
                     </div>
                   </td>
@@ -609,7 +609,7 @@
             class="w-full rounded-[7px] border border-border bg-surface px-2.5 py-1.5 text-xs text-link focus:border-primary focus:outline-none"
           >
             <option value="">Todas las disciplinas</option>
-            @for (d of disciplines(); track d.id) {
+            @for (d of evalDisciplineOptions(); track d.id) {
               <option [value]="d.id">{{ d.name }}</option>
             }
           </select>
