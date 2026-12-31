@@ -3,6 +3,7 @@ package com.restaurant.app.modules.inventory.internal.orderstock.domain;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,13 +55,22 @@ public record OrderStockApplication(
     }
 
     public Map<UUID, BigDecimal> appliedQuantities() {
-        Map<UUID, BigDecimal> applied = new LinkedHashMap<>();
+        return quantitiesWith(EnumSet.of(ItemOutcome.APPLIED));
+    }
+
+    /** Lo que salió del estante: lo descontado y lo que un conteo ya había restado. */
+    public Map<UUID, BigDecimal> returnableQuantities() {
+        return quantitiesWith(EnumSet.of(ItemOutcome.APPLIED, ItemOutcome.COVERED_BY_COUNT));
+    }
+
+    private Map<UUID, BigDecimal> quantitiesWith(Set<ItemOutcome> outcomes) {
+        Map<UUID, BigDecimal> quantities = new LinkedHashMap<>();
         for (StockLine line : lines) {
-            if (line.outcome() == ItemOutcome.APPLIED) {
-                applied.put(line.itemId(), line.quantity());
+            if (outcomes.contains(line.outcome())) {
+                quantities.put(line.itemId(), line.quantity());
             }
         }
-        return applied;
+        return quantities;
     }
 
     public Set<UUID> appliedItems() {

@@ -29,6 +29,7 @@ import {
 import { InventoryBulkOnboardingComponent } from './components/inventory-bulk-onboarding.component';
 import { InventoryCountsTabComponent } from './components/inventory-counts-tab.component';
 import { InventoryKardexTabComponent } from './components/inventory-kardex-tab.component';
+import { InventoryPendingDeductionsComponent } from './components/inventory-pending-deductions.component';
 import { InventoryPurchasesTabComponent } from './components/inventory-purchases-tab.component';
 import { InventoryStockTabComponent } from './components/inventory-stock-tab.component';
 import { InventoryCatalogSyncComponent } from '../../shared/components/inventory-catalog-sync/inventory-catalog-sync.component';
@@ -49,6 +50,7 @@ export type InventoryTab = 'stock' | 'batch-load' | 'counts' | 'kardex';
     InventoryPurchasesTabComponent,
     InventoryCountsTabComponent,
     InventoryKardexTabComponent,
+    InventoryPendingDeductionsComponent,
     InventoryCatalogSyncComponent,
   ],
   templateUrl: './inventory.component.html',
@@ -71,6 +73,10 @@ export class InventoryComponent implements OnInit {
   readonly showCatalogSync = signal<boolean>(false);
   readonly showPurchaseHistory = signal<boolean>(false);
   readonly showCountHistory = signal<boolean>(false);
+  readonly showPendingDeductions = signal<boolean>(false);
+  /** Ventas sin descontar que agotaron sus reintentos. */
+  readonly pendingDeductionsAlert = signal<number>(0);
+  readonly pendingDeductionsRef = viewChild(InventoryPendingDeductionsComponent);
 
   private readonly pendingWriteOffItem = signal<InventoryItemDto | null>(null);
   private readonly pendingCreateItem = signal<boolean>(false);
@@ -184,6 +190,13 @@ export class InventoryComponent implements OnInit {
         testId: 'extension-count-history',
       };
     }
+    if (this.activeTab() === 'kardex' && this.showPendingDeductions()) {
+      return {
+        label: 'Ventas sin descontar',
+        backLabel: 'Volver a Kardex y Bajas',
+        testId: 'extension-pending-deductions',
+      };
+    }
     return null;
   });
 
@@ -230,6 +243,7 @@ export class InventoryComponent implements OnInit {
         this.showPurchaseHistory.set(true);
         this.showBulkOnboarding.set(false);
         this.showCountHistory.set(false);
+    this.showPendingDeductions.set(false);
       } else if (rawTab && this.isValidInventoryTab(rawTab)) {
         this.setTab(rawTab);
       }
@@ -274,6 +288,7 @@ export class InventoryComponent implements OnInit {
     this.showCatalogSync.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
+    this.showPendingDeductions.set(false);
     this.inventoryService.clearMessages();
   }
 
@@ -282,6 +297,7 @@ export class InventoryComponent implements OnInit {
     this.showCatalogSync.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
+    this.showPendingDeductions.set(false);
   }
 
   openBulkOnboarding(): void {
@@ -290,6 +306,7 @@ export class InventoryComponent implements OnInit {
     this.showCatalogSync.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
+    this.showPendingDeductions.set(false);
   }
 
   openCatalogSync(): void {
@@ -298,6 +315,7 @@ export class InventoryComponent implements OnInit {
     this.showBulkOnboarding.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
+    this.showPendingDeductions.set(false);
   }
 
   openPurchaseHistory(): void {
@@ -305,13 +323,20 @@ export class InventoryComponent implements OnInit {
     this.showPurchaseHistory.set(true);
     this.showBulkOnboarding.set(false);
     this.showCountHistory.set(false);
+    this.showPendingDeductions.set(false);
   }
 
   openCountHistory(): void {
     this.activeTab.set('counts');
     this.showCountHistory.set(true);
+    this.showPendingDeductions.set(false);
     this.showBulkOnboarding.set(false);
     this.showPurchaseHistory.set(false);
+  }
+
+  openPendingDeductions(): void {
+    this.setTab('kardex');
+    this.showPendingDeductions.set(true);
   }
 
   triggerNewItem(): void {
@@ -339,6 +364,7 @@ export class InventoryComponent implements OnInit {
     this.showBulkOnboarding.set(false);
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
+    this.showPendingDeductions.set(false);
     const ref = this.kardexTabRef();
     if (ref) {
       ref.openDrawer(item);
@@ -368,6 +394,19 @@ export class InventoryComponent implements OnInit {
     this.inventoryService.loadStock(branchId).subscribe({ error: () => undefined });
     this.inventoryService.loadLots({ branchId }).subscribe({ error: () => undefined });
     this.inventoryService.loadKardex(branchId).subscribe({ error: () => undefined });
+    this.pendingDeductionsRef()?.load(0);
+    this.loadPendingDeductionsAlert(branchId);
+  }
+
+  private loadPendingDeductionsAlert(branchId: string | undefined): void {
+    this.pendingDeductionsAlert.set(0);
+    if (!branchId) return;
+    this.inventoryService.getPendingDeductions(branchId, 'NEEDS_ATTENTION', 0, 1).subscribe({
+      next: ({ total }) => {
+        if (branchId === this.activeBranchId()) this.pendingDeductionsAlert.set(total);
+      },
+      error: () => undefined,
+    });
   }
 
   private loadCatalogCategoriesIfAllowed(): void {

@@ -62,7 +62,24 @@
       </app-button>
     }
 
-    @if (activeTab() === 'kardex') {
+    @if (activeTab() === 'kardex' && !showPendingDeductions()) {
+      @if (activeBranchId()) {
+        <app-button
+          variant="outline-primary"
+          size="sm"
+          iconLeft="receipt-list"
+          data-testid="open-pending-deductions-btn"
+          (btnClick)="openPendingDeductions()"
+        >
+          Ventas sin descontar
+          @if (pendingDeductionsAlert(); as count) {
+            <span
+              data-testid="pending-deductions-alert"
+              class="min-w-5 h-5 px-1.5 rounded-full bg-error text-white text-[11px] font-bold inline-flex items-center justify-center"
+            >{{ count }}<span class="sr-only"> requieren atención</span></span>
+          }
+        </app-button>
+      }
       <app-button
         variant="primary"
         size="sm"
@@ -186,9 +203,13 @@
   }
 
   @if (activeTab() === 'kardex') {
-    <app-inventory-kardex-tab
-      [branchId]="activeBranchId()"
-      (completed)="onOperationCompleted()"
-    ></app-inventory-kardex-tab>
+    @if (showPendingDeductions()) {
+      <app-inventory-pending-deductions [branchId]="activeBranchId()"></app-inventory-pending-deductions>
+    } @else {
+      <app-inventory-kardex-tab
+        [branchId]="activeBranchId()"
+        (completed)="onOperationCompleted()"
+      ></app-inventory-kardex-tab>
+    }
   }
 </app-page-wrapper>

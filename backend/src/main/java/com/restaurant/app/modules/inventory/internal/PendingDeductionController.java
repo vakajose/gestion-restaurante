@@ -5,6 +5,7 @@ import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.core.recovery.api.FailedProcessDto;
 import com.restaurant.app.core.recovery.api.FailedProcessFilter;
 import com.restaurant.app.core.recovery.api.FailedProcessQueryApi;
+import com.restaurant.app.core.recovery.api.FailedProcessStatus;
 import com.restaurant.app.modules.inventory.api.PendingDeductionDto;
 import com.restaurant.app.modules.inventory.api.PendingDeductionStatus;
 import com.restaurant.app.modules.inventory.internal.orderstock.infrastructure.CoveredSales;
@@ -35,17 +36,21 @@ class PendingDeductionController {
     @PreAuthorize("hasAuthority('inventory:read') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN', 'BRANCH_MANAGER')")
     Page<PendingDeductionDto> list(
         @RequestParam(required = false) UUID branchId,
-        @RequestParam(defaultValue = "false") boolean coveredByCount,
+        @RequestParam(required = false) PendingDeductionStatus status,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
         UUID tenantId = TenantContextHolder.getRequiredTenantId();
         UUID branch = branchToQuery(branchId);
-        return coveredByCount
+        return status == PendingDeductionStatus.COVERED_BY_COUNT
             ? coveredSales.list(tenantId, branch, page, size)
             : failedProcesses.list(
-                new FailedProcessFilter(tenantId, branch, Set.of(InventoryRecovery.SALE_DEDUCTION), null), page, size
+                new FailedProcessFilter(tenantId, branch, Set.of(InventoryRecovery.SALE_DEDUCTION), unresolved(status)), page, size
             ).map(PendingDeductionController::toDto);
+    }
+
+    private static FailedProcessStatus unresolved(PendingDeductionStatus status) {
+        return status == null ? null : FailedProcessStatus.valueOf(status.name());
     }
 
     private static UUID branchToQuery(UUID requested) {

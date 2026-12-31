@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import {
   BulkOnboardingCommitRequest,
   BulkOnboardingCommitResponse,
@@ -23,6 +23,8 @@ import {
   InventoryLotStatus,
   InventoryPageResponse,
   KardexMovementDto,
+  PendingDeductionDto,
+  PendingDeductionStatus,
   SaveInventoryPackagingRequest,
   StockAdjustmentRequest,
   StockAdjustmentResponseDto,
@@ -488,6 +490,20 @@ export class InventoryService {
 
   getCountSessionById(id: string): Observable<InventoryCountSessionDto> {
     return this.http.get<InventoryCountSessionDto>(`${this.baseUrl}/counts/${id}`);
+  }
+
+  /** Ventas sin descontar. Sin `status` devuelve todas las pendientes. */
+  getPendingDeductions(
+    branchId: string,
+    status: PendingDeductionStatus | null,
+    page = 0,
+    size = 10
+  ): Observable<{ items: PendingDeductionDto[]; total: number }> {
+    let params = new HttpParams().set('branchId', branchId).set('page', String(page)).set('size', String(size));
+    if (status) params = params.set('status', status);
+    return this.http
+      .get<InventoryPageResponse<PendingDeductionDto>>(`${this.baseUrl}/pending-deductions`, { params })
+      .pipe(map((res) => ({ items: res.content, total: res.page?.totalElements ?? res.totalElements ?? 0 })));
   }
 
   // --- Existencias, Kardex y Ajustes Tipificados ---

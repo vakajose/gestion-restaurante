@@ -86,6 +86,7 @@ const PLATFORM_WIKI_ARTICLES: PlatformWikiArticle[] = [
     steps: [
       'Revisa diariamente el Tablero Principal para monitorear inquilinos activos, en período de prueba, en gracia o suspendidos.',
       'Utiliza Observabilidad para filtrar eventos recientes por empresa o fecha ante cualquier consulta de soporte.',
+      'En Procesos Fallidos, atiende lo que diga Requiere atención: corrige la causa que indica el error y pulsa Reintentar.',
       'Ante solicitudes de nuevas herramientas para un cliente puntual, revisa la pestaña Programas y Menú del inquilino para conceder acceso sin esperar despliegues.',
     ],
     tips: [

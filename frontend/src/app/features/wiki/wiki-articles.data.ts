@@ -564,6 +564,12 @@ En la pestaña **Kardex y Bajas** encuentras el historial detallado de todo lo q
 3. Selecciona el **Motivo**, elige el artículo (y el lote si corresponde), ingresa la cantidad exacta y escribe una nota clara para futuras revisiones.
 4. Confirma el registro: el saldo se actualiza de inmediato y el movimiento queda asentado en el historial.
 
+## Revisar ventas sin descontar
+A veces una venta se cobra bien, pero su stock no se descuenta en ese momento. El sistema lo vuelve a intentar solo.
+1. Pulsa **Ventas sin descontar**. El número rojo indica cuántas requieren atención.
+2. Si dice **Reintentando**, no tienes que hacer nada. Si dice **Requiere atención**, soporte ya puede verla; si faltaba stock, registra la compra o el ajuste pendiente y avisa a soporte.
+3. En **Mostrar**, elige **Cubiertas por un conteo** para ver lo que no se descontó porque un conteo posterior ya había corregido su stock.
+
 > ATENCIÓN: Las bajas por vencimiento o daño no deben cargarse como ventas. Registrarlas aquí mantiene limpias tus ganancias y tus reportes de mermas.
 
 > [TIP] Usa **Compras y Lotes** siempre que haya compra real o ingreso con factura/recibo; reserva **Cargas y Bajas** únicamente para excepciones y pérdidas operativas.

@@ -12,7 +12,7 @@ tags:
 
 # Recuperación de descuentos y membresías fallidas (`TASK-1138`)
 
-Decisión de arquitectura: [ADR-0046](../../adr/0046_failed_event_recovery.md). Aprobado el 31/12/2026. El backend está construido; las pantallas esperan la validación de sus prototipos.
+Decisión de arquitectura: [ADR-0046](../../adr/0046_failed_event_recovery.md). Aprobado el 31/12/2026. Construido.
 
 ## 1. Problema
 
@@ -47,7 +47,7 @@ Hay un segundo riesgo: anular una venta cuyo descuento falló **devuelve al stoc
    - Contar un solo lote cubre el producto completo.
 3. **Conteo en curso.** Si se descuenta una venta atrasada entre la creación y la aplicación de un conteo, este se rechaza y pide recalcularse. Sin esto se restaría dos veces.
 4. **Anulación.** Solo devuelve lo que la venta descontó de verdad:
-   - Descuento aplicado: devuelve como hoy, salvo los productos cubiertos por un conteo. Una devolución atrasada tampoco se suma si el producto se contó después de anular.
+   - Descuento aplicado: devuelve como hoy, incluidos los productos que un conteo anterior a la anulación ya había restado. No se devuelve lo que se contó después de anular.
    - Descuento pendiente y el producto vuelve al stock: ambos se cierran sin movimientos.
    - Descuento pendiente y el producto se perdió: se registra la merma y el descuento sigue su propio reintento. El stock final es el mismo.
 5. El movimiento lleva la fecha en que se registra e indica la fecha original de la venta. No se modifican días ya cerrados.
@@ -75,14 +75,14 @@ Hay un segundo riesgo: anular una venta cuyo descuento falló **devuelve al stoc
   - `order_stock_applications`: empresa, venta y operación. Única por esos tres datos.
   - `order_stock_application_lines`: resultado por producto (`APPLIED`, `COVERED_BY_COUNT`, `CANCELLED_BEFORE_APPLY`) y fecha del conteo.
 - **Ventas anteriores a `V65`:** no tienen constancia. Para anularlas se usa el Kardex: si hay salida por esa venta, se devuelve.
-- **API:** `GET /api/v1/backoffice/observability/failed-processes` y `POST …/{id}/retry` (plataforma, con auditoría); `GET /api/v1/inventory/pending-deductions?coveredByCount=` (permiso de lectura de Inventario, solo sus sucursales).
+- **API:** `GET /api/v1/backoffice/observability/failed-processes` y `POST …/{id}/retry` (plataforma, con auditoría); `GET /api/v1/inventory/pending-deductions?status=` (permiso de lectura de Inventario, solo sus sucursales).
 
 ## 7. Pantallas
 
-Prototipos en Stitch `TectonERP`, por validar: "Inventario — Ventas sin descontar", su versión móvil "Cubiertas por un conteo" y "Backoffice — Procesos fallidos".
+Prototipos aprobados en Stitch `TectonERP`: "Inventario — Ventas sin descontar", su versión móvil "Cubiertas por un conteo" y "Backoffice — Procesos fallidos".
 
 - **Backoffice → Observabilidad → Procesos fallidos:** empresa, proceso, ticket, intentos, último error y botón Reintentar.
-- **ERP → Inventario → Ventas sin descontar:** ticket, fecha, productos, estado y, si aplica, la nota del conteo. Solo lectura y sin errores técnicos. La opción muestra un número cuando algo requiere atención.
+- **ERP → Inventario → Kardex y Bajas → Ventas sin descontar** (subnivel, no opción del menú principal): ticket, fecha, productos, estado y, si aplica, la nota del conteo. Solo lectura y sin errores técnicos. El botón que la abre muestra cuántas requieren atención.
 
 ## 8. Pruebas mínimas
 
@@ -99,8 +99,14 @@ Prototipos en Stitch `TectonERP`, por validar: "Inventario — Ventas sin descon
 2. Reintento automático de Inventario y Membresías.
 3. Pantallas del Backoffice y del ERP.
 
-Estado: 1 y 2 terminados, con las consultas de 3.
+Estado: terminado.
 
-## 10. Por decidir
+## 10. Casos conocidos con comportamiento por defecto
 
-Un producto cubierto por un conteo cuya venta se anula **después** de ese conteo: hoy no se devuelve, y si volvió físicamente al estante el stock queda corto hasta el siguiente conteo. Propuesta: devolverlo cuando la anulación es posterior al conteo.
+Se dejan así a propósito. Solo se cambian si el usuario lo pide.
+
+| Caso | Comportamiento |
+|---|---|
+| Producto cubierto por un conteo y venta anulada después | Se devuelve al stock (decidido el 31/12/2026). |
+| Venta que aún no descontó, contada y luego anulada | No mueve stock. Se corrige con el siguiente conteo. |
+| Plan muy corto recuperado tarde con fecha de pago | Puede quedar vencido al activarse. |

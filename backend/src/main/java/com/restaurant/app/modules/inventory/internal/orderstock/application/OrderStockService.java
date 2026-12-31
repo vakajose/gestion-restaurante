@@ -42,18 +42,18 @@ public class OrderStockService {
         return Optional.of(apply(order, StockOperation.DEDUCTION, soldAt, quantities));
     }
 
-    /** Cantidades que deben volver al stock: solo lo que la venta descontó de verdad. */
+    /** Cantidades que deben volver al stock. No vuelve lo que se contó después de anular: el conteo ya lo incluye. */
     public Map<UUID, BigDecimal> registerReturn(
         OrderRef order, Instant cancelledAt, Map<UUID, BigDecimal> soldQuantities
     ) {
         if (isRegistered(order, StockOperation.CANCELLATION)) {
             return Map.of();
         }
-        Map<UUID, BigDecimal> deducted = store.find(order.tenantId(), order.orderId(), StockOperation.DEDUCTION)
-            .map(OrderStockApplication::appliedQuantities)
+        Map<UUID, BigDecimal> returnable = store.find(order.tenantId(), order.orderId(), StockOperation.DEDUCTION)
+            .map(OrderStockApplication::returnableQuantities)
             .orElseGet(() -> history.exitsOf(order));
-        if (!deducted.isEmpty()) {
-            return apply(order, StockOperation.CANCELLATION, cancelledAt, deducted).appliedQuantities();
+        if (!returnable.isEmpty()) {
+            return apply(order, StockOperation.CANCELLATION, cancelledAt, returnable).appliedQuantities();
         }
         Instant now = Instant.now();
         for (StockOperation operation : StockOperation.values()) {

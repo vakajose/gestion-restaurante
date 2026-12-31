@@ -73,6 +73,17 @@ En **`Inventario y Kardex`** → pestaña **`Libro Mayor de Kardex`** ves el his
 2. **Automático Estricto:** Impide completar la venta en POS si algún insumo de la receta no alcanza para cubrir las porciones pedidas.
 3. **Manual Aislado:** Desactiva el descuento automático al vender; el control se lleva por conteos físicos periódicos.
 
+### Ventas sin descontar
+
+A veces una venta se cobra bien, pero su stock no se descuenta en ese momento. El sistema lo vuelve a intentar solo.
+
+1. Entra a **`Inventario`** → **`Kardex y Bajas`** y pulsa **`Ventas sin descontar`**. El número rojo indica cuántas requieren atención.
+2. Revisa el estado de cada venta:
+   - **Reintentando:** no tienes que hacer nada.
+   - **Requiere atención:** los reintentos no alcanzaron. Soporte ya puede verla. Si faltaba stock, registra la compra o el ajuste pendiente y avisa a soporte.
+3. En **`Mostrar`**, elige **`Cubiertas por un conteo`** para ver los productos que no se descontaron porque un conteo posterior ya había corregido su stock.
+4. Pulsa **`Volver a Kardex y Bajas`** para regresar.
+
 ---
 
 ## 5. Funciones Previstas para Futuras Versiones

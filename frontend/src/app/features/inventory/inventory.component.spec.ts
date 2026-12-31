@@ -15,6 +15,8 @@ import {
   InventoryItemDto,
   InventoryLotDto,
   KardexMovementDto,
+  PendingDeductionDto,
+  PendingDeductionStatus,
   StockBalanceDto,
 } from '../../core/models/inventory.models';
 import { InventoryComponent } from './inventory.component';
@@ -263,6 +265,17 @@ const mockCountSessions: InventoryCountSessionDto[] = [
   },
 ];
 
+function pendingDeductions(status: PendingDeductionStatus | null): { items: PendingDeductionDto[]; total: number } {
+  const base = { soldAt: '2026-12-30T16:00:00Z', products: '2 × Refresco', countedAt: null };
+  if (status === 'COVERED_BY_COUNT') {
+    return { items: [{ ...base, ticketNumber: 'T-3', status, countedAt: '2026-12-30T20:00:00Z' }], total: 1 };
+  }
+  const attention: PendingDeductionDto = { ...base, ticketNumber: 'T-1', status: 'NEEDS_ATTENTION' };
+  return status === 'NEEDS_ATTENTION'
+    ? { items: [attention], total: 1 }
+    : { items: [attention, { ...base, ticketNumber: 'T-2', status: 'RETRYING' }], total: 2 };
+}
+
 describe('InventoryComponent (PB-100 / ADR-0044)', () => {
   let component: InventoryComponent;
   let fixture: ComponentFixture<InventoryComponent>;
@@ -341,6 +354,10 @@ describe('InventoryComponent (PB-100 / ADR-0044)', () => {
       inventoryService.countSessionsTotal.set(1);
       return of({ content: mockCountSessions, totalElements: 1, totalPages: 1 });
     });
+
+    vi.spyOn(inventoryService, 'getPendingDeductions').mockImplementation((_branch, status) =>
+      of(pendingDeductions(status))
+    );
 
     fixture = TestBed.createComponent(InventoryComponent);
     component = fixture.componentInstance;
@@ -450,5 +467,58 @@ describe('InventoryComponent (PB-100 / ADR-0044)', () => {
     const signedOutCell = rows[3].cells[4];
     expect(signedOutCell.textContent?.trim()).toBe('-0.5 GRAM');
     expect(signedOutCell.classList.contains('text-error')).toBe(true);
+  });
+
+  const byTestId = (id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as HTMLElement;
+  const saleRows = () =>
+    Array.from(fixture.nativeElement.querySelectorAll('[data-testid="pending-deduction-row"]')) as HTMLElement[];
+
+  it('abre Ventas sin descontar desde Kardex y Bajas, con el número de las que requieren atención (TASK-1138)', () => {
+    expect(byTestId('open-pending-deductions-btn')).toBeNull();
+    component.setTab('kardex');
+    fixture.detectChanges();
+    expect(byTestId('pending-deductions-alert').textContent).toContain('1');
+
+    byTestId('open-pending-deductions-btn').querySelector('button')!.click();
+    fixture.detectChanges();
+
+    expect(byTestId('extension-pending-deductions')).toBeTruthy();
+    expect(byTestId('tab-stock')).toBeNull();
+    expect(saleRows().map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/T-1.*2 × Refresco.*Requiere atención/s),
+      expect.stringMatching(/T-2.*Reintentando/s),
+    ]);
+
+    byTestId('module-context-back-btn').click();
+    fixture.detectChanges();
+    expect(byTestId('kardex-table')).toBeTruthy();
+  });
+
+  it('muestra las ventas cubiertas por un conteo y la lista vacía', () => {
+    component.openPendingDeductions();
+    fixture.detectChanges();
+    const filter = byTestId('pending-deductions-filter') as HTMLSelectElement;
+    filter.value = 'covered';
+    filter.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(saleRows()).toHaveLength(1);
+    expect(saleRows()[0].textContent).toMatch(/T-3.*Ajustado por conteo/s);
+
+    vi.mocked(inventoryService.getPendingDeductions).mockReturnValue(of({ items: [], total: 0 }));
+    filter.value = 'pending';
+    filter.dispatchEvent(new Event('change'));
+    component.refresh();
+    fixture.detectChanges();
+    expect(byTestId('pending-deductions-empty').textContent).toContain('Todas las ventas descontaron su stock');
+  });
+
+  it('no muestra número cuando nada requiere atención', () => {
+    vi.mocked(inventoryService.getPendingDeductions).mockReturnValue(of({ items: [], total: 0 }));
+    component.setTab('kardex');
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(byTestId('open-pending-deductions-btn')).toBeTruthy();
+    expect(byTestId('pending-deductions-alert')).toBeNull();
   });
 });

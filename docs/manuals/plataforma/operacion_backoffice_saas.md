@@ -31,7 +31,7 @@ Guía operativa para el equipo de **administración SaaS, cobranzas y soporte t�
 | **Asignar planes, otorgar gracia y registrar pagos/abonos FIFO** | ✅ | ✅ |
 | **Ver usuarios del tenant y telemetría de ventas** | ✅ | ✅ |
 | **Probar conectividad de Storage activo** (`Probar Conexión`) | ✅ | ✅ |
-| **`Observabilidad & Logs`**: `Salud`, `Métricas`, `Loggers en Caliente` | ✅ | ✅ |
+| **`Observabilidad & Logs`**: `Salud`, `Métricas`, `Loggers en Caliente`, `Procesos Fallidos` | ✅ | ✅ |
 | **Restablecer clave / activar / desactivar usuarios de un restaurante** | ❌ | ✅ |
 | **Sobreescribir cuotas, suspender, reactivar, condonar cargos o cambiar política al vencer** | ❌ | ✅ |
 | **Crear / editar / activar planes en `Planes SaaS`** | ❌ | ✅ |
@@ -138,12 +138,13 @@ Al hacer clic sobre cualquier restaurante en la cartera se abre su ficha integra
   - `security.platform_password_require_complexity`: exige mayúsculas/minúsculas/números/símbolos adicionales (`false` por defecto).
 
 ### B. `Observabilidad & Logs` (`/platform/observability`)
-Dispone de 5 pestañas según rol:
+Dispone de 6 pestañas según rol:
 1. **`Salud del Sistema`**: estado global (`UP`/`DOWN`) de base de datos, disco y subsistemas.
 2. **`Métricas JVM & HTTP`**: memoria JVM, hilos, latencias HTTP y pool de conexiones HikariCP.
 3. **`Loggers en Caliente`**: permite subir temporalmente un paquete (por defecto `com.restaurant.app`) a `DEBUG` o `TRACE` para diagnosticar incidencias sin reiniciar; el sistema muestra alerta visual si dejaste loggers verbosos activos para recordar devolverlos a `INFO`.
-4. **`Configuración Activa`** *(solo `SUPERADMIN`)*: inspección enmascarada de propiedades activas.
-5. **`Auditoría Inmutable`** *(solo `SUPERADMIN`)*: bitácora paginada filtrable por actor, acción y texto de detalle, con inspector JSON de cada evento administrativo.
+4. **`Procesos Fallidos`**: descuentos de stock y membresías que no se completaron después de una venta. El sistema los reintenta hasta 5 veces; los que quedan en **Requiere atención** se resuelven corrigiendo la causa y pulsando **`Reintentar`**. Se filtra por empresa y estado.
+5. **`Configuración Activa`** *(solo `SUPERADMIN`)*: inspección enmascarada de propiedades activas.
+6. **`Auditoría Inmutable`** *(solo `SUPERADMIN`)*: bitácora paginada filtrable por actor, acción y texto de detalle, con inspector JSON de cada evento administrativo.
 
 ---
 

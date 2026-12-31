@@ -10,12 +10,14 @@ import {
   FileSearch,
   Gauge,
   RefreshCw,
+  RotateCcw,
   ScrollText,
   Search,
   Terminal,
 } from 'lucide-react';
 import { AlertBanner } from '../components/AlertBanner';
 import { Card } from '../components/Card';
+import { FailedProcessesPanel } from '../components/FailedProcessesPanel';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
@@ -31,13 +33,14 @@ import type {
 } from '../types/api';
 import { formatInstantDateTime } from '../utils/formatters';
 
-type ObsTab = 'health' | 'metrics' | 'loggers' | 'environment' | 'audit';
+type ObsTab = 'health' | 'metrics' | 'loggers' | 'failed' | 'environment' | 'audit';
 
 export function ObservabilityPage() {
   const { isSuperAdmin } = useAuth();
   const [activeTab, setActiveTab] = useState<ObsTab>('health');
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [failedRefreshCount, setFailedRefreshCount] = useState(0);
 
   const [health, setHealth] = useState<HealthOverviewDto | null>(null);
   const [metrics, setMetrics] = useState<MetricsOverviewDto | null>(null);
@@ -188,6 +191,7 @@ export function ObservabilityPage() {
     { id: 'health', label: 'Salud del Sistema', icon: Activity },
     { id: 'metrics', label: 'Métricas JVM & HTTP', icon: Gauge },
     { id: 'loggers', label: 'Loggers en Caliente', icon: Terminal },
+    { id: 'failed', label: 'Procesos Fallidos', icon: RotateCcw },
     { id: 'environment', label: 'Configuración Activa', icon: FileSearch, superAdminOnly: true },
     { id: 'audit', label: 'Auditoría Inmutable', icon: ScrollText, superAdminOnly: true },
   ];
@@ -207,6 +211,7 @@ export function ObservabilityPage() {
           onClick={() => {
             if (activeTab === 'health' || activeTab === 'metrics') void loadHealthAndMetrics();
             else if (activeTab === 'loggers') void loadLoggers(loggerPrefix);
+            else if (activeTab === 'failed') setFailedRefreshCount((count) => count + 1);
             else if (activeTab === 'environment') void loadEnvironment();
             else void loadAudit();
           }}
@@ -455,6 +460,8 @@ export function ObservabilityPage() {
           )}
         </div>
       )}
+
+      {activeTab === 'failed' && <FailedProcessesPanel refreshCount={failedRefreshCount} />}
 
       {/* Tab Environment */}
       {activeTab === 'environment' && envData && (

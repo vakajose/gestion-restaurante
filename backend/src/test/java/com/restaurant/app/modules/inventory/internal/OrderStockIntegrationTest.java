@@ -127,9 +127,32 @@ class OrderStockIntegrationTest {
         assertThat(stockOf(beef)).isEqualByComparingTo("90");
         assertThat(stockOf(cheese)).isEqualByComparingTo("99");
 
+    }
+
+    @Test
+    @DisplayName("Anular después del conteo devuelve también el producto que el conteo cubrió")
+    void cancelledAfterTheCount() {
+        OrderPaidEvent sale = sale(anHourAgo(), beef, cheese);
+        count(beef, "90");
+        kardexService.processOrderDeduction(sale);
+
         kardexService.processOrderCancellation(cancel(sale, "RESTOCK"));
-        assertThat(stockOf(beef)).isEqualByComparingTo("90");
+
+        assertThat(stockOf(beef)).isEqualByComparingTo("91");
         assertThat(stockOf(cheese)).isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("Anular antes del conteo no devuelve el producto: el conteo ya lo incluía")
+    void cancelledBeforeTheCount() {
+        OrderPaidEvent sale = sale(anHourAgo(), beef);
+        Instant cancelledAt = Instant.now().minusSeconds(60);
+        count(beef, "90");
+        kardexService.processOrderDeduction(sale);
+
+        kardexService.processOrderCancellation(cancel(sale, "RESTOCK", cancelledAt));
+
+        assertThat(stockOf(beef)).isEqualByComparingTo("90");
     }
 
     @Test

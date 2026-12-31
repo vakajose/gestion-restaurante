@@ -8,6 +8,8 @@ import type {
   CreatePlatformAdminRequest,
   DashboardOverviewDto,
   EnvironmentOverviewDto,
+  FailedProcessDto,
+  FailedProcessStatus,
   GrantGraceRequest,
   HealthOverviewDto,
   LoggerEntryDto,
@@ -371,6 +373,16 @@ export const operationsApi = {
 
   getEnvironment(): Promise<EnvironmentOverviewDto> {
     return apiRequest<EnvironmentOverviewDto>('/api/v1/backoffice/observability/environment');
+  },
+
+  listFailedProcesses(
+    query: { tenantId?: string; status?: FailedProcessStatus; page: number; size: number },
+  ): Promise<PageResponse<FailedProcessDto>> {
+    return apiRequest<PageResponse<FailedProcessDto>>('/api/v1/backoffice/observability/failed-processes', { query });
+  },
+
+  retryFailedProcess(id: string): Promise<void> {
+    return apiRequest<void>(`/api/v1/backoffice/observability/failed-processes/${id}/retry`, { method: 'POST' });
   },
 
   searchAuditLogs(query: AuditLogQuery = {}): Promise<PageResponse<AuditLogDto>> {

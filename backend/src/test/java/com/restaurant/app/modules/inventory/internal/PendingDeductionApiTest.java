@@ -91,6 +91,8 @@ class PendingDeductionApiTest {
             .andExpect(jsonPath("$.content[0].products").value("2 × Hamburguesa"))
             .andExpect(jsonPath("$.content[0].status").value("NEEDS_ATTENTION"))
             .andExpect(content().string(not(containsString("detalle interno"))));
+        mockMvc.perform(as("inventory:read", get(PATH).param("status", "RETRYING")))
+            .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     @Test
@@ -108,7 +110,7 @@ class PendingDeductionApiTest {
                 List.of(new ModifierItemSummary(UUID.randomUUID(), "Extra", beef, BigDecimal.ONE)))),
             BigDecimal.TEN, "CASH", Instant.now().minusSeconds(3600)));
 
-        mockMvc.perform(as("inventory:read", get(PATH).param("coveredByCount", "true")))
+        mockMvc.perform(as("inventory:read", get(PATH).param("status", "COVERED_BY_COUNT")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalElements").value(1))
             .andExpect(jsonPath("$.content[0].ticketNumber").value("T-9"))

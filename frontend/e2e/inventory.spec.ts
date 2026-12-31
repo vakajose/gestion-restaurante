@@ -56,4 +56,19 @@ test.describe('Inventario y Almacén PB-100 (4 Pestañas y Extensiones)', () => 
     await expect(page.locator('[data-testid="adj-dir-in"]')).toBeVisible();
     await expect(page.locator('[data-testid="confirm-writeoff-btn"]')).toBeVisible();
   });
+
+  test('debe abrir Ventas sin descontar como subnivel de Kardex y Bajas y volver', async ({ page }) => {
+    await page.goto('/inventory');
+    await page.locator('[data-testid="tab-kardex"]').click();
+    await page.locator('[data-testid="open-pending-deductions-btn"] button').click();
+
+    await expect(page.locator('[data-testid="extension-pending-deductions"]')).toBeVisible();
+    await expect(page.getByText('Estas ventas se cobraron, pero su stock aún no se descontó.')).toBeVisible();
+    await page.locator('[data-testid="pending-deductions-filter"]').selectOption('covered');
+    await expect(page.getByText('No se descontaron porque un conteo posterior ya corrigió su stock.')).toBeVisible();
+    await expect(page.getByText('No se pudieron cargar las ventas.')).toHaveCount(0);
+
+    await page.locator('[data-testid="module-context-back-btn"]').click();
+    await expect(page.locator('[data-testid="kardex-table"]')).toBeVisible();
+  });
 });

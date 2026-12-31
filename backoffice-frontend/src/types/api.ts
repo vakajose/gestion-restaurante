@@ -459,6 +459,22 @@ export interface AuditLogDto {
   createdAt: string;
 }
 
+export type FailedProcessStatus = 'RETRYING' | 'NEEDS_ATTENTION' | 'RESOLVED';
+
+export interface FailedProcessDto {
+  id: string;
+  tenantId: string;
+  tenantName: string | null;
+  process: string;
+  label: string | null;
+  detail: string | null;
+  occurredAt: string;
+  status: FailedProcessStatus;
+  retries: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+}
+
 export interface PageResponse<T> {
   content: T[];
   totalElements: number;

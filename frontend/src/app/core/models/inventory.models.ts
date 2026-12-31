@@ -584,3 +584,14 @@ export const MOVEMENT_REASON_OPTIONS: {
     description: 'Unidades sin costo entregadas por proveedor (costo 0).',
   },
 ];
+
+export type PendingDeductionStatus = 'RETRYING' | 'NEEDS_ATTENTION' | 'COVERED_BY_COUNT';
+
+/** Venta que no descontó stock. `countedAt` solo existe si la cubrió un conteo posterior. */
+export interface PendingDeductionDto {
+  ticketNumber: string;
+  soldAt: string;
+  products: string;
+  status: PendingDeductionStatus;
+  countedAt: string | null;
+}
