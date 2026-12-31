@@ -81,7 +81,7 @@ flowchart LR
     ValStrat --> Persist["Actualizacion ACID:\ninventory_lots + branch_stock + kardex_movements"]
 ```
 
-1. **Invariante de escritura única:** `PUT /api/v1/inventory/items/{id}` prohíbe modificar `currentStock`; todo cambio de saldo pasa por `StockLedgerEngine` ordenando los `inventoryItemId` ascendentemente antes de bloquear filas en `branch_stock`.
+1. **Invariante de escritura única:** `PUT /api/v1/inventory/items/{id}` prohíbe modificar `currentStock`; todo cambio de saldo pasa por `StockLedgerEngine` ordenando los `inventoryItemId` ascendentemente antes de bloquear filas en `branch_stock`. Un pedido bloquea de una vez todos sus productos, primero en `branch_stock` y después en `inventory_items`, sin leer el saldo antes del bloqueo (`BUG-1111`).
 2. **Lotes y Vencimientos (`inventory_lots`):**
    - Trazabilidad por `(tenant_id, branch_id, inventory_item_id, lot_code)` con `received_date` (`LocalDate`), `expiration_date` (`LocalDate` opcional/obligatoria según política), `unit_cost` propio del lote y `current_quantity`.
    - En cargas rápidas sobre artículos con `track_lots = true` sin código digitado, se autogenera `AUTO-YYYYMMDD`.

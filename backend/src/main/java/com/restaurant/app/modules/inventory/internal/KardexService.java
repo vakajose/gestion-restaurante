@@ -112,6 +112,7 @@ class KardexService implements InventoryPublicApi {
         ConsumptionResolverPort resolver = getConsumptionResolver();
 
         log.info("Procesando deducción polimórfica para ticket {} ({} ítems)...", event.ticketNumber(), event.items().size());
+        stockLedgerEngine.lockForOrder(tenantId, branchId, collectQuantities(tenantId, event.items(), resolver).keySet());
         for (OrderItemSummary orderItem : event.items()) {
             Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
                 ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
@@ -179,7 +180,7 @@ class KardexService implements InventoryPublicApi {
 
         if ("RESTOCK_OR_DAMAGE".equals(cancellationPolicy)) {
             boolean restock = "RESTOCK".equals(stockDisposition);
-            Map<UUID, BigDecimal> qtyByItemId = collectCancellationQuantities(tenantId, event.items(), resolver);
+            Map<UUID, BigDecimal> qtyByItemId = collectQuantities(tenantId, event.items(), resolver);
             if (restock) {
                 stockLedgerEngine.processOrderReversalBatch(tenantId, branchId, orderId, qtyByItemId, "RETURN_IN", null);
             } else {
@@ -189,10 +190,10 @@ class KardexService implements InventoryPublicApi {
         }
 
         if (!wasPrepared) {
-            Map<UUID, BigDecimal> qtyByItemId = collectCancellationQuantities(tenantId, event.items(), resolver);
+            Map<UUID, BigDecimal> qtyByItemId = collectQuantities(tenantId, event.items(), resolver);
             stockLedgerEngine.processOrderReversalBatch(tenantId, branchId, orderId, qtyByItemId, "CANCELLATION_REVERSAL", null);
         } else if ("STRICT_WASTE".equalsIgnoreCase(wastePolicy)) {
-            Map<UUID, BigDecimal> qtyByItemId = collectCancellationQuantities(tenantId, event.items(), resolver);
+            Map<UUID, BigDecimal> qtyByItemId = collectQuantities(tenantId, event.items(), resolver);
             stockLedgerEngine.recordWasteAuditBatch(tenantId, branchId, orderId, qtyByItemId, "WASTE_ADJUSTMENT", null);
         } else {
             for (OrderItemSummary orderItem : event.items()) {
@@ -212,7 +213,7 @@ class KardexService implements InventoryPublicApi {
         }
     }
 
-    private Map<UUID, BigDecimal> collectCancellationQuantities(
+    private Map<UUID, BigDecimal> collectQuantities(
         UUID tenantId,
         List<OrderItemSummary> items,
         ConsumptionResolverPort resolver

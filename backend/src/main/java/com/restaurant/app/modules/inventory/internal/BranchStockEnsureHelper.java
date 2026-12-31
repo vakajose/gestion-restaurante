@@ -11,7 +11,6 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Component
 class BranchStockEnsureHelper {
@@ -34,11 +33,7 @@ class BranchStockEnsureHelper {
         }
 
         Set<UUID> sortedIds = new TreeSet<>(itemIds);
-        Set<UUID> existingIds = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, sortedIds)
-            .stream()
-            .map(BranchStock::getInventoryItemId)
-            .collect(Collectors.toSet());
+        Set<UUID> existingIds = branchStockRepository.findStockedItemIds(tenantId, branchId, sortedIds);
 
         for (UUID itemId : sortedIds) {
             if (existingIds.contains(itemId)) {
@@ -51,9 +46,7 @@ class BranchStockEnsureHelper {
     private void ensureSingleRow(UUID tenantId, UUID branchId, UUID itemId) {
         try {
             requiresNewTemplate.executeWithoutResult(status -> {
-                if (branchStockRepository
-                    .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, itemId)
-                    .isEmpty()) {
+                if (branchStockRepository.findStockedItemIds(tenantId, branchId, Set.of(itemId)).isEmpty()) {
                     BranchStock created = new BranchStock(
                         tenantId,
                         branchId,
@@ -65,9 +58,7 @@ class BranchStockEnsureHelper {
                 }
             });
         } catch (DataIntegrityViolationException ex) {
-            if (branchStockRepository
-                .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, itemId)
-                .isEmpty()) {
+            if (branchStockRepository.findStockedItemIds(tenantId, branchId, Set.of(itemId)).isEmpty()) {
                 BranchStock fallback = new BranchStock(
                     tenantId,
                     branchId,

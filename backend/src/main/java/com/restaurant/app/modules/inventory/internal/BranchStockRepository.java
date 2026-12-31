@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 interface BranchStockRepository extends JpaRepository<BranchStock, UUID> {
@@ -17,6 +18,19 @@ interface BranchStockRepository extends JpaRepository<BranchStock, UUID> {
     Optional<BranchStock> findByTenantIdAndBranchIdAndInventoryItemId(UUID tenantId, UUID branchId, UUID inventoryItemId);
 
     List<BranchStock> findByTenantIdAndBranchIdAndInventoryItemIdIn(UUID tenantId, UUID branchId, Collection<UUID> inventoryItemIds);
+
+    /** Solo identificadores: cargar la entidad antes de bloquearla dejaría una versión vieja en la sesión. */
+    @Query("""
+        SELECT bs.inventoryItemId FROM BranchStock bs
+        WHERE bs.tenantId = :tenantId
+          AND bs.branchId = :branchId
+          AND bs.inventoryItemId IN :itemIds
+        """)
+    Set<UUID> findStockedItemIds(
+        @Param("tenantId") UUID tenantId,
+        @Param("branchId") UUID branchId,
+        @Param("itemIds") Collection<UUID> itemIds
+    );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

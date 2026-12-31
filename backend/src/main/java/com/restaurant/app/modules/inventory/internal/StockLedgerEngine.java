@@ -11,6 +11,8 @@ import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.inventory.api.InventoryLotStatus;
 import com.restaurant.app.modules.inventory.api.MovementReason;
 import com.restaurant.app.modules.inventory.api.RotationPolicy;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -50,6 +52,7 @@ class StockLedgerEngine {
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
     private final ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider;
     private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final EntityManager entityManager;
 
     StockLedgerEngine(
         InventoryItemRepository inventoryItemRepository,
@@ -61,7 +64,8 @@ class StockLedgerEngine {
         List<StockValuationStrategy> valuationStrategies,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider,
         ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider,
-        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider
+        ObjectProvider<ApplicationEventPublisher> eventPublisherProvider,
+        EntityManager entityManager
     ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.branchStockRepository = branchStockRepository;
@@ -73,6 +77,7 @@ class StockLedgerEngine {
         this.branchPublicApiProvider = branchPublicApiProvider;
         this.configurationPublicApiProvider = configurationPublicApiProvider;
         this.eventPublisherProvider = eventPublisherProvider;
+        this.entityManager = entityManager;
     }
 
     InboundResult recordInitialStock(
@@ -124,7 +129,7 @@ class StockLedgerEngine {
 
         branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
         Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
-        Map<UUID, InventoryItem> itemsById = loadItemsMap(tenantId, sortedItemIds);
+        Map<UUID, InventoryItem> itemsById = lockItems(tenantId, sortedItemIds);
 
         LocalDate branchToday = resolveBranchToday(branchId);
         ValuationMethod valuationMethod = resolveValuationMethod(tenantId);
@@ -241,6 +246,17 @@ class StockLedgerEngine {
         return orderedResults;
     }
 
+    /** Reserva de una vez, y siempre en el mismo orden, todo lo que tocará un pedido de varias líneas. */
+    void lockForOrder(UUID tenantId, UUID branchId, Set<UUID> itemIds) {
+        if (itemIds.isEmpty()) {
+            return;
+        }
+        Set<UUID> sortedItemIds = new TreeSet<>(itemIds);
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
+        lockBranchStocks(tenantId, branchId, sortedItemIds);
+        lockItems(tenantId, sortedItemIds);
+    }
+
     List<OutboundResult> processOutboundBatch(
         UUID tenantId,
         UUID branchId,
@@ -258,7 +274,7 @@ class StockLedgerEngine {
 
         branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
         Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
-        Map<UUID, InventoryItem> itemsById = loadItemsMap(tenantId, sortedItemIds);
+        Map<UUID, InventoryItem> itemsById = lockItems(tenantId, sortedItemIds);
 
         LocalDate branchToday = resolveBranchToday(branchId);
         ValuationMethod valuationMethod = resolveValuationMethod(tenantId);
@@ -410,6 +426,7 @@ class StockLedgerEngine {
 
         branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
         lockBranchStocks(tenantId, branchId, sortedItemIds);
+        lockItems(tenantId, sortedItemIds);
 
         List<CountAdjustmentCommand> sortedCommands = commands.stream()
             .sorted(Comparator.comparing(CountAdjustmentCommand::inventoryItemId)
@@ -645,9 +662,16 @@ class StockLedgerEngine {
             .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a, LinkedHashMap::new));
     }
 
-    private Map<UUID, InventoryItem> loadItemsMap(UUID tenantId, Set<UUID> itemIds) {
-        return inventoryItemRepository.findByTenantIdAndIdIn(tenantId, itemIds).stream()
-            .collect(Collectors.toMap(InventoryItem::getId, i -> i, (a, b) -> a));
+    /**
+     * El total de la empresa lo actualizan todas las sucursales: se bloquea antes de recalcularlo.
+     * Se relee porque otro paso de la misma venta (la receta del plato) pudo cargar una versión anterior.
+     */
+    private Map<UUID, InventoryItem> lockItems(UUID tenantId, Set<UUID> itemIds) {
+        List<InventoryItem> items = inventoryItemRepository.findByTenantIdAndIdIn(tenantId, itemIds).stream()
+            .sorted(Comparator.comparing(InventoryItem::getId))
+            .toList();
+        items.forEach(item -> entityManager.refresh(item, LockModeType.PESSIMISTIC_WRITE));
+        return items.stream().collect(Collectors.toMap(InventoryItem::getId, i -> i, (a, b) -> a));
     }
 
     private List<IndexedCommand<InboundCommand>> indexAndSortInbound(List<InboundCommand> commands) {
@@ -767,7 +791,7 @@ class StockLedgerEngine {
         Set<UUID> sortedItemIds = new TreeSet<>(qtyByItemId.keySet());
         branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
         Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
-        Map<UUID, InventoryItem> itemsById = loadItemsMap(tenantId, sortedItemIds);
+        Map<UUID, InventoryItem> itemsById = lockItems(tenantId, sortedItemIds);
 
         LocalDate branchToday = resolveBranchToday(branchId);
         ValuationMethod valuationMethod = resolveValuationMethod(tenantId);
