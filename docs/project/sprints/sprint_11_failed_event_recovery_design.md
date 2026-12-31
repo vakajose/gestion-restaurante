@@ -1,0 +1,95 @@
+---
+title: "Especificación — Recuperación de descuentos y membresías fallidas"
+category: "sprint"
+status: "en revisión"
+date: "2026-12-31"
+tags:
+  - inventory
+  - subscriptions
+  - outbox
+  - sprint-11
+---
+
+# Recuperación de descuentos y membresías fallidas (`TASK-1138`)
+
+Decisión de arquitectura: [ADR-0046](../../adr/0046_failed_event_recovery.md). Aún no hay código.
+
+## 1. Problema
+
+Al cobrar una venta, Inventario descuenta el stock y Membresías activa el plan en procesos aparte. Si uno falla, el evento queda sin completar en `event_publication` y nada lo reintenta. La venta es correcta, pero el stock queda más alto o el socio sin su plan.
+
+Hay un segundo riesgo: anular una venta cuyo descuento falló **devuelve al stock algo que nunca salió**.
+
+## 2. Decisiones del usuario (31/12/2026)
+
+| Tema | Decisión |
+|---|---|
+| Fallas anteriores a esta mejora | No se recuperan. El stock se corrige con un conteo físico. |
+| Producto contado después de la venta | No se descuenta. Queda una nota con la fecha del conteo. |
+| Alcance | Inventario y membresías. Estadísticas, auditoría y altas de empresa quedan fuera. |
+| Quién resuelve tras 5 intentos | La plataforma ve el error y puede reintentar. El encargado ve en Inventario qué ventas no descontaron. |
+
+## 3. Reintento
+
+1. Procesos incluidos: descuento por venta, devolución por anulación, activación y cancelación de membresía por venta, y alta de socio.
+2. Hay hasta **5 reintentos**: a los 2 min, 10 min, 30 min, 2 h y 12 h. Después pasa a **Requiere atención**.
+3. Un evento que quedó a medias porque el servidor se apagó cuenta como fallido a los 10 minutos.
+4. Con varias instancias del backend, solo una reintenta a la vez.
+5. La plataforma puede reintentar a mano. Ese intento no reinicia el contador.
+
+## 4. Reglas de Inventario
+
+1. **Una venta se aplica una sola vez.** El descuento y su constancia se guardan en la misma transacción. Si la constancia existe, repetir no hace nada.
+2. **Conteo posterior.** Por producto y sucursal: si hay un conteo aplicado y creado después de la venta, o un ajuste manual posterior, ese producto no se descuenta y se anota. Los demás productos de la venta sí.
+   - Cuenta la fecha en que se **creó** el conteo, no la de aplicación: es cuando se comparó con el sistema.
+   - Vale también un conteo sin diferencias, que hoy no deja movimiento en el Kardex.
+   - Contar un solo lote cubre el producto completo.
+3. **Conteo en curso.** Si se descuenta una venta atrasada entre la creación y la aplicación de un conteo, este se rechaza y pide recalcularse. Sin esto se restaría dos veces.
+4. **Anulación.** Solo devuelve lo que la venta descontó de verdad:
+   - Descuento aplicado: devuelve como hoy, salvo los productos cubiertos por un conteo.
+   - Descuento pendiente y el producto vuelve al stock: ambos se cierran sin movimientos.
+   - Descuento pendiente y el producto se perdió: primero se descuenta y luego se registra la merma.
+5. El movimiento lleva la fecha en que se registra e indica la fecha original de la venta. No se modifican días ya cerrados.
+
+## 5. Reglas de Membresías
+
+1. Una línea de venta activa el plan una sola vez, como hoy.
+2. Si la venta ya se anuló, el plan no se activa.
+3. **Por confirmar:** el plan empieza el día en que se activa, como hoy, para que el socio no pierda los días en que no pudo entrar.
+
+## 6. Diseño técnico
+
+- **`core.recovery`** (nuevo, hexagonal estricta):
+  - `domain`: `RecoverableProcess` con sus estados `RETRYING`, `NEEDS_ATTENTION` y `RESOLVED`, y la política de espera.
+  - `application`: registrar fallo, marcar resuelto, reintentar los vencidos y reintentar a mano.
+  - `infrastructure`: tarea programada, JPA y adaptador de Spring Modulith.
+  - `.api`: `ProcessFailureRecorder` y `FailedProcessQueryApi`.
+- **Reenvío:** se usa el de Spring Modulith, filtrado por los identificadores vencidos. No se usa su lote por defecto: aplica el límite antes del filtro, y las fallas excluidas podrían bloquear a las demás.
+- **Identificador fijo por oyente** (`@ApplicationModuleListener(id = …)`): renombrar una clase no pierde eventos, y las fallas antiguas quedan fuera porque tienen otro identificador.
+- **Migración `V65`** (número por reservar al implementar):
+  - `failed_processes`: empresa, sucursal, proceso, referencia, ticket, intentos, próximo intento, último error y estado. Única por proceso y referencia.
+  - `order_stock_applications`: empresa, venta, operación y resultado por producto (`APPLIED`, `COVERED_BY_COUNT`, `CANCELLED_BEFORE_APPLY`). Única por empresa, venta y operación.
+- **Ventas anteriores a `V65`:** no tienen constancia. Para anularlas se usa el Kardex: si hay salida por esa venta, se devuelve.
+- **API:** `GET /platform/failed-processes` y `POST /platform/failed-processes/{id}/retry` (plataforma); `GET /inventory/pending-deductions` (permiso de lectura de Inventario, solo sus sucursales).
+
+## 7. Pantallas
+
+Se prototipan en Stitch antes de construirlas.
+
+- **Backoffice → Observabilidad → Procesos fallidos:** empresa, proceso, ticket, intentos, último error y botón Reintentar.
+- **ERP → Inventario → Ventas sin descontar:** ticket, fecha, productos, estado y, si aplica, la nota del conteo. Solo lectura y sin errores técnicos. La opción muestra un número cuando algo requiere atención.
+
+## 8. Pruebas mínimas
+
+| Nivel | Casos |
+|---|---|
+| Dominio | Esperas y paso a Requiere atención; conteo anterior, posterior y en el mismo instante. |
+| Integración | Falla y se recupera; repetir no duplica; apagado a medias; anulación con descuento pendiente; conteo sin diferencias; conteo en curso rechazado; venta anulada no activa plan; una falla antigua no se reintenta. |
+| PostgreSQL | Dos instancias reintentando a la vez descuentan una sola vez. |
+| Componentes | Ambas listas: vacía, con datos y sin permiso. |
+
+## 9. Orden de construcción
+
+1. Constancia por venta y anulación correcta. Resuelve por sí sola el stock inflado al anular.
+2. Reintento automático de Inventario y Membresías.
+3. Pantallas del Backoffice y del ERP.
