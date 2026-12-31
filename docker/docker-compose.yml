@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:19-alpine
+    image: postgres:19.0-alpine3.25
     container_name: restaurant-postgres-dev
     restart: unless-stopped
     ports:

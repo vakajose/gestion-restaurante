@@ -42,7 +42,7 @@ flowchart TB
             subgraph PUB["Subred Pública: 10.0.0.0/24 — NSG: nsg-erp-apps"]
                 VM1["VM 1: Ampere A1 (1 OCPU / 8 GB RAM / 60 GB)<br/>Oracle Linux 9 aarch64 + IP Privada 10.0.0.10<br/>IP Pública Reservada + firewalld + fail2ban<br/>Ingress: 80/tcp, 443/tcp+udp, 22/tcp"]
                 subgraph STACK1["Docker CE (/opt/gestion-restaurante)"]
-                    CADDY["Caddy 2.9 (TLS Let's Encrypt automático)<br/>Sin acceso a docker.sock"]
+                    CADDY["Caddy 2.11 (TLS Let's Encrypt automático)<br/>Sin acceso a docker.sock"]
                     PROD["Prod Stack (24/7):<br/>Backend + ERP Nginx + Backoffice Nginx + Dozzle"]
                     STG["Staging Stack (--profile staging):<br/>Apagado por defecto (0 MB RAM)"]
                 end
@@ -72,7 +72,7 @@ flowchart TB
     VM1 -->|"S3 API (core.storage)"| B_MEDIA_P
     VM1 -->|"S3 API (Staging)"| B_MEDIA_S
     VM2 -->|"Backups .sql.gz.gpg"| SGW --> B_BAK
-    VM2 -->|"Pull postgres:19-alpine / dnf"| NAT
+    VM2 -->|"Pull postgres:19.0-alpine3.25 / dnf"| NAT
 ```
 
 ---
