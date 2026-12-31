@@ -83,7 +83,7 @@ flowchart TB
     Scheduling -->|"BranchPublicApi"| Company
     Compensation -->|"StaffPublicApi / StaffArchiveGuard"| Staff
     Compensation -->|"SchedulingPublicApi"| Scheduling
-    Compensation -->|"SubscriptionPublicApi"| Subscriptions
+    Compensation -->|"SubscriptionPublicApi / ContractDisciplinesApi"| Subscriptions
     Compensation -->|"BranchPublicApi / ConfigurationPublicApi"| Company
     Analytics -->|"SubscriptionPublicApi / CompensationPublicApi / InventoryPublicApi"| Compensation
     Backoffice -.->|"TenantEntitlementChangedEvent"| CoreEntitlements
@@ -137,7 +137,8 @@ com.restaurant.app
     ├── analytics (AnalyticsReportController, AnalyticsReportService)
     ├── compensation
     │   ├── api (CompensationPublicApi, CompensationMode, SettlementStatus, DTOs)
-    │   └── internal (CompensationController, CompensationServiceImpl, AttendanceDeduplicator,
+    │   └── internal (domain/application/infrastructure: atribución de ingresos `TASK-1125`;
+    │                 CompensationController, CompensationServiceImpl, AttendanceDeduplicator,
     │                 ShiftAttendanceEvaluator, CompensationCalculator, CompensationStaffArchiveGuard,
     │                 entity: StaffCompensationPolicy, StaffSettlementBatch, StaffSettlementItem)
     ├── scheduling

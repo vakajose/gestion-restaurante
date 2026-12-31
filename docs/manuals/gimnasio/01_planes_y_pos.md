@@ -18,6 +18,13 @@
 4. En **Reglas de Asignación Automática**, pulsa **+ Añadir Regla** para enlazar un servicio o paquete existente usando el buscador, o haz clic en **+ Crear Servicio equivalente y asociar** para crear el servicio vendible de caja en ese mismo instante sin salir de la pantalla.
 5. Si ofreces **1 día de prueba gratuita** al registrar un socio nuevo, añade una regla de tipo **Alta de Nuevo Socio**.
 
+6. **Planes con varias disciplinas** (paso opcional **Disciplinas y reparto del plan**): pulsa **Agregar disciplina** por cada una que incluya el plan. El sistema reparte el porcentaje por igual y puedes cambiarlo; el total debe sumar **100 %**. Para cada disciplina puedes indicar:
+   - **Orden:** la de arriba tiene prioridad cuando un ingreso puede contar a varias.
+   - **Horario:** **Libre** (vale a cualquier hora del turno) o **De referencia** (vale cerca del inicio de la clase).
+   - **Cupo diario** y **Salón**, si aplican.
+   - Si una disciplina tiene porcentaje y ningún colaborador en los próximos 14 días, o tiene 0 % y sus colaboradores cobran por valor de sesión, verás un aviso antes de guardar.
+   - Los planes que sirven en **varias sucursales** solo admiten disciplinas comunes a todas.
+
 > 💡 **Productos físicos y bebidas:** El agua, suplementos o accesorios siguen registrándose como artículos físicos con control de inventario y conviven en el mismo Punto de Venta.
 
 ---

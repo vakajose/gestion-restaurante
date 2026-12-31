@@ -32,6 +32,7 @@ status: "verified"
     - `/finance` (`finance:reports` | `finance:shifts_supervisor` | `finance:expenses_approve` | `reports:view`): Arqueos, histórico multicriterio, drill-down y exportador CSV (`csv-exporter.ts`).
     - `/company` (`company:read`): Datos de empresa, sucursales, pestaña **Usuarios** (`users:read`), **Roles** y **Papelera Centralizada** (`company:recycle_bin`).
     - `/staff` (`staff:read` | `staff:write` | `compensation:read`): **Personal** multi-vertical con 3 pestañas desacopladas (*Colaboradores*, *Coberturas y Excepciones*, *Evaluación y Pagos*); redirección limpia desde `/coaches` (`ADR-0041`).
+    - Atribución multidisciplina (`TASK-1125`): regla de la sucursal en `/staff` (*Políticas de Pago*), paso *Disciplinas y reparto del plan* en `/subscriptions/plans`, y en `/subscriptions/reception` la disciplina de cada ingreso con *Ajustar* y los *Horarios* del contrato. Cada panel es un componente propio de su pantalla, sobre `AttributionService`.
     - `/scheduling` (`scheduling:read` | `scheduling:write`): **Horarios y Turnos** con Calendario semanal/cronológico, Plantillas de Turnos, Disciplinas y Salones (`ADR-0041`).
     - `/settings/parameters` (`settings:read`): Consola humanizada de parámetros (`24` parámetros) con ayuda contextual.
     - `/settings/reporting` (`settings:read`): Plantillas de comprobantes HTML y estación de impresión térmica ESC/POS (`BROWSER_IFRAME`, `WEB_BLUETOOTH`, `WEB_USB_SERIAL`, `NETWORK_TCP`).

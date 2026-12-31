@@ -926,6 +926,64 @@ erDiagram
     }
 ```
 
+## 3. Planes Multidisciplina y Atribución de Ingresos (`V67`, `TASK-1125`)
+
+```mermaid
+erDiagram
+    membership_plans ||--o{ membership_plan_disciplines : "habilita"
+    customer_subscriptions ||--o{ customer_subscription_schedules : "horario_habitual"
+    attendance_logs ||--o{ attendance_discipline_attributions : "ajuste_manual"
+    branches ||--o| compensation_attribution_rules : "regla_unica"
+
+    membership_plan_disciplines {
+        uuid id PK
+        uuid tenant_id FK
+        uuid plan_id FK
+        uuid discipline_id "modules.scheduling"
+        uuid space_id "Nullable"
+        varchar schedule_enforcement_mode "OPEN|REFERENTIAL|STRICT"
+        int daily_limit "Nullable"
+        int attribution_priority
+        numeric revenue_weight_pct "0-100"
+    }
+
+    customer_subscription_schedules {
+        uuid id PK
+        uuid tenant_id FK
+        uuid subscription_id FK
+        uuid discipline_id
+        uuid shift_template_id "Nullable"
+        time preferred_start_time "Nullable"
+        time preferred_end_time "Nullable"
+        int days_of_week_mask "0 = todos"
+        uuid space_id "Nullable"
+    }
+
+    attendance_discipline_attributions {
+        uuid id PK
+        uuid tenant_id FK
+        uuid attendance_log_id FK
+        uuid discipline_id "UK con attendance_log_id"
+        uuid attributed_by
+        timestamptz attributed_at
+        varchar notes
+    }
+
+    compensation_attribution_rules {
+        uuid branch_id PK
+        uuid tenant_id FK
+        varchar chain "orden de pasos"
+        varchar ordering_mode
+        int pre_minutes
+        int post_minutes "Nullable"
+        boolean allow_cashier
+    }
+```
+
+- Solo se guardan los **ajustes manuales**; la atribución automática se calcula al consultar o liquidar. `attendance_logs` no cambia y los cortes pagados conservan su foto.
+- `discipline_id` y `space_id` no llevan clave foránea: pertenecen a `modules.scheduling`.
+- De la especificación se omitieron `fixed_allocation_amount`, `is_active` y `attribution_source` por no tener uso todavía.
+
 ## Enlaces Relacionados
 
 - [ERD del Plano Backoffice (9 tablas V17–V22)](../../../backoffice/architecture/domain_and_erd_subscriptions.md)

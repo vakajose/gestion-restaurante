@@ -17,6 +17,16 @@
 
 ---
 
+### Disciplina de cada ingreso y horarios del socio
+
+Solo para socios con planes que incluyen varias disciplinas (ver [Manual 04](./04_pago_a_entrenadores_por_disciplina.md)):
+
+- En la **Bitácora de Ingresos**, cada ingreso muestra la disciplina a la que cuenta, o **Pendiente de revisión**. La ven quienes pueden consultar pagos o ajustar ingresos.
+- Para corregirla, pulsa **Ajustar**, marca la disciplina (o varias) y **Guardar ajuste**. Con **Volver a cálculo automático** deshaces tu cambio.
+- En **Suscripciones de Socios**, el botón **Horarios** anota a qué hora suele venir el socio a cada disciplina (días, turno u horario propio y salón). Es opcional.
+
+---
+
 ## Paso 2 · Panel **Ingresos en Vivo**
 
 1. Haz clic en el botón **En Vivo** de la barra superior derecha (visible cuando la sede tiene control de acceso activo).

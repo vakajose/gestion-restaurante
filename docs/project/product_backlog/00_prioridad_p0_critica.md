@@ -25,7 +25,7 @@ status: "active"
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado | Planificación |
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-117** | `INI-01` | Rediseño de Wiki y Manuales para Usuario Final (Investigación de Estrategias + Formato Visual/Multimedia) | `En Curso` | **Sprint 11 (Prioridad #1)** |
-| **PB-120** | `INI-01` | Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | `En Co-Diseño` | **Sprint 11 (Prioridad #2)** |
+| **PB-120** | `INI-01` | Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | `Implementado` | **Sprint 11 (Prioridad #2)** |
 
 ---
 
@@ -48,7 +48,7 @@ status: "active"
 ### PB-120 [`INI-01`] [COMPENSATION/SCHEDULING/GYM]: Planes Multi-Disciplina, Multi-Ingreso Diario y Motor Pluggable de Atribución/Valorización
 - **Iniciativa:** `INI-01` — Plataforma Multi-Rubro, Experiencia Operativa y Capacitación de Clientes
 - **Prioridad:** `P0 - Crítica (Inmediata post-capacitación — Sprint 11)`
-- **Estado:** `Especificación v4 Consolidada (TASK-1124 [x] — lista para Build + Stitch TASK-1125)`
+- **Estado:** `Implementado (TASK-1125 [x], 31/12/2026); pendiente de validación con el cliente`
 - **Contexto:** Soporte agnóstico para **$1..N$ disciplinas** (ej. área abierta sin horario fijo coexistiendo con clases dirigidas), planes combinados y planes multi-ingreso diario, resolviendo atribución justa a coaches y valorización sin fricción al socio.
 - **Alcance Congelado para Ingeniería (Sprint 11 — `TASK-1125` con prototipado obligatorio en Google Stitch):**
   1. **Capa 0 Estructural:** Vínculo `Plan ↔ Disciplinas/Salones` (`membership_plan_disciplines`), horarios **en el contrato del socio** (`customer_subscription_schedules`, modificables en cualquier momento) y overrides `1:N` en tabla hija **`attendance_discipline_attributions`** (dejando `attendance_logs` intacta).

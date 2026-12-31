@@ -98,6 +98,10 @@ status: "verified"
 | `failed_processes` | `V65` | Procesos de Inventario y Membresías que fallaron, con reintentos, estado y regla vigente al fallar |
 | `order_stock_applications` | `V65` | Constancia de que una venta o su anulación ya se procesó en el stock |
 | `order_stock_application_lines` | `V65` | Resultado por producto: aplicado, cubierto por un conteo o anulado antes de aplicarse |
+| `membership_plan_disciplines` | `V67` | Disciplinas que habilita cada plan: prioridad, cupo diario, horario y reparto (%) |
+| `customer_subscription_schedules` | `V67` | Horario habitual del socio en cada contrato |
+| `attendance_discipline_attributions` | `V67` | Ajustes manuales de la disciplina de un ingreso |
+| `compensation_attribution_rules` | `V67` | Regla única por sucursal sobre cómo se cuentan los ingresos |
 | `event_publication` | `V2` | Outbox transaccional de eventos Spring Modulith |
 | `event_publication_archive` | `V2` | Histórico de eventos completados de Spring Modulith |
 

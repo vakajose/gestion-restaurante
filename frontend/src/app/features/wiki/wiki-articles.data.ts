@@ -669,7 +669,8 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 1. Ingresa a **Planes de Suscripción**, crea el plan eligiendo si funciona por **días calendario** o por **paquete de sesiones**, define las sucursales habilitadas, los días de la semana, el rango horario permitido, el límite de ingresos diarios y cuántos días de congelamiento admite.
 2. En **Reglas de Asignación Automática**, busca y enlaza el servicio del catálogo que activa el plan al venderse, o usa **+ Crear Servicio equivalente y asociar** para crear el producto vendible en ese mismo momento sin cambiar de pantalla. También puedes añadir una regla de **Alta de Nuevo Socio** si deseas otorgar una prueba gratuita al registro.
 3. Cuando registres o cobres la membresía en el **Punto de Venta**, selecciona al socio antes de confirmar el pago: su vigencia se activará de inmediato o quedará programada automáticamente para iniciar al vencer su plan actual.
-4. Si necesitas pausar un cobro para atender a otra persona o recibes un alta pendiente desde **Socios** o **Recepción**, usa los botones **En espera** y **En Espera (N)** para guardar y retomar ventas locales sin perder ningún artículo.
+4. Si el plan incluye varias disciplinas, complétalo en **Disciplinas y reparto del plan**: agrega cada una, ordénalas por prioridad y revisa que el reparto sume **100 %**. Los planes que sirven en varias sucursales solo admiten disciplinas comunes a todas.
+5. Si necesitas pausar un cobro para atender a otra persona o recibes un alta pendiente desde **Socios** o **Recepción**, usa los botones **En espera** y **En Espera (N)** para guardar y retomar ventas locales sin perder ningún artículo.
 
 > IMPORTANTE: Las membresías pagas no se activan sin un cobro confirmado en el Punto de Venta, salvo que cuentes con permiso especial de cortesía o con la autorización de un supervisor (por PIN presencial o solicitud remota). Si anulas una venta cuando el socio aún no registró asistencias en esa membresía, la suscripción se cancela automáticamente.
     `.trim(),
@@ -735,6 +736,7 @@ Configura qué puede ver y hacer cada integrante del equipo sin necesidad de sop
 1. En **Recepción y Vigencias** puedes buscar socios al instante, validar su entrada, revisar el motivo si un pase está vencido o congelado y consultar el historial diario de accesos.
 2. Haz clic en **En Vivo** en la barra superior para abrir el panel deslizante con cada marcación en tiempo real sin interrumpir lo que estás haciendo.
 3. Al abrir **Control de Acceso (Kiosco)**, se despliega en una pestaña independiente lista para pantalla completa donde los socios escanean su QR con la cámara o digitan su documento.
+4. En planes de varias disciplinas, la **Bitácora de Ingresos** muestra a cuál cuenta cada ingreso. Pulsa **Ajustar** para corregirlo, o **Horarios** en la suscripción para anotar a qué hora suele venir el socio.
 
 > [OFFLINE] Si la conexión cae momentáneamente, el kiosco y recepción registran la entrada de respaldo y la sincronizan al reconectar.
 
@@ -865,7 +867,15 @@ La pestaña **Políticas de Pago** separa la **regla de cálculo** de la persona
    - **Dividir entre días o sesiones asignados al plan:** reparte el precio pagado entre toda la duración o sesiones del plan, haya asistido o no el socio (valor referencial estable por sesión). Opcionalmente puedes indicar un **Divisor de días hábiles** menor a la duración del plan (ejemplo: 26 días hábiles al mes en lugar de 30 días calendario).
    - **Planes por sesiones y pases de 1 día:** el valor de cada sesión corresponde al precio pagado dividido entre las sesiones incluidas del plan (en un pase de 1 día equivale al 100% del precio pagado).
    - **Pruebas gratuitas y cortesías:** las asistencias con costo cero aparecen claramente identificadas con la etiqueta **Cortesía** (valor Bs. 0.00) para que siempre quede constancia de que el colaborador atendió a esos socios, sin distorsionar el cálculo monetario.
-3. Si una política ya no se usará en nuevos acuerdos, puedes **Desactivar** el registro (sin afectar asignaciones históricas) o **Archivar** cuando ya no tenga colaboradores asignados.
+3. Si eliges **Dividir entre días o sesiones asignados al plan**, decide también qué pasa cuando el socio entra varias veces el mismo día: **Repartir cuota diaria entre ingresos del mismo día** o **Sin tope diario**.
+4. Si una política ya no se usará en nuevos acuerdos, puedes **Desactivar** el registro (sin afectar asignaciones históricas) o **Archivar** cuando ya no tenga colaboradores asignados.
+
+## Planes con varias disciplinas: cómo se cuentan los ingresos
+En la tarjeta **Cómo se cuentan los ingresos** de **Políticas de Pago** eliges la regla de la sucursal. Con la recomendada, el sistema revisa primero el ajuste del operador, luego el horario habitual del socio y al final la prioridad del plan. Lo que no encaja queda **Pendiente de revisión** y no suma a ningún coach.
+
+![A qué disciplina cuenta cada ingreso](/assets/wiki-diagrams/como_se_cuenta_un_ingreso.svg)
+
+> IMPORTANTE: Si cambias las disciplinas o porcentajes de un plan, los períodos aún sin liquidar se calculan con los valores nuevos. Los cortes ya pagados no cambian.
 
 ## Auditar Coberturas y Evaluar en Vivo
 - En **Coberturas y Excepciones** (con paginación para períodos largos) verificas **Programados**, **Cubiertos**, **Suplencias** (indicando quién era el titular), **Ausencias** y **Cancelados** antes de liquidar.

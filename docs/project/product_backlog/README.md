@@ -41,7 +41,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
 | **PB-117** — Rediseño de Wiki y Manuales para Usuario Final *(Núcleo completado en Sprint 11; parámetros/IA pasan a Sprint 12)* | **P1** | `Fase 1 Completada` | Sprint 12 (`TASK-1113`/`1114`) | [Ver en P0](./00_prioridad_p0_critica.md#pb-117) |
-| **PB-120** — Planes Multi-Disciplina, Horarios en Contrato y Motor Pluggable Strategy+Chain de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | **P0** | `Spec v3 Lista` | **Sprint 11 (Bloque C)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-120) |
+| **PB-120** — Planes Multi-Disciplina, Horarios en Contrato y Motor Pluggable Strategy+Chain de Compensaciones *(evoluciona `PB-109`/`PB-110`)* | **P0** | `Implementado` | **Sprint 11 (Bloque C)** | [Ver en P0](./00_prioridad_p0_critica.md#pb-120) |
 | **PB-121** — Modo Estricto de Horarios, Salones y Cupo/Reserva de Clases en Control de Acceso (`STRICT_SCHEDULE_LOCK`) | **P1** | `En Backlog` | Sprints Futuros *(Post-`PB-120`)* | [Ver en P1](./01_prioridad_p1_alta.md#pb-121) |
 | **PB-109** — Personal Multi-Vertical y Compensación Operativa *(Etapa 2: marcación estricta y tramos avanzados)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-109) |
 | **PB-110** — Horarios, Turnos y Disciplinas *(Etapa 2: vínculo formal Planes ↔ Disciplinas)* | **P1** | `Etapa 1 Cerrada · Etapa 2 En Backlog` | Post-feedback UAT | [Ver en P1](./01_prioridad_p1_alta.md#pb-110) |
