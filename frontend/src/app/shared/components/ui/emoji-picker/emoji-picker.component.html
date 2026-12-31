@@ -1,6 +1,7 @@
 <div class="relative inline-block text-left">
   <!-- Botón disparador -->
   <button
+    #triggerBtn
     type="button"
     data-testid="emoji-picker-trigger"
     (click)="toggle()"
@@ -15,7 +16,7 @@
   <!-- Backdrop click-outside -->
   @if (isOpen()) {
     <div
-      class="fixed inset-0 z-40 bg-black/10 dark:bg-black/30 backdrop-blur-[0.5px]"
+      class="fixed inset-0 z-[9998] bg-black/10 dark:bg-black/30 backdrop-blur-[0.5px]"
       (click)="close()"
       aria-hidden="true"
     ></div>
@@ -23,7 +24,10 @@
     <!-- Popover Flotante -->
     <div
       data-testid="emoji-picker-popover"
-      class="absolute left-0 mt-1.5 z-50 w-72 sm:w-80 p-3 bg-white dark:bg-darkcard border border-border dark:border-darkborder rounded-[9px] shadow-xl text-bodytext dark:text-white animate-in fade-in zoom-in-95 duration-100"
+      [style.top.px]="position().top"
+      [style.left.px]="position().left"
+      [style.maxHeight.px]="position().maxHeight"
+      class="fixed z-[9999] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-3 bg-white dark:bg-darkcard border border-border dark:border-darkborder rounded-[9px] shadow-xl text-bodytext dark:text-white animate-in fade-in zoom-in-95 duration-100"
     >
       <!-- Cabecera / Buscador -->
       <div class="mb-2">

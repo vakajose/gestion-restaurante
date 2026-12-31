@@ -865,7 +865,8 @@ html, body {
 }
 
 .tecton-tab-enter {
-  animation: tectonFadeSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* `backwards`, no `both`: retener la animación encierra los `position: fixed` hijos bajo el Topbar (BUG-1108). */
+  animation: tectonFadeSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-temp-slot-in {

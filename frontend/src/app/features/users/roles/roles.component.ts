@@ -17,7 +17,13 @@ import {
   LifecycleExecutionRequest,
   LifecycleImpactDto,
 } from '../../../core/models/lifecycle.models';
-import { LifecycleImpactModalComponent } from '../../../shared/components/ui';
+import {
+  BadgeComponent,
+  ButtonComponent,
+  DrawerComponent,
+  LifecycleImpactModalComponent,
+  PageWrapperComponent,
+} from '../../../shared/components/ui';
 
 export interface PermissionGroup {
   module: string;
@@ -28,7 +34,16 @@ export interface PermissionGroup {
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, LifecycleImpactModalComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    BadgeComponent,
+    ButtonComponent,
+    DrawerComponent,
+    LifecycleImpactModalComponent,
+    PageWrapperComponent,
+  ],
   templateUrl: './roles.component.html',
 })
 export class RolesComponent implements OnInit {
@@ -338,6 +353,7 @@ export class RolesComponent implements OnInit {
   }
 
   openCollaboratorSecurityModal(user: UserSummaryDto): void {
+    this.message.set(null);
     this.activeCollaborator.set(user);
     this.selectedAuthorizedBranchIds.set(
       user.authorizedBranchIds && user.authorizedBranchIds.length > 0
@@ -361,6 +377,7 @@ export class RolesComponent implements OnInit {
   }
 
   toggleAuthorizedBranch(branchId: string): void {
+    this.collaboratorForm.markAsDirty();
     this.selectedAuthorizedBranchIds.update((list) => {
       if (list.includes(branchId)) {
         return list.filter((id) => id !== branchId);

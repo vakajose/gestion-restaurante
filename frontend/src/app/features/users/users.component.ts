@@ -13,12 +13,27 @@ import {
   LifecycleExecutionRequest,
   LifecycleImpactDto,
 } from '../../core/models/lifecycle.models';
-import { LifecycleImpactModalComponent } from '../../shared/components/ui';
+import {
+  BadgeComponent,
+  ButtonComponent,
+  DrawerComponent,
+  LifecycleImpactModalComponent,
+  PageWrapperComponent,
+} from '../../shared/components/ui';
 
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, LifecycleImpactModalComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    BadgeComponent,
+    ButtonComponent,
+    DrawerComponent,
+    LifecycleImpactModalComponent,
+    PageWrapperComponent,
+  ],
   templateUrl: './users.component.html',
 })
 export class UsersComponent implements OnInit {

@@ -1,19 +1,11 @@
-<div [class]="embedded() ? 'space-y-6' : 'p-6 max-w-7xl mx-auto space-y-6'">
-  <!-- Cabecera de Página -->
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <div>
-      <div class="flex items-center space-x-3">
-        <h1 class="text-2xl font-bold text-link dark:text-white tracking-tight">Gestión de Personal</h1>
-        <span class="bg-lightprimary text-primary text-xs font-semibold px-2.5 py-0.5 rounded-sm whitespace-nowrap shrink-0">
-          {{ users().length }} colaboradores
-        </span>
-      </div>
-      <p class="text-sm text-bodytext dark:text-darklink mt-1">
-        Administre los usuarios, roles y sucursales asignadas al personal de la empresa.
-      </p>
-    </div>
-
-    <div class="flex items-center gap-2.5">
+<div [class]="embedded() ? '' : 'p-6 max-w-7xl mx-auto'">
+<app-page-wrapper
+  title="Gestión de Personal"
+  subtitle="Administre los usuarios, roles y sucursales asignadas al personal de la empresa."
+  [fluid]="true"
+>
+    <div pageActions class="flex flex-wrap items-center gap-2.5">
+      <app-badge color="primary" [pill]="true">{{ users().length }} colaboradores</app-badge>
       @if (!embedded()) {
         <a
           routerLink="/users/roles"
@@ -37,7 +29,6 @@
         </button>
       }
     </div>
-  </div>
 
   <!-- Mensajes de feedback -->
   @if (message(); as msg) {
@@ -211,192 +202,174 @@
     }
   </div>
 
-  <!-- Modal Crear / Editar Colaborador -->
-  @if (isModalOpen()) {
-    <div
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div class="card w-full max-w-lg p-6 space-y-5 bg-white dark:bg-darkcard shadow-xl border border-border dark:border-darkborder rounded-lg">
-        <div class="flex items-center justify-between border-b border-border dark:border-darkborder pb-3">
-          <h2 class="text-lg font-bold text-link dark:text-white" data-testid="user-modal-title">
-            {{ editingUser() ? 'Editar Colaborador' : 'Nuevo Colaborador' }}
-          </h2>
-          <button
-            type="button"
-            (click)="closeModal()"
-            class="text-bodytext dark:text-darklink hover:text-link dark:hover:text-white"
+  <!-- Drawer Crear / Editar Colaborador -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="isModalOpen()"
+    [title]="editingUser() ? 'Editar Colaborador' : 'Nuevo Colaborador'"
+    subtitle="Datos de acceso, rol y sucursal del colaborador."
+    [isDirty]="userForm.dirty"
+    [hasFooter]="true"
+    (closed)="closeModal()"
+  >
+    <form id="user-form" [formGroup]="userForm" (ngSubmit)="saveUser()" class="space-y-4">
+      @if (message(); as modalMsg) {
+        @if (modalMsg.type === 'error') {
+          <div
+            data-testid="user-modal-error"
+            role="alert"
+            class="p-3 rounded-md text-xs bg-lighterror text-error border border-error/30 font-medium"
           >
-            ✕
-          </button>
-        </div>
-
-        <form [formGroup]="userForm" (ngSubmit)="saveUser()" class="space-y-4">
-          @if (message(); as modalMsg) {
-            @if (modalMsg.type === 'error') {
-              <div
-                data-testid="user-modal-error"
-                role="alert"
-                class="p-3 rounded-md text-xs bg-lighterror text-error border border-error/30 font-medium"
-              >
-                {{ modalMsg.text }}
-              </div>
-            }
-          }
-          <!-- Nombre Completo -->
-          <div>
-            <label for="input-user-fullname" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Nombre Completo (Opcional)
-            </label>
-            <input
-              id="input-user-fullname"
-              type="text"
-              formControlName="fullName"
-              placeholder="ej. Carlos Mendoza"
-              class="form-control w-full text-sm"
-              data-testid="input-fullname"
-            />
+            {{ modalMsg.text }}
           </div>
-
-          <!-- Nombre de usuario -->
-          <div>
-            <label for="input-user-username" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Nombre de Usuario <span class="text-error">*</span>
-            </label>
-            <input
-              id="input-user-username"
-              type="text"
-              formControlName="username"
-              placeholder="ej. carlos.mendoza"
-              class="form-control w-full text-sm"
-              data-testid="input-username"
-            />
-            @if (userForm.get('username')?.touched && userForm.get('username')?.invalid) {
-              <p class="text-xs text-error mt-1">El nombre de usuario es obligatorio (mínimo 3 caracteres).</p>
-            }
-          </div>
-
-          <!-- Teléfono de Contacto -->
-          <div>
-            <label for="input-user-phone" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Teléfono de Contacto (Opcional)
-            </label>
-            <input
-              id="input-user-phone"
-              type="tel"
-              formControlName="phoneNumber"
-              placeholder="ej. +591 71234567"
-              class="form-control w-full text-sm"
-              data-testid="input-phone"
-            />
-          </div>
-
-          <!-- Correo Electrónico -->
-          <div>
-            <label for="input-user-email" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Correo Electrónico (Opcional)
-            </label>
-            <input
-              id="input-user-email"
-              type="email"
-              formControlName="email"
-              placeholder="ej. carlos@restaurant.com"
-              class="form-control w-full text-sm"
-              data-testid="input-email"
-            />
-          </div>
-
-          <!-- Rol -->
-          <div>
-            <label for="select-user-role" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Rol en el Sistema <span class="text-error">*</span>
-            </label>
-            <select
-              id="select-user-role"
-              formControlName="role"
-              class="form-control w-full text-sm"
-              data-testid="select-role"
-            >
-              @for (r of availableRoles(); track r.code) {
-                <option [value]="r.code">{{ r.label }}</option>
-              }
-            </select>
-          </div>
-
-          <!-- Sucursal Asignada -->
-          <div>
-            <label for="select-user-branch" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Sucursal Asignada
-            </label>
-            <select
-              id="select-user-branch"
-              formControlName="branchId"
-              class="form-control w-full text-sm"
-              data-testid="select-branch"
-            >
-              <option value="">Todas las sucursales (Sin restricción)</option>
-              @for (b of branches(); track b.id) {
-                <option [value]="b.id">{{ b.name }} ({{ b.timezone }})</option>
-              }
-            </select>
-          </div>
-
-          <!-- Contraseña -->
-          <div>
-            <label for="input-user-password" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              {{ editingUser() ? 'Nueva Contraseña (dejar en blanco para mantener actual)' : 'Contraseña de Acceso *' }}
-            </label>
-            <input
-              id="input-user-password"
-              type="password"
-              formControlName="password"
-              (input)="onEditPasswordInput()"
-              placeholder="Mínimo 6 caracteres"
-              class="form-control w-full text-sm"
-              data-testid="input-password"
-            />
-            @if (userForm.get('password')?.touched && userForm.get('password')?.invalid) {
-              <p class="text-xs text-error mt-1">La contraseña debe contener al menos 6 caracteres.</p>
-            }
-          </div>
-
-          <!-- Cambio Obligatorio de Contraseña -->
-          <div class="flex items-start gap-2.5 p-2.5 rounded-md bg-lightgray/60 dark:bg-dark border border-border dark:border-darkborder">
-            <input
-              id="checkbox-must-change-password"
-              type="checkbox"
-              formControlName="mustChangePassword"
-              class="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer"
-              data-testid="checkbox-must-change-password"
-            />
-            <label for="checkbox-must-change-password" class="text-xs text-bodytext dark:text-darklink cursor-pointer select-none">
-              <span class="font-semibold text-link dark:text-white block">Exigir cambio de contraseña en el próximo ingreso</span>
-              <span class="text-[11px] opacity-80">El colaborador deberá definir una nueva clave personal antes de usar el sistema.</span>
-            </label>
-          </div>
-
-          <div class="flex items-center justify-end space-x-3 pt-3 border-t border-border dark:border-darkborder">
-            <button
-              type="button"
-              (click)="closeModal()"
-              class="btn bg-lightgray hover:bg-lightgray/80 dark:bg-dark text-bodytext dark:text-darklink px-4 py-2 text-sm rounded-md"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              [disabled]="userForm.invalid || isSaving()"
-              class="btn bg-primary hover:bg-primary/90 text-white px-5 py-2 text-sm rounded-md disabled:opacity-50"
-              data-testid="save-user-btn"
-            >
-              {{ isSaving() ? 'Guardando...' : (editingUser() ? 'Actualizar Colaborador' : 'Crear Colaborador') }}
-            </button>
-          </div>
-        </form>
+        }
+      }
+      <!-- Nombre Completo -->
+      <div>
+        <label for="input-user-fullname" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Nombre Completo (Opcional)
+        </label>
+        <input
+          id="input-user-fullname"
+          type="text"
+          formControlName="fullName"
+          placeholder="ej. Carlos Mendoza"
+          class="form-control w-full text-sm"
+          data-testid="input-fullname"
+        />
       </div>
+
+      <!-- Nombre de usuario -->
+      <div>
+        <label for="input-user-username" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Nombre de Usuario <span class="text-error">*</span>
+        </label>
+        <input
+          id="input-user-username"
+          type="text"
+          formControlName="username"
+          placeholder="ej. carlos.mendoza"
+          class="form-control w-full text-sm"
+          data-testid="input-username"
+        />
+        @if (userForm.get('username')?.touched && userForm.get('username')?.invalid) {
+          <p class="text-xs text-error mt-1">El nombre de usuario es obligatorio (mínimo 3 caracteres).</p>
+        }
+      </div>
+
+      <!-- Teléfono de Contacto -->
+      <div>
+        <label for="input-user-phone" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Teléfono de Contacto (Opcional)
+        </label>
+        <input
+          id="input-user-phone"
+          type="tel"
+          formControlName="phoneNumber"
+          placeholder="ej. +591 71234567"
+          class="form-control w-full text-sm"
+          data-testid="input-phone"
+        />
+      </div>
+
+      <!-- Correo Electrónico -->
+      <div>
+        <label for="input-user-email" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Correo Electrónico (Opcional)
+        </label>
+        <input
+          id="input-user-email"
+          type="email"
+          formControlName="email"
+          placeholder="ej. carlos@restaurant.com"
+          class="form-control w-full text-sm"
+          data-testid="input-email"
+        />
+      </div>
+
+      <!-- Rol -->
+      <div>
+        <label for="select-user-role" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Rol en el Sistema <span class="text-error">*</span>
+        </label>
+        <select
+          id="select-user-role"
+          formControlName="role"
+          class="form-control w-full text-sm"
+          data-testid="select-role"
+        >
+          @for (r of availableRoles(); track r.code) {
+            <option [value]="r.code">{{ r.label }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Sucursal Asignada -->
+      <div>
+        <label for="select-user-branch" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Sucursal Asignada
+        </label>
+        <select
+          id="select-user-branch"
+          formControlName="branchId"
+          class="form-control w-full text-sm"
+          data-testid="select-branch"
+        >
+          <option value="">Todas las sucursales (Sin restricción)</option>
+          @for (b of branches(); track b.id) {
+            <option [value]="b.id">{{ b.name }} ({{ b.timezone }})</option>
+          }
+        </select>
+      </div>
+
+      <!-- Contraseña -->
+      <div>
+        <label for="input-user-password" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          {{ editingUser() ? 'Nueva Contraseña (dejar en blanco para mantener actual)' : 'Contraseña de Acceso *' }}
+        </label>
+        <input
+          id="input-user-password"
+          type="password"
+          formControlName="password"
+          (input)="onEditPasswordInput()"
+          placeholder="Mínimo 6 caracteres"
+          class="form-control w-full text-sm"
+          data-testid="input-password"
+        />
+        @if (userForm.get('password')?.touched && userForm.get('password')?.invalid) {
+          <p class="text-xs text-error mt-1">La contraseña debe contener al menos 6 caracteres.</p>
+        }
+      </div>
+
+      <!-- Cambio Obligatorio de Contraseña -->
+      <div class="flex items-start gap-2.5 p-2.5 rounded-md bg-lightgray/60 dark:bg-dark border border-border dark:border-darkborder">
+        <input
+          id="checkbox-must-change-password"
+          type="checkbox"
+          formControlName="mustChangePassword"
+          class="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer"
+          data-testid="checkbox-must-change-password"
+        />
+        <label for="checkbox-must-change-password" class="text-xs text-bodytext dark:text-darklink cursor-pointer select-none">
+          <span class="font-semibold text-link dark:text-white block">Exigir cambio de contraseña en el próximo ingreso</span>
+          <span class="text-[11px] opacity-80">El colaborador deberá definir una nueva clave personal antes de usar el sistema.</span>
+        </label>
+      </div>
+    </form>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" [disabled]="isSaving()" (btnClick)="closeModal()">Cancelar</app-button>
+      <button
+        type="submit"
+        form="user-form"
+        [disabled]="userForm.invalid || isSaving()"
+        class="btn bg-primary hover:bg-primary/90 text-white px-5 py-2 text-sm rounded-md disabled:opacity-50"
+        data-testid="save-user-btn"
+      >
+        {{ isSaving() ? 'Guardando...' : (editingUser() ? 'Actualizar Colaborador' : 'Crear Colaborador') }}
+      </button>
     </div>
-  }
+  </app-drawer>
 
   <app-lifecycle-impact-modal
     [isOpen]="isLifecycleModalOpen()"
@@ -406,4 +379,5 @@
     (confirmExecution)="confirmUserLifecycleExecution($event)"
     (cancelModal)="closeUserLifecycleModal()"
   ></app-lifecycle-impact-modal>
+</app-page-wrapper>
 </div>

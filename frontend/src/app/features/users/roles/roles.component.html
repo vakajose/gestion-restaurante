@@ -1,21 +1,11 @@
-<div [class]="embedded() ? 'space-y-6' : 'p-6 max-w-7xl mx-auto space-y-6'">
-  <!-- Cabecera de Página y Navegación entre Personal y Roles -->
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <div>
-      <div class="flex items-center space-x-3">
-        <h1 class="text-2xl font-bold text-link dark:text-white tracking-tight">
-          Centro de Roles y Privilegios (RBAC)
-        </h1>
-        <span class="bg-lightprimary text-primary text-xs font-semibold px-2.5 py-0.5 rounded-sm">
-          {{ roles().length }} roles
-        </span>
-      </div>
-      <p class="text-sm text-bodytext dark:text-darklink mt-1">
-        Configure roles a medida, matriz granular de permisos por módulo y asignaciones multi-sucursal.
-      </p>
-    </div>
-
-    <div class="flex items-center gap-2.5">
+<div [class]="embedded() ? '' : 'p-6 max-w-7xl mx-auto'">
+<app-page-wrapper
+  title="Centro de Roles y Privilegios (RBAC)"
+  subtitle="Configure roles a medida, matriz granular de permisos por módulo y asignaciones multi-sucursal."
+  [fluid]="true"
+>
+    <div pageActions class="flex flex-wrap items-center gap-2.5">
+      <app-badge color="primary" [pill]="true">{{ roles().length }} roles</app-badge>
       @if (!embedded()) {
         <a
           routerLink="/users"
@@ -35,7 +25,6 @@
         ➕ Nuevo Rol Personalizado
       </button>
     </div>
-  </div>
 
   <!-- Alerta de Feedback -->
   @if (message(); as msg) {
@@ -317,129 +306,122 @@
     </div>
   </div>
 
-  <!-- Modal de Configuración de Colaborador (Rol, Multi-Sucursal, Vigencia y Reset de Contraseña) -->
-  @if (isCollaboratorModalOpen() && activeCollaborator(); as collab) {
-    <div
-      data-testid="collaborator-security-modal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-dark/60 backdrop-blur-xs p-4"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div class="card max-w-lg w-full bg-white dark:bg-darkcard border border-border dark:border-darkborder rounded-md shadow-xl p-6 space-y-5">
-        <div class="flex items-center justify-between border-b border-border dark:border-darkborder pb-3">
-          <h2 class="text-base sm:text-lg font-bold text-link dark:text-white">
-            Seguridad y Accesos: {{ collab.username }}
-          </h2>
-          <button
-            type="button"
-            (click)="closeCollaboratorModal()"
-            class="text-bodytext hover:text-link dark:hover:text-white"
-          >
-            ✕
-          </button>
+  <!-- Drawer de Seguridad del Colaborador (Rol, Multi-Sucursal, Vigencia y Reset de Contraseña) -->
+  <app-drawer
+    pageDrawer
+    [isOpen]="isCollaboratorModalOpen()"
+    [title]="'Seguridad y Accesos: ' + (activeCollaborator()?.username ?? '')"
+    subtitle="Rol asignado, vigencia, sucursales autorizadas y clave temporal."
+    [isDirty]="collaboratorForm.dirty || temporaryResetPassword().length > 0"
+    [hasFooter]="true"
+    (closed)="closeCollaboratorModal()"
+  >
+    <div class="space-y-5">
+      @if (message(); as msg) {
+        <div
+          role="alert"
+          class="p-3 rounded-md text-xs font-medium border"
+          [class]="msg.type === 'error' ? 'bg-lighterror text-error border-error/30' : 'bg-lightsuccess text-success border-success/30'"
+        >
+          {{ msg.text }}
         </div>
+      }
 
-        <form [formGroup]="collaboratorForm" (ngSubmit)="saveCollaboratorAssignment()" class="space-y-4">
-          <!-- Rol Asignado -->
-          <div>
-            <label for="collab-role-select" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Rol Asignado
-            </label>
-            <select
-              id="collab-role-select"
-              data-testid="collab-role-select"
-              formControlName="role"
-              class="form-control text-sm w-full"
-            >
-              @for (r of roles(); track r.code) {
-                <option [value]="r.code">{{ r.name }} ({{ r.code }})</option>
-              }
-            </select>
-          </div>
-
-          <!-- Vigencia Temporal del Rol -->
-          <div>
-            <label for="collab-valid-until-input" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
-              Vigencia Temporal del Rol (Opcional - Reemplazos / Turnos)
-            </label>
-            <input
-              id="collab-valid-until-input"
-              data-testid="collab-valid-until-input"
-              type="datetime-local"
-              formControlName="roleValidUntil"
-              class="form-control text-sm w-full"
-            />
-          </div>
-
-          <!-- Sucursales Autorizadas -->
-          @if (branches().length > 0) {
-            <div class="space-y-2">
-              <span class="block text-xs font-semibold text-bodytext dark:text-darklink">
-                Sucursales Autorizadas para Operar:
-              </span>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                @for (b of branches(); track b.id) {
-                  <label class="flex items-center gap-2 p-2 rounded border border-border dark:border-darkborder text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      [checked]="isBranchAuthorized(b.id)"
-                      (change)="toggleAuthorizedBranch(b.id)"
-                      class="w-4 h-4 accent-primary rounded"
-                    />
-                    <span class="text-link dark:text-white font-medium">{{ b.name }}</span>
-                  </label>
-                }
-              </div>
-            </div>
+    <form id="collaborator-form" [formGroup]="collaboratorForm" (ngSubmit)="saveCollaboratorAssignment()" class="space-y-4">
+      <!-- Rol Asignado -->
+      <div>
+        <label for="collab-role-select" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Rol Asignado
+        </label>
+        <select
+          id="collab-role-select"
+          data-testid="collab-role-select"
+          formControlName="role"
+          class="form-control text-sm w-full"
+        >
+          @for (r of roles(); track r.code) {
+            <option [value]="r.code">{{ r.name }} ({{ r.code }})</option>
           }
+        </select>
+      </div>
 
-          <div class="flex justify-end gap-2 pt-3 border-t border-border dark:border-darkborder">
-            <button
-              type="button"
-              (click)="closeCollaboratorModal()"
-              class="px-4 py-2 rounded-md border border-border dark:border-darkborder text-xs font-semibold"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              data-testid="save-collab-assignment-btn"
-              [disabled]="isSaving()"
-              class="btn bg-primary text-white px-5 py-2 text-xs font-semibold"
-            >
-              Guardar Asignación
-            </button>
-          </div>
-        </form>
+      <!-- Vigencia Temporal del Rol -->
+      <div>
+        <label for="collab-valid-until-input" class="block text-xs font-semibold text-bodytext dark:text-darklink mb-1">
+          Vigencia Temporal del Rol (Opcional - Reemplazos / Turnos)
+        </label>
+        <input
+          id="collab-valid-until-input"
+          data-testid="collab-valid-until-input"
+          type="datetime-local"
+          formControlName="roleValidUntil"
+          class="form-control text-sm w-full"
+        />
+      </div>
 
-        <!-- Sección de Reseteo Delegado de Contraseña -->
-        <div class="pt-4 border-t border-border dark:border-darkborder space-y-2.5">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-warning">
-            🔑 Reseteo Delegado de Contraseña Temporal
-          </h3>
-          <div class="flex items-center gap-2">
-            <input
-              type="text"
-              data-testid="delegated-reset-password-input"
-              [value]="temporaryResetPassword()"
-              (input)="temporaryResetPassword.set($any($event.target).value)"
-              placeholder="Nueva clave temporal (mín. 6 caracteres)"
-              class="form-control text-xs flex-1"
-            />
-            <button
-              type="button"
-              data-testid="delegated-reset-password-btn"
-              (click)="triggerDelegatedPasswordReset()"
-              [disabled]="temporaryResetPassword().trim().length < 6 || isSaving()"
-              class="px-3.5 py-2 rounded-md bg-warning text-white text-xs font-semibold disabled:opacity-50"
-            >
-              Asignar Clave Temporal
-            </button>
+      <!-- Sucursales Autorizadas -->
+      @if (branches().length > 0) {
+        <div class="space-y-2">
+          <span class="block text-xs font-semibold text-bodytext dark:text-darklink">
+            Sucursales Autorizadas para Operar:
+          </span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            @for (b of branches(); track b.id) {
+              <label class="flex items-center gap-2 p-2 rounded border border-border dark:border-darkborder text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  [checked]="isBranchAuthorized(b.id)"
+                  (change)="toggleAuthorizedBranch(b.id)"
+                  class="w-4 h-4 accent-primary rounded"
+                />
+                <span class="text-link dark:text-white font-medium">{{ b.name }}</span>
+              </label>
+            }
           </div>
         </div>
+      }
+    </form>
+
+    <!-- Sección de Reseteo Delegado de Contraseña -->
+    <div class="pt-4 border-t border-border dark:border-darkborder space-y-2.5">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-warning">
+        🔑 Reseteo Delegado de Contraseña Temporal
+      </h3>
+      <div class="flex items-center gap-2">
+        <input
+          type="text"
+          data-testid="delegated-reset-password-input"
+          [value]="temporaryResetPassword()"
+          (input)="temporaryResetPassword.set($any($event.target).value)"
+          placeholder="Nueva clave temporal (mín. 6 caracteres)"
+          class="form-control text-xs flex-1"
+        />
+        <button
+          type="button"
+          data-testid="delegated-reset-password-btn"
+          (click)="triggerDelegatedPasswordReset()"
+          [disabled]="temporaryResetPassword().trim().length < 6 || isSaving()"
+          class="px-3.5 py-2 rounded-md bg-warning text-white text-xs font-semibold disabled:opacity-50"
+        >
+          Asignar Clave Temporal
+        </button>
       </div>
     </div>
-  }
+    </div>
+
+    <div drawerFooter class="flex items-center justify-end gap-2">
+      <app-button variant="neutral" [disabled]="isSaving()" (btnClick)="closeCollaboratorModal()">Cancelar</app-button>
+      <button
+        type="submit"
+        form="collaborator-form"
+        data-testid="save-collab-assignment-btn"
+        [disabled]="isSaving()"
+        class="btn bg-primary text-white px-5 py-2 text-sm rounded-md disabled:opacity-50"
+      >
+        Guardar Asignación
+      </button>
+    </div>
+  </app-drawer>
 
   <app-lifecycle-impact-modal
     [isOpen]="isRoleLifecycleModalOpen()"
@@ -450,4 +432,5 @@
     (confirmExecution)="confirmRoleLifecycleExecution($event)"
     (cancelModal)="closeRoleLifecycleModal()"
   ></app-lifecycle-impact-modal>
+</app-page-wrapper>
 </div>

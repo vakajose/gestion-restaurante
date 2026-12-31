@@ -254,4 +254,40 @@ describe('UsersComponent', () => {
     expect(userServiceSpy.archiveUser).toHaveBeenCalledWith('u-2', { resolution: null });
     expect(component.users().some((u) => u.id === 'u-2')).toBe(false);
   });
+
+  it('presenta el formulario en un drawer DS3 y protege los cambios sin guardar (BUG-1108)', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const panel = () => el.querySelector('[data-testid="ui-drawer-panel"]');
+
+    (el.querySelector('[data-testid="add-user-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(panel()?.textContent).toContain('Nuevo Colaborador');
+
+    const username = panel()!.querySelector('[data-testid="input-username"]') as HTMLInputElement;
+    username.value = 'mesero_x';
+    username.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (panel()!.querySelector('[data-testid="ui-drawer-close-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(panel()).toBeTruthy();
+
+    (panel()!.querySelector('[data-testid="ui-drawer-confirm-discard-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(panel()).toBeNull();
+  });
+
+  it('guarda desde el pie del drawer (BUG-1108)', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    userServiceSpy.updateUser.mockReturnValue(of({ ...mockUsers[1], fullName: 'Juan Drawer' }));
+    component.openEditModal(mockUsers[1]);
+    component.userForm.patchValue({ fullName: 'Juan Drawer' });
+    fixture.detectChanges();
+
+    (el.querySelector('[data-testid="ui-drawer-panel"] [data-testid="save-user-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(userServiceSpy.updateUser).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[data-testid="ui-drawer-panel"]')).toBeNull();
+    expect(el.textContent).toContain('Juan Drawer');
+  });
 });

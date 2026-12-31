@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { anchorPopover } from '../anchored-popover';
 import { IconComponent } from '../icon/icon.component';
 
 export interface TableColumnDef {
@@ -159,29 +160,14 @@ export class ColumnPickerComponent {
     if (!btn || typeof window === 'undefined') {
       return;
     }
-    const rect = btn.getBoundingClientRect();
-    const popoverWidth = 224; // w-56
-    const gap = 6;
-    const viewportPadding = 8;
-    const estimatedHeight = Math.min(40 + this.columns().length * 32, 320);
-
-    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
-    const spaceAbove = rect.top - viewportPadding;
-    const openUpward = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
-
-    if (openUpward) {
-      const maxH = Math.max(140, Math.min(320, spaceAbove - gap));
-      this.popoverMaxHeight.set(maxH);
-      this.popoverTop.set(Math.max(viewportPadding, rect.top - Math.min(estimatedHeight, maxH) - gap));
-    } else {
-      const maxH = Math.max(140, Math.min(320, spaceBelow - gap));
-      this.popoverMaxHeight.set(maxH);
-      this.popoverTop.set(rect.bottom + gap);
-    }
-
-    const desiredLeft = rect.right - popoverWidth;
-    const maxLeft = Math.max(viewportPadding, window.innerWidth - popoverWidth - viewportPadding);
-    this.popoverLeft.set(Math.min(maxLeft, Math.max(viewportPadding, desiredLeft)));
+    const position = anchorPopover(btn.getBoundingClientRect(), {
+      width: 224, // w-56
+      estimatedHeight: Math.min(40 + this.columns().length * 32, 320),
+      align: 'end',
+    });
+    this.popoverTop.set(position.top);
+    this.popoverLeft.set(position.left);
+    this.popoverMaxHeight.set(position.maxHeight);
   }
 
   isVisible(key: string): boolean {

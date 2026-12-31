@@ -1,6 +1,7 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { PopoverPosition, anchorPopover } from '../anchored-popover';
 
 export interface EmojiItem {
   char: string;
@@ -115,7 +116,16 @@ export class EmojiPickerComponent {
   readonly searchQuery = signal<string>('');
   readonly activeSectionId = signal<string>('all');
 
+  readonly position = signal<PopoverPosition>({ top: 0, left: 0, maxHeight: 360 });
+
   readonly sections = EMOJI_SECTIONS;
+
+  private readonly triggerBtn = viewChild.required<ElementRef<HTMLButtonElement>>('triggerBtn');
+  private openListeners: AbortController | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.openListeners?.abort());
+  }
 
   readonly filteredEmojis = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
@@ -139,19 +149,23 @@ export class EmojiPickerComponent {
   });
 
   toggle(): void {
-    if (this.disabled()) return;
-    this.isOpen.update((v) => !v);
-    if (!this.isOpen()) {
-      this.resetFilter();
+    if (this.isOpen()) {
+      this.close();
+    } else {
+      this.open();
     }
   }
 
   open(): void {
-    if (this.disabled()) return;
+    if (this.disabled() || this.isOpen()) return;
+    this.updatePosition();
     this.isOpen.set(true);
+    this.listenWhileOpen();
   }
 
   close(): void {
+    this.openListeners?.abort();
+    this.openListeners = null;
     this.isOpen.set(false);
     this.resetFilter();
   }
@@ -172,6 +186,34 @@ export class EmojiPickerComponent {
       this.selectEmoji(value);
       input.value = '';
     }
+  }
+
+  private updatePosition(): void {
+    this.position.set(
+      anchorPopover(this.triggerBtn().nativeElement.getBoundingClientRect(), {
+        width: 320, // w-80
+        estimatedHeight: 360,
+        align: 'start',
+      }),
+    );
+  }
+
+  /** En fase de captura: el scroll del drawer no burbujea y Escape no debe cerrar también el drawer. */
+  private listenWhileOpen(): void {
+    this.openListeners = new AbortController();
+    const options = { capture: true, signal: this.openListeners.signal };
+    const reposition = () => this.updatePosition();
+    window.addEventListener('scroll', reposition, options);
+    window.addEventListener('resize', reposition, options);
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        this.close();
+      },
+      options,
+    );
   }
 
   private resetFilter(): void {

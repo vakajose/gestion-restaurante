@@ -119,4 +119,53 @@ describe('EmojiPickerComponent', () => {
 
     expect(component.isOpen()).toBe(false);
   });
+
+  describe('dentro de un drawer (BUG-1106)', () => {
+    const popover = () =>
+      fixture.nativeElement.querySelector('[data-testid="emoji-picker-popover"]') as HTMLElement | null;
+
+    const openWithTriggerAt = (rect: { left: number; top: number; bottom: number }) => {
+      const trigger = fixture.nativeElement.querySelector('[data-testid="emoji-picker-trigger"]') as HTMLElement;
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+        ...rect,
+        right: rect.left + 60,
+        width: 60,
+        height: rect.bottom - rect.top,
+      } as DOMRect);
+      trigger.click();
+      fixture.detectChanges();
+    };
+
+    it('ancla el popover al viewport para que el drawer no lo recorte', () => {
+      openWithTriggerAt({ left: 100, top: 60, bottom: 100 });
+      expect(popover()!.className).toContain('fixed');
+      expect(popover()!.className).toContain('z-[9999]');
+      expect(popover()!.style.top).toBe('106px');
+      expect(popover()!.style.left).toBe('100px');
+    });
+
+    it('se mantiene dentro de la pantalla junto al borde inferior derecho', () => {
+      openWithTriggerAt({ left: window.innerWidth - 60, top: window.innerHeight - 50, bottom: window.innerHeight - 10 });
+      const left = parseFloat(popover()!.style.left);
+      const top = parseFloat(popover()!.style.top);
+      expect(left + 320).toBeLessThanOrEqual(window.innerWidth);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(window.innerHeight - 50);
+    });
+
+    it('Escape cierra solo el selector y no llega al drawer que lo contiene', () => {
+      const drawerEscape = vi.fn();
+      document.addEventListener('keydown', drawerEscape);
+      openWithTriggerAt({ left: 100, top: 60, bottom: 100 });
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(popover()).toBeNull();
+      expect(drawerEscape).not.toHaveBeenCalled();
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(drawerEscape).toHaveBeenCalledTimes(1);
+      document.removeEventListener('keydown', drawerEscape);
+    });
+  });
 });

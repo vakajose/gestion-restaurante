@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { RolesComponent } from './roles.component';
 import { UserService } from '../../../core/services/user.service';
 import { CompanyService } from '../../../core/services/company.service';
@@ -258,5 +258,21 @@ describe('RolesComponent', () => {
     });
     expect(component.roles().some((r) => r.id === 'role-custom')).toBe(false);
     expect(component.isRoleLifecycleModalOpen()).toBe(false);
+  });
+
+  it('presenta la seguridad del colaborador en un drawer DS3 y muestra ahí los errores (BUG-1108)', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const panel = () => el.querySelector('[data-testid="ui-drawer-panel"]');
+    userServiceSpy.updateUser.mockReturnValue(
+      throwError(() => ({ error: { detail: 'La sucursal no pertenece a la empresa' } })),
+    );
+
+    component.openCollaboratorSecurityModal(mockUsers[0]);
+    fixture.detectChanges();
+    expect(panel()?.textContent).toContain('cajero_noche');
+
+    (panel()!.querySelector('[data-testid="save-collab-assignment-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(panel()!.querySelector('[role="alert"]')?.textContent).toContain('La sucursal no pertenece a la empresa');
   });
 });
