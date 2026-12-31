@@ -64,7 +64,7 @@ export interface CustomerPageResponse {
 }
 
 export type PlanMode = 'DURATION' | 'SESSION_PACK';
-export type BranchScope = 'SINGLE_BRANCH' | 'MULTI_BRANCH' | 'ALL_BRANCHES';
+export type BranchScope = 'SINGLE_BRANCH' | 'SELECTED_BRANCHES' | 'ALL_BRANCHES';
 export type TriggerSource = 'CATALOG_ITEM' | 'CUSTOMER_ONBOARDING';
 export type CatalogItemKind = 'DISH' | 'COMBO';
 export type SubscriptionStatus = 'SCHEDULED' | 'ACTIVE' | 'FROZEN' | 'EXPIRED' | 'CANCELLED';

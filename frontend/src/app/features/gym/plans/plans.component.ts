@@ -371,7 +371,7 @@ interface EditableTriggerRow {
                   class="w-full px-3 py-2 text-sm rounded-[7px] border border-border bg-surface text-link focus:border-primary focus:outline-none"
                 >
                   <option value="SINGLE_BRANCH">Sucursal Única</option>
-                  <option value="MULTI_BRANCH">Multisucursal Seleccionada</option>
+                  <option value="SELECTED_BRANCHES">Multisucursal Seleccionada</option>
                   <option value="ALL_BRANCHES">Todas las Sucursales</option>
                 </select>
               </div>
@@ -425,7 +425,7 @@ interface EditableTriggerRow {
                   <span class="text-[11px] text-bodytext">Vacío = acceso libre</span>
                 </div>
 
-                @if (branchScope() === 'MULTI_BRANCH') {
+                @if (branchScope() === 'SELECTED_BRANCHES') {
                   <div>
                     <span class="text-xs font-semibold text-link block mb-1.5">Sucursales Habilitadas (Multisucursal)</span>
                     @if (availableBranches().length === 0) {
@@ -1191,7 +1191,7 @@ export class PlansComponent implements OnInit {
       branchScope: this.branchScope(),
       defaultBranchId: activeBranchId,
       allowedBranchIds:
-        this.branchScope() === 'MULTI_BRANCH'
+        this.branchScope() === 'SELECTED_BRANCHES'
           ? this.allowedBranchIds()
           : activeBranchId
             ? [activeBranchId]
@@ -1382,7 +1382,7 @@ export class PlansComponent implements OnInit {
     switch (scope) {
       case 'ALL_BRANCHES':
         return 'Todas las sedes';
-      case 'MULTI_BRANCH':
+      case 'SELECTED_BRANCHES':
         return 'Multisede';
       default:
         return 'Sede única';

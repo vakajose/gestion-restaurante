@@ -349,7 +349,7 @@ describe('Gym Feature Views Suite (N2)', () => {
         name: 'Funcional 3x Semana',
         planMode: 'DURATION',
         durationDays: 30,
-        branchScope: 'MULTI_BRANCH',
+        branchScope: 'SELECTED_BRANCHES',
         allowedBranchIds: ['b1', 'b2'],
         allowedDaysMask: 'MON,WED,FRI',
         allowedTimeFrom: '06:00',
@@ -377,7 +377,7 @@ describe('Gym Feature Views Suite (N2)', () => {
 
     const comp = fixture.componentInstance;
     comp.name.set('Funcional 3x Semana');
-    comp.branchScope.set('MULTI_BRANCH');
+    comp.branchScope.set('SELECTED_BRANCHES');
     comp.toggleAllowedBranch('b1', true);
     comp.toggleAllowedBranch('b2', true);
     comp.toggleAllowedDay('MON', true);
@@ -416,7 +416,7 @@ describe('Gym Feature Views Suite (N2)', () => {
     comp.savePlan();
     expect(subscriptionMock.createPlan).toHaveBeenCalledWith(
       expect.objectContaining({
-        branchScope: 'MULTI_BRANCH',
+        branchScope: 'SELECTED_BRANCHES',
         allowedBranchIds: ['b1', 'b2'],
         allowedDaysMask: 'MON,WED,FRI',
         allowedTimeFrom: '06:00',
@@ -447,6 +447,30 @@ describe('Gym Feature Views Suite (N2)', () => {
     expect(attributionMock.savePlanDisciplines).toHaveBeenCalledWith('plan-new-2', [
       expect.objectContaining({ disciplineId: 'cf', revenueWeightPct: 100 }),
     ]);
+  });
+
+  it('PlansComponent guarda un plan de sucursales elegidas con el alcance que admite el sistema (BUG-1113)', async () => {
+    subscriptionMock.createPlan.mockReset().mockReturnValue(of({ id: 'plan-sel', name: 'Dos sedes', triggers: [] }));
+    subscriptionMock.replaceTriggers.mockReset().mockReturnValue(of({ id: 'plan-sel', name: 'Dos sedes', triggers: [] }));
+    const fixture = TestBed.createComponent(PlansComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateDrawer();
+    fixture.componentInstance.name.set('Dos sedes');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const select = fixture.nativeElement.querySelector('#plan-scope-select') as HTMLSelectElement;
+    const option = Array.from(select.options).find((o) => o.textContent?.includes('Multisucursal Seleccionada'))!;
+    select.value = option.value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Sucursales Habilitadas');
+    fixture.componentInstance.savePlan();
+
+    expect(subscriptionMock.createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ branchScope: 'SELECTED_BRANCHES', allowedBranchIds: expect.arrayContaining(['b1']) })
+    );
+    expect(fixture.componentInstance.scopeLabel('SELECTED_BRANCHES' as never)).toBe('Multisede');
   });
 
   describe('PlansComponent al cambiar las disciplinas de un plan existente (TASK-1147)', () => {
