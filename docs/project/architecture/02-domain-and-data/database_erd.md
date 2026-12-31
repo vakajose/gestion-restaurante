@@ -393,6 +393,9 @@ erDiagram
     cash_shifts ||--o{ orders : "registra_ventas"
     cash_shifts ||--o{ expenses : "egresos_caja"
     cash_shifts ||--o{ shift_authorizations : "solicitudes"
+    cash_shifts ||--|{ shift_reconciliations : "cuadres_V64"
+    cash_shifts ||--o{ shift_participants : "vendedores_V64"
+    cash_shifts ||--o{ shift_events : "historial_V64"
 
     orders ||--o{ order_items : "contiene"
     order_items ||--o{ order_item_modifiers : "extras"
@@ -511,10 +514,35 @@ erDiagram
         numeric expected_cash
         numeric actual_cash
         numeric difference
-        varchar status "OPEN|CLOSED|CONSOLIDATED"
+        varchar status "V64 OPEN|CLOSING|IN_REVIEW|RETURNED|CONSOLIDATED"
+        varchar sharing_mode "V64 SHARED|INDIVIDUAL"
         uuid consolidated_by FK "V10"
         timestamptz consolidated_at "V10"
         text consolidation_notes "V10"
+    }
+
+    shift_reconciliations {
+        uuid shift_id PK,FK
+        varchar kind PK "CASH|COUNTER"
+        varchar status "PENDING|CONFIRMED|RETURNED"
+        text cashier_notes
+        text return_reason
+    }
+
+    shift_participants {
+        uuid shift_id PK,FK
+        uuid user_id PK,FK
+    }
+
+    shift_events {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid shift_id FK
+        varchar event_type
+        uuid actor_id FK
+        text reason
+        timestamptz occurred_at
     }
 
     expenses {

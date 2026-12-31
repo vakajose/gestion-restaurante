@@ -22,17 +22,17 @@ class ShiftDtoAssembler {
         this.users = users;
     }
 
-    /** Un turno abierto muestra su efectivo esperado al momento; uno cerrado, el de su arqueo. */
+    /**
+     * El conteo es ciego: lo esperado aparece al confirmarlo. Antes, solo lo ve quien supervisa
+     * y mientras el turno siga abierto.
+     */
     CashShiftDto toDto(CashShift shift) {
-        if (!shift.isOpen()) {
+        if (shift.isCounted()) {
             return toDto(shift, shift.cashExpenses(), shift.cashCount().expected());
         }
         BigDecimal approvedExpenses = expenses.approvedFromDrawer(shift.tenantId(), shift.id());
-        return toDto(shift, approvedExpenses, shift.expectedCash(approvedExpenses));
-    }
-
-    CashShiftDto justOpened(CashShift shift) {
-        return toDto(shift, shift.cashExpenses(), shift.initialCash());
+        boolean showsExpected = shift.isOpen() && Caller.supervisesShifts();
+        return toDto(shift, approvedExpenses, showsExpected ? shift.expectedCash(approvedExpenses) : null);
     }
 
     private CashShiftDto toDto(CashShift shift, BigDecimal cashExpenses, BigDecimal expectedCash) {
@@ -61,11 +61,14 @@ class ShiftDtoAssembler {
             shift.consolidation().at(),
             shift.consolidation().notes(),
             shift.serviceSessionId(),
-            SalesByMethod.of(salesReader.paidByMethod(shift.tenantId(), shift.id()), shift.sales()).asMap()
+            SalesByMethod.of(salesReader.paidByMethod(shift.tenantId(), shift.id()), shift.sales()).asMap(),
+            shift.sharingMode().name(),
+            shift.reconciliation().cashierNotes(),
+            shift.reconciliation().returnReason()
         );
     }
 
-    private String nameOf(UUID userId) {
+    String nameOf(UUID userId) {
         return userId == null ? null : users.nameOf(userId).orElse("Usuario");
     }
 }

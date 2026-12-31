@@ -81,17 +81,28 @@ El supervisor también puede aprobar o rechazar desde su propia sesión, en **`F
 
 ## 5. Cerrar Turno y Arqueo de Caja
 
-Al terminar el turno o la jornada:
+Al terminar tu turno, en **`Control de Caja`**:
 
-1. Resuelve las autorizaciones pendientes: si queda alguna, el botón de cierre estará bloqueado y verás el enlace **`Revisar autorizaciones`**. Comprueba también que no tengas ventas sin conexión pendientes de subir.
-2. Pulsa para iniciar el **Cierre / Arqueo de Turno**.
-3. Cuenta físicamente todos los billetes y monedas dentro del cajón.
-4. En el formulario verás la referencia del **Efectivo Esperado por el Sistema**, calculado con precisión contable:
+1. Resuelve las autorizaciones pendientes. Si queda alguna, el cierre está bloqueado y verás **`Revisar autorizaciones`**. Las ventas hechas sin conexión también deben terminar de subir.
+2. Pulsa **`Cerrar turno`**. Desde ese momento el turno queda **En cierre**: las ventas y los movimientos se pausan para que el dinero no cambie mientras cuentas.
+3. **Contar caja:** cuenta todos los billetes y monedas de la gaveta, incluido el fondo inicial, y escribe el total. Puedes agregar una nota.
+4. **Confirmar:** revisa el monto y pulsa **`Confirmar cierre`**. Después ya no podrás cambiarlo, salvo que un supervisor te lo devuelva.
+5. Verás el efectivo esperado, el contado y la diferencia: **Cuadrado**, **Sobrante** o **Faltante**. El turno pasa a **En revisión**.
 
-$$\text{Efectivo Esperado} = \text{Fondo Inicial} + \text{Ventas en Efectivo} - \text{Gastos en Efectivo Aprobados} - \text{Devoluciones en Efectivo}$$
+> **¿Por qué no aparece el monto esperado antes?** Para que anotes lo que realmente hay en la gaveta, sin guiarte por el resultado.
 
-5. Verifica y corrige el campo **`Efectivo Físico Contado`** con el monto real que contaste en mano *(ten en cuenta que el sistema precarga el valor esperado como guía numérica inicial: reemplázalo siempre por tu conteo físico real)* y añade tus observaciones si existe **Sobrante** o **Faltante**.
-6. Confirma el cierre. El turno pasa a estado cerrado y queda disponible para auditoría, exportación CSV y consolidación en **`Finanzas y Arqueos`**.
+**El monto esperado** es: fondo inicial + ventas en efectivo − gastos aprobados pagados con la caja − devoluciones en efectivo.
+
+### Si necesitas interrumpir el cierre
+
+- **`Guardar y seguir después`** conserva tu conteo. Para retomarlo, pulsa **`Continuar cierre`**.
+- **`Cancelar cierre`** vuelve a abrir el turno y las ventas se reanudan.
+- Un supervisor puede liberar un cierre que otra persona dejó a medias, indicando el motivo.
+
+### Quién puede cerrar
+
+- **Caja compartida:** cualquiera de los cajeros que la usan.
+- **Caja propia:** solo quien la abrió. Un supervisor puede hacerlo como excepción y queda registrado.
 
 ---
 
@@ -100,9 +111,11 @@ $$\text{Efectivo Esperado} = \text{Fondo Inicial} + \text{Ventas en Efectivo} - 
 Aquí el cajero consulta **sus propios** turnos ya cerrados, del más reciente al más antiguo, sin entrar a Finanzas:
 
 - La tabla muestra apertura, cierre, fondo inicial, ventas, efectivo esperado, efectivo contado y si el turno quedó **Cuadrado**, con **Sobrante** o con **Faltante**.
-- Pulsa **`Ver detalle`** para ver el arqueo, las ventas por medio de pago, los gastos y los pedidos de ese turno.
+- La columna **Estado** indica si está **En revisión**, **Devuelto** o **Consolidado**.
+- Pulsa **`Ver detalle`** para ver el arqueo, las ventas por medio de pago, los gastos, los pedidos y el historial de ese turno.
+- Si un supervisor te devolvió el turno, pulsa **`Corregir conteo`**, lee el motivo, escribe el monto correcto y confirma otra vez.
 
-Cada cajero ve únicamente sus turnos. Los encargados siguen viendo todos en **`Finanzas y Arqueos`**.
+Cada cajero ve los turnos que abrió, cerró o en los que vendió. Los encargados siguen viendo todos en **`Finanzas y Arqueos`**.
 
 ---
 

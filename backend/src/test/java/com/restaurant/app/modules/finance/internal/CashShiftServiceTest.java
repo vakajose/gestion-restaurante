@@ -31,6 +31,7 @@ import com.restaurant.app.modules.finance.internal.application.ServiceSessionSer
 import com.restaurant.app.modules.finance.internal.application.ShiftLifecycleService;
 import com.restaurant.app.modules.finance.internal.application.ShiftMovementService;
 import com.restaurant.app.modules.finance.internal.application.ShiftQueryService;
+import com.restaurant.app.modules.finance.internal.domain.ShiftActor;
 import com.restaurant.app.modules.pos.api.CreateOrderItemRequest;
 import com.restaurant.app.modules.pos.api.CreateOrderPaymentRequest;
 import com.restaurant.app.modules.pos.api.CreateOrderRequest;
@@ -118,16 +119,22 @@ class CashShiftServiceTest {
         TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
 
         // Limpiar turnos existentes para pruebas aisladas
-        shifts.findSingleOpen(tenantId, branchId)
-            .ifPresent(shift -> {
-                shift.close(adminId, BigDecimal.ZERO, BigDecimal.ZERO, Instant.now());
-                shifts.save(shift);
-            });
+        shifts.listInCourse(tenantId, branchId).forEach(shift -> {
+            ShiftActor supervisor = new ShiftActor(adminId, true);
+            shift.startClosing(supervisor, Instant.now());
+            shift.confirmCount(supervisor, BigDecimal.ZERO, null, BigDecimal.ZERO, Instant.now());
+            shifts.save(shift);
+        });
     }
 
     @AfterEach
     void tearDown() {
         TenantContextHolder.clear();
+    }
+
+    private CashShiftDto closeShift(UUID shiftId, CloseShiftRequest request) {
+        lifecycleService.startClosing(shiftId);
+        return lifecycleService.closeShift(shiftId, request);
     }
 
     @Test
@@ -186,9 +193,9 @@ class CashShiftServiceTest {
         // expected_cash = 200.00 (inicial) + 70.00 (ventas efectivo) - 20.00 (gastos gaveta) = 250.00
         // actual_cash = 248.00
         // difference = 248.00 - 250.00 = -2.00 (faltante)
-        CashShiftDto closedShift = lifecycleService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("248.00"), "Faltante 2 Bs"));
+        CashShiftDto closedShift = closeShift(shiftId, new CloseShiftRequest(new BigDecimal("248.00"), "Faltante 2 Bs"));
 
-        assertThat(closedShift.status()).isEqualTo("CLOSED");
+        assertThat(closedShift.status()).isEqualTo("IN_REVIEW");
         assertThat(closedShift.totalCashSales()).isEqualByComparingTo("70.00");
         assertThat(closedShift.totalCashExpenses()).isEqualByComparingTo("20.00");
         assertThat(closedShift.expectedCash()).isEqualByComparingTo("250.00");
@@ -221,7 +228,8 @@ class CashShiftServiceTest {
         // Gasto pendiente NO debe descontarse del arqueo aún
         CashShiftDto currentBeforeApproval = queryService.getCurrentShift(branchId).orElseThrow();
         assertThat(currentBeforeApproval.totalCashExpenses()).isEqualByComparingTo("0.00");
-        assertThat(currentBeforeApproval.expectedCash()).isEqualByComparingTo("100.00");
+        // El conteo es ciego: el cajero no recibe lo esperado mientras el turno sigue abierto
+        assertThat(currentBeforeApproval.expectedCash()).isNull();
 
         // 3. Manager aprueba el gasto
         TenantContextHolder.set(new TenantContext(tenantId, branchId, adminId, "admin", "ADMIN_TENANT"));
@@ -437,22 +445,22 @@ class CashShiftServiceTest {
 
         // 1. Crear turno CUADRADO (esperado 100, real 100 -> diff 0)
         CashShiftDto shiftCuadrado = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
-        lifecycleService.closeShift(shiftCuadrado.id(), new CloseShiftRequest(new BigDecimal("100.00"), "Cierre exacto"));
+        closeShift(shiftCuadrado.id(), new CloseShiftRequest(new BigDecimal("100.00"), "Cierre exacto"));
 
         // 2. Crear turno FALTANTE (esperado 100, real 80 -> diff -20)
         CashShiftDto shiftFaltante = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
-        lifecycleService.closeShift(shiftFaltante.id(), new CloseShiftRequest(new BigDecimal("80.00"), "Faltó dinero"));
+        closeShift(shiftFaltante.id(), new CloseShiftRequest(new BigDecimal("80.00"), "Faltó dinero"));
 
         // 3. Crear turno SOBRANTE (esperado 100, real 120 -> diff +20)
         CashShiftDto shiftSobrante = lifecycleService.openShift(new OpenShiftRequest(branchId, new BigDecimal("100.00")));
-        lifecycleService.closeShift(shiftSobrante.id(), new CloseShiftRequest(new BigDecimal("120.00"), "Sobró dinero"));
+        closeShift(shiftSobrante.id(), new CloseShiftRequest(new BigDecimal("120.00"), "Sobró dinero"));
 
         LocalDate today = LocalDate.now();
         String todayStr = today.toString();
 
         // Filtro FALTANTE
         List<CashShiftDto> faltantes = queryService.getShiftsHistory(
-            branchId, todayStr, todayStr, null, "CLOSED", "FALTANTE", 50
+            branchId, todayStr, todayStr, null, "IN_REVIEW", "FALTANTE", 50
         );
         assertThat(faltantes).isNotEmpty();
         assertThat(faltantes).allMatch(s -> s.difference() != null && s.difference().compareTo(BigDecimal.ZERO) < 0);
@@ -460,7 +468,7 @@ class CashShiftServiceTest {
 
         // Filtro SOBRANTE
         List<CashShiftDto> sobrantes = queryService.getShiftsHistory(
-            branchId, todayStr, todayStr, null, "CLOSED", "SOBRANTE", 50
+            branchId, todayStr, todayStr, null, "IN_REVIEW", "SOBRANTE", 50
         );
         assertThat(sobrantes).isNotEmpty();
         assertThat(sobrantes).allMatch(s -> s.difference() != null && s.difference().compareTo(BigDecimal.ZERO) > 0);
@@ -468,7 +476,7 @@ class CashShiftServiceTest {
 
         // Filtro CUADRADO
         List<CashShiftDto> cuadrados = queryService.getShiftsHistory(
-            branchId, todayStr, todayStr, null, "CLOSED", "CUADRADO", 50
+            branchId, todayStr, todayStr, null, "IN_REVIEW", "CUADRADO", 50
         );
         assertThat(cuadrados).isNotEmpty();
         assertThat(cuadrados).allMatch(s -> s.difference() != null && s.difference().compareTo(BigDecimal.ZERO) == 0);
@@ -582,7 +590,7 @@ class CashShiftServiceTest {
         assertThat(audit.orders()).hasSize(1);
         assertThat(audit.orders().getFirst().payments()).hasSize(2);
 
-        CashShiftDto closed = lifecycleService.closeShift(shift.id(), new CloseShiftRequest(new BigDecimal("100.00").add(unitPrice), "Cierre con pago mixto"));
+        CashShiftDto closed = closeShift(shift.id(), new CloseShiftRequest(new BigDecimal("100.00").add(unitPrice), "Cierre con pago mixto"));
         assertThat(closed.salesByPaymentMethod().get("CASH")).isEqualByComparingTo(unitPrice);
         assertThat(closed.salesByPaymentMethod().get("QR")).isEqualByComparingTo(qrPart);
         assertThat(closed.salesByPaymentMethod().get("CARD")).isEqualByComparingTo("0.00");

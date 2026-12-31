@@ -18,7 +18,7 @@ import {
   formatCompactReceiptTemplateLabel,
 } from '../../../../core/reporting/reporting.models';
 import { exportToCsv } from '../../../../shared/utils/csv-exporter';
-import { BadgeComponent } from '../../../../shared/components/ui';
+import { BadgeComponent, ShiftStatusBadgeComponent } from '../../../../shared/components/ui';
 
 @Component({
   selector: 'app-shift-sales-detail-view',
@@ -29,6 +29,7 @@ import { BadgeComponent } from '../../../../shared/components/ui';
     DecimalPipe,
     DatePipe,
     BadgeComponent,
+    ShiftStatusBadgeComponent,
   ],
   templateUrl: './shift-sales-detail-view.component.html',
 })

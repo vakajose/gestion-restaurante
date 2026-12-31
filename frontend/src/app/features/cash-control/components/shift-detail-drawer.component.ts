@@ -1,22 +1,28 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { ShiftAuditDetailDto } from '../../../core/models/finance.models';
-import { DrawerComponent } from '../../../shared/components/ui';
+import { DrawerComponent, ShiftHistoryComponent, ShiftStatusBadgeComponent } from '../../../shared/components/ui';
 import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.component';
 
 /** Detalle de un cierre propio: arqueo, ventas por medio de pago, gastos y anulaciones (TASK-1126). */
 @Component({
   selector: 'app-shift-detail-drawer',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, DrawerComponent, ShiftDifferenceBadgeComponent],
+  imports: [DatePipe, DecimalPipe, DrawerComponent, ShiftDifferenceBadgeComponent, ShiftHistoryComponent, ShiftStatusBadgeComponent],
   host: { class: 'contents' },
   template: `
     <app-drawer [isOpen]="detail() !== null" title="Detalle del turno" width="lg" [closeOnBackdrop]="true" (closed)="closed.emit()">
       @if (detail(); as d) {
         <div class="space-y-5 text-xs text-link" data-testid="my-shift-detail">
-          <p class="text-bodytext">
-            {{ d.shift.openedAt | date: 'dd/MM/yyyy HH:mm' }} – {{ d.shift.closedAt | date: 'dd/MM/yyyy HH:mm' }}
-          </p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-bodytext">
+              {{ d.shift.openedAt | date: 'dd/MM/yyyy HH:mm' }} – {{ d.shift.closedAt | date: 'dd/MM/yyyy HH:mm' }}
+            </p>
+            <app-shift-status-badge [status]="d.shift.status"></app-shift-status-badge>
+          </div>
+          @for (note of notes(); track note.label) {
+            <p><strong>{{ note.label }}:</strong> {{ note.text }}</p>
+          }
 
           <section class="p-4 rounded-md bg-canvas border border-border space-y-2">
             <h3 class="font-bold uppercase tracking-wider text-[11px]">Arqueo de efectivo</h3>
@@ -67,6 +73,8 @@ import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.componen
               <p class="text-bodytext">Sin ventas registradas.</p>
             }
           </section>
+
+          <app-shift-history [events]="d.history"></app-shift-history>
         </div>
       }
     </app-drawer>
@@ -87,6 +95,15 @@ export class ShiftDetailDrawerComponent {
       { label: 'Efectivo esperado', value: shift.expectedCash ?? 0 },
       { label: 'Efectivo contado', value: shift.actualCash ?? 0 },
     ];
+  });
+
+  readonly notes = computed(() => {
+    const shift = this.detail()?.shift;
+    return [
+      { label: 'Motivo de la devolución', text: shift?.returnReason },
+      { label: 'Nota del cajero', text: shift?.cashierNotes },
+      { label: 'Nota de la revisión', text: shift?.consolidationNotes },
+    ].filter((note) => Boolean(note.text));
   });
 
   readonly salesRows = computed(() => {

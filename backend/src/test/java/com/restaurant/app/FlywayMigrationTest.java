@@ -1,5 +1,6 @@
 package com.restaurant.app;
 
+import com.restaurant.app.modules.finance.internal.domain.ShiftStatus;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.junit.jupiter.api.DisplayName;
@@ -1305,5 +1306,28 @@ class FlywayMigrationTest {
         long openParens = sql.chars().filter(ch -> ch == '(').count();
         long closeParens = sql.chars().filter(ch -> ch == ')').count();
         assertThat(openParens).isEqualTo(closeParens);
+    }
+
+    @Test
+    @DisplayName("Valida la migración V64: estados del turno, modalidad, cuadres, participantes e historial (TASK-1137)")
+    void shouldValidateV64ShiftStatesMigration() throws Exception {
+        ClassPathResource resource = new ClassPathResource("db/migration/V64__shift_states_and_blind_close.sql");
+        assertThat(resource.exists()).isTrue();
+
+        String sql;
+        try (InputStream is = resource.getInputStream()) {
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        assertThat(sql).contains("SET status = 'IN_REVIEW' WHERE status = 'CLOSED'");
+        for (ShiftStatus status : ShiftStatus.values()) {
+            assertThat(sql).contains("'" + status.name() + "'");
+        }
+        assertThat(sql.indexOf("DROP CONSTRAINT IF EXISTS cash_shifts_status_check"))
+            .isLessThan(sql.indexOf("SET status = 'IN_REVIEW'"));
+        for (String table : List.of("shift_reconciliations", "shift_participants", "shift_events")) {
+            assertThat(sql).contains("CREATE TABLE IF NOT EXISTS " + table);
+        }
+        assertThat(sql).doesNotContain("DO $$");
     }
 }

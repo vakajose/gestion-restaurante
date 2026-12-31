@@ -42,19 +42,19 @@ export class FinancePage {
   async consolidateShift(notes = 'Consolidación certificada E2E'): Promise<void> {
     await this.selectTab('shifts');
     // Ensure we are viewing closed shifts
-    const filterClosedBtn = this.page.locator('[data-testid="filter-shifts-closed"]');
+    const filterClosedBtn = this.page.locator('[data-testid="filter-shifts-in-review"]');
     if (await filterClosedBtn.isVisible()) {
       await filterClosedBtn.click();
     }
 
-    const consolidateBtn = this.page.locator('table [data-testid="btn-open-consolidate"], table button:has-text("Consolidar")').first();
+    const consolidateBtn = this.page.locator('table button:has-text("Consolidar")').first();
     await expect(consolidateBtn).toBeVisible({ timeout: 10000 });
     await consolidateBtn.click();
 
     await expect(this.inputConsolidationNotes).toBeVisible({ timeout: 5000 });
     await this.inputConsolidationNotes.fill(notes);
 
-    await this.page.locator('button:has-text("Consolidar Arqueo")').click();
+    await this.page.locator('[data-testid="shift-review-dialog"] [data-testid="ui-modal-confirm-btn"] button').click();
     await expect(this.inputConsolidationNotes).not.toBeVisible({ timeout: 10000 });
   }
 }

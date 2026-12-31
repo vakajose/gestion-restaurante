@@ -53,9 +53,13 @@ Al intentar abrir turno en una sucursal, el backend aplica tres reglas de `Pará
 stateDiagram-v2
     [*] --> OPEN : Abrir Turno con Fondo Inicial
     OPEN --> OPEN : Ventas POS / Gastos Menores / Anulaciones
-    OPEN --> CLOSED : Cerrar Turno (Efectivo Físico Contado)
-    CLOSED --> CONSOLIDATED : Supervisor pulsa Consolidar en Finanzas
-    CONSOLIDATED --> CLOSED : Supervisor pulsa Reabrir para corregir o reauditar
+    OPEN --> CLOSING : Cerrar turno (pausa ventas)
+    CLOSING --> OPEN : Cancelar cierre
+    CLOSING --> IN_REVIEW : Confirmar conteo
+    IN_REVIEW --> RETURNED : Supervisor devuelve con motivo
+    RETURNED --> IN_REVIEW : Cajero corrige el conteo
+    IN_REVIEW --> CONSOLIDATED : Supervisor consolida
+    CONSOLIDATED --> IN_REVIEW : Supervisor reabre con motivo
 ```
 
 ### Cálculo Contable del Efectivo Esperado en Cajón
@@ -63,7 +67,7 @@ El sistema calcula el saldo esperado en efectivo descontando explícitamente egr
 
 $$\text{Efectivo Esperado} = \text{Fondo Inicial} + \text{Ventas Efectivo} - \text{Gastos Efectivo Aprobados} - \text{Devoluciones Efectivo}$$
 
-- **Comportamiento del formulario de cierre en UI:** El modal de cierre muestra el valor calculado y **precarga `Efectivo Físico Contado` con ese monto esperado** como referencia numérica; el cajero debe verificar y editar el monto al valor real contado en billetes y monedas. Si existe variación, se registra como **Sobrante** o **Faltante** junto con notas de cierre.
+- **Conteo ciego:** el cajero cuenta sin ver el monto esperado. La diferencia (**Sobrante** o **Faltante**) aparece después de confirmar.
 - **Control de zona horaria (`ADR-0006`):** Las consultas diarias y cortes por fecha respetan la zona horaria local de la sucursal (`branches.timezone`, por defecto `America/La_Paz`).
 
 ---
@@ -73,7 +77,7 @@ $$\text{Efectivo Esperado} = \text{Fondo Inicial} + \text{Ventas Efectivo} - \te
 Desde **`Finanzas y Arqueos`**:
 - El administrador consulta turnos cerrados/consolidados de una o todas las sucursales.
 - **`Ver Detalle`** muestra desglose de ventas por método (`CASH`, `CARD`, `QR`, `TRANSFER`), lista de gastos, anulaciones ejecutadas y arqueo de caja.
-- **`Consolidar`** sella el turno (`CONSOLIDATED`); **`Reabrir`** permite devolverlo a estado cerrado (`CLOSED`) en caso de auditoría correctiva.
+- **`Consolidar`** aprueba el turno (con nota si hay diferencia), **`Devolver`** pide al cajero corregir su conteo y **`Reabrir`** regresa a revisión uno consolidado. Los dos últimos exigen motivo.
 - Exportación directa a **CSV** (resumen de turnos y detalle por turno).
 
 ---

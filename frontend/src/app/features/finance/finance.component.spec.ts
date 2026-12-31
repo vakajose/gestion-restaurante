@@ -216,25 +216,72 @@ describe('FinanceComponent', () => {
     expect(component.filteredExpenses()[0].id).toBe('exp-2');
   });
 
-  it('debe calcular la diferencia del arqueo en vivo', () => {
-    // Expected = 325
-    component.actualCashInput.set(325);
-    expect(component.liveDifference()).toBe(0);
+  describe('Revisión de turnos (TASK-1137)', () => {
+    const el = (id: string): HTMLElement | null => fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+    const reviewed = (status: CashShiftDto['status'], difference = -5): CashShiftDto => ({
+      ...financeService.shifts()[0],
+      id: 'shift-rev',
+      status,
+      actualCash: 320,
+      difference,
+    });
+    const show = (shift: CashShiftDto): void => {
+      component.activeTab.set('shifts');
+      financeService.shifts.set([shift]);
+      fixture.detectChanges();
+    };
+    const confirmButton = (): HTMLButtonElement =>
+      el('shift-review-dialog')?.querySelector('[data-testid="ui-modal-confirm-btn"] button') as HTMLButtonElement;
+    const write = (text: string): void => {
+      const input = el('input-consolidation-notes') as HTMLTextAreaElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
 
-    component.actualCashInput.set(330);
-    expect(component.liveDifference()).toBe(5); // Sobrante
+    it('consolidar con diferencia exige una nota', () => {
+      const spy = vi.spyOn(financeService, 'consolidateShift').mockReturnValue(of(reviewed('CONSOLIDATED')));
+      show(reviewed('IN_REVIEW'));
+      (el('btn-consolidate-shift-rev') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(confirmButton().disabled).toBe(true);
+      write('Se descuenta al cajero');
+      confirmButton().click();
+      expect(spy).toHaveBeenCalledWith('shift-rev', 'Se descuenta al cajero');
+    });
 
-    component.actualCashInput.set(320);
-    expect(component.liveDifference()).toBe(-5); // Faltante
-  });
+    it('consolidar sin diferencia no exige nota', () => {
+      show(reviewed('IN_REVIEW', 0));
+      (el('btn-consolidate-shift-rev') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(confirmButton().disabled).toBe(false);
+    });
 
-  it('debe abrir y cerrar modal de cierre de caja', () => {
-    component.openCloseShiftModal();
-    expect(component.showCloseShiftModal()).toBe(true);
-    expect(component.actualCashInput()).toBe(325);
+    it('devuelve un turno en revisión con motivo', () => {
+      const spy = vi.spyOn(financeService, 'returnShift').mockReturnValue(of(reviewed('RETURNED')));
+      show(reviewed('IN_REVIEW'));
+      (el('btn-return-shift-rev') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(confirmButton().disabled).toBe(true);
+      write('Revisa los billetes');
+      confirmButton().click();
+      expect(spy).toHaveBeenCalledWith('shift-rev', 'Revisa los billetes');
+    });
 
-    component.closeCloseShiftModal();
-    expect(component.showCloseShiftModal()).toBe(false);
+    it('reabre un turno consolidado con motivo', () => {
+      const spy = vi.spyOn(financeService, 'reopenShift').mockReturnValue(of(reviewed('IN_REVIEW')));
+      show(reviewed('CONSOLIDATED'));
+      expect(el('btn-consolidate-shift-rev')).toBeNull();
+      (el('btn-reopen-shift-rev') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      write('Faltó un gasto');
+      confirmButton().click();
+      expect(spy).toHaveBeenCalledWith('shift-rev', 'Faltó un gasto');
+    });
+
+    it('el cierre se hace en Caja, no aquí', () => {
+      expect(el('btn-close-shift')).toBeNull();
+    });
   });
 
   it('debe abrir y cerrar modal de apertura de turno', () => {
@@ -327,7 +374,7 @@ describe('FinanceComponent', () => {
     component.filterEndDate.set('2026-10-15');
     component.filterCashierId.set('user-1');
     component.filterDiscrepancy.set('FALTANTE');
-    component.filterShiftStatus.set('CLOSED');
+    component.filterShiftStatus.set('IN_REVIEW');
 
     component.applyShiftFilters();
 
@@ -337,7 +384,7 @@ describe('FinanceComponent', () => {
         endDate: '2026-10-15',
         cashierId: 'user-1',
         discrepancyType: 'FALTANTE',
-        status: 'CLOSED',
+        status: 'IN_REVIEW',
         limit: 100,
       })
     );
@@ -512,7 +559,7 @@ describe('FinanceComponent', () => {
           branchId: 'branch-1',
           serviceDate: '2026-12-08',
           menuMode: 'FULL_CATALOG',
-          status: 'CLOSED',
+          status: 'IN_REVIEW',
           createdAt: '2026-12-08T08:00:00Z',
         },
         shifts: [],
@@ -565,11 +612,6 @@ describe('FinanceComponent', () => {
       expect(sessionDrawer.textContent).toContain('Crear / Editar Listas de Venta');
       expect(sessionDrawer.textContent).not.toContain('Menú(s) del Día');
       component.closeOpenSessionModal();
-
-      // Cierre ciego de turno permanece como modal de foco exclusivo
-      component.openCloseShiftModal();
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('app-modal[data-testid="close-shift-modal"]')).toBeTruthy();
     });
   });
 });

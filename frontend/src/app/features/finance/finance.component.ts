@@ -2,6 +2,7 @@ import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
+import { Observable } from 'rxjs';
 
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
@@ -14,6 +15,7 @@ import {
   ExpenseType,
   ServiceSessionOverviewDto,
   formatExpenseTypeLabel,
+  formatShiftStatusLabel,
 } from '../../core/models/finance.models';
 import {
   ComboDto,
@@ -37,7 +39,42 @@ import {
   ModuleContextChipsComponent,
   ModuleContextTab,
   OpenShiftDrawerComponent,
+  ShiftStatusBadgeComponent,
 } from '../../shared/components/ui';
+
+type ShiftReviewAction = 'CONSOLIDATE' | 'RETURN' | 'REOPEN';
+
+interface ShiftReview {
+  action: ShiftReviewAction;
+  shift: CashShiftDto;
+}
+
+const SHIFT_REVIEW_TEXTS = {
+  CONSOLIDATE: {
+    title: 'Consolidar turno',
+    subtitle: 'El turno queda revisado y sus importes ya no cambian.',
+    confirmLabel: 'Consolidar turno',
+    noteLabel: 'Nota',
+    optionalNote: true,
+    done: 'Turno consolidado.',
+  },
+  RETURN: {
+    title: 'Devolver turno al cajero',
+    subtitle: 'El cajero verá el motivo y corregirá su conteo desde Mis Turnos.',
+    confirmLabel: 'Devolver turno',
+    noteLabel: 'Motivo',
+    optionalNote: false,
+    done: 'Turno devuelto al cajero.',
+  },
+  REOPEN: {
+    title: 'Reabrir turno consolidado',
+    subtitle: 'El turno vuelve a revisión. El motivo queda en su historial.',
+    confirmLabel: 'Reabrir turno',
+    noteLabel: 'Motivo',
+    optionalNote: false,
+    done: 'Turno reabierto: está otra vez en revisión.',
+  },
+};
 
 @Component({
   selector: 'app-finance',
@@ -57,6 +94,7 @@ import {
     IconComponent,
     AuthorizationQueueComponent,
     OpenShiftDrawerComponent,
+    ShiftStatusBadgeComponent,
     ModuleContextChipsComponent,
     ShiftDetailModalComponent,
     ShiftSalesDetailViewComponent,
@@ -126,7 +164,15 @@ export class FinanceComponent implements OnInit {
   readonly filterEndDate = signal<string>('');
   readonly filterCashierId = signal<string>('ALL');
   readonly filterDiscrepancy = signal<string>('ALL'); // 'ALL' | 'CUADRADO' | 'SOBRANTE' | 'FALTANTE'
-  readonly filterShiftStatus = signal<string>('ALL'); // 'ALL' | 'OPEN' | 'CLOSED' | 'CONSOLIDATED'
+  readonly filterShiftStatus = signal<string>('ALL'); // 'ALL' o un ShiftStatus
+  readonly shiftStatusFilters = [
+    { value: 'ALL', label: 'Todos', testId: 'all' },
+    { value: 'OPEN', label: 'Abiertos', testId: 'open' },
+    { value: 'CLOSING', label: 'En cierre', testId: 'closing' },
+    { value: 'IN_REVIEW', label: 'En revisión', testId: 'in-review' },
+    { value: 'RETURNED', label: 'Devueltos', testId: 'returned' },
+    { value: 'CONSOLIDATED', label: 'Consolidados', testId: 'consolidated' },
+  ];
   readonly searchShiftQuery = signal<string>('');
 
   // Modal: Detalle Exhaustivo de Turno (Audit Drill-Down - TASK-508)
@@ -140,18 +186,23 @@ export class FinanceComponent implements OnInit {
   readonly historicalOrders = signal<OrderDto[]>([]);
   readonly isLoadingOrders = signal<boolean>(false);
 
-  // Modal: Consolidación Formal de Turno
-  readonly showConsolidateModal = signal<boolean>(false);
-  readonly shiftToConsolidate = signal<CashShiftDto | null>(null);
-  readonly consolidationNotes = signal<string>('');
+  // Modal: revisión de un turno
+  readonly shiftReview = signal<ShiftReview | null>(null);
+  readonly shiftReviewNote = signal<string>('');
+  readonly shiftReviewNoteRequired = computed(() => {
+    const review = this.shiftReview();
+    return review !== null && (review.action !== 'CONSOLIDATE' || (review.shift.difference ?? 0) !== 0);
+  });
+  readonly shiftReviewText = computed(() => {
+    const text = SHIFT_REVIEW_TEXTS[this.shiftReview()?.action ?? 'CONSOLIDATE'];
+    const required = this.shiftReviewNoteRequired();
+    return text.optionalNote
+      ? { ...text, noteLabel: required ? 'Nota' : 'Nota (opcional)', hint: required ? 'El turno tiene diferencia: explica qué se decidió.' : '' }
+      : { ...text, hint: '' };
+  });
 
   // Modal: Abrir Turno
   readonly showOpenShiftModal = signal<boolean>(false);
-
-  // Modal: Cerrar Turno / Arqueo
-  readonly showCloseShiftModal = signal<boolean>(false);
-  readonly actualCashInput = signal<number>(0);
-  readonly closingNotes = signal<string>('');
 
   // Jornadas Operativas de Sucursal (TASK-812)
   readonly availableMenus = signal<DailyMenuDto[]>([]);
@@ -234,13 +285,6 @@ export class FinanceComponent implements OnInit {
   readonly canApprove = computed(() => {
     const role = this.authService.currentUser()?.role || '';
     return ['ADMIN_TENANT', 'BRANCH_MANAGER'].includes(role);
-  });
-
-  // Arqueo en vivo en modal
-  readonly liveDifference = computed(() => {
-    const expected = this.financeService.expectedDrawerCash();
-    const actual = this.actualCashInput() || 0;
-    return Number((actual - expected).toFixed(2));
   });
 
   // Turnos históricos filtrados reactivamente
@@ -452,10 +496,10 @@ export class FinanceComponent implements OnInit {
       (s.totalOtherSales ?? 0).toFixed(2),
       (s.totalCashExpenses ?? 0).toFixed(2),
       (s.totalCashRefunds ?? 0).toFixed(2),
-      (s.expectedCash ?? 0).toFixed(2),
+      s.expectedCash != null ? Number(s.expectedCash).toFixed(2) : 'N/A',
       s.actualCash != null ? Number(s.actualCash).toFixed(2) : 'N/A',
       s.difference != null ? Number(s.difference).toFixed(2) : 'N/A',
-      s.status,
+      formatShiftStatusLabel(s.status),
     ]);
 
     const today = new Date().toISOString().substring(0, 10);
@@ -497,59 +541,45 @@ export class FinanceComponent implements OnInit {
 
   // --- Consolidación y Reapertura de Turnos ---
 
-  openConsolidateModal(shift: CashShiftDto): void {
-    this.shiftToConsolidate.set(shift);
-    this.consolidationNotes.set('');
-    this.showConsolidateModal.set(true);
+  openShiftReview(action: ShiftReviewAction, shift: CashShiftDto): void {
+    this.shiftReviewNote.set('');
+    this.shiftReview.set({ action, shift });
   }
 
-  closeConsolidateModal(): void {
-    this.showConsolidateModal.set(false);
-    this.shiftToConsolidate.set(null);
+  closeShiftReview(): void {
+    this.shiftReview.set(null);
   }
 
-  confirmConsolidation(): void {
-    const shift = this.shiftToConsolidate();
-    if (!shift) return;
+  confirmShiftReview(): void {
+    const review = this.shiftReview();
+    const note = this.shiftReviewNote().trim();
+    if (!review || (this.shiftReviewNoteRequired() && !note)) return;
 
     this.isSubmitting.set(true);
-    this.financeService
-      .consolidateShift(shift.id, this.consolidationNotes())
-      .subscribe({
-        next: () => {
-          this.isSubmitting.set(false);
-          this.closeConsolidateModal();
-          this.feedbackMessage.set({
-            type: 'success',
-            text: `Turno consolidado y arqueado formalmente con éxito.`,
-          });
-          this.refreshAll();
-        },
-        error: (err) => {
-          this.isSubmitting.set(false);
-          const msg = err.error?.detail || err.error?.message || 'Error al consolidar el turno.';
-          this.feedbackMessage.set({ type: 'error', text: msg });
-        },
-      });
-  }
-
-  reopenShift(shift: CashShiftDto): void {
-    this.isSubmitting.set(true);
-    this.financeService.reopenShift(shift.id).subscribe({
+    this.requestShiftReview(review, note).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        this.feedbackMessage.set({
-          type: 'success',
-          text: `Turno reabierto a estado CERRADO para ajustes.`,
-        });
+        this.closeShiftReview();
+        this.feedbackMessage.set({ type: 'success', text: SHIFT_REVIEW_TEXTS[review.action].done });
         this.refreshAll();
       },
       error: (err) => {
         this.isSubmitting.set(false);
-        const msg = err.error?.detail || err.error?.message || 'Error al reabrir el turno.';
+        const msg = err.error?.detail || err.error?.message || 'No se pudo guardar la revisión del turno.';
         this.feedbackMessage.set({ type: 'error', text: msg });
       },
     });
+  }
+
+  private requestShiftReview({ action, shift }: ShiftReview, note: string): Observable<CashShiftDto> {
+    switch (action) {
+      case 'RETURN':
+        return this.financeService.returnShift(shift.id, note);
+      case 'REOPEN':
+        return this.financeService.reopenShift(shift.id, note);
+      default:
+        return this.financeService.consolidateShift(shift.id, note);
+    }
   }
 
   // --- Acciones de Turno ---
@@ -592,46 +622,6 @@ export class FinanceComponent implements OnInit {
         this.feedbackMessage.set({ type: 'error', text: msg });
       },
     });
-  }
-
-  openCloseShiftModal(): void {
-    const expected = this.financeService.expectedDrawerCash();
-    this.actualCashInput.set(expected);
-    this.closingNotes.set('');
-    this.feedbackMessage.set(null);
-    this.showCloseShiftModal.set(true);
-  }
-
-  closeCloseShiftModal(): void {
-    this.showCloseShiftModal.set(false);
-  }
-
-  confirmCloseShift(): void {
-    const shift = this.financeService.currentShift();
-    if (!shift) return;
-
-    this.isSubmitting.set(true);
-    this.financeService
-      .closeShift(shift.id, {
-        actualCash: this.actualCashInput(),
-        notes: this.closingNotes(),
-      })
-      .subscribe({
-        next: () => {
-          this.isSubmitting.set(false);
-          this.showCloseShiftModal.set(false);
-          this.feedbackMessage.set({
-            type: 'success',
-            text: 'Turno cerrado y arqueo asentado con éxito.',
-          });
-          this.refreshAll();
-        },
-        error: (err) => {
-          this.isSubmitting.set(false);
-          const msg = err.error?.detail || err.error?.message || 'Error al cerrar el turno.';
-          this.feedbackMessage.set({ type: 'error', text: msg });
-        },
-      });
   }
 
   // --- Acciones de Gastos ---

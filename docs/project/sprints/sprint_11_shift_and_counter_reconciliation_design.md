@@ -331,7 +331,7 @@ erDiagram
 Cada etapa se entrega verificada y utilizable.
 
 1. **Prototipos** en Stitch, proyecto `TectonERP` (§6.4), para validación del ingeniero. Las filas para móvil ya están construidas y aplicadas en Caja (`TASK-1135`).
-2. **Turno:** migración hexagonal sin cambiar comportamiento (hecha, `TASK-1136`); después, estados nuevos, cierre ciego, propiedad, devoluciones y permisos.
+2. **Turno:** migración hexagonal sin cambiar comportamiento (hecha, `TASK-1136`); estados nuevos, cierre ciego y propiedad (hechos, `TASK-1137`). Faltan devoluciones (§3.3 y P5) y permisos.
 3. **Supervisión de Ventas:** jornadas, turnos, revisión única y autorizaciones.
 4. **Almacenes:** mostradores, almacenes, traslados y política de stock.
 5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición.

@@ -7,14 +7,18 @@ import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
+import com.restaurant.app.modules.finance.api.SaveShiftCountRequest;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import com.restaurant.app.modules.finance.internal.domain.SharingMode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
-/** Abrir, cerrar, consolidar y reabrir un turno. */
+/** Abrir, cerrar, revisar y consolidar un turno. */
 @Service
 @Transactional
 public class ShiftLifecycleService {
@@ -53,18 +57,21 @@ public class ShiftLifecycleService {
             throw new ValidationException("El branchId es obligatorio para abrir un turno");
         }
         assertMayOpen(tenantId, request.branchId());
-        assertNoneOpen(tenantId, request.branchId(), userId);
+        SharingMode sharingMode = settings.oneShiftPerCashier(tenantId, request.branchId())
+            ? SharingMode.INDIVIDUAL
+            : SharingMode.SHARED;
+        assertDrawerIsFree(sharingMode, shifts.listInCourse(tenantId, request.branchId()), userId);
 
         boolean fullCatalogByDefault = settings.opensFullCatalogByDefault(tenantId, request.branchId());
         CashShift shift = shifts.save(
-            CashShift.open(tenantId, request.branchId(), userId, request.initialCash(), Instant.now())
+            CashShift.open(tenantId, request.branchId(), userId, sharingMode, request.initialCash(), Instant.now())
         );
         UUID sessionId = serviceSessions.attach(shift, request, fullCatalogByDefault).orElse(null);
         if (sessionId != null) {
             shift.attachToServiceSession(sessionId);
             shift = shifts.save(shift);
         }
-        return assembler.justOpened(shift);
+        return assembler.toDto(shift);
     }
 
     /** Política de apertura (ADR-0013). */
@@ -76,45 +83,61 @@ public class ShiftLifecycleService {
         }
     }
 
-    /** Un turno por cajero o uno por sucursal (ADR-0016). */
-    private void assertNoneOpen(UUID tenantId, UUID branchId, UUID userId) {
-        if (settings.oneShiftPerCashier(tenantId, branchId)) {
-            if (shifts.findSingleOpenOf(tenantId, branchId, userId).isPresent()) {
+    /** Un turno por cajero o uno por sucursal (ADR-0016). Un turno en cierre todavía ocupa la caja. */
+    private static void assertDrawerIsFree(SharingMode mode, List<CashShift> inCourse, UUID userId) {
+        if (mode == SharingMode.INDIVIDUAL) {
+            if (inCourse.stream().anyMatch(shift -> shift.openedBy().equals(userId))) {
                 throw new ResourceConflictException("Ya tienes un turno de caja abierto en esta sucursal");
             }
-        } else if (shifts.findSingleOpen(tenantId, branchId).isPresent()) {
+        } else if (!inCourse.isEmpty()) {
             throw new ResourceConflictException("Ya existe un turno de caja abierto en esta sucursal");
         }
     }
 
-    public CashShiftDto closeShift(UUID shiftId, CloseShiftRequest request) {
-        UUID tenantId = Caller.tenantId();
-        UUID userId = Caller.userId();
-        CashShift shift = require(tenantId, shiftId);
-        shift.assertCanClose();
-        authorizations.assertNonePendingInShift(tenantId, shiftId);
+    public CashShiftDto startClosing(UUID shiftId) {
+        return change(shiftId, shift -> {
+            authorizations.assertNonePendingInShift(shift.tenantId(), shiftId);
+            shift.startClosing(Caller.actor(), Instant.now());
+        });
+    }
 
-        shift.close(userId, request.actualCash(), expenses.approvedFromDrawer(tenantId, shiftId), Instant.now());
-        return assembler.toDto(shifts.save(shift));
+    public CashShiftDto saveCount(UUID shiftId, SaveShiftCountRequest request) {
+        return change(shiftId, shift -> shift.saveCount(Caller.actor(), request.actualCash(), request.notes()));
+    }
+
+    public CashShiftDto cancelClosing(UUID shiftId, String reason) {
+        return change(shiftId, shift -> shift.cancelClosing(Caller.actor(), reason, Instant.now()));
+    }
+
+    /** Confirma el conteo del cierre o la corrección de un turno devuelto. */
+    public CashShiftDto closeShift(UUID shiftId, CloseShiftRequest request) {
+        return change(shiftId, shift -> shift.confirmCount(
+            Caller.actor(),
+            request.actualCash(),
+            request.notes(),
+            expenses.approvedFromDrawer(shift.tenantId(), shiftId),
+            Instant.now()
+        ));
+    }
+
+    public CashShiftDto returnShift(UUID shiftId, String reason) {
+        return change(shiftId, shift -> shift.returnToCashier(Caller.userId(), reason, Instant.now()));
     }
 
     public CashShiftDto consolidateShift(UUID shiftId, String notes) {
-        UUID tenantId = Caller.tenantId();
-        UUID adminId = Caller.userId();
-        CashShift shift = require(tenantId, shiftId);
-        shift.consolidate(adminId, notes, Instant.now());
-        return assembler.toDto(shifts.save(shift));
+        return change(shiftId, shift -> shift.consolidate(Caller.userId(), notes, Instant.now()));
     }
 
-    public CashShiftDto reopenShift(UUID shiftId) {
-        UUID tenantId = Caller.tenantId();
-        planGuard.assertCashOperationsAllowed(tenantId);
-        CashShift shift = require(tenantId, shiftId);
-        shift.reopenToClosed();
-        return assembler.toDto(shifts.save(shift));
+    public CashShiftDto reopenShift(UUID shiftId, String reason) {
+        planGuard.assertCashOperationsAllowed(Caller.tenantId());
+        return change(shiftId, shift -> shift.reopenForReview(Caller.userId(), reason, Instant.now()));
     }
 
-    private CashShift require(UUID tenantId, UUID shiftId) {
-        return shifts.find(tenantId, shiftId).orElseThrow(() -> new EntityNotFoundException("Turno de caja", shiftId));
+    private CashShiftDto change(UUID shiftId, Consumer<CashShift> transition) {
+        CashShift shift = shifts.lock(Caller.tenantId(), shiftId)
+            .filter(Caller::mayOperate)
+            .orElseThrow(() -> new EntityNotFoundException("Turno de caja", shiftId));
+        transition.accept(shift);
+        return assembler.toDto(shifts.save(shift));
     }
 }

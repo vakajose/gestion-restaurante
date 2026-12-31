@@ -1,6 +1,19 @@
 import { BranchServiceSessionDto } from './catalog.models';
 
-export type ShiftStatus = 'OPEN' | 'CLOSED' | 'CONSOLIDATED';
+export type ShiftStatus = 'OPEN' | 'CLOSING' | 'IN_REVIEW' | 'RETURNED' | 'CONSOLIDATED';
+export type SharingMode = 'SHARED' | 'INDIVIDUAL';
+
+const SHIFT_STATUS_LABELS: Record<ShiftStatus, string> = {
+  OPEN: 'Abierto',
+  CLOSING: 'En cierre',
+  IN_REVIEW: 'En revisión',
+  RETURNED: 'Devuelto',
+  CONSOLIDATED: 'Consolidado',
+};
+
+export function formatShiftStatusLabel(status: ShiftStatus): string {
+  return SHIFT_STATUS_LABELS[status] ?? status;
+}
 export type ExpenseType = 'DAILY_OPERATIONAL' | 'MONTHLY_FIXED_PRORATED';
 export type ApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
@@ -39,6 +52,9 @@ export interface CashShiftDto {
   actualCash?: number;
   difference?: number;
   status: ShiftStatus;
+  sharingMode?: SharingMode;
+  cashierNotes?: string;
+  returnReason?: string;
   salesByPaymentMethod?: Record<string, number>;
 }
 
@@ -47,6 +63,12 @@ export interface OpenShiftRequest {
   initialCash: number;
   menuTemplateId?: string | null;
   customQuotas?: Record<string, number> | null;
+}
+
+/** Avance del conteo de caja; el importe puede faltar todavía. */
+export interface ShiftCountDraft {
+  actualCash: number | null;
+  notes: string;
 }
 
 export interface CloseShiftRequest {
@@ -189,6 +211,39 @@ export interface ShiftAuditDetailDto {
   orders: OrderAuditSummaryDto[];
   expenses: ExpenseDto[];
   refunds: OrderAuditSummaryDto[];
+  history: ShiftEventDto[];
+}
+
+export type ShiftEventType =
+  | 'OPENED'
+  | 'CLOSING_STARTED'
+  | 'CLOSING_CANCELLED'
+  | 'COUNT_CONFIRMED'
+  | 'RETURNED'
+  | 'CONSOLIDATED'
+  | 'REOPENED'
+  | 'LATE_SALE';
+
+const SHIFT_EVENT_LABELS: Record<ShiftEventType, string> = {
+  OPENED: 'Turno abierto',
+  CLOSING_STARTED: 'Cierre iniciado',
+  CLOSING_CANCELLED: 'Cierre cancelado',
+  COUNT_CONFIRMED: 'Conteo confirmado',
+  RETURNED: 'Devuelto al cajero',
+  CONSOLIDATED: 'Turno consolidado',
+  REOPENED: 'Turno reabierto',
+  LATE_SALE: 'Venta recibida después del cierre',
+};
+
+export function formatShiftEventLabel(type: ShiftEventType): string {
+  return SHIFT_EVENT_LABELS[type] ?? type;
+}
+
+export interface ShiftEventDto {
+  type: ShiftEventType;
+  actorName?: string;
+  reason?: string;
+  occurredAt: string;
 }
 
 export interface ServiceSessionOverviewDto {

@@ -10,6 +10,7 @@ import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.internal.application.CashShiftStore;
 import com.restaurant.app.modules.finance.internal.application.ShiftAuthorizationService;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import com.restaurant.app.modules.finance.internal.domain.SharingMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -107,13 +108,13 @@ class FinanceDataInitializer implements CommandLineRunner {
 
         for (BranchDto branch : branches) {
             // 1. Verificar si ya existe un turno abierto para esta sucursal
-            Optional<CashShift> existingShift = shifts.findSingleOpen(tenant.id(), branch.id());
+            Optional<CashShift> existingShift = shifts.listInCourse(tenant.id(), branch.id()).stream().findFirst();
 
             CashShift shift;
             if (existingShift.isEmpty()) {
                 log.info("Initializing demo open cash shift for branch '{}' (tenant '{}')...", branch.name(), tenant.legalName());
                 shift = shifts.save(
-                    CashShift.open(tenant.id(), branch.id(), admin.id(), initialCashFloat, Instant.now())
+                    CashShift.open(tenant.id(), branch.id(), admin.id(), SharingMode.SHARED, initialCashFloat, Instant.now())
                 );
             } else {
                 shift = existingShift.get();

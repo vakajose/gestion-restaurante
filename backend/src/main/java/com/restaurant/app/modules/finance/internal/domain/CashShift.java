@@ -1,12 +1,21 @@
 package com.restaurant.app.modules.finance.internal.domain;
 
 import com.restaurant.app.core.common.exception.BusinessRuleException;
+import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
+import com.restaurant.app.core.common.exception.ValidationException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
-/** Turno de caja: abre, acumula ventas y devoluciones, se cierra con arqueo y se consolida. */
+/**
+ * Turno de caja. Ciclo: abierto, en cierre (conteo ciego), en revisión, devuelto y consolidado.
+ * Cada transición deja un hecho en su historial.
+ */
 public final class CashShift {
 
     /** Estado completo, para guardar el turno y volver a cargarlo. */
@@ -15,6 +24,7 @@ public final class CashShift {
         UUID tenantId,
         UUID branchId,
         UUID serviceSessionId,
+        SharingMode sharingMode,
         UUID openedBy,
         Instant openedAt,
         UUID closedBy,
@@ -25,12 +35,19 @@ public final class CashShift {
         BigDecimal cashExpenses,
         BigDecimal cashRefunds,
         CashCount cashCount,
-        Consolidation consolidation
-    ) {}
+        Reconciliation reconciliation,
+        Consolidation consolidation,
+        Set<UUID> participants
+    ) {
+        public Snapshot {
+            participants = Set.copyOf(participants);
+        }
+    }
 
     private final UUID id;
     private final UUID tenantId;
     private final UUID branchId;
+    private final SharingMode sharingMode;
     private final UUID openedBy;
     private final Instant openedAt;
     private final BigDecimal initialCash;
@@ -42,13 +59,17 @@ public final class CashShift {
     private BigDecimal cashExpenses;
     private BigDecimal cashRefunds;
     private CashCount cashCount;
+    private Reconciliation reconciliation;
     private Consolidation consolidation;
+    private final Set<UUID> participants;
+    private final List<ShiftEvent> newEvents = new ArrayList<>();
 
     private CashShift(Snapshot state) {
         this.id = state.id();
         this.tenantId = state.tenantId();
         this.branchId = state.branchId();
         this.serviceSessionId = state.serviceSessionId();
+        this.sharingMode = state.sharingMode();
         this.openedBy = state.openedBy();
         this.openedAt = state.openedAt();
         this.closedBy = state.closedBy();
@@ -59,15 +80,22 @@ public final class CashShift {
         this.cashExpenses = Money.orZero(state.cashExpenses());
         this.cashRefunds = Money.orZero(state.cashRefunds());
         this.cashCount = state.cashCount();
+        this.reconciliation = state.reconciliation();
         this.consolidation = state.consolidation();
+        this.participants = new HashSet<>(state.participants());
     }
 
-    public static CashShift open(UUID tenantId, UUID branchId, UUID openedBy, BigDecimal initialCash, Instant now) {
-        return new CashShift(new Snapshot(
-            null, tenantId, branchId, null, openedBy, now, null, null, ShiftStatus.OPEN,
+    public static CashShift open(
+        UUID tenantId, UUID branchId, UUID openedBy, SharingMode sharingMode, BigDecimal initialCash, Instant now
+    ) {
+        CashShift shift = new CashShift(new Snapshot(
+            null, tenantId, branchId, null, sharingMode, openedBy, now, null, null, ShiftStatus.OPEN,
             initialCash == null ? BigDecimal.ZERO : Money.of(initialCash),
-            ShiftSales.NONE, BigDecimal.ZERO, BigDecimal.ZERO, CashCount.PENDING, Consolidation.NONE
+            ShiftSales.NONE, BigDecimal.ZERO, BigDecimal.ZERO, CashCount.PENDING, Reconciliation.PENDING,
+            Consolidation.NONE, Set.of()
         ));
+        shift.log(ShiftEventType.OPENED, openedBy, null, now);
+        return shift;
     }
 
     public static CashShift restore(Snapshot state) {
@@ -76,8 +104,8 @@ public final class CashShift {
 
     public Snapshot snapshot() {
         return new Snapshot(
-            id, tenantId, branchId, serviceSessionId, openedBy, openedAt, closedBy, closedAt, status,
-            initialCash, sales, cashExpenses, cashRefunds, cashCount, consolidation
+            id, tenantId, branchId, serviceSessionId, sharingMode, openedBy, openedAt, closedBy, closedAt, status,
+            initialCash, sales, cashExpenses, cashRefunds, cashCount, reconciliation, consolidation, participants
         );
     }
 
@@ -85,14 +113,33 @@ public final class CashShift {
         this.serviceSessionId = sessionId;
     }
 
-    /** Una venta tardía sobre un turno ya cerrado no altera su arqueo. */
-    public void recordSale(String paymentMethod, BigDecimal amount) {
-        if (isOpen()) {
-            sales = sales.plus(paymentMethod, amount);
+    /** Venta en vivo: el turno debe estar abierto y, si es propio, ser del vendedor. */
+    public boolean acceptsSalesFrom(UUID userId) {
+        return isOpen() && belongsTo(userId);
+    }
+
+    /**
+     * Suma una venta. Si llega después del cierre (venta sin conexión), recalcula el cuadre en revisión;
+     * un turno consolidado no cambia y la venta queda como incidencia.
+     */
+    public void recordSale(UUID sellerId, String paymentMethod, BigDecimal amount, Instant now) {
+        if (isCounted()) {
+            log(ShiftEventType.LATE_SALE, sellerId, "Venta de Bs. " + Money.of(amount) + " (" + paymentMethod + ")", now);
+        }
+        if (status == ShiftStatus.CONSOLIDATED) {
+            return;
+        }
+        if (sellerId != null) {
+            participants.add(sellerId);
+        }
+        sales = sales.plus(paymentMethod, amount);
+        if (isCounted()) {
+            cashCount = CashCount.of(expectedCash(cashExpenses), cashCount.actual());
         }
     }
 
     public void recordRefund(BigDecimal amount) {
+        assertAcceptsMovements();
         cashRefunds = Money.of(cashRefunds.add(amount));
     }
 
@@ -100,44 +147,139 @@ public final class CashShift {
         return Money.of(initialCash.add(sales.cash()).subtract(approvedDrawerExpenses).subtract(cashRefunds));
     }
 
-    public void assertCanClose() {
-        if (!isOpen()) {
-            throw new BusinessRuleException("El turno de caja ya se encuentra cerrado");
+    public void assertAcceptsMovements() {
+        if (status == ShiftStatus.CLOSING) {
+            throw new BusinessRuleException("El turno está en cierre: no admite movimientos hasta terminarlo o cancelarlo");
         }
     }
 
-    public void close(UUID userId, BigDecimal countedCash, BigDecimal approvedDrawerExpenses, Instant now) {
-        assertCanClose();
+    /** Pausa ventas y movimientos hasta confirmar el conteo o cancelar. */
+    public void startClosing(ShiftActor actor, Instant now) {
+        requireStatus(ShiftStatus.OPEN, "Solo se puede cerrar un turno abierto");
+        assertMayClose(actor);
+        status = ShiftStatus.CLOSING;
+        closedBy = actor.userId();
+        log(ShiftEventType.CLOSING_STARTED, actor.userId(), null, now);
+    }
+
+    /** Guarda el avance del conteo para retomarlo después. */
+    public void saveCount(ShiftActor actor, BigDecimal countedCash, String notes) {
+        requireStatus(ShiftStatus.CLOSING, "El turno no está en cierre");
+        assertMayClose(actor);
+        cashCount = CashCount.draft(countedCash);
+        reconciliation = Reconciliation.draft(notes);
+    }
+
+    /** Cancela quien inició el cierre; un supervisor puede liberar el de otra persona, con motivo. */
+    public void cancelClosing(ShiftActor actor, String reason, Instant now) {
+        requireStatus(ShiftStatus.CLOSING, "El turno no está en cierre");
+        String recordedReason = Text.trimToNull(reason);
+        if (!actor.userId().equals(closedBy)) {
+            if (!actor.supervisor()) {
+                throw new UnauthorizedOperationException("Solo quien inició el cierre o un supervisor puede cancelarlo");
+            }
+            recordedReason = Text.require(reason, "Indica el motivo para liberar el cierre de otra persona");
+        }
+        status = ShiftStatus.OPEN;
+        closedBy = null;
+        cashCount = CashCount.PENDING;
+        reconciliation = Reconciliation.PENDING;
+        log(ShiftEventType.CLOSING_CANCELLED, actor.userId(), recordedReason, now);
+    }
+
+    /** Confirma el conteo del cierre o la corrección de un turno devuelto. */
+    public void confirmCount(
+        ShiftActor actor, BigDecimal countedCash, String notes, BigDecimal approvedDrawerExpenses, Instant now
+    ) {
+        if (status == ShiftStatus.CLOSING) {
+            assertMayClose(actor);
+        } else {
+            requireStatus(ShiftStatus.RETURNED, "Inicia el cierre del turno antes de confirmar el conteo");
+            assertMayCorrect(actor);
+        }
+        if (countedCash == null || countedCash.signum() < 0) {
+            throw new ValidationException("Ingresa el efectivo contado");
+        }
+        if (closedAt == null) {
+            closedBy = actor.userId();
+            closedAt = now;
+        }
         cashExpenses = Money.of(approvedDrawerExpenses);
         cashCount = CashCount.of(expectedCash(cashExpenses), countedCash);
-        status = ShiftStatus.CLOSED;
-        closedBy = userId;
-        closedAt = now;
+        reconciliation = Reconciliation.confirmed(notes);
+        status = ShiftStatus.IN_REVIEW;
+        log(ShiftEventType.COUNT_CONFIRMED, actor.userId(), reconciliation.cashierNotes(), now);
     }
 
-    public void consolidate(UUID adminId, String notes, Instant now) {
-        if (status != ShiftStatus.CLOSED) {
-            throw new BusinessRuleException("Solo se pueden consolidar turnos en estado CERRADO");
-        }
+    public void returnToCashier(UUID supervisorId, String reason, Instant now) {
+        requireStatus(ShiftStatus.IN_REVIEW, "Solo se puede devolver un turno en revisión");
+        String requiredReason = Text.require(reason, "Indica el motivo de la devolución");
+        reconciliation = reconciliation.returned(requiredReason);
+        status = ShiftStatus.RETURNED;
+        log(ShiftEventType.RETURNED, supervisorId, requiredReason, now);
+    }
+
+    public void consolidate(UUID supervisorId, String notes, Instant now) {
+        requireStatus(ShiftStatus.IN_REVIEW, "Solo se puede consolidar un turno en revisión");
+        String recordedNotes = cashCount.difference().signum() == 0
+            ? Text.trimToNull(notes)
+            : Text.require(notes, "El turno tiene diferencia: agrega una nota para consolidarlo");
         status = ShiftStatus.CONSOLIDATED;
-        consolidation = new Consolidation(adminId, now, notes);
+        consolidation = new Consolidation(supervisorId, now, recordedNotes);
+        log(ShiftEventType.CONSOLIDATED, supervisorId, recordedNotes, now);
     }
 
     /** Conserva la nota de la consolidación anulada. */
-    public void reopenToClosed() {
-        if (status != ShiftStatus.CONSOLIDATED) {
-            throw new BusinessRuleException("Solo se pueden reabrir turnos en estado CONSOLIDADO");
-        }
-        status = ShiftStatus.CLOSED;
+    public void reopenForReview(UUID supervisorId, String reason, Instant now) {
+        requireStatus(ShiftStatus.CONSOLIDATED, "Solo se puede reabrir un turno consolidado");
+        String requiredReason = Text.require(reason, "Indica el motivo para reabrir el turno");
+        status = ShiftStatus.IN_REVIEW;
         consolidation = new Consolidation(null, null, consolidation.notes());
+        log(ShiftEventType.REOPENED, supervisorId, requiredReason, now);
+    }
+
+    private void requireStatus(ShiftStatus required, String message) {
+        if (status != required) {
+            throw new BusinessRuleException(message);
+        }
+    }
+
+    private void assertMayClose(ShiftActor actor) {
+        if (!belongsTo(actor.userId()) && !actor.supervisor()) {
+            throw new UnauthorizedOperationException("Solo el dueño del turno o un supervisor puede cerrarlo");
+        }
+    }
+
+    private void assertMayCorrect(ShiftActor actor) {
+        if (!wasOperatedBy(actor.userId()) && !actor.supervisor()) {
+            throw new UnauthorizedOperationException("Solo quien operó el turno o un supervisor puede corregirlo");
+        }
+    }
+
+    private boolean belongsTo(UUID userId) {
+        return sharingMode == SharingMode.SHARED || openedBy.equals(userId);
+    }
+
+    private void log(ShiftEventType type, UUID actorId, String reason, Instant now) {
+        newEvents.add(new ShiftEvent(type, actorId, reason, now));
+    }
+
+    /** Hechos ocurridos desde que se cargó el turno, pendientes de guardar. */
+    public List<ShiftEvent> newEvents() {
+        return List.copyOf(newEvents);
     }
 
     public boolean isOpen() {
         return status == ShiftStatus.OPEN;
     }
 
+    /** Lo esperado y la diferencia existen solo después de confirmar el conteo. */
+    public boolean isCounted() {
+        return !status.occupiesDrawer();
+    }
+
     public boolean wasOperatedBy(UUID userId) {
-        return userId.equals(openedBy) || userId.equals(closedBy);
+        return openedBy.equals(userId) || userId.equals(closedBy) || participants.contains(userId);
     }
 
     public UUID id() {
@@ -154,6 +296,10 @@ public final class CashShift {
 
     public UUID serviceSessionId() {
         return serviceSessionId;
+    }
+
+    public SharingMode sharingMode() {
+        return sharingMode;
     }
 
     public UUID openedBy() {
@@ -194,6 +340,10 @@ public final class CashShift {
 
     public CashCount cashCount() {
         return cashCount;
+    }
+
+    public Reconciliation reconciliation() {
+        return reconciliation;
     }
 
     public Consolidation consolidation() {

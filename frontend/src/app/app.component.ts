@@ -154,6 +154,7 @@ export class AppComponent implements OnInit {
   });
 
   readonly hasOpenShift = computed<boolean>(() => !!this.financeService?.hasOpenShift?.());
+  readonly isShiftClosing = computed<boolean>(() => !!this.financeService?.isShiftClosing?.());
   readonly canSeeShiftIndicator = computed<boolean>(() => {
     if (!this.isShiftRelevantRoute()) {
       return false;

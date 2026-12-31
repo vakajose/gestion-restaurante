@@ -70,6 +70,12 @@ class FinanceServiceImpl implements FinancePublicApi {
 
     @Override
     @Transactional
+    public Optional<CashShiftDto> findShiftForSale(UUID tenantId, UUID branchId, UUID requestedShiftId, boolean late) {
+        return movementService.shiftForSale(tenantId, branchId, requestedShiftId, late);
+    }
+
+    @Override
+    @Transactional
     public void recordSale(UUID tenantId, UUID branchId, UUID cashShiftId, String paymentMethod, BigDecimal amount) {
         movementService.recordSale(tenantId, branchId, cashShiftId, paymentMethod, amount);
     }

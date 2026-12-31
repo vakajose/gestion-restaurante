@@ -7,10 +7,12 @@ import com.restaurant.app.modules.finance.api.CashShiftSummaryDto;
 import com.restaurant.app.modules.finance.api.OrderAuditSummaryDto;
 import com.restaurant.app.modules.finance.api.OrderPaymentSummaryDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
+import com.restaurant.app.modules.finance.api.ShiftEventDto;
 import com.restaurant.app.modules.finance.internal.application.ShiftSalesReader.SoldOrder;
 import com.restaurant.app.modules.finance.internal.domain.AuditedSales;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import com.restaurant.app.modules.finance.internal.domain.MethodAmount;
+import com.restaurant.app.modules.finance.internal.domain.ShiftEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +36,7 @@ public class ShiftQueryService {
     private static final int MAX_HISTORY_LIMIT = 200;
 
     private final CashShiftStore shifts;
+    private final ShiftsInCourse shiftsInCourse;
     private final ShiftSalesReader salesReader;
     private final ShiftExpenses expenses;
     private final ShiftSettings settings;
@@ -41,52 +44,56 @@ public class ShiftQueryService {
 
     ShiftQueryService(
         CashShiftStore shifts,
+        ShiftsInCourse shiftsInCourse,
         ShiftSalesReader salesReader,
         ShiftExpenses expenses,
         ShiftSettings settings,
         ShiftDtoAssembler assembler
     ) {
         this.shifts = shifts;
+        this.shiftsInCourse = shiftsInCourse;
         this.salesReader = salesReader;
         this.expenses = expenses;
         this.settings = settings;
         this.assembler = assembler;
     }
 
-    /** Con un turno por cajero, primero el propio; si no tiene, el último abierto en la sucursal. */
+    /** Turno abierto del usuario actual: el propio o el común de la sucursal, nunca el de otro cajero. */
     public Optional<CashShiftDto> findActiveShift(UUID tenantId, UUID branchId) {
         if (tenantId == null || branchId == null) {
             return Optional.empty();
         }
-        if (settings.oneShiftPerCashier(tenantId, branchId)) {
-            Optional<CashShiftDto> own = findActiveShiftForUser(tenantId, branchId, TenantContextHolder.getUserId());
-            if (own.isPresent()) {
-                return own;
-            }
-        }
-        return shifts.findLatestOpen(tenantId, branchId).map(assembler::toDto);
+        return shiftsInCourse.openFor(tenantId, branchId, TenantContextHolder.getUserId()).map(assembler::toDto);
     }
 
     public Optional<CashShiftDto> findActiveShiftForUser(UUID tenantId, UUID branchId, UUID userId) {
         if (tenantId == null || branchId == null || userId == null) {
             return Optional.empty();
         }
-        return shifts.findLatestOpenOf(tenantId, branchId, userId).map(assembler::toDto);
+        return shifts.listInCourse(tenantId, branchId).stream()
+            .filter(shift -> shift.isOpen() && shift.openedBy().equals(userId))
+            .findFirst()
+            .map(assembler::toDto);
     }
 
     public List<CashShiftDto> listActiveShifts(UUID tenantId, UUID branchId) {
         if (tenantId == null || branchId == null) {
             return List.of();
         }
-        return toDtos(shifts.listOpen(tenantId, branchId));
+        return toDtos(shifts.listInCourse(tenantId, branchId).stream().filter(CashShift::isOpen).toList());
     }
 
+    /** Incluye el turno en cierre, para poder retomarlo. */
     public Optional<CashShiftDto> getCurrentShift(UUID branchId) {
-        return findActiveShift(Caller.tenantId(), branchId);
+        UUID tenantId = Caller.tenantId();
+        return branchId == null
+            ? Optional.empty()
+            : shiftsInCourse.of(tenantId, branchId, TenantContextHolder.getUserId()).map(assembler::toDto);
     }
 
     public List<CashShiftDto> getActiveShifts(UUID branchId) {
-        return listActiveShifts(Caller.tenantId(), branchId);
+        UUID tenantId = Caller.tenantId();
+        return branchId == null ? List.of() : toDtos(shifts.listInCourse(tenantId, branchId));
     }
 
     public List<CashShiftDto> getShifts(UUID branchId) {
@@ -128,7 +135,7 @@ public class ShiftQueryService {
         return isBlank(value) || "ALL".equalsIgnoreCase(value) ? null : value.trim().toUpperCase(Locale.ROOT);
     }
 
-    /** Cierres del usuario actual: los turnos que abrió o los que cerró (TASK-1126). */
+    /** Cierres del usuario actual: los turnos que abrió, operó o cerró (TASK-1126). */
     public PagedResult<CashShiftDto> getMyClosedShifts(int page, int size) {
         return shifts.listClosedOperatedBy(
             Caller.tenantId(), Caller.userId(), Math.max(0, page), Math.clamp(size, 1, 100)
@@ -169,7 +176,14 @@ public class ShiftQueryService {
             sales.transfer(),
             orders,
             expenses.list(tenantId, shiftId),
-            orders.stream().filter(order -> "CANCELLED".equalsIgnoreCase(order.orderStatus())).toList()
+            orders.stream().filter(order -> "CANCELLED".equalsIgnoreCase(order.orderStatus())).toList(),
+            shifts.history(tenantId, shiftId).stream().map(this::toDto).toList()
+        );
+    }
+
+    private ShiftEventDto toDto(ShiftEvent event) {
+        return new ShiftEventDto(
+            event.type().name(), assembler.nameOf(event.actorId()), event.reason(), event.occurredAt()
         );
     }
 

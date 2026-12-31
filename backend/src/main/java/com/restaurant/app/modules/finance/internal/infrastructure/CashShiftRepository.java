@@ -10,15 +10,9 @@ import java.util.UUID;
 
 interface CashShiftRepository extends JpaRepository<CashShiftEntity, UUID>, JpaSpecificationExecutor<CashShiftEntity> {
 
-    Optional<CashShiftEntity> findFirstByTenantIdAndBranchIdAndStatusOrderByOpenedAtDesc(UUID tenantId, UUID branchId, String status);
-
-    Optional<CashShiftEntity> findFirstByTenantIdAndBranchIdAndOpenedByAndStatusOrderByOpenedAtDesc(UUID tenantId, UUID branchId, UUID openedBy, String status);
-
-    Optional<CashShiftEntity> findByTenantIdAndBranchIdAndStatus(UUID tenantId, UUID branchId, String status);
-
-    Optional<CashShiftEntity> findByTenantIdAndBranchIdAndOpenedByAndStatus(UUID tenantId, UUID branchId, UUID openedBy, String status);
-
-    List<CashShiftEntity> findByTenantIdAndBranchIdAndStatusOrderByOpenedAtDesc(UUID tenantId, UUID branchId, String status);
+    List<CashShiftEntity> findByTenantIdAndBranchIdAndStatusInOrderByOpenedAtDesc(
+        UUID tenantId, UUID branchId, Collection<String> statuses
+    );
 
     Optional<CashShiftEntity> findByIdAndTenantId(UUID id, UUID tenantId);
 
@@ -34,7 +28,5 @@ interface CashShiftRepository extends JpaRepository<CashShiftEntity, UUID>, JpaS
 
     List<CashShiftEntity> findByTenantIdAndServiceSessionIdOrderByOpenedAtDesc(UUID tenantId, UUID serviceSessionId);
 
-    boolean existsByTenantIdAndServiceSessionIdAndStatus(UUID tenantId, UUID serviceSessionId, String status);
-
-    boolean existsByTenantIdAndOpenedByAndStatus(UUID tenantId, UUID openedBy, String status);
+    boolean existsByTenantIdAndOpenedByAndStatusIn(UUID tenantId, UUID openedBy, Collection<String> statuses);
 }

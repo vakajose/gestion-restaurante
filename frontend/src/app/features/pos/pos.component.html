@@ -52,7 +52,16 @@
   <!-- ========================================================================= -->
   <!-- BANNER DE CAJA CERRADA (ADR-0013 / PB-041)                                -->
   <!-- ========================================================================= -->
-  @if (!financeService.hasOpenShift()) {
+  @if (isShiftClosing()) {
+    <div
+      data-testid="closing-shift-banner"
+      role="status"
+      class="px-4 py-3 rounded-[7px] text-xs sm:text-sm font-semibold bg-lightwarning border border-warning/40 text-link flex flex-wrap items-center justify-between gap-3 shadow-sm"
+    >
+      <span>El turno está en cierre: las ventas están pausadas hasta terminarlo o cancelarlo.</span>
+      <a routerLink="/cash-control" class="text-primary font-bold hover:underline">Ir a Caja</a>
+    </div>
+  } @else if (!financeService.hasOpenShift()) {
     <div
       data-testid="closed-shift-banner"
       role="alert"
@@ -313,7 +322,11 @@
 
       <!-- Cuadrícula de Tarjetas de Productos -->
       <div class="flex-1 overflow-y-auto p-3 sm:p-4">
-        @if (!financeService.hasOpenShift()) {
+        @if (isShiftClosing()) {
+          <div data-testid="pos-closing-shift-state" class="py-16 px-4 text-center text-sm text-bodytext max-w-md mx-auto">
+            Las ventas volverán a estar disponibles al cancelar el cierre o abrir un turno nuevo.
+          </div>
+        } @else if (!financeService.hasOpenShift()) {
           <div data-testid="pos-closed-shift-state" class="flex flex-col items-center justify-center py-16 px-4 text-center max-w-md mx-auto">
             <div class="w-16 h-16 rounded-full bg-lightprimary/80 text-primary flex items-center justify-center text-3xl mb-4 shadow-xs">
               👋

@@ -376,6 +376,12 @@ export class PosComponent implements OnInit {
   );
 
   // Permiso para abrir turno de caja (ADMIN, SUPERADMIN o con permisos explícitos)
+  readonly isShiftClosing = computed(() => this.financeService.currentShift()?.status === 'CLOSING');
+  private readonly noShiftMessage = computed(() =>
+    this.isShiftClosing()
+      ? 'El turno está en cierre: las ventas están pausadas.'
+      : '🔴 Caja Cerrada — Debes abrir un turno para comenzar a vender'
+  );
   readonly canOpenShift = computed(() => {
     const user = this.authService.currentUser();
     if (!user) return false;
@@ -743,7 +749,7 @@ export class PosComponent implements OnInit {
     this.loadReceiptTemplates();
 
     const shouldOpenShift = this.route?.snapshot?.queryParamMap?.get('openShift') === '1';
-    if (shouldOpenShift && !this.financeService.hasOpenShift() && this.canOpenShift()) {
+    if (shouldOpenShift && !this.financeService.hasOpenShift() && !this.isShiftClosing() && this.canOpenShift()) {
       this.openOpenShiftModal();
       if (this.router) {
         void this.router.navigate([], {
@@ -1207,7 +1213,7 @@ export class PosComponent implements OnInit {
 
   onComboClicked(combo: ComboDto): void {
     if (!this.financeService.hasOpenShift()) {
-      this.showNotification('warning', '🔴 Caja Cerrada — Debes abrir un turno para comenzar a vender');
+      this.showNotification('warning', this.noShiftMessage());
       return;
     }
 
@@ -1767,7 +1773,7 @@ export class PosComponent implements OnInit {
 
   addToCart(prod: CachedProduct): void {
     if (!this.financeService.hasOpenShift()) {
-      this.showNotification('warning', '🔴 Caja Cerrada — Debes abrir un turno para comenzar a vender');
+      this.showNotification('warning', this.noShiftMessage());
       return;
     }
     const quotaCheck = validateDishQuotaAddition(
@@ -2132,7 +2138,7 @@ export class PosComponent implements OnInit {
 
   openCheckoutModal(): void {
     if (!this.financeService.hasOpenShift()) {
-      this.showNotification('warning', '🔴 Caja Cerrada — Debes abrir un turno para comenzar a vender');
+      this.showNotification('warning', this.noShiftMessage());
       return;
     }
     if (this.posService.cartItems().length === 0) return;
@@ -2401,7 +2407,7 @@ export class PosComponent implements OnInit {
 
   async confirmCheckout(): Promise<void> {
     if (!this.financeService.hasOpenShift()) {
-      this.showNotification('error', 'Caja cerrada: No se pueden registrar ventas sin un turno activo');
+      this.showNotification('error', this.noShiftMessage());
       return;
     }
     if (this.selectedOrderType() === 'DELIVERY' && !this.deliveryAddress().trim()) {

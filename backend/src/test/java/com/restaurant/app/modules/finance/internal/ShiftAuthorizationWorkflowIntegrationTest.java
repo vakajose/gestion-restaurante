@@ -28,6 +28,8 @@ import com.restaurant.app.modules.finance.internal.application.ShiftAuthorizatio
 import com.restaurant.app.modules.finance.internal.application.ShiftLifecycleService;
 import com.restaurant.app.modules.finance.internal.application.ShiftQueryService;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import com.restaurant.app.modules.finance.internal.domain.SharingMode;
+import com.restaurant.app.modules.finance.internal.domain.ShiftActor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -127,8 +129,8 @@ class ShiftAuthorizationWorkflowIntegrationTest {
         assertThat(queryService.getShiftById(shiftId).status()).isEqualTo("OPEN");
 
         authorizationService.reject(tenantId, supervisor.getId(), auth.id(), "No procede", "REMOTE_SESSION");
-        assertThat(lifecycleService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("100.00"), null)).status())
-            .isEqualTo("CLOSED");
+        closeShift();
+        assertThat(queryService.getShiftById(shiftId).status()).isEqualTo("IN_REVIEW");
     }
 
     @Test
@@ -176,6 +178,7 @@ class ShiftAuthorizationWorkflowIntegrationTest {
         ExpenseDto approved = expenseService.getExpenseById(expense.id());
         assertThat(approved.approvalStatus()).isEqualTo("APPROVED");
         assertThat(approved.approvedBy()).isEqualTo(supervisor.getId());
+        actAs(supervisor, SystemPermissions.FINANCE_SHIFTS_SUPERVISOR);
         assertThat(queryService.getShiftById(shiftId).expectedCash()).isEqualByComparingTo("85.00");
     }
 
@@ -212,6 +215,7 @@ class ShiftAuthorizationWorkflowIntegrationTest {
         ShiftAuthorizationDto auth = authorizationService.list(tenantId, branchId, "APPROVED").getFirst();
         assertThat(auth.decisionChannel()).isEqualTo("IN_SITU_PIN");
         assertThat(auth.requestedBy()).isEqualTo(cashier.getId());
+        actAs(supervisor, SystemPermissions.FINANCE_SHIFTS_SUPERVISOR);
         assertThat(queryService.getShiftById(shiftId).expectedCash()).isEqualByComparingTo("87.50");
     }
 
@@ -328,6 +332,7 @@ class ShiftAuthorizationWorkflowIntegrationTest {
     }
 
     private void closeShift() {
+        lifecycleService.startClosing(shiftId);
         lifecycleService.closeShift(shiftId, new CloseShiftRequest(new BigDecimal("100.00"), null));
     }
 
@@ -351,8 +356,12 @@ class ShiftAuthorizationWorkflowIntegrationTest {
     }
 
     private UUID closedShift(AppUser openedBy, AppUser closedBy) {
-        CashShift shift = CashShift.open(tenantId, branchId, openedBy.getId(), BigDecimal.TEN, Instant.now());
-        shift.close(closedBy.getId(), BigDecimal.TEN, BigDecimal.ZERO, Instant.now());
+        CashShift shift = CashShift.open(
+            tenantId, branchId, openedBy.getId(), SharingMode.SHARED, BigDecimal.TEN, Instant.now()
+        );
+        ShiftActor closer = new ShiftActor(closedBy.getId(), false);
+        shift.startClosing(closer, Instant.now());
+        shift.confirmCount(closer, BigDecimal.TEN, null, BigDecimal.ZERO, Instant.now());
         return shifts.save(shift).id();
     }
 }

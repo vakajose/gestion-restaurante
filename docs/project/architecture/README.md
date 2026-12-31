@@ -69,7 +69,7 @@ Centro de navegación (**Map of Content**) de la arquitectura de software viva c
 ### Catálogo, Inventario, Finanzas y UX
 6. [Jornadas de Servicio, Menús del Día, Combos Dinámicos y Cupos](./04-behavior-and-flows/sequence_daily_menu_shift_assignment_and_quota_enforcement.md) — `BranchServiceSession`, `FULL_CATALOG` vs `DAILY_MENU`, `MENU_COURSE`, `allowIndividualSale`, `isUnlimited` y decremento atómico optimista.
 7. [Estrategias de Deducción y Reversión Kardex](./04-behavior-and-flows/activity_inventory_deduction_strategy.md) — `MANUAL_ISOLATED`, `InventoryStrategyFactory` (`RECIPE_BOM_STRICT`, `DISH_AS_INVENTORY_UNIT`, `COMMERCIAL_NO_INVENTORY`), modificadores `SALE_CONSUMPTION` y `PreparedDishBuffer`.
-8. [Estados de Turnos de Caja, Multi-Cajero y Gastos](./04-behavior-and-flows/state_shift_and_expense_workflow.md) — `OPEN -> CLOSED -> CONSOLIDATED` + `reopenShift`, `INDIVIDUAL_PER_CASHIER`, devoluciones en efectivo y aprobación RBAC `finance:expenses_approve`.
+8. [Estados de Turnos de Caja, Multi-Cajero y Gastos](./04-behavior-and-flows/state_shift_and_expense_workflow.md) — `OPEN -> CLOSING -> IN_REVIEW -> CONSOLIDATED` + `RETURNED`, `INDIVIDUAL_PER_CASHIER`, devoluciones en efectivo y aprobación RBAC `finance:expenses_approve`.
 9. [UX Móvil Táctil POS y Ajuste de Inventario por Lote](./04-behavior-and-flows/state_mobile_pos_and_inventory_ux.md) — `app-bottom-sheet` en móvil y calculadora bidireccional lote $\leftrightarrow$ unitario hacia `/api/v1/inventory/stock/initial` y `/api/v1/inventory/stock/adjust`.
 
 ### Plataforma, Seguridad, Configuración y Tenants

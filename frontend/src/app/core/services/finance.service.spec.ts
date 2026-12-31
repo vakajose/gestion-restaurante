@@ -93,19 +93,49 @@ describe('FinanceService', () => {
     req.flush(mockShift);
   });
 
-  it('debe cerrar el turno vía POST /shifts/{id}/close', () => {
+  it('inicia el cierre, guarda el avance y confirma el conteo', () => {
     service.currentShift.set(mockShift);
+    service.activeShifts.set([mockShift]);
+    const url = '/api/v1/finance/shifts/shift-123';
+    const closing = { ...mockShift, status: 'CLOSING' as const, expectedCash: undefined };
 
-    const closed = { ...mockShift, status: 'CLOSED' as const, actualCash: 325, difference: 0 };
-    service.closeShift('shift-123', { actualCash: 325 }).subscribe((shift) => {
-      expect(shift.status).toBe('CLOSED');
-      expect(service.currentShift()).toBeNull();
-      expect(service.hasOpenShift()).toBe(false);
-    });
+    service.startClosing('shift-123').subscribe();
+    httpMock.expectOne({ method: 'POST', url: `${url}/closing` }).flush(closing);
+    expect(service.hasOpenShift()).toBe(false);
+    expect(service.isShiftClosing()).toBe(true);
+    expect(service.expectedDrawerCash()).toBeNull();
 
-    const req = httpMock.expectOne('/api/v1/finance/shifts/shift-123/close');
-    expect(req.request.method).toBe('POST');
-    req.flush(closed);
+    service.saveClosing('shift-123', { actualCash: 300, notes: 'x' }).subscribe();
+    httpMock.expectOne({ method: 'PUT', url: `${url}/closing` }).flush({ ...closing, actualCash: 300 });
+    expect(service.currentShift()?.actualCash).toBe(300);
+
+    service.closeShift('shift-123', { actualCash: 325 }).subscribe();
+    httpMock.expectOne({ method: 'POST', url: `${url}/close` }).flush({ ...closing, status: 'IN_REVIEW', difference: 0 });
+    expect(service.currentShift()).toBeNull();
+    expect(service.activeShifts()).toEqual([]);
+  });
+
+  it('cancelar el cierre deja el turno abierto y envía el motivo', () => {
+    service.currentShift.set({ ...mockShift, status: 'CLOSING' });
+    service.cancelClosing('shift-123', 'Se retiró').subscribe();
+    const req = httpMock.expectOne('/api/v1/finance/shifts/shift-123/closing/cancel');
+    expect(req.request.body).toEqual({ reason: 'Se retiró' });
+    req.flush(mockShift);
+    expect(service.hasOpenShift()).toBe(true);
+  });
+
+  it('devuelve y reabre turnos con su motivo', () => {
+    service.shifts.set([{ ...mockShift, status: 'IN_REVIEW' }]);
+    service.returnShift('shift-123', 'Contar de nuevo').subscribe();
+    const back = httpMock.expectOne('/api/v1/finance/shifts/shift-123/return');
+    expect(back.request.body).toEqual({ reason: 'Contar de nuevo' });
+    back.flush({ ...mockShift, status: 'RETURNED' });
+    expect(service.shifts()[0].status).toBe('RETURNED');
+
+    service.reopenShift('shift-123', 'Faltó un gasto').subscribe();
+    const reopen = httpMock.expectOne('/api/v1/finance/shifts/shift-123/reopen');
+    expect(reopen.request.body).toEqual({ reason: 'Faltó un gasto' });
+    reopen.flush({ ...mockShift, status: 'IN_REVIEW' });
   });
 
   it('debe registrar y aprobar un gasto de caja chica', () => {

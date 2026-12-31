@@ -111,6 +111,8 @@ Usar siempre las clases semánticas (`bg-canvas`, `bg-surface`, `bg-surface-mute
 | 26 | **`<app-open-shift-drawer>`** | `ui/open-shift-drawer/open-shift-drawer.component.ts` | Apertura de turno única |
 | 27 | **`<app-pin-keypad>`** | `ui/pin-keypad/pin-keypad.component.ts` | PIN de supervisor, táctil y con teclado físico |
 | 28 | **`appStackedRows`** y **`appStackedCell`** | `ui/stacked-rows/stacked-rows.directive.ts` | Directivas que muestran una tabla como filas apiladas en móvil. Ver §9 |
+| 29 | **`<app-shift-status-badge>`** | `ui/shift-status-badge/` | Estado de un turno, con el mismo nombre y color en todas las pantallas |
+| 30 | **`<app-shift-history>`** | `ui/shift-history/` | Historial de un turno: hecho, autor, fecha y motivo |
 
 *Componente móvil complementario en `shared/components/bottom-sheet/`:* **`<app-bottom-sheet>`** (`isOpen`, `title`, `maxHeight`, `dismissible`, swipe-down táctil).
 

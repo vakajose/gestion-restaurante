@@ -33,8 +33,12 @@ describe('ShiftDetailModalComponent', () => {
       expectedCash: 630,
       actualCash: 630,
       difference: 0,
-      status: 'CLOSED',
+      status: 'IN_REVIEW',
     },
+    history: [
+      { type: 'OPENED', actorName: 'Cajero Juan', occurredAt: '2026-11-08T08:00:00Z' },
+      { type: 'LATE_SALE', actorName: 'Cajero Juan', reason: 'Venta de Bs. 30.00 (CASH)', occurredAt: '2026-11-08T17:00:00Z' },
+    ],
     cashSales: 500,
     cardSales: 300,
     qrSales: 80,
@@ -175,6 +179,18 @@ describe('ShiftDetailModalComponent', () => {
 
     expect(clickSpy).toHaveBeenCalled();
     clickSpy.mockRestore();
+  });
+
+  it('muestra el estado en español y el historial con las ventas tardías (TASK-1137)', () => {
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('shiftId', 'shift-1042');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('[data-testid="shift-status-badge"]')?.textContent).toContain('En revisión');
+    const history = root.querySelector('[data-testid="shift-history"]')?.textContent;
+    expect(history).toContain('Venta recibida después del cierre');
+    expect(history).toContain('Venta de Bs. 30.00 (CASH)');
   });
 
   it('debe emitir closeModal al hacer clic en el botón de cerrar', () => {

@@ -26,3 +26,5 @@ export * from './column-picker/column-picker.component';
 export * from './pin-keypad/pin-keypad.component';
 export * from './open-shift-drawer/open-shift-drawer.component';
 export * from './stacked-rows/stacked-rows.directive';
+export * from './shift-status-badge/shift-status-badge.component';
+export * from './shift-history/shift-history.component';

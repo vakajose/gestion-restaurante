@@ -28,13 +28,14 @@ describe('ShiftSalesDetailViewComponent', () => {
   };
 
   const mockDetail: ShiftAuditDetailDto = {
+    history: [],
     shift: {
       id: 'shift-123',
       tenantId: 'tenant-1',
       branchId: 'branch-1',
       openedBy: 'user-1',
       openedByName: 'Cajero Carlos',
-      status: 'CLOSED',
+      status: 'IN_REVIEW',
       initialCash: 200,
       totalCashSales: 500,
       totalCardSales: 300,

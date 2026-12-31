@@ -15,7 +15,7 @@ import com.restaurant.app.modules.finance.api.CreateExpenseRequest;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.ExpenseApprovalRequest;
 import com.restaurant.app.modules.finance.api.ExpenseDto;
-import com.restaurant.app.modules.finance.internal.application.CashShiftStore;
+import com.restaurant.app.modules.finance.internal.application.ShiftsInCourse;
 import com.restaurant.app.modules.finance.internal.application.ShiftAuthorizationService;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import org.springframework.stereotype.Service;
@@ -37,20 +37,20 @@ class ExpenseService {
     private static final Set<String> VALID_EXPENSE_TYPES = Set.of("DAILY_OPERATIONAL", "MONTHLY_FIXED_PRORATED");
 
     private final ExpenseRepository expenseRepository;
-    private final CashShiftStore shifts;
+    private final ShiftsInCourse shiftsInCourse;
     private final UserPublicApi userPublicApi;
     private final ConfigurationPublicApi configurationPublicApi;
     private final ShiftAuthorizationService authorizationService;
 
     ExpenseService(
         ExpenseRepository expenseRepository,
-        CashShiftStore shifts,
+        ShiftsInCourse shiftsInCourse,
         UserPublicApi userPublicApi,
         ConfigurationPublicApi configurationPublicApi,
         ShiftAuthorizationService authorizationService
     ) {
         this.expenseRepository = expenseRepository;
-        this.shifts = shifts;
+        this.shiftsInCourse = shiftsInCourse;
         this.userPublicApi = userPublicApi;
         this.configurationPublicApi = configurationPublicApi;
         this.authorizationService = authorizationService;
@@ -96,11 +96,12 @@ class ExpenseService {
         // Determinar turno de caja asociado
         UUID cashShiftId = request.cashShiftId();
         if (cashShiftId == null) {
-            Optional<CashShift> activeShiftOpt = shifts.findSingleOpen(tenantId, request.branchId());
+            Optional<CashShift> activeShiftOpt = shiftsInCourse.openFor(tenantId, request.branchId(), userId);
             if (activeShiftOpt.isPresent()) {
                 cashShiftId = activeShiftOpt.get().id();
             }
         }
+        authorizationService.assertShiftAcceptsMovements(tenantId, cashShiftId);
 
         // Techo máximo de caja menor para pagos con efectivo de gaveta (ADR-0013 / PB-041)
         if (request.paidFromCashDrawer()) {

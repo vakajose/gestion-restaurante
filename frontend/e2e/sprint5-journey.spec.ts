@@ -205,7 +205,7 @@ test.describe('Certificación Integral de Flujos del Sprint 5: Parámetros, Cat�
     await cashControlPage.goto();
 
     // 7.1 Cerrar turno calculando el efectivo esperado en gaveta
-    await cashControlPage.closeShift(undefined, 'Cierre formal de turno Sprint 5 E2E');
+    await cashControlPage.closeShift('200.00', 'Cierre formal de turno Sprint 5 E2E');
   });
 
   test('8. [FINANCE / PB-030] Auditoría Gerencial de Turnos, Modal Drill-Down y Exportación CSV', async ({ page }) => {

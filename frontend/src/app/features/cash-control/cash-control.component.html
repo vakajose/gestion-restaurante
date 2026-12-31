@@ -1,4 +1,27 @@
 <app-page-wrapper [fluid]="true">
+  <!-- Navegación del módulo (proyectada al Topbar); durante un cierre muestra el subnivel -->
+  <app-module-context-chips
+    [items]="contextTabs()"
+    [activeKey]="activeTab()"
+    [activeExtension]="closingExtension()"
+    ariaLabel="Secciones de Control de Caja"
+    (tabChange)="onContextTabChange($event)"
+    (exitExtension)="leaveClosing()"
+  ></app-module-context-chips>
+
+  @if (closingShift(); as closing) {
+    <app-shift-closing
+      [shift]="closing"
+      [isSubmitting]="isSubmitting()"
+      [cancelMode]="closingCancelMode()"
+      [(draft)]="closingDraft"
+      [(step)]="closingStep"
+      (savedForLater)="leaveClosing()"
+      (confirmed)="confirmClosing()"
+      (cancelled)="cancelClosing($event)"
+      (finished)="finishClosing()"
+    ></app-shift-closing>
+  } @else {
   <!-- Header de Control de Caja (v3.0) -->
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
@@ -7,10 +30,8 @@
           <span>💵</span> Control de Caja
         </h1>
 
-        @if (hasActiveShift()) {
-          <app-badge color="success" [pill]="true" [dot]="true">
-            Turno Abierto
-          </app-badge>
+        @if (hasShiftInCourse() && activeShift(); as s) {
+          <app-shift-status-badge [status]="s.status" size="md"></app-shift-status-badge>
         } @else {
           <app-badge color="neutral" [pill]="true">
             Sin Turno Activo
@@ -19,7 +40,7 @@
       </div>
       <div class="text-sm text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap items-center gap-2">
         <span>Gestión operativa de turno, recaudación en vivo y registro de egresos menores.</span>
-        @if (hasActiveShift() && activeShift(); as s) {
+        @if (hasShiftInCourse() && activeShift(); as s) {
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface border border-border text-xs text-gray-700 dark:text-gray-300">
             <span>👤 Abierto por: <strong>{{ s.openedByName || 'Cajero' }}</strong> ({{ s.openedAt | date:'HH:mm' }})</span>
             @if (s.closedAt) {
@@ -33,14 +54,18 @@
     <!-- Acciones Principales y Selector Multi-Cajero -->
     <div class="flex flex-wrap items-center gap-3">
       <!-- Selector de Turno Multi-Cajero (si hay más de 1 turno activo en la sucursal) -->
-      @if (financeService.activeShifts().length > 1) {
+      @if (financeService.activeShifts().length > 1 || (!hasShiftInCourse() && financeService.activeShifts().length > 0)) {
         <div class="flex items-center gap-2 bg-surface px-3 py-1.5 rounded-lg border border-border shadow-2xs">
           <span class="text-xs font-semibold text-gray-500 uppercase">Turno:</span>
           <select
-            [ngModel]="selectedShiftId() || activeShift()?.id"
+            [ngModel]="selectedShiftId() ?? activeShift()?.id ?? ''"
             (ngModelChange)="selectShift($event)"
+            aria-label="Turno que se muestra"
             class="text-xs font-medium bg-transparent border-none text-gray-800 dark:text-gray-200 focus:outline-none cursor-pointer"
           >
+            @if (!activeShift()) {
+              <option value="" disabled>Elegir turno</option>
+            }
             @for (sh of financeService.activeShifts(); track sh.id) {
               <option [value]="sh.id">
                 {{ sh.openedByName || 'Cajero' }} (ID: {{ sh.id.substring(0, 6) }}...)
@@ -72,15 +97,30 @@
           Registrar Gasto
         </app-button>
 
-        <app-button
-          data-testid="btn-close-shift"
-          variant="danger"
-          size="md"
-          iconLeft="lock"
-          (btnClick)="openCloseShiftModal()"
-        >
-          Cerrar Turno / Arqueo
-        </app-button>
+        @if (canCloseShift()) {
+          <app-button
+            data-testid="btn-close-shift"
+            variant="danger"
+            size="md"
+            iconLeft="lock"
+            [disabled]="isSubmitting()"
+            (btnClick)="startClosing()"
+          >
+            Cerrar turno
+          </app-button>
+        }
+      } @else if (isClosing()) {
+        @if (canCloseShift()) {
+          <app-button
+            data-testid="btn-continue-closing"
+            variant="primary"
+            size="md"
+            iconLeft="lock"
+            (btnClick)="continueClosing()"
+          >
+            Continuar cierre
+          </app-button>
+        }
       } @else {
         <app-button
           data-testid="btn-open-shift"
@@ -97,19 +137,24 @@
 
   <!-- Fila Única y Consolidada de KPIs del Turno Activo (Sin redundancias) -->
   <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-    <!-- KPI 1: Efectivo en Gaveta -->
-    <app-card>
+    <!-- KPI 1: Efectivo en gaveta (supervisión) o fondo inicial: el cajero cuenta a ciegas -->
+    <app-card data-testid="kpi-drawer-cash">
+      @let drawerCash = hasShiftInCourse() ? (activeShift()?.expectedCash ?? null) : null;
       <div class="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider">
-        <span>Efectivo en Gaveta</span>
+        <span>{{ drawerCash !== null ? 'Efectivo en gaveta' : 'Fondo inicial' }}</span>
         <span class="text-lg">💵</span>
       </div>
       <div class="mt-2">
         <div class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-          Bs. {{ (hasActiveShift() ? financeService.expectedDrawerCash() : 0) | number:'1.2-2' }}
+          Bs. {{ (drawerCash ?? (hasShiftInCourse() ? activeShift()?.initialCash : 0) ?? 0) | number:'1.2-2' }}
         </div>
-        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate font-mono">
-          @if (hasActiveShift() && activeShift(); as s) {
-            Ini: {{ (s.initialCash || 0) | number:'1.0-0' }} + Efec: {{ (s.totalCashSales || 0) | number:'1.0-0' }} - Gast: {{ (s.totalCashExpenses || 0) | number:'1.0-0' }}
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
+          @if (hasShiftInCourse() && activeShift(); as s) {
+            @if (drawerCash !== null) {
+              Ini: {{ (s.initialCash || 0) | number:'1.0-0' }} + Efec: {{ (s.totalCashSales || 0) | number:'1.0-0' }} - Gast: {{ (s.totalCashExpenses || 0) | number:'1.0-0' }}
+            } @else {
+              Efectivo con el que abrió la caja
+            }
           } @else {
             Apertura requerida
           }
@@ -124,7 +169,7 @@
         <span class="text-lg">💳</span>
       </div>
       <div class="mt-2">
-        @if (hasActiveShift() && activeShift(); as s) {
+        @if (hasShiftInCourse() && activeShift(); as s) {
           <div class="text-2xl font-bold text-sky-600 dark:text-sky-400">
             Bs. {{ ((s.totalCardSales || 0) + (s.totalOtherSales || 0)) | number:'1.2-2' }}
           </div>
@@ -151,7 +196,7 @@
         <span class="text-lg">📊</span>
       </div>
       <div class="mt-2">
-        @if (hasActiveShift() && activeShift(); as s) {
+        @if (hasShiftInCourse() && activeShift(); as s) {
           <div class="text-2xl font-bold text-primary">
             Bs. {{ ((s.totalCashSales || 0) + (s.totalCardSales || 0) + (s.totalOtherSales || 0)) | number:'1.2-2' }}
           </div>
@@ -179,7 +224,7 @@
       </div>
       <div class="mt-2">
         <div class="text-2xl font-bold text-gray-900 dark:text-gray-100" data-testid="kpi-approved-expenses">
-          Bs. {{ (hasActiveShift() ? activeShift()?.totalCashExpenses || 0 : 0) | number:'1.2-2' }}
+          Bs. {{ (hasShiftInCourse() ? activeShift()?.totalCashExpenses || 0 : 0) | number:'1.2-2' }}
         </div>
         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
           Egresos autorizados de gaveta
@@ -187,14 +232,6 @@
       </div>
     </app-card>
   </div>
-
-  <!-- Pestañas de Navegación Operativa (Design System v3.2 · proyectadas al Topbar) -->
-  <app-module-context-chips
-    [items]="contextTabs()"
-    [activeKey]="activeTab()"
-    ariaLabel="Secciones de Control de Caja"
-    (tabChange)="onContextTabChange($event)"
-  ></app-module-context-chips>
 
   <!-- ========================================================================= -->
   <!-- TAB 1: VENTAS Y PEDIDOS DEL TURNO ACTIVO -->
@@ -675,7 +712,9 @@
   }
 
   @if (activeTab() === 'my-shifts') {
-    <app-my-shifts data-testid="tab-my-shifts-content" (viewDetail)="viewShiftDetail($event)"></app-my-shifts>
+    <app-my-shifts data-testid="tab-my-shifts-content" (correct)="openClosing($event)" (viewDetail)="viewShiftDetail($event)"></app-my-shifts>
+  }
+
   }
 
   <app-open-shift-drawer
@@ -702,109 +741,6 @@
   ></app-authorize-pin-drawer>
   <app-shift-detail-drawer pageDrawer [detail]="shiftDetail()" (closed)="closePanel()"></app-shift-detail-drawer>
 </app-page-wrapper>
-
-<!-- ========================================================================= -->
-<!-- MODAL: CERRAR TURNO Y ARQUEO CIEGO -->
-<!-- ========================================================================= -->
-<app-modal
-  [isOpen]="showCloseShiftModal()"
-  title="Cierre de Turno y Arqueo de Caja"
-  subtitle="Ingrese el recuento ciego de efectivo encontrado físicamente en gaveta"
-  confirmLabel="Cerrar y Asentar Arqueo"
-  confirmVariant="danger"
-  [confirmLoading]="isSubmitting()"
-  [confirmDisabled]="pendingShiftAuthorizations().length > 0"
-  (closeModal)="closeCloseShiftModal()"
-  (confirmModal)="confirmCloseShift()"
->
-  <div class="flex flex-col gap-5">
-    @if (pendingShiftAuthorizations().length; as pendingCount) {
-      <div role="alert" data-testid="close-shift-pending-auth" class="p-3 rounded-md bg-lightwarning border border-warning/40 text-xs text-link flex flex-wrap items-center justify-between gap-2">
-        <span>
-          Hay <strong>{{ pendingCount }} {{ pendingCount === 1 ? 'autorización pendiente' : 'autorizaciones pendientes' }}</strong>.
-          Resuelve lo pendiente antes de cerrar el turno.
-        </span>
-        <button
-          type="button"
-          data-testid="btn-review-pending-auth"
-          (click)="reviewPendingAuthorizations()"
-          class="font-semibold text-primary hover:underline cursor-pointer"
-        >
-          Revisar autorizaciones
-        </button>
-      </div>
-    }
-    <app-form-field label="Efectivo Físico Contado (Bs.)" [required]="true">
-      <input
-        data-testid="input-actual-cash"
-        type="number"
-        step="0.10"
-        min="0"
-        [(ngModel)]="actualCashInput"
-        class="w-full text-lg font-bold py-2.5 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-      />
-    </app-form-field>
-
-    <!-- Comparativa en Vivo -->
-    <div class="p-4 rounded-lg bg-canvas border border-border space-y-2">
-      <div class="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300">
-        <span>Efectivo Teórico Esperado:</span>
-        <span data-testid="expected-drawer-cash" class="font-bold">Bs. {{ financeService.expectedDrawerCash() | number:'1.2-2' }}</span>
-      </div>
-      <div class="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300">
-        <span>Efectivo Físico Contado:</span>
-        <span class="font-bold">Bs. {{ (actualCashInput() || 0) | number:'1.2-2' }}</span>
-      </div>
-      <div class="pt-2 border-t border-border flex items-center justify-between text-sm">
-        <span class="font-semibold text-gray-700 dark:text-gray-200">Diferencia:</span>
-        @if (liveDifference() > 0) {
-          <app-badge color="success" size="sm">+Bs. {{ liveDifference() | number:'1.2-2' }} (Sobrante)</app-badge>
-        } @else if (liveDifference() < 0) {
-          <app-badge color="error" size="sm">Bs. {{ liveDifference() | number:'1.2-2' }} (Faltante)</app-badge>
-        } @else {
-          <app-badge color="neutral" size="sm">Bs. 0.00 (Cuadrado)</app-badge>
-        }
-      </div>
-    </div>
-
-    <!-- Desglose Real por Método de Pago en Cierre de Caja (TASK-1002) -->
-    @if (activeShift(); as currentShift) {
-      @let breakdown = getShiftPaymentBreakdown(currentShift);
-      <div class="p-3.5 rounded-lg bg-canvas border border-border space-y-2" data-testid="close-shift-payment-breakdown">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
-          Desglose Real de Ventas por Método de Pago
-        </span>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-gray-500 block">Efectivo</span>
-            <strong class="font-mono text-emerald-600">Bs. {{ breakdown.CASH | number:'1.2-2' }}</strong>
-          </div>
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-gray-500 block">QR</span>
-            <strong class="font-mono text-purple-600">Bs. {{ breakdown.QR | number:'1.2-2' }}</strong>
-          </div>
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-gray-500 block">Tarjeta</span>
-            <strong class="font-mono text-sky-600">Bs. {{ breakdown.CARD | number:'1.2-2' }}</strong>
-          </div>
-          <div class="p-2 rounded bg-surface border border-border/60">
-            <span class="text-[10px] text-gray-500 block">Transferencia</span>
-            <strong class="font-mono text-indigo-600">Bs. {{ breakdown.TRANSFER | number:'1.2-2' }}</strong>
-          </div>
-        </div>
-      </div>
-    }
-
-    <app-form-field label="Observaciones / Justificación">
-      <textarea
-        [(ngModel)]="closingNotes"
-        rows="3"
-        placeholder="Notas sobre faltantes, sobrantes o incidencias del turno..."
-        class="w-full text-xs p-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-      ></textarea>
-    </app-form-field>
-  </div>
-</app-modal>
 
 <!-- ========================================================================= -->
 <!-- MODAL: DETALLE DE VENTA / TICKET -->

@@ -31,7 +31,7 @@ class FinanceLifecycleContributor implements LifecycleDependencyContributor {
         }
         if (entityType == LifecycleEntityType.BRANCH && action == LifecycleAction.DISABLE) {
             List<CashShiftEntity> openShifts = cashShiftRepository
-                .findByTenantIdAndBranchIdAndStatusOrderByOpenedAtDesc(tenantId, entityId, "OPEN");
+                .findByTenantIdAndBranchIdAndStatusInOrderByOpenedAtDesc(tenantId, entityId, CashShiftJpaStore.IN_COURSE);
             if (!openShifts.isEmpty()) {
                 accumulator.addBlocker(
                     "OPEN_CASH_SHIFT",
@@ -40,7 +40,7 @@ class FinanceLifecycleContributor implements LifecycleDependencyContributor {
                 );
             }
         } else if (entityType == LifecycleEntityType.USER) {
-            if (cashShiftRepository.existsByTenantIdAndOpenedByAndStatus(tenantId, entityId, "OPEN")) {
+            if (cashShiftRepository.existsByTenantIdAndOpenedByAndStatusIn(tenantId, entityId, CashShiftJpaStore.IN_COURSE)) {
                 accumulator.addBlocker(
                     "OPEN_CASH_SHIFT",
                     "El usuario tiene un turno de caja abierto. Debe cerrar el turno antes de pausarlo o archivarlo."

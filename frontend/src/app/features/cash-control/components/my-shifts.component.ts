@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, output, signal } from '@angular/core';
 import { CashShiftDto } from '../../../core/models/finance.models';
 import { FinanceService } from '../../../core/services/finance.service';
-import { CardComponent, StackedCellDirective, StackedRowsDirective, TablePaginationComponent } from '../../../shared/components/ui';
+import { CardComponent, ShiftStatusBadgeComponent, StackedCellDirective, StackedRowsDirective, TablePaginationComponent } from '../../../shared/components/ui';
 import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.component';
 
 /** Historial paginado de los turnos cerrados del propio cajero (TASK-1126). */
@@ -13,6 +13,7 @@ import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.componen
     DatePipe,
     DecimalPipe,
     CardComponent,
+    ShiftStatusBadgeComponent,
     StackedCellDirective,
     StackedRowsDirective,
     TablePaginationComponent,
@@ -35,6 +36,7 @@ import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.componen
               <tr>
                 <th class="py-2.5 px-3">Apertura</th>
                 <th class="py-2.5 px-3">Cierre</th>
+                <th class="py-2.5 px-3">Estado</th>
                 <th class="py-2.5 px-3 text-right">Fondo inicial</th>
                 <th class="py-2.5 px-3 text-right">Ventas</th>
                 <th class="py-2.5 px-3 text-right">Efectivo esperado</th>
@@ -48,6 +50,9 @@ import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.componen
                 <tr role="row" data-testid="my-shift-row" class="hover:bg-canvas/40 transition-colors">
                   <td appStackedCell="title" class="py-3 px-3 whitespace-nowrap">{{ shift.openedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
                   <td appStackedCell="meta" stackedLabel="Cierre" class="py-3 px-3 whitespace-nowrap">{{ shift.closedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td appStackedCell="value" stackedLabel="Estado" class="py-3 px-3">
+                    <app-shift-status-badge [status]="shift.status"></app-shift-status-badge>
+                  </td>
                   <td appStackedCell="value" stackedLabel="Fondo inicial" class="py-3 px-3 text-right">{{ shift.initialCash | number: '1.2-2' }}</td>
                   <td appStackedCell="value" stackedLabel="Ventas" class="py-3 px-3 text-right font-semibold">
                     {{ shift.totalCashSales + shift.totalCardSales + shift.totalOtherSales | number: '1.2-2' }}
@@ -58,6 +63,17 @@ import { ShiftDifferenceBadgeComponent } from './shift-difference-badge.componen
                     <app-shift-difference-badge [difference]="shift.difference"></app-shift-difference-badge>
                   </td>
                   <td appStackedCell="action" class="py-3 px-3 text-center">
+                    @if (shift.status === 'RETURNED') {
+                      <button
+                        type="button"
+                        data-testid="my-shift-correct-btn"
+                        [title]="shift.returnReason || ''"
+                        (click)="correct.emit(shift)"
+                        class="text-error font-semibold hover:underline cursor-pointer mr-3"
+                      >
+                        Corregir conteo
+                      </button>
+                    }
                     <button
                       type="button"
                       data-testid="my-shift-detail-btn"
@@ -89,6 +105,7 @@ export class MyShiftsComponent implements OnInit {
   private readonly financeService = inject(FinanceService);
 
   readonly viewDetail = output<string>();
+  readonly correct = output<CashShiftDto>();
 
   readonly shifts = signal<CashShiftDto[]>([]);
   readonly total = signal<number>(0);

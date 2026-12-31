@@ -2,6 +2,7 @@ import { Component, effect, inject, input, output, signal } from '@angular/core'
 import { CommonModule } from '@angular/common';
 import { FinanceService } from '../../../../core/services/finance.service';
 import { ShiftAuditDetailDto, formatExpenseTypeLabel } from '../../../../core/models/finance.models';
+import { ShiftHistoryComponent, ShiftStatusBadgeComponent } from '../../../../shared/components/ui';
 import { exportToCsv } from '../../../../shared/utils/csv-exporter';
 
 export type ShiftDetailModalTab = 'summary' | 'orders' | 'expenses';
@@ -9,7 +10,7 @@ export type ShiftDetailModalTab = 'summary' | 'orders' | 'expenses';
 @Component({
   selector: 'app-shift-detail-modal',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ShiftHistoryComponent, ShiftStatusBadgeComponent],
   templateUrl: './shift-detail-modal.component.html',
 })
 export class ShiftDetailModalComponent {

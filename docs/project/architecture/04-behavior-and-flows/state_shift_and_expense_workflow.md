@@ -3,13 +3,13 @@ title: "Estados de Turnos de Caja, Multi-Cajero, Arqueo y Gastos"
 category: "behavior-flow"
 module: "finance"
 tags: ["state-machine", "finance", "cash-shift", "expenses", "rbac", "consolidation", "reopen", "multi-cashier"]
-last_updated: "2026-11-17"
+last_updated: "2026-12-31"
 status: "verified"
 ---
 
 # Estados de Turnos de Caja, Multi-Cajero, Arqueo y Gastos
 
-Máquinas de estados de `CashShift` (`OPEN -> CLOSED -> CONSOLIDATED` + reapertura gerencial `CONSOLIDATED -> CLOSED`) y de aprobación de `Expense` (`PENDING_APPROVAL -> APPROVED | REJECTED`), reflejando concurrencia multi-cajero, deducción por devoluciones en efectivo y control dual RBAC (`finance:expenses_approve` + `finance.expense_allow_self_approval`).
+Máquinas de estados de `CashShift` (`OPEN -> CLOSING -> IN_REVIEW -> CONSOLIDATED`, con `RETURNED` para corregir; `V64`, `TASK-1137`) y de aprobación de `Expense` (`PENDING_APPROVAL -> APPROVED | REJECTED`), reflejando concurrencia multi-cajero, deducción por devoluciones en efectivo y control dual RBAC (`finance:expenses_approve` + `finance.expense_allow_self_approval`).
 
 ## 1. Ciclo de Vida del Turno de Caja (`domain.CashShift`)
 
@@ -24,13 +24,14 @@ stateDiagram-v2
         Operating : Asocia gastos de gaveta y servicio BranchServiceSession
     }
 
-    OPEN --> CLOSED : POST /shifts/{shiftId}/close (arqueo expected_cash y difference)
-
-    CLOSED --> CONSOLIDATED : POST /shifts/{shiftId}/consolidate (consolidated_by y notas)
-
-    CONSOLIDATED --> CLOSED : POST /shifts/{shiftId}/reopen (reapertura gerencial)
-
-    CLOSED --> [*]
+    OPEN --> CLOSING : POST /shifts/{id}/closing (sin autorizaciones pendientes)
+    CLOSING --> CLOSING : PUT /shifts/{id}/closing (guarda el avance)
+    CLOSING --> OPEN : POST /shifts/{id}/closing/cancel
+    CLOSING --> IN_REVIEW : POST /shifts/{id}/close (confirma el conteo)
+    IN_REVIEW --> RETURNED : POST /shifts/{id}/return (motivo)
+    RETURNED --> IN_REVIEW : POST /shifts/{id}/close (corrección)
+    IN_REVIEW --> CONSOLIDATED : POST /shifts/{id}/consolidate (nota si hay diferencia)
+    CONSOLIDATED --> IN_REVIEW : POST /shifts/{id}/reopen (motivo)
     CONSOLIDATED --> [*]
 ```
 
@@ -42,11 +43,15 @@ stateDiagram-v2
 2. **Política de Apertura (`finance.shift_opening_policy`, `ADR-0013`):**
    - `ALL_AUTHORIZED`: Cualquier usuario autorizado en caja puede abrir turno.
    - `SUPERVISOR_ONLY`: Solo `ADMIN_TENANT`, `SUPERADMIN` o usuarios con privilegio `finance:shifts_supervisor`.
-3. **Fórmula Canónica de Arqueo (`CashShift.close`, `V12`, `ADR-0019`):**
+3. **Fórmula Canónica de Arqueo (`CashShift.confirmCount`, `V12`, `ADR-0019`):**
    $$\text{expected\_cash} = \text{initial\_cash} + \text{total\_cash\_sales} - \text{total\_cash\_expenses\_approved} - \text{total\_cash\_refunds}$$
    $$\text{difference} = \text{actual\_cash} - \text{expected\_cash}$$
-4. **Reapertura Gerencial (`reopenShift`):** Permite devolver un turno `CONSOLIDATED` al estado `CLOSED` tras validar entitlements del tenant (`assertPosAndShiftOperationsAllowed`), manteniendo intacta la traza histórica de ventas.
-5. **Fechas y Cortes Operativos:** Todos los timestamps (`opened_at`, `closed_at`, `consolidated_at`) se almacenan en `TIMESTAMPTZ` UTC y se consultan/muestran en la zona horaria local de la sucursal (`ADR-0006`).
+4. **Conteo ciego (`ADR-0045`):** el servidor no envía `expectedCash` ni `difference` hasta confirmar el conteo. Un supervisor sí ve lo esperado con el turno `OPEN`.
+5. **Modalidad (`sharing_mode`):** se fija al abrir. `SHARED` lo cierra cualquier participante; `INDIVIDUAL`, solo su dueño o un supervisor.
+6. **Concurrencia:** venta y cierre bloquean la fila del turno. Una venta queda dentro del conteo o se rechaza; no hay punto intermedio.
+7. **Ventas sin conexión tardías:** en `IN_REVIEW` o `RETURNED` recalculan lo esperado; en `CONSOLIDATED` no cambian el turno. Siempre dejan un evento `LATE_SALE`.
+8. **Historial:** cada transición se guarda en `shift_events` con autor, motivo y fecha.
+9. **Fechas y Cortes Operativos:** Todos los timestamps (`opened_at`, `closed_at`, `consolidated_at`) se almacenan en `TIMESTAMPTZ` UTC y se consultan/muestran en la zona horaria local de la sucursal (`ADR-0006`).
 
 ---
 

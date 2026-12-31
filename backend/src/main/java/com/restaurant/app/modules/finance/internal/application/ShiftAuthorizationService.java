@@ -9,6 +9,7 @@ import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
 import com.restaurant.app.modules.finance.api.ValidatePinResponse;
 import com.restaurant.app.modules.finance.internal.domain.AuthorizationStatus;
 import com.restaurant.app.modules.finance.internal.domain.Decision;
+import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import com.restaurant.app.modules.finance.internal.domain.ShiftAuthorization;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -31,17 +32,20 @@ public class ShiftAuthorizationService {
     public static final String CHANNEL_REMOTE = "REMOTE_SESSION";
 
     private final ShiftAuthorizationStore store;
+    private final CashShiftStore shifts;
     private final UserDirectory users;
     private final ApplicationEventPublisher eventPublisher;
     private final Map<String, AuthorizationActionHandler> handlers;
 
     ShiftAuthorizationService(
         ShiftAuthorizationStore store,
+        CashShiftStore shifts,
         UserDirectory users,
         ApplicationEventPublisher eventPublisher,
         List<AuthorizationActionHandler> handlers
     ) {
         this.store = store;
+        this.shifts = shifts;
         this.users = users;
         this.eventPublisher = eventPublisher;
         this.handlers = handlers.stream()
@@ -59,6 +63,7 @@ public class ShiftAuthorizationService {
         if (request.amount() != null && request.amount().signum() < 0) {
             throw new ValidationException("El monto no puede ser negativo");
         }
+        assertShiftAcceptsMovements(tenantId, request.cashShiftId());
 
         ShiftAuthorization auth = ShiftAuthorization.request(
             tenantId,
@@ -73,6 +78,14 @@ public class ShiftAuthorizationService {
             Instant.now()
         );
         return toDto(store.save(auth));
+    }
+
+    /** Durante el cierre no entran gastos ni solicitudes: quedarían fuera del conteo. */
+    @Transactional(readOnly = true)
+    public void assertShiftAcceptsMovements(UUID tenantId, UUID cashShiftId) {
+        if (cashShiftId != null) {
+            shifts.find(tenantId, cashShiftId).ifPresent(CashShift::assertAcceptsMovements);
+        }
     }
 
     @Transactional(readOnly = true)

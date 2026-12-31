@@ -9,6 +9,7 @@ import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.ServiceSessionOverviewDto;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import com.restaurant.app.modules.finance.internal.domain.SalesByMethod;
+import com.restaurant.app.modules.finance.internal.domain.ShiftStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,13 +83,19 @@ public class ServiceSessionService {
 
     public ServiceSessionOverviewDto closeServiceSession(UUID sessionId) {
         UUID tenantId = Caller.tenantId();
-        if (shifts.hasOpenInServiceSession(tenantId, sessionId)) {
-            throw new BusinessRuleException("No se puede cerrar la jornada mientras existan turnos de caja abiertos.");
+        if (shifts.listByServiceSession(tenantId, sessionId).stream().anyMatch(ServiceSessionService::isUnfinished)) {
+            throw new BusinessRuleException(
+                "No se puede cerrar la jornada mientras existan turnos de caja abiertos, en cierre o devueltos."
+            );
         }
         BranchServiceSessionDto session = sessions.find(tenantId, sessionId)
             .orElseThrow(() -> new EntityNotFoundException("Jornada", sessionId));
         authorizations.assertNonePendingInBranch(tenantId, session.branchId());
         return overview(tenantId, sessions.close(tenantId, sessionId));
+    }
+
+    private static boolean isUnfinished(CashShift shift) {
+        return !shift.isCounted() || shift.status() == ShiftStatus.RETURNED;
     }
 
     private ServiceSessionOverviewDto overview(UUID tenantId, BranchServiceSessionDto session) {
@@ -98,7 +105,7 @@ public class ServiceSessionService {
     }
 
     private static ServiceSessionOverviewDto overview(BranchServiceSessionDto session, List<CashShiftDto> shifts) {
-        int openCount = (int) shifts.stream().filter(shift -> "OPEN".equals(shift.status())).count();
+        int openCount = (int) shifts.stream().filter(shift -> ShiftStatus.valueOf(shift.status()).occupiesDrawer()).count();
         SalesByMethod salesByMethod = shifts.stream()
             .map(CashShiftDto::salesByPaymentMethod)
             .reduce(SalesByMethod.empty(), SalesByMethod::plus, (left, right) -> left.plus(right.asMap()));

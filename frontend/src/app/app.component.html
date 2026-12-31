@@ -432,6 +432,16 @@
                   <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                   <span class="hidden sm:inline">Turno Abierto</span>
                 </a>
+              } @else if (isShiftClosing()) {
+                <a
+                  routerLink="/cash-control"
+                  data-testid="topbar-shift-pill"
+                  class="pointer-events-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-lightwarning border border-warning/30 text-warning shadow-sm text-xs font-semibold shrink-0 hover:border-warning transition-colors"
+                  title="Turno en cierre · Ir a Control de Caja"
+                >
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <span class="hidden sm:inline">En cierre</span>
+                </a>
               } @else {
                 <a
                   routerLink="/cash-control"

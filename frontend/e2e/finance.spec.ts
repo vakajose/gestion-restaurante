@@ -38,7 +38,7 @@ test.describe('Finanzas, Arqueo de Caja y Gastos Menores (TailwindAdmin)', () =>
 
     // Filtros de estado
     await expect(page.locator('button:has-text("Abiertos"), [data-testid="filter-shifts-open"]')).toBeVisible();
-    await expect(page.locator('button:has-text("Pendientes de Consolidar"), [data-testid="filter-shifts-closed"]')).toBeVisible();
+    await expect(page.locator('button:has-text("Pendientes de Consolidar"), [data-testid="filter-shifts-in-review"]')).toBeVisible();
     await expect(page.locator('button:has-text("Consolidados"), [data-testid="filter-shifts-consolidated"]')).toBeVisible();
 
     // Tabla de turnos visible
@@ -58,7 +58,7 @@ test.describe('Finanzas, Arqueo de Caja y Gastos Menores (TailwindAdmin)', () =>
     await expect(page.locator('h1')).toContainText('Control de Caja');
 
     // KPIs de gaveta operativa
-    await expect(page.locator('text=Efectivo en Gaveta')).toBeVisible();
+    await expect(page.locator('[data-testid="kpi-drawer-cash"]')).toBeVisible();
     await expect(page.locator('text=Ventas Digitales')).toBeVisible();
     await expect(page.locator('text=Total Ventas Turno')).toBeVisible();
     await expect(page.locator('text=Gastos Aprobados')).toBeVisible();

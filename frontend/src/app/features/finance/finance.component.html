@@ -33,17 +33,7 @@
         <span>Ir a Control de Caja</span>
       </a>
 
-      @if (financeService.hasOpenShift()) {
-        <app-button
-          data-testid="btn-close-shift"
-          variant="danger"
-          size="md"
-          iconLeft="lock"
-          (btnClick)="openCloseShiftModal()"
-        >
-          Cerrar Turno / Arqueo
-        </app-button>
-      } @else {
+      @if (!financeService.currentShift()) {
         <app-button
           data-testid="btn-open-shift"
           variant="primary"
@@ -342,7 +332,7 @@
                                 <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ sh.openedByName || 'Cajero' }}</td>
                                 <td class="px-3 py-2 font-mono">{{ sh.openedAt | date:'dd/MM/yyyy HH:mm':branchTimezone() }}</td>
                                 <td class="px-3 py-2 text-center">
-                                  <app-badge [color]="sh.status === 'OPEN' ? 'success' : 'neutral'" size="sm">{{ sh.status }}</app-badge>
+                                  <app-shift-status-badge [status]="sh.status"></app-shift-status-badge>
                                 </td>
                                 <td class="px-3 py-2 text-right font-mono">Bs. {{ sh.totalCashSales | number:'1.2-2' }}</td>
                                 <td class="px-3 py-2 text-right font-mono">{{ sh.actualCash !== null && sh.actualCash !== undefined ? ('Bs. ' + (sh.actualCash | number:'1.2-2')) : '—' }}</td>
@@ -504,51 +494,22 @@
               </div>
 
               <!-- Selector de Estado -->
-              <div class="flex items-center gap-1">
+              <div class="flex flex-wrap items-center gap-1">
                 <span class="text-xs font-semibold text-gray-500 uppercase mr-1">Estado:</span>
-                <button
-                  type="button"
-                  (click)="filterShiftStatus.set('ALL'); applyShiftFilters()"
-                  [class]="filterShiftStatus() === 'ALL'
-                    ? 'bg-primary text-white font-medium shadow-xs'
-                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
-                >
-                  Todos
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-shifts-open"
-                  (click)="filterShiftStatus.set('OPEN'); applyShiftFilters()"
-                  [class]="filterShiftStatus() === 'OPEN'
-                    ? 'bg-emerald-600 text-white font-medium shadow-xs'
-                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
-                >
-                  Abiertos
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-shifts-closed"
-                  (click)="filterShiftStatus.set('CLOSED'); applyShiftFilters()"
-                  [class]="filterShiftStatus() === 'CLOSED'
-                    ? 'bg-amber-600 text-white font-medium shadow-xs'
-                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
-                >
-                  Pendientes
-                </button>
-                <button
-                  type="button"
-                  data-testid="filter-shifts-consolidated"
-                  (click)="filterShiftStatus.set('CONSOLIDATED'); applyShiftFilters()"
-                  [class]="filterShiftStatus() === 'CONSOLIDATED'
-                    ? 'bg-indigo-600 text-white font-medium shadow-xs'
-                    : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-                  class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
-                >
-                  Consolidados
-                </button>
+                @for (option of shiftStatusFilters; track option.value) {
+                  <button
+                    type="button"
+                    [attr.data-testid]="'filter-shifts-' + option.testId"
+                    [attr.aria-pressed]="filterShiftStatus() === option.value"
+                    (click)="filterShiftStatus.set(option.value); applyShiftFilters()"
+                    [class]="filterShiftStatus() === option.value
+                      ? 'bg-primary text-white font-medium shadow-xs'
+                      : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
+                    class="px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer"
+                  >
+                    {{ option.label }}
+                  </button>
+                }
               </div>
             </div>
 
@@ -618,7 +579,11 @@
                     Bs. {{ shift.totalCashExpenses | number:'1.2-2' }}
                   </td>
                   <td class="py-3.5 px-4 text-right font-medium">
-                    Bs. {{ shift.expectedCash | number:'1.2-2' }}
+                    @if ((shift.expectedCash ?? null) !== null) {
+                      Bs. {{ shift.expectedCash | number:'1.2-2' }}
+                    } @else {
+                      <span class="text-gray-400">—</span>
+                    }
                   </td>
                   <td class="py-3.5 px-4 text-right font-bold text-gray-900 dark:text-gray-100">
                     @if (shift.actualCash !== null && shift.actualCash !== undefined) {
@@ -645,13 +610,7 @@
                     }
                   </td>
                   <td class="py-3.5 px-4 text-center">
-                    @if (shift.status === 'OPEN') {
-                      <app-badge color="success" [pill]="true" size="sm">Abierto</app-badge>
-                    } @else if (shift.status === 'CONSOLIDATED') {
-                      <app-badge color="info" [pill]="true" size="sm">Consolidado</app-badge>
-                    } @else {
-                      <app-badge color="warning" [pill]="true" size="sm">Cerrado (Pend.)</app-badge>
-                    }
+                    <app-shift-status-badge [status]="shift.status"></app-shift-status-badge>
                   </td>
                   <td class="py-3.5 px-4 text-center">
                     <div class="flex items-center justify-center gap-1.5 flex-wrap">
@@ -674,24 +633,33 @@
                       >
                         Resumen
                       </app-button>
-                      @if (shift.status === 'CLOSED' && canApprove()) {
+                      @if (shift.status === 'IN_REVIEW' && canApprove()) {
                         <button
                           type="button"
-                          data-testid="btn-open-consolidate"
                           [attr.data-testid]="'btn-consolidate-' + shift.id"
-                          (click)="openConsolidateModal(shift)"
-                          class="px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold hover:bg-indigo-100 transition-colors cursor-pointer"
-                          title="Consolidar y auditar este turno"
+                          (click)="openShiftReview('CONSOLIDATE', shift)"
+                          class="px-2 py-1 rounded bg-canvas text-link border border-border text-xs font-semibold hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                          title="Dar por revisado este turno"
                         >
                           Consolidar
+                        </button>
+                        <button
+                          type="button"
+                          [attr.data-testid]="'btn-return-' + shift.id"
+                          (click)="openShiftReview('RETURN', shift)"
+                          class="px-2 py-1 rounded bg-canvas text-link border border-border text-xs font-semibold hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                          title="Pedir al cajero que corrija su conteo"
+                        >
+                          Devolver
                         </button>
                       }
                       @if (shift.status === 'CONSOLIDATED' && canApprove()) {
                         <button
                           type="button"
-                          (click)="reopenShift(shift)"
-                          class="px-2 py-1 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 text-xs font-semibold hover:bg-gray-200 transition-colors cursor-pointer"
-                          title="Reabrir arqueo consolidado para ajustes"
+                          [attr.data-testid]="'btn-reopen-' + shift.id"
+                          (click)="openShiftReview('REOPEN', shift)"
+                          class="px-2 py-1 rounded bg-canvas text-link border border-border text-xs font-semibold hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                          title="Volver a revisar este turno"
                         >
                           Reabrir
                         </button>
@@ -1186,7 +1154,7 @@
                 @for (s of ov.shifts; track s.id) {
                   <tr>
                     <td class="px-3 py-2 font-semibold text-link dark:text-white">{{ s.openedByName || 'Cajero' }}</td>
-                    <td class="px-3 py-2">{{ s.status }}</td>
+                    <td class="px-3 py-2"><app-shift-status-badge [status]="s.status"></app-shift-status-badge></td>
                     <td class="px-3 py-2 text-right font-mono">
                       Bs. {{ (s.totalCashSales + s.totalCardSales + s.totalOtherSales) | number:'1.2-2' }}
                     </td>
@@ -1247,7 +1215,7 @@
         <div class="p-3 bg-canvas rounded-lg border border-border">
           <span class="text-[11px] text-primary uppercase font-semibold block">Efectivo Esperado</span>
           <span class="text-base font-bold text-primary mt-0.5 block">
-            Bs. {{ shift.expectedCash | number:'1.2-2' }}
+            {{ (shift.expectedCash ?? null) !== null ? 'Bs. ' + (shift.expectedCash | number:'1.2-2') : '—' }}
           </span>
         </div>
       </div>
@@ -1328,71 +1296,45 @@
   </div>
 </app-modal>
 
-<!-- Modal: Consolidación Formal de Turno -->
+<!-- Modal: revisión de un turno (consolidar, devolver o reabrir) -->
 <app-modal
-  [isOpen]="showConsolidateModal()"
-  title="Consolidación y Arqueo Formal de Turno"
-  subtitle="Asiente formalmente el turno auditado. Una vez consolidado, quedará certificado para contabilidad."
-  confirmLabel="Consolidar Arqueo"
+  data-testid="shift-review-dialog"
+  [isOpen]="shiftReview() !== null"
+  [title]="shiftReviewText().title"
+  [subtitle]="shiftReviewText().subtitle"
+  [confirmLabel]="shiftReviewText().confirmLabel"
   confirmVariant="primary"
-  (closeModal)="closeConsolidateModal()"
-  (confirmModal)="confirmConsolidation()"
+  [confirmLoading]="isSubmitting()"
+  [confirmDisabled]="shiftReviewNoteRequired() && !shiftReviewNote().trim()"
+  (closeModal)="closeShiftReview()"
+  (confirmModal)="confirmShiftReview()"
 >
-  @if (shiftToConsolidate(); as s) {
-    <div class="space-y-4">
-      <div class="p-3 bg-canvas rounded-lg border border-border text-xs space-y-1">
-        <p><strong>Turno ID:</strong> {{ s.id }}</p>
-        <p><strong>Cajero:</strong> {{ s.openedByName || 'Cajero' }}</p>
-        <p><strong>Efectivo Contado:</strong> Bs. {{ (s.actualCash || 0) | number:'1.2-2' }}</p>
-        <p><strong>Diferencia:</strong> Bs. {{ (s.difference || 0) | number:'1.2-2' }}</p>
-      </div>
+  @if (shiftReview()?.shift; as s) {
+    <div class="flex flex-col gap-4">
+      <dl class="p-3 bg-canvas rounded-lg border border-border text-xs space-y-1.5">
+        <div class="flex justify-between gap-3"><dt>Cajero</dt><dd class="font-semibold">{{ s.openedByName || 'Cajero' }}</dd></div>
+        <div class="flex justify-between gap-3"><dt>Efectivo contado</dt><dd class="font-semibold">Bs. {{ (s.actualCash || 0) | number:'1.2-2' }}</dd></div>
+        <div class="flex justify-between gap-3"><dt>Diferencia</dt><dd class="font-semibold">Bs. {{ (s.difference || 0) | number:'1.2-2' }}</dd></div>
+        @if (s.cashierNotes) {
+          <div class="flex justify-between gap-3"><dt class="shrink-0">Nota del cajero</dt><dd class="text-right">{{ s.cashierNotes }}</dd></div>
+        }
+      </dl>
 
-      <app-form-field label="Notas de Auditoría / Supervisión (Opcional)">
+      <app-form-field
+        [label]="shiftReviewText().noteLabel"
+        [required]="shiftReviewNoteRequired()"
+        [hint]="shiftReviewText().hint"
+      >
         <textarea
           data-testid="input-consolidation-notes"
-          [(ngModel)]="consolidationNotes"
+          [(ngModel)]="shiftReviewNote"
           rows="3"
-          placeholder="Ej: Arqueo revisado sin observaciones, billetes verificados..."
+          maxlength="1000"
           class="w-full text-xs p-2.5 rounded-md bg-canvas border border-border focus:ring-1 focus:ring-primary focus:outline-none"
         ></textarea>
       </app-form-field>
     </div>
   }
-</app-modal>
-
-<!-- ========================================================================= -->
-<!-- MODAL CRITICO EXCLUSIVO: CIERRE Y ARQUEO CIEGO DE TURNO -->
-<!-- ========================================================================= -->
-<app-modal
-  data-testid="close-shift-modal"
-  [isOpen]="showCloseShiftModal()"
-  title="Cierre de Turno y Arqueo de Caja"
-  subtitle="Ingrese el recuento ciego de efectivo encontrado físicamente en gaveta"
-  confirmLabel="Cerrar y Asentar Arqueo"
-  confirmVariant="danger"
-  [confirmLoading]="isSubmitting()"
-  (closeModal)="closeCloseShiftModal()"
-  (confirmModal)="confirmCloseShift()"
->
-  <div class="space-y-5">
-    <app-form-field label="Efectivo Físico Contado (Bs.)" [required]="true">
-      <input
-        type="number"
-        step="0.10"
-        min="0"
-        [(ngModel)]="actualCashInput"
-        class="w-full text-lg font-bold py-2.5 px-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-      />
-    </app-form-field>
-
-    <app-form-field label="Observaciones">
-      <textarea
-        [(ngModel)]="closingNotes"
-        rows="3"
-        class="w-full text-xs p-3 rounded-md bg-canvas text-gray-900 dark:text-gray-100 border border-border focus:outline-none"
-      ></textarea>
-    </app-form-field>
-  </div>
 </app-modal>
 
 <!-- ========================================================================= -->

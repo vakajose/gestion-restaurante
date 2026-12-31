@@ -4,7 +4,9 @@ import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CashShiftSummaryDto;
 import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
+import com.restaurant.app.modules.finance.api.SaveShiftCountRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
+import com.restaurant.app.modules.finance.api.ShiftReasonRequest;
 import com.restaurant.app.modules.finance.internal.application.PagedResult;
 import com.restaurant.app.modules.finance.internal.application.ShiftLifecycleService;
 import com.restaurant.app.modules.finance.internal.application.ShiftQueryService;
@@ -18,6 +20,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -61,6 +64,30 @@ class CashShiftController {
         return ResponseEntity.ok(shifts);
     }
 
+    @PostMapping("/shifts/{shiftId}/closing")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<CashShiftDto> startClosing(@PathVariable UUID shiftId) {
+        return ResponseEntity.ok(lifecycleService.startClosing(shiftId));
+    }
+
+    @PutMapping("/shifts/{shiftId}/closing")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<CashShiftDto> saveCount(
+        @PathVariable UUID shiftId,
+        @Valid @RequestBody SaveShiftCountRequest request
+    ) {
+        return ResponseEntity.ok(lifecycleService.saveCount(shiftId, request));
+    }
+
+    @PostMapping("/shifts/{shiftId}/closing/cancel")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<CashShiftDto> cancelClosing(
+        @PathVariable UUID shiftId,
+        @Valid @RequestBody(required = false) ShiftReasonRequest request
+    ) {
+        return ResponseEntity.ok(lifecycleService.cancelClosing(shiftId, reasonOf(request)));
+    }
+
     @PostMapping("/shifts/{shiftId}/close")
     @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<CashShiftDto> closeShift(
@@ -69,6 +96,15 @@ class CashShiftController {
     ) {
         CashShiftDto shift = lifecycleService.closeShift(shiftId, request);
         return ResponseEntity.ok(shift);
+    }
+
+    @PostMapping("/shifts/{shiftId}/return")
+    @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<CashShiftDto> returnShift(
+        @PathVariable UUID shiftId,
+        @Valid @RequestBody(required = false) ShiftReasonRequest request
+    ) {
+        return ResponseEntity.ok(lifecycleService.returnShift(shiftId, reasonOf(request)));
     }
 
     @PostMapping("/shifts/{shiftId}/consolidate")
@@ -84,9 +120,15 @@ class CashShiftController {
 
     @PostMapping("/shifts/{shiftId}/reopen")
     @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
-    public ResponseEntity<CashShiftDto> reopenShift(@PathVariable UUID shiftId) {
-        CashShiftDto shift = lifecycleService.reopenShift(shiftId);
-        return ResponseEntity.ok(shift);
+    public ResponseEntity<CashShiftDto> reopenShift(
+        @PathVariable UUID shiftId,
+        @Valid @RequestBody(required = false) ShiftReasonRequest request
+    ) {
+        return ResponseEntity.ok(lifecycleService.reopenShift(shiftId, reasonOf(request)));
+    }
+
+    private static String reasonOf(ShiftReasonRequest request) {
+        return request == null ? null : request.reason();
     }
 
     @GetMapping("/shifts")

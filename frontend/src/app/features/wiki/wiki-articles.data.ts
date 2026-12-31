@@ -240,9 +240,15 @@ Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y sali
 
 ## Cierre de turno (Arqueo)
 1. Resuelve las autorizaciones pendientes: mientras quede alguna, no podrás cerrar el turno.
-2. Cuenta el efectivo físico de la gaveta.
-3. Ingresa el monto contado en **Cerrar Turno** para comparar el **Efectivo Esperado** contra el dinero real.
-4. Confirma el cierre para generar el resumen automático de ventas por método de pago.
+2. Pulsa **Cerrar turno**. Las ventas y los movimientos se pausan mientras cuentas.
+3. Cuenta todo el efectivo de la gaveta, incluido el fondo inicial, y escribe el total.
+4. Revisa el monto y pulsa **Confirmar cierre**. Recién entonces verás el efectivo esperado y la diferencia.
+5. El turno queda **En revisión** hasta que un supervisor lo consolide.
+
+> CONSEJO: ¿Te interrumpieron? Pulsa **Guardar y seguir después** y luego **Continuar cierre**. Para volver a vender, pulsa **Cancelar cierre**.
+
+??? Mi turno aparece como Devuelto
+Un supervisor pidió corregir el conteo. Entra a **Mis Turnos**, pulsa **Corregir conteo**, lee el motivo y confirma el monto correcto.
 
 ??? El botón para cerrar el turno está bloqueado
 Queda al menos una autorización pendiente. Pulsa **Revisar autorizaciones**, resuélvela con el PIN del supervisor y vuelve a cerrar.
@@ -325,7 +331,7 @@ Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo d�
 3. Si la sucursal tiene habilitada la apertura automática, cuando el primer cajero abra su turno el sistema tomará la lista sugerida para hoy o el catálogo completo sin pasos extra.
 
 ## Cierre seguro y Consolidado General
-- Por control financiero, el sistema impide cerrar la jornada si todavía queda algún **turno de caja abierto**.
+- Por control financiero, el sistema impide cerrar la jornada si queda algún turno **abierto**, **en cierre** o **devuelto**.
 - Una vez cerrados todos los turnos de caja, pulsa **Cerrar y Consolidar Jornada** para obtener el reporte consolidado con fondo inicial, ventas por método de pago, gastos menores, efectivo esperado, efectivo contado y diferencia neta.
 
 > ATENCIÓN: Si no puedes cerrar la jornada, revisa primero la lista de turnos activos y pide a cada cajero cerrar su arqueo.

@@ -22,12 +22,7 @@
             <span class="font-mono text-xs px-2 py-0.5 rounded bg-canvas border border-border font-bold">
               #{{ d.shift.id.substring(0, 8) }}
             </span>
-            <app-badge
-              [color]="d.shift.status === 'OPEN' ? 'success' : d.shift.status === 'CONSOLIDATED' ? 'primary' : 'warning'"
-              size="sm"
-            >
-              {{ d.shift.status }}
-            </app-badge>
+            <app-shift-status-badge [status]="d.shift.status"></app-shift-status-badge>
           }
         </div>
         @if (detail(); as d) {
@@ -157,7 +152,7 @@
       <div class="p-3 bg-surface rounded-xl border border-border">
         <span class="text-[11px] font-semibold text-primary uppercase block">Efectivo Esperado</span>
         <span class="text-base font-bold text-primary mt-0.5 block">
-          Bs. {{ (d.shift.expectedCash || 0) | number:'1.2-2' }}
+          {{ (d.shift.expectedCash ?? null) !== null ? 'Bs. ' + (d.shift.expectedCash | number:'1.2-2') : '—' }}
         </span>
       </div>
 

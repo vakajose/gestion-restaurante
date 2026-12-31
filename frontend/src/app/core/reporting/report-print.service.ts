@@ -9,7 +9,7 @@ import {
   SalesReceiptPrintData,
   ShiftSummaryPrintData,
 } from './reporting.models';
-import { CashShiftDto, ShiftAuditDetailDto } from '../models/finance.models';
+import { CashShiftDto, ShiftAuditDetailDto, formatShiftStatusLabel } from '../models/finance.models';
 import { BranchDto, TenantDto } from '../models/company.models';
 import { OrderDto } from '../models/pos.models';
 import { ThermalPrinterService } from './thermal-printer.service';
@@ -348,12 +348,6 @@ export class ReportPrintService {
         Math.max(0, (shift.totalOtherSales || 0) - qrSales);
     const totalSales = cashSales + qrSales + cardSales + transferSales;
 
-    const statusLabels: Record<string, string> = {
-      OPEN: 'ABIERTO',
-      CLOSED: 'CERRADO',
-      CONSOLIDATED: 'CONSOLIDADO',
-    };
-
     const formatDt = (raw?: string | null): string => {
       if (!raw) return 'En curso';
       try {
@@ -379,7 +373,7 @@ export class ReportPrintService {
       docTitle: 'ACTA DE ARQUEO Y CIERRE DE TURNO',
       footerMessage: 'Comprobante interno de control financiero.',
       shiftCode: shift.id.substring(0, 8).toUpperCase(),
-      statusLabel: statusLabels[shift.status] || shift.status,
+      statusLabel: formatShiftStatusLabel(shift.status).toUpperCase(),
       cashierName: shift.openedByName || options.cashierName || 'Cajero',
       openedAt: formatDt(shift.openedAt),
       closedAt: formatDt(shift.closedAt),
@@ -394,12 +388,12 @@ export class ReportPrintService {
       totalCashSalesFormatted: (shift.totalCashSales || 0).toFixed(2),
       totalCashExpensesFormatted: (shift.totalCashExpenses || 0).toFixed(2),
       totalCashRefundsFormatted: (shift.totalCashRefunds || 0).toFixed(2),
-      expectedCashFormatted: (shift.expectedCash || 0).toFixed(2),
+      expectedCashFormatted: typeof shift.expectedCash === 'number' ? shift.expectedCash.toFixed(2) : 'Al cerrar',
       actualCashFormatted:
         typeof shift.actualCash === 'number' ? shift.actualCash.toFixed(2) : undefined,
       differenceFormatted:
         typeof shift.difference === 'number' ? shift.difference.toFixed(2) : undefined,
-      closingNotes: shift.consolidationNotes || undefined,
+      closingNotes: [shift.cashierNotes, shift.consolidationNotes].filter(Boolean).join(' · ') || undefined,
     };
   }
 

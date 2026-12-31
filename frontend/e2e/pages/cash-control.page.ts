@@ -7,37 +7,33 @@ export class CashControlPage {
   readonly tabOrders: Locator;
   readonly tabExpenses: Locator;
   readonly tabMyShifts: Locator;
-  readonly confirmCloseBtn: Locator;
-  readonly closePendingNotice: Locator;
-  readonly reviewPendingBtn: Locator;
+  readonly btnContinueClosing: Locator;
+  readonly closingResult: Locator;
   readonly pendingAuthNotice: Locator;
   readonly myShiftRows: Locator;
   readonly myShiftDetail: Locator;
   readonly inputInitialCash: Locator;
   readonly inputActualCash: Locator;
-  readonly expectedDrawerCash: Locator;
   readonly inputExpenseDesc: Locator;
   readonly inputExpenseAmount: Locator;
   readonly filterCashierAll: Locator;
   readonly filterCashierMine: Locator;
   readonly selectPaymentFilter: Locator;
 
-  constructor(private readonly page: Page) {
+  constructor(readonly page: Page) {
     this.btnOpenShift = this.page.locator('[data-testid="btn-open-shift"]');
     this.btnCloseShift = this.page.locator('[data-testid="btn-close-shift"]');
     this.btnNewExpense = this.page.locator('[data-testid="btn-new-expense"]');
     this.tabOrders = this.page.locator('[data-testid="tab-orders"]');
     this.tabExpenses = this.page.locator('[data-testid="tab-expenses"]');
     this.tabMyShifts = this.page.locator('[data-testid="tab-my-shifts"]');
-    this.confirmCloseBtn = this.page.locator('[data-testid="ui-modal-confirm-btn"] button');
-    this.closePendingNotice = this.page.locator('[data-testid="close-shift-pending-auth"]');
-    this.reviewPendingBtn = this.page.locator('[data-testid="btn-review-pending-auth"]');
+    this.btnContinueClosing = this.page.locator('[data-testid="btn-continue-closing"]');
+    this.closingResult = this.page.locator('[data-testid="closing-result"]');
     this.pendingAuthNotice = this.page.locator('[data-testid="pending-auth-notice"]');
     this.myShiftRows = this.page.locator('[data-testid="my-shift-row"]');
     this.myShiftDetail = this.page.locator('[data-testid="my-shift-detail"]');
     this.inputInitialCash = this.page.locator('[data-testid="initial-cash-input"]');
     this.inputActualCash = this.page.locator('[data-testid="input-actual-cash"]');
-    this.expectedDrawerCash = this.page.locator('[data-testid="expected-drawer-cash"]');
     this.inputExpenseDesc = this.page.locator('[data-testid="input-expense-desc"]');
     this.inputExpenseAmount = this.page.locator('[data-testid="input-expense-amount"]');
     this.filterCashierAll = this.page.locator('[data-testid="filter-cashier-all"]');
@@ -60,7 +56,11 @@ export class CashControlPage {
   }
 
   async ensureShiftOpen(initialCash = '200.00'): Promise<void> {
-    await expect(this.btnOpenShift.or(this.btnCloseShift)).toBeVisible({ timeout: 10000 });
+    await expect(this.btnOpenShift.or(this.btnCloseShift).or(this.btnContinueClosing)).toBeVisible({ timeout: 10000 });
+    if (await this.btnContinueClosing.isVisible()) {
+      await this.btnContinueClosing.click();
+      await this.page.locator('[data-testid="btn-cancel-closing"] button').click();
+    }
     if (await this.btnOpenShift.isVisible()) {
       await this.openShift(initialCash);
     }
@@ -108,25 +108,28 @@ export class CashControlPage {
     await expect(this.inputExpenseDesc).not.toBeVisible({ timeout: 10000 });
   }
 
-  async closeShift(actualCash?: string, notes = 'Arqueo de cierre E2E'): Promise<void> {
-    await expect(this.btnCloseShift).toBeVisible({ timeout: 10000 });
-    await this.btnCloseShift.click();
-    await expect(this.inputActualCash).toBeVisible();
-
-    let cashToFill = actualCash;
-    if (!cashToFill) {
-      await expect(this.expectedDrawerCash).toBeVisible();
-      const text = (await this.expectedDrawerCash.textContent()) || '';
-      const match = text.match(/\d+(\.\d+)?/);
-      cashToFill = match ? match[0] : '200.00';
+  async startClosing(): Promise<void> {
+    await expect(this.btnCloseShift.or(this.btnContinueClosing)).toBeVisible({ timeout: 10000 });
+    if (await this.btnCloseShift.isVisible()) {
+      await this.btnCloseShift.click();
+    } else {
+      await this.btnContinueClosing.click();
     }
+    await expect(this.inputActualCash).toBeVisible({ timeout: 10000 });
+  }
 
-    await this.inputActualCash.fill(cashToFill);
-    if (notes) {
-      await this.page.locator('textarea').fill(notes);
-    }
-    await this.page.locator('button:has-text("Cerrar y Asentar Arqueo")').last().click();
-    await expect(this.inputActualCash).not.toBeVisible({ timeout: 15000 });
+  /** Cierre a ciegas: contar, confirmar y ver la diferencia. Devuelve el texto del resultado. */
+  async closeShift(actualCash: string, notes = 'Cierre E2E'): Promise<string> {
+    await this.startClosing();
+    await this.inputActualCash.fill(actualCash);
+    await this.page.locator('[data-testid="input-closing-notes"]').fill(notes);
+    await this.page.locator('[data-testid="btn-closing-continue"] button').click();
+    await this.page.locator('[data-testid="btn-closing-confirm"] button').click();
+    await expect(this.closingResult).toBeVisible({ timeout: 15000 });
+    const result = (await this.closingResult.textContent()) ?? '';
+    await this.page.locator('[data-testid="btn-closing-finish"] button').click();
+    await expect(this.closingResult).toBeHidden();
+    return result;
   }
 
   async filterByCashier(option: 'ALL' | 'MINE'): Promise<void> {

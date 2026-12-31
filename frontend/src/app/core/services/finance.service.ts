@@ -10,6 +10,7 @@ import {
   ExpenseDto,
   OpenShiftRequest,
   ServiceSessionOverviewDto,
+  ShiftCountDraft,
   ShiftAuditDetailDto,
   ShiftAuthorizationDto,
   CreateShiftAuthorizationRequest,
@@ -66,19 +67,13 @@ export class FinanceService {
       .reduce((sum, e) => sum + (e.amount || 0), 0)
   );
 
-  readonly expectedDrawerCash = computed(() => {
-    const shift = this.currentShift();
-    if (!shift) return 0;
-    if (shift.expectedCash != null) return shift.expectedCash;
-    const initial = shift.initialCash || 0;
-    const sales = shift.totalCashSales || 0;
-    const expenses = shift.totalCashExpenses || 0;
-    const refunds = shift.totalCashRefunds || 0;
-    return Number((initial + sales - expenses - refunds).toFixed(2));
-  });
+  readonly isShiftClosing = computed(() => this.currentShift()?.status === 'CLOSING');
+
+  /** El conteo es ciego: solo existe cuando el servidor lo envía (supervisión o turno ya contado). */
+  readonly expectedDrawerCash = computed<number | null>(() => this.currentShift()?.expectedCash ?? null);
 
   /**
-   * Carga el turno de caja actualmente abierto para la sucursal activa.
+   * Carga el turno en curso (abierto o en cierre) para la sucursal activa.
    */
   loadCurrentShift(branchId?: string): Observable<CashShiftDto | null> {
     const effectiveBranchId = branchId || this.authService.currentUser()?.branchId;
@@ -136,72 +131,81 @@ export class FinanceService {
     );
   }
 
-  /**
-   * Cierra el turno de caja actual y asienta el arqueo.
-   */
-  closeShift(shiftId: string, request: CloseShiftRequest): Observable<CashShiftDto> {
-    this.isLoading.set(true);
-    return this.http.post<CashShiftDto>(`${this.baseUrl}/shifts/${shiftId}/close`, request).pipe(
-      tap((closedShift) => {
-        this.currentShift.set(null);
-        this.shifts.update((list) =>
-          list.map((s) => (s.id === closedShift.id ? closedShift : s))
-        );
-        this.isLoading.set(false);
-        this.errorMessage.set(null);
-        this.clearActiveShiftFromDexie();
-      }),
-      catchError((err) => {
-        this.isLoading.set(false);
-        const msg = err.error?.detail || err.error?.message || 'Error al cerrar el turno';
-        this.errorMessage.set(msg);
-        throw err;
-      })
+  /** Inicia el cierre: pausa ventas y movimientos del turno. */
+  startClosing(shiftId: string): Observable<CashShiftDto> {
+    return this.changeShift(this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'closing'), {}), 'Error al iniciar el cierre');
+  }
+
+  /** Guarda el avance del conteo para retomarlo después. */
+  saveClosing(shiftId: string, draft: ShiftCountDraft): Observable<CashShiftDto> {
+    return this.changeShift(this.http.put<CashShiftDto>(this.shiftUrl(shiftId, 'closing'), draft), 'Error al guardar el conteo');
+  }
+
+  /** Cancela el cierre y reanuda el turno. El motivo es obligatorio si lo inició otra persona. */
+  cancelClosing(shiftId: string, reason?: string): Observable<CashShiftDto> {
+    return this.changeShift(
+      this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'closing/cancel'), { reason }),
+      'Error al cancelar el cierre'
     );
   }
 
-  /**
-   * Consolida y arquea formalmente un turno de caja en estado CLOSED (Supervisor/Admin).
-   */
-  consolidateShift(shiftId: string, notes?: string): Observable<CashShiftDto> {
-    this.isLoading.set(true);
-    return this.http
-      .post<CashShiftDto>(`${this.baseUrl}/shifts/${shiftId}/consolidate`, notes ? { notes } : {})
-      .pipe(
-        tap((shift) => {
-          this.isLoading.set(false);
-          this.shifts.update((current) =>
-            current.map((s) => (s.id === shift.id ? shift : s))
-          );
-        }),
-        catchError((err) => {
-          this.isLoading.set(false);
-          const msg = err.error?.detail || err.error?.message || 'Error al consolidar el turno';
-          this.errorMessage.set(msg);
-          throw err;
-        })
-      );
+  /** Confirma el conteo del cierre o la corrección de un turno devuelto. */
+  closeShift(shiftId: string, request: CloseShiftRequest): Observable<CashShiftDto> {
+    return this.changeShift(this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'close'), request), 'Error al cerrar el turno');
   }
 
-  /**
-   * Reabre un turno previamente consolidado a CLOSED para correcciones (Supervisor/Admin).
-   */
-  reopenShift(shiftId: string): Observable<CashShiftDto> {
+  /** Devuelve al cajero un turno en revisión (supervisor). */
+  returnShift(shiftId: string, reason: string): Observable<CashShiftDto> {
+    return this.changeShift(this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'return'), { reason }), 'Error al devolver el turno');
+  }
+
+  /** Consolida un turno en revisión (supervisor). La nota es obligatoria si hay diferencia. */
+  consolidateShift(shiftId: string, notes?: string): Observable<CashShiftDto> {
+    return this.changeShift(
+      this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'consolidate'), notes ? { notes } : {}),
+      'Error al consolidar el turno'
+    );
+  }
+
+  /** Regresa a revisión un turno consolidado (supervisor). */
+  reopenShift(shiftId: string, reason: string): Observable<CashShiftDto> {
+    return this.changeShift(this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'reopen'), { reason }), 'Error al reabrir el turno');
+  }
+
+  private shiftUrl(shiftId: string, action: string): string {
+    return `${this.baseUrl}/shifts/${shiftId}/${action}`;
+  }
+
+  private changeShift(request: Observable<CashShiftDto>, fallbackMessage: string): Observable<CashShiftDto> {
     this.isLoading.set(true);
-    return this.http.post<CashShiftDto>(`${this.baseUrl}/shifts/${shiftId}/reopen`, {}).pipe(
+    return request.pipe(
       tap((shift) => {
         this.isLoading.set(false);
-        this.shifts.update((current) =>
-          current.map((s) => (s.id === shift.id ? shift : s))
-        );
+        this.errorMessage.set(null);
+        this.applyShift(shift);
       }),
       catchError((err) => {
         this.isLoading.set(false);
-        const msg = err.error?.detail || err.error?.message || 'Error al reabrir el turno';
-        this.errorMessage.set(msg);
+        this.errorMessage.set(err.error?.detail || err.error?.message || fallbackMessage);
         throw err;
       })
     );
+  }
+
+  /** Refleja el nuevo estado del turno en todas las listas. */
+  private applyShift(shift: CashShiftDto): void {
+    const inCourse = shift.status === 'OPEN' || shift.status === 'CLOSING';
+    const replace = (list: CashShiftDto[]): CashShiftDto[] => list.map((s) => (s.id === shift.id ? shift : s));
+    this.shifts.update(replace);
+    this.activeShifts.update((list) => (inCourse ? replace(list) : list.filter((s) => s.id !== shift.id)));
+    if (this.currentShift()?.id === shift.id) {
+      this.currentShift.set(inCourse ? shift : null);
+      if (shift.status === 'OPEN') {
+        void this.syncActiveShiftToDexie(shift);
+      } else {
+        void this.clearActiveShiftFromDexie();
+      }
+    }
   }
 
   /**

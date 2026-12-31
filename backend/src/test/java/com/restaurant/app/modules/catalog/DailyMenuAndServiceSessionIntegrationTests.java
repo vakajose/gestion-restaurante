@@ -887,6 +887,9 @@ class DailyMenuAndServiceSessionIntegrationTests {
         assertThat(recordedCashSales).isEqualByComparingTo(expectedSale);
 
         BigDecimal expectedCash = new BigDecimal("100.00").add(expectedSale);
+        mockMvc.perform(post("/api/v1/finance/shifts/{id}/closing", shift.id())
+                .header("Authorization", "Bearer " + authToken))
+            .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/finance/shifts/{id}/close", shift.id())
                 .header("Authorization", "Bearer " + authToken)
                 .contentType(MediaType.APPLICATION_JSON)

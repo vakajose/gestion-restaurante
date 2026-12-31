@@ -166,6 +166,11 @@ class OrderServiceImpl implements PosPublicApi {
     }
 
     public CreateOrderResult createOrder(CreateOrderRequest request) {
+        return createOrder(request, false);
+    }
+
+    /** @param late venta hecha sin conexión, que conserva su turno original aunque ya se haya cerrado */
+    private CreateOrderResult createOrder(CreateOrderRequest request, boolean late) {
         UUID tenantId = currentTenantId();
         UUID userId = currentUserId();
 
@@ -205,13 +210,9 @@ class OrderServiceImpl implements PosPublicApi {
         Instant closedAt = hasPaymentIntent ? Instant.now() : null;
 
         // 3.1. Invariante Estricto de Turno Abierto en POS (ADR-0013 / PB-041)
-        Optional<CashShiftDto> activeShiftOpt = financePublicApi.findActiveShift(tenantId, request.branchId());
-        if ("PAID".equals(orderStatus) || "IN_PREPARATION".equals(orderStatus) || activeShiftOpt.isEmpty()) {
-            if (activeShiftOpt.isEmpty() || !"OPEN".equalsIgnoreCase(activeShiftOpt.get().status())) {
-                throw new ShiftRequiredException();
-            }
-        }
-        UUID cashShiftId = activeShiftOpt.get().id();
+        UUID cashShiftId = financePublicApi.findShiftForSale(tenantId, request.branchId(), request.cashShiftId(), late)
+            .map(CashShiftDto::id)
+            .orElseThrow(ShiftRequiredException::new);
 
         // 4. Generación de ticket_number secuencial diario por sucursal
         String ticketNumber = generateDailyTicketNumber(tenantId, request.branchId());
@@ -696,7 +697,7 @@ class OrderServiceImpl implements PosPublicApi {
         List<OrderDto> syncedOrders = new ArrayList<>();
 
         for (CreateOrderRequest orderReq : orderRequests) {
-            CreateOrderResult result = createOrder(orderReq);
+            CreateOrderResult result = createOrder(orderReq, true);
             syncedOrders.add(result.order());
         }
 

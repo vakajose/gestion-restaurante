@@ -62,7 +62,7 @@ erDiagram
         string id PK
         string branchId "Indexed"
         string openedAt "Indexed ISO-8601 UTC"
-        string status "Indexed OPEN|CLOSED|CONSOLIDATED"
+        string status "Indexed OPEN|CLOSING|IN_REVIEW|RETURNED|CONSOLIDATED"
         string openedBy
     }
 ```
@@ -94,7 +94,7 @@ El acceso a IndexedDB está desacoplado de servicios y componentes mediante inye
 
 1. **`LocalCatalogRepository`** (`local-catalog.repository.ts`): Lectura y refresco atómico de `cachedCategories`, `cachedProducts`, `cachedCombos`, `cachedShiftMenus` y `cachedPricingRules` (`v3`/`v4`).
 2. **`LocalOrderRepository`** (`local-order.repository.ts`): Encolado de `PendingOrderEntity` con `clientTransactionId`, filtrado por `tenantId`/`branchId` y `syncStatus` (`PENDING` | `SYNCED` | `FAILED`), transición de estados y limpieza tras sincronización.
-3. **`LocalShiftRepository`** (`local-shift.repository.ts`): Persistencia y consulta de `activeShift` (`OPEN` | `CLOSED` | `CONSOLIDATED`) para validar disponibilidad operativa cuando no hay conexión.
+3. **`LocalShiftRepository`** (`local-shift.repository.ts`): Persistencia y consulta de `activeShift` (`OPEN` | `CLOSING` | `IN_REVIEW` | `RETURNED` | `CONSOLIDATED`) para validar disponibilidad operativa cuando no hay conexión.
 4. **`LocalCustomerRepository`** (`local-customer.repository.ts`, `v5`): Caché offline `cachedCustomers` del directorio de socios/clientes aislado por `tenantId` (`searchCached`, `findByDocumentNumber` por CI para contingencia en Kiosco).
 5. **`LocalAttendanceRepository`** (`local-attendance.repository.ts`, `v5`): Cola idempotente `pendingAttendanceLogs` por `clientEventId` con soporte `OFFLINE_OPTIMISTIC` y transición a `SYNCED` tras reconciliación vía `POST /api/v1/access/check-in/sync-offline`.
 
@@ -107,7 +107,7 @@ El acceso a IndexedDB está desacoplado de servicios y componentes mediante inye
 | `PaymentMethod` | `'CASH' \| 'CARD' \| 'QR' \| 'TRANSFER'` | Medio de pago de la orden. |
 | `CachedProduct` | `id`, `categoryId`, `code`, `name`, `salePrice`, `isAvailable`, `modifierGroups?`, `quota?`, `isSoldOut?`, `isUnlimited?`, `allowIndividualSale?`, `courseType?`, `imageUrl?` | Proyección unificada del catálogo + disponibilidad del menú activo en turno/jornada. |
 | `PendingOrderEntity` | `localId?`, `clientTransactionId`, `tenantId?`, `branchId?`, `syncStatus`, `createdAt`, `orderData`, `ticketNumber?`, `totalAmount?`, `errorMessage?` | Registro offline idempotente aislado por inquilino y sucursal. |
-| `ActiveShiftEntity` | `id`, `branchId`, `openedAt`, `status` (`'OPEN' \| 'CLOSED' \| 'CONSOLIDATED'`), `openedBy?` | Caché del turno actual en la sucursal activa. |
+| `ActiveShiftEntity` | `id`, `branchId`, `openedAt`, `status` (`'OPEN' \| 'CLOSING' \| 'IN_REVIEW' \| 'RETURNED' \| 'CONSOLIDATED'`), `openedBy?` | Caché del turno actual en la sucursal activa. |
 | `CreateOrderRequest` | `clientTransactionId?`, `branchId`, `cashShiftId?`, `paymentMethod`, `items`, `appliedPromotionId?`, `orderType?`, `customerName?`, `customerPhone?`, `deliveryAddress?`, `deliveryFee?`, `deliveryNotes?`, campos opcionales de cancelación | Payload enviado en `POST /api/v1/pos/orders` y en `SyncOrdersRequest.orders[]` hacia `POST /api/v1/pos/orders/sync`. |
 | `CreateOrderItemRequest` | `dishId: string \| null`, `quantity`, `unitPrice`, `notes?`, `comboId?`, `dailyMenuId?`, `componentDishIds?`, `selections?: OrderItemSelectionRequest[]`, `discountAmount?`, `selectedModifiers?: SelectedModifierRequest[]` | Soporta platos individuales, combos con selecciones dinámicas (`MENU_COURSE`), menús armables y extras con impacto Kardex. |
 | `SelectedModifierRequest` | `modifierId`, `modifierName`, `additionalPrice`, `ingredientId?`, `quantityConsumed?` | Modificador seleccionado en ítem de venta. |

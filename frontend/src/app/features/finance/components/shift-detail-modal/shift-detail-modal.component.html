@@ -15,20 +15,7 @@
               <span class="font-mono text-xs px-2 py-0.5 rounded bg-lightgray dark:bg-darkborder text-bodytext font-bold">
                 #{{ detail()!.shift.id.substring(0, 8) }}
               </span>
-              <span
-                class="px-2 py-0.5 rounded text-[11px] font-bold inline-block whitespace-nowrap"
-                [class.bg-success]="detail()!.shift.status === 'OPEN'"
-                [class.text-white]="detail()!.shift.status === 'OPEN'"
-                [class.bg-amber-500/20]="detail()!.shift.status === 'CLOSED'"
-                [class.text-amber-800]="detail()!.shift.status === 'CLOSED'"
-                [class.dark:text-amber-300]="detail()!.shift.status === 'CLOSED'"
-                [class.border]="detail()!.shift.status === 'CLOSED'"
-                [class.border-amber-500/40]="detail()!.shift.status === 'CLOSED'"
-                [class.bg-primary]="detail()!.shift.status === 'CONSOLIDATED'"
-                [class.text-white]="detail()!.shift.status === 'CONSOLIDATED'"
-              >
-                {{ detail()!.shift.status }}
-              </span>
+              <app-shift-status-badge [status]="detail()!.shift.status"></app-shift-status-badge>
             }
           </div>
           <p class="card-subtitle text-xs text-bodytext dark:text-darklink mt-0.5">
@@ -209,7 +196,7 @@
                 <div>
                   <span class="text-bodytext/70 dark:text-darklink/70 block text-[11px]">= Esperado en Caja:</span>
                   <span class="font-mono font-bold text-primary">
-                    Bs. {{ (detail()!.shift.expectedCash || 0) | number:'1.2-2' }}
+                    {{ (detail()!.shift.expectedCash ?? null) !== null ? 'Bs. ' + (detail()!.shift.expectedCash | number:'1.2-2') : '—' }}
                   </span>
                 </div>
                 <div>
@@ -232,6 +219,8 @@
                 </div>
               </div>
             </div>
+
+            <app-shift-history [events]="detail()!.history"></app-shift-history>
           </div>
         }
 

@@ -88,7 +88,10 @@ status: "verified"
 | `order_item_selections` | `V23` | Selecciones concretas elegidas dentro de combos dinámicos o menús armables |
 | `promotions` | `V4` | Reglas de descuentos y horarios Happy Hour |
 | `promotion_branches` | `V4` | Sucursales habilitadas por promoción |
-| `cash_shifts` | `V1` (`V10`, `V12`, `V23`) | Turnos de caja (`service_session_id`, totales por medio de pago, `total_cash_refunds`, arqueo y consolidación) |
+| `cash_shifts` | `V1` (`V10`, `V12`, `V23`, `V64`) | Turnos de caja (`service_session_id`, `sharing_mode`, totales por medio de pago, `total_cash_refunds`, arqueo y consolidación) |
+| `shift_reconciliations` | `V64` | Cuadre por turno y tipo (`CASH` \| `COUNTER`), con nota del cajero y motivo de devolución |
+| `shift_participants` | `V64` | Usuarios que vendieron en el turno |
+| `shift_events` | `V64` | Historial del turno: hecho, autor, motivo y fecha |
 | `expenses` | `V1` | Egresos operativos diarios y gastos de caja menor (`expense_date`, `approval_status`, `evidence_url`) |
 | `shift_authorizations` | `V12` (`V63`) | Cola única de autorizaciones (`EXPENSE` \| `ORDER_CANCELLATION` \| `SUBSCRIPTION_UNPAID` \| `WAREHOUSE_EXTRACTION`) con decisión in-situ por PIN o remota y `payload_json`. Toda solicitud `PENDING` bloquea el cierre de turno y de jornada |
 | `audit_logs` | `V1` | Tabla reservada para auditoría transversal ERP (`core.audit`) |

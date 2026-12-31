@@ -272,18 +272,6 @@ describe('CashControlComponent', () => {
     expect(component.filteredExpenses()[0].id).toBe('exp-2');
   });
 
-  it('debe calcular la diferencia del recuento ciego en el cierre de turno', () => {
-    // Expected drawer cash = 500
-    component.actualCashInput.set(500);
-    expect(component.liveDifference()).toBe(0);
-
-    component.actualCashInput.set(520);
-    expect(component.liveDifference()).toBe(20); // Sobrante
-
-    component.actualCashInput.set(480);
-    expect(component.liveDifference()).toBe(-20); // Faltante
-  });
-
   it('debe abrir modal de cancelación con datos de la orden seleccionada', () => {
     expect(component.showCancelOrderModal()).toBe(false);
 
@@ -455,32 +443,6 @@ describe('CashControlComponent', () => {
     expect(selectEl.className).toContain('max-w-[130px]');
     const optionTexts = Array.from(selectEl.options).map((o) => o.textContent?.trim());
     expect(optionTexts).toEqual(['80mm', '58mm']);
-  });
-
-  it('debe mostrar el desglose real por método de pago (QR, Transferencia, Tarjeta, Efectivo) en el modal de cierre de caja (TASK-1002)', () => {
-    const updatedShift = {
-      ...component.financeService.currentShift()!,
-      totalCashSales: 350,
-      totalCardSales: 120,
-      totalOtherSales: 80,
-      salesByPaymentMethod: {
-        CASH: 350,
-        QR: 55,
-        CARD: 120,
-        TRANSFER: 25,
-      },
-    };
-    component.financeService.currentShift.set(updatedShift);
-    component.financeService.activeShifts.set([updatedShift]);
-    component.openCloseShiftModal();
-    fixture.detectChanges();
-
-    const breakdownEl = document.body.querySelector('[data-testid="close-shift-payment-breakdown"]') as HTMLElement;
-    expect(breakdownEl).toBeTruthy();
-    expect(breakdownEl.textContent).toContain('350.00');
-    expect(breakdownEl.textContent).toContain('55.00');
-    expect(breakdownEl.textContent).toContain('120.00');
-    expect(breakdownEl.textContent).toContain('25.00');
   });
 
   it('muestra ventas locales pendientes de sincronizar en Control de Caja con estado y botón de sincronización (BUG-1010)', () => {
@@ -685,23 +647,15 @@ describe('CashControlComponent', () => {
       expect(el('authorize-pin-drawer')).toBeNull();
     });
 
-    it('impide cerrar el turno mientras tenga autorizaciones pendientes', () => {
-      const closeSpy = vi.spyOn(financeService, 'closeShift');
-      financeService.authorizations.set([
-        pendingExpenseAuth,
-        { ...pendingExpenseAuth, id: 'auth-other', cashShiftId: 'shift-999' },
-      ]);
-      component.openCloseShiftModal();
+    it('no inicia el cierre mientras tenga autorizaciones pendientes y lleva a resolverlas', () => {
+      const startSpy = vi.spyOn(financeService, 'startClosing');
+      financeService.authorizations.set([pendingExpenseAuth]);
       fixture.detectChanges();
+      click('btn-close-shift');
 
-      expect(el('close-shift-pending-auth')?.textContent).toContain('1 autorización pendiente');
-      expect((el('ui-modal-confirm-btn') as HTMLElement).querySelector('button')?.disabled).toBe(true);
-      component.confirmCloseShift();
-      expect(closeSpy).not.toHaveBeenCalled();
-
-      click('btn-review-pending-auth');
-      expect(component.showCloseShiftModal()).toBe(false);
+      expect(startSpy).not.toHaveBeenCalled();
       expect(component.activeTab()).toBe('authorizations');
+      expect(el('pending-auth-notice')?.textContent).toContain('1 autorización pendiente');
     });
 
     it('ejecuta sin PIN una anulación que el supervisor ya aprobó en remoto', () => {
@@ -764,11 +718,176 @@ describe('CashControlComponent', () => {
     });
   });
 
+  describe('Cierre de turno (TASK-1137)', () => {
+    const el = (id: string): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${id}"]`);
+    const click = (id: string): void => {
+      const host = el(id) as HTMLElement;
+      (host.querySelector('button') ?? host).click();
+      fixture.detectChanges();
+    };
+    const fill = (id: string, value: string): void => {
+      const input = el(id) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const closing: CashShiftDto = {
+      ...mockShift,
+      status: 'CLOSING',
+      expectedCash: undefined,
+      closedBy: 'cajero-1',
+      closedByName: 'cajero1',
+    };
+    const showShift = (shift: CashShiftDto): void => {
+      financeService.currentShift.set(shift);
+      financeService.activeShifts.set([shift]);
+      fixture.detectChanges();
+    };
+    const openClosing = (shift: CashShiftDto = closing): void => {
+      showShift(shift);
+      click('btn-continue-closing');
+    };
+
+    it('cuenta a ciegas y muestra la diferencia solo después de confirmar', () => {
+      vi.spyOn(financeService, 'startClosing').mockReturnValue(of(closing));
+      const confirmSpy = vi.spyOn(financeService, 'closeShift').mockReturnValue(
+        of({ ...closing, status: 'IN_REVIEW' as const, actualCash: 490, expectedCash: 500, difference: -10 })
+      );
+      click('btn-close-shift');
+
+      expect(el('module-context-extension-bar')?.textContent).toContain('Paso 1 de 2');
+      expect((el('input-actual-cash') as HTMLInputElement).value).toBe('');
+      expect((el('btn-closing-continue')?.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+      expect(el('shift-closing')?.textContent).not.toContain('500.00');
+
+      fill('input-actual-cash', '490');
+      fill('input-closing-notes', 'Faltan 10');
+      click('btn-closing-continue');
+      expect(el('module-context-extension-bar')?.textContent).toContain('Paso 2 de 2');
+      expect(el('shift-closing')?.textContent).not.toContain('Faltante');
+
+      click('btn-closing-confirm');
+      expect(confirmSpy).toHaveBeenCalledWith('shift-100', { actualCash: 490, notes: 'Faltan 10' });
+      expect(el('closing-result')?.textContent).toContain('500.00');
+      expect(el('closing-result')?.textContent).toContain('Faltante');
+
+      click('btn-closing-finish');
+      expect(el('shift-closing')).toBeNull();
+    });
+
+    it('acepta una caja vacía: cero es un conteo válido', () => {
+      openClosing();
+      fill('input-actual-cash', '0');
+      expect((el('btn-closing-continue')?.querySelector('button') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('guarda el avance al volver y permite continuar', async () => {
+      const saveSpy = vi
+        .spyOn(financeService, 'saveClosing')
+        .mockImplementation((_, draft) => of({ ...closing, actualCash: draft.actualCash ?? undefined, cashierNotes: draft.notes }));
+      openClosing({ ...closing, actualCash: 120, cashierNotes: 'Monedas' });
+      await fixture.whenStable();
+      expect((el('input-actual-cash') as HTMLInputElement).value).toBe('120');
+
+      fill('input-actual-cash', '130');
+      click('module-context-back-btn');
+
+      expect(saveSpy).toHaveBeenCalledWith('shift-100', { actualCash: 130, notes: 'Monedas' });
+      expect(el('shift-closing')).toBeNull();
+    });
+
+    it('en cierre pausa los gastos y las ventas, y no permite abrir otro turno', () => {
+      showShift(closing);
+      expect(el('shift-status-badge')?.textContent).toContain('En cierre');
+      expect(el('btn-new-expense')).toBeNull();
+      expect(el('btn-open-shift')).toBeNull();
+      expect(el('btn-continue-closing')).toBeTruthy();
+    });
+
+    it('el dueño del cierre lo cancela sin motivo', () => {
+      const spy = vi.spyOn(financeService, 'cancelClosing').mockReturnValue(of(mockShift));
+      openClosing();
+      click('btn-cancel-closing');
+      expect(spy).toHaveBeenCalledWith('shift-100', undefined);
+      expect(el('shift-closing')).toBeNull();
+    });
+
+    it('un cajero no puede cancelar el cierre de otra persona; un supervisor sí, con motivo', () => {
+      const spy = vi.spyOn(financeService, 'cancelClosing').mockReturnValue(of(mockShift));
+      const others = { ...closing, closedBy: 'cajero-2', closedByName: 'cajero2' };
+      openClosing(others);
+      expect(el('shift-closing')?.textContent).toContain('cajero2');
+      expect(el('btn-cancel-closing')).toBeNull();
+
+      const auth = TestBed.inject(AuthService);
+      auth.currentUser.update((user) => ({ ...user!, role: 'BRANCH_MANAGER', permissions: ['finance:shifts_supervisor'] }));
+      fixture.detectChanges();
+      click('btn-cancel-closing');
+      expect(spy).not.toHaveBeenCalled();
+      fill('input-cancel-reason', 'Se retiró');
+      click('btn-confirm-cancel-closing');
+      expect(spy).toHaveBeenCalledWith('shift-100', 'Se retiró');
+    });
+
+    it('no ofrece cerrar el turno propio de otro cajero', () => {
+      showShift({ ...mockShift, sharingMode: 'INDIVIDUAL', openedBy: 'cajero-2' });
+      expect(el('btn-close-shift')).toBeNull();
+      showShift({ ...mockShift, sharingMode: 'SHARED', openedBy: 'cajero-2' });
+      expect(el('btn-close-shift')).toBeTruthy();
+    });
+
+    it('no inicia el cierre con ventas sin sincronizar', () => {
+      const spy = vi.spyOn(financeService, 'startClosing');
+      component.posService.pendingOrders.set([{ localId: 1 } as never]);
+      component.startClosing();
+      expect(spy).not.toHaveBeenCalled();
+      expect(component.activeTab()).toBe('orders');
+    });
+
+    it('el efectivo esperado en gaveta solo aparece cuando el servidor lo envía', () => {
+      showShift({ ...mockShift, expectedCash: undefined });
+      expect(el('kpi-drawer-cash')?.textContent).toContain('Fondo inicial');
+      expect(el('kpi-drawer-cash')?.textContent).toContain('200.00');
+      showShift(mockShift);
+      expect(el('kpi-drawer-cash')?.textContent).toContain('500.00');
+    });
+
+    it('corrige un turno devuelto desde Mis Turnos', () => {
+      const returned: CashShiftDto = {
+        ...mockShift,
+        id: 'shift-ret',
+        status: 'RETURNED',
+        actualCash: 490,
+        difference: -10,
+        returnReason: 'Revisa los billetes',
+      };
+      vi.spyOn(financeService, 'getMyClosedShifts').mockReturnValue(of({ items: [returned], total: 1 }));
+      const confirmSpy = vi.spyOn(financeService, 'closeShift').mockReturnValue(
+        of({ ...returned, status: 'IN_REVIEW' as const, actualCash: 500, difference: 0 })
+      );
+      component.onContextTabChange('my-shifts');
+      fixture.detectChanges();
+      expect(el('my-shift-row')?.textContent).toContain('Devuelto');
+
+      click('my-shift-correct-btn');
+      expect(el('module-context-extension-bar')?.textContent).toContain('Volver a Mis Turnos');
+      expect(el('shift-closing')?.textContent).toContain('Revisa los billetes');
+      expect(el('btn-cancel-closing')).toBeNull();
+      expect(el('btn-closing-save')).toBeNull();
+
+      fill('input-actual-cash', '500');
+      click('btn-closing-continue');
+      click('btn-closing-confirm');
+      expect(confirmSpy).toHaveBeenCalledWith('shift-ret', { actualCash: 500, notes: undefined });
+    });
+  });
+
   describe('Mis Turnos (TASK-1126)', () => {
     const closedShift: CashShiftDto = {
       ...mockShift,
       id: 'shift-old',
-      status: 'CLOSED',
+      status: 'IN_REVIEW',
       closedAt: '2026-10-29T22:00:00Z',
       actualCash: 490,
       difference: -10,
@@ -779,7 +898,7 @@ describe('CashControlComponent', () => {
         .spyOn(financeService, 'getMyClosedShifts')
         .mockReturnValue(of({ items: [closedShift], total: 23 }));
       const detailSpy = vi.spyOn(financeService, 'getShiftAuditDetail').mockReturnValue(
-        of({ shift: closedShift, cashSales: 350, cardSales: 120, qrSales: 55, transferSales: 25, orders: [], expenses: [], refunds: [] })
+        of({ shift: closedShift, cashSales: 350, cardSales: 120, qrSales: 55, transferSales: 25, orders: [], expenses: [], refunds: [], history: [] })
       );
       component.onContextTabChange('my-shifts');
       fixture.detectChanges();
@@ -805,7 +924,7 @@ describe('CashControlComponent', () => {
       const row = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="my-shift-row"]') as HTMLElement;
       const labels = Array.from(row.querySelectorAll('[data-stacked-cell="value"]')).map((c) => c.getAttribute('data-stacked-label'));
 
-      expect(labels).toEqual(['Fondo inicial', 'Ventas', 'Efectivo esperado', 'Efectivo contado']);
+      expect(labels).toEqual(['Estado', 'Fondo inicial', 'Ventas', 'Efectivo esperado', 'Efectivo contado']);
       expect(row.querySelector('[data-stacked-cell="status"]')?.textContent).toContain('Faltante');
       expect(row.querySelector('[data-stacked-cell="action"] button')).toBeTruthy();
     });

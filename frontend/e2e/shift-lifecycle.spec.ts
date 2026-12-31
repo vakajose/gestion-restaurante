@@ -98,8 +98,9 @@ test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arq
     await authPage.loginAsAdmin();
     await cashControlPage.goto();
 
-    // Cerrar turno con cuadre exacto al saldo teórico
-    await cashControlPage.closeShift(undefined, 'Arqueo de jornada certificada E2E sin diferencias');
+    // Conteo a ciegas: la diferencia aparece solo después de confirmar
+    const result = await cashControlPage.closeShift('200.00', 'Cierre de jornada certificada E2E');
+    expect(result).toContain('Diferencia');
 
     // Verificar que el turno ahora está cerrado
     await expect(cashControlPage.btnOpenShift).toBeVisible({ timeout: 15000 });
@@ -111,13 +112,13 @@ test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arq
     await financePage.selectTab('shifts');
 
     // Filtrar turnos cerrados para consolidar
-    const filterClosedBtn = page.locator('[data-testid="filter-shifts-closed"]');
+    const filterClosedBtn = page.locator('[data-testid="filter-shifts-in-review"]');
     if (await filterClosedBtn.isVisible()) {
       await filterClosedBtn.click();
     }
 
     // Si hay un turno cerrado disponible, consolidarlo formalmente
-    const consolidateBtn = page.locator('table [data-testid="btn-open-consolidate"], table button:has-text("Consolidar")').first();
+    const consolidateBtn = page.locator('table button:has-text("Consolidar")').first();
     if (await consolidateBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
       await financePage.consolidateShift('Turno auditado y consolidado por gerencia');
       await expect(page.locator('text=consolidado').first()).toBeVisible({ timeout: 10000 });

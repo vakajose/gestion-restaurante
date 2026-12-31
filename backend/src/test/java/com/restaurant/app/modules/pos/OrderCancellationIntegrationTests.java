@@ -38,7 +38,6 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
@@ -187,9 +186,9 @@ class OrderCancellationIntegrationTests {
         CashShiftDto activeShift = financePublicApi.findActiveShift(tenantId, branchId).orElseThrow();
         assertThat(activeShift.totalCashRefunds()).isEqualByComparingTo(orderAmount);
 
-        // Efectivo esperado = Saldo Inicial (100) + Ventas Efectivo (orderAmount) - Gastos (0) - Devoluciones (orderAmount) = 100.00
-        BigDecimal expected = new BigDecimal("100.00").setScale(2, RoundingMode.HALF_UP);
-        assertThat(activeShift.expectedCash()).isEqualByComparingTo(expected);
+        // La devolución compensa la venta: el efectivo esperado vuelve al fondo inicial
+        assertThat(activeShift.totalCashSales()).isEqualByComparingTo(orderAmount);
+        assertThat(activeShift.initialCash()).isEqualByComparingTo("100.00");
     }
 
     @Test

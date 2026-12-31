@@ -40,6 +40,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -104,7 +105,7 @@ class OrderPriceOverrideAndDiscountTest {
             new BranchDto(branchId, tenantId, "Principal", "Dir", "12345", "America/La_Paz", true, Instant.now())
         );
 
-        lenient().when(financePublicApi.findActiveShift(tenantId, branchId)).thenReturn(
+        lenient().when(financePublicApi.findShiftForSale(any(), any(), any(), anyBoolean())).thenReturn(
             Optional.of(new CashShiftDto(
                 cashShiftId, tenantId, branchId, userId, "Admin", null, null,
                 Instant.now(), null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,

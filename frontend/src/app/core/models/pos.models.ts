@@ -273,7 +273,7 @@ export interface ActiveShiftEntity {
   id: string;
   branchId: string;
   openedAt: string;
-  status: 'OPEN' | 'CLOSED' | 'CONSOLIDATED';
+  status: 'OPEN' | 'CLOSING' | 'IN_REVIEW' | 'RETURNED' | 'CONSOLIDATED';
   openedBy?: string;
 }
 

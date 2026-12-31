@@ -1,6 +1,7 @@
 package com.restaurant.app.modules.finance.internal.application;
 
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import com.restaurant.app.modules.finance.internal.domain.ShiftEvent;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -24,32 +25,29 @@ public interface CashShiftStore {
         int limit
     ) {}
 
+    /** Guarda también los hechos nuevos del historial. */
     CashShift save(CashShift shift);
 
     Optional<CashShift> find(UUID tenantId, UUID shiftId);
 
-    /** Falla si hay más de un turno abierto. */
-    Optional<CashShift> findSingleOpen(UUID tenantId, UUID branchId);
+    /** Bloquea el turno hasta terminar la transacción y lo lee actualizado. */
+    Optional<CashShift> lock(UUID tenantId, UUID shiftId);
 
-    Optional<CashShift> findSingleOpenOf(UUID tenantId, UUID branchId, UUID openedBy);
-
-    Optional<CashShift> findLatestOpen(UUID tenantId, UUID branchId);
-
-    Optional<CashShift> findLatestOpenOf(UUID tenantId, UUID branchId, UUID openedBy);
-
-    List<CashShift> listOpen(UUID tenantId, UUID branchId);
+    /** Turnos abiertos o en cierre. */
+    List<CashShift> listInCourse(UUID tenantId, UUID branchId);
 
     /** Toda la empresa cuando no se indica sucursal. */
     List<CashShift> list(UUID tenantId, UUID branchId);
 
     List<CashShift> search(HistoryFilter filter);
 
-    /** Turnos ya cerrados que la persona abrió o cerró, del cierre más reciente al más antiguo. */
+    /** Turnos ya cerrados que la persona abrió, operó o cerró, del cierre más reciente al más antiguo. */
     PagedResult<CashShift> listClosedOperatedBy(UUID tenantId, UUID userId, int page, int size);
 
     List<CashShift> listByServiceSession(UUID tenantId, UUID sessionId);
 
     List<CashShift> listByServiceSessions(UUID tenantId, UUID branchId, Collection<UUID> sessionIds);
 
-    boolean hasOpenInServiceSession(UUID tenantId, UUID sessionId);
+    /** Del hecho más antiguo al más reciente. */
+    List<ShiftEvent> history(UUID tenantId, UUID shiftId);
 }

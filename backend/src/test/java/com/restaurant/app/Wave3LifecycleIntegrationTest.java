@@ -198,6 +198,9 @@ class Wave3LifecycleIntegrationTest {
             .andExpect(status().isUnprocessableEntity());
 
         // Close cash shift and open service session, assign a user to secondBranchId -> impact allows disable with assigned-user warning
+        mockMvc.perform(post("/api/v1/finance/shifts/{id}/closing", shiftId)
+                .header(HttpHeaders.AUTHORIZATION, adminToken))
+            .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/finance/shifts/{id}/close", shiftId)
                 .header(HttpHeaders.AUTHORIZATION, adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -323,6 +326,9 @@ class Wave3LifecycleIntegrationTest {
             .andExpect(status().isUnprocessableEntity());
 
         // Close cashier shift
+        mockMvc.perform(post("/api/v1/finance/shifts/{id}/closing", cashierShiftId)
+                .header(HttpHeaders.AUTHORIZATION, cashierAccessToken))
+            .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/finance/shifts/{id}/close", cashierShiftId)
                 .header(HttpHeaders.AUTHORIZATION, cashierAccessToken)
                 .contentType(MediaType.APPLICATION_JSON)

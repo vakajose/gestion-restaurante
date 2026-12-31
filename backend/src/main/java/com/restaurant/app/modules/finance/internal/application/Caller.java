@@ -5,6 +5,7 @@ import com.restaurant.app.core.security.SystemPermissions;
 import com.restaurant.app.core.security.TenantContext;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import com.restaurant.app.modules.finance.internal.domain.ShiftActor;
 
 import java.util.UUID;
 
@@ -43,6 +44,16 @@ final class Caller {
             .orElse(false);
     }
 
+    static ShiftActor actor() {
+        return new ShiftActor(userId(), supervisesShifts());
+    }
+
+    /** Sin permiso de supervisión, solo se operan turnos de la propia sucursal. */
+    static boolean mayOperate(CashShift shift) {
+        UUID ownBranchId = TenantContextHolder.getBranchId();
+        return supervisesShifts() || ownBranchId == null || ownBranchId.equals(shift.branchId());
+    }
+
     /** Un administrador elige la sucursal; los demás consultan siempre la suya. */
     static UUID branchToQuery(UUID requestedBranchId) {
         UUID ownBranchId = TenantContextHolder.getBranchId();
@@ -57,8 +68,8 @@ final class Caller {
             .orElse(false);
     }
 
-    /** Un turno abierto es visible para toda la sucursal: varios cajeros pueden operarlo. */
+    /** Un turno en curso es visible para toda la sucursal: varios cajeros pueden operarlo. */
     static boolean canSee(CashShift shift) {
-        return !seesOnlyOwnShifts() || shift.isOpen() || shift.wasOperatedBy(userId());
+        return !seesOnlyOwnShifts() || !shift.isCounted() || shift.wasOperatedBy(userId());
     }
 }

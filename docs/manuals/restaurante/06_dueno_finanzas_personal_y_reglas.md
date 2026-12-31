@@ -29,9 +29,11 @@ Mientras `Control de Caja` muestra el turno en vivo, **`Finanzas y Arqueos`** es
 
 1. **Filtros por Fecha y Criterios:** Usa los atajos rápidos (`Hoy`, `Esta Semana`, `Este Mes`) o un rango personalizado de fechas, y filtra por sucursal, cajero o estado del turno.
 2. **Inspección Completa (`Ver Detalle`):** Abre la ficha del turno mostrando el desglose de ventas por medio de pago (`Efectivo`, `Tarjeta`, `Pago QR`, `Transferencia`), gastos aprobados, pedidos anulados y la diferencia exacta del arqueo (`Sobrante` o `Faltante`).
-3. **`Consolidar` y `Reabrir`:**
-   - **`Consolidar`**: sella el turno como auditado y aprobado contablemente.
-   - **`Reabrir`**: permite al administrador devolver un turno consolidado si detectó un gasto mal clasificado o requiere revisión adicional.
+3. **Revisar un turno cerrado:** los turnos que cierran los cajeros quedan **En revisión**.
+   - **`Consolidar`**: aprueba el turno. Si hay sobrante o faltante, debes escribir una nota.
+   - **`Devolver`**: lo regresa al cajero para que corrija su conteo. Indica el motivo; lo verá en **`Mis Turnos`**.
+   - **`Reabrir`**: regresa a revisión un turno ya consolidado, indicando el motivo.
+   - El detalle muestra el **historial**: quién abrió, cerró, devolvió o consolidó el turno, y cuándo.
 4. **Exportar a Excel/CSV:** Descarga el resumen consolidado de turnos o el detalle completo en archivo `.csv` para tu contabilidad externa.
 
 ---

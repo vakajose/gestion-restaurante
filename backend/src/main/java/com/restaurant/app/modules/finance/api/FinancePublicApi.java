@@ -11,9 +11,7 @@ public interface FinancePublicApi {
     CashShiftDto openShift(OpenShiftRequest request);
 
     /**
-     * Retorna el turno de caja actualmente abierto para una sucursal, si existe.
-     * En modo SINGLE_PER_BRANCH retorna el turno de la sucursal.
-     * En modo INDIVIDUAL_PER_CASHIER busca el turno del usuario autenticado si existe.
+     * Retorna el turno abierto que le corresponde al usuario autenticado: el propio o el común de la sucursal.
      */
     Optional<CashShiftDto> findActiveShift(UUID tenantId, UUID branchId);
 
@@ -31,6 +29,12 @@ public interface FinancePublicApi {
      * Indica si existe un turno de caja abierto en la sucursal.
      */
     boolean hasActiveShift(UUID tenantId, UUID branchId);
+
+    /**
+     * Turno al que pertenece una venta, bloqueado hasta terminar la transacción.
+     * Una venta en vivo exige un turno abierto; una venta sin conexión ({@code late}) conserva su turno original.
+     */
+    Optional<CashShiftDto> findShiftForSale(UUID tenantId, UUID branchId, UUID requestedShiftId, boolean late);
 
     /**
      * Registra las ventas del cobro de una comanda en el turno de caja activo.

@@ -107,7 +107,7 @@ flowchart TB
 | :--- | :--- |
 | **Identificador** | `UC-FIN-05` |
 | **Actor Principal** | Cajero dueño del turno o Supervisor (`finance:shifts` / `finance:shifts_supervisor`) |
-| **Flujo Principal** | 1. El operador cuenta el efectivo físico de gaveta y envía `POST /api/v1/finance/shifts/{shiftId}/close` con `CloseShiftRequest(actualCash, notes)`.<br/>2. El backend calcula el efectivo teórico real bajo la fórmula canónica:<br/>   `expected_cash = initial_cash + total_cash_sales - total_cash_expenses_approved - total_cash_refunds`<br/>3. Calcula `difference = actual_cash - expected_cash`, cambia el turno a estado `CLOSED` y registra `closedBy` / `closedAt`. *(Nota: también limpia los platos remanentes en `PreparedDishBuffer` cuando aplica cierre de inventario de vitrina).* |
+| **Flujo Principal** | 1. `POST /api/v1/finance/shifts/{id}/closing` pausa ventas y movimientos (`CLOSING`). Se rechaza si hay autorizaciones pendientes.<br/>2. El operador cuenta sin ver lo esperado. Puede guardar el avance (`PUT …/closing`) o cancelar (`POST …/closing/cancel`).<br/>3. `POST …/close` confirma el conteo. El backend calcula `expected_cash = initial_cash + total_cash_sales - total_cash_expenses_approved - total_cash_refunds` y `difference`, y el turno pasa a `IN_REVIEW`.<br/>4. Si se lo devuelven (`RETURNED`), corrige desde Mis Turnos con el mismo `POST …/close`. |
 
 ---
 
@@ -137,7 +137,7 @@ flowchart TB
 | :--- | :--- |
 | **Identificador** | `UC-FIN-08` |
 | **Actor Principal** | Supervisor / Administrador (`finance:shifts_supervisor`) |
-| **Flujo Principal** | 1. Tras auditar un turno en estado `CLOSED`, el supervisor ejecuta `POST /api/v1/finance/shifts/{shiftId}/consolidate` registrando notas contables y pasando a estado `CONSOLIDATED`.<br/>2. Ante corrección justificada, puede revertir a `CLOSED` mediante `POST /api/v1/finance/shifts/{shiftId}/reopen`. |
+| **Flujo Principal** | 1. Con el turno en `IN_REVIEW`, el supervisor lo consolida (`POST …/consolidate`, nota obligatoria si hay diferencia) o lo devuelve al cajero (`POST …/return`, motivo obligatorio).<br/>2. Puede regresar un turno `CONSOLIDATED` a `IN_REVIEW` con `POST …/reopen` y un motivo. |
 
 ---
 

@@ -3,23 +3,37 @@ package com.restaurant.app.modules.finance.internal.infrastructure;
 import com.restaurant.app.modules.finance.internal.domain.CashCount;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import com.restaurant.app.modules.finance.internal.domain.Consolidation;
+import com.restaurant.app.modules.finance.internal.domain.Reconciliation;
+import com.restaurant.app.modules.finance.internal.domain.SharingMode;
 import com.restaurant.app.modules.finance.internal.domain.ShiftSales;
 import com.restaurant.app.modules.finance.internal.domain.ShiftStatus;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
 @Table(name = "cash_shifts")
 class CashShiftEntity {
+
+    private static final String CASH = "CASH";
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -86,13 +100,34 @@ class CashShiftEntity {
     @Column(name = "service_session_id")
     private UUID serviceSessionId;
 
+    @ColumnDefault("'SHARED'")
+    @Column(name = "sharing_mode", nullable = false, length = 15)
+    private String sharingMode = SharingMode.SHARED.name();
+
+    @ElementCollection
+    @BatchSize(size = 100)
+    @CollectionTable(name = "shift_reconciliations", joinColumns = @JoinColumn(name = "shift_id"))
+    @MapKeyColumn(name = "kind", length = 15)
+    private Map<String, ReconciliationRow> reconciliations = new HashMap<>();
+
+    @ElementCollection
+    @BatchSize(size = 100)
+    @CollectionTable(name = "shift_participants", joinColumns = @JoinColumn(name = "shift_id"))
+    @Column(name = "user_id", nullable = false)
+    private Set<UUID> participants = new HashSet<>();
+
     CashShiftEntity() {
+    }
+
+    UUID getId() {
+        return id;
     }
 
     void copyFrom(CashShift.Snapshot state) {
         tenantId = state.tenantId();
         branchId = state.branchId();
         serviceSessionId = state.serviceSessionId();
+        sharingMode = state.sharingMode().name();
         openedBy = state.openedBy();
         openedAt = state.openedAt();
         closedBy = state.closedBy();
@@ -110,6 +145,8 @@ class CashShiftEntity {
         consolidatedBy = state.consolidation().by();
         consolidatedAt = state.consolidation().at();
         consolidationNotes = state.consolidation().notes();
+        reconciliations.put(CASH, ReconciliationRow.of(state.reconciliation()));
+        participants.addAll(state.participants());
     }
 
     CashShift toDomain() {
@@ -118,6 +155,7 @@ class CashShiftEntity {
             tenantId,
             branchId,
             serviceSessionId,
+            SharingMode.valueOf(sharingMode),
             openedBy,
             openedAt,
             closedBy,
@@ -128,7 +166,9 @@ class CashShiftEntity {
             totalCashExpenses,
             totalCashRefunds,
             new CashCount(expectedCash, actualCash, difference),
-            new Consolidation(consolidatedBy, consolidatedAt, consolidationNotes)
+            reconciliations.containsKey(CASH) ? reconciliations.get(CASH).toDomain() : Reconciliation.PENDING,
+            new Consolidation(consolidatedBy, consolidatedAt, consolidationNotes),
+            participants
         ));
     }
 }

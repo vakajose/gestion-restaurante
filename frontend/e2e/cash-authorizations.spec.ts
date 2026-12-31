@@ -27,9 +27,8 @@ test.describe('Caja: autorizaciones con PIN, bloqueo de cierre y Mis Turnos (BUG
     await cash.registerExpense(`Hielo ${Date.now()}`, '20.00');
 
     await cash.btnCloseShift.click();
-    await expect(cash.closePendingNotice).toBeVisible();
-    await expect(cash.confirmCloseBtn).toBeDisabled();
-    await cash.reviewPendingBtn.click();
+    await expect(cash.inputActualCash).toBeHidden();
+    await expect(cash.pendingAuthNotice).toBeVisible();
 
     await cash.authorizePendingWithPin(SUPERVISOR_PIN);
     await expect(cash.pendingAuthNotice).toBeHidden();
@@ -37,9 +36,12 @@ test.describe('Caja: autorizaciones con PIN, bloqueo de cierre y Mis Turnos (BUG
     await cash.registerExpenseWithPin(`Taxi ${Date.now()}`, '15.00', SUPERVISOR_PIN);
     await expect(cash.pendingAuthNotice).toBeHidden();
 
-    await cash.closeShift();
+    await cash.startClosing();
+    await cash.page.locator('[data-testid="module-context-back-btn"]').click();
+    await expect(cash.btnContinueClosing).toBeVisible();
+    expect(await cash.closeShift('215.00')).toContain('Efectivo esperado');
     await cash.tabMyShifts.click();
-    await expect(cash.myShiftRows.first()).toContainText('Cuadrado');
+    await expect(cash.myShiftRows.first()).toContainText('En revisión');
     await cash.myShiftRows.first().getByRole('button', { name: 'Ver detalle' }).click();
     await expect(cash.myShiftDetail).toContainText('Arqueo de efectivo');
   });
