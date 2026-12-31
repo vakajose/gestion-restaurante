@@ -147,6 +147,8 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-INFRA-001** | N1 / N3 | Perfiles Twelve-Factor, HikariCP, CORS externalizado y `@Profile` seeders | ✅ Automatizado | `TwelveFactorProfileTests.java` |
 | **TC-STORAGE-001** | N1 / N3 | Motor `core.storage` (`LOCAL` + `S3`), *magic bytes* y `platform_settings` | ✅ Automatizado | `MediaStorageServiceTest.java`, `PlatformSettingsServiceImplTest.java`, `CatalogIntegrationTest.java` |
 | **TC-INFRA-DEVSECOPS-001** | N3 / Ops | Stack `testing-local`, `env.js`, backup/restore GPG AES-256 y `run-security-scan.sh` | ✅ Automatizado | `api-base-url.interceptor.spec.ts`, `docker-compose.testing-local.yml`, `run-security-scan.sh` |
+| **TC-CICD-001** | N1 | **Qué se construye y qué se promueve (`TASK-1123`):** reutilización por contenido, reconstrucción ante vulnerabilidades, promoción solo de un `rc` verificado e idéntico, sin mover etiquetas si algo falla | ✅ Automatizado | `scripts/ci/tests/pipeline.test.sh` |
+| **TC-CICD-002** | N1 | **Despliegue (`TASK-1123`):** staging no recrea el proxy de producción ni copia su configuración, SSH con servidor verificado, token fuera de la línea de comandos, el healthcheck se ejecuta y un paso fallido detiene el despliegue | ✅ Automatizado | `scripts/ci/tests/pipeline.test.sh` |
 
 ---
 

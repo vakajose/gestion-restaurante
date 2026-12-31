@@ -2,6 +2,9 @@ name: CD Production Release
 
 # Regla TASK-610: Producción se dispara únicamente con tag SemVer final (vX.Y.Z sin sufijos -rc/-staging)
 # cuyo commit ya pertenezca a main, más aprobación manual en Environment 'production'
+#
+# TASK-1123: no reconstruye ni repite pruebas. Promueve por digest las imágenes `verified-vX.Y.Z-rc.N`
+# cuyo código (backend/, frontends y docker/) es idéntico al del tag final.
 on:
   push:
     tags:
@@ -9,183 +12,100 @@ on:
       - '!*-*'
   workflow_dispatch:
     inputs:
-      image_tag:
-        description: 'Tag de imagen GHCR certificado para promover a producción (ej. main o sha-...)'
+      version:
+        description: 'Versión ya publicada (vX.Y.Z) para redesplegar o volver atrás, sin construir'
         required: true
-        default: 'main'
 
 concurrency:
   group: cd-production
   cancel-in-progress: false
 
 env:
-  REGISTRY: ghcr.io
+  REGISTRY_PREFIX: ghcr.io/${{ github.repository_owner }}
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
 
 permissions:
   contents: read
 
 jobs:
-  release-quality-gate:
-    name: Release Full Quality & Security Gate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Verify release tag belongs to main branch
-        if: github.event_name == 'push'
-        run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor "${{ github.sha }}" origin/main; then
-            echo "ERROR: El tag ${{ github.ref_name }} debe apuntar a un commit ya integrado en 'main' mediante PR." >&2
-            exit 1
-          fi
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'corretto'
-          java-version: '25'
-          cache: 'maven'
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Backend tests & SpotBugs SAST
-        working-directory: backend
-        run: |
-          chmod +x mvnw
-          ./mvnw -B clean test spotbugs:check -Psecurity
-
-      - name: Frontends lint, test, build & npm audit
-        run: |
-          (cd frontend && npm ci && npm run lint && npm test -- --watch=false && npm run build && npm audit --omit=dev --audit-level=high)
-          (cd backoffice-frontend && npm ci && npm run lint && npm test && npm run build && npm audit --omit=dev --audit-level=high)
-
-      - name: Quick DevSecOps audit
-        run: ./scripts/security/run-security-scan.sh --quick
-
-  publish-production-images:
-    name: Build, Scan & Push Production (${{ matrix.component }})
-    needs: release-quality-gate
+  promote:
+    name: Promote staging images (no rebuild)
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - component: backend
-            context: backend
-            image_suffix: gestion-restaurante-backend
-          - component: erp-frontend
-            context: frontend
-            image_suffix: gestion-restaurante-erp
-          - component: backoffice-frontend
-            context: backoffice-frontend
-            image_suffix: gestion-restaurante-backoffice
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - name: Verify release tag belongs to main branch
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "ERROR: El tag $VERSION debe apuntar a un commit ya integrado en 'main' mediante PR." >&2
+            exit 1
+          fi
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build & Scan with Trivy
-        uses: docker/build-push-action@v6
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          context: ${{ matrix.context }}
-          platforms: linux/arm64
-          load: true
-          tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:prod-scan
-          build-args: |
-            APK_CACHE_BUST=${{ github.run_id }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+          version: v0.70.0
 
-      - uses: aquasecurity/trivy-action@0.35.0
-        with:
-          image-ref: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:prod-scan
-          format: table
-          exit-code: '1'
-          ignore-unfixed: true
-          severity: 'CRITICAL,HIGH'
-          trivyignores: .trivyignore
-
-      - name: Push Production Images to GHCR
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          platforms: linux/arm64
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:latest
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:${{ github.ref_name }}
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:sha-${{ github.sha }}
-          build-args: |
-            APK_CACHE_BUST=${{ github.run_id }}
-          cache-from: type=gha,scope=${{ matrix.component }}
+      - name: Rescan and re-tag the verified release candidate
+        run: ./scripts/ci/images.sh promote "$VERSION"
 
   deploy-production:
     name: Deploy Production (Manual Approval Required)
-    needs: [release-quality-gate, publish-production-images]
-    if: always() && needs.release-quality-gate.result == 'success' && (needs.publish-production-images.result == 'success' || needs.publish-production-images.result == 'skipped') && vars.OCI_PROD_DEPLOY_ENABLED == 'true'
+    needs: promote
+    if: >-
+      ${{ !cancelled() && vars.OCI_PROD_DEPLOY_ENABLED == 'true' &&
+      (needs.promote.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.promote.result == 'skipped')) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy-oci-vm1
+      cancel-in-progress: false
     # Requiere aprobación manual en GitHub Settings -> Environments -> production
     environment:
       name: production
       url: https://${{ vars.APP_DOMAIN }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Validate version format
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: la versión debe tener el formato vX.Y.Z." >&2
+            exit 1
+          fi
+
+      # Los scripts salen del workflow; docker/ sale del tag de la versión (sirve para volver atrás).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.VERSION }}
+          path: release
           persist-credentials: false
 
       - name: Sync docker/ configs & Deploy Production Stack on OCI VM 1
         env:
           SSH_PRIVATE_KEY: ${{ secrets.OCI_VM1_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OCI_VM1_KNOWN_HOSTS }}
           VM1_HOST: ${{ secrets.OCI_VM1_HOST }}
           VM1_USER: ${{ secrets.OCI_VM1_USER }}
+          GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ inputs.image_tag || (github.event_name == 'push' && github.ref_name) || format('sha-{0}', github.sha) }}
-          TARGET_COMMIT: ${{ github.sha }}
         run: |
-          trap 'rm -rf ~/.ssh' EXIT
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/oci_vm1
-          chmod 600 ~/.ssh/oci_vm1
-          tar -czf - --exclude='docker/.env' --exclude='docker/caddy/conf.d/*.caddy' docker/ \
-            | ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" "tar -xzf - -C /opt/gestion-restaurante"
-          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" bash -s <<EOF
-            set -euo pipefail
-            cd /opt/gestion-restaurante
-            echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
-            docker rm -f restaurant-prod-caddy restaurant-prod-dozzle >/dev/null 2>&1 || true
-            IMAGE_TAG="${TARGET_TAG}" APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.prod.yml --env-file .env pull
-            IMAGE_TAG="${TARGET_TAG}" APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.prod.yml --env-file .env up -d --remove-orphans
-            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d --force-recreate caddy
-            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
-            docker compose -f docker/docker-compose.infra.yml --env-file .env exec -T caddy caddy validate --config /etc/caddy/Caddyfile
-            echo "Esperando healthcheck /actuator/health=UP en restaurant-prod-backend..."
-            for i in \$(seq 1 18); do
-              if docker exec restaurant-prod-backend wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"UP"'; then
-                echo "Production backend HEALTHY (intento \${i})."
-                exit 0
-              fi
-              sleep 5
-            done
-            echo "ERROR: restaurant-prod-backend no alcanzó estado UP tras 90s." >&2
-            docker logs --tail 50 restaurant-prod-backend >&2 || true
-            exit 1
-          EOF
+          TARGET_TAG="$VERSION" TARGET_COMMIT="$(git -C release rev-parse HEAD)" \
+            ./scripts/ci/deploy-over-ssh.sh prod release

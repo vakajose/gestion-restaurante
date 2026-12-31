@@ -23,12 +23,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup .NET 8 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '8.0.x'
 
@@ -47,6 +47,10 @@ jobs:
           $interceptionZip = Join-Path $env:TEMP "Interception.zip"
           $interceptionExtract = Join-Path $env:TEMP "InterceptionExtract"
           Invoke-WebRequest -Uri "https://github.com/oblitum/Interception/releases/download/v1.0.1/Interception.zip" -OutFile $interceptionZip
+          # Se instala como driver de kernel: solo se acepta exactamente el archivo revisado (TASK-1123).
+          $expected = "ad038963d6413055765128b0b931f6e765147c9916dba79e65d872b261f9af10"
+          $actual = (Get-FileHash -Path $interceptionZip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "Interception.zip no coincide con el SHA256 esperado: $actual" }
           Expand-Archive -Path $interceptionZip -DestinationPath $interceptionExtract -Force
 
           $dll = Get-ChildItem -Path $interceptionExtract -Recurse -Filter "interception.dll" | Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
@@ -89,7 +93,7 @@ jobs:
           Copy-Item dist/kiosk-bridge/SHA256SUMS.txt -Destination dist/SHA256SUMS.txt -Force
 
       - name: Upload Windows Binary & Bundle Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tecton-kiosk-bridge-win-x64
           path: |

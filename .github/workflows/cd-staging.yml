@@ -2,6 +2,10 @@ name: CD Staging (GHCR + OCI On-Demand)
 
 # Regla TASK-610: Staging Nube se dispara únicamente por tag de pre-release (ej. v0.6.0-rc.1 o v0.6.0-staging.1)
 # Nunca al pushear a develop ni a ramas release/* (reservadas para testing-local)
+#
+# TASK-1123: cada imagen se identifica por el contenido de su carpeta. Solo se prueban y construyen
+# los módulos sin imagen verificada (o con vulnerabilidades nuevas). Al pasar el healthcheck, las
+# tres imágenes quedan marcadas `verified-<tag>`: son las que Producción promueve sin reconstruir.
 on:
   push:
     tags:
@@ -9,167 +13,199 @@ on:
       - 'v*-staging.*'
   workflow_dispatch:
     inputs:
-      platforms:
-        description: 'Target Docker platform (default OCI Ampere ARM64)'
-        required: false
-        default: 'linux/arm64'
       image_tag:
         description: 'Tag GHCR ya publicado para ejecutar solo deploy sin rebuild (ej. staging o sha-...)'
         required: false
         default: ''
+      force_rebuild:
+        description: 'Probar y construir los tres módulos aunque no hayan cambiado'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: cd-staging-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  REGISTRY: ghcr.io
+  REGISTRY_PREFIX: ghcr.io/${{ github.repository_owner }}
+  RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || format('sha-{0}', github.sha) }}
 
 permissions:
   contents: read
 
 jobs:
-  security-gate:
-    name: DevSecOps Static & Dependency Audit
-    if: github.event_name != 'workflow_dispatch' || inputs.image_tag == ''
+  plan:
+    name: Plan (which modules changed)
+    if: github.event_name == 'push' || inputs.image_tag == ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      backend_build: ${{ steps.plan.outputs.backend_build }}
+      erp_build: ${{ steps.plan.outputs.erp_build }}
+      backoffice_build: ${{ steps.plan.outputs.backoffice_build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          node-version: '22'
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Quick DevSecOps audit & Frontend prod npm audit
-        run: |
-          ./scripts/security/run-security-scan.sh --quick
-          (cd frontend && npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high)
-          (cd backoffice-frontend && npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high)
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.70.0
 
-  build-scan-push:
-    name: Build, Trivy Scan & Push (${{ matrix.component }})
-    if: github.event_name != 'workflow_dispatch' || inputs.image_tag == ''
+      - name: Reuse verified images or plan a build
+        id: plan
+        env:
+          FORCE_REBUILD: ${{ inputs.force_rebuild || false }}
+        run: ./scripts/ci/images.sh plan
+
+  verify:
+    name: Verify
+    needs: plan
+    uses: ./.github/workflows/ci.yml
+    with:
+      backend: ${{ needs.plan.outputs.backend_build == 'true' }}
+      frontend: ${{ needs.plan.outputs.erp_build == 'true' }}
+      backoffice: ${{ needs.plan.outputs.backoffice_build == 'true' }}
+
+  publish:
+    name: Publish (${{ matrix.component }})
+    needs: [plan, verify]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.verify.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     strategy:
       fail-fast: true
-      matrix:
-        include:
-          - component: backend
-            context: backend
-            image_suffix: gestion-restaurante-backend
-          - component: erp-frontend
-            context: frontend
-            image_suffix: gestion-restaurante-erp
-          - component: backoffice-frontend
-            context: backoffice-frontend
-            image_suffix: gestion-restaurante-backoffice
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up QEMU (ARM64 emulation)
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Reuse the verified image (same digest)
+        if: ${{ !matrix.build }}
+        env:
+          ONLY: ${{ matrix.component }}
+          SOURCE_TAG: ${{ matrix.src }}
+          COMMIT_TAG: sha-${{ github.sha }}
+        run: ./scripts/ci/images.sh retag "$SOURCE_TAG" "$RELEASE_TAG" staging "$COMMIT_TAG"
+
+      - name: Set up QEMU (ARM64 emulation)
+        if: matrix.build
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        if: matrix.build
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build image locally for Trivy audit
-        uses: docker/build-push-action@v6
+        if: matrix.build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
-          platforms: ${{ inputs.platforms || 'linux/arm64' }}
+          platforms: linux/arm64
           load: true
-          tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:staging-scan
+          tags: ${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:staging-scan
           build-args: |
             APK_CACHE_BUST=${{ github.run_id }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+          # La caché vive en el registro: la de GitHub Actions no se comparte entre tags.
+          cache-from: type=registry,ref=${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
       - name: Scan image with Trivy (HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.35.0
+        if: matrix.build
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:staging-scan
+          image-ref: ${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:staging-scan
           format: table
           exit-code: '1'
           ignore-unfixed: true
           severity: 'CRITICAL,HIGH'
           trivyignores: .trivyignore
 
+      # `src-<hash>` solo existe si el módulo pasó tests y Trivy: publicarlo al final.
       - name: Push Staging tags to GHCR
-        uses: docker/build-push-action@v6
+        if: matrix.build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
-          platforms: ${{ inputs.platforms || 'linux/arm64' }}
+          platforms: linux/arm64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:staging
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:${{ github.ref_name }}
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}:sha-${{ github.sha }}
+            ${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:staging
+            ${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:${{ env.RELEASE_TAG }}
+            ${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:${{ matrix.src }}
+            ${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:sha-${{ github.sha }}
           build-args: |
             APK_CACHE_BUST=${{ github.run_id }}
-          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-from: type=registry,ref=${{ env.REGISTRY_PREFIX }}/${{ matrix.image }}:buildcache
 
   deploy-staging:
     name: Deploy Ephemeral Staging to OCI VM 1
-    needs: [security-gate, build-scan-push]
-    if: always() && (needs.security-gate.result == 'success' || needs.security-gate.result == 'skipped') && (needs.build-scan-push.result == 'success' || needs.build-scan-push.result == 'skipped') && vars.OCI_STAGING_DEPLOY_ENABLED == 'true'
+    needs: [plan, verify, publish]
+    if: ${{ !cancelled() && !failure() && vars.OCI_STAGING_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    # Staging y producción comparten la VM: nunca dos despliegues a la vez.
+    concurrency:
+      group: deploy-oci-vm1
+      cancel-in-progress: false
     environment:
       name: staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Configure SSH, Sync docker/ & Deploy via Docker Compose Staging Profile
+      - name: Sync staging files & deploy via Docker Compose Staging Profile
         env:
           SSH_PRIVATE_KEY: ${{ secrets.OCI_VM1_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OCI_VM1_KNOWN_HOSTS }}
           VM1_HOST: ${{ secrets.OCI_VM1_HOST }}
           VM1_USER: ${{ secrets.OCI_VM1_USER }}
+          GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ inputs.image_tag || (github.event_name == 'push' && github.ref_name) || format('sha-{0}', github.sha) }}
+          TARGET_TAG: ${{ inputs.image_tag || env.RELEASE_TAG }}
           TARGET_COMMIT: ${{ github.sha }}
-        run: |
-          trap 'rm -rf ~/.ssh' EXIT
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/oci_vm1
-          chmod 600 ~/.ssh/oci_vm1
-          tar -czf - --exclude='docker/.env' --exclude='docker/caddy/conf.d/*.caddy' docker/ \
-            | ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" "tar -xzf - -C /opt/gestion-restaurante"
-          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_vm1 "${VM1_USER}@${VM1_HOST}" bash -s <<EOF
-            set -euo pipefail
-            cd /opt/gestion-restaurante
-            echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker network inspect restaurant_edge >/dev/null 2>&1 || docker network create restaurant_edge
-            docker rm -f restaurant-prod-caddy restaurant-prod-dozzle >/dev/null 2>&1 || true
-            cp docker/caddy/conf.d/staging.caddy.template docker/caddy/conf.d/staging.caddy
-            STAGING_IMAGE_TAG="${TARGET_TAG}" STAGING_APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env pull
-            STAGING_IMAGE_TAG="${TARGET_TAG}" STAGING_APP_COMMIT="${TARGET_COMMIT}" docker compose -f docker/docker-compose.staging.yml --profile staging --env-file .env up -d --remove-orphans
-            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d --force-recreate caddy
-            docker compose -f docker/docker-compose.infra.yml --env-file .env up -d
-            docker compose -f docker/docker-compose.infra.yml --env-file .env exec -T caddy caddy validate --config /etc/caddy/Caddyfile
-            echo "Esperando healthcheck /actuator/health=UP en restaurant-staging-backend..."
-            for i in \$(seq 1 18); do
-              if docker exec restaurant-staging-backend wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"UP"'; then
-                echo "Staging backend HEALTHY (intento \${i})."
-                exit 0
-              fi
-              sleep 5
-            done
-            echo "ERROR: restaurant-staging-backend no alcanzó estado UP tras 90s." >&2
-            docker logs --tail 50 restaurant-staging-backend >&2 || true
-            exit 1
-          EOF
+        run: ./scripts/ci/deploy-over-ssh.sh staging .
+
+  mark-verified:
+    name: Mark images as verified in staging
+    needs: deploy-staging
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.deploy-staging.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag verified-<rc> (same digest)
+        run: ./scripts/ci/images.sh retag "$RELEASE_TAG" "verified-$RELEASE_TAG"

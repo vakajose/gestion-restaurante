@@ -12,6 +12,14 @@ Flujo sencillo y seguro para publicar en Staging disparando `.github/workflows/c
 ## Regla de Oro
 **NUNCA** ejecutar `git push` (de rama ni de tag) sin pedir y recibir autorización explícita del usuario en el turno actual.
 
+## Qué hace el pipeline (`TASK-1123`)
+
+- Cada imagen se identifica por el contenido de su carpeta (`src-<hash>`). Solo se prueban y construyen los módulos que cambiaron o cuya imagen tiene una vulnerabilidad nueva; el resto reutiliza la misma imagen.
+- Nada se publica si fallan las pruebas, la auditoría o Trivy.
+- Al pasar el healthcheck, las tres imágenes quedan marcadas `verified-<tag>`. **Sin esa marca no se puede publicar en Producción.**
+- Staging solo copia sus archivos al servidor y recarga el proxy sin recrearlo. Los cambios de `Caddyfile.cloud` se validan en el pipeline y se aplican al desplegar Producción. Si el fragmento de staging dependiera de un cambio nuevo de `Caddyfile.cloud`, hay que aplicarlo antes a mano en el servidor.
+- Para forzar que se prueben y construyan los tres módulos: ejecutar `CD Staging` a mano con `force_rebuild`.
+
 ## Pasos
 
 1. **Verificar estado del repositorio:**

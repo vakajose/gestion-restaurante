@@ -10,7 +10,7 @@ tags:
   - mermaid
   - sdd
   - zero-trust
-last_updated: "2026-11-17"
+last_updated: "2026-12-31"
 status: "verified"
 ---
 
@@ -89,7 +89,32 @@ flowchart TB
 
 ---
 
-## 3. Trazabilidad IaC
+## 3. Pipeline de entrega (`TASK-1123`)
+
+```mermaid
+flowchart LR
+    PR["Pull Request"] --> CI["CI: módulos tocados,<br/>auditoría, scripts y Caddy"]
+    RC["Tag vX.Y.Z-rc.N"] --> PLAN{"¿Existe imagen<br/>src-hash limpia?"}
+    PLAN -->|"No"| BUILD["CI del módulo +<br/>build + Trivy"]
+    PLAN -->|"Sí"| REUSE["Re-etiquetar<br/>(mismo digest)"]
+    BUILD --> STG["Deploy staging +<br/>healthcheck"]
+    REUSE --> STG
+    STG --> OK["verified-vX.Y.Z-rc.N"]
+    FINAL["Tag vX.Y.Z en main"] --> CHECK{"¿rc verificado con<br/>el mismo código?"}
+    OK --> CHECK
+    CHECK -->|"No"| STOP["Falla: sacar un rc nuevo"]
+    CHECK -->|"Sí"| PROMOTE["Trivy + re-tag<br/>vX.Y.Z y latest"]
+    PROMOTE --> APPROVE["Aprobación manual"] --> PROD["Deploy producción"]
+```
+
+- **Imágenes:** `src-<hash de la carpeta>` identifica el contenido; producción despliega el mismo digest probado en staging. La caché de build vive en GHCR (`:buildcache`).
+- **Servidor compartido:** los despliegues de staging y producción se encolan (`deploy-oci-vm1`). Staging copia solo su compose y su fragmento de Caddy, y recarga el proxy sin recrearlo; la configuración del proxy y el compose de producción solo cambian con un despliegue de producción.
+- **SSH:** verificación estricta del servidor con el secreto `OCI_VM1_KNOWN_HOSTS`.
+- **Lógica:** en `scripts/ci/`, probada con `scripts/ci/tests/pipeline.test.sh`.
+
+---
+
+## 4. Trazabilidad IaC
 
 - Código declarativo OpenTofu/Terraform y `cloud-init`: [`infra/oci/`](../../../../infra/oci/README.md)
 - Guía operativa QA/Staging: [`infra/oci/RUNBOOK_OCI_QA_STAGING.md`](../../../../infra/oci/RUNBOOK_OCI_QA_STAGING.md)
