@@ -79,7 +79,7 @@ No existen rutas `/kds` ni `/analytics`. Todas las rutas de negocio usan carga p
 | `'cash-control'` | `CashControlComponent` | `authGuard`, `permissionGuard` (`finance:shifts`) |
 | `'catalog/menus'` | `DailyMenusComponent` | `authGuard`, `permissionGuard` (`catalog:read` + `catalog:write` o `inventory:read`) |
 | `'catalog'` | `CatalogComponent` | `authGuard`, `permissionGuard` (`catalog:read` + `catalog:write` o `inventory:read`) |
-| `'inventory'` | `InventoryComponent` | `authGuard`, `permissionGuard` (`inventory:read`) |
+| `'inventory'` | `InventoryComponent` (secciones por chips; `?tab=warehouses` muestra `InventoryWarehousesTabComponent`, `TASK-1128`) | `authGuard`, `permissionGuard` (`inventory:read`) |
 | `'finance'` | `FinanceComponent` (Supervisión de Ventas: Jornadas, Turnos y Autorizaciones; revisión con `ShiftReviewComponent`, también en Caja → Mis Turnos) | `authGuard`, `permissionGuard` (`finance:shifts_supervisor`) |
 | `'company'` | `CompanyComponent` | `authGuard`, `permissionGuard` (`company:read`) |
 | `'users/roles'`, `'settings/roles'` | `RolesComponent` | `authGuard`, `permissionGuard` (`users:read`) |

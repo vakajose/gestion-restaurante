@@ -38,6 +38,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -403,6 +405,33 @@ class PosEffectiveStockValidationIntegrationTest {
         );
         sell(inherits).andExpect(status().isCreated());
         sell(alwaysBlocked).andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("N3: el ajuste del producto se consulta en el menú y se puede quitar para heredar (ADR-0045 §4.3)")
+    void shouldReadAndRemoveTheProductStockOutAdjustment() throws Exception {
+        UUID dishId = createDirectDish(createMerchandiseWithoutStock(), null);
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "WARN_ALLOW", adminUserId, "Company"
+        );
+
+        adjustProduct(dishId, "false");
+        sell(dishId).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/catalog/dishes").param("branchId", branchId.toString()).param("activeMenuOnly", "true").header("Authorization", authHeader))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.dishId == '" + dishId + "')].allowNegativeStockOverride").value(false));
+
+        adjustProduct(dishId, "null");
+        sell(dishId).andExpect(status().isCreated());
+    }
+
+    private void adjustProduct(UUID dishId, String allowNegativeStock) throws Exception {
+        mockMvc.perform(put("/api/v1/catalog/dishes/{id}/stockout-override", dishId)
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"allowNegativeStock\": " + allowNegativeStock + "}"))
+            .andExpect(status().isOk());
     }
 
     private ResultActions sell(UUID dishId) throws Exception {

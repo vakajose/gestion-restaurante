@@ -74,6 +74,7 @@ import { TablePaginationComponent } from '../../../shared/components/ui/table-pa
                 <th class="px-4 py-2.5">Fecha / Hora</th>
                 <th class="px-3 py-2.5">Artículo</th>
                 <th class="px-3 py-2.5">Tipo / Motivo</th>
+                <th class="px-3 py-2.5">Almacén</th>
                 <th class="px-3 py-2.5">Lote</th>
                 <th class="px-3 py-2.5 text-right">Movimiento</th>
                 <th class="px-3 py-2.5 text-right">Saldo</th>
@@ -94,6 +95,7 @@ import { TablePaginationComponent } from '../../../shared/components/ui/table-pa
                       {{ getMovementLabel(m.movementType) }}
                     </app-badge>
                   </td>
+                  <td class="px-3 py-2.5 whitespace-nowrap">{{ m.warehouseName || '—' }}</td>
                   <td class="px-3 py-2.5 font-mono text-[11px] text-bodytext">{{ m.lotCode || '—' }}</td>
                   <td
                     class="px-3 py-2.5 text-right tabular-nums font-bold"
@@ -107,7 +109,7 @@ import { TablePaginationComponent } from '../../../shared/components/ui/table-pa
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="8" class="px-6 py-10 text-center text-bodytext">No hay movimientos registrados para este filtro.</td>
+                  <td colspan="9" class="px-6 py-10 text-center text-bodytext">No hay movimientos registrados para este filtro.</td>
                 </tr>
               }
             </tbody>
@@ -347,6 +349,7 @@ export class InventoryKardexTabComponent {
           (m.itemName ?? '').toLowerCase().includes(q) ||
           (m.itemCode ?? '').toLowerCase().includes(q) ||
           (m.lotCode ?? '').toLowerCase().includes(q) ||
+          (m.warehouseName ?? '').toLowerCase().includes(q) ||
           (m.notes ?? '').toLowerCase().includes(q)
         );
       }
@@ -437,6 +440,8 @@ export class InventoryKardexTabComponent {
       case 'FOUND_SURPLUS': return 'Sobrante';
       case 'SUPPLIER_BONUS': return 'Bonificación';
       case 'CANCELLATION_REVERSAL': return 'Anulación';
+      case 'TRANSFER_OUT': return 'Traslado (salida)';
+      case 'TRANSFER_IN': return 'Traslado (entrada)';
       default: return type;
     }
   }

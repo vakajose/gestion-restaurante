@@ -32,9 +32,10 @@ import { InventoryKardexTabComponent } from './components/inventory-kardex-tab.c
 import { InventoryPendingDeductionsComponent } from './components/inventory-pending-deductions.component';
 import { InventoryPurchasesTabComponent } from './components/inventory-purchases-tab.component';
 import { InventoryStockTabComponent } from './components/inventory-stock-tab.component';
+import { InventoryWarehousesTabComponent } from './components/inventory-warehouses-tab.component';
 import { InventoryCatalogSyncComponent } from '../../shared/components/inventory-catalog-sync/inventory-catalog-sync.component';
 
-export type InventoryTab = 'stock' | 'batch-load' | 'counts' | 'kardex';
+export type InventoryTab = 'stock' | 'batch-load' | 'counts' | 'kardex' | 'warehouses';
 
 @Component({
   selector: 'app-inventory',
@@ -52,6 +53,7 @@ export type InventoryTab = 'stock' | 'batch-load' | 'counts' | 'kardex';
     InventoryKardexTabComponent,
     InventoryPendingDeductionsComponent,
     InventoryCatalogSyncComponent,
+    InventoryWarehousesTabComponent,
   ],
   templateUrl: './inventory.component.html',
 })
@@ -77,6 +79,9 @@ export class InventoryComponent implements OnInit {
   /** Ventas sin descontar que agotaron sus reintentos. */
   readonly pendingDeductionsAlert = signal<number>(0);
   readonly pendingDeductionsRef = viewChild(InventoryPendingDeductionsComponent);
+  readonly warehousesTabRef = viewChild(InventoryWarehousesTabComponent);
+  readonly canTransferStock = computed(() => this.authService.hasPermission('inventory:transfer'));
+  readonly canManageWarehouses = computed(() => this.authService.hasPermission('inventory:warehouses_manage'));
 
   private readonly pendingWriteOffItem = signal<InventoryItemDto | null>(null);
   private readonly pendingCreateItem = signal<boolean>(false);
@@ -134,6 +139,7 @@ export class InventoryComponent implements OnInit {
     { key: 'batch-load', label: 'Compras y Lotes' },
     { key: 'counts', label: 'Conteo Físico' },
     { key: 'kardex', label: 'Kardex y Bajas' },
+    { key: 'warehouses', label: 'Almacenes y Mostradores' },
   ];
 
   readonly visibleTabs = computed<ModuleContextTab[]>(() => {
@@ -195,6 +201,14 @@ export class InventoryComponent implements OnInit {
         label: 'Ventas sin descontar',
         backLabel: 'Volver a Kardex y Bajas',
         testId: 'extension-pending-deductions',
+      };
+    }
+    const openedPlace = this.activeTab() === 'warehouses' ? this.warehousesTabRef()?.openedPlace() : null;
+    if (openedPlace) {
+      return {
+        label: openedPlace.name,
+        backLabel: 'Volver a Almacenes y Mostradores',
+        testId: 'extension-warehouse',
       };
     }
     return null;
@@ -262,6 +276,8 @@ export class InventoryComponent implements OnInit {
         return 'clipboard-list';
       case 'kardex':
         return 'refresh';
+      case 'warehouses':
+        return 'box-minimalistic';
     }
   }
 
@@ -298,6 +314,7 @@ export class InventoryComponent implements OnInit {
     this.showPurchaseHistory.set(false);
     this.showCountHistory.set(false);
     this.showPendingDeductions.set(false);
+    this.warehousesTabRef()?.closePlace();
   }
 
   openBulkOnboarding(): void {
@@ -425,6 +442,6 @@ export class InventoryComponent implements OnInit {
   }
 
   private isValidInventoryTab(tab: string): tab is InventoryTab {
-    return ['stock', 'batch-load', 'counts', 'kardex'].includes(tab);
+    return ['stock', 'batch-load', 'counts', 'kardex', 'warehouses'].includes(tab);
   }
 }

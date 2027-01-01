@@ -91,6 +91,31 @@
       </app-button>
     }
 
+    @if (activeTab() === 'warehouses') {
+      @if (canTransferStock()) {
+        <app-button
+          variant="primary"
+          size="sm"
+          iconLeft="refresh"
+          data-testid="open-transfer-btn"
+          (btnClick)="warehousesTabRef()?.openTransfer()"
+        >
+          Trasladar
+        </app-button>
+      }
+      @if (canManageWarehouses()) {
+        <app-button
+          variant="outline-primary"
+          size="sm"
+          iconLeft="plus"
+          data-testid="create-warehouse-btn"
+          (btnClick)="warehousesTabRef()?.openCreate()"
+        >
+          Nuevo almacén
+        </app-button>
+      }
+    }
+
     <app-button
       variant="soft-primary"
       size="sm"
@@ -211,5 +236,14 @@
         (completed)="onOperationCompleted()"
       ></app-inventory-kardex-tab>
     }
+  }
+
+  @if (activeTab() === 'warehouses') {
+    <app-inventory-warehouses-tab
+      [branchId]="activeBranchId()"
+      [canTransfer]="canTransferStock()"
+      [canManage]="canManageWarehouses()"
+      (completed)="onOperationCompleted()"
+    ></app-inventory-warehouses-tab>
   }
 </app-page-wrapper>

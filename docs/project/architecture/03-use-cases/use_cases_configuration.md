@@ -112,8 +112,7 @@ flowchart LR
 
 | # | Clave Canónica (`key`) | Categoría | Ámbito Permitido | Tipo | Valor por Defecto | Criticidad |
 | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `inventory.deduction_mode` | `INVENTORY` | `TENANT` | `ENUM` (`AUTOMATIC_PERMISSIVE`, `AUTOMATIC_STRICT`, `MANUAL_ISOLATED`) | `AUTOMATIC_PERMISSIVE` | `HIGH` |
-| 2 | `inventory.allow_negative_stock` | `INVENTORY` | `TENANT` | `BOOLEAN` | `false` | `HIGH` |
+| 1 | `inventory.stockout_policy` | `INVENTORY` | `BRANCH` | `ENUM` (`BLOCK`, `WARN_ALLOW`, `NOT_CONTROLLED`) | `WARN_ALLOW` | `HIGH` |
 | 3 | `pos.display_dish_images` | `POS` | `BRANCH` | `BOOLEAN` | `true` | `LOW` |
 | 4 | `pos.default_order_mode` | `POS` | `BRANCH` | `ENUM` (`DINE_IN`, `TAKEOUT`, `DELIVERY`, `SCHEDULED_PICKUP`) | `DINE_IN` | `LOW` |
 | 5 | `pos.allow_scheduled_pickup` | `POS` | `BRANCH` | `BOOLEAN` | `true` | `LOW` |

@@ -362,7 +362,16 @@ Cada etapa se entrega verificada y utilizable.
 - El cajero ve en *Mis Turnos* la misma revisión, sin acciones.
 
 **Caso sin definir, pendiente de decisión (criticidad media):** al cerrar la jornada, §3.9 dice que los turnos en revisión se consolidan, pero §3.8 exige una nota si hay diferencia. De momento se consolidan los cuadrados; los que tienen diferencia siguen *En revisión* con la jornada cerrada. Alternativas: (A) dejarlo así, recomendada; (B) pedir una nota en la confirmación y consolidar todos con ella; (C) sin función nueva, no dejar cerrar la jornada hasta revisar uno por uno los que tienen diferencia.
-4. **Almacenes:** mostradores, almacenes, traslados y política de stock.
+4. **Almacenes:** mostradores, almacenes, traslados y política de stock. **Construida el 31/12/2026** (`V69`, `V70`) sin prototipos Stitch, a pedido del ingeniero, sobre Design System v3.
+
+**Decisiones de la etapa 4:**
+- Las ventas y la disponibilidad usan solo el mostrador principal; el total de la sucursal no cambia con un traslado.
+- En el producto, *Al agotarse* ofrece lo definido en la sucursal, bloquear o avisar y permitir. *No controlar* es el tipo de producto sin inventario que ya existía.
+- Lo vencido sigue gobernado por la política de lotes vencidos.
+
+**Casos sin definir, pendientes de decisión:**
+- **Dónde entra la mercadería** (compras, carga inicial, importación y sobrantes), criticidad media porque decide qué queda a la venta. De momento entra al mostrador, como antes. Alternativas: (A) elegir el lugar en cada recepción, con el mostrador por defecto, recomendada; (B) que entre al almacén y se traslade; (C) sin función nueva, recibir en el mostrador y trasladar a mano.
+- **Vender solo stock vencido con *Avisar y permitir***, criticidad media por seguridad alimentaria. De momento se bloquea mientras la política de vencidos sea bloquear. Alternativas: (A) dejarlo así y usar la política de vencidos para permitirlo, recomendada; (B) que *Avisar y permitir* también venda lo vencido.
 5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición.
 6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica.
 

@@ -802,6 +802,14 @@ export class NavigationRegistryService {
                 testId: 'nav-inventory-kardex',
                 programCode: 'INVENTORY_KARDEX',
               },
+              {
+                id: 'inventory-warehouses',
+                label: 'Almacenes y Mostradores',
+                route: '/inventory',
+                queryParams: { tab: 'warehouses' },
+                testId: 'nav-inventory-warehouses',
+                programCode: 'INVENTORY_WAREHOUSES',
+              },
             ],
           },
           {

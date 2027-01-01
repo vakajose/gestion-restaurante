@@ -1560,6 +1560,19 @@
             }
           }
 
+          @if (hasInventoryAccess() && selectedSellableArchetype() !== 'SERVICE' && newDishForm.inventoryStrategy !== 'COMMERCIAL_NO_INVENTORY') {
+            <div>
+              <label for="dishStockOut" class="text-xs font-semibold uppercase tracking-wider text-link dark:text-darklink mb-1 block">
+                Al agotarse
+              </label>
+              <select id="dishStockOut" data-testid="dish-stockout-select" class="form-control" (change)="onStockOutChoice($any($event.target).value)">
+                <option value="inherit" [selected]="stockOutChoice() === 'inherit'">Lo definido en la sucursal</option>
+                <option value="block" [selected]="stockOutChoice() === 'block'">Bloquear la venta</option>
+                <option value="allow" [selected]="stockOutChoice() === 'allow'">Avisar y permitir</option>
+              </select>
+            </div>
+          }
+
           <div class="flex justify-end pt-1">
             <button type="button" (click)="dishDrawerStep.set(3)" class="btn-light-primary text-xs px-3 py-1.5 cursor-pointer">
               Siguiente: Foto y Extras →

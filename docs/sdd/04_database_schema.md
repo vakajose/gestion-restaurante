@@ -102,6 +102,7 @@ status: "verified"
 | `customer_subscription_schedules` | `V67` | Horario habitual del socio en cada contrato |
 | `attendance_discipline_attributions` | `V67` | Ajustes manuales de la disciplina de un ingreso |
 | `compensation_attribution_rules` | `V67` | Regla única por sucursal sobre cómo se cuentan los ingresos |
+| `inventory_warehouses` | `V69` | Almacenes y mostradores por sucursal; `branch_stock`, `inventory_lots`, `kardex_movements` e `inventory_count_sessions` guardan `warehouse_id` |
 | `event_publication` | `V2` | Outbox transaccional de eventos Spring Modulith |
 | `event_publication_archive` | `V2` | Histórico de eventos completados de Spring Modulith |
 
@@ -145,3 +146,4 @@ status: "verified"
 | **`V35`–`V54`** | Gimnasio/Suscripciones, Accesos QR/RFID, Coaches legacy (`V43`), Pago Mixto (`V42`, `V45`), Reportería v2 (`V47`), Ciclo de vida/Soft Delete Oleadas 1–3 + Papelera (`V48`, `V50`–`V52`), App Launcher e iconos (`V49`, `V53`) y orden unificado POS + índice parcial combos (`V54`) |
 | **`V55`** | **`PB-109`/`PB-110` (`ADR-0041`, `TASK-1056`):** Nuevas tablas `staff_members`, `disciplines`, `schedule_spaces`, `shift_templates`, `shift_occurrences`, `staff_compensation_policies`, `staff_settlement_batches` y `staff_settlement_items` con migración de `coaches`/`coach_commission_entries`, permisos `staff:*`/`scheduling:*`/`compensation:*` y programas `STAFF_MANAGEMENT` (`/staff`) + `SCHEDULING_CALENDAR` (`/scheduling`) |
 | **`V56`–`V58`** | **`V56`** (`BUG-1018`): normalización de iconos de categorías a emoji Unicode. **`V57`** (`TASK-1033`, `ADR-0042`): motor de correo transaccional (`mail_provider_config`, `mail_templates`, `mail_messages`, `mail_delivery_attempts`) y retenciones `housekeeping.*`. **`V58`** (`TASK-1065`): columna opcional `address VARCHAR(255) NULL` en `customers` para ficha CRM multi-vertical |
+| **`V68`–`V70`** | Supervisión de Ventas (`V68`), almacenes y mostradores (`V69`) y política única al agotarse `inventory.stockout_policy` (`V70`, `ADR-0045`) |

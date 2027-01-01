@@ -379,6 +379,8 @@ export class CatalogComponent implements OnInit {
     },
   ];
 
+  private initialDishStockOutOverride: boolean | null = null;
+
   // Formularios para creación de entidades
   newDishForm: CreateDishRequest = {
     code: '',
@@ -908,7 +910,9 @@ export class CatalogComponent implements OnInit {
       sortOrder: dish.sortOrder ?? 100,
       inventoryItemId: null,
       inventoryQtyPerSale: 1,
+      allowNegativeStockOverride: dish.allowNegativeStockOverride ?? null,
     };
+    this.initialDishStockOutOverride = dish.allowNegativeStockOverride ?? null;
     this.directLinkMode.set('LINK_EXISTING');
     this.showQuickInventoryItemForm.set(false);
     this.selectedDishItemType.set(itemType);
@@ -1154,6 +1158,17 @@ export class CatalogComponent implements OnInit {
     this.pendingNewDishImageBlob.set(null);
   }
 
+  /** Ajuste del producto a la política al agotarse: lo propio o lo definido en la sucursal. */
+  stockOutChoice(): 'inherit' | 'block' | 'allow' {
+    const value = this.newDishForm.allowNegativeStockOverride;
+    if (value === true) return 'allow';
+    return value === false ? 'block' : 'inherit';
+  }
+
+  onStockOutChoice(choice: string): void {
+    this.newDishForm.allowNegativeStockOverride = choice === 'inherit' ? null : choice === 'allow';
+  }
+
   saveDish(): void {
     if (!this.newDishForm.code.trim() || !this.newDishForm.name.trim() || !this.newDishForm.categoryId) {
       this.showError('Complete el código, nombre y categoría del producto o servicio.');
@@ -1227,6 +1242,21 @@ export class CatalogComponent implements OnInit {
               }
             };
 
+            const override = this.newDishForm.allowNegativeStockOverride ?? null;
+            const persistStockOut = (next: () => void) => {
+              if (editId && override !== this.initialDishStockOutOverride) {
+                this.catalogService.updateDishStockOutOverride(saved.id, override).subscribe({
+                  next: () => next(),
+                  error: () => {
+                    this.isActionLoading.set(false);
+                    this.showError('El producto se guardó, pero no su ajuste al agotarse. Vuelve a intentarlo.');
+                  },
+                });
+              } else {
+                next();
+              }
+            };
+
             const strategyChanged =
               editId &&
               desiredStrategy &&
@@ -1239,11 +1269,11 @@ export class CatalogComponent implements OnInit {
               this.catalogService
                 .updateDishInventoryStrategy(saved.id, desiredStrategy as InventoryStrategy)
                 .subscribe({
-                  next: () => persistRecipeIfNeeded(),
-                  error: () => persistRecipeIfNeeded(),
+                  next: () => persistStockOut(persistRecipeIfNeeded),
+                  error: () => persistStockOut(persistRecipeIfNeeded),
                 });
             } else {
-              persistRecipeIfNeeded();
+              persistStockOut(persistRecipeIfNeeded);
             }
           };
 

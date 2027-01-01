@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -364,13 +364,14 @@ describe('InventoryComponent (PB-100 / ADR-0044)', () => {
     fixture.detectChanges();
   });
 
-  it('renderiza exactamente las 4 pestañas operativas PB-100 con Floating Context Chips', () => {
+  it('renderiza las pestañas operativas con Floating Context Chips', () => {
     const tabs = Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]')) as HTMLElement[];
-    expect(tabs.length).toBe(4);
+    expect(tabs.length).toBe(5);
     expect(fixture.nativeElement.querySelector('[data-testid="tab-stock"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="tab-batch-load"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="tab-counts"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="tab-kardex"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="tab-warehouses"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="tab-batch-history"]')).toBeFalsy();
   });
 
@@ -452,19 +453,19 @@ describe('InventoryComponent (PB-100 / ADR-0044)', () => {
     ) as HTMLTableRowElement[];
     expect(rows.length).toBe(4);
 
-    const purchaseCell = rows[0].cells[4];
+    const purchaseCell = rows[0].cells[5];
     expect(purchaseCell.textContent?.trim()).toBe('+12 UNIT');
     expect(purchaseCell.classList.contains('text-success')).toBe(true);
 
-    const opConsumptionCell = rows[1].cells[4];
+    const opConsumptionCell = rows[1].cells[5];
     expect(opConsumptionCell.textContent?.trim()).toBe('-0.1 GRAM');
     expect(opConsumptionCell.classList.contains('text-error')).toBe(true);
 
-    const saleCell = rows[2].cells[4];
+    const saleCell = rows[2].cells[5];
     expect(saleCell.textContent?.trim()).toBe('-2 UNIT');
     expect(saleCell.classList.contains('text-error')).toBe(true);
 
-    const signedOutCell = rows[3].cells[4];
+    const signedOutCell = rows[3].cells[5];
     expect(signedOutCell.textContent?.trim()).toBe('-0.5 GRAM');
     expect(signedOutCell.classList.contains('text-error')).toBe(true);
   });
@@ -520,5 +521,38 @@ describe('InventoryComponent (PB-100 / ADR-0044)', () => {
 
     expect(byTestId('open-pending-deductions-btn')).toBeTruthy();
     expect(byTestId('pending-deductions-alert')).toBeNull();
+  });
+
+  function openWarehouses(permissions: string[]): void {
+    const authService = TestBed.inject(AuthService);
+    authService.currentUser.update((user) => ({ ...user!, role: 'BRANCH_MANAGER', permissions }) as never);
+    queryParams$.next(convertToParamMap({ tab: 'warehouses' }));
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/inventory/warehouses?branchId=branch-1')
+      .flush([{ id: 'w-1', branchId: 'branch-1', name: 'Mostrador', type: 'COUNTER', defaultSalesPoint: true, active: true }]);
+    fixture.detectChanges();
+  }
+
+  it('ofrece trasladar y crear almacenes solo con el permiso de cada acción (TASK-1128)', () => {
+    openWarehouses(['inventory:read', 'inventory:transfer']);
+
+    expect(byTestId('warehouse-row').textContent).toContain('Mostrador');
+    expect(byTestId('open-transfer-btn')).toBeTruthy();
+    expect(byTestId('create-warehouse-btn')).toBeNull();
+  });
+
+  it('al ver el stock de un almacén muestra dónde se está y cómo volver (TASK-1128)', () => {
+    openWarehouses(['inventory:read']);
+    expect(byTestId('open-transfer-btn')).toBeNull();
+
+    (byTestId('warehouse-open-w-1').querySelector('button') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/inventory/warehouses/w-1/stock').flush([]);
+    fixture.detectChanges();
+
+    expect(component.activeExtension()).toMatchObject({ label: 'Mostrador', backLabel: 'Volver a Almacenes y Mostradores' });
+    component.exitActiveExtension();
+    fixture.detectChanges();
+    expect(byTestId('warehouse-row')).toBeTruthy();
   });
 });

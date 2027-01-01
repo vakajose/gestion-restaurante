@@ -3,7 +3,7 @@ title: "Actividad de Estrategias de Deducción y Reversión de Inventario Kardex
 category: "behavior-flow"
 module: "inventory"
 tags: ["activity", "inventory", "kardex", "strategy-pattern", "bom", "modifiers", "buffer", "waste"]
-last_updated: "2026-11-17"
+last_updated: "2026-12-31"
 status: "verified"
 ---
 
@@ -12,20 +12,19 @@ status: "verified"
 Flujo de decisión ejecutado por `InventoryEventListener` y `KardexService` al procesar asíncronamente los eventos `OrderPaidEvent` (consumo de venta) y `OrderCancelledEvent` (reversión, vitrina de rescate `PreparedDishBuffer` o merma `WASTE_ADJUSTMENT`).
 
 > [!NOTE]
-> Este diagrama unifica la verificación global de aislamiento manual (`MANUAL_ISOLATED`), el patrón Strategy por plato (`InventoryStrategyFactory`) introducido en `V9` (`ADR-0015`), el parámetro `inventory.allow_negative_stock` (con override por plato) y el consumo de modificadores (`SALE_CONSUMPTION`).
+> Este diagrama unifica la política al agotarse (`inventory.stockout_policy`, con el ajuste del producto por encima), el patrón Strategy por plato (`InventoryStrategyFactory`, `ADR-0015`) y el consumo de modificadores (`SALE_CONSUMPTION`). El descuento sale del mostrador (`ADR-0045`).
 
 ## Diagrama de Flujo de Decisión (Mermaid)
 
 ```mermaid
 flowchart TD
-    StartPaid(["Evento Asíncrono: OrderPaidEvent\n(@ApplicationModuleListener)"]) --> CheckManual{"tenantConfig:\nINVENTORY_DEDUCTION_MODE\n== MANUAL_ISOLATED?"}
+    StartPaid(["Evento Asíncrono: OrderPaidEvent\n(@ApplicationModuleListener)"]) --> ResolvePolicy["Política general:\ninventory.stockout_policy\n(sucursal o empresa)"]
 
-    CheckManual -->|"Sí"| SkipAll(["Omitir deducción automática\n(Log informativo, 0 Kardex)"])
-    CheckManual -->|"No"| ResolveNeg["Resolver bandera global:\ninventory.allow_negative_stock\n(ConfigurationPublicApi)"]
-
-    ResolveNeg --> LoopItems["Iterar OrderItemSummary en evento"]
-    LoopItems --> LoadDish["Buscar DishDto + override plato:\nallowNegativeStockOverride ?? globalAllowNegative"]
-    LoadDish --> SwitchStrategy{"InventoryStrategyFactory\ngetStrategy(dish.inventoryStrategy)"}
+    ResolvePolicy --> LoopItems["Iterar OrderItemSummary en evento"]
+    LoopItems --> LoadDish["Política del producto:\najuste propio ?? política general"]
+    LoadDish --> Controls{"¿NOT_CONTROLLED?"}
+    Controls -->|"Sí"| NextItem
+    Controls -->|"No"| SwitchStrategy{"InventoryStrategyFactory\ngetStrategy(dish.inventoryStrategy)"}
 
     SwitchStrategy -->|"RECIPE_BOM_STRICT"| BomLogic["Resolver recipe para dishId\no cada componentDishIds[] (combos)\ny calcular neededQty = recipeQty * itemQty"]
     SwitchStrategy -->|"DISH_AS_INVENTORY_UNIT"| UnitLogic["Descontar 1 unidad por cantidad\nen branch_stock.dish_id directo\n(sin desglosar receta)"]
@@ -62,14 +61,12 @@ flowchart TD
 
 | Estrategia / Modo | Alcance | Comportamiento Real en `KardexService` |
 | :--- | :--- | :--- |
-| **`MANUAL_ISOLATED`** (`INVENTORY_DEDUCTION_MODE`) | Global por tenant | Detiene por completo cualquier descuento automático ante ventas POS; las existencias solo se ajustan manualmente (`/api/v1/inventory/stock/adjust`). |
+| **`NOT_CONTROLLED`** (`inventory.stockout_policy`) | Empresa, sucursal o producto | No descuenta nada; las existencias se corrigen con conteos. |
 | **`RECIPE_BOM_STRICT`** (`InventoryStrategy`) | Por plato / componente | Lee `dish_recipes` vía `CatalogPublicApi.getRecipeForDish` para el `dishId` o cada `componentDishIds` (combos y menús del día) y descuenta insumos de `branch_stock`. |
 | **`DISH_AS_INVENTORY_UNIT`** (`InventoryStrategy`) | Por plato | Descuenta unidades terminadas directamente en `branch_stock` usando `dish_id` (`V9` constraint `chk_branch_stock_target`), útil para bebidas embotelladas o postres comprados listos. |
 | **`COMMERCIAL_NO_INVENTORY`** (`InventoryStrategy`) | Por plato | Omite validación y deducción de stock para servicios o artículos sin control de inventario (aun manteniendo el descuento si tuviera modificadores con insumo). |
 | **Modificadores (`SALE_CONSUMPTION`)** | Por extra en orden | Si el modificador seleccionado define `ingredientId` y `quantityConsumed > 0`, descuenta del almacén con tipo `SALE_CONSUMPTION` (`V11`). |
-| **Permisividad de Saldo Negativo** | Parámetro + Override | `dish.allowNegativeStockOverride` tiene precedencia sobre `inventory.allow_negative_stock`; si resulta `false` y el saldo es insuficiente, lanza `InsufficientStockException`, o registra déficit con `STOCK_DEFICIT_WARNING` cuando es `true`. |
-
-*(Nota técnica: El módulo conserva adicionalmente las clases heredadas `DeductionStrategy` [`ManualIsolatedStrategy`, `AutomaticPermissiveStrategy`, `AutomaticStrictStrategy`] para resolución legada por modo global, mientras el flujo principal de eventos utiliza `InventoryStrategyFactory`.)*
+| **`BLOCK` / `WARN_ALLOW`** | Producto → sucursal → empresa | `dish.allowNegativeStockOverride` gana. Con `BLOCK` y saldo insuficiente lanza `InsufficientStockException`; con `WARN_ALLOW` deja el saldo en negativo. Lo vencido lo gobierna `inventory.expired_lot_policy`. |
 
 ## Enlaces Relacionados
 

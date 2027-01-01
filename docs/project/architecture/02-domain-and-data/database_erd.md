@@ -679,6 +679,8 @@ erDiagram
 
 ```mermaid
 erDiagram
+    branches ||--o{ inventory_warehouses : "tiene"
+    inventory_warehouses ||--o{ branch_stock : "guarda"
     branches ||--o{ branch_stock : "almacena"
     branches ||--o{ kardex_movements : "registra"
     branches ||--o{ prepared_dish_buffer : "vitrina_rescate"
@@ -686,10 +688,22 @@ erDiagram
     purchases ||--o{ purchase_items : "detalla"
     orders ||--o{ prepared_dish_buffer : "origina_al_cancelar"
 
+    inventory_warehouses {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        varchar name "Único por sucursal"
+        varchar warehouse_type "COUNTER|STORAGE"
+        boolean is_default_sales_point "Uno por sucursal"
+        boolean is_active
+        bigint version
+    }
+
     branch_stock {
         uuid id PK
         uuid tenant_id FK
         uuid branch_id FK
+        uuid warehouse_id FK "V69, también en lotes y conteos"
         uuid ingredient_id FK "Nullable V9 CHECK XOR"
         uuid dish_id FK "V9 CHECK XOR"
         numeric current_quantity
@@ -702,6 +716,7 @@ erDiagram
         uuid id PK
         uuid tenant_id FK
         uuid branch_id FK
+        uuid warehouse_id FK "V69"
         uuid ingredient_id FK "Nullable V9 CHECK XOR"
         uuid dish_id FK "V9 CHECK XOR"
         varchar movement_type "PURCHASE_IN|SALE_OUT|SALE_CONSUMPTION|WASTE_ADJUSTMENT|INITIAL_STOCK|CANCELLATION_REVERSAL..."

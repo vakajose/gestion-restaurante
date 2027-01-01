@@ -123,6 +123,10 @@ export class CatalogService {
   /**
    * Actualiza la estrategia de descuento de inventario (ADR-0015) para un plato específico.
    */
+  updateDishStockOutOverride(dishId: string, allowNegativeStock: boolean | null): Observable<DishDto> {
+    return this.http.put<DishDto>(`${this.baseUrl}/dishes/${dishId}/stockout-override`, { allowNegativeStock });
+  }
+
   updateDishInventoryStrategy(
     dishId: string,
     inventoryStrategy: InventoryStrategy

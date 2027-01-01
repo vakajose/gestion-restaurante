@@ -21,6 +21,7 @@ import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
 import com.restaurant.app.modules.catalog.api.ModifierGroupDto;
 import com.restaurant.app.modules.catalog.api.NextDishCodeResponse;
 import com.restaurant.app.modules.catalog.api.UpdateDishInventoryStrategyRequest;
+import com.restaurant.app.modules.catalog.api.UpdateDishStockOutRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -241,6 +242,15 @@ class CatalogController {
     ) {
         DishDto updated = catalogService.updateDishInventoryStrategy(dishId, request.inventoryStrategy());
         return ResponseEntity.ok(updated);
+    }
+
+    @PutMapping("/dishes/{dishId}/stockout-override")
+    @PreAuthorize("hasAuthority('catalog:write') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<DishDto> updateDishStockOutOverride(
+        @PathVariable UUID dishId,
+        @RequestBody UpdateDishStockOutRequest request
+    ) {
+        return ResponseEntity.ok(catalogService.updateDishStockOutOverride(dishId, request.allowNegativeStock()));
     }
 
     @PostMapping(value = "/dishes/{dishId}/image", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -544,6 +544,19 @@ class CatalogServiceImpl implements CatalogPublicApi {
         return toDishDto(updated, category.getName());
     }
 
+    public DishDto updateDishStockOutOverride(UUID dishId, Boolean allowNegativeStock) {
+        UUID tenantId = currentTenantId();
+        Dish dish = dishRepository.findByIdAndTenantId(dishId, tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Plato", dishId));
+        dish.setAllowNegativeStockOverride(allowNegativeStock);
+        Dish saved = dishRepository.save(dish);
+        invalidateCatalogCache(tenantId, saved.getBranchId());
+        String category = categoryRepository.findByIdAndTenantId(saved.getCategoryId(), tenantId)
+            .map(Category::getName)
+            .orElse("");
+        return toDishDto(saved, category);
+    }
+
     public DishDto updateDishInventoryStrategy(UUID dishId, String rawStrategy) {
         UUID tenantId = currentTenantId();
         if (rawStrategy == null || rawStrategy.isBlank()) {
@@ -704,7 +717,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
             dish.getInventoryStrategy(),
             dish.getItemType(),
             dish.isActive(),
-            dish.getSortOrder()
+            dish.getSortOrder(),
+            dish.getAllowNegativeStockOverride()
         );
     }
 
@@ -857,7 +871,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                             dish.getInventoryStrategy(),
                             dish.getItemType(),
                             dish.isActive(),
-                            dish.getSortOrder()
+                            dish.getSortOrder(),
+                            dish.getAllowNegativeStockOverride()
                         );
                     })
                     .toList();
@@ -920,7 +935,8 @@ class CatalogServiceImpl implements CatalogPublicApi {
                     dish.getInventoryStrategy(),
                     dish.getItemType(),
                     dish.isActive(),
-                    dish.getSortOrder()
+                    dish.getSortOrder(),
+                    dish.getAllowNegativeStockOverride()
                 );
             })
             .toList();

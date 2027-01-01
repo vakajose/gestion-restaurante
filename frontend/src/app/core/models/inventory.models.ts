@@ -114,6 +114,7 @@ export interface KardexMovementDto {
   notes?: string | null;
   referenceId?: string | null;
   movementDate: string;
+  warehouseName?: string | null;
   createdBy?: string | null;
 }
 

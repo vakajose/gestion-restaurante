@@ -68,8 +68,7 @@ Definidos tipadamente en `SystemParameter.java` y enriquecidos con textos, opcio
 
 | Clave (`SystemParameter`) | Tipo | Ámbito | Default | Uso / Estado Real |
 | :--- | :---: | :---: | :---: | :--- |
-| `inventory.deduction_mode` | `ENUM` | `TENANT` | `AUTOMATIC_PERMISSIVE` | Activo en `KardexService` (`AUTOMATIC_PERMISSIVE`, `AUTOMATIC_STRICT`, `MANUAL_ISOLATED`) |
-| `inventory.allow_negative_stock` | `BOOLEAN` | `TENANT` | `false` | Activo en deducción de recetas/stock (`dishes.allow_negative_stock_override` lo sobrescribe por plato) |
+| `inventory.stockout_policy` | `ENUM` | `BRANCH` | `WARN_ALLOW` | Política al agotarse (`BLOCK`, `WARN_ALLOW`, `NOT_CONTROLLED`). `dishes.allow_negative_stock_override` gana a la sucursal y la sucursal a la empresa (`V70`, ADR-0045 §4.3) |
 | `pos.display_dish_images` | `BOOLEAN` | `BRANCH` | `true` | Activo en `PosComponent` (vista `'grid'` vs `'compact'`) |
 | `pos.default_order_mode` | `ENUM` | `BRANCH` | `DINE_IN` | Activo en `PosComponent` y presets onboarding (`DINE_IN`, `TAKEOUT`, `DELIVERY`, `SCHEDULED_PICKUP`) |
 | `pos.allow_scheduled_pickup` | `BOOLEAN` | `BRANCH` | `true` | *Capacidad futura:* declarado en catálogo; `PosComponent` muestra `SCHEDULED_PICKUP` sin filtro condicional aún (`TASK-640`) |

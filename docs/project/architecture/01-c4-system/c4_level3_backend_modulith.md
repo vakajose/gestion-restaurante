@@ -98,12 +98,13 @@ flowchart TB
 El módulo de inventario combina la comprobación global de aislamiento manual con una fábrica de estrategias por plato (`InventoryStrategy`) y un juego heredado de estrategias por parámetro:
 
 1. **`KardexService.processOrderDeduction`**:
-   - Si el parámetro `inventory.deduction_mode` resuelve a `MANUAL_ISOLATED`, omite la deducción automática en ventas POS.
+   - Resuelve la política al agotarse (`StockOutPolicySource`: sucursal o empresa) y el ajuste de cada producto; con `NOT_CONTROLLED` no descuenta.
+   - Las ventas descuentan solo del mostrador; los almacenes se surten con traslados (`warehouse`, `V69`).
    - En caso contrario, delega cada ítem/componente/modificador en `InventoryStrategyFactory`, evaluando el `InventoryStrategy` del plato:
-     - `RECIPE_BOM_STRICT`: descuenta ingredientes según la receta (`dish_recipes`) en `branch_stock` verificando `inventory.allow_negative_stock` (y el override del plato `allowNegativeStockOverride`).
+     - `RECIPE_BOM_STRICT`: descuenta ingredientes según la receta (`dish_recipes`) en `branch_stock` del mostrador; si no alcanza, la política decide entre bloquear o permitir el saldo negativo.
      - `DISH_AS_INVENTORY_UNIT`: descuenta stock directo del plato (`branch_stock.dish_id`) por unidad vendida sin desglosar receta.
      - `COMMERCIAL_NO_INVENTORY`: productos comerciales/servicios que no afectan Kardex ni validan existencias.
-   - Complementariamente coexiste la jerarquía `DeductionStrategy` (`ManualIsolatedStrategy`, `AutomaticPermissiveStrategy`, `AutomaticStrictStrategy`) para resolución por modo de deducción heredado.
+   - Las clases heredadas `DeductionStrategy` no intervienen en el flujo de eventos.
 2. **`KardexService.processOrderCancellation`**: Al recibir `OrderCancelledEvent`, reincorpora stock (`CANCELLATION_REVERSAL`), envía platos preparados al `prepared_dish_buffer` (`BUFFER_RETURN`) o registra `WASTE_ADJUSTMENT` según el motivo y política de merma elegida al cancelar.
 
 ## Árbol Real de Paquetes (`com.restaurant.app`)

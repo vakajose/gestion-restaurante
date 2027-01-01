@@ -163,6 +163,7 @@ describe('CatalogComponent (PB-100 Zero-Legacy)', () => {
       createDish: vi.fn().mockReturnValue(of({ id: 'dish-new', name: 'Nuevo', code: 'BEB-02', categoryId: 'cat-1', salePrice: 30, isActive: true })),
       updateDish: vi.fn().mockReturnValue(of({ id: 'dish-1', name: 'Batido', code: 'BEB-01', categoryId: 'cat-1', salePrice: 20, isActive: true })),
       updateDishInventoryStrategy: vi.fn().mockReturnValue(of({})),
+      updateDishStockOutOverride: vi.fn().mockReturnValue(of({})),
       getDishRecipe: vi.fn().mockReturnValue(of(mockRecipe)),
       updateDishRecipe: vi.fn().mockReturnValue(of(mockRecipe)),
       setBranchOverride: vi.fn().mockReturnValue(of(void 0)),
@@ -322,6 +323,27 @@ describe('CatalogComponent (PB-100 Zero-Legacy)', () => {
       expect.objectContaining({ name: 'Leche de Almendras', unit: 'LITER', baseUnitCost: 18 })
     );
     expect(component.editingRecipeItems().some((i) => i.inventoryItemId === 'inv-quick-9')).toBe(true);
+  });
+
+  it('ajusta qué pasa al agotarse y permite volver a lo definido en la sucursal (TASK-1128)', () => {
+    const choose = (value: string) => {
+      component.openEditDishModal({ ...mockDishes[0], allowNegativeStockOverride: false });
+      component.dishDrawerStep.set(2);
+      fixture.detectChanges();
+      const select = fixture.nativeElement.querySelector('[data-testid="dish-stockout-select"]') as HTMLSelectElement;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      component.saveDish();
+    };
+
+    choose('block');
+    expect(catalogServiceSpy['updateDishStockOutOverride']).not.toHaveBeenCalled();
+
+    choose('inherit');
+    expect(catalogServiceSpy['updateDishStockOutOverride']).toHaveBeenCalledWith('dish-1', null);
+
+    choose('allow');
+    expect(catalogServiceSpy['updateDishStockOutOverride']).toHaveBeenCalledWith('dish-1', true);
   });
 
   it('guarda modificadores vinculados directamente por inventoryItemId sin prefijos legados', () => {

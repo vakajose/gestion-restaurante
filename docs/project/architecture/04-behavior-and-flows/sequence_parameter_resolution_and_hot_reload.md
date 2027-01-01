@@ -83,7 +83,7 @@ sequenceDiagram
 
 | Categoría | Claves Activas | Default Base |
 | :--- | :--- | :--- |
-| **`INVENTORY`** (`2`) | `inventory.deduction_mode`, `inventory.allow_negative_stock` | `AUTOMATIC_PERMISSIVE`, `false` |
+| **`INVENTORY`** (`1`) | `inventory.stockout_policy` | `WARN_ALLOW` |
 | **`POS`** (`6`) | `pos.display_dish_images`, `pos.default_order_mode`, `pos.allow_scheduled_pickup`, `pos.delivery_fee_enabled`, `pos.delivery_fee_default`, `pos.cancellation_prepared_waste_policy` | `true`, `DINE_IN`, `true`, `false`, `0.00`, `ALLOW_AUTO_BUFFER_REUSE` |
 | **`FINANCE`** (`6`) | `finance.max_petty_cash_expense`, `finance.require_supervisor_pin_cancel`, `finance.shift_opening_policy`, `finance.shift_concurrency_mode`, `finance.expense_allow_self_approval`, `finance.auto_open_full_catalog_session` | `100.00`, `true`, `ALL_AUTHORIZED`, `SINGLE_PER_BRANCH`, `false`, `true` |
 | **`SECURITY`** (`3`) | `security.require_user_email`, `security.enforce_password_change_on_reset`, `security.session_inactivity_timeout_minutes` | `true`, `true`, `15` |
