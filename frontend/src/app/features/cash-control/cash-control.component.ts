@@ -27,6 +27,8 @@ import {
   ShiftAuthorizationDto,
   ShiftCountDraft,
   formatShiftStatusLabel,
+  OpenShiftChoice,
+  ShiftCounterOptions,
 } from '../../core/models/finance.models';
 import {
   OrderDto,
@@ -247,6 +249,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   // Panel lateral activo (apertura, gasto, autorización con PIN o detalle de turno)
   readonly panel = signal<CashControlPanel | null>(null);
+  readonly shiftCounters = signal<ShiftCounterOptions | null>(null);
   readonly authorizationToApprove = computed(() => {
     const panel = this.panel();
     return panel?.kind === 'authorize' ? panel.authorization : null;
@@ -537,13 +540,22 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   openPanel(kind: 'open-shift' | 'expense' | 'new-request'): void {
     this.panel.set({ kind });
+    if (kind === 'open-shift') this.loadShiftCounters();
+  }
+
+  private loadShiftCounters(): void {
+    this.shiftCounters.set(null);
+    const branchId = this.currentBranchId();
+    if (branchId) {
+      this.financeService.shiftCounters(branchId).subscribe((options) => this.shiftCounters.set(options));
+    }
   }
 
   closePanel(): void {
     this.panel.set(null);
   }
 
-  confirmOpenShift(initialCash: number): void {
+  confirmOpenShift({ initialCash, counterId }: OpenShiftChoice): void {
     const branchId = this.currentBranchId();
     if (!branchId) {
       this.notifService.error('No hay una sucursal activa asignada.');
@@ -551,7 +563,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
     }
 
     this.isSubmitting.set(true);
-    this.financeService.openShift({ branchId, initialCash }).subscribe({
+    this.financeService.openShift({ branchId, initialCash, ...(counterId && { counterId }) }).subscribe({
       next: (newShift) => {
         this.isSubmitting.set(false);
         this.closePanel();

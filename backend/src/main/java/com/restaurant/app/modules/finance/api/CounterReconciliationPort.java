@@ -10,8 +10,8 @@ import java.util.UUID;
  */
 public interface CounterReconciliationPort {
 
-    /** Empieza el cuadre de un turno recién abierto; falso si no aplica. */
-    boolean shiftOpened(UUID tenantId, UUID branchId, UUID shiftId);
+    /** Empieza el cuadre de un turno recién abierto; falso si no aplica. {@code counterId} nulo: el principal. */
+    boolean shiftOpened(UUID tenantId, UUID branchId, UUID shiftId, UUID counterId);
 
     /** Exige el conteo completo y fija lo esperado. */
     void confirmCount(UUID tenantId, UUID shiftId);

@@ -3142,6 +3142,7 @@
   [isSubmitting]="isOpeningShift()"
   [emptyCatalog]="hasNoCatalogDishes()"
   [sessionLabel]="openShiftSessionLabel()"
+  [counters]="shiftCounters()"
   (closed)="closeOpenShiftModal()"
   (confirmed)="confirmOpenShift($event)"
 ></app-open-shift-drawer>

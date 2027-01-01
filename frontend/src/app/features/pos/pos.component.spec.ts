@@ -1000,7 +1000,7 @@ describe('PosComponent', () => {
       expect(component.showOpenShiftModal()).toBe(true);
       expect(fixture.nativeElement.querySelector('[data-testid="open-shift-drawer"]')).toBeTruthy();
 
-      component.confirmOpenShift(300);
+      component.confirmOpenShift({ initialCash: 300, counterId: null });
 
       expect(mockFinanceService.openShift).toHaveBeenCalledWith(
         expect.objectContaining({

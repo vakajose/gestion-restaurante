@@ -38,7 +38,8 @@ public final class CashShift {
         Reconciliation reconciliation,
         Consolidation consolidation,
         Set<UUID> participants,
-        Reconciliation counterReconciliation
+        Reconciliation counterReconciliation,
+        UUID counterId
     ) {
         public Snapshot {
             participants = Set.copyOf(participants);
@@ -64,6 +65,8 @@ public final class CashShift {
     /** Nulo cuando el turno no cuadra mostrador. */
     private Reconciliation counterReconciliation;
     private Consolidation consolidation;
+    /** Mostrador propio; nulo si vende desde el principal. */
+    private UUID counterId;
     private final Set<UUID> participants;
     private final List<ShiftEvent> newEvents = new ArrayList<>();
 
@@ -85,6 +88,7 @@ public final class CashShift {
         this.cashCount = state.cashCount();
         this.reconciliation = state.reconciliation();
         this.counterReconciliation = state.counterReconciliation();
+        this.counterId = state.counterId();
         this.consolidation = state.consolidation();
         this.participants = new HashSet<>(state.participants());
     }
@@ -96,7 +100,7 @@ public final class CashShift {
             null, tenantId, branchId, null, sharingMode, openedBy, now, null, null, ShiftStatus.OPEN,
             initialCash == null ? BigDecimal.ZERO : Money.of(initialCash),
             ShiftSales.NONE, BigDecimal.ZERO, BigDecimal.ZERO, CashCount.PENDING, Reconciliation.PENDING,
-            Consolidation.NONE, Set.of(), null
+            Consolidation.NONE, Set.of(), null, null
         ));
         shift.log(ShiftEventType.OPENED, openedBy, null, now);
         return shift;
@@ -110,8 +114,17 @@ public final class CashShift {
         return new Snapshot(
             id, tenantId, branchId, serviceSessionId, sharingMode, openedBy, openedAt, closedBy, closedAt, status,
             initialCash, sales, cashExpenses, cashRefunds, cashCount, reconciliation, consolidation, participants,
-            counterReconciliation
+            counterReconciliation, counterId
         );
+    }
+
+    /** Se fija al abrir y no cambia. */
+    public void takeCounter(UUID counterId) {
+        this.counterId = counterId;
+    }
+
+    public UUID counterId() {
+        return counterId;
     }
 
     public void attachToServiceSession(UUID sessionId) {

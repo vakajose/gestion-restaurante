@@ -9,7 +9,11 @@ describe('OpenShiftDrawerComponent (BUG-1107)', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const confirmed: number[] = [];
-    fixture.componentInstance.confirmed.subscribe((v) => confirmed.push(v));
+    const chosen: (string | null)[] = [];
+    fixture.componentInstance.confirmed.subscribe((v) => {
+      confirmed.push(v.initialCash);
+      chosen.push(v.counterId);
+    });
     const input = () => el.querySelector('[data-testid="initial-cash-input"]') as HTMLInputElement;
     const type = (value: string) => {
       input().value = value;
@@ -21,7 +25,7 @@ describe('OpenShiftDrawerComponent (BUG-1107)', () => {
       submitBtn().click();
       fixture.detectChanges();
     };
-    return { fixture, el, confirmed, input, type, submit, submitBtn };
+    return { fixture, el, confirmed, chosen, input, type, submit, submitBtn };
   }
 
   it('emite el fondo inicial y no pide ningún menú', () => {
@@ -74,5 +78,48 @@ describe('OpenShiftDrawerComponent (BUG-1107)', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.initialCash()).toBe(200);
     expect(input()).toBeTruthy();
+  });
+
+  const COUNTERS = {
+    selectable: true,
+    suggestedId: 'c2',
+    counters: [
+      { id: 'c1', name: 'Mostrador', busy: true, busyBy: 'Ana' },
+      { id: 'c2', name: 'Mostrador 2', busy: false, busyBy: null },
+      { id: 'c3', name: 'Terraza', busy: false, busyBy: null },
+    ],
+  };
+  const option = (el: HTMLElement, id: string) =>
+    el.querySelector(`[data-testid="counter-option-${id}"]`) as HTMLButtonElement;
+
+  it('trae seleccionado el mostrador sugerido y marca quién ocupa cada uno', () => {
+    const { el, chosen, submit } = setup({ counters: COUNTERS });
+    expect(option(el, 'c2').getAttribute('aria-checked')).toBe('true');
+    expect(option(el, 'c1').disabled).toBe(true);
+    expect(option(el, 'c1').textContent).toContain('Ocupado por Ana');
+    submit();
+    expect(chosen).toEqual(['c2']);
+  });
+
+  it('abre en el mostrador que elige el cajero', () => {
+    const { fixture, el, chosen, submit } = setup({ counters: COUNTERS });
+    option(el, 'c3').click();
+    fixture.detectChanges();
+    submit();
+    expect(chosen).toEqual(['c3']);
+  });
+
+  it('sin puestos que elegir no pregunta por el mostrador', () => {
+    const { el, chosen, submit } = setup({ counters: { selectable: false, suggestedId: null, counters: [] } });
+    expect(el.querySelector('[data-testid="counter-selector"]')).toBeNull();
+    submit();
+    expect(chosen).toEqual([null]);
+  });
+
+  it('no deja abrir si no queda ningún mostrador libre', () => {
+    const busy = COUNTERS.counters.map((counter) => ({ ...counter, busy: true, busyBy: 'Ana' }));
+    const { el, submitBtn } = setup({ counters: { selectable: true, suggestedId: null, counters: busy } });
+    expect(el.querySelector('[data-testid="counter-selector"]')?.textContent).toContain('No hay mostradores libres');
+    expect(submitBtn().disabled).toBe(true);
   });
 });

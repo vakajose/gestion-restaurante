@@ -17,9 +17,16 @@ public record OpenShiftRequest(
 
     UUID menuTemplateId,
 
-    Map<UUID, Integer> customQuotas
+    Map<UUID, Integer> customQuotas,
+
+    /** Mostrador propio; vacío para que se asigne el último usado o el primero libre. */
+    UUID counterId
 ) {
     public OpenShiftRequest(UUID branchId, BigDecimal initialCash) {
-        this(branchId, initialCash, null, null);
+        this(branchId, initialCash, null, null, null);
+    }
+
+    public OpenShiftRequest(UUID branchId, BigDecimal initialCash, UUID menuTemplateId, Map<UUID, Integer> customQuotas) {
+        this(branchId, initialCash, menuTemplateId, customQuotas, null);
     }
 }

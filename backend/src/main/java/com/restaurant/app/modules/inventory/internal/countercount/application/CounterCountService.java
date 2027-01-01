@@ -45,7 +45,7 @@ public class CounterCountService implements CounterReconciliationPort {
 
     /** Aplica solo a quien vende productos del catálogo vinculados al inventario. */
     @Override
-    public boolean shiftOpened(UUID tenantId, UUID branchId, UUID shiftId) {
+    public boolean shiftOpened(UUID tenantId, UUID branchId, UUID shiftId, UUID counterId) {
         ConsumptionResolverPort resolver = catalog.getIfAvailable();
         if (resolver == null || !resolver.hasLinkedProducts(tenantId)) {
             return false;
@@ -53,7 +53,7 @@ public class CounterCountService implements CounterReconciliationPort {
         if (store.findByShift(tenantId, shiftId).isPresent()) {
             return true;
         }
-        UUID counter = salesCounters.salesPointOf(tenantId, branchId);
+        UUID counter = counterId != null ? counterId : salesCounters.mainCounterOf(tenantId, branchId);
         Map<UUID, BigDecimal> onHand = stock.quantities(tenantId, branchId, counter);
         Map<UUID, BigDecimal> pending = pendingOn(tenantId, branchId, counter);
         Map<UUID, BigDecimal> products = new LinkedHashMap<>();

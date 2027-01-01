@@ -12,5 +12,6 @@ public record ShiftForCounterDto(
     UUID branchId,
     String status,
     String counterStatus,
-    boolean mayOperate
+    boolean mayOperate,
+    UUID counterId
 ) {}

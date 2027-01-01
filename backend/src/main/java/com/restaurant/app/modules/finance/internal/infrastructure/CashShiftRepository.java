@@ -29,4 +29,7 @@ interface CashShiftRepository extends JpaRepository<CashShiftEntity, UUID>, JpaS
     List<CashShiftEntity> findByTenantIdAndServiceSessionIdOrderByOpenedAtDesc(UUID tenantId, UUID serviceSessionId);
 
     boolean existsByTenantIdAndOpenedByAndStatusIn(UUID tenantId, UUID openedBy, Collection<String> statuses);
+
+    Optional<CashShiftEntity> findFirstByTenantIdAndBranchIdAndOpenedByAndCounterIdIsNotNullOrderByOpenedAtDesc(
+        UUID tenantId, UUID branchId, UUID openedBy);
 }

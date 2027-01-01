@@ -1,5 +1,6 @@
 package com.restaurant.app.modules.inventory.internal;
 
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import com.restaurant.app.core.inventory.api.CatalogConsumptionPolicy;
 import com.restaurant.app.core.inventory.api.ConsumptionLine;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
@@ -32,6 +33,8 @@ class StockAvailabilityService implements StockAvailabilityPort {
     private final StockLedgerEngine stockLedgerEngine;
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
     private final StockOutPolicySource stockOutPolicies;
+    private final SalesCounters salesCounters;
+    private final ShiftSellingCounter shiftCounter;
 
     StockAvailabilityService(
         InventoryItemRepository inventoryItemRepository,
@@ -39,7 +42,9 @@ class StockAvailabilityService implements StockAvailabilityPort {
         InventoryLotRepository inventoryLotRepository,
         StockLedgerEngine stockLedgerEngine,
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
-        StockOutPolicySource stockOutPolicies
+        StockOutPolicySource stockOutPolicies,
+        SalesCounters salesCounters,
+        ShiftSellingCounter shiftCounter
     ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.branchStockRepository = branchStockRepository;
@@ -47,6 +52,8 @@ class StockAvailabilityService implements StockAvailabilityPort {
         this.stockLedgerEngine = stockLedgerEngine;
         this.consumptionResolverProvider = consumptionResolverProvider;
         this.stockOutPolicies = stockOutPolicies;
+        this.salesCounters = salesCounters;
+        this.shiftCounter = shiftCounter;
     }
 
     @Override
@@ -58,6 +65,13 @@ class StockAvailabilityService implements StockAvailabilityPort {
         if (tenantId == null || branchId == null || demands == null || demands.isEmpty()) {
             return new StockAvailabilityResult(true, List.of(), List.of());
         }
+        return salesCounters.sellingFrom(
+            shiftCounter.ofCurrentUser(tenantId, branchId), () -> availabilityAtSellingCounter(tenantId, branchId, demands));
+    }
+
+    private StockAvailabilityResult availabilityAtSellingCounter(
+        UUID tenantId, UUID branchId, List<SellableStockDemand> demands
+    ) {
 
         StockOutPolicy generalPolicy = stockOutPolicies.generalPolicy(tenantId, branchId);
         ConsumptionResolverPort resolver = consumptionResolverProvider != null

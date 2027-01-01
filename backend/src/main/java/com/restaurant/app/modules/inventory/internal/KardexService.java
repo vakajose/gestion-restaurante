@@ -11,6 +11,7 @@ import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.inventory.internal.stockout.application.StockOutPolicySource;
 import com.restaurant.app.modules.inventory.internal.stockout.domain.StockOutPolicy;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import com.restaurant.app.modules.inventory.internal.warehouse.application.WarehouseStore;
 import com.restaurant.app.modules.inventory.internal.warehouse.domain.Warehouse;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
@@ -80,6 +81,8 @@ class KardexService implements InventoryPublicApi {
     private final StockOutPolicySource stockOutPolicies;
     private final ProcessRecovery processRecovery;
     private final CounterCountService counterCounts;
+    private final SalesCounters salesCounters;
+    private final ShiftSellingCounter shiftCounter;
 
     KardexService(
         BranchStockRepository branchStockRepository,
@@ -96,7 +99,9 @@ class KardexService implements InventoryPublicApi {
         OrderStockService orderStockService,
         StockOutPolicySource stockOutPolicies,
         ProcessRecovery processRecovery,
-        CounterCountService counterCounts
+        CounterCountService counterCounts,
+        SalesCounters salesCounters,
+        ShiftSellingCounter shiftCounter
     ) {
         this.branchStockRepository = branchStockRepository;
         this.warehouseStore = warehouseStore;
@@ -113,12 +118,19 @@ class KardexService implements InventoryPublicApi {
         this.stockOutPolicies = stockOutPolicies;
         this.processRecovery = processRecovery;
         this.counterCounts = counterCounts;
+        this.salesCounters = salesCounters;
+        this.shiftCounter = shiftCounter;
     }
 
     public void processOrderDeduction(OrderPaidEvent event) {
         if (event == null || event.items() == null || event.items().isEmpty()) {
             return;
         }
+        salesCounters.sellingFrom(
+            shiftCounter.ofShift(event.tenantId(), event.cashShiftId()), () -> deductFromSellingCounter(event));
+    }
+
+    private void deductFromSellingCounter(OrderPaidEvent event) {
 
         UUID tenantId = event.tenantId();
         UUID branchId = event.branchId();
@@ -209,6 +221,12 @@ class KardexService implements InventoryPublicApi {
         if (event == null || event.items() == null || event.items().isEmpty()) {
             return;
         }
+        salesCounters.sellingFrom(
+            shiftCounter.ofShift(event.tenantId(), event.cashShiftId()), () -> returnToSellingCounter(event));
+    }
+
+    /** Lo anulado vuelve al puesto que lo vendió. */
+    private void returnToSellingCounter(OrderCancelledEvent event) {
 
         UUID tenantId = event.tenantId();
         UUID branchId = event.branchId();

@@ -7,6 +7,7 @@ import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.modules.finance.api.CashShiftDto;
 import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
+import com.restaurant.app.modules.finance.api.ShiftCounterOptionsDto;
 import com.restaurant.app.modules.finance.api.SaveShiftCountRequest;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
 import com.restaurant.app.modules.finance.internal.domain.ReconciliationKind;
@@ -34,6 +35,8 @@ public class ShiftLifecycleService {
     private final ShiftDtoAssembler assembler;
     private final CounterReconciliations counters;
 
+    private final ShiftCounterChoice counterChoice;
+
     ShiftLifecycleService(
         CashShiftStore shifts,
         ShiftExpenses expenses,
@@ -42,8 +45,10 @@ public class ShiftLifecycleService {
         PlanGuard planGuard,
         ShiftAuthorizationService authorizations,
         ShiftDtoAssembler assembler,
-        CounterReconciliations counters
+        CounterReconciliations counters,
+        ShiftCounterChoice counterChoice
     ) {
+        this.counterChoice = counterChoice;
         this.shifts = shifts;
         this.expenses = expenses;
         this.settings = settings;
@@ -68,9 +73,11 @@ public class ShiftLifecycleService {
         assertDrawerIsFree(sharingMode, shifts.listInCourse(tenantId, request.branchId()), userId);
 
         boolean fullCatalogByDefault = settings.opensFullCatalogByDefault(tenantId, request.branchId());
-        CashShift shift = shifts.save(
-            CashShift.open(tenantId, request.branchId(), userId, sharingMode, request.initialCash(), Instant.now())
-        );
+        CashShift opening =
+            CashShift.open(tenantId, request.branchId(), userId, sharingMode, request.initialCash(), Instant.now());
+        counterChoice.assign(tenantId, request.branchId(), userId, sharingMode, request.counterId())
+            .ifPresent(opening::takeCounter);
+        CashShift shift = shifts.save(opening);
         if (counters.shiftOpened(shift)) {
             shift.includeCounter();
             shift = shifts.save(shift);
@@ -101,6 +108,15 @@ public class ShiftLifecycleService {
         } else if (!inCourse.isEmpty()) {
             throw new ResourceConflictException("Ya existe un turno de caja abierto en esta sucursal");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public ShiftCounterOptionsDto counterOptions(UUID branchId) {
+        UUID tenantId = Caller.tenantId();
+        SharingMode sharingMode = settings.oneShiftPerCashier(tenantId, branchId)
+            ? SharingMode.INDIVIDUAL
+            : SharingMode.SHARED;
+        return counterChoice.options(tenantId, branchId, Caller.userId(), sharingMode);
     }
 
     public CashShiftDto startClosing(UUID shiftId) {

@@ -34,7 +34,9 @@ public record CashShiftDto(
     String sharingMode,
     String cashierNotes,
     String returnReason,
-    CounterStateDto counter
+    CounterStateDto counter,
+    /** Mostrador propio; nulo si vende desde el principal. */
+    UUID counterId
 ) {
     public CashShiftDto {
         salesByPaymentMethod = salesByPaymentMethod != null ? Map.copyOf(salesByPaymentMethod) : Map.of();
@@ -71,7 +73,7 @@ public record CashShiftDto(
             openedAt, closedAt, initialCash, totalCashSales, totalCardSales, totalOtherSales,
             totalCashExpenses, totalCashRefunds, expectedCash, actualCash, difference,
             status, consolidatedBy, consolidatedByName, consolidatedAt, consolidationNotes,
-            serviceSessionId, Map.of(), null, null, null, null
+            serviceSessionId, Map.of(), null, null, null, null, null
         );
     }
     public CashShiftDto(

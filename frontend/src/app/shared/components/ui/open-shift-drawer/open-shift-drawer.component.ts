@@ -2,6 +2,7 @@ import { Component, computed, effect, input, output, signal, untracked } from '@
 import { FormsModule } from '@angular/forms';
 import { DrawerComponent } from '../drawer/drawer.component';
 import { FormFieldComponent } from '../form-field/form-field.component';
+import { OpenShiftChoice, ShiftCounterOptions } from '../../../../core/models/finance.models';
 
 const DEFAULT_INITIAL_CASH = 200;
 
@@ -55,6 +56,39 @@ const DEFAULT_INITIAL_CASH = 200;
           }
         </div>
 
+        @if (counters()?.selectable) {
+          <div class="flex flex-col gap-1.5" data-testid="counter-selector">
+            <p class="text-xs font-semibold text-link" id="open-shift-counter-label">Tu mostrador</p>
+            <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="open-shift-counter-label">
+              @for (counter of counters()!.counters; track counter.id) {
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.data-testid]="'counter-option-' + counter.id"
+                  [attr.aria-checked]="counter.id === selectedCounterId()"
+                  [disabled]="counter.busy"
+                  (click)="chosenCounterId.set(counter.id)"
+                  [class]="counter.id === selectedCounterId()
+                    ? 'flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-primary bg-lightprimary/40 text-xs font-bold text-primary cursor-pointer'
+                    : 'flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-border bg-surface text-xs font-semibold text-link hover:border-primary disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer'"
+                >
+                  <span>{{ counter.name }}</span>
+                  @if (counter.busy) {
+                    <span class="font-normal text-muted">Ocupado por {{ counter.busyBy ?? 'otro turno' }}</span>
+                  }
+                </button>
+              }
+            </div>
+            @if (noFreeCounter()) {
+              <p role="alert" class="text-xs text-warning font-semibold">
+                No hay mostradores libres: espera a que se cierre un turno o pide a tu supervisor que cree otro.
+              </p>
+            } @else {
+              <p class="text-xs text-muted">Tus ventas descuentan de este mostrador.</p>
+            }
+          </div>
+        }
+
         @if (sessionLabel()) {
           <div class="p-3 rounded-md bg-lightprimary/40 border border-primary/30 text-xs space-y-1" data-testid="preconfigured-session-info">
             <p class="font-bold text-primary">Jornada definida por Administración</p>
@@ -96,17 +130,26 @@ export class OpenShiftDrawerComponent {
   readonly isSubmitting = input<boolean>(false);
   readonly emptyCatalog = input<boolean>(false);
   readonly sessionLabel = input<string | null>(null);
+  readonly counters = input<ShiftCounterOptions | null>(null);
 
   readonly closed = output<void>();
-  readonly confirmed = output<number>();
+  readonly confirmed = output<OpenShiftChoice>();
 
   readonly quickAmounts = [100, 200, 300, 500];
   readonly initialCash = signal<number | null>(DEFAULT_INITIAL_CASH);
   private readonly emptyCatalogAcknowledged = signal<boolean>(false);
 
+  readonly chosenCounterId = signal<string | null>(null);
+  readonly selectedCounterId = computed(() => {
+    const options = this.counters();
+    return options?.selectable ? (this.chosenCounterId() ?? options.suggestedId) : null;
+  });
+  readonly noFreeCounter = computed(() => !!this.counters()?.selectable && !this.selectedCounterId());
+
   readonly canSubmit = computed(() => {
     const cash = this.initialCash();
-    return !this.isSubmitting() && typeof cash === 'number' && Number.isFinite(cash) && cash >= 0;
+    return !this.isSubmitting() && !this.noFreeCounter()
+      && typeof cash === 'number' && Number.isFinite(cash) && cash >= 0;
   });
 
   readonly submitLabel = computed(() => {
@@ -120,6 +163,7 @@ export class OpenShiftDrawerComponent {
         untracked(() => {
           this.initialCash.set(DEFAULT_INITIAL_CASH);
           this.emptyCatalogAcknowledged.set(false);
+          this.chosenCounterId.set(null);
         });
       }
     });
@@ -131,6 +175,6 @@ export class OpenShiftDrawerComponent {
       this.emptyCatalogAcknowledged.set(true);
       return;
     }
-    this.confirmed.emit(this.initialCash() as number);
+    this.confirmed.emit({ initialCash: this.initialCash() as number, counterId: this.selectedCounterId() });
   }
 }

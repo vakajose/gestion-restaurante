@@ -105,6 +105,9 @@ class CashShiftEntity {
     @Column(name = "sharing_mode", nullable = false, length = 15)
     private String sharingMode = SharingMode.SHARED.name();
 
+    @Column(name = "counter_id")
+    private UUID counterId;
+
     @ElementCollection
     @BatchSize(size = 100)
     @CollectionTable(name = "shift_reconciliations", joinColumns = @JoinColumn(name = "shift_id"))
@@ -146,6 +149,7 @@ class CashShiftEntity {
         consolidatedBy = state.consolidation().by();
         consolidatedAt = state.consolidation().at();
         consolidationNotes = state.consolidation().notes();
+        counterId = state.counterId();
         reconciliations.put(CASH, ReconciliationRow.of(state.reconciliation()));
         if (state.counterReconciliation() != null) {
             reconciliations.put(COUNTER, ReconciliationRow.of(state.counterReconciliation()));
@@ -173,7 +177,12 @@ class CashShiftEntity {
             reconciliations.containsKey(CASH) ? reconciliations.get(CASH).toDomain() : Reconciliation.PENDING,
             new Consolidation(consolidatedBy, consolidatedAt, consolidationNotes),
             participants,
-            reconciliations.containsKey(COUNTER) ? reconciliations.get(COUNTER).toDomain() : null
+            reconciliations.containsKey(COUNTER) ? reconciliations.get(COUNTER).toDomain() : null,
+            counterId
         ));
+    }
+
+    UUID getCounterId() {
+        return counterId;
     }
 }

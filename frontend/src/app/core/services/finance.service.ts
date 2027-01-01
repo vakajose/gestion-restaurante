@@ -8,6 +8,7 @@ import {
   ExpenseApprovalRequest,
   ExpenseDto,
   OpenShiftRequest,
+  ShiftCounterOptions,
   ServiceSessionOverviewDto,
   ShiftCountDraft,
   ShiftAuditDetailDto,
@@ -116,6 +117,13 @@ export class FinanceService {
         return of(null);
       })
     );
+  }
+
+  /** Sin conexión o sin respuesta no se pregunta: el servidor asigna el mostrador al abrir. */
+  shiftCounters(branchId: string): Observable<ShiftCounterOptions | null> {
+    return this.http
+      .get<ShiftCounterOptions>(`${this.baseUrl}/shifts/counters`, { params: { branchId } })
+      .pipe(catchError(() => of(null)));
   }
 
   /**

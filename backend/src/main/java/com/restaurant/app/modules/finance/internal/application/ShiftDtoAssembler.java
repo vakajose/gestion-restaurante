@@ -73,7 +73,8 @@ class ShiftDtoAssembler {
             shift.sharingMode().name(),
             shift.reconciliation().cashierNotes(),
             shift.reconciliation().returnReason(),
-            counterOf(shift)
+            counterOf(shift),
+            shift.counterId()
         );
     }
 

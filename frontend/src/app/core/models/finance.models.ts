@@ -67,6 +67,20 @@ export interface OpenShiftRequest {
   initialCash: number;
   menuTemplateId?: string | null;
   customQuotas?: Record<string, number> | null;
+  /** Mostrador propio; sin él, el servidor usa el último o el primero libre. */
+  counterId?: string | null;
+}
+
+/** Mostradores entre los que se elige al abrir un turno propio. */
+export interface ShiftCounterOptions {
+  selectable: boolean;
+  suggestedId: string | null;
+  counters: { id: string; name: string; busy: boolean; busyBy: string | null }[];
+}
+
+export interface OpenShiftChoice {
+  initialCash: number;
+  counterId: string | null;
 }
 
 /** Avance del conteo de caja; el importe puede faltar todavía. */

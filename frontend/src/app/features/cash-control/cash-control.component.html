@@ -584,6 +584,7 @@
     pageDrawer
     [isOpen]="panel()?.kind === 'open-shift'"
     [isSubmitting]="isSubmitting()"
+    [counters]="shiftCounters()"
     (closed)="closePanel()"
     (confirmed)="confirmOpenShift($event)"
   ></app-open-shift-drawer>

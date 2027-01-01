@@ -56,14 +56,15 @@ public class ExtractionService {
 
     /** Se identifica con la autorización: repetir la aprobación no vuelve a mover. */
     public void execute(
-        UUID tenantId, UUID branchId, ExtractionOrder order, UUID shiftId, UUID authorizationId, UUID approvedBy
+        UUID tenantId, UUID branchId, ExtractionOrder order, UUID shiftId, UUID counterId,
+        UUID authorizationId, UUID approvedBy
     ) {
         warehouses.transfer(
             tenantId,
             approvedBy,
             authorizationId,
             order.sourceWarehouseId(),
-            salesCounters.salesPointOf(tenantId, branchId),
+            counterId != null ? counterId : salesCounters.mainCounterOf(tenantId, branchId),
             order.lines().stream().map(line -> new TransferLine(line.itemId(), line.quantity())).toList(),
             "Extracción autorizada");
         stock.linkToShift(tenantId, authorizationId, shiftId, authorizationId);

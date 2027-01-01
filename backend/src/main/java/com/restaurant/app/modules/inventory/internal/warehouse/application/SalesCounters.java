@@ -3,10 +3,13 @@ package com.restaurant.app.modules.inventory.internal.warehouse.application;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
+import java.util.function.Supplier;
 
-/** Desde qué mostrador se vende en una sucursal. */
+/** Desde qué mostrador se vende: el principal, salvo dentro de una venta de un turno con puesto propio. */
 @Service
 public class SalesCounters {
+
+    private static final ScopedValue<UUID> OWN_COUNTER = ScopedValue.newInstance();
 
     private final WarehouseStore store;
 
@@ -15,9 +18,25 @@ public class SalesCounters {
     }
 
     public UUID salesPointOf(UUID tenantId, UUID branchId) {
+        return OWN_COUNTER.isBound() ? OWN_COUNTER.get() : mainCounterOf(tenantId, branchId);
+    }
+
+    public UUID mainCounterOf(UUID tenantId, UUID branchId) {
         return store.findSalesPointId(tenantId, branchId).orElseGet(() -> {
             store.createDefaults(tenantId, branchId);
             return store.findSalesPointId(tenantId, branchId).orElseThrow();
+        });
+    }
+
+    /** Ejecuta la operación vendiendo desde {@code counterId}; nulo deja el principal. */
+    public <T> T sellingFrom(UUID counterId, Supplier<T> operation) {
+        return counterId == null ? operation.get() : ScopedValue.where(OWN_COUNTER, counterId).call(operation::get);
+    }
+
+    public void sellingFrom(UUID counterId, Runnable operation) {
+        sellingFrom(counterId, () -> {
+            operation.run();
+            return null;
         });
     }
 }

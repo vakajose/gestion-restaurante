@@ -1,3 +1,4 @@
+import { OpenShiftChoice, ShiftCounterOptions } from '../../core/models/finance.models';
 import { Component, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -302,6 +303,7 @@ export class PosComponent implements OnInit {
   // Control de Turno de Caja (TASK-403 / PB-041 / ADR-0013)
   readonly showOpenShiftModal = signal<boolean>(false);
   readonly isOpeningShift = signal<boolean>(false);
+  readonly shiftCounters = signal<ShiftCounterOptions | null>(null);
   readonly hasNoCatalogDishes = computed(() => this.posService.products().length === 0);
   readonly openShiftSessionLabel = computed<string | null>(() => {
     const session = this.activeBranchSession();
@@ -958,6 +960,10 @@ export class PosComponent implements OnInit {
       error: () => this.activeBranchSession.set(null),
     });
 
+    this.shiftCounters.set(null);
+    if (branchId) {
+      this.financeService.shiftCounters?.(branchId).subscribe((options) => this.shiftCounters.set(options));
+    }
     this.showOpenShiftModal.set(true);
   }
 
@@ -965,7 +971,7 @@ export class PosComponent implements OnInit {
     this.showOpenShiftModal.set(false);
   }
 
-  confirmOpenShift(initialCash: number): void {
+  confirmOpenShift({ initialCash, counterId }: OpenShiftChoice): void {
     const branchId = this.branchContextService.activeBranchId() || this.authService.currentUser()?.branchId;
     if (!branchId) {
       this.showNotification('error', 'No hay una sucursal activa seleccionada');
@@ -975,6 +981,7 @@ export class PosComponent implements OnInit {
     this.financeService.openShift({
       branchId,
       initialCash,
+      ...(counterId && { counterId }),
     }).subscribe({
       next: (shift) => {
         this.isOpeningShift.set(false);

@@ -5,6 +5,7 @@ import com.restaurant.app.modules.finance.api.CashShiftSummaryDto;
 import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.ConsolidateBalancedRequest;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
+import com.restaurant.app.modules.finance.api.ShiftCounterOptionsDto;
 import com.restaurant.app.modules.finance.api.SaveShiftCountRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
 import com.restaurant.app.modules.finance.api.ReturnShiftRequest;
@@ -49,6 +50,12 @@ class CashShiftController {
     public ResponseEntity<CashShiftDto> openShift(@Valid @RequestBody OpenShiftRequest request) {
         CashShiftDto shift = lifecycleService.openShift(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(shift);
+    }
+
+    @GetMapping("/shifts/counters")
+    @PreAuthorize("hasAnyAuthority('finance:shifts', 'finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
+    public ResponseEntity<ShiftCounterOptionsDto> counterOptions(@RequestParam UUID branchId) {
+        return ResponseEntity.ok(lifecycleService.counterOptions(branchId));
     }
 
     @GetMapping("/shifts/current")

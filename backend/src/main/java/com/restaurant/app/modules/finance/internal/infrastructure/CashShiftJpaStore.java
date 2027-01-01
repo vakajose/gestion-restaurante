@@ -76,6 +76,13 @@ class CashShiftJpaStore implements CashShiftStore {
     }
 
     @Override
+    public Optional<UUID> lastCounterOf(UUID tenantId, UUID branchId, UUID userId) {
+        return repository
+            .findFirstByTenantIdAndBranchIdAndOpenedByAndCounterIdIsNotNullOrderByOpenedAtDesc(tenantId, branchId, userId)
+            .map(CashShiftEntity::getCounterId);
+    }
+
+    @Override
     public List<CashShift> listInCourse(UUID tenantId, UUID branchId) {
         return toDomain(repository.findByTenantIdAndBranchIdAndStatusInOrderByOpenedAtDesc(
             tenantId, branchId, IN_COURSE

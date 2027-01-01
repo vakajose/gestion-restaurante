@@ -22,7 +22,7 @@ class CounterReconciliations {
 
     boolean shiftOpened(CashShift shift) {
         CounterReconciliationPort counter = port.getIfAvailable();
-        return counter != null && counter.shiftOpened(shift.tenantId(), shift.branchId(), shift.id());
+        return counter != null && counter.shiftOpened(shift.tenantId(), shift.branchId(), shift.id(), shift.counterId());
     }
 
     void confirmCount(CashShift shift) {

@@ -73,6 +73,7 @@ class WarehouseExtractionRequestType implements ShiftRequestType {
             event.branchId(),
             ExtractionOrder.fromData(event.payload()),
             event.cashShiftId(),
+            shifts.getObject().accessTo(event.cashShiftId()).counterId(),
             event.authorizationId(),
             event.approvedBy());
     }

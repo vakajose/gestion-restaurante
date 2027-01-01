@@ -12,6 +12,9 @@ import java.util.UUID;
 /** Puerto de salida: turnos guardados. Las listas vienen de la apertura más reciente a la más antigua. */
 public interface CashShiftStore {
 
+    /** El mostrador propio del último turno de esa persona en la sucursal. */
+    Optional<UUID> lastCounterOf(UUID tenantId, UUID branchId, UUID userId);
+
     /** Filtros opcionales, salvo la empresa y el límite. */
     record HistoryFilter(
         UUID tenantId,

@@ -520,6 +520,7 @@ erDiagram
         numeric difference
         varchar status "V64 OPEN|CLOSING|IN_REVIEW|RETURNED|CONSOLIDATED"
         varchar sharing_mode "V64 SHARED|INDIVIDUAL"
+        uuid counter_id "V74 mostrador propio, opcional"
         uuid consolidated_by FK "V10"
         timestamptz consolidated_at "V10"
         text consolidation_notes "V10"

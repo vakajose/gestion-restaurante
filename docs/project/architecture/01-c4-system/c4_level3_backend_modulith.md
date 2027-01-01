@@ -108,6 +108,7 @@ El módulo de inventario combina la comprobación global de aislamiento manual c
    - Cuadra el mostrador de cada turno (`countercount`, `V71`): implementa `CounterReconciliationPort` de `finance` y ajusta por diferencia al consolidar.
    - Extracción de almacén (`extraction`, `V72`): aporta el tipo `WAREHOUSE_EXTRACTION` al motor de autorizaciones de `finance` y traslada al aprobarse.
    - Reposición al abrir la jornada (`replenishment`, `V73`): completa los mostradores desde los almacenes; consulta la jornada por `finance.api.ServiceSessionAccess`.
+   - Mostradores propios (`V74`): Inventario implementa `finance.api.SalesCounterDirectory` y consulta `finance.api.SellingCounters` para vender desde el mostrador del turno.
 2. **`KardexService.processOrderCancellation`**: Al recibir `OrderCancelledEvent`, reincorpora stock (`CANCELLATION_REVERSAL`), envía platos preparados al `prepared_dish_buffer` (`BUFFER_RETURN`) o registra `WASTE_ADJUSTMENT` según el motivo y política de merma elegida al cancelar.
 
 ## Árbol Real de Paquetes (`com.restaurant.app`)
