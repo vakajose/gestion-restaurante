@@ -271,4 +271,96 @@ class CashShiftTest {
         assertThat(shift.wasOperatedBy(supervisor.userId())).isTrue();
         assertThat(shift.wasOperatedBy(UUID.randomUUID())).isFalse();
     }
+
+    private CashShift closingWithCounter() {
+        CashShift shift = openWith("100");
+        shift.includeCounter();
+        shift.startClosing(cashier, NOW);
+        return shift;
+    }
+
+    private CashShift inReviewWithCounter() {
+        CashShift shift = closingWithCounter();
+        shift.confirmCount(cashier, amount("100"), "caja", "mostrador", BigDecimal.ZERO, NOW);
+        return shift;
+    }
+
+    @Test
+    @DisplayName("Confirmar cierra los dos cuadres, cada uno con su nota")
+    void confirmsBothReconciliations() {
+        CashShift shift = inReviewWithCounter();
+
+        assertThat(shift.reconciliation())
+            .isEqualTo(new Reconciliation(ReconciliationStatus.CONFIRMED, "caja", null));
+        assertThat(shift.counterReconciliation())
+            .isEqualTo(new Reconciliation(ReconciliationStatus.CONFIRMED, "mostrador", null));
+    }
+
+    @Test
+    @DisplayName("Sin mostrador no hay segundo cuadre ni se puede devolver")
+    void shiftWithoutCounterHasOnlyCash() {
+        CashShift shift = inReview("100", "100");
+
+        assertThat(shift.counterReconciliation()).isNull();
+        assertThatThrownBy(() ->
+            shift.returnToCashier(supervisor.userId(), ReconciliationKind.COUNTER, "Revisa", NOW))
+            .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    @DisplayName("Al devolver el mostrador, la caja queda bloqueada y corregir exige explicar el motivo")
+    void returnedCounterLocksTheCashCount() {
+        CashShift shift = inReviewWithCounter();
+        shift.returnToCashier(supervisor.userId(), ReconciliationKind.COUNTER, "Faltan aguas", NOW);
+
+        assertThat(shift.status()).isEqualTo(ShiftStatus.RETURNED);
+        assertThat(shift.needsCounterCount()).isTrue();
+        assertThatThrownBy(() ->
+            shift.confirmCount(cashier, amount("100"), null, " ", BigDecimal.ZERO, LATER))
+            .isInstanceOf(ValidationException.class);
+
+        shift.confirmCount(cashier, amount("1"), "otra", "Anoté mal", BigDecimal.ZERO, LATER);
+
+        assertThat(shift.status()).isEqualTo(ShiftStatus.IN_REVIEW);
+        assertThat(shift.cashCount().actual()).isEqualByComparingTo("100");
+        assertThat(shift.reconciliation().cashierNotes()).isEqualTo("caja");
+        assertThat(shift.counterReconciliation().cashierNotes()).isEqualTo("Anoté mal");
+    }
+
+    @Test
+    @DisplayName("Al devolver la caja, el mostrador no se vuelve a contar; se pueden devolver los dos")
+    void eachReconciliationIsReturnedOnItsOwn() {
+        CashShift shift = inReviewWithCounter();
+        shift.returnToCashier(supervisor.userId(), ReconciliationKind.CASH, "Recuenta", NOW);
+        assertThat(shift.needsCounterCount()).isFalse();
+        assertThat(shift.counterReconciliation().status()).isEqualTo(ReconciliationStatus.CONFIRMED);
+
+        shift.returnToCashier(supervisor.userId(), ReconciliationKind.COUNTER, "Y el mostrador", NOW);
+        assertThat(shift.needsCounterCount()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Una diferencia en el mostrador exige nota para consolidar, aunque la caja cuadre")
+    void counterDifferenceRequiresANote() {
+        CashShift shift = inReviewWithCounter();
+
+        assertThat(shift.isBalancedInReview(true)).isFalse();
+        assertThat(shift.isBalancedInReview(false)).isTrue();
+        assertThatThrownBy(() -> shift.consolidate(supervisor.userId(), null, true, LATER))
+            .isInstanceOf(ValidationException.class);
+        shift.consolidate(supervisor.userId(), "Revisado", true, LATER);
+        assertThat(shift.status()).isEqualTo(ShiftStatus.CONSOLIDATED);
+    }
+
+    @Test
+    @DisplayName("Cancelar el cierre descarta el avance de los dos cuadres")
+    void cancellingResetsBothReconciliations() {
+        CashShift shift = closingWithCounter();
+        shift.saveCount(cashier, amount("90"), "caja", "mostrador");
+        assertThat(shift.counterReconciliation().cashierNotes()).isEqualTo("mostrador");
+
+        shift.cancelClosing(cashier, null, LATER);
+
+        assertThat(shift.counterReconciliation()).isEqualTo(Reconciliation.PENDING);
+    }
 }

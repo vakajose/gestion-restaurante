@@ -7,6 +7,7 @@ import com.restaurant.app.modules.finance.api.ConsolidateBalancedRequest;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.SaveShiftCountRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
+import com.restaurant.app.modules.finance.api.ReturnShiftRequest;
 import com.restaurant.app.modules.finance.api.ShiftReasonRequest;
 import com.restaurant.app.modules.finance.internal.application.PagedResult;
 import com.restaurant.app.modules.finance.internal.application.ShiftLifecycleService;
@@ -103,9 +104,11 @@ class CashShiftController {
     @PreAuthorize("hasAnyAuthority('finance:shifts_supervisor') or hasAnyRole('ADMIN_TENANT', 'SUPERADMIN')")
     public ResponseEntity<CashShiftDto> returnShift(
         @PathVariable UUID shiftId,
-        @Valid @RequestBody(required = false) ShiftReasonRequest request
+        @Valid @RequestBody(required = false) ReturnShiftRequest request
     ) {
-        return ResponseEntity.ok(lifecycleService.returnShift(shiftId, reasonOf(request)));
+        return ResponseEntity.ok(request == null
+            ? lifecycleService.returnShift(shiftId, null)
+            : lifecycleService.returnShift(shiftId, request.reason(), request.kind()));
     }
 
     @PostMapping("/shifts/{shiftId}/consolidate")

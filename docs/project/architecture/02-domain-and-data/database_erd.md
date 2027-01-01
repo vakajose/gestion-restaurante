@@ -680,6 +680,8 @@ erDiagram
 ```mermaid
 erDiagram
     branches ||--o{ inventory_warehouses : "tiene"
+    inventory_warehouses ||--o{ counter_counts : "conteo_por_turno_V71"
+    counter_counts ||--|{ counter_count_lines : "detalla_V71"
     inventory_warehouses ||--o{ branch_stock : "guarda"
     branches ||--o{ branch_stock : "almacena"
     branches ||--o{ kardex_movements : "registra"
@@ -697,6 +699,33 @@ erDiagram
         boolean is_default_sales_point "Uno por sucursal"
         boolean is_active
         bigint version
+    }
+
+    counter_counts {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid warehouse_id FK
+        uuid shift_id "Único por turno"
+        varchar status "OPEN|CONFIRMED|RETURNED|SETTLED"
+        timestamptz opened_at
+        timestamptz verified_at
+        timestamptz confirmed_at
+        bigint version
+    }
+
+    counter_count_lines {
+        uuid count_id PK
+        uuid inventory_item_id PK
+        numeric system_at_open
+        numeric pending_at_open
+        numeric opening_counted
+        numeric closing_counted
+        varchar zero_reason
+        numeric expected_quantity
+        numeric system_at_close
+        numeric adjusted_quantity
+        boolean covered
     }
 
     branch_stock {

@@ -26,6 +26,7 @@ import com.restaurant.app.modules.inventory.api.MovementReason;
 import com.restaurant.app.modules.inventory.api.StockAdjustmentRequest;
 import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.inventory.api.TenantInventoryMetricsDto;
+import com.restaurant.app.modules.inventory.internal.countercount.application.CounterCountService;
 import com.restaurant.app.modules.inventory.internal.orderstock.application.OrderStockService;
 import com.restaurant.app.modules.inventory.internal.orderstock.domain.OrderRef;
 import com.restaurant.app.modules.pos.api.ModifierItemSummary;
@@ -78,6 +79,7 @@ class KardexService implements InventoryPublicApi {
     private final OrderStockService orderStockService;
     private final StockOutPolicySource stockOutPolicies;
     private final ProcessRecovery processRecovery;
+    private final CounterCountService counterCounts;
 
     KardexService(
         BranchStockRepository branchStockRepository,
@@ -93,7 +95,8 @@ class KardexService implements InventoryPublicApi {
         PreparedDishBufferRepository preparedDishBufferRepository,
         OrderStockService orderStockService,
         StockOutPolicySource stockOutPolicies,
-        ProcessRecovery processRecovery
+        ProcessRecovery processRecovery,
+        CounterCountService counterCounts
     ) {
         this.branchStockRepository = branchStockRepository;
         this.warehouseStore = warehouseStore;
@@ -109,6 +112,7 @@ class KardexService implements InventoryPublicApi {
         this.orderStockService = orderStockService;
         this.stockOutPolicies = stockOutPolicies;
         this.processRecovery = processRecovery;
+        this.counterCounts = counterCounts;
     }
 
     public void processOrderDeduction(OrderPaidEvent event) {
@@ -149,6 +153,12 @@ class KardexService implements InventoryPublicApi {
                 event.orderId(),
                 null
             );
+            if (event.cashShiftId() != null) {
+                // Si el mostrador de ese turno ya se contó, lo esperado baja con esta venta.
+                Map<UUID, BigDecimal> sold = new LinkedHashMap<>(quantities);
+                sold.keySet().retainAll(toDeduct);
+                counterCounts.recordLateSale(tenantId, event.cashShiftId(), sold);
+            }
         });
     }
 

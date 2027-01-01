@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.catalog;
 
+import com.restaurant.app.modules.inventory.internal.countercount.application.CounterCountService;
+import com.restaurant.app.support.CounterCounting;
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.BusinessRuleException;
@@ -107,6 +109,9 @@ class DailyMenuAndServiceSessionIntegrationTests {
 
     @Autowired
     private ConfigurationPublicApi configurationPublicApi;
+
+    @Autowired
+    private CounterCountService counterCounts;
 
     private MockMvc mockMvc;
     private String authToken;
@@ -890,6 +895,7 @@ class DailyMenuAndServiceSessionIntegrationTests {
         mockMvc.perform(post("/api/v1/finance/shifts/{id}/closing", shift.id())
                 .header("Authorization", "Bearer " + authToken))
             .andExpect(status().isOk());
+        CounterCounting.countAsRegistered(counterCounts, tenantId, shift.id());
         mockMvc.perform(post("/api/v1/finance/shifts/{id}/close", shift.id())
                 .header("Authorization", "Bearer " + authToken)
                 .contentType(MediaType.APPLICATION_JSON)

@@ -37,7 +37,8 @@ public final class CashShift {
         CashCount cashCount,
         Reconciliation reconciliation,
         Consolidation consolidation,
-        Set<UUID> participants
+        Set<UUID> participants,
+        Reconciliation counterReconciliation
     ) {
         public Snapshot {
             participants = Set.copyOf(participants);
@@ -60,6 +61,8 @@ public final class CashShift {
     private BigDecimal cashRefunds;
     private CashCount cashCount;
     private Reconciliation reconciliation;
+    /** Nulo cuando el turno no cuadra mostrador. */
+    private Reconciliation counterReconciliation;
     private Consolidation consolidation;
     private final Set<UUID> participants;
     private final List<ShiftEvent> newEvents = new ArrayList<>();
@@ -81,6 +84,7 @@ public final class CashShift {
         this.cashRefunds = Money.orZero(state.cashRefunds());
         this.cashCount = state.cashCount();
         this.reconciliation = state.reconciliation();
+        this.counterReconciliation = state.counterReconciliation();
         this.consolidation = state.consolidation();
         this.participants = new HashSet<>(state.participants());
     }
@@ -92,7 +96,7 @@ public final class CashShift {
             null, tenantId, branchId, null, sharingMode, openedBy, now, null, null, ShiftStatus.OPEN,
             initialCash == null ? BigDecimal.ZERO : Money.of(initialCash),
             ShiftSales.NONE, BigDecimal.ZERO, BigDecimal.ZERO, CashCount.PENDING, Reconciliation.PENDING,
-            Consolidation.NONE, Set.of()
+            Consolidation.NONE, Set.of(), null
         ));
         shift.log(ShiftEventType.OPENED, openedBy, null, now);
         return shift;
@@ -105,12 +109,27 @@ public final class CashShift {
     public Snapshot snapshot() {
         return new Snapshot(
             id, tenantId, branchId, serviceSessionId, sharingMode, openedBy, openedAt, closedBy, closedAt, status,
-            initialCash, sales, cashExpenses, cashRefunds, cashCount, reconciliation, consolidation, participants
+            initialCash, sales, cashExpenses, cashRefunds, cashCount, reconciliation, consolidation, participants,
+            counterReconciliation
         );
     }
 
     public void attachToServiceSession(UUID sessionId) {
         this.serviceSessionId = sessionId;
+    }
+
+    /** El turno cuadra además el mostrador desde el que vende. */
+    public void includeCounter() {
+        counterReconciliation = Reconciliation.PENDING;
+    }
+
+    /** Falta confirmar el conteo del mostrador: al cerrar, o al corregirlo si se devolvió. */
+    public boolean needsCounterCount() {
+        if (counterReconciliation == null) {
+            return false;
+        }
+        return status == ShiftStatus.CLOSING
+            || status == ShiftStatus.RETURNED && counterReconciliation.status() == ReconciliationStatus.RETURNED;
     }
 
     /** Venta en vivo: el turno debe estar abierto y, si es propio, ser del vendedor. */
@@ -164,10 +183,17 @@ public final class CashShift {
 
     /** Guarda el avance del conteo para retomarlo después. */
     public void saveCount(ShiftActor actor, BigDecimal countedCash, String notes) {
+        saveCount(actor, countedCash, notes, null);
+    }
+
+    public void saveCount(ShiftActor actor, BigDecimal countedCash, String notes, String counterNotes) {
         requireStatus(ShiftStatus.CLOSING, "El turno no está en cierre");
         assertMayClose(actor);
         cashCount = CashCount.draft(countedCash);
         reconciliation = Reconciliation.draft(notes);
+        if (counterReconciliation != null) {
+            counterReconciliation = Reconciliation.draft(counterNotes);
+        }
     }
 
     /** Cancela quien inició el cierre; un supervisor puede liberar el de otra persona, con motivo. */
@@ -184,44 +210,95 @@ public final class CashShift {
         closedBy = null;
         cashCount = CashCount.PENDING;
         reconciliation = Reconciliation.PENDING;
+        if (counterReconciliation != null) {
+            counterReconciliation = Reconciliation.PENDING;
+        }
         log(ShiftEventType.CLOSING_CANCELLED, actor.userId(), recordedReason, now);
     }
 
-    /** Confirma el conteo del cierre o la corrección de un turno devuelto. */
     public void confirmCount(
         ShiftActor actor, BigDecimal countedCash, String notes, BigDecimal approvedDrawerExpenses, Instant now
     ) {
-        if (status == ShiftStatus.CLOSING) {
+        confirmCount(actor, countedCash, notes, null, approvedDrawerExpenses, now);
+    }
+
+    /**
+     * Confirma el conteo del cierre o la corrección de un turno devuelto. Al corregir, el cuadre que no se
+     * devolvió queda como estaba.
+     */
+    public void confirmCount(
+        ShiftActor actor,
+        BigDecimal countedCash,
+        String notes,
+        String counterNotes,
+        BigDecimal approvedDrawerExpenses,
+        Instant now
+    ) {
+        boolean closing = status == ShiftStatus.CLOSING;
+        if (closing) {
             assertMayClose(actor);
         } else {
             requireStatus(ShiftStatus.RETURNED, "Inicia el cierre del turno antes de confirmar el conteo");
             assertMayCorrect(actor);
         }
-        if (countedCash == null || countedCash.signum() < 0) {
+        boolean confirmsCash = closing || reconciliation.status() == ReconciliationStatus.RETURNED;
+        boolean confirmsCounter = needsCounterCount();
+        if (confirmsCash && (countedCash == null || countedCash.signum() < 0)) {
             throw new ValidationException("Ingresa el efectivo contado");
         }
+        String confirmedCounterNotes = confirmsCounter && !closing
+            ? Text.require(counterNotes, "Explica la corrección del conteo del mostrador")
+            : counterNotes;
         if (closedAt == null) {
             closedBy = actor.userId();
             closedAt = now;
         }
-        cashExpenses = Money.of(approvedDrawerExpenses);
-        cashCount = CashCount.of(expectedCash(cashExpenses), countedCash);
-        reconciliation = Reconciliation.confirmed(notes);
+        if (confirmsCash) {
+            cashExpenses = Money.of(approvedDrawerExpenses);
+            cashCount = CashCount.of(expectedCash(cashExpenses), countedCash);
+            reconciliation = Reconciliation.confirmed(notes);
+        }
+        if (confirmsCounter) {
+            counterReconciliation = Reconciliation.confirmed(confirmedCounterNotes);
+        }
         status = ShiftStatus.IN_REVIEW;
-        log(ShiftEventType.COUNT_CONFIRMED, actor.userId(), reconciliation.cashierNotes(), now);
+        log(ShiftEventType.COUNT_CONFIRMED, actor.userId(),
+            confirmsCash ? reconciliation.cashierNotes() : counterReconciliation.cashierNotes(), now);
     }
 
     public void returnToCashier(UUID supervisorId, String reason, Instant now) {
-        requireStatus(ShiftStatus.IN_REVIEW, "Solo se puede devolver un turno en revisión");
+        returnToCashier(supervisorId, ReconciliationKind.CASH, reason, now);
+    }
+
+    /** Cada cuadre se devuelve por separado; el segundo puede devolverse mientras el primero espera. */
+    public void returnToCashier(UUID supervisorId, ReconciliationKind kind, String reason, Instant now) {
+        if (status != ShiftStatus.IN_REVIEW && status != ShiftStatus.RETURNED) {
+            throw new BusinessRuleException("Solo se puede devolver un turno en revisión");
+        }
+        Reconciliation returned = kind == ReconciliationKind.COUNTER ? counterReconciliation : reconciliation;
+        if (returned == null) {
+            throw new BusinessRuleException("Este turno no tiene cuadre de mostrador");
+        }
+        if (returned.status() == ReconciliationStatus.RETURNED) {
+            throw new BusinessRuleException("Ese cuadre ya se devolvió");
+        }
         String requiredReason = Text.require(reason, "Indica el motivo de la devolución");
-        reconciliation = reconciliation.returned(requiredReason);
+        if (kind == ReconciliationKind.COUNTER) {
+            counterReconciliation = returned.returned(requiredReason);
+        } else {
+            reconciliation = returned.returned(requiredReason);
+        }
         status = ShiftStatus.RETURNED;
         log(ShiftEventType.RETURNED, supervisorId, requiredReason, now);
     }
 
     public void consolidate(UUID supervisorId, String notes, Instant now) {
+        consolidate(supervisorId, notes, false, now);
+    }
+
+    public void consolidate(UUID supervisorId, String notes, boolean counterDiffers, Instant now) {
         requireStatus(ShiftStatus.IN_REVIEW, "Solo se puede consolidar un turno en revisión");
-        String recordedNotes = cashCount.difference().signum() == 0
+        String recordedNotes = cashCount.difference().signum() == 0 && !counterDiffers
             ? Text.trimToNull(notes)
             : Text.require(notes, "El turno tiene diferencia: agrega una nota para consolidarlo");
         status = ShiftStatus.CONSOLIDATED;
@@ -231,7 +308,11 @@ public final class CashShift {
 
     /** En revisión y sin diferencia: se puede consolidar sin revisarlo uno a uno. */
     public boolean isBalancedInReview() {
-        return status == ShiftStatus.IN_REVIEW && cashCount.difference().signum() == 0;
+        return isBalancedInReview(false);
+    }
+
+    public boolean isBalancedInReview(boolean counterDiffers) {
+        return status == ShiftStatus.IN_REVIEW && cashCount.difference().signum() == 0 && !counterDiffers;
     }
 
     /** Conserva la nota de la consolidación anulada. */
@@ -349,6 +430,10 @@ public final class CashShift {
 
     public Reconciliation reconciliation() {
         return reconciliation;
+    }
+
+    public Reconciliation counterReconciliation() {
+        return counterReconciliation;
     }
 
     public Consolidation consolidation() {

@@ -121,6 +121,7 @@ class RestaurantModularityTests {
             "com.restaurant.app.modules.inventory.internal.orderstock",
             "com.restaurant.app.modules.inventory.internal.stockout",
             "com.restaurant.app.modules.inventory.internal.warehouse",
+            "com.restaurant.app.modules.inventory.internal.countercount",
             "com.restaurant.app.modules.compensation.internal",
             "com.restaurant.app.modules.subscriptions.internal.disciplines"
         )) {

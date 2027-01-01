@@ -27,11 +27,12 @@ import {
   TablePaginationComponent,
 } from '../../../../shared/components/ui';
 import { ShiftCashDifferenceComponent } from '../shift-cash-difference/shift-cash-difference.component';
+import { ShiftCounterCardComponent } from '../shift-counter-card/shift-counter-card.component';
 import { ShiftRefundsTableComponent } from '../shift-refunds-table/shift-refunds-table.component';
 import { ShiftSalesTableComponent } from '../shift-sales-table/shift-sales-table.component';
 
 type DetailList = 'sales' | 'expenses' | 'refunds' | 'history';
-type ReasonAction = 'RETURN' | 'REOPEN' | 'RELEASE';
+type ReasonAction = 'RETURN' | 'RETURN_COUNTER' | 'REOPEN' | 'RELEASE';
 
 const REASON_TEXTS: Record<ReasonAction, { title: string; label: string; confirm: string; done: string }> = {
   RETURN: {
@@ -39,6 +40,12 @@ const REASON_TEXTS: Record<ReasonAction, { title: string; label: string; confirm
     label: '¿Qué debe revisar?',
     confirm: 'Devolver caja',
     done: 'Turno devuelto al cajero.',
+  },
+  RETURN_COUNTER: {
+    title: 'Devolver mostrador al cajero',
+    label: '¿Qué debe revisar?',
+    confirm: 'Devolver mostrador',
+    done: 'Mostrador devuelto al cajero.',
   },
   REOPEN: {
     title: 'Reabrir turno',
@@ -81,6 +88,7 @@ const APPROVAL_LABELS: Record<string, string> = {
     StackedRowsDirective,
     TablePaginationComponent,
     ShiftCashDifferenceComponent,
+    ShiftCounterCardComponent,
     ShiftRefundsTableComponent,
     ShiftSalesTableComponent,
   ],
@@ -119,7 +127,15 @@ export class ShiftReviewComponent {
 
   readonly shift = computed(() => this.detail()?.shift ?? null);
   readonly inReview = computed(() => this.supervising() && this.shift()?.status === 'IN_REVIEW');
-  readonly hasDifference = computed(() => (this.shift()?.difference ?? 0) !== 0);
+  /** Cada cuadre se devuelve por separado: el otro puede devolverse mientras el primero espera. */
+  readonly canReturnCash = computed(() => this.inReview() || (this.awaitsCashier() && !this.shift()?.returnReason));
+  readonly canReturnCounter = computed(
+    () => !!this.shift()?.counter && (this.inReview() || (this.awaitsCashier() && this.shift()?.counter?.status !== 'RETURNED'))
+  );
+  private readonly awaitsCashier = computed(() => this.supervising() && this.shift()?.status === 'RETURNED');
+  readonly hasDifference = computed(
+    () => (this.shift()?.difference ?? 0) !== 0 || (this.shift()?.counter?.productsWithDifference ?? 0) > 0
+  );
   readonly canConsolidate = computed(
     () => !this.submitting() && (!this.hasDifference() || this.note().trim().length > 0)
   );
@@ -202,6 +218,7 @@ export class ShiftReviewComponent {
 
     const request: Record<ReasonAction, () => Observable<CashShiftDto>> = {
       RETURN: () => this.financeService.returnShift(shift.id, reason),
+      RETURN_COUNTER: () => this.financeService.returnShift(shift.id, reason, 'COUNTER'),
       REOPEN: () => this.financeService.reopenShift(shift.id, reason),
       RELEASE: () => this.financeService.cancelClosing(shift.id, reason),
     };

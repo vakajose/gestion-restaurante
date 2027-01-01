@@ -16,6 +16,11 @@ public interface ConsumptionResolverPort {
         return Optional.empty();
     }
 
+    /** Hay productos del catálogo que descuentan inventario al venderse. */
+    default boolean hasLinkedProducts(UUID tenantId) {
+        return false;
+    }
+
     default Optional<UUID> findLinkedInventoryItemId(UUID tenantId, UUID sellableId) {
         return Optional.empty();
     }

@@ -2,12 +2,14 @@ import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, OnDestroy, computed, inject, signal, DestroyRef, effect, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { interval, Observable, Subscription, firstValueFrom } from 'rxjs';
+import { interval, Observable, Subscription, firstValueFrom, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { FinanceService } from '../../core/services/finance.service';
+import { CounterService } from '../../core/services/counter.service';
+import { CounterCountLineDto, CounterEntry, toCounterEntries, toCounterRequest } from '../../core/models/counter.models';
 import { PosService } from '../../core/services/pos.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { PlatformBrandingService } from '../../core/services/platform-branding.service';
@@ -60,10 +62,11 @@ import { todayInTimezone } from '../../shared/utils/business-date.utils';
 import { AuthorizePinDrawerComponent } from './components/authorize-pin-drawer.component';
 import { ExpenseDraft, ExpenseFormDrawerComponent } from './components/expense-form-drawer.component';
 import { MyShiftsComponent } from './components/my-shifts.component';
-import { ShiftClosingComponent, ShiftClosingStep } from './components/shift-closing.component';
+import { ShiftClosingComponent, ShiftClosingStep, closingStages } from './components/shift-closing.component';
+import { CounterTabComponent } from './components/counter-tab.component';
 import { ShiftReviewComponent } from '../finance/components/shift-review/shift-review.component';
 
-type CashControlTab = 'orders' | 'expenses' | 'authorizations' | 'my-shifts';
+type CashControlTab = 'orders' | 'counter' | 'expenses' | 'authorizations' | 'my-shifts';
 
 /** Solo un panel lateral puede estar abierto a la vez. */
 type CashControlPanel =
@@ -98,6 +101,7 @@ type CashControlPanel =
     CancelSaleDrawerComponent,
     MyShiftsComponent,
     ShiftClosingComponent,
+    CounterTabComponent,
     ShiftStatusBadgeComponent,
     ShiftReviewComponent,
   ],
@@ -105,6 +109,7 @@ type CashControlPanel =
 })
 export class CashControlComponent implements OnInit, OnDestroy {
   readonly financeService = inject(FinanceService);
+  private readonly counterService = inject(CounterService);
   readonly posService = inject(PosService);
   readonly authService = inject(AuthService);
   readonly branchContextService = inject(BranchContextService);
@@ -146,6 +151,18 @@ export class CashControlComponent implements OnInit, OnDestroy {
       badge: this.filteredOrders().length || null,
       testId: 'tab-orders',
     },
+    // Solo cuando el turno en pantalla cuadra mostrador (especificación §4.1).
+    ...(this.activeShift()?.counter
+      ? [
+          {
+            key: 'counter',
+            label: 'Mostrador',
+            icon: 'box-minimalistic',
+            badge: this.counterUnverified() ? 1 : null,
+            testId: 'tab-counter',
+          } satisfies ModuleContextTab,
+        ]
+      : []),
     {
       key: 'expenses',
       label: 'Gastos Caja Menor',
@@ -259,13 +276,15 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly closingShift = signal<CashShiftDto | null>(null);
   readonly closingDraft = signal<ShiftCountDraft>({ actualCash: null, notes: '' });
   readonly closingStep = signal<ShiftClosingStep>(1);
+  readonly closingCounterEntries = signal<CounterEntry[]>([]);
+  readonly closingCounterResult = signal<CounterCountLineDto[]>([]);
   readonly closingExtension = computed<ModuleContextExtension | null>(() => {
     const shift = this.closingShift();
     if (!shift) return null;
     return {
       backLabel: this.activeTab() === 'my-shifts' ? 'Volver a Mis Turnos' : 'Volver a Caja',
       label: this.activeTab() === 'my-shifts' ? 'Corregir conteo' : 'Cierre de turno',
-      badge: shift.status === 'IN_REVIEW' ? null : `Paso ${this.closingStep()} de 2`,
+      badge: shift.status === 'IN_REVIEW' ? null : `Paso ${this.closingStep()} de ${closingStages(shift).length}`,
     };
   });
   readonly closingCancelMode = computed<'none' | 'direct' | 'with-reason'>(() => {
@@ -329,6 +348,10 @@ export class CashControlComponent implements OnInit, OnDestroy {
     return Boolean(shift && shift.status === 'OPEN');
   });
   readonly isClosing = computed<boolean>(() => this.activeShift()?.status === 'CLOSING');
+  readonly counterUnverified = computed<boolean>(() => {
+    const shift = this.activeShift();
+    return shift?.status === 'OPEN' && !!shift.counter && !shift.counter.verified;
+  });
   /** Abierto o en cierre: todavía ocupa la caja. */
   readonly hasShiftInCourse = computed<boolean>(() => this.hasActiveShift() || this.isClosing());
 
@@ -554,6 +577,8 @@ export class CashControlComponent implements OnInit, OnDestroy {
         this.isSubmitting.set(false);
         this.closePanel();
         this.selectedShiftId.set(newShift.id);
+        // El primer paso del turno es verificar lo que hay para vender.
+        if (newShift.counter) this.activeTab.set('counter');
         this.notifService.success('Turno de caja abierto correctamente.');
         this.refreshAll();
       },
@@ -592,13 +617,35 @@ export class CashControlComponent implements OnInit, OnDestroy {
   /** Abre el conteo de un turno en cierre o devuelto, con el avance guardado. */
   openClosing(shift: CashShiftDto): void {
     const isCorrection = shift.status === 'RETURNED';
+    const stages = closingStages(shift);
+    const correctsCash = stages.includes('CASH');
     this.panel.set(null);
     this.closingDraft.set({
-      actualCash: isCorrection ? null : (shift.actualCash ?? null),
+      // Si no se devolvió la caja, se conserva lo ya contado.
+      actualCash: isCorrection && correctsCash ? null : (shift.actualCash ?? null),
       notes: isCorrection ? '' : (shift.cashierNotes ?? ''),
+      ...(shift.counter ? { counterNotes: isCorrection ? '' : (shift.counter.cashierNotes ?? '') } : {}),
     });
     this.closingStep.set(1);
-    this.closingShift.set(shift);
+    this.closingCounterEntries.set([]);
+    this.closingCounterResult.set([]);
+
+    if (!stages.includes('COUNTER')) {
+      this.closingShift.set(shift);
+      return;
+    }
+    this.isSubmitting.set(true);
+    this.counterService.get(shift.id).subscribe({
+      next: (count) => {
+        this.isSubmitting.set(false);
+        this.closingCounterEntries.set(toCounterEntries(count, (line) => line.countedQuantity));
+        this.closingShift.set(shift);
+      },
+      error: () => {
+        this.isSubmitting.set(false);
+        this.notifService.error('No se pudo cargar el mostrador para contarlo.');
+      },
+    });
   }
 
   /** Volver conserva el avance; el turno sigue en cierre. */
@@ -610,7 +657,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
       return;
     }
     this.runShiftChange(
-      this.financeService.saveClosing(shift.id, this.closingDraft()),
+      this.saveCounterCount(shift).pipe(switchMap(() => this.financeService.saveClosing(shift.id, this.closingDraft()))),
       'No se pudo guardar el conteo.',
       () => this.closingShift.set(null)
     );
@@ -618,13 +665,31 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   confirmClosing(): void {
     const shift = this.closingShift();
-    const { actualCash, notes } = this.closingDraft();
+    const { actualCash, notes, counterNotes } = this.closingDraft();
     if (!shift || actualCash === null) return;
+    const request = { actualCash, notes: notes.trim() || undefined, counterNotes: counterNotes?.trim() || undefined };
     this.runShiftChange(
-      this.financeService.closeShift(shift.id, { actualCash, notes: notes.trim() || undefined }),
+      this.saveCounterCount(shift).pipe(switchMap(() => this.financeService.closeShift(shift.id, request))),
       'Error al cerrar el turno.',
-      (closed) => this.closingShift.set(closed)
+      (closed) => {
+        this.closingShift.set(closed);
+        this.loadCounterResult(closed);
+      }
     );
+  }
+
+  private saveCounterCount(shift: CashShiftDto): Observable<unknown> {
+    return closingStages(shift).includes('COUNTER')
+      ? this.counterService.saveCount(shift.id, toCounterRequest(this.closingCounterEntries()))
+      : of(null);
+  }
+
+  private loadCounterResult(closed: CashShiftDto): void {
+    if (!closed.counter?.productsWithDifference) return;
+    this.counterService.get(closed.id).subscribe({
+      next: (count) => this.closingCounterResult.set(count.lines),
+      error: () => this.closingCounterResult.set([]),
+    });
   }
 
   cancelClosing(reason?: string): void {

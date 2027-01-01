@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.finance.internal;
 
+import com.restaurant.app.modules.inventory.internal.countercount.application.CounterCountService;
+import com.restaurant.app.support.CounterCounting;
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
@@ -59,6 +61,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @Transactional
 class CashShiftServiceTest {
+
+    @Autowired
+    private CounterCountService counterCounts;
 
     @Autowired
     private ShiftLifecycleService lifecycleService;
@@ -134,6 +139,7 @@ class CashShiftServiceTest {
 
     private CashShiftDto closeShift(UUID shiftId, CloseShiftRequest request) {
         lifecycleService.startClosing(shiftId);
+        CounterCounting.countAsRegistered(counterCounts, tenantId, shiftId);
         return lifecycleService.closeShift(shiftId, request);
     }
 

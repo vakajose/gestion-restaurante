@@ -103,6 +103,9 @@
             <th class="py-2.5 px-3">Horario</th>
             <th class="py-2.5 px-3 text-right">Ventas</th>
             <th class="py-2.5 px-3">Caja</th>
+            @if (hasCounters()) {
+              <th class="py-2.5 px-3">Mostrador</th>
+            }
             <th class="py-2.5 px-3">Estado</th>
             <th class="py-2.5 px-3 text-right">Acción</th>
           </tr>
@@ -119,6 +122,17 @@
               <td appStackedCell="value" stackedLabel="Caja" class="py-2.5 px-3">
                 <app-shift-cash-difference [difference]="shift.difference"></app-shift-cash-difference>
               </td>
+              @if (hasCounters()) {
+                <td
+                  appStackedCell="value"
+                  stackedLabel="Mostrador"
+                  data-testid="shift-counter-cell"
+                  class="py-2.5 px-3"
+                  [class.text-error]="counterDiffers(shift)"
+                >
+                  {{ counterSummary(shift) }}
+                </td>
+              }
               <td appStackedCell="status" class="py-2.5 px-3"><app-shift-status-badge [status]="shift.status"></app-shift-status-badge></td>
               <td appStackedCell="action" class="py-2.5 px-3 text-right">
                 <button type="button" data-testid="btn-review-shift" (click)="review.emit(shift.id)" class="text-primary font-semibold hover:underline cursor-pointer">

@@ -47,4 +47,15 @@ interface DishRepository extends JpaRepository<Dish, UUID> {
     List<Dish> findByTenantIdAndInventoryItemIdAndDeletedAtIsNull(UUID tenantId, UUID inventoryItemId);
 
     List<Dish> findByTenantIdAndDeletedAtIsNotNullOrderByDeletedAtDesc(UUID tenantId);
+
+    /** Hay al menos un producto vigente que descuenta inventario al venderse. */
+    @Query("""
+        SELECT COUNT(d) > 0 FROM Dish d
+        WHERE d.tenantId = :tenantId AND d.deletedAt IS NULL AND (
+            d.inventoryStrategy = com.restaurant.app.modules.catalog.api.InventoryStrategy.DISH_AS_INVENTORY_UNIT
+                AND d.inventoryItemId IS NOT NULL
+            OR d.inventoryStrategy = com.restaurant.app.modules.catalog.api.InventoryStrategy.RECIPE_BOM_STRICT
+                AND EXISTS (SELECT 1 FROM DishRecipe r WHERE r.dishId = d.id))
+        """)
+    boolean existsLinkedToInventory(@Param("tenantId") UUID tenantId);
 }

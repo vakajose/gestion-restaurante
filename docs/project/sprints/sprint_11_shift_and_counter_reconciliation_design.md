@@ -372,7 +372,21 @@ Cada etapa se entrega verificada y utilizable.
 **Casos sin definir, pendientes de decisión:**
 - **Dónde entra la mercadería** (compras, carga inicial, importación y sobrantes), criticidad media porque decide qué queda a la venta. De momento entra al mostrador, como antes. Alternativas: (A) elegir el lugar en cada recepción, con el mostrador por defecto, recomendada; (B) que entre al almacén y se traslade; (C) sin función nueva, recibir en el mostrador y trasladar a mano.
 - **Vender solo stock vencido con *Avisar y permitir***, criticidad media por seguridad alimentaria. De momento se bloquea mientras la política de vencidos sea bloquear. Alternativas: (A) dejarlo así y usar la política de vencidos para permitirlo, recomendada; (B) que *Avisar y permitir* también venda lo vencido.
-5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición.
+5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición. **Verificación y conteo construidos el 31/12/2026** (`V71`); faltan la extracción, la reposición y los mostradores propios.
+
+**Decisiones del conteo (etapa 5):**
+- Hay cuadre de mostrador cuando la empresa tiene productos del catálogo enlazados a inventario.
+- El cajero verifica una vez al abrir; las diferencias heredadas quedan anotadas y no se cargan a su turno.
+- Al cerrar se anotan todos los productos del mostrador a ciegas; un cero exige explicar el porqué (confirmado por el ingeniero).
+- Caja y mostrador se devuelven por separado. Corregir el mostrador exige una nota y no obliga a recontar.
+- Con diferencia en el mostrador, el turno no cuenta como cuadrado y consolidarlo exige nota.
+- Permiso `inventory:counter_count` para Encargado de sucursal y Cajero, además de los administradores.
+
+**Casos sin definir del conteo, pendientes de decisión:**
+- **Qué se cuenta**, criticidad media-alta porque define el trabajo de cada cierre. De momento, todos los productos del mostrador, incluidos los ingredientes que la migración dejó allí (en un restaurante, carne o queso por kilo). Alternativas: (A) dejarlo así; (B) contar solo lo que se vende directamente, recomendada; (C) sin función nueva, trasladar los ingredientes al almacén, aunque las recetas solo descuentan del mostrador.
+- **Cierre sin haber verificado al abrir**, criticidad baja. La pantalla lo pide y avisa en Ventas, pero el servidor no bloquea la venta; se toma como base el stock del sistema. Alternativas: (A) dejarlo así, recomendada; (B) no permitir vender hasta verificar.
+- **Roles propios sin el permiso nuevo**, criticidad media. Un cajero con un rol creado por la empresa no puede contar ni cerrar hasta que se le asigne *Contar el Mostrador*. Alternativas: (A) asignarlo a mano en Roles, sin función nueva, recomendada; (B) que la migración lo dé a todo rol que hoy cierra turnos.
+- **Venta sin conexión de un turno anterior** que llega durante el siguiente, criticidad baja: puede aparecer como sobrante en el turno en curso. Alternativas: (A) revisarlo con el historial, sin función nueva, recomendada; (B) descontarla de la base del turno en curso.
 6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica.
 
 **Tareas afectadas:** `TASK-1126` y `TASK-1128` se amplían; `TASK-1118` espera a los almacenes. Sin impacto en `BUG-1105`, `BUG-1109` y `TASK-1123`.

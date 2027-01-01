@@ -279,6 +279,19 @@ describe('FinanceComponent · Supervisión de Ventas (TASK-1128)', () => {
     expect(text('btn-consolidate-filtered')).toContain('(1)');
   });
 
+  it('un turno con diferencia en el mostrador no cuenta como cuadrado', () => {
+    history = [
+      shiftOf('a', { counter: { status: 'CONFIRMED', verified: true, productsWithDifference: 2 } }),
+      shiftOf('d', { counter: { status: 'CONFIRMED', verified: true, productsWithDifference: 0 } }),
+    ];
+    open('shifts');
+
+    expect(text('kpi-with-difference')).toContain('1');
+    expect(text('btn-consolidate-filtered')).toContain('(1)');
+    expect(rows('shift-counter-cell')[0]).toContain('2 producto(s) con diferencia');
+    expect(rows('shift-counter-cell')[1]).toContain('Cuadrado');
+  });
+
   it('filtra por diferencia y consolida los cuadrados que se ven', () => {
     open('shifts');
     const difference = query<HTMLSelectElement>('filter-difference')!;

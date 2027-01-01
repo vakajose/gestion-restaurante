@@ -11,5 +11,12 @@ public record SaveShiftCountRequest(
     BigDecimal actualCash,
 
     @Size(max = 1000, message = "La nota no puede superar los 1000 caracteres")
-    String notes
-) {}
+    String notes,
+
+    @Size(max = 1000, message = "La nota no puede superar los 1000 caracteres")
+    String counterNotes
+) {
+    public SaveShiftCountRequest(BigDecimal actualCash, String notes) {
+        this(actualCash, notes, null);
+    }
+}

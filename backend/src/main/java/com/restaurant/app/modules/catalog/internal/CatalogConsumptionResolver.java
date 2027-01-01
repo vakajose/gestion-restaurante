@@ -93,6 +93,11 @@ class CatalogConsumptionResolver implements ConsumptionResolverPort {
     }
 
     @Override
+    public boolean hasLinkedProducts(UUID tenantId) {
+        return dishRepository.existsLinkedToInventory(tenantId);
+    }
+
+    @Override
     public Optional<String> findSellableCode(UUID sellableId) {
         if (sellableId == null) {
             return Optional.empty();

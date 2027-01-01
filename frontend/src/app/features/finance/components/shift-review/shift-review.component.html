@@ -164,7 +164,7 @@
           </p>
         }
 
-        @if (inReview()) {
+        @if (canReturnCash()) {
           <button
             type="button"
             data-testid="btn-return-shift"
@@ -175,6 +175,21 @@
           </button>
         }
       </section>
+
+      @if (d.shift.counter) {
+        <app-shift-counter-card [shift]="d.shift">
+          @if (canReturnCounter()) {
+            <button
+              type="button"
+              data-testid="btn-return-counter"
+              (click)="askReason('RETURN_COUNTER')"
+              class="max-md:w-full px-3 py-2 rounded-md text-xs font-semibold border border-border bg-surface text-link hover:border-primary cursor-pointer"
+            >
+              Devolver mostrador
+            </button>
+          }
+        </app-shift-counter-card>
+      }
 
       @if (inReview()) {
         <div>

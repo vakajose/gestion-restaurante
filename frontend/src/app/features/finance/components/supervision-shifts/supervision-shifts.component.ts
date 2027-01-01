@@ -9,7 +9,7 @@ import {
   StackedRowsDirective,
   TablePaginationComponent,
 } from '../../../../shared/components/ui';
-import { isBalancedInReview, shiftSales } from '../../shift-summary.utils';
+import { counterDiffers, counterSummary, isBalancedInReview, shiftSales } from '../../shift-summary.utils';
 import { ShiftCashDifferenceComponent } from '../shift-cash-difference/shift-cash-difference.component';
 
 export interface ShiftFilters {
@@ -61,6 +61,9 @@ export class SupervisionShiftsComponent {
   readonly statuses = STATUSES;
   readonly statusLabel = formatShiftStatusLabel;
   readonly sales = shiftSales;
+  readonly counterSummary = counterSummary;
+  readonly counterDiffers = counterDiffers;
+  readonly hasCounters = computed(() => this.shifts().some((shift) => !!shift.counter));
   readonly showFilters = signal(false);
 
   readonly activeFilters = computed(() => {
@@ -75,7 +78,7 @@ export class SupervisionShiftsComponent {
     const differences = this.shifts().map((shift) => shift.difference ?? 0);
     return {
       toReview: this.shifts().filter((shift) => shift.status === 'IN_REVIEW').length,
-      withDifference: differences.filter((difference) => difference !== 0).length,
+      withDifference: this.shifts().filter((shift) => (shift.difference ?? 0) !== 0 || counterDiffers(shift)).length,
       shortage: -differences.filter((difference) => difference < 0).reduce((sum, value) => sum + value, 0),
       surplus: differences.filter((difference) => difference > 0).reduce((sum, value) => sum + value, 0),
     };

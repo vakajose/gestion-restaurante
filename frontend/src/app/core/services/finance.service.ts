@@ -164,8 +164,11 @@ export class FinanceService {
   }
 
   /** Devuelve al cajero un turno en revisión (supervisor). */
-  returnShift(shiftId: string, reason: string): Observable<CashShiftDto> {
-    return this.changeShift(this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'return'), { reason }), 'Error al devolver el turno');
+  returnShift(shiftId: string, reason: string, kind?: 'CASH' | 'COUNTER'): Observable<CashShiftDto> {
+    return this.changeShift(
+      this.http.post<CashShiftDto>(this.shiftUrl(shiftId, 'return'), { reason, kind }),
+      'Error al devolver el turno'
+    );
   }
 
   /** Consolida un turno en revisión (supervisor). La nota es obligatoria si hay diferencia. */

@@ -36,6 +36,10 @@ stateDiagram-v2
     CONSOLIDATED --> [*]
 ```
 
+### Dos cuadres por turno (`V71`, `TASK-1128`)
+
+Caja y mostrador se confirman juntos con `POST …/close` y se devuelven por separado (`return` con `kind`). El turno queda `RETURNED` mientras alguno esté devuelto. El mostrador se verifica al abrir y se cuenta en `CLOSING`; el inventario se ajusta por la diferencia al consolidar. Un turno con diferencia en el mostrador no se consolida en lote y exige nota.
+
 ### Reglas de Concurrencia y Fórmula de Arqueo Verificadas
 
 1. **Modos de Concurrencia (`finance.shift_concurrency_mode`, `ADR-0016`):**

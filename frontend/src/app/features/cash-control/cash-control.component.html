@@ -16,6 +16,8 @@
       [cancelMode]="closingCancelMode()"
       [(draft)]="closingDraft"
       [(step)]="closingStep"
+      [(counterEntries)]="closingCounterEntries"
+      [counterResult]="closingCounterResult()"
       (savedForLater)="leaveClosing()"
       (confirmed)="confirmClosing()"
       (cancelled)="cancelClosing($event)"
@@ -238,7 +240,23 @@
   <!-- ========================================================================= -->
   <!-- TAB 1: VENTAS Y PEDIDOS DEL TURNO ACTIVO -->
   <!-- ========================================================================= -->
+  @if (activeTab() === 'counter') {
+    @if (activeShift(); as shift) {
+      @if (shift.counter) {
+        <app-counter-tab [shift]="shift" (verified)="refreshAll()"></app-counter-tab>
+      }
+    }
+  }
+
   @if (activeTab() === 'orders') {
+    @if (counterUnverified()) {
+      <div role="status" data-testid="counter-unverified" class="p-3 rounded-md bg-lightwarning border border-warning/40 text-sm text-link flex flex-wrap items-center justify-between gap-2">
+        <span>Verifica tu mostrador antes de vender.</span>
+        <button type="button" data-testid="btn-go-verify-counter" (click)="onContextTabChange('counter')" class="font-semibold text-primary hover:underline cursor-pointer">
+          Ir al mostrador
+        </button>
+      </div>
+    }
     <div class="space-y-4">
       @if (localPendingOrders().length > 0) {
         <app-card [noPadding]="true">

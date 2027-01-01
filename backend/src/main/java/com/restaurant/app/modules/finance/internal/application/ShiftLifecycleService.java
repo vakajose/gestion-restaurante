@@ -9,6 +9,7 @@ import com.restaurant.app.modules.finance.api.CloseShiftRequest;
 import com.restaurant.app.modules.finance.api.OpenShiftRequest;
 import com.restaurant.app.modules.finance.api.SaveShiftCountRequest;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import com.restaurant.app.modules.finance.internal.domain.ReconciliationKind;
 import com.restaurant.app.modules.finance.internal.domain.SharingMode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ public class ShiftLifecycleService {
     private final PlanGuard planGuard;
     private final ShiftAuthorizationService authorizations;
     private final ShiftDtoAssembler assembler;
+    private final CounterReconciliations counters;
 
     ShiftLifecycleService(
         CashShiftStore shifts,
@@ -39,7 +41,8 @@ public class ShiftLifecycleService {
         ServiceSessions serviceSessions,
         PlanGuard planGuard,
         ShiftAuthorizationService authorizations,
-        ShiftDtoAssembler assembler
+        ShiftDtoAssembler assembler,
+        CounterReconciliations counters
     ) {
         this.shifts = shifts;
         this.expenses = expenses;
@@ -48,6 +51,7 @@ public class ShiftLifecycleService {
         this.planGuard = planGuard;
         this.authorizations = authorizations;
         this.assembler = assembler;
+        this.counters = counters;
     }
 
     public CashShiftDto openShift(OpenShiftRequest request) {
@@ -67,6 +71,10 @@ public class ShiftLifecycleService {
         CashShift shift = shifts.save(
             CashShift.open(tenantId, request.branchId(), userId, sharingMode, request.initialCash(), Instant.now())
         );
+        if (counters.shiftOpened(shift)) {
+            shift.includeCounter();
+            shift = shifts.save(shift);
+        }
         UUID sessionId = serviceSessions.attach(shift, request, fullCatalogByDefault).orElse(null);
         if (sessionId != null) {
             shift.attachToServiceSession(sessionId);
@@ -103,30 +111,59 @@ public class ShiftLifecycleService {
     }
 
     public CashShiftDto saveCount(UUID shiftId, SaveShiftCountRequest request) {
-        return change(shiftId, shift -> shift.saveCount(Caller.actor(), request.actualCash(), request.notes()));
+        return change(shiftId, shift ->
+            shift.saveCount(Caller.actor(), request.actualCash(), request.notes(), request.counterNotes()));
     }
 
     public CashShiftDto cancelClosing(UUID shiftId, String reason) {
-        return change(shiftId, shift -> shift.cancelClosing(Caller.actor(), reason, Instant.now()));
+        return change(shiftId, shift -> {
+            shift.cancelClosing(Caller.actor(), reason, Instant.now());
+            counters.discardCount(shift);
+        });
     }
 
-    /** Confirma el conteo del cierre o la corrección de un turno devuelto. */
+    /** Confirma el conteo del cierre o la corrección de un turno devuelto: caja y mostrador a la vez. */
     public CashShiftDto closeShift(UUID shiftId, CloseShiftRequest request) {
-        return change(shiftId, shift -> shift.confirmCount(
-            Caller.actor(),
-            request.actualCash(),
-            request.notes(),
-            expenses.approvedFromDrawer(shift.tenantId(), shiftId),
-            Instant.now()
-        ));
+        return change(shiftId, shift -> {
+            boolean countsCounter = shift.needsCounterCount();
+            shift.confirmCount(
+                Caller.actor(),
+                request.actualCash(),
+                request.notes(),
+                request.counterNotes(),
+                expenses.approvedFromDrawer(shift.tenantId(), shiftId),
+                Instant.now()
+            );
+            // Dentro de la misma transacción: si falta contar algo, tampoco se confirma la caja.
+            if (countsCounter) {
+                counters.confirmCount(shift);
+            }
+        });
     }
 
     public CashShiftDto returnShift(UUID shiftId, String reason) {
-        return change(shiftId, shift -> shift.returnToCashier(Caller.userId(), reason, Instant.now()));
+        return returnShift(shiftId, reason, null);
+    }
+
+    public CashShiftDto returnShift(UUID shiftId, String reason, String kind) {
+        ReconciliationKind returned = "COUNTER".equalsIgnoreCase(kind)
+            ? ReconciliationKind.COUNTER
+            : ReconciliationKind.CASH;
+        return change(shiftId, shift -> {
+            shift.returnToCashier(Caller.userId(), returned, reason, Instant.now());
+            if (returned == ReconciliationKind.COUNTER) {
+                counters.returnCount(shift);
+            }
+        });
     }
 
     public CashShiftDto consolidateShift(UUID shiftId, String notes) {
-        return change(shiftId, shift -> shift.consolidate(Caller.userId(), notes, Instant.now()));
+        return change(shiftId, shift -> consolidate(shift, Caller.userId(), notes, Instant.now()));
+    }
+
+    private void consolidate(CashShift shift, UUID supervisorId, String notes, Instant now) {
+        shift.consolidate(supervisorId, notes, counters.differs(shift), now);
+        counters.settle(shift, supervisorId);
     }
 
     /** Consolida de una vez los turnos cuadrados; los demás se revisan uno a uno y se ignoran aquí. */
@@ -139,9 +176,9 @@ public class ShiftLifecycleService {
             .distinct()
             .sorted()
             .flatMap(shiftId -> shifts.lock(tenantId, shiftId).stream())
-            .filter(shift -> Caller.mayOperate(shift) && shift.isBalancedInReview())
+            .filter(shift -> Caller.mayOperate(shift) && shift.isBalancedInReview(counters.differs(shift)))
             .map(shift -> {
-                shift.consolidate(supervisorId, null, now);
+                consolidate(shift, supervisorId, null, now);
                 return assembler.toDto(shifts.save(shift));
             })
             .toList();

@@ -34,6 +34,7 @@ import java.util.UUID;
 class CashShiftEntity {
 
     private static final String CASH = "CASH";
+    private static final String COUNTER = "COUNTER";
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -146,6 +147,9 @@ class CashShiftEntity {
         consolidatedAt = state.consolidation().at();
         consolidationNotes = state.consolidation().notes();
         reconciliations.put(CASH, ReconciliationRow.of(state.reconciliation()));
+        if (state.counterReconciliation() != null) {
+            reconciliations.put(COUNTER, ReconciliationRow.of(state.counterReconciliation()));
+        }
         participants.addAll(state.participants());
     }
 
@@ -168,7 +172,8 @@ class CashShiftEntity {
             new CashCount(expectedCash, actualCash, difference),
             reconciliations.containsKey(CASH) ? reconciliations.get(CASH).toDomain() : Reconciliation.PENDING,
             new Consolidation(consolidatedBy, consolidatedAt, consolidationNotes),
-            participants
+            participants,
+            reconciliations.containsKey(COUNTER) ? reconciliations.get(COUNTER).toDomain() : null
         ));
     }
 }

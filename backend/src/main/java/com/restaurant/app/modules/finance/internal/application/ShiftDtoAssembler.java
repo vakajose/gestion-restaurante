@@ -1,11 +1,15 @@
 package com.restaurant.app.modules.finance.internal.application;
 
 import com.restaurant.app.modules.finance.api.CashShiftDto;
+import com.restaurant.app.modules.finance.api.CounterStateDto;
+import com.restaurant.app.modules.finance.api.CounterSummaryDto;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import com.restaurant.app.modules.finance.internal.domain.Reconciliation;
 import com.restaurant.app.modules.finance.internal.domain.SalesByMethod;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Turno tal como lo ven la API y la pantalla. */
@@ -15,11 +19,15 @@ class ShiftDtoAssembler {
     private final ShiftExpenses expenses;
     private final ShiftSalesReader salesReader;
     private final UserDirectory users;
+    private final CounterReconciliations counters;
 
-    ShiftDtoAssembler(ShiftExpenses expenses, ShiftSalesReader salesReader, UserDirectory users) {
+    ShiftDtoAssembler(
+        ShiftExpenses expenses, ShiftSalesReader salesReader, UserDirectory users, CounterReconciliations counters
+    ) {
         this.expenses = expenses;
         this.salesReader = salesReader;
         this.users = users;
+        this.counters = counters;
     }
 
     /**
@@ -64,7 +72,23 @@ class ShiftDtoAssembler {
             SalesByMethod.of(salesReader.paidByMethod(shift.tenantId(), shift.id()), shift.sales()).asMap(),
             shift.sharingMode().name(),
             shift.reconciliation().cashierNotes(),
-            shift.reconciliation().returnReason()
+            shift.reconciliation().returnReason(),
+            counterOf(shift)
+        );
+    }
+
+    private CounterStateDto counterOf(CashShift shift) {
+        Reconciliation counter = shift.counterReconciliation();
+        if (counter == null) {
+            return null;
+        }
+        Optional<CounterSummaryDto> summary = counters.summaryOf(shift);
+        return new CounterStateDto(
+            counter.status().name(),
+            summary.map(CounterSummaryDto::verified).orElse(false),
+            shift.isCounted() ? summary.map(CounterSummaryDto::productsWithDifference).orElse(0) : null,
+            counter.cashierNotes(),
+            counter.returnReason()
         );
     }
 

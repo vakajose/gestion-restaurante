@@ -1,3 +1,4 @@
+import { CounterStateDto } from './counter.models';
 import { cancellationReasonLabel } from './pos.models';
 import { BranchServiceSessionDto } from './catalog.models';
 
@@ -57,6 +58,8 @@ export interface CashShiftDto {
   cashierNotes?: string;
   returnReason?: string;
   salesByPaymentMethod?: Record<string, number>;
+  /** Nulo cuando el turno no cuadra mostrador. */
+  counter?: CounterStateDto | null;
 }
 
 export interface OpenShiftRequest {
@@ -70,11 +73,13 @@ export interface OpenShiftRequest {
 export interface ShiftCountDraft {
   actualCash: number | null;
   notes: string;
+  counterNotes?: string;
 }
 
 export interface CloseShiftRequest {
   actualCash: number;
   notes?: string;
+  counterNotes?: string;
 }
 
 export interface ExpenseDto {

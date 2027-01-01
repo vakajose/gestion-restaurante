@@ -6,6 +6,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { of, throwError } from 'rxjs';
 
 import { CashControlComponent } from './cash-control.component';
+import { CounterService } from '../../core/services/counter.service';
 import { FinanceService } from '../../core/services/finance.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -729,6 +730,107 @@ describe('CashControlComponent', () => {
       showShift(shift);
       click('btn-continue-closing');
     };
+
+    describe('con mostrador', () => {
+      const line = {
+        itemId: 'item-1',
+        code: 'SODA',
+        name: 'Soda',
+        unit: 'UND',
+        openingQuantity: null,
+        openingDifference: null,
+        countedQuantity: null,
+        zeroReason: null,
+        expectedQuantity: null,
+        difference: null,
+      };
+      const count = (extra = {}) => ({
+        shiftId: 'shift-100',
+        counterName: 'Mostrador',
+        shiftStatus: 'CLOSING',
+        verifiedAt: null,
+        lines: [{ ...line, ...extra }],
+      });
+      const withCounter: CashShiftDto = { ...closing, counter: { status: 'PENDING', verified: true } };
+
+      it('cuenta caja y mostrador antes de confirmar y muestra las diferencias después', () => {
+        const counter = TestBed.inject(CounterService);
+        const getSpy = vi.spyOn(counter, 'get').mockReturnValue(of(count()));
+        const saveSpy = vi.spyOn(counter, 'saveCount').mockReturnValue(of(count()));
+        const confirmSpy = vi.spyOn(financeService, 'closeShift').mockReturnValue(
+          of({
+            ...withCounter,
+            status: 'IN_REVIEW' as const,
+            actualCash: 490,
+            difference: 0,
+            counter: { status: 'CONFIRMED' as const, verified: true, productsWithDifference: 1 },
+          })
+        );
+        openClosing(withCounter);
+        expect(el('module-context-extension-bar')?.textContent).toContain('Paso 1 de 3');
+
+        fill('input-actual-cash', '490');
+        click('btn-closing-continue');
+        expect(el('closing-counter-step')).not.toBeNull();
+        expect((el('btn-closing-continue')?.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+
+        fill('counter-qty-SODA', '0');
+        expect((el('btn-closing-continue')?.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+        fill('counter-reason-SODA', 'Se rompieron');
+        click('btn-closing-continue');
+        getSpy.mockReturnValue(of(count({ countedQuantity: 0, expectedQuantity: 2, difference: -2 })));
+        click('btn-closing-confirm');
+
+        expect(saveSpy).toHaveBeenCalledWith('shift-100', [{ itemId: 'item-1', quantity: 0, zeroReason: 'Se rompieron' }]);
+        expect(confirmSpy).toHaveBeenCalledWith('shift-100', { actualCash: 490, notes: undefined, counterNotes: undefined });
+        expect(el('closing-counter-result')?.textContent).toContain('1 producto(s) con diferencia');
+        expect(el('closing-counter-result')?.textContent).toContain('Faltan 2 UND');
+      });
+
+      it('si solo se devolvió el mostrador, se corrige sin volver a contar la caja y se exige explicarlo', async () => {
+        const counter = TestBed.inject(CounterService);
+        vi.spyOn(counter, 'get').mockReturnValue(of(count({ countedQuantity: 5 })));
+        vi.spyOn(counter, 'saveCount').mockReturnValue(of(count()));
+        const confirmSpy = vi
+          .spyOn(financeService, 'closeShift')
+          .mockReturnValue(of({ ...withCounter, status: 'IN_REVIEW' as const }));
+        const returned: CashShiftDto = {
+          ...withCounter,
+          status: 'RETURNED',
+          actualCash: 490,
+          counter: { status: 'RETURNED', verified: true, returnReason: 'Revisa las sodas' },
+        };
+        component.openClosing(returned);
+        await fixture.whenStable();
+
+        expect(el('input-actual-cash')).toBeNull();
+        expect(el('shift-closing')?.textContent).toContain('Revisa las sodas');
+        expect((el('counter-qty-SODA') as HTMLInputElement).value).toBe('5');
+        expect((el('btn-closing-continue')?.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+
+        fill('counter-qty-SODA', '6');
+        fill('input-counter-notes', 'Había una en la heladera');
+        click('btn-closing-continue');
+        click('btn-closing-confirm');
+
+        expect(confirmSpy).toHaveBeenCalledWith('shift-100', {
+          actualCash: 490,
+          notes: undefined,
+          counterNotes: 'Había una en la heladera',
+        });
+      });
+
+      it('muestra la opción Mostrador y avisa en ventas mientras no se verificó', () => {
+        showShift({ ...mockShift, counter: { status: 'PENDING', verified: false } });
+
+        expect(el('tab-counter')).not.toBeNull();
+        expect(el('counter-unverified')).not.toBeNull();
+
+        showShift(mockShift);
+        expect(el('tab-counter')).toBeNull();
+        expect(el('counter-unverified')).toBeNull();
+      });
+    });
 
     it('cuenta a ciegas y muestra la diferencia solo después de confirmar', () => {
       vi.spyOn(financeService, 'startClosing').mockReturnValue(of(closing));
