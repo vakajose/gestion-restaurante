@@ -78,4 +78,23 @@ interface KardexMovementRepository extends JpaRepository<KardexMovement, UUID> {
         @Param("shiftId") UUID shiftId,
         @Param("authorizationId") UUID authorizationId
     );
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE KardexMovement m SET m.automatic = true
+        WHERE m.tenantId = :tenantId AND m.referenceId = :referenceId
+        """)
+    void markAutomatic(@Param("tenantId") UUID tenantId, @Param("referenceId") UUID referenceId);
+
+    @Query("""
+        SELECT m.inventoryItemId, SUM(m.quantity) FROM KardexMovement m
+        WHERE m.tenantId = :tenantId AND m.branchId = :branchId
+          AND m.movementType IN :types AND m.movementDate >= :since
+        GROUP BY m.inventoryItemId
+        """)
+    List<Object[]> sumByItemSince(
+        @Param("tenantId") UUID tenantId,
+        @Param("branchId") UUID branchId,
+        @Param("types") List<String> types,
+        @Param("since") Instant since);
 }

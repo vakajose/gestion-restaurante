@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, input, linkedSignal, output, signal } from '@angular/core';
 import { CashShiftDto, ServiceSessionOverviewDto } from '../../../../core/models/finance.models';
+import { ReplenishmentRunDto } from '../../../../core/models/replenishment.models';
 import {
   BadgeComponent,
   ShiftStatusBadgeComponent,
@@ -38,8 +39,12 @@ export class JornadasViewComponent {
   /** Fecha de hoy (yyyy-MM-dd) en la zona de la sucursal. */
   readonly today = input.required<string>();
   readonly submitting = input(false);
+  readonly replenishment = input<ReplenishmentRunDto | null>(null);
+  /** Hay productos configurados para pasar al mostrador. */
+  readonly canReplenish = input(false);
 
   readonly openSession = output<void>();
+  readonly replenish = output<void>();
   readonly closeSession = output<ServiceSessionOverviewDto>();
   readonly consolidate = output<string[]>();
   readonly review = output<string>();
@@ -48,6 +53,12 @@ export class JornadasViewComponent {
   readonly viewSession = output<ServiceSessionOverviewDto>();
 
   readonly sales = shiftSales;
+
+  /** Sin reposición configurada ni registrada no se muestra nada. */
+  readonly showReplenishment = computed(() => {
+    const run = this.replenishment();
+    return !!run && (run.status !== 'PENDING' || this.canReplenish());
+  });
 
   readonly menuNames = computed(() => {
     const session = this.current()?.session;

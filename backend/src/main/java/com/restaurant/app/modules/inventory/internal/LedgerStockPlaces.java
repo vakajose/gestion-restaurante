@@ -111,6 +111,11 @@ class LedgerStockPlaces implements StockPlaces {
     }
 
     @Override
+    public void markAutomatic(UUID tenantId, UUID requestId) {
+        movementRepository.markAutomatic(tenantId, requestId);
+    }
+
+    @Override
     public void move(TransferOrder order, String notes, UUID userId) {
         UUID tenantId = order.source().tenantId();
         UUID branchId = order.source().branchId();

@@ -679,6 +679,18 @@ erDiagram
 
 ```mermaid
 erDiagram
+    inventory_warehouses ||--o{ replenishment_items : "configuracion diaria (V73)"
+    replenishment_items {
+        uuid warehouse_id FK
+        uuid inventory_item_id FK
+        numeric target_quantity "completar hasta"
+    }
+    counter_replenishments {
+        uuid service_session_id PK "jornada, logico"
+        varchar status "DONE, SKIPPED"
+        uuid decided_by
+        timestamptz decided_at
+    }
     branches ||--o{ inventory_warehouses : "tiene"
     inventory_warehouses ||--o{ counter_counts : "conteo_por_turno_V71"
     counter_counts ||--|{ counter_count_lines : "detalla_V71"
@@ -748,6 +760,7 @@ erDiagram
         uuid warehouse_id FK "V69"
         uuid cash_shift_id "V72, lógico"
         uuid authorization_id "V72, lógico"
+        boolean is_automatic "V73"
         uuid ingredient_id FK "Nullable V9 CHECK XOR"
         uuid dish_id FK "V9 CHECK XOR"
         varchar movement_type "PURCHASE_IN|SALE_OUT|SALE_CONSUMPTION|WASTE_ADJUSTMENT|INITIAL_STOCK|CANCELLATION_REVERSAL..."

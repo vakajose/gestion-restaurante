@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { FinanceComponent } from './finance.component';
 import { FinanceService } from '../../core/services/finance.service';
 import { CatalogService } from '../../core/services/catalog.service';
+import { ReplenishmentService } from '../../core/services/replenishment.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CashShiftDto, ServiceSessionOverviewDto, ShiftAuthorizationDto } from '../../core/models/finance.models';
 import { DailyMenuDto } from '../../core/models/catalog.models';
@@ -348,4 +349,36 @@ describe('FinanceComponent · Supervisión de Ventas (TASK-1128)', () => {
     expect(finance.approveAuthorization).toHaveBeenCalledWith('1', expect.any(String));
     expect(finance.approveAuthorization).toHaveBeenCalledWith('2', expect.any(String));
   });
+
+  it('al abrir con reposición confirmada, abre la jornada y luego traslada', () => {
+    sessions = [];
+    open();
+    const decide = vi
+      .spyOn(TestBed.inject(ReplenishmentService), 'decide')
+      .mockReturnValue(of({ status: 'DONE', products: 2, units: 8 }));
+
+    fixture.componentInstance.openSession({
+      menuMode: 'FULL_CATALOG', dailyMenuId: null, menuIds: [], notes: null, replenishment: 'CONFIRM',
+    });
+
+    expect(decide).toHaveBeenCalledWith('sess-1', 'branch-1', false);
+    expect(finance.openServiceSession).not.toHaveBeenCalledWith(expect.objectContaining({ replenishment: 'CONFIRM' }));
+  });
+
+  it('muestra en la jornada abierta quién repuso, y deja reponer si quedó pendiente', () => {
+    open();
+    const replenishment = TestBed.inject(ReplenishmentService);
+    vi.spyOn(replenishment, 'run').mockReturnValue(of({ status: 'SKIPPED', decidedByName: 'Ana', products: 0, units: 0 }));
+    vi.spyOn(replenishment, 'preview').mockReturnValue(of({
+      mode: 'REPLENISH', summaryThreshold: 20,
+      counters: [{ counterId: 'c-1', name: 'Mostrador', lines: [] }],
+    }));
+    fixture.componentInstance.reload();
+    fixture.detectChanges();
+
+    expect(text('session-replenishment')).toContain('Sin reponer');
+    click('btn-replenish-now');
+    expect(query('session-replenish-btn')).toBeTruthy();
+  });
 });
+

@@ -3,6 +3,9 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CatalogService } from '../../../../core/services/catalog.service';
+import { ReplenishmentService } from '../../../../core/services/replenishment.service';
+import { ReplenishmentPreviewDto } from '../../../../core/models/replenishment.models';
+import { ReplenishmentPlanComponent } from '../replenishment-plan/replenishment-plan.component';
 import { ComboDto, DailyMenuDto, ServiceSessionMenuMode } from '../../../../core/models/catalog.models';
 import { ServiceSessionOverviewDto } from '../../../../core/models/finance.models';
 import { BadgeComponent, ButtonComponent, DrawerComponent } from '../../../../shared/components/ui';
@@ -12,26 +15,46 @@ export interface SessionSelection {
   dailyMenuId: string | null;
   menuIds: string[];
   notes: string | null;
+  replenishment?: 'CONFIRM' | 'SKIP';
 }
 
 /** Abre la jornada, o cambia la lista de ventas de la abierta (TASK-812). */
 @Component({
   selector: 'app-open-session-drawer',
   standalone: true,
-  imports: [NgClass, FormsModule, RouterLink, BadgeComponent, ButtonComponent, DrawerComponent],
+  imports: [NgClass, FormsModule, RouterLink, BadgeComponent, ButtonComponent, DrawerComponent, ReplenishmentPlanComponent],
   host: { class: 'contents' },
   templateUrl: './open-session-drawer.component.html',
 })
 export class OpenSessionDrawerComponent {
   private readonly catalogService = inject(CatalogService);
+  private readonly replenishmentService = inject(ReplenishmentService);
 
   readonly isOpen = input(false);
   readonly active = input<ServiceSessionOverviewDto | null>(null);
   readonly branchId = input<string | undefined>();
   readonly submitting = input(false);
+  /** Solo reponer una jornada ya abierta que quedó sin reposición. */
+  readonly onlyReplenish = input(false);
 
   readonly closed = output<void>();
   readonly confirmed = output<SessionSelection>();
+  readonly replenishConfirmed = output<void>();
+  readonly adjustRequested = output<string>();
+
+  readonly preview = signal<ReplenishmentPreviewDto | null>(null);
+  readonly step = signal<'list' | 'replenish'>('list');
+  /** Reponer es un paso de abrir la jornada, no de cambiar su lista. */
+  readonly hasPlan = computed(
+    () => (!this.active() || this.onlyReplenish()) && (this.preview()?.counters.length ?? 0) > 0,
+  );
+  readonly listLabel = computed(() => {
+    if (this.mode() === 'FULL_CATALOG') return 'Catálogo Completo';
+    return this.selectedIds()
+      .map((id) => this.menus().find((m) => m.id === id)?.name)
+      .filter(Boolean)
+      .join(' + ');
+  });
 
   readonly menus = signal<DailyMenuDto[]>([]);
   readonly combos = signal<ComboDto[]>([]);
@@ -89,6 +112,15 @@ export class OpenSessionDrawerComponent {
 
   private load(): void {
     const branchId = this.branchId();
+    this.step.set(this.onlyReplenish() ? 'replenish' : 'list');
+    this.preview.set(null);
+    if (branchId && (!this.active() || this.onlyReplenish())) {
+      this.replenishmentService.preview(branchId).subscribe({
+        next: (preview) => this.preview.set(preview),
+        error: () => this.preview.set(null),
+      });
+    }
+    if (this.onlyReplenish()) return;
     this.catalogService.getCombos(branchId).subscribe({
       next: (combos) => this.combos.set(combos || []),
       error: () => this.combos.set([]),
@@ -137,7 +169,11 @@ export class OpenSessionDrawerComponent {
     this.selectedIds.update((ids) => (ids.includes(menuId) ? ids.filter((id) => id !== menuId) : [...ids, menuId]));
   }
 
-  confirm(): void {
+  continueToReplenishment(): void {
+    if (this.canConfirm()) this.step.set('replenish');
+  }
+
+  confirm(replenishment?: 'CONFIRM' | 'SKIP'): void {
     if (!this.canConfirm()) return;
     const daily = this.mode() === 'DAILY_MENU';
     this.confirmed.emit({
@@ -145,6 +181,7 @@ export class OpenSessionDrawerComponent {
       dailyMenuId: daily ? this.selectedIds()[0] : null,
       menuIds: daily ? this.selectedIds() : [],
       notes: this.notes().trim() || null,
+      ...(replenishment ? { replenishment } : {}),
     });
   }
 }

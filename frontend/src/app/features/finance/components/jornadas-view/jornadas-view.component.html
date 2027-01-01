@@ -61,6 +61,37 @@
         </div>
       </header>
 
+      @if (showReplenishment()) {
+        <div
+          data-testid="session-replenishment"
+          class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md border border-border bg-canvas text-xs"
+        >
+          @if (replenishment(); as run) {
+            <span class="text-link">
+              <span class="text-bodytext">Reposición: </span>
+              @switch (run.status) {
+                @case ('DONE') {
+                  <span class="font-semibold">
+                    {{ run.products }} {{ run.products === 1 ? 'producto' : 'productos' }} · por {{ run.decidedByName }} a las {{ run.decidedAt | date: 'HH:mm' }}
+                  </span>
+                }
+                @case ('SKIPPED') {
+                  <span class="font-semibold">Sin reponer · {{ run.decidedByName }}</span>
+                }
+                @default {
+                  <span class="font-semibold">Pendiente</span>
+                }
+              }
+            </span>
+            @if (run.status !== 'DONE' && canReplenish()) {
+              <button type="button" data-testid="btn-replenish-now" (click)="replenish.emit()" class="font-semibold text-primary hover:underline cursor-pointer">
+                Reponer
+              </button>
+            }
+          }
+        </div>
+      }
+
       <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
         <div class="p-3 rounded-md bg-canvas border border-border">
           <dt class="text-bodytext">Lista de ventas</dt>

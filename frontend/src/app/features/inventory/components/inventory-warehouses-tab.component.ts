@@ -4,6 +4,8 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { Subscription } from 'rxjs';
 import { StoredProductDto, WarehouseDto, WarehouseType } from '../../../core/models/warehouse.models';
 import { WarehouseService } from '../../../core/services/warehouse.service';
+import { RouterLink } from '@angular/router';
+import { ReplenishmentConfigDrawerComponent } from './replenishment-config-drawer.component';
 import {
   BadgeComponent,
   ButtonComponent,
@@ -35,11 +37,23 @@ const EMPTY_LINE: TransferDraftLine = { productId: '', quantity: null };
     StackedCellDirective,
     StackedRowsDirective,
     TablePaginationComponent,
+    ReplenishmentConfigDrawerComponent,
+    RouterLink,
   ],
   host: { class: 'block' },
   template: `
     <div class="flex flex-col lg:flex-row gap-4 items-start">
-      <div class="flex-1 min-w-0 w-full">
+      <div class="flex-1 min-w-0 w-full space-y-3">
+        @if (replenishCounterId()) {
+          <a
+            routerLink="/finance"
+            [queryParams]="{ tab: 'sessions', openSession: 1 }"
+            data-testid="back-to-session"
+            class="inline-block text-xs font-semibold text-primary hover:underline"
+          >
+            ← Volver a la jornada
+          </a>
+        }
         @if (openedPlace(); as place) {
           <app-card [noPadding]="true">
             <div class="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -154,6 +168,11 @@ const EMPTY_LINE: TransferDraftLine = { productId: '', quantity: null };
                             <app-button variant="soft-primary" size="sm" [attr.data-testid]="'warehouse-open-' + place.id" (btnClick)="openPlace(place)">
                               Ver stock
                             </app-button>
+                            @if (canManage() && place.type === 'COUNTER' && place.active) {
+                              <app-button variant="neutral" size="sm" [attr.data-testid]="'warehouse-replenishment-' + place.id" (btnClick)="configuring.set(place)">
+                                Reposición
+                              </app-button>
+                            }
                             @if (canManage()) {
                               <app-button variant="neutral" size="sm" [attr.data-testid]="'warehouse-edit-' + place.id" (btnClick)="openEdit(place)">
                                 Editar
@@ -267,6 +286,11 @@ const EMPTY_LINE: TransferDraftLine = { productId: '', quantity: null };
         </div>
       </app-drawer>
 
+      <app-replenishment-config-drawer
+        [counter]="configuring()"
+        (closed)="configuring.set(null)"
+      ></app-replenishment-config-drawer>
+
       <app-drawer
         pageDrawer
         data-testid="warehouse-drawer"
@@ -324,6 +348,9 @@ export class InventoryWarehousesTabComponent {
   readonly canTransfer = input<boolean>(false);
   readonly canManage = input<boolean>(false);
   readonly completed = output<void>();
+  /** Mostrador cuya reposición se pidió ajustar desde Abrir jornada. */
+  readonly replenishCounterId = input<string | null>(null);
+  readonly configuring = signal<WarehouseDto | null>(null);
 
   readonly places = signal<WarehouseDto[]>([]);
   readonly loadFailed = signal(false);
@@ -376,6 +403,7 @@ export class InventoryWarehousesTabComponent {
       untracked(() => {
         this.closeDrawer();
         this.closePlace();
+        this.configuring.set(null);
         this.places.set([]);
         this.loadPlaces();
       });
@@ -387,7 +415,11 @@ export class InventoryWarehousesTabComponent {
     this.loadFailed.set(false);
     if (!this.branchId()) return;
     this.placesRequest = this.warehouseService.list(this.branchId()).subscribe({
-      next: (places) => this.places.set(places),
+      next: (places) => {
+        this.places.set(places);
+        const wanted = places.find((place) => place.id === this.replenishCounterId());
+        if (wanted && this.canManage()) this.configuring.set(wanted);
+      },
       error: () => this.loadFailed.set(true),
     });
   }

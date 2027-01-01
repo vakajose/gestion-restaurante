@@ -5,6 +5,8 @@ import java.util.Optional;
 
 public enum SystemParameter {
     INVENTORY_STOCKOUT_POLICY("inventory.stockout_policy"),
+    INVENTORY_COUNTER_INITIAL_STOCK("inventory.counter_initial_stock"),
+    INVENTORY_REPLENISHMENT_SUMMARY_THRESHOLD("inventory.replenishment_summary_threshold"),
     INVENTORY_VALUATION_METHOD("inventory.valuation_method"),
     INVENTORY_EXPIRED_LOT_POLICY("inventory.expired_lot_policy"),
     INVENTORY_DEFAULT_EXPIRY_ALERT_DAYS("inventory.default_expiry_alert_days"),

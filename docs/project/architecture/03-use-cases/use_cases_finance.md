@@ -110,6 +110,7 @@ flowchart TB
 | **Flujo Principal** | 1. `POST /api/v1/finance/shifts/{id}/closing` pausa ventas y movimientos (`CLOSING`). Se rechaza si hay autorizaciones pendientes.<br/>2. El operador cuenta sin ver lo esperado. Puede guardar el avance (`PUT …/closing`) o cancelar (`POST …/closing/cancel`).<br/>3. `POST …/close` confirma el conteo. El backend calcula `expected_cash = initial_cash + total_cash_sales - total_cash_expenses_approved - total_cash_refunds` y `difference`, y el turno pasa a `IN_REVIEW`.<br/>4. Si se lo devuelven (`RETURNED`), corrige desde Mis Turnos con el mismo `POST …/close`. |
 | **Mostrador (`V71`)** | Al abrir, el cajero verifica el mostrador (`PUT /inventory/counter-counts/{shiftId}/verification`). Al cerrar anota todos los productos a ciegas (`PUT …/count`), con motivo en los ceros, y `POST …/close` confirma caja y mostrador juntos. Cada cuadre se devuelve por separado y el inventario se ajusta por la diferencia al consolidar. |
 | **Extracción (`V72`)** | Desde *Nueva solicitud*, el cajero pide productos del almacén. Al aprobarla un supervisor (PIN o su sesión) pasan al mostrador; aprobadas y rechazadas figuran en el cuadre. |
+| **Reposición (`V73`)** | Al abrir la jornada, el encargado confirma lo que pasa del almacén al mostrador, lo ajusta en Inventario o continúa sin reponer. Queda anotado quién y cuándo. |
 
 ---
 

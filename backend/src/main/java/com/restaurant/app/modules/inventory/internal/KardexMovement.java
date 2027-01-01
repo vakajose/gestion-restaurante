@@ -66,6 +66,9 @@ class KardexMovement {
     @Column(name = "authorization_id")
     private UUID authorizationId;
 
+    @Column(name = "is_automatic", nullable = false)
+    private boolean automatic;
+
     @CreationTimestamp
     @Column(name = "movement_date", nullable = false)
     private Instant movementDate;

@@ -1,12 +1,35 @@
 <app-drawer
   data-testid="open-session-drawer"
   [isOpen]="isOpen()"
-  title="Configurar / Abrir Jornada de Sucursal"
-  subtitle="Elige Catálogo Completo o combina múltiples listas de ventas sin ítems ni combos repetidos."
+  [title]="onlyReplenish() ? 'Reponer mostrador' : 'Configurar / Abrir Jornada de Sucursal'"
+  [subtitle]="step() === 'replenish' ? 'Lo que pasa del almacén al mostrador' : 'Elige Catálogo Completo o combina múltiples listas de ventas sin ítems ni combos repetidos.'"
   width="lg"
   [hasFooter]="true"
   (closed)="closed.emit()"
 >
+  @if (step() === 'replenish') {
+    <div class="space-y-4 text-xs" data-testid="open-service-session-modal">
+      @if (!onlyReplenish()) {
+        <div class="flex items-center justify-between gap-3 p-3 rounded-md border border-border bg-canvas">
+          <div class="min-w-0">
+            <p class="text-bodytext">Lista de ventas</p>
+            <p class="font-bold text-link">{{ listLabel() }}</p>
+          </div>
+          <button type="button" data-testid="session-change-list-btn" class="text-primary font-semibold hover:underline cursor-pointer" (click)="step.set('list')">
+            Cambiar
+          </button>
+        </div>
+        <h3 class="text-sm font-bold text-link">Reponer mostrador</h3>
+      }
+      @if (preview(); as plan) {
+        @if (plan.counters.length > 0) {
+          <app-replenishment-plan [preview]="plan" (adjust)="adjustRequested.emit($event)"></app-replenishment-plan>
+        } @else {
+          <p class="text-bodytext" data-testid="replenishment-nothing">No hay nada que reponer.</p>
+        }
+      }
+    </div>
+  } @else {
   <div class="space-y-4 text-xs" data-testid="open-service-session-modal">
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <label
@@ -122,17 +145,55 @@
       />
     </div>
   </div>
+  }
 
   <div drawerFooter class="flex items-center justify-end gap-2 w-full">
-    <app-button variant="neutral" size="sm" (btnClick)="closed.emit()">Cancelar</app-button>
-    <button
-      type="button"
-      data-testid="confirm-open-service-session-btn"
-      [disabled]="!canConfirm()"
-      (click)="confirm()"
-      class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-    >
-      {{ submitting() ? 'Guardando…' : 'Guardar y Activar Jornada' }}
-    </button>
+    @if (step() === 'replenish' && !onlyReplenish()) {
+      <app-button variant="neutral" size="sm" data-testid="session-skip-replenishment-btn" [disabled]="submitting()" (btnClick)="confirm('SKIP')">
+        Continuar sin reponer
+      </app-button>
+      <button
+          type="button"
+          data-testid="confirm-open-service-session-btn"
+          [disabled]="!canConfirm()"
+          (click)="confirm('CONFIRM')"
+          class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {{ submitting() ? 'Guardando…' : 'Confirmar y abrir' }}
+        </button>
+    } @else {
+      <app-button variant="neutral" size="sm" (btnClick)="closed.emit()">Cancelar</app-button>
+      @if (onlyReplenish()) {
+        <button
+          type="button"
+          data-testid="session-replenish-btn"
+          [disabled]="submitting() || !hasPlan()"
+          (click)="replenishConfirmed.emit()"
+          class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          Confirmar reposición
+        </button>
+      } @else if (hasPlan()) {
+        <button
+          type="button"
+          data-testid="session-continue-btn"
+          [disabled]="!canConfirm()"
+          (click)="continueToReplenishment()"
+          class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          Continuar
+        </button>
+      } @else {
+        <button
+          type="button"
+          data-testid="confirm-open-service-session-btn"
+          [disabled]="!canConfirm()"
+          (click)="confirm()"
+          class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {{ submitting() ? 'Guardando…' : 'Guardar y Activar Jornada' }}
+        </button>
+      }
+    }
   </div>
 </app-drawer>

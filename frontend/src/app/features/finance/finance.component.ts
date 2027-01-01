@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import {
   CashShiftDto,
@@ -12,6 +12,8 @@ import {
 import { DigitalRefundSource } from '../../core/models/pos.models';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { ReplenishmentPreviewDto, ReplenishmentRunDto } from '../../core/models/replenishment.models';
+import { ReplenishmentService } from '../../core/services/replenishment.service';
 import { FinanceService } from '../../core/services/finance.service';
 import {
   ModalComponent,
@@ -35,7 +37,7 @@ import {
 } from './components/supervision-shifts/supervision-shifts.component';
 
 type Section = 'sessions' | 'shifts' | 'authorizations';
-type Panel = { kind: 'open-session' } | { kind: 'session-summary'; overview: ServiceSessionOverviewDto };
+type Panel = { kind: 'open-session' } | { kind: 'replenish' } | { kind: 'session-summary'; overview: ServiceSessionOverviewDto };
 
 const HISTORY_LIMIT = 200;
 const SESSIONS_LIMIT = 50;
@@ -63,6 +65,8 @@ export class FinanceComponent {
   private readonly financeService = inject(FinanceService);
   private readonly authService = inject(AuthService);
   private readonly branchContext = inject(BranchContextService);
+  private readonly replenishmentService = inject(ReplenishmentService);
+  private readonly router = inject(Router);
   private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
 
   readonly branchId = computed(
@@ -139,6 +143,15 @@ export class FinanceComponent {
     };
   });
 
+  /** Lo que la jornada abierta hizo con la reposición, y si hay algo que reponer. */
+  readonly replenishmentRun = signal<ReplenishmentRunDto | null>(null);
+  private readonly replenishmentPlan = signal<ReplenishmentPreviewDto | null>(null);
+  readonly canReplenish = computed(() => (this.replenishmentPlan()?.counters.length ?? 0) > 0);
+  private readonly replenishmentVersion = signal(0);
+  private readonly currentSessionId = computed(() => this.currentSession()?.session.id ?? null);
+  /** Al volver de ajustar en Inventario se reabre el panel de la jornada. */
+  private reopenSession = false;
+
   readonly closingShifts = computed(
     () => this.closingSession()?.shifts.filter((s) => s.status === 'IN_REVIEW') ?? []
   );
@@ -148,6 +161,14 @@ export class FinanceComponent {
   });
 
   constructor() {
+    effect(() => {
+      const sessionId = this.currentSessionId();
+      this.replenishmentVersion();
+      untracked(() => this.loadReplenishment(sessionId));
+    });
+    effect(() => {
+      this.reopenSession = !!this.queryParams()?.get('openSession');
+    });
     effect(() => {
       const tab = this.queryParams()?.get('tab');
       if (tab === 'sessions' || tab === 'shifts' || tab === 'authorizations') {
@@ -165,11 +186,31 @@ export class FinanceComponent {
 
   private refresh(): void {
     const branchId = this.branchId();
-    this.financeService.loadServiceSessions(branchId, SESSIONS_LIMIT).subscribe();
+    this.financeService.loadServiceSessions(branchId, SESSIONS_LIMIT).subscribe(() => {
+      if (!this.reopenSession) return;
+      this.reopenSession = false;
+      this.panel.set({ kind: this.currentSession() ? 'replenish' : 'open-session' });
+    });
+    this.replenishmentVersion.update((version) => version + 1);
     this.financeService.loadAuthorizations(branchId).subscribe();
     this.financeService
       .getShiftsHistory({ branchId, status: 'IN_REVIEW', limit: HISTORY_LIMIT })
       .subscribe({ next: (shifts) => this.reviewQueue.set(shifts ?? []), error: () => this.reviewQueue.set([]) });
+  }
+
+  private loadReplenishment(sessionId: string | null): void {
+    const branchId = this.branchId();
+    this.replenishmentRun.set(null);
+    this.replenishmentPlan.set(null);
+    if (!sessionId || !branchId) return;
+    this.replenishmentService.run(sessionId).subscribe({
+      next: (run) => this.replenishmentRun.set(run),
+      error: () => this.replenishmentRun.set(null),
+    });
+    this.replenishmentService.preview(branchId).subscribe({
+      next: (plan) => this.replenishmentPlan.set(plan),
+      error: () => this.replenishmentPlan.set(null),
+    });
   }
 
   private loadHistory(): void {
@@ -230,6 +271,29 @@ export class FinanceComponent {
     this.panel.set({ kind: 'open-session' });
   }
 
+  openReplenishPanel(): void {
+    this.feedback.set(null);
+    this.panel.set({ kind: 'replenish' });
+  }
+
+  replenishNow(): void {
+    const branchId = this.branchId();
+    const sessionId = this.currentSessionId();
+    if (!branchId || !sessionId) return;
+    this.run(
+      this.replenishmentService.decide(sessionId, branchId, false),
+      'No se pudo reponer el mostrador.',
+      () => {
+        this.panel.set(null);
+        return 'Mostrador repuesto.';
+      }
+    );
+  }
+
+  adjustInInventory(counterId: string): void {
+    void this.router.navigate(['/inventory'], { queryParams: { tab: 'warehouses', replenish: counterId } });
+  }
+
   showSessionSummary(overview: ServiceSessionOverviewDto): void {
     this.panel.set({ kind: 'session-summary', overview });
   }
@@ -237,8 +301,22 @@ export class FinanceComponent {
   openSession(selection: SessionSelection): void {
     const branchId = this.branchId();
     if (!branchId) return;
-    this.run(this.financeService.openServiceSession({ branchId, ...selection }), 'No se pudo abrir la jornada.', (overview) => {
+    const { replenishment, ...request } = selection;
+    const opening = this.financeService.openServiceSession({ branchId, ...request }).pipe(
+      concatMap((overview) => {
+        if (!replenishment) return of({ overview, failure: null as string | null });
+        return this.replenishmentService.decide(overview.session.id, branchId, replenishment === 'SKIP').pipe(
+          map(() => ({ overview, failure: null as string | null })),
+          // La jornada ya quedó abierta: la reposición se puede repetir desde Jornadas.
+          catchError((err) => of({ overview, failure: (err?.error?.detail as string) || 'Inténtalo desde Jornadas.' }))
+        );
+      })
+    );
+    this.run(opening, 'No se pudo abrir la jornada.', ({ overview, failure }) => {
       this.panel.set(null);
+      if (failure) {
+        return { type: 'error', text: `La jornada se abrió, pero no se repuso el mostrador. ${failure}` };
+      }
       const names = overview.session.menuNames?.join(' + ') || overview.session.dailyMenuName || 'Catálogo Completo';
       return `Jornada configurada (${names}).`;
     });
@@ -303,13 +381,18 @@ export class FinanceComponent {
     });
   }
 
-  private run<T>(request: Observable<T>, failure: string, success: (result: T) => string): void {
+  private run<T>(
+    request: Observable<T>,
+    failure: string,
+    success: (result: T) => string | { type: 'error'; text: string }
+  ): void {
     this.submitting.set(true);
     this.feedback.set(null);
     request.subscribe({
       next: (result) => {
         this.submitting.set(false);
-        this.feedback.set({ type: 'success', text: success(result) });
+        const message = success(result);
+        this.feedback.set(typeof message === 'string' ? { type: 'success', text: message } : message);
         this.reload();
       },
       error: (err) => {

@@ -100,13 +100,14 @@ El módulo de inventario combina la comprobación global de aislamiento manual c
 1. **`KardexService.processOrderDeduction`**:
    - Resuelve la política al agotarse (`StockOutPolicySource`: sucursal o empresa) y el ajuste de cada producto; con `NOT_CONTROLLED` no descuenta.
    - Las ventas descuentan solo del mostrador; los almacenes se surten con traslados (`warehouse`, `V69`).
-   - Cuadra el mostrador de cada turno (`countercount`, `V71`): implementa `CounterReconciliationPort` de `finance` y ajusta por diferencia al consolidar.
-   - Extracción de almacén (`extraction`, `V72`): aporta el tipo `WAREHOUSE_EXTRACTION` al motor de autorizaciones de `finance` y traslada al aprobarse.
    - En caso contrario, delega cada ítem/componente/modificador en `InventoryStrategyFactory`, evaluando el `InventoryStrategy` del plato:
      - `RECIPE_BOM_STRICT`: descuenta ingredientes según la receta (`dish_recipes`) en `branch_stock` del mostrador; si no alcanza, la política decide entre bloquear o permitir el saldo negativo.
      - `DISH_AS_INVENTORY_UNIT`: descuenta stock directo del plato (`branch_stock.dish_id`) por unidad vendida sin desglosar receta.
      - `COMMERCIAL_NO_INVENTORY`: productos comerciales/servicios que no afectan Kardex ni validan existencias.
    - Las clases heredadas `DeductionStrategy` no intervienen en el flujo de eventos.
+   - Cuadra el mostrador de cada turno (`countercount`, `V71`): implementa `CounterReconciliationPort` de `finance` y ajusta por diferencia al consolidar.
+   - Extracción de almacén (`extraction`, `V72`): aporta el tipo `WAREHOUSE_EXTRACTION` al motor de autorizaciones de `finance` y traslada al aprobarse.
+   - Reposición al abrir la jornada (`replenishment`, `V73`): completa los mostradores desde los almacenes; consulta la jornada por `finance.api.ServiceSessionAccess`.
 2. **`KardexService.processOrderCancellation`**: Al recibir `OrderCancelledEvent`, reincorpora stock (`CANCELLATION_REVERSAL`), envía platos preparados al `prepared_dish_buffer` (`BUFFER_RETURN`) o registra `WASTE_ADJUSTMENT` según el motivo y política de merma elegida al cancelar.
 
 ## Árbol Real de Paquetes (`com.restaurant.app`)

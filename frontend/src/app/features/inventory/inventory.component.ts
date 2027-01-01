@@ -71,6 +71,7 @@ export class InventoryComponent implements OnInit {
 
   readonly catalogCategories = signal<CategoryDto[]>([]);
   readonly activeTab = signal<InventoryTab>('stock');
+  readonly replenishCounterId = signal<string | null>(null);
   readonly showBulkOnboarding = signal<boolean>(false);
   readonly showCatalogSync = signal<boolean>(false);
   readonly showPurchaseHistory = signal<boolean>(false);
@@ -252,6 +253,7 @@ export class InventoryComponent implements OnInit {
   ngOnInit(): void {
     this.route?.queryParamMap?.subscribe((params) => {
       const rawTab = params.get('tab');
+      this.replenishCounterId.set(params.get('replenish'));
       if (rawTab === 'batch-history') {
         this.activeTab.set('batch-load');
         this.showPurchaseHistory.set(true);

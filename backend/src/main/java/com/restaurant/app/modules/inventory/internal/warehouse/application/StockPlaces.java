@@ -20,4 +20,7 @@ public interface StockPlaces {
 
     /** Deja en los movimientos del traslado el turno y la autorización que lo originaron. */
     void linkToShift(UUID tenantId, UUID requestId, UUID shiftId, UUID authorizationId);
+
+    /** Distingue los movimientos que nadie pidió a mano: la reposición. */
+    void markAutomatic(UUID tenantId, UUID requestId);
 }

@@ -32,6 +32,53 @@
     ]
   },
   {
+    "key": "inventory.counter_initial_stock",
+    "name": "Stock Inicial del Mostrador",
+    "description": "Define con qué existencias empieza el mostrador al abrir la jornada.",
+    "category": "INVENTORY",
+    "type": "ENUM",
+    "defaultValue": "LAST_CLOSE",
+    "allowedScope": "BRANCH",
+    "criticality": "MEDIUM",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Determina si al abrir la jornada se propone pasar productos del almacén al mostrador.",
+      "example": "Con Reposición automática, al abrir se completa cada producto hasta la cantidad guardada en su mostrador."
+    },
+    "options": [
+      {
+        "value": "LAST_CLOSE",
+        "label": "Último cierre",
+        "description": "Se parte de lo contado en el último cierre, sin mover nada."
+      },
+      {
+        "value": "REPLENISH",
+        "label": "Reposición automática",
+        "description": "Completa el mostrador según su configuración diaria. Sin configuración no mueve nada."
+      },
+      {
+        "value": "ALL_STOCK",
+        "label": "Todo el stock",
+        "description": "Pasa todo lo guardado en los almacenes al mostrador."
+      }
+    ]
+  },
+  {
+    "key": "inventory.replenishment_summary_threshold",
+    "name": "Productos para Resumir la Reposición",
+    "description": "A partir de cuántos productos la reposición se muestra resumida al abrir la jornada.",
+    "category": "INVENTORY",
+    "type": "INTEGER",
+    "defaultValue": "20",
+    "allowedScope": "BRANCH",
+    "criticality": "LOW",
+    "requiresRestart": false,
+    "help": {
+      "impact": "Con más productos que este número se ve un resumen y solo los que necesitan atención.",
+      "example": "Con 20, un mostrador de 240 productos muestra el resumen."
+    }
+  },
+  {
     "key": "inventory.valuation_method",
     "name": "Método de Costeo y Valorización de Inventario",
     "description": "Define si las salidas de inventario se valorizan al costo promedio ponderado o al costo real específico de cada lote despachado.",

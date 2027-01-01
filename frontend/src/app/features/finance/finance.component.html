@@ -33,6 +33,9 @@
           [pendingAuthorizations]="pendingAuthorizations()"
           [today]="today()"
           [submitting]="submitting()"
+          [replenishment]="replenishmentRun()"
+          [canReplenish]="canReplenish()"
+          (replenish)="openReplenishPanel()"
           (openSession)="openSessionPanel()"
           (closeSession)="requestClose($event)"
           (consolidate)="consolidate($event)"
@@ -67,12 +70,15 @@
 
   <app-open-session-drawer
     pageDrawer
-    [isOpen]="panel()?.kind === 'open-session'"
+    [isOpen]="panel()?.kind === 'open-session' || panel()?.kind === 'replenish'"
+    [onlyReplenish]="panel()?.kind === 'replenish'"
     [active]="currentSession()"
     [branchId]="branchId()"
     [submitting]="submitting()"
     (closed)="panel.set(null)"
     (confirmed)="openSession($event)"
+    (replenishConfirmed)="replenishNow()"
+    (adjustRequested)="adjustInInventory($event)"
   ></app-open-session-drawer>
   <app-session-summary-drawer
     pageDrawer
