@@ -107,13 +107,14 @@ last_updated: "2026-12-31"
   - [x] **Parte Grupo 2 (almacenes):** cubierta por las etapas 4 y 5; el parámetro `inventory.require_counter_count_on_shift_close` no se creó porque el cuadre es parte del cierre cuando aplica.
   - [x] **PIN en Caja (§5):** *Autorizar todas* con un solo PIN y teclado que cambia el orden de los números en cada apertura.
   - [x] **Tope del cupo (§4.2), venta directa:** lo disponible no supera lo que hay en el mostrador de quien vende; las ventas sin conexión se registran igual.
-    - Casos sin definir (§11 de la especificación): si los platos con receta se limitan por sus ingredientes (alta) y dos aperturas simultáneas sobre el mismo mostrador (baja).
+    - Casos (§11 de la especificación): los ingredientes de receta no deberían tener que declararse en el mostrador (alta, en revisión) y dos aperturas simultáneas sobre el mismo mostrador (baja, se deja así: `TASK-1152`).
   - [x] **Parte devoluciones:** toda devolución se registra en un turno abierto (`V66`, `refund_records`); en digital, quien autoriza elige de dónde sale el dinero; las anulaciones las decide quien supervisa turnos; drawer "Anular venta" y tabla de devoluciones del turno. Los permisos de almacenes y de Supervisión de Ventas (§7) quedan para las etapas 3 a 5. E2E ejecutadas el 31/12/2026 (`47/47`).
     - Caso sin definir, sin cambios: una devolución en efectivo puede superar el efectivo que hay en la caja, igual que antes.
 - [ ] **TASK-1146 [CORE/ARQ] [ANÁLISIS] *(futura)*:** Evaluar qué conceptos suben a nivel de empresa y cuáles quedan por sucursal (disciplinas, entre otros). Mientras tanto, un plan de varias sucursales solo admite disciplinas comunes a todas (decidido el 31/12/2026).
 - [ ] **TASK-1149 [INVENTORY] [FULLSTACK] *(decidida el 31/12/2026, sin sprint asignado)*:** Elegir el lugar (mostrador o almacén) al recibir mercadería: compras, carga inicial, importación y sobrantes. El mostrador queda por defecto.
 - [ ] **TASK-1150 [INVENTORY/FINANCE] [ANÁLISIS] *(futura)*:** Revisar el cuadre de mostrador al cerrar: qué productos se cuentan (hoy todos, ingredientes incluidos) y si debe ser obligatorio u opcional por empresa, para quienes trabajan con todo el almacén.
 - [ ] **TASK-1151 [INVENTORY/FINANCE] [FULLSTACK] *(futura)*:** Permitir, por configuración, que un cajero con turno individual se sume a un mostrador ya ocupado y quede compartido. Hoy sin mostrador libre no puede abrir turno.
+- [ ] **TASK-1152 [FINANCE] [BACKEND] *(futura, sin prioridad)*:** Impedir con un índice único que dos turnos propios abiertos en el mismo instante tomen el mismo mostrador. Decidido (01/01/2027): es casi improbable y por ahora se deja así.
 - [ ] **TASK-1118 [INVENTORY/CATALOG/AUTO-PARAM] [BACKEND/FRONTEND] *(retenida en Sprint 11)*:** Evaluar e implementar **Opción C** parametrizable por empresa (`inventory.auto_publish_merchandise_to_catalog`, default `false` para restaurantes y activable en gimnasios/retail).
 
 ---
