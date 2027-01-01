@@ -391,6 +391,7 @@ El módulo de **Inventario y Almacén** reúne todas tus existencias en un solo 
 ## Almacén y mostrador
 - El **almacén** guarda mercadería; el **mostrador** es el puesto donde se vende. Tus ventas descuentan del mostrador.
 - Para surtirlo, usa **Trasladar productos**, o deja que la caja lo pida con una **Extracción de almacén**. El total de la sucursal no cambia.
+- Los ingredientes de tus recetas también salen del mostrador: déjalos allí y usa **Avisar y permitir** para que ningún plato se frene.
 
 ## Reportes de Inventario en el Centro de Reportes
 - **Existencias y Valorización:** Saldos por categoría y naturaleza, con opción de vista **consolidada multi-sucursal**.

@@ -24,7 +24,7 @@ status: "active"
 
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado | Planificación |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-122** | `INI-02` | Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones | `En Co-Diseño` | **Sprint 11 (Bloque D)** |
+| **PB-122** | `INI-02` | Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones | `Construido, sin publicar` | **Sprint 11 (Bloque D)** |
 | **PB-119** | `INI-04` | Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Stitch) | `Pendiente` | **Sprint 12** |
 | **PB-115** | `INI-03` | Optimización Integral IA-Humano: Compactación de Contexto/Tokens, Escaneo Profundo de Pruebas y Estrategia Agéntica (SDD/ODD, Antigravity y Modelos) | `En Backlog` | **Sprint 12** |
 | **PB-107** | `INI-05` | Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado para Alertas y Dueños) | `Spec Aprobada` | **Sprint 12 (Build `ADR-0043`)** |
@@ -45,7 +45,7 @@ status: "active"
 ### PB-122 [`INI-02`] [INVENTORY/FINANCE/AUTH]: Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones
 - **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro *(articulado con `PB-053` y `PB-033`)*
 - **Prioridad:** `P1 - Alta (Sprint 11 — Bloque D)`
-- **Estado:** `En construcción: motor de autorizaciones, PIN y bloqueos de cierre construidos (Grupo 1, V63); almacenes, extracción y cuadre pendientes (Grupo 2, TASK-1128)`
+- **Estado:** `Construido en Sprint 11 (TASK-1128, V68–V74), pendiente de publicar. Siguen como tareas futuras TASK-1149 a TASK-1153`
 - **Diseño vigente (reemplaza el alcance siguiente donde difiera):** [sprint_11_shift_and_counter_reconciliation_design.md](../sprints/sprint_11_shift_and_counter_reconciliation_design.md), `TASK-1134`
 - **Alcance Congelado:**
   1. **Almacenes por Sucursal ($N$ en `inventory_warehouses`):** Seed automático de `Mostrador Principal` (`COUNTER`, `is_default_sales_point = true`) y `Almacén Principal` (`STORAGE`); migración cero-downtime de todo el stock existente hacia `COUNTER`; cadena `STORAGE → COUNTER → Catálogo → Lista de Ventas → POS` para rubros con inventario (0 impacto sin inventario).

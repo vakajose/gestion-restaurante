@@ -63,7 +63,7 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
-| **PB-122** — Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno de Cajero y Extracción vía Motor Unificado de Autorizaciones | **P1** | `En Co-Diseño (Fase 1–2)` | **Sprint 11 (Bloque D)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-122) |
+| **PB-122** — Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno de Cajero y Extracción vía Motor Unificado de Autorizaciones | **P1** | `Construido, sin publicar` | **Sprint 11 (Bloque D)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-122) |
 | **PB-004** — Transferencias de Stock entre Sucursales (`StockTransfer`) | **P1** | `En Backlog` | Candidato Sprint 12+ | [Ver en P1](./01_prioridad_p1_alta.md#pb-004) |
 | **PB-033** — Modelo de Inventario Parametrizable (Almacén Central vs Sucursal) | **P1** | `En Backlog` | Candidato Sprint 11+ | [Ver en P1](./01_prioridad_p1_alta.md#pb-033) |
 | **PB-014** — Polimorfismo e Inyección Dinámica del Strategy Pattern en Kardex | **P2** | `En Backlog` | Deuda técnica Kardex | [Ver en P2](./02_prioridad_p2_media.md#pb-014) |

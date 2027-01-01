@@ -53,7 +53,8 @@ En **`Inventario`** → **`Almacenes y Mostradores`**:
 - La caja también puede pedirlo con una **Extracción de almacén**, que se mueve recién al autorizarse.
 - Si vendes desde varios puestos, crea un mostrador por cada uno. Si cada cajero tiene su propia caja, el administrador debe crear **un mostrador para cada cajero**: sin un mostrador libre, no se puede abrir turno.
 
-> En los restaurantes, las recetas descuentan sus ingredientes del mostrador: mantén allí lo que la cocina va a usar.
+> En los restaurantes, las recetas descuentan sus ingredientes del mostrador: **déjalos en el mostrador**, no en el almacén, y mantén la política en **Avisar y permitir** para que ningún plato se frene. Si cada cajero tiene su caja, cada mostrador necesita los suyos.
+> Si un ingrediente se usa sin haberlo cargado, su cantidad queda en negativo: al cerrar el turno anota **0** y explica el motivo. Para evitarlo, registra la mercadería antes de cocinar.
 
 ---
 
