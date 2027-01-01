@@ -408,7 +408,7 @@ Cada etapa se entrega verificada y utilizable.
 - **Modalidad individual con un solo mostrador**, criticidad media-alta: aplicar «un turno por mostrador» impediría abrir al segundo cajero, que hoy sí puede. De momento los turnos lo comparten, sin elegir puesto. En ese caso, un faltante aparece en el conteo de los dos turnos (el inventario se ajusta una sola vez), así que no se sabe de quién es. Alternativas: (A) dejarlo así, recomendada; (B) un turno por mostrador siempre, y el segundo cajero espera a que se cree otro; (C) sin función nueva, crear un mostrador por cajero en Inventario.
 - **Supervisor que vende sobre el turno de otro cajero**, criticidad baja: la disponibilidad se mira en el mostrador principal (o en el suyo), pero la salida se descuenta del mostrador del turno. Alternativas: (A) dejarlo así, recomendada; (B) avisar en Ventas desde qué mostrador se está vendiendo.
 
-6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica.
+6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica. **Hecho el 31/12/2026:** E2E `47/47` sobre base limpia, manuales del restaurante, Wiki y diagrama del ciclo de turno. El manual del gimnasio y el tour guiado no necesitaron cambios.
 
 **Tareas afectadas:** `TASK-1126` y `TASK-1128` se amplían; `TASK-1118` espera a los almacenes. Sin impacto en `BUG-1105`, `BUG-1109` y `TASK-1123`.
 

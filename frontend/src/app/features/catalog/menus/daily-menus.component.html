@@ -9,7 +9,7 @@
       <div class="flex items-center gap-2.5 text-bodytext dark:text-darklink">
         <span class="text-base">📅</span>
         <span>
-          Aquí diseñas tus plantillas de {{ entitySingular().toLowerCase() }} (inclusión/exclusión declarativa, reglas por categoría o tipado, cupos y precios especiales). Para <strong>abrir o consolidar la Jornada del día</strong>, dirígete a Finanzas.
+          Aquí diseñas tus plantillas de {{ entitySingular().toLowerCase() }} (inclusión/exclusión declarativa, reglas por categoría o tipado, cupos y precios especiales). Para <strong>abrir o consolidar la Jornada del día</strong>, dirígete a Supervisión de Ventas.
         </span>
       </div>
       <a
@@ -18,7 +18,7 @@
         data-testid="goto-finance-sessions-link"
         class="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline whitespace-nowrap shrink-0"
       >
-        <span>Gestionar Jornadas en Finanzas</span>
+        <span>Gestionar Jornadas en Supervisión</span>
         <span>→</span>
       </a>
     </div>
@@ -320,7 +320,7 @@
         testId="menu-step-1"
         [stepNumber]="1"
         title="Identidad y Días de Activación"
-        subtitle="Nombre, descripción y días predeterminados en Finanzas y Caja."
+        subtitle="Nombre, descripción y días predeterminados en Supervisión de Ventas y Caja."
         [summary]="menuStep1Summary()"
         [expanded]="menuDrawerStep() === 1"
         [completed]="menuDrawerStep() > 1 && !!formName().trim()"

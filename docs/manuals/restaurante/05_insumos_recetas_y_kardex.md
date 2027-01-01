@@ -44,6 +44,19 @@ Una vez creados los insumos, ingresa a **`Inventario y Kardex`** → **`Existenc
 
 ---
 
+## Almacenes y Mostradores
+
+En **`Inventario`** → **`Almacenes y Mostradores`**:
+
+- El **almacén** guarda mercadería y el **mostrador** es el puesto donde se vende. **Las ventas descuentan solo del mostrador.**
+- Usa **`Trasladar productos`** para pasar cantidades entre lugares; el total de la sucursal no cambia.
+- La caja también puede pedirlo con una **Extracción de almacén**, que se mueve recién al autorizarse.
+- Si vendes desde varios puestos, crea un mostrador por cada uno. Cuando cada cajero tiene su propia caja, elige su mostrador al abrir el turno.
+
+> En los restaurantes, las recetas descuentan sus ingredientes del mostrador: mantén allí lo que la cocina va a usar.
+
+---
+
 ## 3. Paso 3: Ajustes por Conteo Físico y Mermas
 
 En **`Inventario y Kardex`** → botón **`Ajustar / Conteo`** mantienes alineado el sistema con lo que realmente hay en estantería y refrigeradores:
@@ -68,10 +81,12 @@ En **`Inventario y Kardex`** → pestaña **`Libro Mayor de Kardex`** ves el his
 | **Ajuste por Merma** | Por desperdicio registrado en inventario o por anular un pedido cuyo plato ya estaba cocinado (cuando la sucursal registra merma estricta). |
 | **Reversión por Anulación** | Cuando se anula un pedido cuyo plato todavía no se había preparado en cocina y los insumos regresan al almacén. |
 
-### Modos de Descuento al Vender (configurables en `Parámetros del Sistema`)
-1. **Automático Permisivo *(predeterminado)*:** Descuenta recetas al cobrar en POS; según la regla de stock negativo, puede avisar o permitir continuar sin frenar la caja.
-2. **Automático Estricto:** Impide completar la venta en POS si algún insumo de la receta no alcanza para cubrir las porciones pedidas.
-3. **Manual Aislado:** Desactiva el descuento automático al vender; el control se lleva por conteos físicos periódicos.
+### Política al agotarse
+Se define en la empresa y se puede ajustar por sucursal o por producto; gana la más específica.
+
+1. **Avisar y permitir *(predeterminada)*:** vende aunque no alcance y lo avisa.
+2. **Bloquear:** no deja vender si no alcanza lo que hay en el mostrador.
+3. **No controlar:** vender no descuenta stock.
 
 ### Ventas sin descontar
 
@@ -83,6 +98,8 @@ A veces una venta se cobra bien, pero su stock no se descuenta en ese momento. E
    - **Requiere atención:** los reintentos no alcanzaron. Soporte ya puede verla. Si faltaba stock, registra la compra o el ajuste pendiente y avisa a soporte.
 3. En **`Mostrar`**, elige **`Cubiertas por un conteo`** para ver los productos que no se descontaron porque un conteo posterior ya había corregido su stock.
 4. Pulsa **`Volver a Kardex y Bajas`** para regresar.
+
+El supervisor también ve estas ventas al revisar el turno en **`Supervisión de Ventas`**, antes de consolidarlo.
 
 ---
 
@@ -97,6 +114,6 @@ Para evitar confusiones en el uso diario de almacén:
 
 - [Catálogo de Platos, Combos, Extras y Fotos](./01_catalogo_platos_combos_y_fotos.md)
 - [Control de Caja, Gastos Menores y Arqueo](./04_control_de_caja_gastos_y_arqueo.md)
-- [Guía del Dueño: Finanzas, Personal y Reglas](./06_dueno_finanzas_personal_y_reglas.md)
+- [Guía del Dueño: Supervisión, Personal y Reglas](./06_dueno_finanzas_personal_y_reglas.md)
 - [Flujo de Recetas y Kardex (Procesos de Negocio)](../../business-processes/03-cocina-e-inventario/01_flujo_recetas_y_kardex.md)
 - [Flujo de Atención Móvil y Conteo de Inventario](../../business-processes/01-pos-y-atencion/02_flujo_atencion_movil_y_conteo_inventario.md)

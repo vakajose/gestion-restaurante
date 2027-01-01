@@ -74,10 +74,10 @@ Al avanzar verás la pantalla **`Resumen de tu Nuevo Restaurante`**. Pulsa **`Co
 ### Menú Lateral (según los permisos de tu cargo)
 - **Operaciones Diarias:**
   - **`Punto de Venta (POS)`**: cobrar pedidos en sala, para llevar, recoger o delivery.
-  - **`Control de Caja`**: abrir y cerrar tu turno en vivo, registrar gastos menores, anular pedidos y aprobar solicitudes.
+  - **`Control de Caja`**: abrir y cerrar tu turno en vivo, verificar tu mostrador, pedir gastos, anulaciones o productos del almacén y aprobar solicitudes.
 - **Gestión de Sucursal:**
   - **`Inventario y Kardex`**: cargar existencias iniciales, hacer conteos físicos/mermas y auditar el historial de movimientos.
-  - **`Finanzas y Arqueos`**: revisar cierres pasados, consolidar o reabrir turnos y descargar reportes CSV.
+  - **`Supervisión de Ventas`**: abrir la jornada, revisar, consolidar o reabrir turnos y descargar reportes CSV.
 - **Administración:**
   - **`Catálogo y Recetas`**: administrar platos, fotos, combos, grupos de extras, insumos y categorías.
   - **`Menús del Día`**: armar plantillas semanales del menú ejecutivo y activar qué ofrece hoy la sucursal.
@@ -102,5 +102,5 @@ Al avanzar verás la pantalla **`Resumen de tu Nuevo Restaurante`**. Pulsa **`Co
 
 - [Catálogo de Platos, Combos, Extras y Fotos](./01_catalogo_platos_combos_y_fotos.md)
 - [Manual del Cajero: Punto de Venta (POS)](./03_manual_cajero_pos.md)
-- [Guía del Dueño: Finanzas, Personal y Reglas](./06_dueno_finanzas_personal_y_reglas.md)
+- [Guía del Dueño: Supervisión, Personal y Reglas](./06_dueno_finanzas_personal_y_reglas.md)
 - [Flujo de Alta de Empresa y Onboarding (Procesos de Negocio)](../../business-processes/04-administracion-y-personal/02_flujo_alta_empresa_y_onboarding.md)

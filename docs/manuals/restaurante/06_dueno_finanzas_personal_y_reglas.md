@@ -1,5 +1,5 @@
 ---
-title: "Guía del Dueño: Finanzas, Personal, Roles y Reglas del Sistema"
+title: "Guía del Dueño: Supervisión, Personal, Roles y Reglas del Sistema"
 category: "end-user-manual"
 module: "erp"
 tags:
@@ -15,23 +15,24 @@ last_updated: "2026-11-17"
 status: "verified"
 ---
 
-# 🏛️ Guía del Dueño: Finanzas, Personal, Roles y Reglas
+# 🏛️ Guía del Dueño: Supervisión, Personal, Roles y Reglas
 
 > ⬅️ **Índice:** [Manuales del Restaurante](./README.md) | [Control de Caja, Gastos y Arqueo](./04_control_de_caja_gastos_y_arqueo.md) | [Insumos, Recetas y Kardex](./05_insumos_recetas_y_kardex.md)
 
-Manual de referencia para dueños y administradores generales sobre auditoría histórica financiera, sucursales, gestión de equipo y permisos, seguridad personal y las 20 reglas configurables de operación.
+Manual de referencia para dueños y administradores generales sobre auditoría histórica financiera, sucursales, gestión de equipo y permisos, seguridad personal y las reglas configurables de operación.
 
 ---
 
-## 1. Auditoría Histórica y Exportación (`Finanzas y Arqueos`)
+## 1. Supervisión de Ventas: jornadas, turnos y exportación
 
-Mientras `Control de Caja` muestra el turno en vivo, **`Finanzas y Arqueos`** es tu centro histórico para auditar cierres de días anteriores o de distintas sucursales:
+Mientras `Control de Caja` muestra el turno en vivo, en **`Supervisión de Ventas`** abres la jornada (**`Jornadas`**), revisas los turnos (**`Turnos`**) y resuelves solicitudes (**`Autorizaciones`**):
 
 1. **Filtros por Fecha y Criterios:** Usa los atajos rápidos (`Hoy`, `Esta Semana`, `Este Mes`) o un rango personalizado de fechas, y filtra por sucursal, cajero o estado del turno.
 2. **Inspección Completa (`Ver Detalle`):** Abre la ficha del turno mostrando el desglose de ventas por medio de pago (`Efectivo`, `Tarjeta`, `Pago QR`, `Transferencia`), gastos aprobados, pedidos anulados y la diferencia exacta del arqueo (`Sobrante` o `Faltante`).
 3. **Revisar un turno cerrado:** los turnos que cierran los cajeros quedan **En revisión**.
-   - **`Consolidar`**: aprueba el turno. Si hay sobrante o faltante, debes escribir una nota.
-   - **`Devolver`**: lo regresa al cajero para que corrija su conteo. Indica el motivo; lo verá en **`Mis Turnos`**.
+   - La revisión muestra la **caja** y el **mostrador** lado a lado, y avisa si alguna venta no descontó stock.
+   - **`Consolidar`**: aprueba el turno. Si hay sobrante o faltante, debes escribir una nota. El inventario se ajusta por la diferencia del mostrador.
+   - **`Devolver`**: regresa al cajero solo el cuadre que está mal, caja o mostrador. Indica el motivo; lo verá en **`Mis Turnos`**.
    - **`Reabrir`**: regresa a revisión un turno ya consolidado, indicando el motivo.
    - El detalle muestra el **historial**: quién abrió, cerró, devolvió o consolidó el turno, y cuándo.
 4. **Exportar a Excel/CSV:** Descarga el resumen consolidado de turnos o el detalle completo en archivo `.csv` para tu contabilidad externa.
@@ -75,7 +76,7 @@ Tocando tu nombre en la parte inferior del menú entras a **`Mi Perfil`**, dispo
 
 ---
 
-## 5. Las 20 Reglas en `Parámetros del Sistema`
+## 5. Las reglas principales en `Parámetros del Sistema`
 
 En **`Parámetros del Sistema`** ajustas el comportamiento del restaurante organizado por pestañas (`Todos`, `Punto de Venta`, `Inventario`, `Finanzas`, `Seguridad`, `General`).
 
@@ -84,8 +85,9 @@ En **`Parámetros del Sistema`** ajustas el comportamiento del restaurante organ
 
 | Categoría | Regla en Pantalla | Estado Real Hoy | Cómo impacta en tu operación |
 | :--- | :--- | :---: | :--- |
-| **Inventario** | **Modo de descuento de inventario** *(Empresa · Alta)* | ✅ Activo | Elige entre descuento automático permisivo, bloqueo estricto sin stock o control manual aislado. |
-| **Inventario** | **Permitir stock negativo** *(Empresa · Alta)* | ✅ Activo | Decide si las existencias pueden bajar de cero al vender sin carga previa. |
+| **Inventario** | **Política al Agotarse** *(Empresa / Sucursal · Alta)* | ✅ Activo | **`Avisar y permitir`** *(predeterminada)*, **`Bloquear`** o **`No controlar`**. Cada producto puede tener su propio ajuste. |
+| **Inventario** | **Stock Inicial del Mostrador** *(Sucursal · Media)* | ✅ Activo | Con qué empieza el día: lo que quedó al **último cierre** *(predeterminado)*, **reposición automática** hasta la cantidad diaria o **todo el stock** de los almacenes. |
+| **Inventario** | **Productos para Resumir la Reposición** *(Sucursal · Estándar)* | ✅ Activo | Desde cuántos productos (20) la reposición se muestra resumida. |
 | **Punto de Venta** | **Mostrar imágenes de platos en POS** *(Sucursal · Estándar)* | ✅ Activo | Vista inicial con fotos (`Galería`) o rápida de texto (`Compacto` / `Lista`) si el equipo aún no eligió preferencia local. |
 | **Punto de Venta** | **Modalidad predeterminada del POS** *(Sucursal · Estándar)* | 🔜 En conexión | Prepara la modalidad inicial sugerida; **en esta versión el POS siempre inicia en `En Sala`**. |
 | **Punto de Venta** | **Habilitar opción Recoger programado** *(Sucursal · Estándar)* | 🔜 En conexión | Prevista para mostrar/ocultar `Recoger`; **hoy el botón `Recoger` siempre está visible en el POS**. |

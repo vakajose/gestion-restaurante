@@ -25,8 +25,8 @@ export const DEFAULT_REPORT_DOCUMENT_CATALOG: ReportDocumentDefinition[] = [
     moduleName: 'Punto de Venta (POS)',
     reportType: 'SALES_RECEIPT',
     reportTypeName: 'Comprobante / Nota de Venta',
-    description: 'Ticket térmico o nota formal emitida al confirmar una venta en POS, Control de Caja y Finanzas.',
-    usedIn: 'POS · Control de Caja · Finanzas',
+    description: 'Ticket térmico o nota formal emitida al confirmar una venta en POS, Control de Caja y Supervisión de Ventas.',
+    usedIn: 'POS · Control de Caja · Supervisión de Ventas',
     supportedFormats: ['ROLL_58MM', 'ROLL_80MM', 'LETTER'],
     variables: [
       { key: 'company.legalName', label: 'Razón Social / Marca', group: 'Empresa', sampleValue: 'Mi Empresa S.R.L.' },

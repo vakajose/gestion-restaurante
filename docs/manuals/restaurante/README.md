@@ -41,9 +41,9 @@ Bienvenido al centro de guías prácticas para **dueños, administradores, cocin
 | **01** | [**Catálogo de Platos, Combos, Extras y Fotos**](./01_catalogo_platos_combos_y_fotos.md) | Uso de `Catálogo y Recetas`: categorías con emoji y código sugerido, platos por sucursal, recorte de fotos, grupos de extras y combos dinámicos. |
 | **02** | [**Menús del Día y Jornada de Sucursal**](./02_menus_del_dia_y_jornada_sucursal.md) | Uso de `Menús del Día`: plantillas para varios días, cupos vs stock ilimitado, venta suelta vs solo combo y control compartido de `Jornada de Servicio de Hoy`. |
 | **03** | [**Manual del Cajero: Punto de Venta (POS)**](./03_manual_cajero_pos.md) | Venta en `Punto de Venta (POS)`: modalidades de atención, combos y extras, calculadora de efectivo, ticket impreso y qué funciona sin internet hoy. |
-| **04** | [**Control de Caja, Gastos Menores y Arqueo**](./04_control_de_caja_gastos_y_arqueo.md) | Operación en vivo desde `Control de Caja`: abrir turno, caja única vs por cajero, gastos menores, anulaciones con PIN o cola remota y arqueo de cierre. |
+| **04** | [**Control de Caja, Gastos Menores y Arqueo**](./04_control_de_caja_gastos_y_arqueo.md) | Operación en vivo desde `Control de Caja`: abrir turno, caja única vs por cajero, verificar y contar el mostrador, gastos, extracciones y anulaciones, y cierre a ciegas. |
 | **05** | [**Insumos, Recetas, Conteos y Kardex**](./05_insumos_recetas_y_kardex.md) | Alta de insumos en `Catálogo y Recetas`, armado de recetas, carga única de stock inicial en `Inventario y Kardex`, ajustes físicos/mermas y movimientos. |
-| **06** | [**Guía del Dueño: Finanzas, Personal y Reglas**](./06_dueno_finanzas_personal_y_reglas.md) | Auditoría histórica y exportación en `Finanzas y Arqueos`, sucursales, diferencia entre `Gestión de Personal` y `Roles y Privilegios`, `Mi Perfil` y las 20 reglas de `Parámetros del Sistema`. |
+| **06** | [**Guía del Dueño: Supervisión, Personal y Reglas**](./06_dueno_finanzas_personal_y_reglas.md) | Jornadas, revisión de turnos y exportación en `Supervisión de Ventas`, sucursales, diferencia entre `Gestión de Personal` y `Roles y Privilegios`, `Mi Perfil` y las reglas principales de `Parámetros del Sistema`. |
 
 ---
 

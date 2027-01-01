@@ -220,8 +220,13 @@ Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y sali
 
 ![Control de Caja con turno abierto, ventas y gastos del día](/assets/wiki/screenshots/control_caja.webp)
 
+## Al abrir tu turno
+1. Ingresa el fondo inicial. Si cada cajero tiene su propia caja y hay varios mostradores, elige el tuyo: tus ventas descuentan de él.
+2. Si vendes productos con inventario, revisa en **Mostrador** que esté lo que indica la pantalla y anota lo que encuentres distinto. No se te carga: es el punto de partida de tu turno.
+
 ## Durante el turno
-- **Gastos de caja:** Registra compras de emergencia o pagos menores desde **Control de Caja** con **Registrar Gasto**. Si tu supervisor está contigo, elige **Autorizar ahora con PIN** y el gasto queda aprobado al instante. Si no, elige **Enviar solicitud** y quedará pendiente.
+- **Nueva solicitud:** Desde **Control de Caja** pides un **Gasto menor**, una **Anulación de venta** o una **Extracción de almacén** para reponer tu mostrador. Lo que pides al almacén se mueve recién cuando se autoriza.
+- **Gastos de caja:** Si tu supervisor está contigo, elige **Autorizar ahora con PIN** y el gasto queda aprobado al instante. Si no, elige **Enviar solicitud** y quedará pendiente.
 - **Autorizaciones:** En esta pestaña ves todas las solicitudes del turno. Pulsa **Autorizar con PIN** para que el supervisor las apruebe sin cerrar tu sesión.
 - **Mis Turnos:** Consulta tus turnos ya cerrados y si quedaron cuadrados, con sobrante o con faltante. Solo ves los tuyos.
 - **Reimpresión de tickets:** Desde el historial de ventas del turno o detalle de caja puedes volver a imprimir cualquier comprobante en segundos.
@@ -242,13 +247,17 @@ Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y sali
 1. Resuelve las autorizaciones pendientes: mientras quede alguna, no podrás cerrar el turno.
 2. Pulsa **Cerrar turno**. Las ventas y los movimientos se pausan mientras cuentas.
 3. Cuenta todo el efectivo de la gaveta, incluido el fondo inicial, y escribe el total.
-4. Revisa el monto y pulsa **Confirmar cierre**. Recién entonces verás el efectivo esperado y la diferencia.
-5. El turno queda **En revisión** hasta que un supervisor lo consolide.
+4. Si el turno cuenta mostrador, anota lo que queda de cada producto. Cuando anotes **0**, explica por qué.
+5. Revisa y pulsa **Confirmar cierre**. Recién entonces verás lo esperado y las diferencias, en la caja y en el mostrador.
+6. El turno queda **En revisión** hasta que un supervisor lo consolide.
 
 > CONSEJO: ¿Te interrumpieron? Pulsa **Guardar y seguir después** y luego **Continuar cierre**. Para volver a vender, pulsa **Cancelar cierre**.
 
 ??? Mi turno aparece como Devuelto
-Un supervisor pidió corregir el conteo. Entra a **Mis Turnos**, pulsa **Corregir conteo**, lee el motivo y confirma el monto correcto.
+Un supervisor pidió corregir el conteo de la caja, del mostrador o de ambos. Entra a **Mis Turnos**, pulsa **Corregir conteo**, lee el motivo y corrige solo lo que anotaste mal.
+
+??? No puedo elegir un mostrador
+Está ocupado por el turno de otra persona. Elige uno libre o pide a tu supervisor que revise los turnos abiertos.
 
 ??? El botón para cerrar el turno está bloqueado
 Queda al menos una autorización pendiente. Pulsa **Revisar autorizaciones**, resuélvela con el PIN del supervisor y vuelve a cerrar.
@@ -305,30 +314,39 @@ En **Catálogo** administras todo lo que vendes en cada sucursal y decides cómo
   },
   {
     id: 'jornadas-consolidacion-finanzas',
-    title: 'Jornadas diarias y cierre consolidado en Finanzas',
+    title: 'Jornadas y revisión de turnos en Supervisión de Ventas',
     shortTitle: 'Jornadas diarias',
     track: 'area',
     areaId: 'pos-caja',
     category: 'Caja y Arqueos',
-    summary: 'Cómo abrir la jornada comercial de la sucursal, supervisar turnos activos y generar el consolidado diario.',
+    summary: 'Cómo abrir la jornada, reponer los mostradores, revisar cada turno y cerrar el día.',
     readTime: '3 min',
     audience: 'Encargado / Admin',
     icon: 'chart-square',
-    ctaLabel: 'Ir a Finanzas',
+    ctaLabel: 'Ir a Supervisión de Ventas',
     ctaRoute: '/finance',
     goal: 'Consolidar todos los turnos de la sucursal en un solo cierre diario limpio.',
-    tags: ['jornada', 'finanzas', 'consolidado', 'turnos', 'arqueo'],
+    tags: ['jornada', 'supervision', 'finanzas', 'consolidado', 'turnos', 'arqueo', 'reposicion'],
     verticals: ['ALL'],
     anyPermissions: ['finance:shifts', 'finance:shifts_supervisor', 'finance:reports'],
     markdown: `
-# Jornadas Operativas en Finanzas
+# Jornadas y turnos en Supervisión de Ventas
 
 Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo día operativo y permiten consolidar los resultados al cierre.
 
 ## Cómo abrir una Jornada
-1. Ingresa a **Finanzas y Arqueos** en la pestaña de **Jornadas**.
+1. Ingresa a **Supervisión de Ventas**, en la sección **Jornadas**.
 2. Selecciona **Catálogo Completo** o combina una o más **Listas de Venta** compatibles para el servicio del día.
 3. Si la sucursal tiene habilitada la apertura automática, cuando el primer cajero abra su turno el sistema tomará la lista sugerida para hoy o el catálogo completo sin pasos extra.
+
+## Reponer los mostradores
+Si la sucursal usa reposición automática, al abrir la jornada verás qué se trasladará de los almacenes a cada mostrador. Puedes **Confirmar**, **Ajustar en Inventario** o **Continuar sin reponer**. La cantidad diaria de cada producto se define en **Inventario**, en **Almacenes y Mostradores**.
+
+## Revisar los turnos
+- En **Turnos** aparecen primero los que están **En revisión**, con la caja y el mostrador lado a lado.
+- Si algo está mal anotado, devuelve solo ese cuadre y explica por qué. El cajero lo corrige.
+- Si hay diferencia, escribe una nota para consolidar. El inventario se ajusta por la diferencia.
+- Si alguna venta no descontó stock, verás un aviso en el turno antes de consolidar.
 
 ## Cierre seguro y Consolidado General
 - Por control financiero, el sistema impide cerrar la jornada si queda algún turno **abierto**, **en cierre** o **devuelto**.
@@ -344,7 +362,7 @@ Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo d�
     track: 'area',
     areaId: 'inventario-almacen',
     category: 'Inventario y Stock',
-    summary: 'Panorama inicial de cómo se organiza tu almacén en cuatro secciones y cómo se conecta con tus ventas y reportes.',
+    summary: 'Panorama inicial de cómo se organiza tu almacén en cinco secciones y cómo se conecta con tus ventas y reportes.',
     readTime: '3 min',
     audience: 'Admin / Almacén',
     icon: 'box-minimalistic',
@@ -361,12 +379,17 @@ Las **Jornadas** agrupan todos los turnos de caja de una sucursal en un mismo d�
 
 ![Inventario y Almacén con stock, lotes y alerta de vencimiento](/assets/wiki/screenshots/inventario_lotes.webp)
 
-El módulo de **Inventario y Almacén** reúne todas tus existencias en un solo lugar, dividido en **cuatro secciones** que coinciden con el menú superior de la pantalla. Aquí tienes la vista general y el acceso rápido a la guía detallada de cada una:
+El módulo de **Inventario y Almacén** reúne todas tus existencias en un solo lugar, dividido en **cinco secciones** que coinciden con el menú superior de la pantalla. Aquí tienes la vista general y el acceso rápido a la guía detallada de cada una:
 
 1. **Stock y Artículos:** Crea tus categorías, registra artículos uno por uno (o con **Alta Masiva** por Excel y escáner) y elige cuáles también se venden directo en el mostrador.
 2. **Compras y Lotes:** Registra ingresos rápidos o compras con factura/recibo, convierte cajas a unidades sueltas y lleva el control de lote y vencimiento.
 3. **Conteo Físico:** Audita estanterías en modo normal o **Conteo Ciego**, escanea cada producto y aplica las diferencias encontradas al saldo real.
 4. **Cargas y Bajas:** Consulta el historial completo de movimientos y registra consumos internos, mermas, productos vencidos o ingresos excepcionales.
+5. **Almacenes y Mostradores:** Separa lo guardado de lo que está a la venta, traslada productos entre lugares y define cuánto reponer cada día en el mostrador.
+
+## Almacén y mostrador
+- El **almacén** guarda mercadería; el **mostrador** es el puesto donde se vende. Tus ventas descuentan del mostrador.
+- Para surtirlo, usa **Trasladar productos**, o deja que la caja lo pida con una **Extracción de almacén**. El total de la sucursal no cambia.
 
 ## Reportes de Inventario en el Centro de Reportes
 - **Existencias y Valorización:** Saldos por categoría y naturaleza, con opción de vista **consolidada multi-sucursal**.

@@ -65,7 +65,7 @@ En la barra superior del POS seleccionas primero **cómo se entrega el pedido**:
    - Los **tiempos del Menú del Día** (por ejemplo *Sopa* y *Segundo*), listando las opciones disponibles hoy según el Menú del Día activo.
 
 > [!TIP]
-> Si la sucursal controla existencias en modo estricto y falta un insumo de la receta de algún plato, el sistema te avisará al intentar confirmar el cobro para evitar vender porciones sin inventario.
+> Si la política al agotarse es **Bloquear** y en tu mostrador falta un producto o un ingrediente, el sistema te avisará al intentar confirmar el cobro para evitar vender porciones sin inventario.
 
 ---
 

@@ -12,7 +12,7 @@
   <rect x="1" y="1" width="958" height="278" rx="19" fill="none" stroke="#d5dee9" stroke-width="1.5"/>
 
   <text x="36" y="42" font-family="DM Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#1e293b">Ciclo diario de tu turno de caja</text>
-  <text x="36" y="62" font-family="DM Sans, Arial, sans-serif" font-size="12" fill="#64748b">Desde la apertura con efectivo inicial hasta el cierre consolidado de la jornada</text>
+  <text x="36" y="62" font-family="DM Sans, Arial, sans-serif" font-size="12" fill="#64748b">Desde la apertura hasta la revisión del supervisor. El mostrador aparece si vendes productos con inventario</text>
 
   <!-- 1 -->
   <g filter="url(#sh)">
@@ -20,8 +20,8 @@
     <rect x="36" y="100" width="160" height="8" rx="4" fill="#5d87ff"/>
     <text x="54" y="132" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#325ad8">1. APERTURA</text>
     <text x="54" y="156" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Abrir turno</text>
-    <text x="54" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Ingresa el fondo</text>
-    <text x="54" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">inicial de efectivo</text>
+    <text x="54" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Fondo inicial y</text>
+    <text x="54" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">revisa tu mostrador</text>
   </g>
 
   <line x1="196" y1="158" x2="218" y2="158" stroke="#5d87ff" stroke-width="2" marker-end="url(#arr-b)"/>
@@ -43,9 +43,9 @@
     <rect x="428" y="100" width="172" height="116" rx="16" fill="#fffbeb" stroke="#ffae1f" stroke-width="2"/>
     <rect x="428" y="100" width="172" height="8" rx="4" fill="#ffae1f"/>
     <text x="446" y="132" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#b45309">3. CONTROL</text>
-    <text x="446" y="156" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Gastos y ajustes</text>
-    <text x="446" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Registra salidas, retiros</text>
-    <text x="446" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">o reimprime tickets</text>
+    <text x="446" y="156" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Pedir y autorizar</text>
+    <text x="446" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Gastos, anulaciones</text>
+    <text x="446" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">y pedidos al almacén</text>
   </g>
 
   <line x1="600" y1="158" x2="622" y2="158" stroke="#5d87ff" stroke-width="2" marker-end="url(#arr-b)"/>
@@ -54,10 +54,10 @@
   <g filter="url(#sh)">
     <rect x="628" y="100" width="148" height="116" rx="16" fill="#ffffff" stroke="#5d87ff" stroke-width="2"/>
     <rect x="628" y="100" width="148" height="8" rx="4" fill="#5d87ff"/>
-    <text x="646" y="132" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#325ad8">4. ARQUEO</text>
+    <text x="646" y="132" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#325ad8">4. CIERRE</text>
     <text x="646" y="156" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Cerrar turno</text>
-    <text x="646" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Cuenta efectivo real</text>
-    <text x="646" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">y revisa diferencias</text>
+    <text x="646" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Cuenta la caja</text>
+    <text x="646" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">y el mostrador</text>
   </g>
 
   <line x1="776" y1="158" x2="798" y2="158" stroke="#5d87ff" stroke-width="2" marker-end="url(#arr-b)"/>
@@ -66,12 +66,12 @@
   <g filter="url(#sh)">
     <rect x="804" y="100" width="120" height="116" rx="16" fill="#fff3eb" stroke="#ea580c" stroke-width="2"/>
     <rect x="804" y="100" width="120" height="8" rx="4" fill="#ea580c"/>
-    <text x="820" y="132" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">5. CIERRE</text>
-    <text x="820" y="156" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Jornada</text>
-    <text x="820" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Consolidado</text>
-    <text x="820" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">del día</text>
+    <text x="820" y="132" font-family="DM Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">5. REVISIÓN</text>
+    <text x="820" y="156" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b">Consolidar</text>
+    <text x="820" y="176" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">Lo hace tu</text>
+    <text x="820" y="192" font-family="DM Sans, Arial, sans-serif" font-size="11.5" fill="#475569">supervisor</text>
   </g>
 
   <rect x="36" y="236" width="888" height="24" rx="7" fill="#ffffff" stroke="#e2e8f0"/>
-  <text x="480" y="252" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Consejo: asegúrate de cerrar todos los turnos abiertos antes de consolidar la jornada en Finanzas y Arqueos.</text>
+  <text x="480" y="252" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="11" fill="#475569">Consejo: la jornada se cierra cuando ningún turno queda abierto, en cierre o devuelto.</text>
 </svg>

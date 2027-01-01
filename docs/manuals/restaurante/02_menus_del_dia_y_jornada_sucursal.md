@@ -69,7 +69,19 @@ En la misma gestión de la plantilla puedes **vincular combos** previamente arma
 
 ---
 
-## 5. Cierre del Día y Restricción Sin Internet
+## 5. Reponer el mostrador al abrir la jornada
+
+La jornada se abre desde **`Supervisión de Ventas`** → **`Jornadas`**. Si la sucursal usa **Reposición automática** o **Todo el stock** (regla *Stock Inicial del Mostrador*), antes de confirmar verás qué se trasladará de los almacenes a cada mostrador:
+
+- **`Confirmar`**: hace los traslados y abre la jornada.
+- **`Ajustar en Inventario`**: te lleva a cambiar cantidades y vuelves a la jornada.
+- **`Continuar sin reponer`**: queda anotado que no se repuso; puedes hacerlo después con **`Reponer`**.
+
+La cantidad diaria de cada producto se define en **`Inventario`** → **`Almacenes y Mostradores`** → **`Reposición`** del mostrador.
+
+---
+
+## 6. Cierre del Día y Restricción Sin Internet
 
 - **Cierre de jornada:** Al finalizar el día y cerrar los turnos de caja, la jornada queda cerrada y al día siguiente inicia limpia según tu regla de apertura automática o activación manual.
 - **Conexión requerida:** Hoy en día, las consultas y descuentos de cupos de **`Menús del Día`** y combos requieren **conexión a internet activa** para coordinar en tiempo real los cupos compartidos entre cajas.
