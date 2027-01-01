@@ -1,10 +1,12 @@
 package com.restaurant.app.modules.inventory.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.restaurant.app.core.common.domain.Branch;
@@ -145,10 +147,27 @@ class OwnCounterIntegrationTest {
     }
 
     @Test
-    @DisplayName("Con un solo mostrador, los turnos propios siguen compartiéndolo")
-    void oneCounterKeepsWorkingAsBefore() throws Exception {
+    @DisplayName("Con un solo mostrador, el segundo cajero no abre turno propio hasta que haya otro")
+    void oneCounterAllowsOneOwnShift() throws Exception {
         createDish("Soda", createItem("SODA", 10));
+        assertThat(open(ana, null).get("counterId").asText()).isEqualTo(counterId().toString());
 
+        JsonNode offered = offeredTo(beto);
+        assertThat(offered.get("selectable").asBoolean()).isTrue();
+        assertThat(offered.get("suggestedId").isNull()).isTrue();
+        assertThat(offered.get("counters").get(0).get("busy").asBoolean()).isTrue();
+        send(post("/api/v1/finance/shifts/open"), beto, openBody(null))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value(containsString("mostrador")));
+
+        id(ok(send(post("/api/v1/inventory/warehouses?branchId=" + branchId), admin,
+            "{\"name\":\"Mostrador 2\",\"type\":\"COUNTER\"}")));
+        assertThat(open(beto, null).get("counterId").isNull()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Un negocio que no cuadra mostrador abre sus turnos propios sin puesto")
+    void withoutLinkedProductsShiftsNeedNoCounter() throws Exception {
         assertThat(offeredTo(ana).get("selectable").asBoolean()).isFalse();
         assertThat(open(ana, null).get("counterId").isNull()).isTrue();
         assertThat(open(beto, null).get("counterId").isNull()).isTrue();

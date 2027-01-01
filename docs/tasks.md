@@ -100,7 +100,7 @@ last_updated: "2026-12-31"
   - [x] **Etapa 5, extracción de almacén (`V72`):** *Nueva solicitud* en Caja (reemplaza a *Gastos*), extracción con autorización que mueve el stock al aprobarse, lista en el cuadre del cajero y del supervisor, y permiso `inventory:extraction_request`. Probada contra PostgreSQL 19.
     - Las E2E que usan la sección Gastos se ajustan en la etapa 6.
   - [x] **Etapa 5, reposición al abrir la jornada (`V73`):** parámetros *Stock Inicial del Mostrador* (A, B, C) y límite para resumir (20), configuración diaria por mostrador en Inventario, paso en *Abrir jornada* con *Confirmar*, *Ajustar en Inventario* y *Continuar sin reponer*, traslados automáticos y registro de quién repuso. Probada contra PostgreSQL 19.
-  - [x] **Etapa 5, mostradores propios (`V74`):** en modalidad individual y con dos o más mostradores, cada turno elige uno libre al abrir (preseleccionado el último), y ventas, anulaciones, disponibilidad, conteo y extracciones usan ese mostrador. Con un solo mostrador nada cambia (caso pendiente de decisión en la especificación, §11). Probada contra PostgreSQL 19.
+  - [x] **Etapa 5, mostradores propios (`V74`):** en modalidad individual, cada turno elige un mostrador libre al abrir (preseleccionado el último), y ventas, anulaciones, disponibilidad, conteo y extracciones usan ese mostrador. Con un solo mostrador nada cambia (caso pendiente de decisión en la especificación, §11). Probada contra PostgreSQL 19. Sin uno libre no se abre, aunque haya un solo mostrador (decidido el 01/01/2027); solo donde hay cuadre de mostrador.
   - [x] **Etapa 5, descuentos fallidos en la revisión:** la revisión del turno avisa qué ventas no descontaron stock y si se siguen reintentando o requieren atención.
   - [x] **Etapa 6, cierre:** E2E al día (`47/47` sobre base limpia), manuales del restaurante, Wiki, diagrama del ciclo de turno y nombres *Supervisión de Ventas* en pantallas.
     - Casos sin definir (§11 de la especificación): cuándo se ofrece el paso y de qué almacén se toma.
@@ -111,6 +111,7 @@ last_updated: "2026-12-31"
 - [ ] **TASK-1146 [CORE/ARQ] [ANÁLISIS] *(futura)*:** Evaluar qué conceptos suben a nivel de empresa y cuáles quedan por sucursal (disciplinas, entre otros). Mientras tanto, un plan de varias sucursales solo admite disciplinas comunes a todas (decidido el 31/12/2026).
 - [ ] **TASK-1149 [INVENTORY] [FULLSTACK] *(decidida el 31/12/2026, sin sprint asignado)*:** Elegir el lugar (mostrador o almacén) al recibir mercadería: compras, carga inicial, importación y sobrantes. El mostrador queda por defecto.
 - [ ] **TASK-1150 [INVENTORY/FINANCE] [ANÁLISIS] *(futura)*:** Revisar el cuadre de mostrador al cerrar: qué productos se cuentan (hoy todos, ingredientes incluidos) y si debe ser obligatorio u opcional por empresa, para quienes trabajan con todo el almacén.
+- [ ] **TASK-1151 [INVENTORY/FINANCE] [FULLSTACK] *(futura)*:** Permitir, por configuración, que un cajero con turno individual se sume a un mostrador ya ocupado y quede compartido. Hoy sin mostrador libre no puede abrir turno.
 - [ ] **TASK-1118 [INVENTORY/CATALOG/AUTO-PARAM] [BACKEND/FRONTEND] *(retenida en Sprint 11)*:** Evaluar e implementar **Opción C** parametrizable por empresa (`inventory.auto_publish_merchandise_to_catalog`, default `false` para restaurantes y activable en gimnasios/retail).
 
 ---

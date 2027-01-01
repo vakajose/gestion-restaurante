@@ -8,6 +8,6 @@ public interface SalesCounterDirectory {
 
     record Counter(UUID id, String name) {}
 
-    /** Mostradores activos, con el principal primero. */
+    /** Mostradores activos, con el principal primero. Vacío si el negocio no cuadra mostrador. */
     List<Counter> activeCounters(UUID tenantId, UUID branchId);
 }

@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.catalog;
 
+import com.restaurant.app.modules.inventory.internal.warehouse.application.WarehouseService;
+import com.restaurant.app.modules.inventory.internal.warehouse.domain.WarehouseType;
 import com.restaurant.app.modules.inventory.internal.countercount.application.CounterCountService;
 import com.restaurant.app.support.CounterCounting;
 import com.restaurant.app.core.common.domain.Branch;
@@ -79,6 +81,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @ActiveProfiles("test")
 class DailyMenuAndServiceSessionIntegrationTests {
+
+    @Autowired
+    private WarehouseService warehouses;
 
     @Autowired
     private WebApplicationContext context;
@@ -232,6 +237,7 @@ class DailyMenuAndServiceSessionIntegrationTests {
         assertThat(configuredSession.status()).isEqualTo("CONFIGURED");
 
         // 4. Cajero 1 y Cajero 2 abren turno -> ambos quedan vinculados a la MISMA jornada
+        warehouses.create(tenantId, isolatedBranchId, "Mostrador 2", WarehouseType.COUNTER);
         UUID cashier1 = UUID.randomUUID();
         TenantContextHolder.set(new TenantContext(tenantId, isolatedBranchId, cashier1, "cajero1", "CASHIER"));
         CashShiftDto shift1 = financePublicApi.openShift(new OpenShiftRequest(isolatedBranchId, new BigDecimal("100.00")));

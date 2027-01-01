@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.finance.internal;
 
+import com.restaurant.app.modules.inventory.internal.warehouse.application.WarehouseService;
+import com.restaurant.app.modules.inventory.internal.warehouse.domain.WarehouseType;
 import com.restaurant.app.modules.inventory.internal.countercount.application.CounterCountService;
 import com.restaurant.app.support.CounterCounting;
 import com.restaurant.app.core.common.domain.Branch;
@@ -61,6 +63,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @Transactional
 class CashShiftServiceTest {
+
+    @Autowired
+    private WarehouseService warehouses;
 
     @Autowired
     private CounterCountService counterCounts;
@@ -411,6 +416,9 @@ class CashShiftServiceTest {
         AppUser cashier2 = new AppUser(tenantId, branchId, "cajero2", "cajero2@restaurant.com", "hash", "CASHIER");
         cashier2 = appUserRepository.save(cashier2);
         UUID cashier2Id = cashier2.getId();
+
+        // Cada turno propio necesita su mostrador
+        warehouses.create(tenantId, branchId, "Mostrador 2", WarehouseType.COUNTER);
 
         // 1. Cajero 1 abre su turno
         TenantContextHolder.set(new TenantContext(tenantId, branchId, cashierId, "cajero1", "CASHIER"));

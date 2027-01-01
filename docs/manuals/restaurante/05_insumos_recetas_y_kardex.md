@@ -51,7 +51,7 @@ En **`Inventario`** → **`Almacenes y Mostradores`**:
 - El **almacén** guarda mercadería y el **mostrador** es el puesto donde se vende. **Las ventas descuentan solo del mostrador.**
 - Usa **`Trasladar productos`** para pasar cantidades entre lugares; el total de la sucursal no cambia.
 - La caja también puede pedirlo con una **Extracción de almacén**, que se mueve recién al autorizarse.
-- Si vendes desde varios puestos, crea un mostrador por cada uno. Si cada cajero tiene su propia caja, el administrador debe crear **un mostrador para cada cajero**; cada uno elige el suyo al abrir el turno.
+- Si vendes desde varios puestos, crea un mostrador por cada uno. Si cada cajero tiene su propia caja, el administrador debe crear **un mostrador para cada cajero**: sin un mostrador libre, no se puede abrir turno.
 
 > En los restaurantes, las recetas descuentan sus ingredientes del mostrador: mantén allí lo que la cocina va a usar.
 

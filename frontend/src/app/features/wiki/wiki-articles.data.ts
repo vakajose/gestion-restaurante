@@ -221,7 +221,7 @@ Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y sali
 ![Control de Caja con turno abierto, ventas y gastos del día](/assets/wiki/screenshots/control_caja.webp)
 
 ## Al abrir tu turno
-1. Ingresa el fondo inicial. Si cada cajero tiene su propia caja y hay varios mostradores, elige el tuyo: tus ventas descuentan de él.
+1. Ingresa el fondo inicial. Si cada cajero tiene su propia caja, elige tu mostrador: tus ventas descuentan de él. Si no queda ninguno libre, pide al administrador que cree otro.
 2. Si vendes productos con inventario, revisa en **Mostrador** que esté lo que indica la pantalla y anota lo que encuentres distinto. No se te carga: es el punto de partida de tu turno.
 
 ## Durante el turno

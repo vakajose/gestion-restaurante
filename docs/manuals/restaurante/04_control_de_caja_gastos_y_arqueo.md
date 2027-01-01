@@ -29,7 +29,7 @@ En **`Control de Caja`** administras la operación **en vivo** del turno actual:
 Antes de cobrar debes abrir turno. Puedes hacerlo desde **`Control de Caja`** o directamente desde el **POS**: en ambos lugares se abre el mismo panel lateral **`Abrir turno de caja`**.
 
 1. Ingresa el **Fondo inicial en gaveta (Bs.)** (el sencillo/cambio con el que arranca el cajón) o toca uno de los importes rápidos, y pulsa **`Abrir turno`**. No tienes que elegir menú: la lista de ventas del día la define el administrador en la Jornada.
-2. **Tu mostrador:** si cada cajero tiene su propia caja y la sucursal tiene dos o más mostradores, elige uno libre. Aparece seleccionado el último que usaste. Tus ventas descuentan de ese mostrador.
+2. **Tu mostrador:** si cada cajero tiene su propia caja, elige un mostrador libre. Aparece seleccionado el último que usaste y tus ventas descuentan de él. Si no queda ninguno libre, no puedes abrir turno: el administrador debe crear otro.
 3. Según cómo esté configurado el restaurante en `Parámetros del Sistema`:
    - **Una sola caja por sucursal vs Caja individual por cajero:** Si trabajan con caja compartida, hay un único turno abierto por sucursal; si trabajan con caja individual, cada cajero abre y rinde su propio turno independiente (y el encargado puede elegir en pantalla qué turno activo supervisar).
    - **Quién puede abrir:** Puede estar habilitado para todos los cajeros autorizados o restringido únicamente a supervisores.

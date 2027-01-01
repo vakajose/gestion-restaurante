@@ -97,7 +97,7 @@ En **`Parámetros del Sistema`** ajustas el comportamiento del restaurante organ
 | **Finanzas** | **Monto máximo de gasto en caja chica** *(Sucursal · Media)* | ✅ Activo | Tope por gasto pagado con efectivo del cajón (por defecto Bs. 100,00). |
 | **Finanzas** | **Exigir PIN / autorización al anular pedidos** *(Empresa · Alta)* | ✅ Activo | Toda anulación requiere que un supervisor la autorice, con su PIN en la caja o desde su sesión. El administrador se autoriza solo. |
 | **Finanzas** | **Política de apertura de turno de caja** *(Sucursal · Media)* | ✅ Activo | Permite abrir turno a todos los cajeros autorizados o solo a supervisores. |
-| **Finanzas** | **Modo de concurrencia de turnos en sucursal** *(Sucursal · Alta)* | ✅ Activo | Un solo turno compartido por sucursal o turnos independientes por cada cajero. |
+| **Finanzas** | **Modo de concurrencia de turnos en sucursal** *(Sucursal · Alta)* | ✅ Activo | Un solo turno compartido por sucursal o turnos independientes por cada cajero; en este caso cada uno necesita su propio mostrador. |
 | **Finanzas** | **Permitir auto-aprobación de gastos propios** *(Sucursal · Media)* | ✅ Activo | Por control dual está desactivado para cajeros; el Administrador de Empresa siempre auto-aprueba sus propios gastos. |
 | **Finanzas** | **Apertura automática de jornada con Toda la Carta** *(Sucursal · Alta)* | ✅ Activo | Al abrir el primer turno del día habilita de inmediato **`Toda la Carta`** si aún no se activó un Menú del Día. |
 | **Seguridad** | **Exigir correo electrónico al crear personal** *(Empresa · Alta)* | ✅ Activo | Define si el correo electrónico es obligatorio o puede omitirse al registrar cajeros o cocineros. |
