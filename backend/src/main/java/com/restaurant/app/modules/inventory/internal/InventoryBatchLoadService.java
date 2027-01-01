@@ -207,6 +207,7 @@ class InventoryBatchLoadService {
         List<StockLedgerEngine.InboundResult> ledgerResults = stockLedgerEngine.processInboundBatch(
             tenantId,
             branchId,
+            request.warehouseId(),
             ledgerCommands,
             savedHeader.getId(),
             userId

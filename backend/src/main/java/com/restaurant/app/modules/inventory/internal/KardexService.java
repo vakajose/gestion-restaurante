@@ -10,6 +10,8 @@ import com.restaurant.app.core.inventory.api.SellableConsumptionSpec;
 import com.restaurant.app.core.recovery.api.ProcessRecovery;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.WarehouseStore;
+import com.restaurant.app.modules.inventory.internal.warehouse.domain.Warehouse;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
 import com.restaurant.app.modules.inventory.api.InventoryItemNature;
 import com.restaurant.app.modules.inventory.api.InventoryLotReportDto;
@@ -62,6 +64,7 @@ class KardexService implements InventoryPublicApi {
     private static final DateTimeFormatter SALE_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final BranchStockRepository branchStockRepository;
+    private final WarehouseStore warehouseStore;
     private final KardexMovementRepository kardexMovementRepository;
     private final InventoryItemRepository inventoryItemRepository;
     private final InventoryCategoryRepository inventoryCategoryRepository;
@@ -77,6 +80,7 @@ class KardexService implements InventoryPublicApi {
 
     KardexService(
         BranchStockRepository branchStockRepository,
+        WarehouseStore warehouseStore,
         KardexMovementRepository kardexMovementRepository,
         InventoryItemRepository inventoryItemRepository,
         InventoryCategoryRepository inventoryCategoryRepository,
@@ -91,6 +95,7 @@ class KardexService implements InventoryPublicApi {
         ProcessRecovery processRecovery
     ) {
         this.branchStockRepository = branchStockRepository;
+        this.warehouseStore = warehouseStore;
         this.kardexMovementRepository = kardexMovementRepository;
         this.inventoryItemRepository = inventoryItemRepository;
         this.inventoryCategoryRepository = inventoryCategoryRepository;
@@ -312,7 +317,8 @@ class KardexService implements InventoryPublicApi {
     @Override
     @Transactional(readOnly = true)
     public Optional<BigDecimal> getAvailableStock(UUID tenantId, UUID branchId, UUID inventoryItemId) {
-        return branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, inventoryItemId)
+        return branchStockRepository.findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(
+                tenantId, branchId, stockLedgerEngine.salesPointOf(tenantId, branchId), inventoryItemId)
             .map(BranchStock::getCurrentQuantity);
     }
 
@@ -328,18 +334,21 @@ class KardexService implements InventoryPublicApi {
         ExpiredLotPolicy policy = stockLedgerEngine.resolveExpiredLotPolicy(tenantId, branchId);
         if (item.isTrackLots() && item.isTrackExpiration() && policy == ExpiredLotPolicy.BLOCK_AUTO_DISPATCH) {
             LocalDate branchToday = stockLedgerEngine.resolveBranchToday(branchId);
+            UUID salesPoint = stockLedgerEngine.salesPointOf(tenantId, branchId);
             List<InventoryLot> lots = inventoryLotRepository
                 .findByTenantIdAndBranchIdAndInventoryItemIdAndCurrentQuantityGreaterThanOrderByCreatedAtAsc(
                     tenantId, branchId, inventoryItemId, BigDecimal.ZERO
                 );
             BigDecimal sum = lots.stream()
+                .filter(l -> salesPoint.equals(l.getWarehouseId()))
                 .filter(l -> l.getExpirationDate() == null || !l.getExpirationDate().isBefore(branchToday))
                 .map(InventoryLot::getCurrentQuantity)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(4, RoundingMode.HALF_UP);
             return Optional.of(sum);
         }
-        return branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, inventoryItemId)
+        return branchStockRepository.findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(
+                tenantId, branchId, stockLedgerEngine.salesPointOf(tenantId, branchId), inventoryItemId)
             .map(BranchStock::getCurrentQuantity);
     }
 
@@ -408,39 +417,34 @@ class KardexService implements InventoryPublicApi {
             UUID rowId;
             Instant lastUpdated;
 
-            if (consolidated) {
-                qty = BigDecimal.ZERO;
-                totalVal = BigDecimal.ZERO;
-                BigDecimal positiveQty = BigDecimal.ZERO;
-                BigDecimal positiveVal = BigDecimal.ZERO;
-                Instant maxUpdated = null;
-                for (BranchStock bs : itemStocks) {
-                    BigDecimal bQty = bs.getCurrentQuantity() != null ? bs.getCurrentQuantity() : BigDecimal.ZERO;
-                    BigDecimal bCost = bs.getAverageUnitCost() != null ? bs.getAverageUnitCost() : BigDecimal.ZERO;
-                    qty = qty.add(bQty);
-                    totalVal = totalVal.add(bQty.multiply(bCost));
-                    if (bQty.compareTo(BigDecimal.ZERO) > 0) {
-                        positiveQty = positiveQty.add(bQty);
-                        positiveVal = positiveVal.add(bQty.multiply(bCost));
-                    }
-                    if (bs.getLastUpdated() != null && (maxUpdated == null || bs.getLastUpdated().isAfter(maxUpdated))) {
-                        maxUpdated = bs.getLastUpdated();
-                    }
+            qty = BigDecimal.ZERO;
+            totalVal = BigDecimal.ZERO;
+            BigDecimal positiveQty = BigDecimal.ZERO;
+            BigDecimal positiveVal = BigDecimal.ZERO;
+            Instant maxUpdated = null;
+            for (BranchStock bs : itemStocks) {
+                BigDecimal bQty = bs.getCurrentQuantity() != null ? bs.getCurrentQuantity() : BigDecimal.ZERO;
+                BigDecimal bCost = bs.getAverageUnitCost() != null ? bs.getAverageUnitCost() : BigDecimal.ZERO;
+                qty = qty.add(bQty);
+                totalVal = totalVal.add(bQty.multiply(bCost));
+                if (bQty.compareTo(BigDecimal.ZERO) > 0) {
+                    positiveQty = positiveQty.add(bQty);
+                    positiveVal = positiveVal.add(bQty.multiply(bCost));
                 }
-                avgCost = positiveQty.compareTo(BigDecimal.ZERO) > 0
-                    ? positiveVal.divide(positiveQty, 4, RoundingMode.HALF_UP)
-                    : (item.getBaseUnitCost() != null ? item.getBaseUnitCost() : BigDecimal.ZERO);
-                rowId = null;
-                lastUpdated = maxUpdated != null ? maxUpdated : item.getUpdatedAt();
-            } else {
-                BranchStock bs = itemStocks.isEmpty() ? null : itemStocks.getFirst();
-                qty = bs != null && bs.getCurrentQuantity() != null ? bs.getCurrentQuantity() : BigDecimal.ZERO;
-                avgCost = bs != null && bs.getAverageUnitCost() != null ? bs.getAverageUnitCost()
-                    : (item.getBaseUnitCost() != null ? item.getBaseUnitCost() : BigDecimal.ZERO);
-                totalVal = qty.multiply(avgCost);
-                rowId = bs != null ? bs.getId() : null;
-                lastUpdated = bs != null && bs.getLastUpdated() != null ? bs.getLastUpdated() : item.getUpdatedAt();
+                if (bs.getLastUpdated() != null && (maxUpdated == null || bs.getLastUpdated().isAfter(maxUpdated))) {
+                    maxUpdated = bs.getLastUpdated();
+                }
             }
+            if (positiveQty.compareTo(BigDecimal.ZERO) > 0) {
+                avgCost = positiveVal.divide(positiveQty, 4, RoundingMode.HALF_UP);
+            } else if (!itemStocks.isEmpty() && itemStocks.getFirst().getAverageUnitCost() != null) {
+                avgCost = itemStocks.getFirst().getAverageUnitCost();
+            } else {
+                avgCost = item.getBaseUnitCost() != null ? item.getBaseUnitCost() : BigDecimal.ZERO;
+            }
+            // En una sucursal la fila se identifica con la primera que tenga; la empresa no tiene una sola.
+            rowId = consolidated || itemStocks.isEmpty() ? null : itemStocks.getFirst().getId();
+            lastUpdated = maxUpdated != null ? maxUpdated : item.getUpdatedAt();
 
             List<InventoryLot> itemLots = lotsByItemId.getOrDefault(item.getId(), List.of());
             int alertDays = item.getExpiryAlertDays() != null ? Math.max(0, item.getExpiryAlertDays()) : defaultAlertDays;
@@ -522,8 +526,9 @@ class KardexService implements InventoryPublicApi {
             .filter(i -> !i.isDeleted())
             .orElseThrow(() -> new EntityNotFoundException("Artículo de inventario", request.inventoryItemId()));
 
+        UUID salesPoint = stockLedgerEngine.salesPointOf(tenantId, branchId);
         BranchStock existing = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, item.getId())
+            .findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenantId, branchId, salesPoint, item.getId())
             .orElse(null);
         BigDecimal previousQty = existing != null && existing.getCurrentQuantity() != null ? existing.getCurrentQuantity() : BigDecimal.ZERO;
         BigDecimal diff = request.newQuantity().subtract(previousQty).setScale(4, RoundingMode.HALF_UP);
@@ -570,7 +575,8 @@ class KardexService implements InventoryPublicApi {
 
         if (request.unitCost() != null) {
             BigDecimal explicitCost = request.unitCost().setScale(4, RoundingMode.HALF_UP);
-            branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, item.getId())
+            branchStockRepository
+                .findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenantId, branchId, salesPoint, item.getId())
                 .ifPresent(bs -> {
                     bs.setAverageUnitCost(explicitCost);
                     branchStockRepository.save(bs);
@@ -636,6 +642,9 @@ class KardexService implements InventoryPublicApi {
             : inventoryLotRepository.findAllById(lotIds).stream()
                 .collect(Collectors.toMap(InventoryLot::getId, InventoryLot::getLotCode, (a, b) -> a));
 
+        Map<UUID, String> warehouseNames = warehouseStore.findByBranch(tenantId, branchId).stream()
+            .collect(Collectors.toMap(Warehouse::id, Warehouse::name));
+
         return movements.stream()
             .map(m -> {
                 InventoryItem item = itemMap.get(m.getInventoryItemId());
@@ -656,7 +665,8 @@ class KardexService implements InventoryPublicApi {
                     m.getNotes(),
                     m.getReferenceId(),
                     m.getMovementDate(),
-                    m.getCreatedBy()
+                    m.getCreatedBy(),
+                    warehouseNames.get(m.getWarehouseId())
                 );
             })
             .toList();
@@ -686,10 +696,11 @@ class KardexService implements InventoryPublicApi {
         Map<UUID, String> categoryNamesById = inventoryCategoryRepository.findByTenantIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(tenantId).stream()
             .collect(Collectors.toMap(InventoryCategory::getId, InventoryCategory::getName, (a, b) -> a));
 
-        Map<UUID, BranchStock> stockByItemId = itemIds.isEmpty()
+        Map<List<UUID>, BranchStock> stockByPlace = itemIds.isEmpty()
             ? Map.of()
             : branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, itemIds).stream()
-                .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a));
+                .collect(Collectors.toMap(
+                    bs -> List.of(bs.getWarehouseId(), bs.getInventoryItemId()), bs -> bs, (a, b) -> a));
 
         LocalDate branchToday = stockLedgerEngine.resolveBranchToday(branchId);
         int defaultAlertDays = expiringWithinDays != null
@@ -722,7 +733,7 @@ class KardexService implements InventoryPublicApi {
 
             BigDecimal curQty = lot.getCurrentQuantity() != null ? lot.getCurrentQuantity() : BigDecimal.ZERO;
             BigDecimal lotUnitCost = lot.getUnitCost() != null ? lot.getUnitCost() : BigDecimal.ZERO;
-            BranchStock bs = stockByItemId.get(item.getId());
+            BranchStock bs = stockByPlace.get(List.of(lot.getWarehouseId(), item.getId()));
             BigDecimal wacUnitCost = bs != null && bs.getAverageUnitCost() != null
                 ? bs.getAverageUnitCost()
                 : item.getBaseUnitCost();
@@ -881,6 +892,8 @@ class KardexService implements InventoryPublicApi {
                 case "OPERATIONAL_CONSUMPTION" -> opConsumption = opConsumption.add(val);
                 case "EXPIRED_WRITE_OFF", "WASTE_DAMAGE", "WASTE_ADJUSTMENT", "WASTE_OUT" -> wasteAndExpired = wasteAndExpired.add(val);
                 case "PHYSICAL_COUNT_ADJUSTMENT" -> countNet = countNet.add(val);
+                // Un traslado no entra ni sale de la sucursal: se lista, pero no suma en ningún total.
+                case StockLedgerEngine.TRANSFER_IN, StockLedgerEngine.TRANSFER_OUT -> { }
                 default -> other = other.add(val);
             }
 

@@ -62,4 +62,6 @@ interface KardexMovementRepository extends JpaRepository<KardexMovement, UUID> {
         @Param("itemIds") Set<UUID> itemIds,
         @Param("since") Instant since
     );
+
+    boolean existsByTenantIdAndReferenceIdAndMovementType(UUID tenantId, UUID referenceId, String movementType);
 }

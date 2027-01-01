@@ -10,6 +10,7 @@ import com.restaurant.app.modules.inventory.api.InventoryItemType;
 import com.restaurant.app.modules.pos.api.ModifierItemSummary;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,6 +53,9 @@ class ConcurrentSalesDeductionTest {
 
     @Autowired
     private KardexService kardexService;
+    @Autowired
+    private SalesCounters salesCounters;
+
     @Autowired
     private BranchStockRepository branchStockRepository;
     @Autowired
@@ -218,14 +222,14 @@ class ConcurrentSalesDeductionTest {
             tenant.getId(), null, code, code, "UND", InventoryItemType.RAW, BigDecimal.ONE, total, BigDecimal.ZERO, true
         )).getId();
         for (Branch branch : branches) {
-            branchStockRepository.save(new BranchStock(tenant.getId(), branch.getId(), id, INITIAL, BigDecimal.ONE));
+            branchStockRepository.save(new BranchStock(tenant.getId(), branch.getId(), salesCounters.salesPointOf(tenant.getId(), branch.getId()), id, INITIAL, BigDecimal.ONE));
         }
         return id;
     }
 
     private BigDecimal stockOf(Branch branch, UUID itemId) {
         return branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemId(tenant.getId(), branch.getId(), itemId)
+            .findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenant.getId(), branch.getId(), salesCounters.salesPointOf(tenant.getId(), branch.getId()), itemId)
             .orElseThrow().getCurrentQuantity();
     }
 

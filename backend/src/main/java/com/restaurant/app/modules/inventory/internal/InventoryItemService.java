@@ -40,6 +40,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -315,6 +316,12 @@ class InventoryItemService implements InventoryBridgePort {
         return toDto(saved);
     }
 
+    /** Sin libro de stock (pruebas unitarias) no hay lugares que consultar. */
+    private UUID salesPointOf(UUID tenantId, UUID branchId) {
+        StockLedgerEngine engine = stockLedgerEngineProvider != null ? stockLedgerEngineProvider.getIfAvailable() : null;
+        return engine != null ? engine.salesPointOf(tenantId, branchId) : null;
+    }
+
     private void recordInitialStockForNewItem(
         UUID tenantId,
         UUID requestedBranchId,
@@ -327,9 +334,11 @@ class InventoryItemService implements InventoryBridgePort {
             throw new ValidationException("Debe especificar una sucursal (branchId) para registrar stock inicial");
         }
 
+        UUID salesPoint = salesPointOf(tenantId, effectiveBranchId);
         BranchStock stock = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, effectiveBranchId, saved.getId())
-            .orElseGet(() -> new BranchStock(tenantId, effectiveBranchId, saved.getId(), BigDecimal.ZERO, unitCost));
+            .findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenantId, effectiveBranchId, salesPoint, saved.getId())
+            .orElseGet(() -> new BranchStock(
+                tenantId, effectiveBranchId, salesPoint, saved.getId(), BigDecimal.ZERO, unitCost));
         stock.setCurrentQuantity(initialQty);
         stock.setAverageUnitCost(unitCost);
         branchStockRepository.save(stock);
@@ -343,6 +352,7 @@ class InventoryItemService implements InventoryBridgePort {
                 InventoryLot lot = new InventoryLot(
                     tenantId,
                     effectiveBranchId,
+                    salesPoint,
                     saved.getId(),
                     autoCode,
                     branchToday,
@@ -364,6 +374,7 @@ class InventoryItemService implements InventoryBridgePort {
             KardexMovement movement = new KardexMovement(
                 tenantId,
                 effectiveBranchId,
+                salesPoint,
                 saved.getId(),
                 "INITIAL_STOCK",
                 initialQty,
@@ -432,9 +443,9 @@ class InventoryItemService implements InventoryBridgePort {
     ) {
         BigDecimal safeQty = scaleStock(initialQty);
         BigDecimal safeCost = scaleCost(unitCost);
-        Optional<BranchStock> byItem = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, inventoryItemId);
-        if (byItem.isPresent()) {
+        if (!branchStockRepository
+            .findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, List.of(inventoryItemId))
+            .isEmpty()) {
             return;
         }
 
@@ -447,7 +458,8 @@ class InventoryItemService implements InventoryBridgePort {
             }
         }
 
-        BranchStock stock = new BranchStock(tenantId, branchId, inventoryItemId, safeQty, safeCost);
+        UUID salesPoint = salesPointOf(tenantId, branchId);
+        BranchStock stock = new BranchStock(tenantId, branchId, salesPoint, inventoryItemId, safeQty, safeCost);
         branchStockRepository.save(stock);
 
         if (safeQty.compareTo(BigDecimal.ZERO) > 0) {
@@ -458,6 +470,7 @@ class InventoryItemService implements InventoryBridgePort {
                 KardexMovement movement = new KardexMovement(
                     tenantId,
                     branchId,
+                    salesPoint,
                     inventoryItemId,
                     "INITIAL_STOCK",
                     safeQty,
@@ -770,8 +783,11 @@ class InventoryItemService implements InventoryBridgePort {
         }
 
         if (branchId != null) {
+            // El artículo puede estar en varios lugares: sirve el primero que ya tenga costo.
             Optional<BranchStock> bsOpt = branchStockRepository
-                .findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, inventoryItemId);
+                .findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, List.of(inventoryItemId))
+                .stream()
+                .max(Comparator.comparing(bs -> bs.getAverageUnitCost() != null ? bs.getAverageUnitCost() : BigDecimal.ZERO));
             if (bsOpt.isPresent() && bsOpt.get().getAverageUnitCost() != null) {
                 BigDecimal avgCost = bsOpt.get().getAverageUnitCost();
                 if (avgCost.compareTo(BigDecimal.ZERO) > 0 || itemOpt.isEmpty()) {

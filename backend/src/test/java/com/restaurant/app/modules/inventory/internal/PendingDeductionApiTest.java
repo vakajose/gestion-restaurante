@@ -11,6 +11,7 @@ import com.restaurant.app.modules.inventory.api.InventoryItemType;
 import com.restaurant.app.modules.pos.api.ModifierItemSummary;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,9 @@ class PendingDeductionApiTest {
     @Autowired
     private InventoryItemRepository inventoryItemRepository;
     @Autowired
+    private SalesCounters salesCounters;
+
+    @Autowired
     private BranchStockRepository branchStockRepository;
     @Autowired
     private TenantRepository tenantRepository;
@@ -101,7 +105,7 @@ class PendingDeductionApiTest {
         UUID beef = inventoryItemRepository.save(new InventoryItem(
             tenantId, null, "CARNE", "Carne", "UND", InventoryItemType.RAW, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, true
         )).getId();
-        branchStockRepository.save(new BranchStock(tenantId, central, beef, BigDecimal.TEN, BigDecimal.ONE));
+        branchStockRepository.save(new BranchStock(tenantId, central, salesCounters.salesPointOf(tenantId, central), beef, BigDecimal.TEN, BigDecimal.ONE));
         countService.apply(tenantId, central, null, new CountApplyRequest(null, central, null, null,
             List.of(new CountPreviewLineRequest(beef, null, BigDecimal.TEN, null))));
         kardexService.processOrderDeduction(new OrderPaidEvent(

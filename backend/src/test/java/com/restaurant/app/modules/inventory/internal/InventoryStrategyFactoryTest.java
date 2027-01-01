@@ -13,6 +13,7 @@ import com.restaurant.app.modules.inventory.api.InventoryPublicApi;
 import com.restaurant.app.modules.inventory.api.KardexMovementDto;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +41,9 @@ class InventoryStrategyFactoryTest {
 
     @Autowired
     private CatalogPublicApi catalogPublicApi;
+
+    @Autowired
+    private SalesCounters salesCounters;
 
     @Autowired
     private BranchStockRepository branchStockRepository;
@@ -132,6 +136,7 @@ class InventoryStrategyFactoryTest {
         branchStockRepository.save(new BranchStock(
             tenantId,
             branchId,
+            salesCounters.salesPointOf(tenantId, branchId),
             itemEmpanadaId,
             new BigDecimal("20.0000"),
             new BigDecimal("4.50")
@@ -177,7 +182,7 @@ class InventoryStrategyFactoryTest {
 
         // 1. Verificación RECIPE_BOM_STRICT:
         // El insumo carne debe haber bajado de 10.0000 a 9.8000
-        var carneStock = branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, itemCarneId).orElseThrow();
+        var carneStock = branchStockRepository.findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), itemCarneId).orElseThrow();
         assertThat(carneStock.getCurrentQuantity()).isEqualByComparingTo(new BigDecimal("9.8000"));
 
         var carneMovements = kardexMovementRepository.findByTenantIdAndBranchIdAndInventoryItemIdOrderByMovementDateDesc(tenantId, branchId, itemCarneId);
@@ -187,7 +192,7 @@ class InventoryStrategyFactoryTest {
 
         // 2. Verificación DISH_AS_INVENTORY_UNIT:
         // El artículo vinculado debe haber bajado de 20.0000 a 19.0000 en el maestro único
-        var dishStock = branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, itemEmpanadaId).orElseThrow();
+        var dishStock = branchStockRepository.findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), itemEmpanadaId).orElseThrow();
         assertThat(dishStock.getCurrentQuantity()).isEqualByComparingTo(new BigDecimal("19.0000"));
 
         var dishMovements = kardexMovementRepository.findByTenantIdAndBranchIdAndInventoryItemIdOrderByMovementDateDesc(tenantId, branchId, itemEmpanadaId);

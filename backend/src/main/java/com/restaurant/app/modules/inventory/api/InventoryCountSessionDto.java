@@ -20,7 +20,8 @@ public record InventoryCountSessionDto(
     UUID appliedBy,
     Instant createdAt,
     Instant appliedAt,
-    List<InventoryCountLineDto> lines
+    List<InventoryCountLineDto> lines,
+    UUID warehouseId
 ) {
     public InventoryCountSessionDto {
         lines = lines != null ? List.copyOf(lines) : List.of();

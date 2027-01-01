@@ -17,8 +17,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "branch_stock", uniqueConstraints = {
     @UniqueConstraint(
-        name = "uq_branch_stock_tenant_branch_item",
-        columnNames = {"tenant_id", "branch_id", "inventory_item_id"}
+        name = "uq_branch_stock_tenant_warehouse_item",
+        columnNames = {"tenant_id", "branch_id", "warehouse_id", "inventory_item_id"}
     )
 })
 class BranchStock {
@@ -32,6 +32,9 @@ class BranchStock {
 
     @Column(name = "branch_id", nullable = false)
     private UUID branchId;
+
+    @Column(name = "warehouse_id", nullable = false)
+    private UUID warehouseId;
 
     @Column(name = "inventory_item_id", nullable = false)
     private UUID inventoryItemId;
@@ -53,9 +56,10 @@ class BranchStock {
     BranchStock() {
     }
 
-    BranchStock(UUID tenantId, UUID branchId, UUID inventoryItemId, BigDecimal currentQuantity, BigDecimal averageUnitCost) {
+    BranchStock(UUID tenantId, UUID branchId, UUID warehouseId, UUID inventoryItemId, BigDecimal currentQuantity, BigDecimal averageUnitCost) {
         this.tenantId = tenantId;
         this.branchId = branchId;
+        this.warehouseId = warehouseId;
         this.inventoryItemId = inventoryItemId;
         this.currentQuantity = currentQuantity != null ? currentQuantity : BigDecimal.ZERO;
         this.averageUnitCost = averageUnitCost != null ? averageUnitCost : BigDecimal.ZERO;
@@ -83,6 +87,10 @@ class BranchStock {
 
     public void setBranchId(UUID branchId) {
         this.branchId = branchId;
+    }
+
+    public UUID getWarehouseId() {
+        return warehouseId;
     }
 
     public UUID getInventoryItemId() {

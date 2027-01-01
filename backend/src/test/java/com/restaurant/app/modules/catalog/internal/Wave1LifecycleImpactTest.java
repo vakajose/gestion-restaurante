@@ -23,6 +23,7 @@ import com.restaurant.app.modules.catalog.api.DishDto;
 import com.restaurant.app.modules.catalog.api.DishRecipeItemRequest;
 import com.restaurant.app.modules.catalog.api.InventoryStrategy;
 import jakarta.persistence.EntityManager;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,6 +65,9 @@ class Wave1LifecycleImpactTest {
 
     @Autowired
     private InventoryBridgePort inventoryBridgePort;
+
+    @Autowired
+    private SalesCounters salesCounters;
 
     @Autowired
     private TenantRepository tenantRepository;
@@ -254,8 +258,8 @@ class Wave1LifecycleImpactTest {
         );
         if (updatedRows == 0) {
             jdbcTemplate.update(
-                "INSERT INTO branch_stock (id, tenant_id, branch_id, inventory_item_id, current_quantity, average_unit_cost, last_updated, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                UUID.randomUUID(), tenantId, branchId, itemId, new BigDecimal("12.0000"), new BigDecimal("8.5000"), Instant.now(), 0L
+                "INSERT INTO branch_stock (id, tenant_id, branch_id, warehouse_id, inventory_item_id, current_quantity, average_unit_cost, last_updated, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID(), tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), itemId, new BigDecimal("12.0000"), new BigDecimal("8.5000"), Instant.now(), 0L
             );
         }
         entityManager.flush();

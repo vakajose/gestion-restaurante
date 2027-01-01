@@ -25,7 +25,10 @@ public record CreateInventoryBatchLoadRequest(
 
     List<@Valid BatchLoadItemRequest> items,
 
-    UUID clientBatchId
+    UUID clientBatchId,
+
+    /** Lugar que recibe la compra; sin indicarlo, el mostrador de venta. */
+    UUID warehouseId
 ) {
     public CreateInventoryBatchLoadRequest {
         if (items == null || items.isEmpty()) {
@@ -42,7 +45,7 @@ public record CreateInventoryBatchLoadRequest(
         String notes,
         List<BatchLoadItemRequest> items
     ) {
-        this(branchId, documentType, documentNumber, supplierName, notes, items, null);
+        this(branchId, documentType, documentNumber, supplierName, notes, items, null, null);
     }
 
     @NotEmpty(message = "Debe incluir al menos una línea de ítem en la carga")

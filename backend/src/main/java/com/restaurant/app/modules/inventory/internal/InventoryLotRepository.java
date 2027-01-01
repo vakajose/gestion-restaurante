@@ -16,9 +16,10 @@ interface InventoryLotRepository extends JpaRepository<InventoryLot, UUID> {
 
     Optional<InventoryLot> findByIdAndTenantId(UUID id, UUID tenantId);
 
-    Optional<InventoryLot> findByTenantIdAndBranchIdAndInventoryItemIdAndLotCodeIgnoreCase(
+    Optional<InventoryLot> findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemIdAndLotCodeIgnoreCase(
         UUID tenantId,
         UUID branchId,
+        UUID warehouseId,
         UUID inventoryItemId,
         String lotCode
     );
@@ -35,6 +36,7 @@ interface InventoryLotRepository extends JpaRepository<InventoryLot, UUID> {
         SELECT l FROM InventoryLot l
         WHERE l.tenantId = :tenantId
           AND l.branchId = :branchId
+          AND l.warehouseId = :warehouseId
           AND l.inventoryItemId = :itemId
           AND l.currentQuantity > 0
         ORDER BY l.receivedDate ASC, l.createdAt ASC
@@ -42,6 +44,7 @@ interface InventoryLotRepository extends JpaRepository<InventoryLot, UUID> {
     List<InventoryLot> findActiveLotsForUpdate(
         @Param("tenantId") UUID tenantId,
         @Param("branchId") UUID branchId,
+        @Param("warehouseId") UUID warehouseId,
         @Param("itemId") UUID itemId
     );
 
@@ -50,12 +53,14 @@ interface InventoryLotRepository extends JpaRepository<InventoryLot, UUID> {
         SELECT l FROM InventoryLot l
         WHERE l.tenantId = :tenantId
           AND l.branchId = :branchId
+          AND l.warehouseId = :warehouseId
           AND l.inventoryItemId = :itemId
           AND UPPER(l.lotCode) = UPPER(:lotCode)
         """)
-    Optional<InventoryLot> findByTenantIdAndBranchIdAndInventoryItemIdAndLotCodeIgnoreCaseForUpdate(
+    Optional<InventoryLot> findByCodeForUpdate(
         @Param("tenantId") UUID tenantId,
         @Param("branchId") UUID branchId,
+        @Param("warehouseId") UUID warehouseId,
         @Param("itemId") UUID itemId,
         @Param("lotCode") String lotCode
     );
@@ -69,6 +74,13 @@ interface InventoryLotRepository extends JpaRepository<InventoryLot, UUID> {
     Optional<InventoryLot> findByIdAndTenantIdForUpdate(
         @Param("tenantId") UUID tenantId,
         @Param("lotId") UUID lotId
+    );
+
+    List<InventoryLot> findByTenantIdAndBranchIdAndWarehouseIdAndCurrentQuantityGreaterThanOrderByExpirationDateAscCreatedAtAsc(
+        UUID tenantId,
+        UUID branchId,
+        UUID warehouseId,
+        BigDecimal minQuantity
     );
 
     List<InventoryLot> findByTenantIdAndBranchIdOrderByExpirationDateAscCreatedAtAsc(UUID tenantId, UUID branchId);

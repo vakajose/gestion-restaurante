@@ -32,6 +32,9 @@ public record StockAdjustmentTypedRequest(
     BigDecimal unitCost,
 
     @Size(max = 500, message = "Las notas no pueden superar 500 caracteres")
-    String notes
+    String notes,
+
+    /** Lugar que recibe o entrega; sin indicarlo, el mostrador de venta o el del lote elegido. */
+    UUID warehouseId
 ) {
 }

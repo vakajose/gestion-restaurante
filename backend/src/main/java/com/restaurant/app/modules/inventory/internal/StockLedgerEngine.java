@@ -5,6 +5,7 @@ import com.restaurant.app.core.common.exception.InsufficientStockException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.core.inventory.api.InventoryCostChangedEvent;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import com.restaurant.app.modules.company.api.BranchPublicApi;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
@@ -31,6 +32,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -41,12 +44,15 @@ import java.util.stream.Collectors;
 class StockLedgerEngine {
 
     private static final String DEFAULT_TIMEZONE = "America/La_Paz";
+    static final String TRANSFER_IN = "TRANSFER_IN";
+    static final String TRANSFER_OUT = "TRANSFER_OUT";
 
     private final InventoryItemRepository inventoryItemRepository;
     private final BranchStockRepository branchStockRepository;
     private final InventoryLotRepository inventoryLotRepository;
     private final KardexMovementRepository kardexMovementRepository;
     private final BranchStockEnsureHelper branchStockEnsureHelper;
+    private final SalesCounters salesCounters;
     private final List<LotAllocationStrategy> lotAllocationStrategies;
     private final List<StockValuationStrategy> valuationStrategies;
     private final ObjectProvider<BranchPublicApi> branchPublicApiProvider;
@@ -60,6 +66,7 @@ class StockLedgerEngine {
         InventoryLotRepository inventoryLotRepository,
         KardexMovementRepository kardexMovementRepository,
         BranchStockEnsureHelper branchStockEnsureHelper,
+        SalesCounters salesCounters,
         List<LotAllocationStrategy> lotAllocationStrategies,
         List<StockValuationStrategy> valuationStrategies,
         ObjectProvider<BranchPublicApi> branchPublicApiProvider,
@@ -72,6 +79,7 @@ class StockLedgerEngine {
         this.inventoryLotRepository = inventoryLotRepository;
         this.kardexMovementRepository = kardexMovementRepository;
         this.branchStockEnsureHelper = branchStockEnsureHelper;
+        this.salesCounters = salesCounters;
         this.lotAllocationStrategies = lotAllocationStrategies != null ? List.copyOf(lotAllocationStrategies) : List.of();
         this.valuationStrategies = valuationStrategies != null ? List.copyOf(valuationStrategies) : List.of();
         this.branchPublicApiProvider = branchPublicApiProvider;
@@ -112,6 +120,7 @@ class StockLedgerEngine {
         return results.getFirst();
     }
 
+    /** Sin lugar indicado, la entrada llega al mostrador de venta. */
     List<InboundResult> processInboundBatch(
         UUID tenantId,
         UUID branchId,
@@ -119,16 +128,28 @@ class StockLedgerEngine {
         UUID referenceId,
         UUID userId
     ) {
+        return processInboundBatch(tenantId, branchId, null, commands, referenceId, userId);
+    }
+
+    List<InboundResult> processInboundBatch(
+        UUID tenantId,
+        UUID branchId,
+        UUID requestedWarehouseId,
+        List<InboundCommand> commands,
+        UUID referenceId,
+        UUID userId
+    ) {
         if (commands == null || commands.isEmpty()) {
             return List.of();
         }
+        UUID warehouseId = placeOrSalesPoint(tenantId, branchId, requestedWarehouseId);
 
         Set<UUID> sortedItemIds = commands.stream()
             .map(InboundCommand::inventoryItemId)
             .collect(Collectors.toCollection(TreeSet::new));
 
-        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
-        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, warehouseId, sortedItemIds);
+        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, warehouseId, sortedItemIds);
         Map<UUID, InventoryItem> itemsById = lockItems(tenantId, sortedItemIds);
 
         LocalDate branchToday = resolveBranchToday(branchId);
@@ -169,21 +190,22 @@ class StockLedgerEngine {
                 affectedLot = upsertLotOnInbound(
                     tenantId,
                     branchId,
+                    warehouseId,
                     item,
                     qty,
                     resolvedUnitCost,
                     exactLineValue,
                     cmd.lotCode(),
                     cmd.expirationDate(),
+                    cmd.receivedDate() != null ? cmd.receivedDate() : branchToday,
                     branchToday,
-                    referenceId
+                    // Solo una compra deja su carga en el lote; un traslado no es una carga.
+                    TRANSFER_IN.equals(cmd.movementType()) ? null : referenceId
                 );
             }
 
             List<InventoryLot> activeLotsAfter = (valuationMethod == ValuationMethod.LOT_ACTUAL_COST && item.isTrackLots())
-                ? inventoryLotRepository.findByTenantIdAndBranchIdAndInventoryItemIdAndCurrentQuantityGreaterThanOrderByCreatedAtAsc(
-                    tenantId, branchId, item.getId(), BigDecimal.ZERO
-                )
+                ? inventoryLotRepository.findActiveLotsForUpdate(tenantId, branchId, warehouseId, item.getId())
                 : List.of();
 
             StockValuationStrategy.InboundValuationResult valResult = valuationStrategy.valueInbound(
@@ -204,6 +226,7 @@ class StockLedgerEngine {
             KardexMovement movement = new KardexMovement(
                 tenantId,
                 branchId,
+                warehouseId,
                 item.getId(),
                 cmd.movementType(),
                 qty,
@@ -219,8 +242,10 @@ class StockLedgerEngine {
             movement.setNotes(trimToNull(cmd.notes(), 500));
             KardexMovement savedMovement = kardexMovementRepository.save(movement);
 
-            syncInventoryItemTotals(tenantId, item, valResult.newAverageUnitCost());
-            anyCostUpdated = true;
+            // Un traslado no cambia lo que cuesta el artículo: solo dónde está.
+            boolean moved = TRANSFER_IN.equals(cmd.movementType());
+            syncInventoryItemTotals(tenantId, item, moved ? null : valResult.newAverageUnitCost());
+            anyCostUpdated = anyCostUpdated || !moved;
 
             resultsByIndex.put(entry.index(), new InboundResult(
                 item.getId(),
@@ -252,11 +277,23 @@ class StockLedgerEngine {
             return;
         }
         Set<UUID> sortedItemIds = new TreeSet<>(itemIds);
-        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
-        lockBranchStocks(tenantId, branchId, sortedItemIds);
+        UUID warehouseId = salesCounters.salesPointOf(tenantId, branchId);
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, warehouseId, sortedItemIds);
+        lockBranchStocks(tenantId, branchId, warehouseId, sortedItemIds);
         lockItems(tenantId, sortedItemIds);
     }
 
+    /** Reserva el stock de dos lugares, siempre en el mismo orden, antes de trasladar entre ellos. */
+    void lockForTransfer(UUID tenantId, UUID branchId, UUID sourceId, UUID destinationId, Set<UUID> itemIds) {
+        Set<UUID> sortedItemIds = new TreeSet<>(itemIds);
+        for (UUID warehouseId : new TreeSet<>(Set.of(sourceId, destinationId))) {
+            branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, warehouseId, sortedItemIds);
+            lockBranchStocks(tenantId, branchId, warehouseId, sortedItemIds);
+        }
+        lockItems(tenantId, sortedItemIds);
+    }
+
+    /** Sin lugar indicado sale del mostrador de venta, o del lugar del lote que se pide. */
     List<OutboundResult> processOutboundBatch(
         UUID tenantId,
         UUID branchId,
@@ -264,16 +301,31 @@ class StockLedgerEngine {
         UUID referenceId,
         UUID userId
     ) {
+        return processOutboundBatch(tenantId, branchId, null, commands, referenceId, userId);
+    }
+
+    List<OutboundResult> processOutboundBatch(
+        UUID tenantId,
+        UUID branchId,
+        UUID requestedWarehouseId,
+        List<OutboundCommand> commands,
+        UUID referenceId,
+        UUID userId
+    ) {
         if (commands == null || commands.isEmpty()) {
             return List.of();
         }
+        UUID warehouseId = requestedWarehouseId != null
+            ? requestedWarehouseId
+            : placeOfRequestedLot(tenantId, commands)
+                .orElseGet(() -> salesCounters.salesPointOf(tenantId, branchId));
 
         Set<UUID> sortedItemIds = commands.stream()
             .map(OutboundCommand::inventoryItemId)
             .collect(Collectors.toCollection(TreeSet::new));
 
-        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
-        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, warehouseId, sortedItemIds);
+        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, warehouseId, sortedItemIds);
         Map<UUID, InventoryItem> itemsById = lockItems(tenantId, sortedItemIds);
 
         LocalDate branchToday = resolveBranchToday(branchId);
@@ -299,6 +351,7 @@ class StockLedgerEngine {
             LotAllocationStrategy.LotAllocationResult allocation = allocateOutboundSlices(
                 tenantId,
                 branchId,
+                warehouseId,
                 item,
                 stock,
                 cmd,
@@ -310,7 +363,7 @@ class StockLedgerEngine {
             // Descontar en lotes asignados
             Map<UUID, InventoryLot> lockedLotsMap = new HashMap<>();
             if (item.isTrackLots()) {
-                List<InventoryLot> activeLots = inventoryLotRepository.findActiveLotsForUpdate(tenantId, branchId, item.getId());
+                List<InventoryLot> activeLots = inventoryLotRepository.findActiveLotsForUpdate(tenantId, branchId, warehouseId, item.getId());
                 for (InventoryLot l : activeLots) {
                     lockedLotsMap.put(l.getId(), l);
                 }
@@ -354,11 +407,13 @@ class StockLedgerEngine {
             BigDecimal runningBalance = prevQty;
             List<UUID> movementIds = new ArrayList<>();
             List<UUID> lotIds = new ArrayList<>();
+            List<MovedSlice> moved = new ArrayList<>();
             for (StockValuationStrategy.ValuedSlice vs : valResult.valuedSlices()) {
                 runningBalance = runningBalance.subtract(vs.quantity()).setScale(4, RoundingMode.HALF_UP);
                 KardexMovement movement = new KardexMovement(
                     tenantId,
                     branchId,
+                    warehouseId,
                     item.getId(),
                     cmd.movementType(),
                     vs.quantity(),
@@ -377,6 +432,14 @@ class StockLedgerEngine {
                 if (vs.lotId() != null) {
                     lotIds.add(vs.lotId());
                 }
+                InventoryLot lot = vs.lotId() != null ? lockedLotsMap.get(vs.lotId()) : null;
+                moved.add(new MovedSlice(
+                    lot != null ? lot.getLotCode() : null,
+                    lot != null ? lot.getExpirationDate() : null,
+                    lot != null ? lot.getReceivedDate() : null,
+                    vs.quantity(),
+                    vs.unitCost()
+                ));
             }
 
             stock.setCurrentQuantity(runningBalance);
@@ -386,7 +449,8 @@ class StockLedgerEngine {
             BigDecimal updatedCostForItem = valuationMethod == ValuationMethod.LOT_ACTUAL_COST
                 ? valResult.newAverageUnitCost()
                 : null;
-            syncInventoryItemTotals(tenantId, item, updatedCostForItem);
+            boolean transfer = TRANSFER_OUT.equals(cmd.movementType());
+            syncInventoryItemTotals(tenantId, item, transfer ? null : updatedCostForItem);
 
             resultsByIndex.put(entry.index(), new OutboundResult(
                 item.getId(),
@@ -394,7 +458,8 @@ class StockLedgerEngine {
                 lotIds,
                 runningBalance,
                 valResult.newAverageUnitCost(),
-                allocation.warnings()
+                allocation.warnings(),
+                moved
             ));
         }
 
@@ -412,6 +477,7 @@ class StockLedgerEngine {
     Map<UUID, UUID> applyPhysicalCountAdjustments(
         UUID tenantId,
         UUID branchId,
+        UUID requestedWarehouseId,
         List<CountAdjustmentCommand> commands,
         UUID sessionId,
         UUID userId
@@ -424,8 +490,9 @@ class StockLedgerEngine {
             .map(CountAdjustmentCommand::inventoryItemId)
             .collect(Collectors.toCollection(TreeSet::new));
 
-        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
-        lockBranchStocks(tenantId, branchId, sortedItemIds);
+        UUID warehouseId = placeOrSalesPoint(tenantId, branchId, requestedWarehouseId);
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, warehouseId, sortedItemIds);
+        lockBranchStocks(tenantId, branchId, warehouseId, sortedItemIds);
         lockItems(tenantId, sortedItemIds);
 
         List<CountAdjustmentCommand> sortedCommands = commands.stream()
@@ -447,6 +514,7 @@ class StockLedgerEngine {
                 List<InboundResult> res = processInboundBatch(
                     tenantId,
                     branchId,
+                    warehouseId,
                     List.of(new InboundCommand(
                         cmd.inventoryItemId(),
                         cmd.varianceQuantity(),
@@ -466,6 +534,7 @@ class StockLedgerEngine {
                 List<OutboundResult> res = processOutboundBatch(
                     tenantId,
                     branchId,
+                    warehouseId,
                     List.of(new OutboundCommand(
                         cmd.inventoryItemId(),
                         cmd.varianceQuantity().abs(),
@@ -488,6 +557,7 @@ class StockLedgerEngine {
     private LotAllocationStrategy.LotAllocationResult allocateOutboundSlices(
         UUID tenantId,
         UUID branchId,
+        UUID warehouseId,
         InventoryItem item,
         BranchStock stock,
         OutboundCommand cmd,
@@ -498,7 +568,8 @@ class StockLedgerEngine {
         if (cmd.explicitLotId() != null) {
             InventoryLot lot = inventoryLotRepository.findByIdAndTenantIdForUpdate(tenantId, cmd.explicitLotId())
                 .orElseThrow(() -> new EntityNotFoundException("Lote de inventario", cmd.explicitLotId()));
-            if (!branchId.equals(lot.getBranchId()) || !item.getId().equals(lot.getInventoryItemId())) {
+            if (!branchId.equals(lot.getBranchId()) || !warehouseId.equals(lot.getWarehouseId())
+                || !item.getId().equals(lot.getInventoryItemId())) {
                 throw new EntityNotFoundException("Lote de inventario", cmd.explicitLotId());
             }
             if (lot.getCurrentQuantity().compareTo(neededQty) < 0) {
@@ -535,7 +606,8 @@ class StockLedgerEngine {
             ));
         }
 
-        List<InventoryLot> lockedActiveLots = inventoryLotRepository.findActiveLotsForUpdate(tenantId, branchId, item.getId());
+        List<InventoryLot> lockedActiveLots =
+            inventoryLotRepository.findActiveLotsForUpdate(tenantId, branchId, warehouseId, item.getId());
         if (cmd.movementReason() == MovementReason.EXPIRED_WRITE_OFF) {
             List<InventoryLot> expiredLots = lockedActiveLots.stream()
                 .filter(l -> l.getExpirationDate() != null && l.getExpirationDate().isBefore(branchToday))
@@ -585,12 +657,14 @@ class StockLedgerEngine {
     private InventoryLot upsertLotOnInbound(
         UUID tenantId,
         UUID branchId,
+        UUID warehouseId,
         InventoryItem item,
         BigDecimal qty,
         BigDecimal unitCost,
         BigDecimal exactLineValue,
         String requestedLotCode,
         LocalDate expirationDate,
+        LocalDate receivedDate,
         LocalDate branchToday,
         UUID batchLoadId
     ) {
@@ -599,9 +673,7 @@ class StockLedgerEngine {
             : "AUTO-" + DateTimeFormatter.BASIC_ISO_DATE.format(branchToday);
 
         InventoryLot existing = inventoryLotRepository
-            .findByTenantIdAndBranchIdAndInventoryItemIdAndLotCodeIgnoreCaseForUpdate(
-                tenantId, branchId, item.getId(), effectiveLotCode
-            )
+            .findByCodeForUpdate(tenantId, branchId, warehouseId, item.getId(), effectiveLotCode)
             .orElse(null);
 
         if (existing != null) {
@@ -628,9 +700,10 @@ class StockLedgerEngine {
         InventoryLot created = new InventoryLot(
             tenantId,
             branchId,
+            warehouseId,
             item.getId(),
             effectiveLotCode,
-            branchToday,
+            receivedDate,
             expirationDate,
             unitCost,
             qty,
@@ -653,11 +726,26 @@ class StockLedgerEngine {
         inventoryItemRepository.save(item);
     }
 
-    private Map<UUID, BranchStock> lockBranchStocks(UUID tenantId, UUID branchId, Set<UUID> sortedItemIds) {
-        List<BranchStock> locked = branchStockRepository
-            .findAllForUpdateByTenantIdAndBranchIdAndInventoryItemIdInOrderByInventoryItemIdAsc(
-                tenantId, branchId, sortedItemIds
-            );
+    UUID salesPointOf(UUID tenantId, UUID branchId) {
+        return salesCounters.salesPointOf(tenantId, branchId);
+    }
+
+    private UUID placeOrSalesPoint(UUID tenantId, UUID branchId, UUID warehouseId) {
+        return warehouseId != null ? warehouseId : salesCounters.salesPointOf(tenantId, branchId);
+    }
+
+    private Optional<UUID> placeOfRequestedLot(UUID tenantId, List<OutboundCommand> commands) {
+        return commands.stream()
+            .map(OutboundCommand::explicitLotId)
+            .filter(Objects::nonNull)
+            .findFirst()
+            .flatMap(lotId -> inventoryLotRepository.findByIdAndTenantId(lotId, tenantId))
+            .map(InventoryLot::getWarehouseId);
+    }
+
+    private Map<UUID, BranchStock> lockBranchStocks(
+        UUID tenantId, UUID branchId, UUID warehouseId, Set<UUID> sortedItemIds) {
+        List<BranchStock> locked = branchStockRepository.findAllForUpdate(tenantId, branchId, warehouseId, sortedItemIds);
         return locked.stream()
             .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a, LinkedHashMap::new));
     }
@@ -793,8 +881,9 @@ class StockLedgerEngine {
             return;
         }
         Set<UUID> sortedItemIds = new TreeSet<>(qtyByItemId.keySet());
-        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, sortedItemIds);
-        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, sortedItemIds);
+        UUID warehouseId = salesCounters.salesPointOf(tenantId, branchId);
+        branchStockEnsureHelper.ensureRowsExist(tenantId, branchId, warehouseId, sortedItemIds);
+        Map<UUID, BranchStock> lockedStocks = lockBranchStocks(tenantId, branchId, warehouseId, sortedItemIds);
         Map<UUID, InventoryItem> itemsById = lockItems(tenantId, sortedItemIds);
 
         LocalDate branchToday = resolveBranchToday(branchId);
@@ -845,6 +934,7 @@ class StockLedgerEngine {
                         KardexMovement rev = new KardexMovement(
                             tenantId,
                             branchId,
+                            lot.getWarehouseId(),
                             itemId,
                             movementType,
                             restoreSlice,
@@ -862,12 +952,12 @@ class StockLedgerEngine {
                 }
                 if (remaining.compareTo(BigDecimal.ZERO) > 0) {
                     InventoryLot autoLot = upsertLotOnInbound(
-                        tenantId, branchId, item, remaining, prevAvgCost,
-                        prevAvgCost.multiply(remaining), null, null, branchToday, null
+                        tenantId, branchId, warehouseId, item, remaining, prevAvgCost,
+                        prevAvgCost.multiply(remaining), null, null, branchToday, branchToday, null
                     );
                     runningQty = runningQty.add(remaining).setScale(4, RoundingMode.HALF_UP);
                     KardexMovement rev = new KardexMovement(
-                        tenantId, branchId, itemId, movementType, remaining, prevAvgCost,
+                        tenantId, branchId, warehouseId, itemId, movementType, remaining, prevAvgCost,
                         prevAvgCost.multiply(remaining).setScale(2, RoundingMode.HALF_UP),
                         runningQty, orderId, Instant.now(), userId
                     );
@@ -878,9 +968,7 @@ class StockLedgerEngine {
                 BigDecimal newAvgCost = prevAvgCost;
                 if (valuationMethod == ValuationMethod.LOT_ACTUAL_COST) {
                     List<InventoryLot> activeLots = inventoryLotRepository
-                        .findByTenantIdAndBranchIdAndInventoryItemIdAndCurrentQuantityGreaterThanOrderByCreatedAtAsc(
-                            tenantId, branchId, itemId, BigDecimal.ZERO
-                        );
+                        .findActiveLotsForUpdate(tenantId, branchId, warehouseId, itemId);
                     newAvgCost = computeLotsWeightedAverage(activeLots, prevAvgCost);
                     if (newAvgCost.compareTo(prevAvgCost) != 0) {
                         anyCostChanged = true;
@@ -895,7 +983,7 @@ class StockLedgerEngine {
                 stock.setCurrentQuantity(runningQty);
                 branchStockRepository.saveAndFlush(stock);
                 KardexMovement rev = new KardexMovement(
-                    tenantId, branchId, itemId, movementType, qtyToRestore, prevAvgCost,
+                    tenantId, branchId, warehouseId, itemId, movementType, qtyToRestore, prevAvgCost,
                     prevAvgCost.multiply(qtyToRestore).setScale(2, RoundingMode.HALF_UP),
                     runningQty, orderId, Instant.now(), userId
                 );
@@ -920,8 +1008,9 @@ class StockLedgerEngine {
             return;
         }
         Set<UUID> sortedItemIds = new TreeSet<>(qtyByItemId.keySet());
+        UUID warehouseId = salesCounters.salesPointOf(tenantId, branchId);
         Map<UUID, BranchStock> stocks = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, sortedItemIds)
+            .findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemIdIn(tenantId, branchId, warehouseId, sortedItemIds)
             .stream()
             .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a));
 
@@ -937,6 +1026,7 @@ class StockLedgerEngine {
             KardexMovement wasteMov = new KardexMovement(
                 tenantId,
                 branchId,
+                warehouseId,
                 itemId,
                 movementType,
                 wasteQty,
@@ -976,8 +1066,23 @@ class StockLedgerEngine {
         LocalDate expirationDate,
         String movementType,
         MovementReason movementReason,
-        String notes
+        String notes,
+        LocalDate receivedDate
     ) {
+        InboundCommand(
+            UUID inventoryItemId,
+            BigDecimal quantity,
+            BigDecimal unitCost,
+            BigDecimal exactLineValue,
+            String lotCode,
+            LocalDate expirationDate,
+            String movementType,
+            MovementReason movementReason,
+            String notes
+        ) {
+            this(inventoryItemId, quantity, unitCost, exactLineValue, lotCode, expirationDate,
+                movementType, movementReason, notes, null);
+        }
     }
 
     record InboundResult(
@@ -1017,13 +1122,25 @@ class StockLedgerEngine {
         List<UUID> affectedLotIds,
         BigDecimal newBalance,
         BigDecimal newAverageUnitCost,
-        List<String> warnings
+        List<String> warnings,
+        List<MovedSlice> slices
     ) {
         OutboundResult {
+            slices = slices != null ? List.copyOf(slices) : List.of();
             kardexMovementIds = kardexMovementIds != null ? List.copyOf(kardexMovementIds) : List.of();
             affectedLotIds = affectedLotIds != null ? List.copyOf(affectedLotIds) : List.of();
             warnings = warnings != null ? List.copyOf(warnings) : List.of();
         }
+    }
+
+    /** Lo que salió de un lote (o del artículo sin lotes), para poder recibirlo igual en otro lugar. */
+    record MovedSlice(
+        String lotCode,
+        LocalDate expirationDate,
+        LocalDate receivedDate,
+        BigDecimal quantity,
+        BigDecimal unitCost
+    ) {
     }
 
     record CountAdjustmentCommand(

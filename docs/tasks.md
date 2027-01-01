@@ -89,6 +89,9 @@ last_updated: "2026-12-31"
   - [x] **Etapa 3, Supervisión de Ventas:** reemplaza a *Finanzas y Arqueos* (`V68`) con **Jornadas · Turnos · Autorizaciones** y una revisión única del turno, también en *Mis Turnos*; consolidar cuadrados; la jornada la abre y cierra quien supervisa. E2E afectadas en verde (`21/21`).
     - Caso sin definir: cerrar la jornada con turnos en revisión **con diferencia** (§11 de la especificación). Quedan *En revisión*; decide el usuario.
     - Pendiente de etapas anteriores: en Caja no está *Autorizar todas* con un solo PIN (§5).
+  - [x] **Etapa 4, almacenes (backend, `V69`):** Mostrador y Almacén por sucursal, stock, lotes y Kardex por lugar, traslados idempotentes, permisos `inventory:transfer` e `inventory:warehouses_manage` y programa `INVENTORY_WAREHOUSES`. Las ventas y la disponibilidad usan solo el mostrador. Migración comprobada en PostgreSQL 19 sin cambios de cantidades.
+    - Caso sin definir: a dónde entra la mercadería que llega sin indicar lugar (compras, carga inicial, importación y sobrantes). De momento al mostrador, como hasta ahora; decide el usuario.
+    - `local_data/test-data/` (fuera de Git) todavía inserta stock sin almacén y hay que ajustarlo.
   - [ ] **Parte Grupo 2 (almacenes):** `inventory_warehouses`, handler y formulario de `WAREHOUSE_EXTRACTION`, y cuadre de mostrador al cerrar. *Requiere validar antes los prototipos Stitch.*
   - [x] **Parte devoluciones:** toda devolución se registra en un turno abierto (`V66`, `refund_records`); en digital, quien autoriza elige de dónde sale el dinero; las anulaciones las decide quien supervisa turnos; drawer "Anular venta" y tabla de devoluciones del turno. Los permisos de almacenes y de Supervisión de Ventas (§7) quedan para las etapas 3 a 5. E2E ejecutadas el 31/12/2026 (`47/47`).
     - Caso sin definir, sin cambios: una devolución en efectivo puede superar el efectivo que hay en la caja, igual que antes.

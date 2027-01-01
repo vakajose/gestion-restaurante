@@ -21,6 +21,7 @@ public record KardexMovementDto(
     String notes,
     UUID referenceId,
     Instant movementDate,
-    UUID createdBy
+    UUID createdBy,
+    String warehouseName
 ) {
 }

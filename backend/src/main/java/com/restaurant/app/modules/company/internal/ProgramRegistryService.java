@@ -88,6 +88,8 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
             List.of("inventory:read", "inventory:adjust")),
         seed("INVENTORY_KARDEX", "INVENTORY_STOCK", "/inventory", Map.of("tab", "kardex"), "Kardex y Bajas", "Kardex", "list", "nav-inventory-kardex", false, "INVENTORY", 73,
             List.of("inventory:read", "inventory:adjust")),
+        seed("INVENTORY_WAREHOUSES", "INVENTORY_STOCK", "/inventory", Map.of("tab", "warehouses"), "Almacenes y Mostradores", "Almacenes", "box-minimalistic", "nav-inventory-warehouses", false, "INVENTORY", 74,
+            List.of("inventory:read", "inventory:transfer", "inventory:warehouses_manage")),
         seed("FINANCE_REPORTS", null, "/finance", Map.of(), "Supervisión de Ventas", "Supervisión", "chart-square", "nav-finance", false, "FINANCE", 80,
             List.of("finance:reports", "finance:shifts_supervisor", "finance:expenses_approve", "reports:view")),
         seed("REPORTS_CENTER", null, "/reports", Map.of(), "Centro de Reportes", "Reportes", "pie-chart", "nav-reports", false, "REPORTS", 82,
@@ -111,7 +113,7 @@ class ProgramRegistryService implements TenantEffectivePermissionsPort {
     private static final List<String> CORE_SHARED_PROGRAMS = List.of(
         "POS_TERMINAL", "CASH_CONTROL", "CRM_CUSTOMERS",
         "CATALOG_ITEMS", "CATALOG_COMBOS", "CATALOG_CATEGORIES", "CATALOG_RULES",
-        "INVENTORY_STOCK", "INVENTORY_BATCH_LOAD", "INVENTORY_COUNTS", "INVENTORY_KARDEX",
+        "INVENTORY_STOCK", "INVENTORY_BATCH_LOAD", "INVENTORY_COUNTS", "INVENTORY_KARDEX", "INVENTORY_WAREHOUSES",
         "FINANCE_REPORTS", "REPORTS_CENTER", "COMPANY_BRANCHES", "USERS_MANAGEMENT", "ROLES_PRIVILEGES", "COMPANY_RECYCLE_BIN",
         "SETTINGS_PARAMETERS", "SETTINGS_REPORTING", "HELP_WIKI"
     );

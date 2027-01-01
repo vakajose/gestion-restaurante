@@ -84,6 +84,7 @@ class InventoryAdjustmentService {
             List<StockLedgerEngine.InboundResult> resList = stockLedgerEngine.processInboundBatch(
                 tenantId,
                 branchId,
+                request.warehouseId(),
                 List.of(new StockLedgerEngine.InboundCommand(
                     item.getId(),
                     qty,
@@ -120,6 +121,7 @@ class InventoryAdjustmentService {
         List<StockLedgerEngine.OutboundResult> outList = stockLedgerEngine.processOutboundBatch(
             tenantId,
             branchId,
+            request.warehouseId(),
             List.of(new StockLedgerEngine.OutboundCommand(
                 item.getId(),
                 qty,

@@ -219,7 +219,7 @@ class FefoAndFifoLotAllocationStrategyTest {
         Instant createdAt
     ) {
         InventoryLot lot = new InventoryLot(
-            tenantId, branchId, itemId, code, received, expiration,
+            tenantId, branchId, UUID.randomUUID(), itemId, code, received, expiration,
             new BigDecimal(cost), new BigDecimal(qty), new BigDecimal(qty), InventoryLotStatus.ACTIVE, null
         );
         lot.setId(UUID.randomUUID());

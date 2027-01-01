@@ -27,29 +27,30 @@ class BranchStockEnsureHelper {
         this.requiresNewTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    void ensureRowsExist(UUID tenantId, UUID branchId, Collection<UUID> itemIds) {
+    void ensureRowsExist(UUID tenantId, UUID branchId, UUID warehouseId, Collection<UUID> itemIds) {
         if (tenantId == null || branchId == null || itemIds == null || itemIds.isEmpty()) {
             return;
         }
 
         Set<UUID> sortedIds = new TreeSet<>(itemIds);
-        Set<UUID> existingIds = branchStockRepository.findStockedItemIds(tenantId, branchId, sortedIds);
+        Set<UUID> existingIds = branchStockRepository.findStockedItemIds(tenantId, branchId, warehouseId, sortedIds);
 
         for (UUID itemId : sortedIds) {
             if (existingIds.contains(itemId)) {
                 continue;
             }
-            ensureSingleRow(tenantId, branchId, itemId);
+            ensureSingleRow(tenantId, branchId, warehouseId, itemId);
         }
     }
 
-    private void ensureSingleRow(UUID tenantId, UUID branchId, UUID itemId) {
+    private void ensureSingleRow(UUID tenantId, UUID branchId, UUID warehouseId, UUID itemId) {
         try {
             requiresNewTemplate.executeWithoutResult(status -> {
-                if (branchStockRepository.findStockedItemIds(tenantId, branchId, Set.of(itemId)).isEmpty()) {
+                if (branchStockRepository.findStockedItemIds(tenantId, branchId, warehouseId, Set.of(itemId)).isEmpty()) {
                     BranchStock created = new BranchStock(
                         tenantId,
                         branchId,
+                        warehouseId,
                         itemId,
                         BigDecimal.ZERO,
                         BigDecimal.ZERO
@@ -58,10 +59,11 @@ class BranchStockEnsureHelper {
                 }
             });
         } catch (DataIntegrityViolationException ex) {
-            if (branchStockRepository.findStockedItemIds(tenantId, branchId, Set.of(itemId)).isEmpty()) {
+            if (branchStockRepository.findStockedItemIds(tenantId, branchId, warehouseId, Set.of(itemId)).isEmpty()) {
                 BranchStock fallback = new BranchStock(
                     tenantId,
                     branchId,
+                    warehouseId,
                     itemId,
                     BigDecimal.ZERO,
                     BigDecimal.ZERO

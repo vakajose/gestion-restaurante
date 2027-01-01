@@ -12,6 +12,9 @@ public record CountPreviewRequest(
 
     UUID categoryId,
 
+    /** Lugar que se cuenta; sin indicarlo, el mostrador de venta. */
+    UUID warehouseId,
+
     @Size(max = 500, message = "Las notas no pueden superar 500 caracteres")
     String notes,
 

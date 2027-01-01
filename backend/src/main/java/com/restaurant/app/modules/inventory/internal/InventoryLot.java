@@ -22,8 +22,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "inventory_lots", uniqueConstraints = {
     @UniqueConstraint(
-        name = "uq_inventory_lot_branch_item_code",
-        columnNames = {"tenant_id", "branch_id", "inventory_item_id", "lot_code"}
+        name = "uq_inventory_lot_warehouse_item_code",
+        columnNames = {"tenant_id", "branch_id", "warehouse_id", "inventory_item_id", "lot_code"}
     )
 })
 class InventoryLot {
@@ -37,6 +37,9 @@ class InventoryLot {
 
     @Column(name = "branch_id", nullable = false, updatable = false)
     private UUID branchId;
+
+    @Column(name = "warehouse_id", nullable = false, updatable = false)
+    private UUID warehouseId;
 
     @Column(name = "inventory_item_id", nullable = false, updatable = false)
     private UUID inventoryItemId;
@@ -84,6 +87,7 @@ class InventoryLot {
     InventoryLot(
         UUID tenantId,
         UUID branchId,
+        UUID warehouseId,
         UUID inventoryItemId,
         String lotCode,
         LocalDate receivedDate,
@@ -96,6 +100,7 @@ class InventoryLot {
     ) {
         this.tenantId = tenantId;
         this.branchId = branchId;
+        this.warehouseId = warehouseId;
         this.inventoryItemId = inventoryItemId;
         this.lotCode = lotCode;
         this.receivedDate = receivedDate;
@@ -129,6 +134,10 @@ class InventoryLot {
 
     public void setBranchId(UUID branchId) {
         this.branchId = branchId;
+    }
+
+    public UUID getWarehouseId() {
+        return warehouseId;
     }
 
     public UUID getInventoryItemId() {

@@ -1070,6 +1070,20 @@ class VerticalProfileCatalog {
                                 List.of(),
                                 List.of(),
                                 "INVENTORY_KARDEX"
+                            ),
+                            new VerticalMenuChildDto(
+                                "inventory-warehouses",
+                                "Almacenes y Mostradores",
+                                "/inventory",
+                                Map.of("tab", "warehouses"),
+                                "nav-inventory-warehouses",
+                                false,
+                                true,
+                                null,
+                                List.of(),
+                                List.of(),
+                                List.of(),
+                                "INVENTORY_WAREHOUSES"
                             )
                         ),
                         "INVENTORY_STOCK"
@@ -1382,6 +1396,20 @@ class VerticalProfileCatalog {
                                 List.of(),
                                 List.of(),
                                 "INVENTORY_KARDEX"
+                            ),
+                            new VerticalMenuChildDto(
+                                "inventory-warehouses",
+                                "Almacenes y Mostradores",
+                                "/inventory",
+                                Map.of("tab", "warehouses"),
+                                "nav-inventory-warehouses",
+                                false,
+                                true,
+                                null,
+                                List.of(),
+                                List.of(),
+                                List.of(),
+                                "INVENTORY_WAREHOUSES"
                             )
                         ),
                         "INVENTORY_STOCK"
@@ -1559,7 +1587,8 @@ class VerticalProfileCatalog {
                             new VerticalMenuChildDto("inventory-stock", "Stock y Artículos", "/inventory", Map.of("tab", "stock"), "nav-inventory-stock", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_STOCK"),
                             new VerticalMenuChildDto("inventory-batch-load", "Compras y Lotes", "/inventory", Map.of("tab", "batch-load"), "nav-inventory-batch-load", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_BATCH_LOAD"),
                             new VerticalMenuChildDto("inventory-counts", "Conteo Físico", "/inventory", Map.of("tab", "counts"), "nav-inventory-counts", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_COUNTS"),
-                            new VerticalMenuChildDto("inventory-kardex", "Kardex y Bajas", "/inventory", Map.of("tab", "kardex"), "nav-inventory-kardex", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_KARDEX")
+                            new VerticalMenuChildDto("inventory-kardex", "Kardex y Bajas", "/inventory", Map.of("tab", "kardex"), "nav-inventory-kardex", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_KARDEX"),
+                            new VerticalMenuChildDto("inventory-warehouses", "Almacenes y Mostradores", "/inventory", Map.of("tab", "warehouses"), "nav-inventory-warehouses", false, true, null, List.of(), List.of(), List.of(), "INVENTORY_WAREHOUSES")
                         ),
                         null
                     )

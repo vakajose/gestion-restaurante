@@ -49,6 +49,8 @@ public final class SystemPermissions {
     public static final String INVENTORY_PURCHASE = "inventory:purchase";
     public static final String INVENTORY_ADJUST = "inventory:adjust";
     public static final String INVENTORY_DELETE = "inventory:delete";
+    public static final String INVENTORY_TRANSFER = "inventory:transfer";
+    public static final String INVENTORY_WAREHOUSES_MANAGE = "inventory:warehouses_manage";
 
     // 2. Usuarios y Roles (eliminación granular)
     public static final String USERS_DELETE = "users:delete";
@@ -101,6 +103,7 @@ public final class SystemPermissions {
         CATALOG_READ, CATALOG_WRITE, CATALOG_DELETE, PRICING_DELETE,
         POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
         INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST, INVENTORY_DELETE,
+        INVENTORY_TRANSFER, INVENTORY_WAREHOUSES_MANAGE,
         FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, FINANCE_REPORTS, REPORTS_VIEW,
         CUSTOMERS_READ, CUSTOMERS_WRITE, CUSTOMERS_DELETE,
         SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
@@ -126,6 +129,8 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(INVENTORY_PURCHASE, "Registrar Compras a Proveedores", "Permite ingresar facturas de compra y recepción de lotes", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_ADJUST, "Ajustes y Mermas de Almacén", "Permite registrar bajas por merma o conteos físicos", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_DELETE, "Archivar Ítems de Inventario", "Permite enviar artículos de inventario a la Papelera tras evaluar impacto", "INVENTORY"),
+        new PermissionCatalogItemDto(INVENTORY_TRANSFER, "Trasladar Stock entre Almacenes", "Permite mover productos entre almacenes y mostradores de una sucursal", "INVENTORY"),
+        new PermissionCatalogItemDto(INVENTORY_WAREHOUSES_MANAGE, "Administrar Almacenes y Mostradores", "Permite crear, renombrar y desactivar almacenes y mostradores", "INVENTORY"),
 
         // FINANCE
         new PermissionCatalogItemDto(FINANCE_SHIFTS, "Apertura y Cierre de Caja", "Permite abrir turno, realizar arqueo y cerrar caja chica", "FINANCE"),
@@ -202,7 +207,7 @@ public final class SystemPermissions {
                 SETTINGS_READ,
                 CATALOG_READ,
                 POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
-                INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST,
+                INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST, INVENTORY_TRANSFER,
                 FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, REPORTS_VIEW,
                 CUSTOMERS_READ, CUSTOMERS_WRITE,
                 SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,

@@ -61,9 +61,10 @@ class InventoryLifecycleContributor implements LifecycleDependencyContributor {
         List<BranchStock> stocks = branchStockRepository.findByTenantIdAndBranchId(tenantId, branchId).stream()
             .filter(bs -> bs.getCurrentQuantity() != null && bs.getCurrentQuantity().compareTo(BigDecimal.ZERO) > 0)
             .toList();
-        if (!stocks.isEmpty()) {
+        long products = stocks.stream().map(BranchStock::getInventoryItemId).distinct().count();
+        if (products > 0) {
             accumulator.addWarning(
-                "La sucursal mantiene stock físico remanente en " + stocks.size() + " registro(s) de inventario."
+                "La sucursal mantiene stock físico remanente en " + products + " registro(s) de inventario."
             );
         }
     }

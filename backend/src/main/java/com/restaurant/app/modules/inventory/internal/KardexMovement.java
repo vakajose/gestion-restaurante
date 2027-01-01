@@ -26,6 +26,9 @@ class KardexMovement {
     @Column(name = "branch_id", nullable = false)
     private UUID branchId;
 
+    @Column(name = "warehouse_id", nullable = false)
+    private UUID warehouseId;
+
     @Column(name = "inventory_item_id", nullable = false)
     private UUID inventoryItemId;
 
@@ -69,6 +72,7 @@ class KardexMovement {
     KardexMovement(
         UUID tenantId,
         UUID branchId,
+        UUID warehouseId,
         UUID inventoryItemId,
         String movementType,
         BigDecimal quantity,
@@ -81,6 +85,7 @@ class KardexMovement {
     ) {
         this.tenantId = tenantId;
         this.branchId = branchId;
+        this.warehouseId = warehouseId;
         this.inventoryItemId = inventoryItemId;
         this.movementType = movementType;
         this.quantity = quantity;
@@ -130,6 +135,10 @@ class KardexMovement {
 
     public void setLotId(UUID lotId) {
         this.lotId = lotId;
+    }
+
+    public UUID getWarehouseId() {
+        return warehouseId;
     }
 
     public String getMovementType() {

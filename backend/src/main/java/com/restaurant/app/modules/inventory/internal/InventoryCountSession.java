@@ -33,6 +33,9 @@ class InventoryCountSession {
     @Column(name = "branch_id", nullable = false, updatable = false)
     private UUID branchId;
 
+    @Column(name = "warehouse_id", updatable = false)
+    private UUID warehouseId;
+
     @Column(name = "session_code", nullable = false, length = 40)
     private String sessionCode;
 
@@ -75,6 +78,7 @@ class InventoryCountSession {
     InventoryCountSession(
         UUID tenantId,
         UUID branchId,
+        UUID warehouseId,
         String sessionCode,
         UUID categoryId,
         InventoryCountStatus status,
@@ -85,6 +89,7 @@ class InventoryCountSession {
     ) {
         this.tenantId = tenantId;
         this.branchId = branchId;
+        this.warehouseId = warehouseId;
         this.sessionCode = sessionCode;
         this.categoryId = categoryId;
         this.status = status != null ? status : InventoryCountStatus.DRAFT;
@@ -116,6 +121,10 @@ class InventoryCountSession {
 
     public void setBranchId(UUID branchId) {
         this.branchId = branchId;
+    }
+
+    public UUID getWarehouseId() {
+        return warehouseId;
     }
 
     public String getSessionCode() {

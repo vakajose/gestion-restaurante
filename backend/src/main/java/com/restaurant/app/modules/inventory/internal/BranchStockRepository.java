@@ -15,8 +15,15 @@ import java.util.UUID;
 
 interface BranchStockRepository extends JpaRepository<BranchStock, UUID> {
 
-    Optional<BranchStock> findByTenantIdAndBranchIdAndInventoryItemId(UUID tenantId, UUID branchId, UUID inventoryItemId);
+    Optional<BranchStock> findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(
+        UUID tenantId, UUID branchId, UUID warehouseId, UUID inventoryItemId);
 
+    List<BranchStock> findByTenantIdAndBranchIdAndWarehouseId(UUID tenantId, UUID branchId, UUID warehouseId);
+
+    List<BranchStock> findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemIdIn(
+        UUID tenantId, UUID branchId, UUID warehouseId, Collection<UUID> inventoryItemIds);
+
+    /** Todos los lugares de la sucursal: un mismo artículo puede tener varias filas. */
     List<BranchStock> findByTenantIdAndBranchIdAndInventoryItemIdIn(UUID tenantId, UUID branchId, Collection<UUID> inventoryItemIds);
 
     /** Solo identificadores: cargar la entidad antes de bloquearla dejaría una versión vieja en la sesión. */
@@ -24,11 +31,13 @@ interface BranchStockRepository extends JpaRepository<BranchStock, UUID> {
         SELECT bs.inventoryItemId FROM BranchStock bs
         WHERE bs.tenantId = :tenantId
           AND bs.branchId = :branchId
+          AND bs.warehouseId = :warehouseId
           AND bs.inventoryItemId IN :itemIds
         """)
     Set<UUID> findStockedItemIds(
         @Param("tenantId") UUID tenantId,
         @Param("branchId") UUID branchId,
+        @Param("warehouseId") UUID warehouseId,
         @Param("itemIds") Collection<UUID> itemIds
     );
 
@@ -37,12 +46,14 @@ interface BranchStockRepository extends JpaRepository<BranchStock, UUID> {
         SELECT bs FROM BranchStock bs
         WHERE bs.tenantId = :tenantId
           AND bs.branchId = :branchId
+          AND bs.warehouseId = :warehouseId
           AND bs.inventoryItemId IN :itemIds
         ORDER BY bs.inventoryItemId ASC
         """)
-    List<BranchStock> findAllForUpdateByTenantIdAndBranchIdAndInventoryItemIdInOrderByInventoryItemIdAsc(
+    List<BranchStock> findAllForUpdate(
         @Param("tenantId") UUID tenantId,
         @Param("branchId") UUID branchId,
+        @Param("warehouseId") UUID warehouseId,
         @Param("itemIds") Collection<UUID> itemIds
     );
 

@@ -18,6 +18,7 @@ import com.restaurant.app.modules.pos.api.ModifierItemSummary;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,9 @@ class FailedSaleRecoveryTest {
     @Autowired
     private ConfigurationPublicApi configuration;
     @Autowired
+    private SalesCounters salesCounters;
+
+    @Autowired
     private BranchStockRepository branchStockRepository;
     @Autowired
     private InventoryItemRepository inventoryItemRepository;
@@ -84,7 +88,7 @@ class FailedSaleRecoveryTest {
         beef = inventoryItemRepository.save(new InventoryItem(
             tenantId, null, "CARNE", "Carne", "UND", InventoryItemType.RAW, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, true
         )).getId();
-        branchStockRepository.save(new BranchStock(tenantId, branchId, beef, BigDecimal.ZERO, BigDecimal.ONE));
+        branchStockRepository.save(new BranchStock(tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), beef, BigDecimal.ZERO, BigDecimal.ONE));
     }
 
     @Test
@@ -302,7 +306,7 @@ class FailedSaleRecoveryTest {
     }
 
     private BigDecimal stock() {
-        return branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, beef)
+        return branchStockRepository.findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), beef)
             .orElseThrow().getCurrentQuantity();
     }
 }

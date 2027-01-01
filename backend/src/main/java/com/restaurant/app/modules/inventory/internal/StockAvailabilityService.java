@@ -134,8 +134,10 @@ class StockAvailabilityService implements StockAvailabilityPort {
         Map<UUID, InventoryItem> itemsById = inventoryItemRepository.findByTenantIdAndIdIn(tenantId, itemIds).stream()
             .collect(Collectors.toMap(InventoryItem::getId, i -> i, (a, b) -> a));
 
+        // Solo se vende lo que está en el mostrador; lo del almacén hay que trasladarlo antes.
+        UUID salesPoint = stockLedgerEngine.salesPointOf(tenantId, branchId);
         Map<UUID, BranchStock> stocksByItemId = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, itemIds).stream()
+            .findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemIdIn(tenantId, branchId, salesPoint, itemIds).stream()
             .filter(bs -> bs.getInventoryItemId() != null)
             .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a));
 
@@ -143,6 +145,7 @@ class StockAvailabilityService implements StockAvailabilityPort {
             .findByTenantIdAndBranchIdAndInventoryItemIdInAndCurrentQuantityGreaterThan(
                 tenantId, branchId, itemIds, BigDecimal.ZERO
             ).stream()
+            .filter(lot -> salesPoint.equals(lot.getWarehouseId()))
             .collect(Collectors.groupingBy(InventoryLot::getInventoryItemId));
 
         LocalDate branchToday = stockLedgerEngine.resolveBranchToday(branchId);

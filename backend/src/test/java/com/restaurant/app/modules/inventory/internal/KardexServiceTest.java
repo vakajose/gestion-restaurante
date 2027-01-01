@@ -15,6 +15,11 @@ import com.restaurant.app.modules.inventory.api.StockBalanceDto;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.WarehouseService;
+import com.restaurant.app.modules.inventory.internal.warehouse.domain.StoredProduct;
+import com.restaurant.app.modules.inventory.internal.warehouse.domain.TransferLine;
+import com.restaurant.app.modules.inventory.internal.warehouse.domain.Warehouse;
+import com.restaurant.app.modules.inventory.internal.warehouse.domain.WarehouseType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +40,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @Transactional
 class KardexServiceTest {
+
+    @Autowired
+    private WarehouseService warehouseService;
 
     @Autowired
     private KardexService kardexService;
@@ -72,6 +80,46 @@ class KardexServiceTest {
         Branch branch = branchRepository.findByTenantId(tenant.getId()).get(0);
         this.tenantId = tenant.getId();
         this.branchId = branch.getId();
+    }
+
+    @Test
+    @DisplayName("Una venta descuenta solo del mostrador; lo que está en el almacén no se toca (ADR-0045)")
+    void saleDeductsOnlyFromTheSalesCounter() {
+        DishPriceDto burger = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId).stream()
+            .filter(d -> d.name().toLowerCase().contains("hamburguesa"))
+            .findFirst()
+            .orElseThrow();
+        UUID meat = kardexService.getBranchStockSummary(tenantId, branchId).stream()
+            .filter(s -> s.itemName().toLowerCase().contains("carne"))
+            .findFirst()
+            .orElseThrow()
+            .inventoryItemId();
+        List<Warehouse> places = warehouseService.list(tenantId, branchId);
+        UUID counter = places.get(0).id();
+        UUID storage = places.stream().filter(w -> w.type() == WarehouseType.STORAGE).findFirst().orElseThrow().id();
+        BigDecimal inCounter = quantityIn(counter, meat);
+        BigDecimal moved = new BigDecimal("1.0000");
+        warehouseService.transfer(tenantId, UUID.randomUUID(), UUID.randomUUID(), counter, storage,
+            List.of(new TransferLine(meat, moved)), null);
+        BigDecimal stored = quantityIn(storage, meat);
+
+        BigDecimal price = burger.effectivePrice();
+        kardexService.processOrderDeduction(new OrderPaidEvent(
+            UUID.randomUUID(), tenantId, branchId, UUID.randomUUID(), UUID.randomUUID(), "T-TEST-WH",
+            List.of(new OrderItemSummary(burger.dishId(), burger.name(), 2, price, price.multiply(BigDecimal.valueOf(2)))),
+            price.multiply(BigDecimal.valueOf(2)), "CASH", Instant.now()));
+
+        assertThat(quantityIn(counter, meat))
+            .isEqualByComparingTo(inCounter.subtract(moved).subtract(new BigDecimal("0.3000")));
+        assertThat(quantityIn(storage, meat)).isEqualByComparingTo(stored);
+    }
+
+    private BigDecimal quantityIn(UUID warehouseId, UUID itemId) {
+        return warehouseService.productsIn(tenantId, warehouseId).stream()
+            .filter(p -> p.inventoryItemId().equals(itemId))
+            .map(StoredProduct::quantity)
+            .findFirst()
+            .orElse(BigDecimal.ZERO);
     }
 
     @Test

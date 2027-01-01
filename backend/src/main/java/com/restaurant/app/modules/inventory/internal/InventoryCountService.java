@@ -116,14 +116,18 @@ class InventoryCountService {
             .filter(i -> !i.isDeleted())
             .collect(Collectors.toMap(InventoryItem::getId, i -> i, (a, b) -> a));
 
+        UUID warehouseId = request.warehouseId() != null
+            ? request.warehouseId()
+            : stockLedgerEngine.salesPointOf(tenantId, branchId);
         Map<UUID, BranchStock> stocksByItemId = branchStockRepository
-            .findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, itemIds).stream()
+            .findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemIdIn(tenantId, branchId, warehouseId, itemIds).stream()
             .filter(bs -> bs.getInventoryItemId() != null)
             .collect(Collectors.toMap(BranchStock::getInventoryItemId, bs -> bs, (a, b) -> a));
 
         boolean anyLotSpecified = request.lines().stream().anyMatch(l -> l.lotId() != null);
         Map<UUID, InventoryLot> lotsById = anyLotSpecified
             ? inventoryLotRepository.findByTenantIdAndBranchIdAndInventoryItemIdIn(tenantId, branchId, itemIds).stream()
+                .filter(l -> warehouseId.equals(l.getWarehouseId()))
                 .collect(Collectors.toMap(InventoryLot::getId, l -> l, (a, b) -> a))
             : Map.of();
 
@@ -134,6 +138,7 @@ class InventoryCountService {
         InventoryCountSession session = new InventoryCountSession(
             tenantId,
             branchId,
+            warehouseId,
             sessionCode,
             request.categoryId(),
             InventoryCountStatus.DRAFT,
@@ -230,7 +235,8 @@ class InventoryCountService {
                 tenantId,
                 effectiveBranchId,
                 userId,
-                new CountPreviewRequest(effectiveBranchId, request.categoryId(), request.notes(), request.lines())
+                new CountPreviewRequest(
+                    effectiveBranchId, request.categoryId(), null, request.notes(), request.lines())
             );
             sessionId = draft.id();
         }
@@ -267,6 +273,7 @@ class InventoryCountService {
         Map<UUID, UUID> movementIdsByLineId = stockLedgerEngine.applyPhysicalCountAdjustments(
             tenantId,
             session.getBranchId(),
+            session.getWarehouseId(),
             commands,
             session.getId(),
             userId
@@ -386,7 +393,8 @@ class InventoryCountService {
             session.getAppliedBy(),
             session.getCreatedAt(),
             session.getAppliedAt(),
-            lineDtos
+            lineDtos,
+            session.getWarehouseId()
         );
     }
 

@@ -14,6 +14,7 @@ import com.restaurant.app.modules.pos.api.ModifierItemSummary;
 import com.restaurant.app.modules.pos.api.OrderCancelledEvent;
 import com.restaurant.app.modules.pos.api.OrderItemSummary;
 import com.restaurant.app.modules.pos.api.OrderPaidEvent;
+import com.restaurant.app.modules.inventory.internal.warehouse.application.SalesCounters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,9 @@ class OrderStockIntegrationTest {
     private KardexService kardexService;
     @Autowired
     private InventoryCountService countService;
+    @Autowired
+    private SalesCounters salesCounters;
+
     @Autowired
     private BranchStockRepository branchStockRepository;
     @Autowired
@@ -222,7 +226,7 @@ class OrderStockIntegrationTest {
     void saleFromBeforeEvidence() {
         OrderPaidEvent old = sale(anHourAgo(), beef);
         kardexMovementRepository.save(new KardexMovement(
-            tenantId, branchId, beef, "SALE_CONSUMPTION", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
+            tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), beef, "SALE_CONSUMPTION", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
             new BigDecimal("99"), old.orderId(), old.paidAt(), null));
 
         kardexService.processOrderCancellation(cancel(old, "RESTOCK"));
@@ -274,7 +278,7 @@ class OrderStockIntegrationTest {
 
     private UUID preview(UUID itemId, String counted) {
         return countService.preview(tenantId, branchId, null, new CountPreviewRequest(
-            branchId, null, null,
+            branchId, null, null, null,
             List.of(new CountPreviewLineRequest(itemId, null, new BigDecimal(counted), null))
         )).id();
     }
@@ -288,12 +292,12 @@ class OrderStockIntegrationTest {
         UUID id = inventoryItemRepository.save(new InventoryItem(
             tenantId, null, code, code, "UND", InventoryItemType.RAW, BigDecimal.ONE, initial, BigDecimal.ZERO, true
         )).getId();
-        branchStockRepository.saveAndFlush(new BranchStock(tenantId, branchId, id, initial, BigDecimal.ONE));
+        branchStockRepository.saveAndFlush(new BranchStock(tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), id, initial, BigDecimal.ONE));
         return id;
     }
 
     private BigDecimal stockOf(UUID itemId) {
-        return branchStockRepository.findByTenantIdAndBranchIdAndInventoryItemId(tenantId, branchId, itemId)
+        return branchStockRepository.findByTenantIdAndBranchIdAndWarehouseIdAndInventoryItemId(tenantId, branchId, salesCounters.salesPointOf(tenantId, branchId), itemId)
             .orElseThrow().getCurrentQuantity();
     }
 

@@ -78,12 +78,12 @@ class StockValuationStrategyTest {
 
         // Quedan 4 unidades de L2 (a 15.00) y 6 unidades de L3 (a 20.00) -> promedio remanente = (60 + 120) / 10 = 18.0000
         InventoryLot rem2 = new InventoryLot(
-            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "L2",
+            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "L2",
             LocalDate.now(), null, new BigDecimal("15.0000"), new BigDecimal("6.0000"), new BigDecimal("4.0000"),
             InventoryLotStatus.ACTIVE, null
         );
         InventoryLot rem3 = new InventoryLot(
-            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "L3",
+            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "L3",
             LocalDate.now(), null, new BigDecimal("20.0000"), new BigDecimal("6.0000"), new BigDecimal("6.0000"),
             InventoryLotStatus.ACTIVE, null
         );

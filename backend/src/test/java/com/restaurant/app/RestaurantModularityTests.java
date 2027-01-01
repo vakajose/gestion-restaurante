@@ -119,6 +119,7 @@ class RestaurantModularityTests {
             "com.restaurant.app.core.recovery.internal",
             "com.restaurant.app.modules.finance.internal",
             "com.restaurant.app.modules.inventory.internal.orderstock",
+            "com.restaurant.app.modules.inventory.internal.warehouse",
             "com.restaurant.app.modules.compensation.internal",
             "com.restaurant.app.modules.subscriptions.internal.disciplines"
         )) {

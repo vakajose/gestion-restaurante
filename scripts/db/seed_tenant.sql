@@ -167,17 +167,27 @@ BEGIN
         (gen_random_uuid(), v_menu_id, v_dish_burger, 'MAIN', 25, NULL, TRUE, 2),
         (gen_random_uuid(), v_menu_id, v_dish_gaseosa, 'BEVERAGE', 25, NULL, FALSE, 3);
 
-    -- 11. Stock Inicial de Artículos (Ambas sucursales)
-    INSERT INTO branch_stock (id, tenant_id, branch_id, inventory_item_id, current_quantity, average_unit_cost, last_updated, version)
+    -- 11. Mostrador y Almacén por sucursal, y stock inicial en el mostrador
+    INSERT INTO inventory_warehouses (tenant_id, branch_id, name, warehouse_type, is_default_sales_point)
     VALUES
-        (gen_random_uuid(), v_tenant_id, v_branch1_id, v_ing_carne, 80.0000, 30.00, NOW(), 0),
-        (gen_random_uuid(), v_tenant_id, v_branch1_id, v_ing_pan, 120.0000, 2.50, NOW(), 0),
-        (gen_random_uuid(), v_tenant_id, v_branch1_id, v_ing_queso, 40.0000, 45.00, NOW(), 0),
-        (gen_random_uuid(), v_tenant_id, v_branch1_id, v_ing_papas, 100.0000, 8.00, NOW(), 0),
-        (gen_random_uuid(), v_tenant_id, v_branch2_id, v_ing_carne, 80.0000, 30.00, NOW(), 0),
-        (gen_random_uuid(), v_tenant_id, v_branch2_id, v_ing_pan, 120.0000, 2.50, NOW(), 0),
-        (gen_random_uuid(), v_tenant_id, v_branch2_id, v_ing_queso, 40.0000, 45.00, NOW(), 0),
-        (gen_random_uuid(), v_tenant_id, v_branch2_id, v_ing_papas, 100.0000, 8.00, NOW(), 0);
+        (v_tenant_id, v_branch1_id, 'Mostrador', 'COUNTER', TRUE),
+        (v_tenant_id, v_branch1_id, 'Almacén', 'STORAGE', FALSE),
+        (v_tenant_id, v_branch2_id, 'Mostrador', 'COUNTER', TRUE),
+        (v_tenant_id, v_branch2_id, 'Almacén', 'STORAGE', FALSE);
+
+    INSERT INTO branch_stock (id, tenant_id, branch_id, warehouse_id, inventory_item_id, current_quantity, average_unit_cost, last_updated, version)
+    SELECT gen_random_uuid(), v_tenant_id, s.branch_id, w.id, s.item_id, s.quantity, s.cost, NOW(), 0
+    FROM (VALUES
+        (v_branch1_id, v_ing_carne, 80.0000, 30.00),
+        (v_branch1_id, v_ing_pan, 120.0000, 2.50),
+        (v_branch1_id, v_ing_queso, 40.0000, 45.00),
+        (v_branch1_id, v_ing_papas, 100.0000, 8.00),
+        (v_branch2_id, v_ing_carne, 80.0000, 30.00),
+        (v_branch2_id, v_ing_pan, 120.0000, 2.50),
+        (v_branch2_id, v_ing_queso, 40.0000, 45.00),
+        (v_branch2_id, v_ing_papas, 100.0000, 8.00)
+    ) AS s(branch_id, item_id, quantity, cost)
+    JOIN inventory_warehouses w ON w.branch_id = s.branch_id AND w.is_default_sales_point;
 
     -- 12. Apertura Inmediata de Turnos de Caja (OPEN) con Fondo Inicial ($Bs. 200.00)
     INSERT INTO cash_shifts (id, tenant_id, branch_id, opened_by, opened_at, initial_cash, status)
