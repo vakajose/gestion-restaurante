@@ -81,7 +81,7 @@ const DEFAULT_INITIAL_CASH = 200;
             </div>
             @if (noFreeCounter()) {
               <p role="alert" class="text-xs text-warning font-semibold">
-                No hay mostradores libres: espera a que se cierre un turno o pide a tu supervisor que cree otro.
+                No hay mostradores libres: espera a que se cierre un turno o pide al administrador que cree otro.
               </p>
             } @else {
               <p class="text-xs text-muted">Tus ventas descuentan de este mostrador.</p>
