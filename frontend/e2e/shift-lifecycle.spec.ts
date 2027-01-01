@@ -73,11 +73,11 @@ test.describe('Jornada Completa de Servicio: Invariante POS, Ventas, Gastos, Arq
     // Registrar solicitud de gasto menor de emergencia
     await cashControlPage.registerExpense(expenseDesc, '35.00');
 
-    // Cambiar a la pestaña de gastos para verificar estado inicial Pendiente
-    await cashControlPage.tabExpenses.click();
-    const expenseRow = page.locator(`tr:has-text("${expenseDesc}")`);
-    await expect(expenseRow).toBeVisible({ timeout: 10000 });
-    await expect(expenseRow.locator('text=Pendiente')).toBeVisible();
+    // La solicitud queda Pendiente en Autorizaciones
+    await cashControlPage.tabAuthorizations.click();
+    const request = page.locator('[data-testid="authorization-item"]').filter({ hasText: expenseDesc });
+    await expect(request).toBeVisible({ timeout: 10000 });
+    await expect(request.getByText('Pendiente')).toBeVisible();
   });
 
   test('4. Paso 4: el administrador autoriza el gasto en Supervisión de Ventas', async () => {

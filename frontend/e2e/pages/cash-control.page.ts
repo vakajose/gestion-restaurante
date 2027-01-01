@@ -3,9 +3,9 @@ import { Page, Locator, expect } from '@playwright/test';
 export class CashControlPage {
   readonly btnOpenShift: Locator;
   readonly btnCloseShift: Locator;
-  readonly btnNewExpense: Locator;
+  readonly btnNewRequest: Locator;
   readonly tabOrders: Locator;
-  readonly tabExpenses: Locator;
+  readonly tabAuthorizations: Locator;
   readonly tabMyShifts: Locator;
   readonly btnContinueClosing: Locator;
   readonly closingResult: Locator;
@@ -23,9 +23,9 @@ export class CashControlPage {
   constructor(readonly page: Page) {
     this.btnOpenShift = this.page.locator('[data-testid="btn-open-shift"]');
     this.btnCloseShift = this.page.locator('[data-testid="btn-close-shift"]');
-    this.btnNewExpense = this.page.locator('[data-testid="btn-new-expense"]');
+    this.btnNewRequest = this.page.locator('[data-testid="btn-new-request"]');
     this.tabOrders = this.page.locator('[data-testid="tab-orders"]');
-    this.tabExpenses = this.page.locator('[data-testid="tab-expenses"]');
+    this.tabAuthorizations = this.page.locator('[data-testid="tab-authorizations"]');
     this.tabMyShifts = this.page.locator('[data-testid="tab-my-shifts"]');
     this.btnContinueClosing = this.page.locator('[data-testid="btn-continue-closing"]');
     this.closingResult = this.page.locator('[data-testid="closing-result"]');
@@ -73,8 +73,15 @@ export class CashControlPage {
     }
   }
 
+  private async openExpenseRequest(): Promise<void> {
+    await expect(this.btnNewRequest).toBeVisible({ timeout: 10000 });
+    await this.btnNewRequest.click();
+    await this.page.locator('[data-testid="request-expense"]').click();
+    await expect(this.inputExpenseDesc).toBeVisible();
+  }
+
   async registerExpenseWithPin(desc: string, amount: string, pin: string): Promise<void> {
-    await this.btnNewExpense.click();
+    await this.openExpenseRequest();
     await this.inputExpenseDesc.fill(desc);
     await this.inputExpenseAmount.fill(amount);
     await this.page.locator('[data-testid="expense-auth-pin"]').click();
@@ -99,9 +106,7 @@ export class CashControlPage {
   }
 
   async registerExpense(desc: string, amount: string): Promise<void> {
-    await expect(this.btnNewExpense).toBeVisible({ timeout: 10000 });
-    await this.btnNewExpense.click();
-    await expect(this.inputExpenseDesc).toBeVisible();
+    await this.openExpenseRequest();
     await this.inputExpenseDesc.fill(desc);
     await this.inputExpenseAmount.fill(amount);
     await this.page.locator('[data-testid="btn-submit-expense"]').click();
@@ -123,8 +128,21 @@ export class CashControlPage {
     await this.startClosing();
     await this.inputActualCash.fill(actualCash);
     await this.page.locator('[data-testid="input-closing-notes"]').fill(notes);
-    await this.page.locator('[data-testid="btn-closing-continue"] button').click();
-    await this.page.locator('[data-testid="btn-closing-confirm"] button').click();
+    const next = this.page.locator('[data-testid="btn-closing-continue"] button');
+    const confirm = this.page.locator('[data-testid="btn-closing-confirm"] button');
+    const counterStep = this.page.locator('[data-testid="closing-counter-step"]');
+    await next.click();
+    await expect(counterStep.or(confirm)).toBeVisible();
+    // Con productos vinculados al inventario, el turno también cuenta el mostrador.
+    if (await counterStep.isVisible()) {
+      const quantities = counterStep.locator('[data-testid^="counter-qty-"]');
+      await expect(quantities.first()).toBeVisible();
+      for (const quantity of await quantities.all()) {
+        await quantity.fill('1');
+      }
+      await next.click();
+    }
+    await confirm.click();
     await expect(this.closingResult).toBeVisible({ timeout: 15000 });
     const result = (await this.closingResult.textContent()) ?? '';
     await this.page.locator('[data-testid="btn-closing-finish"] button').click();

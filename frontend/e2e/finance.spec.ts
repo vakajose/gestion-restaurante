@@ -24,7 +24,7 @@ test.describe('Supervisión de Ventas y Control de Caja', () => {
     await expect(financePage.tabShifts).toBeVisible();
     await expect(financePage.tabAuthorizations).toBeVisible();
     await expect(page.locator('[data-testid="today-session"]')).toBeVisible();
-    await expect(page.locator('[data-testid="btn-open-shift"], [data-testid="btn-new-expense"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="btn-open-shift"], [data-testid="btn-new-request"]')).toHaveCount(0);
   });
 
   test('lista los turnos en revisión por defecto y permite ver otros estados', async ({ page }) => {
