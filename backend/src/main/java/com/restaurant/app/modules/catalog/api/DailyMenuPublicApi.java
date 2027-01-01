@@ -64,6 +64,10 @@ public interface DailyMenuPublicApi {
 
     Optional<ShiftMenuItemDto> findShiftMenuItem(UUID cashShiftId, UUID dishId);
 
+    /** Rechaza una venta con cupo que pida más de lo que hay en el mostrador (ADR-0045 §4.2). */
+    default void assertWithinCounter(UUID branchId, UUID cashShiftId, UUID dishId, int quantity) {
+    }
+
     default Optional<BigDecimal> findActiveDailyMenuOverridePrice(
         UUID tenantId,
         UUID branchId,

@@ -39,7 +39,8 @@ class DailyMenuServiceUnlimitedQuotaTest {
         mock(BranchServiceSessionRepository.class),
         mock(BranchPublicApi.class),
         mock(JdbcClient.class),
-        (ObjectProvider<PlatformTransactionManager>) null
+        (ObjectProvider<PlatformTransactionManager>) null,
+        null
     );
 
     @Test

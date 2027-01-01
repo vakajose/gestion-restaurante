@@ -5,6 +5,7 @@ import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ItemSoldOutException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.exception.ValidationException;
+import com.restaurant.app.core.inventory.api.StockAvailabilityPort;
 import com.restaurant.app.core.security.TenantContextHolder;
 import com.restaurant.app.modules.catalog.api.BranchServiceSessionDto;
 import com.restaurant.app.modules.catalog.api.CatalogItemType;
@@ -78,6 +79,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     private final BranchPublicApi branchPublicApi;
     private final JdbcClient jdbcClient;
     private final PlatformTransactionManager transactionManager;
+    private final ObjectProvider<StockAvailabilityPort> stockAvailability;
     private final ConcurrentHashMap<String, ReentrantLock> fullCatalogLocks = new ConcurrentHashMap<>();
 
     @Autowired
@@ -93,7 +95,8 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         BranchServiceSessionRepository branchServiceSessionRepository,
         BranchPublicApi branchPublicApi,
         JdbcClient jdbcClient,
-        ObjectProvider<PlatformTransactionManager> transactionManagerProvider
+        ObjectProvider<PlatformTransactionManager> transactionManagerProvider,
+        ObjectProvider<StockAvailabilityPort> stockAvailability
     ) {
         this(
             dailyMenuRepository,
@@ -107,7 +110,8 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             branchServiceSessionRepository,
             branchPublicApi,
             jdbcClient,
-            transactionManagerProvider != null ? transactionManagerProvider.getIfAvailable() : null
+            transactionManagerProvider != null ? transactionManagerProvider.getIfAvailable() : null,
+            stockAvailability
         );
     }
 
@@ -136,7 +140,8 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             branchServiceSessionRepository,
             branchPublicApi,
             jdbcClient,
-            (PlatformTransactionManager) null
+            (PlatformTransactionManager) null,
+            null
         );
     }
 
@@ -152,7 +157,8 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         BranchServiceSessionRepository branchServiceSessionRepository,
         BranchPublicApi branchPublicApi,
         JdbcClient jdbcClient,
-        PlatformTransactionManager transactionManager
+        PlatformTransactionManager transactionManager,
+        ObjectProvider<StockAvailabilityPort> stockAvailability
     ) {
         this.dailyMenuRepository = dailyMenuRepository;
         this.dishRepository = dishRepository;
@@ -166,6 +172,7 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
         this.branchPublicApi = branchPublicApi;
         this.jdbcClient = jdbcClient;
         this.transactionManager = transactionManager;
+        this.stockAvailability = stockAvailability;
     }
 
     @Override
@@ -971,6 +978,47 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             return;
         }
 
+        Optional<ShiftMenuItem> shiftItemOpt = findItemForSale(branchId, cashShiftId, dishId);
+
+        if (shiftItemOpt.isEmpty()) {
+            return;
+        }
+
+        ShiftMenuItem item = shiftItemOpt.get();
+        if (item.isUnlimited()) {
+            if (shiftMenuItemRepository.incrementUnlimitedSoldCount(item.getId(), quantity) > 0) {
+                return;
+            }
+            UUID itemId = item.getId();
+            ShiftMenuItem reloaded = shiftMenuItemRepository.findById(itemId)
+                .orElseThrow(() -> new EntityNotFoundException("Ítem de Lista / Menú", itemId));
+            if (reloaded.isUnlimited()) {
+                throw new ResourceConflictException("No se pudo actualizar el contador de ventas del ítem ilimitado: " + reloaded.getDish().getName());
+            }
+            decrementLimitedItemQuota(reloaded, quantity);
+            return;
+        }
+        decrementLimitedItemQuota(item, quantity);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void assertWithinCounter(UUID branchId, UUID cashShiftId, UUID dishId, int quantity) {
+        if (dishId == null || quantity <= 0) {
+            return;
+        }
+        findItemForSale(branchId, cashShiftId, dishId)
+            .filter(item -> !item.isUnlimited())
+            .ifPresent(item -> {
+                Integer covered = counterServings(item.getAssignment(), List.of(item)).get(dishId);
+                if (covered != null && quantity > covered) {
+                    throw new ItemSoldOutException(
+                        "En el mostrador solo quedan " + covered + " de '" + item.getDish().getName() + "'.");
+                }
+            });
+    }
+
+    private Optional<ShiftMenuItem> findItemForSale(UUID branchId, UUID cashShiftId, UUID dishId) {
         Optional<ShiftMenuItem> shiftItemOpt = cashShiftId != null
             ? shiftMenuItemRepository.findByCashShiftIdAndDishId(cashShiftId, dishId)
             : Optional.empty();
@@ -992,25 +1040,17 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             }
         }
 
-        if (shiftItemOpt.isEmpty()) {
-            return;
-        }
+        return shiftItemOpt;
+    }
 
-        ShiftMenuItem item = shiftItemOpt.get();
-        if (item.isUnlimited()) {
-            if (shiftMenuItemRepository.incrementUnlimitedSoldCount(item.getId(), quantity) > 0) {
-                return;
-            }
-            UUID itemId = item.getId();
-            ShiftMenuItem reloaded = shiftMenuItemRepository.findById(itemId)
-                .orElseThrow(() -> new EntityNotFoundException("Ítem de Lista / Menú", itemId));
-            if (reloaded.isUnlimited()) {
-                throw new ResourceConflictException("No se pudo actualizar el contador de ventas del ítem ilimitado: " + reloaded.getDish().getName());
-            }
-            decrementLimitedItemQuota(reloaded, quantity);
-            return;
+    /** Lo que el mostrador alcanza a cubrir de los ítems con cupo de una asignación. */
+    private Map<UUID, Integer> counterServings(ShiftMenuAssignment assignment, List<ShiftMenuItem> items) {
+        StockAvailabilityPort port = stockAvailability != null ? stockAvailability.getIfAvailable() : null;
+        List<UUID> limited = items.stream().filter(item -> !item.isUnlimited()).map(item -> item.getDish().getId()).toList();
+        if (port == null || limited.isEmpty()) {
+            return Map.of();
         }
-        decrementLimitedItemQuota(item, quantity);
+        return port.counterServings(assignment.getTenantId(), assignment.getBranchId(), limited);
     }
 
     private void decrementLimitedItemQuota(ShiftMenuItem item, int quantity) {
@@ -2083,8 +2123,9 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     }
 
     private ShiftMenuDto toShiftMenuDto(ShiftMenuAssignment assignment, List<DailyMenu> menus) {
+        Map<UUID, Integer> covered = counterServings(assignment, assignment.getItems());
         List<ShiftMenuItemDto> items = assignment.getItems().stream()
-            .map(this::toShiftMenuItemDto)
+            .map(item -> toShiftMenuItemDto(item, covered.get(item.getDish().getId())))
             .toList();
 
         List<DailyMenu> activeMenus = menus != null
@@ -2137,6 +2178,12 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
     }
 
     private ShiftMenuItemDto toShiftMenuItemDto(ShiftMenuItem item) {
+        return toShiftMenuItemDto(item, counterServings(item.getAssignment(), List.of(item)).get(item.getDish().getId()));
+    }
+
+    /** El cupo disponible nunca supera lo que hay en el mostrador ({@code covered} nulo: sin límite). */
+    private ShiftMenuItemDto toShiftMenuItemDto(ShiftMenuItem item, Integer covered) {
+        boolean capped = covered != null && !item.isUnlimited();
         return new ShiftMenuItemDto(
             item.getId(),
             item.getAssignment().getId(),
@@ -2145,10 +2192,10 @@ class DailyMenuServiceImpl implements DailyMenuPublicApi {
             item.getDish().getCode(),
             item.getCourseType(),
             item.getInitialQuota(),
-            item.getCurrentQuota(),
+            capped ? Math.min(item.getCurrentQuota(), covered) : item.getCurrentQuota(),
             item.getSoldCount(),
             item.getEffectivePrice(),
-            item.isSoldOut(),
+            item.isSoldOut() || (capped && covered == 0),
             item.getVersion(),
             item.isAllowIndividualSale(),
             item.isUnlimited()

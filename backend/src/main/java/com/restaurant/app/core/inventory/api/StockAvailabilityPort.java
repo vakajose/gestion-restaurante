@@ -1,6 +1,8 @@
 package com.restaurant.app.core.inventory.api;
 
 import java.math.BigDecimal;
+import java.util.Map;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,6 +13,14 @@ public interface StockAvailabilityPort {
         UUID branchId,
         List<SellableStockDemand> demands
     );
+
+    /**
+     * Cuántas unidades de cada producto de venta directa alcanza a cubrir el mostrador de quien consulta.
+     * Sin entrada, el inventario no limita el cupo de ese producto (ADR-0045 §4.2).
+     */
+    default Map<UUID, Integer> counterServings(UUID tenantId, UUID branchId, Collection<UUID> sellableIds) {
+        return Map.of();
+    }
 
     record SellableStockDemand(
         UUID sellableId,

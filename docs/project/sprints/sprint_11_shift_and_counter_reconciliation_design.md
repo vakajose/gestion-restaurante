@@ -110,7 +110,7 @@ Solo si la empresa usa Inventario **y** tiene productos del catálogo vinculados
 `Almacenes → Mostrador → Cupo de la lista de ventas`
 
 - El catálogo muestra lo disponible en el mostrador.
-- El cupo de un producto vinculado no puede superar el stock del mostrador.
+- El cupo de un producto vinculado no puede superar el stock del mostrador. **Construido el 01/01/2027 para los productos de venta directa:** lo disponible es el menor entre el cupo restante y lo que hay en el mostrador de quien vende, sin cambiar el cupo definido. Vale también con *Avisar y permitir*. No aplica con *No controlar*, con cupo ilimitado (∞) ni a ventas hechas sin conexión, que ya se cobraron. Los platos con receta están pendientes de decisión (§11).
 - Nunca se extrae de un almacén más de lo que tiene.
 
 ### 4.3 Política al agotarse
@@ -407,6 +407,10 @@ Cada etapa se entrega verificada y utilizable.
 **Casos sin definir de los mostradores propios, pendientes de decisión:**
 - **Modalidad individual con un solo mostrador**, criticidad media-alta: si dos turnos lo comparten, un faltante aparece en los dos y no se sabe de quién es. **Decidido el 01/01/2027:** el sistema impide abrir el segundo turno; el administrador crea a mano un mostrador por cajero. Construido (`OwnCounters`).
 - **Supervisor que vende sobre el turno de otro cajero**, criticidad baja: la disponibilidad se mira en el mostrador principal (o en el suyo), pero la salida se descuenta del mostrador del turno. Alternativas: (A) dejarlo así, recomendada; (B) avisar en Ventas desde qué mostrador se está vendiendo.
+
+**Casos sin definir del tope del cupo y de los turnos propios, pendientes de decisión:**
+- **Platos con receta**, criticidad alta porque puede detener ventas: limitar su cupo por los ingredientes del mostrador dejaría *agotado* un plato cuando el ingrediente no está cargado o no se trasladó, incluso con *Avisar y permitir*. De momento no se limitan. Alternativas: (A) dejarlos sin tope, recomendada; (B) limitarlos solo donde la política es *Bloquear*; (C) limitarlos siempre; (D) sin función nueva, ajustar a mano el cupo del día.
+- **Dos cajeros que abren en el mismo instante**, criticidad baja: ambos podrían tomar el mismo mostrador, porque no hay un índice que lo impida. Alternativas: (A) dejarlo así, sin función nueva; (B) índice único en la base (`V75`), recomendada.
 
 6. **Cierre:** E2E afectadas de `TASK-1131`, manuales, Wiki y documentación técnica. **Hecho el 31/12/2026:** E2E `47/47` sobre base limpia, manuales del restaurante, Wiki y diagrama del ciclo de turno. El manual del gimnasio y el tour guiado no necesitaron cambios.
 

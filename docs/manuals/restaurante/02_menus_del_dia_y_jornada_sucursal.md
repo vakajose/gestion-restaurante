@@ -58,6 +58,8 @@ Dentro de cada plantilla agregas los platos organizados por tiempo o sección (e
 | **Cupo numérico diario** | Si desmarcas `Stock ilimitado`, indicas exactamente cuántas porciones cocinaste hoy (ej. `35`). Cada venta o combo lo descuenta automáticamente y bloquea el plato al llegar a `0`. | *Sopa de Maní (35 porciones)* vs *Majadito (20 porciones)*. |
 | **`Vender suelto en POS`** | Si está **marcado**, el cajero puede agregar ese plato individualmente al carrito. Si está **desmarcado**, el plato recibe la etiqueta **`Solo Combo`**: aparece visible para armar combos del Menú del Día, pero **no puede venderse suelto**. | Un *Postre incluido del almuerzo* marcado **`Solo Combo`** para no venderlo fuera del paquete. |
 
+> En los productos de venta directa con inventario, como una gaseosa, **el cupo nunca supera lo que hay en el mostrador**: si indicas 20 y hay 8, se ofrecen 8. Al traer más del almacén, vuelve a subir hasta tu cupo. No aplica a los platos con receta ni a los productos sin control de stock.
+
 ---
 
 ## 4. Vincular Combos de `Tiempo del Menú del Día`

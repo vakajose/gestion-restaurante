@@ -561,6 +561,10 @@ class OrderServiceImpl implements PosPublicApi {
             }
         }
         for (Map.Entry<UUID, Integer> entry : dishQuantities.entrySet()) {
+            // Una venta hecha sin conexión ya se cobró: se registra aunque el mostrador no alcance.
+            if (!late) {
+                dailyMenuPublicApi.assertWithinCounter(request.branchId(), cashShiftId, entry.getKey(), entry.getValue());
+            }
             dailyMenuPublicApi.enforceAndDecrementQuota(request.branchId(), cashShiftId, entry.getKey(), entry.getValue());
         }
 

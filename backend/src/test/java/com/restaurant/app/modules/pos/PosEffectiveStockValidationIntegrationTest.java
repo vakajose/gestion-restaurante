@@ -1,5 +1,8 @@
 package com.restaurant.app.modules.pos;
 
+import java.util.stream.Collectors;
+import java.util.Arrays;
+import com.restaurant.app.modules.catalog.api.DailyMenuPublicApi;
 import com.restaurant.app.core.common.domain.Branch;
 import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.repository.BranchRepository;
@@ -80,6 +83,10 @@ class PosEffectiveStockValidationIntegrationTest {
     private UUID tenantId;
     private UUID branchId;
     private UUID adminUserId;
+    private UUID shiftId;
+
+    @Autowired
+    private DailyMenuPublicApi dailyMenuPublicApi;
     private UUID categoryId;
 
     @BeforeEach
@@ -117,7 +124,7 @@ class PosEffectiveStockValidationIntegrationTest {
             "BLOCK", adminUserId, "Test blocking policy"
         );
 
-        financePublicApi.openShift(new OpenShiftRequest(branchId, new BigDecimal("50.00")));
+        this.shiftId = financePublicApi.openShift(new OpenShiftRequest(branchId, new BigDecimal("50.00"))).id();
 
         MvcResult catRes = mockMvc.perform(post("/api/v1/catalog/categories")
                 .header("Authorization", authHeader)
@@ -424,6 +431,124 @@ class PosEffectiveStockValidationIntegrationTest {
 
         adjustProduct(dishId, "null");
         sell(dishId).andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("N3: el cupo de un producto de venta directa no supera lo que hay en el mostrador (ADR-0045 §4.2)")
+    void shouldCapTheQuotaOfDirectProductsToTheCounter() throws Exception {
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "WARN_ALLOW", adminUserId, "El tope no depende de bloquear"
+        );
+        UUID soda = createDirectDish(createMerchandise(3), null);
+        UUID soldOut = createDirectDish(createMerchandise(0), null);
+        UUID prepared = createRecipeDish(createMerchandise(0));
+        openSessionWithQuota(20, soda, soldOut, prepared);
+
+        assertThat(quotaOf(soda)).isEqualTo(3);
+        assertThat(quotaOf(soldOut)).isZero();
+        assertThat(quotaOf(prepared)).isEqualTo(20);
+
+        sell(soda, 4).andExpect(status().isConflict());
+        sell(soda, 3).andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("N3: sin control de stock el cupo queda como se definió")
+    void shouldKeepTheQuotaWhenStockIsNotControlled() throws Exception {
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "NOT_CONTROLLED", adminUserId, "Sin control"
+        );
+        UUID soda = createDirectDish(createMerchandise(3), null);
+        openSessionWithQuota(20, soda);
+
+        assertThat(quotaOf(soda)).isEqualTo(20);
+        sell(soda, 4).andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("N3: una venta hecha sin conexión se registra aunque el mostrador ya no alcance")
+    void shouldAcceptOfflineSalesBeyondTheCounter() throws Exception {
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "WARN_ALLOW", adminUserId, "Vender sin conexión"
+        );
+        UUID soda = createDirectDish(createMerchandise(1), null);
+        openSessionWithQuota(20, soda);
+
+        mockMvc.perform(post("/api/v1/pos/orders/sync")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orders\":[" + buildOrderJson(soda, 2, "25.00") + "]}"))
+            .andExpect(status().is2xxSuccessful());
+    }
+
+    private void openSessionWithQuota(int quota, UUID... dishIds) throws Exception {
+        String items = Arrays.stream(dishIds)
+            .map(dishId -> """
+                {"dishId": "%s", "courseType": "MAIN", "suggestedQuota": %d, "sortOrder": 1,
+                 "isMandatoryInPackage": false, "allowIndividualSale": true, "isUnlimited": false}
+                """.formatted(dishId, quota))
+            .collect(Collectors.joining(","));
+        MvcResult menu = mockMvc.perform(post("/api/v1/catalog/menus")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"branchId": "%s", "name": "Lista %s", "priceMode": "INDIVIDUAL_ITEMS", "isTemplate": true,
+                     "defaultDaysOfWeek": [], "items": [%s], "comboIds": []}
+                    """.formatted(branchId, UUID.randomUUID().toString().substring(0, 6), items)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String menuId = objectMapper.readTree(menu.getResponse().getContentAsString()).get("id").asText();
+        mockMvc.perform(post("/api/v1/finance/service-sessions/open")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"branchId": "%s", "menuMode": "DAILY_MENU", "dailyMenuId": "%s", "menuIds": ["%s"]}
+                    """.formatted(branchId, menuId, menuId)))
+            .andExpect(status().isOk());
+    }
+
+    private int quotaOf(UUID dishId) {
+        return dailyMenuPublicApi.getShiftMenu(shiftId).orElseThrow().items().stream()
+            .filter(item -> item.dishId().equals(dishId))
+            .findFirst().orElseThrow()
+            .currentQuota();
+    }
+
+    private ResultActions sell(UUID dishId, int quantity) throws Exception {
+        return mockMvc.perform(post("/api/v1/pos/orders")
+            .header("Authorization", authHeader)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(buildOrderJson(dishId, quantity, "25.00")));
+    }
+
+    private UUID createRecipeDish(UUID ingredientId) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"categoryId": "%s", "branchId": "%s", "code": "RC-%s", "name": "Plato con receta",
+                     "salePrice": 25.00, "active": true, "inventoryStrategy": "RECIPE_BOM_STRICT",
+                     "recipeItems": [{"inventoryItemId": "%s", "quantity": 1}]}
+                    """.formatted(categoryId, branchId, UUID.randomUUID().toString().substring(0, 6), ingredientId)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+    }
+
+    private UUID createMerchandise(int stock) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/inventory/items")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"branchId": "%s", "code": "SOD-%s", "name": "Gaseosa", "unit": "UNIT",
+                     "itemNature": "MERCHANDISE", "baseUnitCost": 2, "currentStock": %d, "minStock": 0}
+                    """.formatted(branchId, UUID.randomUUID().toString().substring(0, 6), stock)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
     }
 
     private void adjustProduct(UUID dishId, String allowNegativeStock) throws Exception {

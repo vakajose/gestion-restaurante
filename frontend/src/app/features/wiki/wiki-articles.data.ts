@@ -304,6 +304,7 @@ En **Catálogo** administras todo lo que vendes en cada sucursal y decides cómo
 
 ## Listas de Venta (y Menús en Gastronomía)
 - Usa **Inclusión** para habilitar categorías completas, tipos de producto o ítems puntuales con cupo limitado o precio promocional.
+- En productos de venta directa con inventario, el cupo disponible nunca supera lo que hay en el mostrador.
 - Usa **Exclusión** para mantener disponible todo tu catálogo activo excepto determinadas categorías o artículos específicos, heredando siempre los precios y existencias reales sin configuraciones repetitivas.
 - También puedes marcar los **días predeterminados de la semana** para que el sistema sugiera la lista correcta al abrir cada jornada.
 

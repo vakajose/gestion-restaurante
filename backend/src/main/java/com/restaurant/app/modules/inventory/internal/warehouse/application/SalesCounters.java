@@ -21,6 +21,11 @@ public class SalesCounters {
         return OWN_COUNTER.isBound() ? OWN_COUNTER.get() : mainCounterOf(tenantId, branchId);
     }
 
+    /** El mostrador {@code ownId} o el principal, sin crear nada; nulo si la sucursal aún no tiene. */
+    public UUID findCounterOf(UUID tenantId, UUID branchId, UUID ownId) {
+        return ownId != null ? ownId : store.findSalesPointId(tenantId, branchId).orElse(null);
+    }
+
     public UUID mainCounterOf(UUID tenantId, UUID branchId) {
         return store.findSalesPointId(tenantId, branchId).orElseGet(() -> {
             store.createDefaults(tenantId, branchId);
