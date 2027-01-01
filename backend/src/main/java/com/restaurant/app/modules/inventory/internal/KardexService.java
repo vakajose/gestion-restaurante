@@ -2,13 +2,14 @@ package com.restaurant.app.modules.inventory.internal;
 
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
-import com.restaurant.app.core.config.api.TenantConfigService;
 import com.restaurant.app.core.inventory.api.CatalogConsumptionPolicy;
 import com.restaurant.app.core.inventory.api.ConsumptionLine;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.core.inventory.api.SellableConsumptionSpec;
 import com.restaurant.app.core.recovery.api.ProcessRecovery;
 import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
+import com.restaurant.app.modules.inventory.internal.stockout.application.StockOutPolicySource;
+import com.restaurant.app.modules.inventory.internal.stockout.domain.StockOutPolicy;
 import com.restaurant.app.modules.configuration.api.SystemParameter;
 import com.restaurant.app.modules.inventory.internal.warehouse.application.WarehouseStore;
 import com.restaurant.app.modules.inventory.internal.warehouse.domain.Warehouse;
@@ -71,11 +72,11 @@ class KardexService implements InventoryPublicApi {
     private final InventoryLotRepository inventoryLotRepository;
     private final StockLedgerEngine stockLedgerEngine;
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
-    private final TenantConfigService tenantConfigService;
     private final InventoryStrategyFactory inventoryStrategyFactory;
     private final ConfigurationPublicApi configurationPublicApi;
     private final PreparedDishBufferRepository preparedDishBufferRepository;
     private final OrderStockService orderStockService;
+    private final StockOutPolicySource stockOutPolicies;
     private final ProcessRecovery processRecovery;
 
     KardexService(
@@ -87,11 +88,11 @@ class KardexService implements InventoryPublicApi {
         InventoryLotRepository inventoryLotRepository,
         StockLedgerEngine stockLedgerEngine,
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
-        TenantConfigService tenantConfigService,
         InventoryStrategyFactory inventoryStrategyFactory,
         ConfigurationPublicApi configurationPublicApi,
         PreparedDishBufferRepository preparedDishBufferRepository,
         OrderStockService orderStockService,
+        StockOutPolicySource stockOutPolicies,
         ProcessRecovery processRecovery
     ) {
         this.branchStockRepository = branchStockRepository;
@@ -102,11 +103,11 @@ class KardexService implements InventoryPublicApi {
         this.inventoryLotRepository = inventoryLotRepository;
         this.stockLedgerEngine = stockLedgerEngine;
         this.consumptionResolverProvider = consumptionResolverProvider;
-        this.tenantConfigService = tenantConfigService;
         this.inventoryStrategyFactory = inventoryStrategyFactory;
         this.configurationPublicApi = configurationPublicApi;
         this.preparedDishBufferRepository = preparedDishBufferRepository;
         this.orderStockService = orderStockService;
+        this.stockOutPolicies = stockOutPolicies;
         this.processRecovery = processRecovery;
     }
 
@@ -118,19 +119,17 @@ class KardexService implements InventoryPublicApi {
         UUID tenantId = event.tenantId();
         UUID branchId = event.branchId();
 
-        String modeStr = resolveDeductionMode(tenantId, branchId);
-        if ("MANUAL_ISOLATED".equalsIgnoreCase(modeStr)) {
-            log.info("Deducción de inventario omitida para ticket {} debido a modo MANUAL_ISOLATED", event.ticketNumber());
-            return;
-        }
-
-        boolean globalAllowNegative = resolveAllowNegative(tenantId, branchId, modeStr);
+        StockOutPolicy generalPolicy = stockOutPolicies.generalPolicy(tenantId, branchId);
         ConsumptionResolverPort resolver = getConsumptionResolver();
 
         log.info("Procesando deducción polimórfica para ticket {} ({} ítems)...", event.ticketNumber(), event.items().size());
         List<StockLedgerEngine.OutboundCommand> exits = new ArrayList<>();
         for (OrderItemSummary orderItem : event.items()) {
-            exits.addAll(exitsOf(tenantId, orderItem, resolver, globalAllowNegative));
+            exits.addAll(exitsOf(tenantId, orderItem, resolver, generalPolicy));
+        }
+        if (exits.isEmpty() && !generalPolicy.controlsStock()) {
+            log.info("Ticket {} sin productos con control de stock", event.ticketNumber());
+            return;
         }
         Map<UUID, BigDecimal> quantities = new LinkedHashMap<>();
         exits.forEach(exit -> quantities.merge(exit.inventoryItemId(), exit.quantity(), BigDecimal::add));
@@ -157,15 +156,19 @@ class KardexService implements InventoryPublicApi {
         UUID tenantId,
         OrderItemSummary orderItem,
         ConsumptionResolverPort resolver,
-        boolean globalAllowNegative
+        StockOutPolicy generalPolicy
     ) {
         Optional<SellableConsumptionSpec> specOpt = (resolver != null && orderItem.dishId() != null)
             ? resolver.resolveSellableConsumption(tenantId, orderItem.dishId())
             : Optional.empty();
         CatalogConsumptionPolicy policy = specOpt.map(SellableConsumptionSpec::policy)
             .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
-        boolean allowNegative = specOpt.flatMap(s -> Optional.ofNullable(s.allowNegativeStockOverride()))
-            .orElse(globalAllowNegative);
+        StockOutPolicy policyOfProduct = generalPolicy.forProduct(
+            specOpt.map(SellableConsumptionSpec::allowNegativeStockOverride).orElse(null));
+        if (!policyOfProduct.controlsStock()) {
+            return List.of();
+        }
+        boolean allowNegative = policyOfProduct.allowsNegative();
 
         List<StockLedgerEngine.OutboundCommand> exits = new ArrayList<>(
             inventoryStrategyFactory.getStrategy(policy).consumptionOf(tenantId, orderItem, allowNegative));
@@ -988,39 +991,6 @@ class KardexService implements InventoryPublicApi {
         } catch (Exception ignored) {
             return 30;
         }
-    }
-
-    private String resolveDeductionMode(UUID tenantId, UUID branchId) {
-        String configMode = null;
-        if (configurationPublicApi != null) {
-            try {
-                configMode = configurationPublicApi.getString(SystemParameter.INVENTORY_DEDUCTION_MODE, branchId, tenantId);
-            } catch (Exception ignored) {
-                // fallback
-            }
-        }
-        String legacyMode = tenantConfigService.getString(tenantId, "INVENTORY_DEDUCTION_MODE", null);
-        if (configMode != null && !"AUTOMATIC_PERMISSIVE".equalsIgnoreCase(configMode)) {
-            return configMode;
-        }
-        if (legacyMode != null && !legacyMode.isBlank()) {
-            return legacyMode;
-        }
-        return configMode != null ? configMode : "AUTOMATIC_PERMISSIVE";
-    }
-
-    private boolean resolveAllowNegative(UUID tenantId, UUID branchId, String modeStr) {
-        if ("AUTOMATIC_PERMISSIVE".equalsIgnoreCase(modeStr)) {
-            return true;
-        }
-        if (configurationPublicApi != null) {
-            try {
-                return configurationPublicApi.getBoolean(SystemParameter.INVENTORY_ALLOW_NEGATIVE_STOCK, branchId, tenantId);
-            } catch (Exception ignored) {
-                return false;
-            }
-        }
-        return false;
     }
 
     private ConsumptionResolverPort getConsumptionResolver() {

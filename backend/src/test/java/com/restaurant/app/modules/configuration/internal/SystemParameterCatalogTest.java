@@ -37,7 +37,7 @@ class SystemParameterCatalogTest {
                 new TypeReference<List<SystemParameterCatalog.ParameterDefinition>>() {}
             );
 
-            assertThat(catalog).as("El catálogo debe contener exactamente 50 parámetros").hasSize(50);
+            assertThat(catalog).as("El catálogo debe contener exactamente 49 parámetros").hasSize(49);
 
             Set<String> catalogKeys = catalog.stream()
                 .map(SystemParameterCatalog.ParameterDefinition::key)
@@ -102,18 +102,19 @@ class SystemParameterCatalogTest {
     }
 
     @Test
-    @DisplayName("inventory.deduction_mode está catalogado como HIGH criticality y solo nivel TENANT")
-    void verifyInventoryDeductionModeMetadata() {
-        SystemParameterCatalog.ParameterDefinition def = SystemParameterCatalog.getDefinition(SystemParameter.INVENTORY_DEDUCTION_MODE.getKey()).orElseThrow();
+    @DisplayName("inventory.stockout_policy es HIGH, admite ajuste por sucursal y ofrece las tres opciones")
+    void verifyInventoryStockoutPolicyMetadata() {
+        SystemParameterCatalog.ParameterDefinition def = SystemParameterCatalog.getDefinition(SystemParameter.INVENTORY_STOCKOUT_POLICY.getKey()).orElseThrow();
         assertThat(def.criticality()).isEqualTo(ParameterCriticality.HIGH);
-        assertThat(def.allowedScope()).isEqualTo(ParameterScope.TENANT);
+        assertThat(def.allowedScope()).isEqualTo(ParameterScope.BRANCH);
         assertThat(def.type()).isEqualTo(ParameterType.ENUM);
+        assertThat(def.defaultValue()).isEqualTo("WARN_ALLOW");
         assertThat(def.options()).extracting(ParameterOptionDto::value)
-            .contains("MANUAL_ISOLATED", "AUTOMATIC_PERMISSIVE", "AUTOMATIC_STRICT");
+            .containsExactly("BLOCK", "WARN_ALLOW", "NOT_CONTROLLED");
         assertThat(def.options()).extracting(ParameterOptionDto::label)
-            .contains("Automático permisivo", "Automático estricto", "Aislado / Manual");
-        assertThat(def.description()).contains("Kardex");
-        assertThat(def.help().impact()).contains("cobrar ventas");
+            .containsExactly("Bloquear", "Avisar y permitir", "No controlar");
+        assertThat(SystemParameterCatalog.getDefinition("inventory.deduction_mode")).isEmpty();
+        assertThat(SystemParameterCatalog.getDefinition("inventory.allow_negative_stock")).isEmpty();
     }
 
     @Test
@@ -145,8 +146,8 @@ class SystemParameterCatalogTest {
         assertThatThrownBy(() -> SystemParameterCatalog.validate(doubleDef, ParameterScope.BRANCH, "invalid_num"))
             .isInstanceOf(ValidationException.class);
 
-        SystemParameterCatalog.ParameterDefinition enumDef = SystemParameterCatalog.getDefinition(SystemParameter.INVENTORY_DEDUCTION_MODE.getKey()).orElseThrow();
-        SystemParameterCatalog.validate(enumDef, ParameterScope.TENANT, "AUTOMATIC_STRICT");
+        SystemParameterCatalog.ParameterDefinition enumDef = SystemParameterCatalog.getDefinition(SystemParameter.INVENTORY_STOCKOUT_POLICY.getKey()).orElseThrow();
+        SystemParameterCatalog.validate(enumDef, ParameterScope.TENANT, "BLOCK");
         assertThatThrownBy(() -> SystemParameterCatalog.validate(enumDef, ParameterScope.TENANT, "UNKNOWN_MODE"))
             .isInstanceOf(ValidationException.class);
     }
@@ -154,8 +155,8 @@ class SystemParameterCatalogTest {
     @Test
     @DisplayName("Validación de jerarquía de ámbito: BRANCH no puede sobreescribir parámetro exclusivo de TENANT")
     void validateScopeHierarchy() {
-        SystemParameterCatalog.ParameterDefinition tenantOnlyDef = SystemParameterCatalog.getDefinition(SystemParameter.INVENTORY_DEDUCTION_MODE.getKey()).orElseThrow();
-        assertThatThrownBy(() -> SystemParameterCatalog.validate(tenantOnlyDef, ParameterScope.BRANCH, "AUTOMATIC_STRICT"))
+        SystemParameterCatalog.ParameterDefinition tenantOnlyDef = SystemParameterCatalog.getDefinition(SystemParameter.INVENTORY_VALUATION_METHOD.getKey()).orElseThrow();
+        assertThatThrownBy(() -> SystemParameterCatalog.validate(tenantOnlyDef, ParameterScope.BRANCH, "LOT_ACTUAL_COST"))
             .isInstanceOf(BusinessRuleException.class)
             .hasMessageContaining("no permite sobreescrituras a nivel de sucursal");
     }

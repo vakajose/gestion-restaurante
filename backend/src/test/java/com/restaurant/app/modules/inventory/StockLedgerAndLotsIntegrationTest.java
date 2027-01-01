@@ -509,13 +509,13 @@ class StockLedgerAndLotsIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.currentStock").value(25.0));
 
-        // 4. StockAvailabilityPort en branch2: con BLOCK_AUTO_DISPATCH y allow_negative_stock=false, los 5 vencidos NO cuentan -> available = false
+        // 4. StockAvailabilityPort en branch2: con BLOCK_AUTO_DISPATCH y política Bloquear, los 5 vencidos NO cuentan -> available = false
         configurationPublicApi.setOverride(
-            SystemParameter.INVENTORY_ALLOW_NEGATIVE_STOCK,
+            SystemParameter.INVENTORY_STOCKOUT_POLICY,
             ParameterScope.TENANT,
             tenantId,
             null,
-            "false",
+            "BLOCK",
             adminUserId,
             "Strict availability check"
         );

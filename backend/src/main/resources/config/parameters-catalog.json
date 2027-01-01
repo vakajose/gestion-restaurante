@@ -1,51 +1,35 @@
 [
   {
-    "key": "inventory.deduction_mode",
-    "name": "Modo de Deducción de Inventario",
-    "description": "Define la política de descuento de existencias en Kardex al procesar órdenes.",
+    "key": "inventory.stockout_policy",
+    "name": "Política al Agotarse",
+    "description": "Define qué hace una venta cuando no hay existencias suficientes en el mostrador.",
     "category": "INVENTORY",
     "type": "ENUM",
-    "defaultValue": "AUTOMATIC_PERMISSIVE",
-    "allowedScope": "TENANT",
+    "defaultValue": "WARN_ALLOW",
+    "allowedScope": "BRANCH",
     "criticality": "HIGH",
     "requiresRestart": false,
     "help": {
-      "impact": "Determina si el sistema permite cobrar ventas cuando no hay existencias suficientes o si bloquea el pedido.",
-      "example": "Si vendes un combo armado y solo queda stock para una unidad, el modo estricto impedirá añadir una segunda unidad al pedido."
+      "impact": "Determina si se puede cobrar un producto sin existencias y si las ventas descuentan inventario. Cada producto puede tener su propio ajuste.",
+      "example": "Con Bloquear, si queda una sola gaseosa en el mostrador no se pueden vender dos."
     },
     "options": [
       {
-        "value": "AUTOMATIC_PERMISSIVE",
-        "label": "Automático permisivo",
-        "description": "Descuenta stock en Kardex y alerta visualmente si queda en saldo negativo."
+        "value": "BLOCK",
+        "label": "Bloquear",
+        "description": "No permite vender lo que no hay en el mostrador."
       },
       {
-        "value": "AUTOMATIC_STRICT",
-        "label": "Automático estricto",
-        "description": "Bloquea el pedido si falta algún componente o ítem requerido en inventario."
+        "value": "WARN_ALLOW",
+        "label": "Avisar y permitir",
+        "description": "Permite vender y deja el saldo en negativo con una advertencia."
       },
       {
-        "value": "MANUAL_ISOLATED",
-        "label": "Aislado / Manual",
-        "description": "No descuenta stock al vender; el Kardex se ajusta únicamente mediante arqueo físico."
+        "value": "NOT_CONTROLLED",
+        "label": "No controlar",
+        "description": "Las ventas no descuentan existencias; el stock se ajusta con conteos."
       }
     ]
-  },
-  {
-    "key": "inventory.allow_negative_stock",
-    "name": "Permitir Stock Negativo en Inventario",
-    "description": "Permite ventas aun sin existencias suficientes en almacén generando advertencias de déficit.",
-    "category": "INVENTORY",
-    "type": "BOOLEAN",
-    "defaultValue": "false",
-    "allowedScope": "TENANT",
-    "criticality": "HIGH",
-    "requiresRestart": false,
-    "help": {
-      "impact": "Habilita la operación comercial continua aun cuando el inventario teórico registre existencias en cero o negativo.",
-      "example": "Permite seguir cobrando productos en horas pico si las compras del día aún no han sido registradas en el sistema."
-    },
-    "options": []
   },
   {
     "key": "inventory.valuation_method",

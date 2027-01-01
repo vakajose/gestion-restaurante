@@ -413,11 +413,11 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
         switch (template) {
             case "GYM_STANDARD" -> {
                 configurationPublicApi.setOverride(
-                    SystemParameter.INVENTORY_DEDUCTION_MODE,
+                    SystemParameter.INVENTORY_STOCKOUT_POLICY,
                     ParameterScope.TENANT,
                     tenantId,
                     null,
-                    "AUTOMATIC_PERMISSIVE",
+                    "WARN_ALLOW",
                     adminUserId,
                     ONBOARDING_AUDIT_REASON
                 );
@@ -442,11 +442,11 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             }
             case "FAST_FOOD" -> {
                 configurationPublicApi.setOverride(
-                    SystemParameter.INVENTORY_DEDUCTION_MODE,
+                    SystemParameter.INVENTORY_STOCKOUT_POLICY,
                     ParameterScope.TENANT,
                     tenantId,
                     null,
-                    "AUTOMATIC_PERMISSIVE",
+                    "WARN_ALLOW",
                     adminUserId,
                     ONBOARDING_AUDIT_REASON
                 );
@@ -480,11 +480,11 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             }
             case "TRADITIONAL" -> {
                 configurationPublicApi.setOverride(
-                    SystemParameter.INVENTORY_DEDUCTION_MODE,
+                    SystemParameter.INVENTORY_STOCKOUT_POLICY,
                     ParameterScope.TENANT,
                     tenantId,
                     null,
-                    "AUTOMATIC_STRICT",
+                    "BLOCK",
                     adminUserId,
                     ONBOARDING_AUDIT_REASON
                 );
@@ -527,11 +527,11 @@ class OnboardingServiceImpl implements OnboardingPublicApi {
             }
             case "CAFE", "BAR", "CAFE_BAR" -> {
                 configurationPublicApi.setOverride(
-                    SystemParameter.INVENTORY_DEDUCTION_MODE,
+                    SystemParameter.INVENTORY_STOCKOUT_POLICY,
                     ParameterScope.TENANT,
                     tenantId,
                     null,
-                    "AUTOMATIC_PERMISSIVE",
+                    "WARN_ALLOW",
                     adminUserId,
                     ONBOARDING_AUDIT_REASON
                 );

@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
@@ -106,16 +107,12 @@ class PosEffectiveStockValidationIntegrationTest {
         ));
 
         configurationPublicApi.setOverride(
-            SystemParameter.INVENTORY_ALLOW_NEGATIVE_STOCK, ParameterScope.TENANT, tenantId, null,
-            "false", adminUserId, "Test stock guard strict"
-        );
-        configurationPublicApi.setOverride(
             SystemParameter.INVENTORY_EXPIRED_LOT_POLICY, ParameterScope.TENANT, tenantId, null,
             "BLOCK_AUTO_DISPATCH", adminUserId, "Test expired lot block"
         );
         configurationPublicApi.setOverride(
-            SystemParameter.INVENTORY_DEDUCTION_MODE, ParameterScope.TENANT, tenantId, null,
-            "AUTOMATIC_STRICT", adminUserId, "Test automatic strict"
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "BLOCK", adminUserId, "Test blocking policy"
         );
 
         financePublicApi.openShift(new OpenShiftRequest(branchId, new BigDecimal("50.00")));
@@ -137,7 +134,7 @@ class PosEffectiveStockValidationIntegrationTest {
     }
 
     @Test
-    @DisplayName("N3: BLOCK_AUTO_DISPATCH bloquea venta con 409 cuando solo existen lotes vencidos o stock vigente insuficiente; WARN_ONLY y allow_negative_stock permiten vender")
+    @DisplayName("N3: BLOCK_AUTO_DISPATCH bloquea venta con 409 cuando solo existen lotes vencidos o stock vigente insuficiente; WARN_ONLY permite vender")
     void shouldBlockExpiredOnlyAndInsufficientNonExpiredStockBeforeOrderCreation() throws Exception {
         String sku = "BAR-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase();
 
@@ -277,14 +274,23 @@ class PosEffectiveStockValidationIntegrationTest {
                 .content(buildOrderJson(dishId, 1, "20.00")))
             .andExpect(status().isCreated());
 
-        // 9. Activar allow_negative_stock permite vender incluso excediendo stock
+        // 9. Avisar y permitir vende por encima del stock, pero lo vencido lo sigue gobernando su política
         configurationPublicApi.setOverride(
             SystemParameter.INVENTORY_EXPIRED_LOT_POLICY, ParameterScope.TENANT, tenantId, null,
             "BLOCK_AUTO_DISPATCH", adminUserId, "Restore block"
         );
         configurationPublicApi.setOverride(
-            SystemParameter.INVENTORY_ALLOW_NEGATIVE_STOCK, ParameterScope.TENANT, tenantId, null,
-            "true", adminUserId, "Allow negative stock"
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "WARN_ALLOW", adminUserId, "Warn and allow"
+        );
+        mockMvc.perform(post("/api/v1/pos/orders")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(buildOrderJson(dishId, 10, "20.00")))
+            .andExpect(status().isConflict());
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_EXPIRED_LOT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "WARN_ONLY", adminUserId, "Allow expired"
         );
         mockMvc.perform(post("/api/v1/pos/orders")
                 .header("Authorization", authHeader)
@@ -294,7 +300,7 @@ class PosEffectiveStockValidationIntegrationTest {
     }
 
     @Test
-    @DisplayName("N3: Vendibles COMMERCIAL_NO_INVENTORY y MANUAL_ISOLATED omiten validación de stock y se venden con 0 inventario")
+    @DisplayName("N3: Vendibles COMMERCIAL_NO_INVENTORY y No controlar omiten validación de stock y se venden con 0 inventario")
     void shouldSkipStockCheckForCommercialAndManualIsolatedSellables() throws Exception {
         MvcResult commRes = mockMvc.perform(post("/api/v1/catalog/dishes")
                 .header("Authorization", authHeader)
@@ -362,14 +368,76 @@ class PosEffectiveStockValidationIntegrationTest {
         UUID manualDishId = UUID.fromString(objectMapper.readTree(manualDishRes.getResponse().getContentAsString()).get("id").asText());
 
         configurationPublicApi.setOverride(
-            SystemParameter.INVENTORY_DEDUCTION_MODE, ParameterScope.TENANT, tenantId, null,
-            "MANUAL_ISOLATED", adminUserId, "Skip POS stock validation"
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "NOT_CONTROLLED", adminUserId, "Skip POS stock validation"
         );
         mockMvc.perform(post("/api/v1/pos/orders")
                 .header("Authorization", authHeader)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(buildOrderJson(manualDishId, 2, "25.00")))
             .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("N3: la sucursal ajusta la política de la empresa y el producto gana a ambas (ADR-0045 §4.3)")
+    void shouldResolveStockOutPolicyFromProductThenBranchThenCompany() throws Exception {
+        UUID itemId = createMerchandiseWithoutStock();
+        UUID inherits = createDirectDish(itemId, null);
+        UUID alwaysAllowed = createDirectDish(itemId, true);
+        UUID alwaysBlocked = createDirectDish(itemId, false);
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "WARN_ALLOW", adminUserId, "Company"
+        );
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.BRANCH, tenantId, branchId,
+            "BLOCK", adminUserId, "Branch"
+        );
+
+        sell(inherits).andExpect(status().isConflict());
+        sell(alwaysAllowed).andExpect(status().isCreated());
+
+        configurationPublicApi.setOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.BRANCH, tenantId, branchId,
+            "NOT_CONTROLLED", adminUserId, "Branch"
+        );
+        sell(inherits).andExpect(status().isCreated());
+        sell(alwaysBlocked).andExpect(status().isConflict());
+    }
+
+    private ResultActions sell(UUID dishId) throws Exception {
+        return mockMvc.perform(post("/api/v1/pos/orders")
+            .header("Authorization", authHeader)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(buildOrderJson(dishId, 1, "25.00")));
+    }
+
+    private UUID createMerchandiseWithoutStock() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/inventory/items")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(String.format("""
+                    {"branchId": "%s", "code": "AGT-%s", "name": "Agua sin stock", "unit": "UNIT",
+                     "itemNature": "MERCHANDISE", "baseUnitCost": 2, "currentStock": 0, "minStock": 0}
+                    """, branchId, UUID.randomUUID().toString().substring(0, 6))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+    }
+
+    private UUID createDirectDish(UUID itemId, Boolean allowNegativeStockOverride) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/catalog/dishes")
+                .header("Authorization", authHeader)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(String.format("""
+                    {"categoryId": "%s", "branchId": "%s", "code": "AG-%s", "name": "Agua %s", "salePrice": 25.00,
+                     "active": true, "inventoryStrategy": "DISH_AS_INVENTORY_UNIT", "itemType": "PHYSICAL_PRODUCT",
+                     "inventoryItemId": "%s", "inventoryQtyPerSale": 1, "allowNegativeStockOverride": %s}
+                    """, categoryId, branchId, UUID.randomUUID().toString().substring(0, 6),
+                    allowNegativeStockOverride, itemId, allowNegativeStockOverride)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
     }
 
     private String buildOrderJson(UUID dishId, int qty, String unitPrice) {

@@ -83,8 +83,8 @@ class FailedSaleRecoveryTest {
     void setUp() {
         tenantId = tenantRepository.save(new Tenant("Recuperación " + UUID.randomUUID(), "rec-" + UUID.randomUUID())).getId();
         branchId = branchRepository.save(new Branch(tenantId, "Central", "America/La_Paz")).getId();
-        configuration.setOverride(SystemParameter.INVENTORY_DEDUCTION_MODE, ParameterScope.TENANT, tenantId, null,
-            "AUTOMATIC_STRICT", null, "prueba");
+        configuration.setOverride(SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "BLOCK", null, "prueba");
         beef = inventoryItemRepository.save(new InventoryItem(
             tenantId, null, "CARNE", "Carne", "UND", InventoryItemType.RAW, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, true
         )).getId();

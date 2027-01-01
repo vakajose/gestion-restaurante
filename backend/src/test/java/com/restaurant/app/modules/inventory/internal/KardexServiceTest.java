@@ -5,7 +5,6 @@ import com.restaurant.app.core.common.domain.Tenant;
 import com.restaurant.app.core.common.exception.ResourceConflictException;
 import com.restaurant.app.core.common.repository.BranchRepository;
 import com.restaurant.app.core.common.repository.TenantRepository;
-import com.restaurant.app.core.config.api.TenantConfigService;
 import com.restaurant.app.modules.catalog.api.CatalogPublicApi;
 import com.restaurant.app.modules.catalog.api.DishPriceDto;
 import com.restaurant.app.modules.inventory.api.InitialStockRequest;
@@ -20,6 +19,10 @@ import com.restaurant.app.modules.inventory.internal.warehouse.domain.StoredProd
 import com.restaurant.app.modules.inventory.internal.warehouse.domain.TransferLine;
 import com.restaurant.app.modules.inventory.internal.warehouse.domain.Warehouse;
 import com.restaurant.app.modules.inventory.internal.warehouse.domain.WarehouseType;
+import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
+import com.restaurant.app.modules.configuration.api.ParameterScope;
+import com.restaurant.app.modules.configuration.api.SystemParameter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @Transactional
 class KardexServiceTest {
+
+    @Autowired
+    private ConfigurationPublicApi configurationPublicApi;
 
     @Autowired
     private WarehouseService warehouseService;
@@ -63,9 +69,6 @@ class KardexServiceTest {
     private PreparedDishBufferRepository preparedDishBufferRepository;
 
     @Autowired
-    private TenantConfigService tenantConfigService;
-
-    @Autowired
     private TenantRepository tenantRepository;
 
     @Autowired
@@ -80,6 +83,13 @@ class KardexServiceTest {
         Branch branch = branchRepository.findByTenantId(tenant.getId()).get(0);
         this.tenantId = tenant.getId();
         this.branchId = branch.getId();
+    }
+
+    @AfterEach
+    void restoreStockOutPolicy() {
+        // Las pruebas comparten la empresa de demostración.
+        configurationPublicApi.resetOverride(
+            SystemParameter.INVENTORY_STOCKOUT_POLICY.getKey(), ParameterScope.TENANT, tenantId, null);
     }
 
     @Test
@@ -170,9 +180,10 @@ class KardexServiceTest {
     }
 
     @Test
-    @DisplayName("Debe omitir deducción cuando INVENTORY_DEDUCTION_MODE es MANUAL_ISOLATED")
+    @DisplayName("Debe omitir deducción cuando la política al agotarse es No controlar")
     void testProcessOrderDeduction_manualIsolated() {
-        tenantConfigService.setSetting(tenantId, "INVENTORY_DEDUCTION_MODE", "MANUAL_ISOLATED", "STRING", "Modo manual");
+        configurationPublicApi.setOverride(SystemParameter.INVENTORY_STOCKOUT_POLICY, ParameterScope.TENANT, tenantId, null,
+            "NOT_CONTROLLED", null, "prueba");
 
         List<DishPriceDto> menu = catalogPublicApi.getActiveMenuForBranch(tenantId, branchId);
         DishPriceDto burger = menu.stream()

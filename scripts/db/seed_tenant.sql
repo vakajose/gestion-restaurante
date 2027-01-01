@@ -85,7 +85,6 @@ BEGIN
     -- 3. Parámetros de Configuración Dinámica
     INSERT INTO tenant_settings (id, tenant_id, setting_key, setting_value, value_type, description, updated_at)
     VALUES
-        (gen_random_uuid(), v_tenant_id, 'INVENTORY_DEDUCTION_MODE', 'AUTOMATIC_PERMISSIVE', 'STRING', 'Deducción de insumos en Kardex', NOW()),
         (gen_random_uuid(), v_tenant_id, 'REQUIRE_USER_EMAIL', 'false', 'BOOLEAN', 'Permite crear cajeros sin email', NOW()),
         (gen_random_uuid(), v_tenant_id, 'DEFAULT_DISH_INVENTORY_STRATEGY', 'RECIPE_BOM_STRICT', 'STRING', 'Estrategia de inventario por defecto', NOW());
 

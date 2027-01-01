@@ -1,13 +1,12 @@
 package com.restaurant.app.modules.inventory.internal;
 
-import com.restaurant.app.core.config.api.TenantConfigService;
 import com.restaurant.app.core.inventory.api.CatalogConsumptionPolicy;
 import com.restaurant.app.core.inventory.api.ConsumptionLine;
 import com.restaurant.app.core.inventory.api.ConsumptionResolverPort;
 import com.restaurant.app.core.inventory.api.SellableConsumptionSpec;
 import com.restaurant.app.core.inventory.api.StockAvailabilityPort;
-import com.restaurant.app.modules.configuration.api.ConfigurationPublicApi;
-import com.restaurant.app.modules.configuration.api.SystemParameter;
+import com.restaurant.app.modules.inventory.internal.stockout.application.StockOutPolicySource;
+import com.restaurant.app.modules.inventory.internal.stockout.domain.StockOutPolicy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,26 +30,23 @@ class StockAvailabilityService implements StockAvailabilityPort {
     private final BranchStockRepository branchStockRepository;
     private final InventoryLotRepository inventoryLotRepository;
     private final StockLedgerEngine stockLedgerEngine;
-    private final TenantConfigService tenantConfigService;
     private final ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider;
-    private final ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider;
+    private final StockOutPolicySource stockOutPolicies;
 
     StockAvailabilityService(
         InventoryItemRepository inventoryItemRepository,
         BranchStockRepository branchStockRepository,
         InventoryLotRepository inventoryLotRepository,
         StockLedgerEngine stockLedgerEngine,
-        TenantConfigService tenantConfigService,
         ObjectProvider<ConsumptionResolverPort> consumptionResolverProvider,
-        ObjectProvider<ConfigurationPublicApi> configurationPublicApiProvider
+        StockOutPolicySource stockOutPolicies
     ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.branchStockRepository = branchStockRepository;
         this.inventoryLotRepository = inventoryLotRepository;
         this.stockLedgerEngine = stockLedgerEngine;
-        this.tenantConfigService = tenantConfigService;
         this.consumptionResolverProvider = consumptionResolverProvider;
-        this.configurationPublicApiProvider = configurationPublicApiProvider;
+        this.stockOutPolicies = stockOutPolicies;
     }
 
     @Override
@@ -63,12 +59,7 @@ class StockAvailabilityService implements StockAvailabilityPort {
             return new StockAvailabilityResult(true, List.of(), List.of());
         }
 
-        String modeStr = resolveDeductionMode(tenantId, branchId);
-        if ("MANUAL_ISOLATED".equalsIgnoreCase(modeStr)) {
-            return new StockAvailabilityResult(true, List.of(), List.of());
-        }
-
-        boolean globalAllowNegative = resolveAllowNegative(tenantId, branchId, modeStr);
+        StockOutPolicy generalPolicy = stockOutPolicies.generalPolicy(tenantId, branchId);
         ConsumptionResolverPort resolver = consumptionResolverProvider != null
             ? consumptionResolverProvider.getIfAvailable()
             : null;
@@ -83,16 +74,21 @@ class StockAvailabilityService implements StockAvailabilityPort {
                 continue;
             }
             BigDecimal orderQty = BigDecimal.valueOf(demand.quantity());
+            Optional<SellableConsumptionSpec> topSpecOpt = demand.sellableId() != null
+                ? resolver.resolveSellableConsumption(tenantId, demand.sellableId())
+                : Optional.empty();
+            StockOutPolicy policyOfProduct = generalPolicy.forProduct(
+                topSpecOpt.map(SellableConsumptionSpec::allowNegativeStockOverride).orElse(null));
+            if (!policyOfProduct.controlsStock()) {
+                continue;
+            }
 
             if (demand.sellableId() != null) {
-                Optional<SellableConsumptionSpec> topSpecOpt = resolver
-                    .resolveSellableConsumption(tenantId, demand.sellableId());
                 CatalogConsumptionPolicy topPolicy = topSpecOpt.map(SellableConsumptionSpec::policy)
                     .orElse(CatalogConsumptionPolicy.BOM_RECIPE);
 
                 if (topPolicy != CatalogConsumptionPolicy.NO_INVENTORY) {
-                    boolean topAllowNeg = topSpecOpt.flatMap(s -> Optional.ofNullable(s.allowNegativeStockOverride()))
-                        .orElse(globalAllowNegative);
+                    boolean topAllowNeg = policyOfProduct.allowsNegative();
 
                     if (!demand.componentDishIds().isEmpty()) {
                         for (UUID compId : demand.componentDishIds()) {
@@ -117,7 +113,9 @@ class StockAvailabilityService implements StockAvailabilityPort {
                         BigDecimal needed = mod.quantityPerUnit().multiply(orderQty);
                         demandByItemId.compute(mod.inventoryItemId(), (id, existing) -> {
                             BigDecimal total = existing != null ? existing.needed().add(needed) : needed;
-                            boolean allowNeg = existing != null ? existing.allowNegative() : globalAllowNegative;
+                            boolean allowNeg = existing != null
+                                ? existing.allowNegative() && policyOfProduct.allowsNegative()
+                                : policyOfProduct.allowsNegative();
                             String label = existing != null ? existing.label() : mod.modifierName();
                             return new DemandAggregation(total, allowNeg, label);
                         });
@@ -185,8 +183,8 @@ class StockAvailabilityService implements StockAvailabilityPort {
             if (effectiveStock.compareTo(agg.needed()) < 0) {
                 String msg = "Stock insuficiente para '" + label + "'. Requerido: " + agg.needed()
                     + ", disponible: " + effectiveStock;
-                boolean blockedByExpiredOnly = expiredQty.compareTo(BigDecimal.ZERO) > 0
-                    && !isExplicitAllowNegativeTrue(tenantId, branchId);
+                // Lo vencido lo gobierna su propia política: avisar y permitir no lo vende.
+                boolean blockedByExpiredOnly = expiredQty.compareTo(BigDecimal.ZERO) > 0;
                 if (!agg.allowNegative() || blockedByExpiredOnly) {
                     deficitMessages.add(msg);
                 } else {
@@ -220,48 +218,6 @@ class StockAvailabilityService implements StockAvailabilityPort {
         }
     }
 
-    private String resolveDeductionMode(UUID tenantId, UUID branchId) {
-        String configMode = null;
-        ConfigurationPublicApi configApi = configurationPublicApiProvider != null
-            ? configurationPublicApiProvider.getIfAvailable()
-            : null;
-        if (configApi != null) {
-            try {
-                configMode = configApi.getString(SystemParameter.INVENTORY_DEDUCTION_MODE, branchId, tenantId);
-            } catch (Exception ignored) {
-                // fallback below
-            }
-        }
-        String legacyMode = tenantConfigService.getString(tenantId, "INVENTORY_DEDUCTION_MODE", null);
-        if (configMode != null && !"AUTOMATIC_PERMISSIVE".equalsIgnoreCase(configMode)) {
-            return configMode;
-        }
-        if (legacyMode != null && !legacyMode.isBlank()) {
-            return legacyMode;
-        }
-        return configMode != null ? configMode : "AUTOMATIC_PERMISSIVE";
-    }
-
-    private boolean resolveAllowNegative(UUID tenantId, UUID branchId, String modeStr) {
-        if ("AUTOMATIC_PERMISSIVE".equalsIgnoreCase(modeStr)) {
-            return true;
-        }
-        return isExplicitAllowNegativeTrue(tenantId, branchId);
-    }
-
-    private boolean isExplicitAllowNegativeTrue(UUID tenantId, UUID branchId) {
-        ConfigurationPublicApi configApi = configurationPublicApiProvider != null
-            ? configurationPublicApiProvider.getIfAvailable()
-            : null;
-        if (configApi != null) {
-            try {
-                return configApi.getBoolean(SystemParameter.INVENTORY_ALLOW_NEGATIVE_STOCK, branchId, tenantId);
-            } catch (Exception ignored) {
-                return false;
-            }
-        }
-        return false;
-    }
 
     private record DemandAggregation(BigDecimal needed, boolean allowNegative, String label) {
     }

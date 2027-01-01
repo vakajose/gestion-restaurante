@@ -53,9 +53,9 @@ class ConfigurationServiceTest {
     private UUID userId;
 
     private enum TestMode {
-        MANUAL_ISOLATED,
-        AUTOMATIC_PERMISSIVE,
-        AUTOMATIC_STRICT
+        BLOCK,
+        WARN_ALLOW,
+        NOT_CONTROLLED
     }
 
     @BeforeEach
@@ -83,8 +83,8 @@ class ConfigurationServiceTest {
         double doubleVal = service.getDouble(SystemParameter.FINANCE_MAX_PETTY_CASH_EXPENSE, branchId, tenantId);
         assertThat(doubleVal).isEqualTo(100.0);
 
-        TestMode enumVal = service.getEnum(SystemParameter.INVENTORY_DEDUCTION_MODE, branchId, tenantId, TestMode.class);
-        assertThat(enumVal).isEqualTo(TestMode.AUTOMATIC_PERMISSIVE);
+        TestMode enumVal = service.getEnum(SystemParameter.INVENTORY_STOCKOUT_POLICY, branchId, tenantId, TestMode.class);
+        assertThat(enumVal).isEqualTo(TestMode.WARN_ALLOW);
     }
 
     @Test
@@ -147,13 +147,13 @@ class ConfigurationServiceTest {
         UpdateParameterRequest requestNoPwd = new UpdateParameterRequest(
             ParameterScope.TENANT,
             null,
-            "AUTOMATIC_STRICT",
+            "BLOCK",
             null,
             "Cierre de inventario mensual"
         );
 
         assertThatThrownBy(() -> service.updateParameterFromRequest(
-            "inventory.deduction_mode",
+            "inventory.stockout_policy",
             requestNoPwd,
             tenantId,
             userId,
@@ -165,13 +165,13 @@ class ConfigurationServiceTest {
         UpdateParameterRequest requestShortReason = new UpdateParameterRequest(
             ParameterScope.TENANT,
             null,
-            "AUTOMATIC_STRICT",
+            "BLOCK",
             "mypassword",
             "Corto"
         );
 
         assertThatThrownBy(() -> service.updateParameterFromRequest(
-            "inventory.deduction_mode",
+            "inventory.stockout_policy",
             requestShortReason,
             tenantId,
             userId,
@@ -187,7 +187,7 @@ class ConfigurationServiceTest {
         UpdateParameterRequest request = new UpdateParameterRequest(
             ParameterScope.TENANT,
             null,
-            "AUTOMATIC_STRICT",
+            "BLOCK",
             "wrong_pwd",
             "Cierre de inventario mensual completado"
         );
@@ -195,7 +195,7 @@ class ConfigurationServiceTest {
         when(authService.login(any(LoginRequest.class))).thenThrow(new BadCredentialsException("Credenciales inválidas"));
 
         assertThatThrownBy(() -> service.updateParameterFromRequest(
-            "inventory.deduction_mode",
+            "inventory.stockout_policy",
             request,
             tenantId,
             userId,
@@ -213,17 +213,17 @@ class ConfigurationServiceTest {
         UpdateParameterRequest request = new UpdateParameterRequest(
             ParameterScope.TENANT,
             null,
-            "AUTOMATIC_STRICT",
+            "BLOCK",
             "correct_pwd",
             "Cierre de inventario mensual completado"
         );
 
         SystemParameterValue savedEntity = new SystemParameterValue(
-            "inventory.deduction_mode",
+            "inventory.stockout_policy",
             ParameterScope.TENANT,
             tenantId,
             null,
-            "AUTOMATIC_STRICT",
+            "BLOCK",
             userId,
             "Cierre mensual de inventario completado"
         );
@@ -231,7 +231,7 @@ class ConfigurationServiceTest {
         when(repository.findOverridesHierarchical(any(), any(), any())).thenReturn(List.of(savedEntity));
 
         SystemParameterDto result = service.updateParameterFromRequest(
-            "inventory.deduction_mode",
+            "inventory.stockout_policy",
             request,
             tenantId,
             userId,
@@ -239,7 +239,7 @@ class ConfigurationServiceTest {
             "slug-demo"
         );
 
-        assertThat(result.effectiveValue()).isEqualTo("AUTOMATIC_STRICT");
+        assertThat(result.effectiveValue()).isEqualTo("BLOCK");
         verify(repository).save(any(SystemParameterValue.class));
         verify(eventPublisher).publishEvent(any(ParameterUpdatedEvent.class));
     }

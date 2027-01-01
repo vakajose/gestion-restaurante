@@ -165,8 +165,8 @@ class OnboardingIntegrationTests {
         assertThat(roleRepository.findByTenantId(tenantId)).hasSize(4);
 
         // 4. Verificar Presets Operativos en ConfigurationPublicApi
-        assertThat(configurationPublicApi.getString(SystemParameter.INVENTORY_DEDUCTION_MODE, branchId, tenantId))
-            .isEqualTo("AUTOMATIC_PERMISSIVE");
+        assertThat(configurationPublicApi.getString(SystemParameter.INVENTORY_STOCKOUT_POLICY, branchId, tenantId))
+            .isEqualTo("WARN_ALLOW");
         assertThat(configurationPublicApi.getString(SystemParameter.POS_DEFAULT_ORDER_MODE, branchId, tenantId))
             .isEqualTo("TAKEOUT");
         assertThat(configurationPublicApi.getBoolean(SystemParameter.POS_DISPLAY_DISH_IMAGES, branchId, tenantId))
@@ -438,8 +438,8 @@ class OnboardingIntegrationTests {
         UUID branchId = UUID.fromString(node.get("branchId").asText());
 
         // Verificar preset TRADITIONAL
-        assertThat(configurationPublicApi.getString(SystemParameter.INVENTORY_DEDUCTION_MODE, branchId, tenantId))
-            .isEqualTo("AUTOMATIC_STRICT");
+        assertThat(configurationPublicApi.getString(SystemParameter.INVENTORY_STOCKOUT_POLICY, branchId, tenantId))
+            .isEqualTo("BLOCK");
         assertThat(configurationPublicApi.getString(SystemParameter.POS_DEFAULT_ORDER_MODE, branchId, tenantId))
             .isEqualTo("DINE_IN");
         assertThat(configurationPublicApi.getBoolean(SystemParameter.FINANCE_REQUIRE_SUPERVISOR_PIN_CANCEL, branchId, tenantId))

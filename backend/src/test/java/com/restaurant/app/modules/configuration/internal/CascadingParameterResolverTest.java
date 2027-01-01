@@ -72,25 +72,25 @@ class CascadingParameterResolverTest {
     @DisplayName("Fallback 2: Si no hay fila en Sucursal, hereda de Empresa")
     void inheritsFromTenantWhenNoBranchRow() {
         SystemParameterValue tenantVal = new SystemParameterValue(
-            "inventory.deduction_mode", ParameterScope.TENANT, tenantId, null, "MANUAL_ISOLATED", null, null
+            "inventory.stockout_policy", ParameterScope.TENANT, tenantId, null, "NOT_CONTROLLED", null, null
         );
 
-        when(repository.findOverridesHierarchical("inventory.deduction_mode", tenantId, branchId))
+        when(repository.findOverridesHierarchical("inventory.stockout_policy", tenantId, branchId))
             .thenReturn(List.of(tenantVal));
 
-        String value = resolver.resolveEffectiveValue("inventory.deduction_mode", branchId, tenantId);
+        String value = resolver.resolveEffectiveValue("inventory.stockout_policy", branchId, tenantId);
 
-        assertThat(value).isEqualTo("MANUAL_ISOLATED");
+        assertThat(value).isEqualTo("NOT_CONTROLLED");
     }
 
     @Test
     @DisplayName("Fallback 3: Si no hay fila en BD, hereda el valor por defecto del catálogo")
     void inheritsFromCodeDefaultWhenNoRowsInDatabase() {
-        when(repository.findOverridesHierarchical("inventory.deduction_mode", tenantId, branchId))
+        when(repository.findOverridesHierarchical("inventory.stockout_policy", tenantId, branchId))
             .thenReturn(List.of());
 
-        String value = resolver.resolveEffectiveValue("inventory.deduction_mode", branchId, tenantId);
+        String value = resolver.resolveEffectiveValue("inventory.stockout_policy", branchId, tenantId);
 
-        assertThat(value).isEqualTo("AUTOMATIC_PERMISSIVE");
+        assertThat(value).isEqualTo("WARN_ALLOW");
     }
 }

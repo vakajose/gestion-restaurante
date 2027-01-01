@@ -128,13 +128,6 @@ public class DataInitializer implements CommandLineRunner {
         // 6. Default Settings
         tenantConfigService.setSetting(
             tenant.getId(),
-            "INVENTORY_DEDUCTION_MODE",
-            "AUTOMATIC_PERMISSIVE",
-            "STRING",
-            "Modo de deducción de inventario en Kardex"
-        );
-        tenantConfigService.setSetting(
-            tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
@@ -223,13 +216,6 @@ public class DataInitializer implements CommandLineRunner {
         // 6. Settings
         tenantConfigService.setSetting(
             tenant.getId(),
-            "INVENTORY_DEDUCTION_MODE",
-            "AUTOMATIC_PERMISSIVE",
-            "STRING",
-            "Modo de deducción de inventario en Kardex"
-        );
-        tenantConfigService.setSetting(
-            tenant.getId(),
             "REQUIRE_USER_EMAIL",
             "false",
             "BOOLEAN",
@@ -308,13 +294,6 @@ public class DataInitializer implements CommandLineRunner {
         userBranchRepository.save(new UserBranch(tenant.getId(), cashier.getId(), branch1.getId()));
 
         // 6. Settings
-        tenantConfigService.setSetting(
-            tenant.getId(),
-            "INVENTORY_DEDUCTION_MODE",
-            "AUTOMATIC_PERMISSIVE",
-            "STRING",
-            "Modo de deducción de inventario en Kardex"
-        );
         tenantConfigService.setSetting(
             tenant.getId(),
             "REQUIRE_USER_EMAIL",
