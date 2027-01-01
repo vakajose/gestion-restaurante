@@ -7,6 +7,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import {
   BadgeComponent,
   ButtonComponent,
+  ExtractionListComponent,
   StackedCellDirective,
   StackedRowsDirective,
   TablePaginationComponent,
@@ -21,6 +22,7 @@ import { CounterCountFormComponent } from './counter-count-form.component';
     DecimalPipe,
     BadgeComponent,
     ButtonComponent,
+    ExtractionListComponent,
     StackedCellDirective,
     StackedRowsDirective,
     TablePaginationComponent,
@@ -99,6 +101,7 @@ import { CounterCountFormComponent } from './counter-count-form.component';
             ></app-table-pagination>
           </div>
         }
+        <app-extraction-list [extractions]="current.extractions ?? []"></app-extraction-list>
       </div>
     } @else {
       <p class="py-12 text-center text-sm text-bodytext">Cargando mostrador...</p>

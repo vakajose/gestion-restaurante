@@ -18,6 +18,10 @@ interface ShiftAuthorizationRepository extends JpaRepository<ShiftAuthorizationE
 
     List<ShiftAuthorizationEntity> findByTenantIdAndCashShiftIdAndStatus(UUID tenantId, UUID cashShiftId, String status);
 
+    List<ShiftAuthorizationEntity> findByTenantIdAndCashShiftIdAndRequestTypeOrderByCreatedAtDesc(
+        UUID tenantId, UUID cashShiftId, String requestType
+    );
+
     Optional<ShiftAuthorizationEntity> findFirstByTenantIdAndRequestTypeAndReferenceIdAndStatus(
         UUID tenantId, String requestType, UUID referenceId, String status
     );

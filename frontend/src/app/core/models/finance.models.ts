@@ -120,7 +120,7 @@ export interface ExpenseApprovalRequest {
   approvalNotes?: string;
 }
 
-export type AuthorizationRequestType = 'EXPENSE' | 'ORDER_CANCELLATION' | 'SUBSCRIPTION_UNPAID';
+export type AuthorizationRequestType = 'EXPENSE' | 'ORDER_CANCELLATION' | 'SUBSCRIPTION_UNPAID' | 'WAREHOUSE_EXTRACTION';
 export function formatAuthorizationTypeLabel(type: AuthorizationRequestType | string): string {
   switch (type) {
     case 'ORDER_CANCELLATION':
@@ -129,6 +129,8 @@ export function formatAuthorizationTypeLabel(type: AuthorizationRequestType | st
       return 'Gasto de caja';
     case 'SUBSCRIPTION_UNPAID':
       return 'Suscripción sin Cobro';
+    case 'WAREHOUSE_EXTRACTION':
+      return 'Extracción de almacén';
     default:
       return 'Otra solicitud';
   }

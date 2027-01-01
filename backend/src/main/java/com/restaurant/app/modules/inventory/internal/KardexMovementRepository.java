@@ -1,6 +1,7 @@
 package com.restaurant.app.modules.inventory.internal;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -64,4 +65,17 @@ interface KardexMovementRepository extends JpaRepository<KardexMovement, UUID> {
     );
 
     boolean existsByTenantIdAndReferenceIdAndMovementType(UUID tenantId, UUID referenceId, String movementType);
+
+    /** Turno y autorización de un traslado ya registrado. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE KardexMovement m SET m.cashShiftId = :shiftId, m.authorizationId = :authorizationId
+        WHERE m.tenantId = :tenantId AND m.referenceId = :referenceId
+        """)
+    void linkToShift(
+        @Param("tenantId") UUID tenantId,
+        @Param("referenceId") UUID referenceId,
+        @Param("shiftId") UUID shiftId,
+        @Param("authorizationId") UUID authorizationId
+    );
 }

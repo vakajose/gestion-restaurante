@@ -3,6 +3,7 @@ package com.restaurant.app.modules.inventory.internal.countercount.infrastructur
 import com.restaurant.app.core.common.exception.BusinessRuleException;
 import com.restaurant.app.core.common.exception.UnauthorizedOperationException;
 import com.restaurant.app.core.security.TenantContextHolder;
+import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
 import com.restaurant.app.modules.finance.api.ShiftCounterAccess;
 import com.restaurant.app.modules.finance.api.ShiftForCounterDto;
 import com.restaurant.app.modules.inventory.internal.countercount.application.CounterCountService;
@@ -14,6 +15,7 @@ import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -114,7 +116,22 @@ class CounterCountController {
                 .filter(line -> products.containsKey(line.itemId()))
                 .map(line -> toLine(line, products.get(line.itemId()), count, open, counted, onHand))
                 .sorted(Comparator.comparing(CounterCountResponse.Line::name, String.CASE_INSENSITIVE_ORDER))
+                .toList(),
+            shifts.requestsOf(shift.shiftId(), "WAREHOUSE_EXTRACTION").stream()
+                .map(CounterCountController::toExtraction)
                 .toList());
+    }
+
+    private static CounterCountResponse.Extraction toExtraction(ShiftAuthorizationDto request) {
+        Object lines = request.payload() == null ? null : request.payload().get("lines");
+        return new CounterCountResponse.Extraction(
+            request.id(),
+            request.status(),
+            request.requestedByName(),
+            request.decidedByName(),
+            request.createdAt(),
+            request.justification(),
+            lines instanceof List<?> list ? list : List.of());
     }
 
     private static CounterCountResponse.Line toLine(

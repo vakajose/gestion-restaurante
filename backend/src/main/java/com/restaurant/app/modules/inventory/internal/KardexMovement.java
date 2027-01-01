@@ -59,6 +59,13 @@ class KardexMovement {
     @Column(name = "reference_id")
     private UUID referenceId;
 
+    /** Identificadores lógicos de Caja: el Kardex no conoce sus reglas. */
+    @Column(name = "cash_shift_id")
+    private UUID cashShiftId;
+
+    @Column(name = "authorization_id")
+    private UUID authorizationId;
+
     @CreationTimestamp
     @Column(name = "movement_date", nullable = false)
     private Instant movementDate;

@@ -45,6 +45,11 @@ class ShiftAuthorizationJpaStore implements ShiftAuthorizationStore {
     }
 
     @Override
+    public List<ShiftAuthorization> listByShiftAndType(UUID tenantId, UUID cashShiftId, String type) {
+        return toDomain(repository.findByTenantIdAndCashShiftIdAndRequestTypeOrderByCreatedAtDesc(tenantId, cashShiftId, type));
+    }
+
+    @Override
     public List<ShiftAuthorization> list(UUID tenantId, UUID branchId, String status) {
         if (branchId != null) {
             return toDomain(status != null

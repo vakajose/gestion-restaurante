@@ -24,10 +24,8 @@ import { ReportingService } from '../../core/reporting/reporting.service';
 import { ReportTemplate, formatCompactReceiptTemplateLabel } from '../../core/reporting/reporting.models';
 import {
   CashShiftDto,
-  ExpenseDto,
   ShiftAuthorizationDto,
   ShiftCountDraft,
-  formatExpenseTypeLabel,
   formatShiftStatusLabel,
 } from '../../core/models/finance.models';
 import {
@@ -64,14 +62,16 @@ import { ExpenseDraft, ExpenseFormDrawerComponent } from './components/expense-f
 import { MyShiftsComponent } from './components/my-shifts.component';
 import { ShiftClosingComponent, ShiftClosingStep, closingStages } from './components/shift-closing.component';
 import { CounterTabComponent } from './components/counter-tab.component';
+import { ExtractionDraft, NewRequestDrawerComponent } from './components/new-request-drawer.component';
 import { ShiftReviewComponent } from '../finance/components/shift-review/shift-review.component';
 
-type CashControlTab = 'orders' | 'counter' | 'expenses' | 'authorizations' | 'my-shifts';
+type CashControlTab = 'orders' | 'counter' | 'authorizations' | 'my-shifts';
 
 /** Solo un panel lateral puede estar abierto a la vez. */
 type CashControlPanel =
   | { kind: 'open-shift' }
   | { kind: 'expense' }
+  | { kind: 'new-request' }
   | { kind: 'authorize'; authorization: ShiftAuthorizationDto }
   | { kind: 'cancel-sale'; order: OrderDto };
 
@@ -102,6 +102,7 @@ type CashControlPanel =
     MyShiftsComponent,
     ShiftClosingComponent,
     CounterTabComponent,
+    NewRequestDrawerComponent,
     ShiftStatusBadgeComponent,
     ShiftReviewComponent,
   ],
@@ -163,13 +164,6 @@ export class CashControlComponent implements OnInit, OnDestroy {
           } satisfies ModuleContextTab,
         ]
       : []),
-    {
-      key: 'expenses',
-      label: 'Gastos Caja Menor',
-      icon: 'wallet-money',
-      badge: this.financeService.pendingApprovalCount() || null,
-      testId: 'tab-expenses',
-    },
     {
       key: 'authorizations',
       label: 'Autorizaciones',
@@ -243,7 +237,6 @@ export class CashControlComponent implements OnInit, OnDestroy {
   readonly searchQuery = signal<string>('');
 
   // Filtros de Gastos
-  readonly expenseFilter = signal<string>('ALL'); // 'ALL' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED'
 
   // Modal: Detalle de Comanda
   readonly isDetailModalOpen = signal<boolean>(false);
@@ -326,10 +319,6 @@ export class CashControlComponent implements OnInit, OnDestroy {
   // Permisos y Usuario
   readonly currentUser = computed(() => this.authService.currentUser());
 
-  readonly canApprove = computed(() => {
-    const role = this.currentUser()?.role || '';
-    return ['ADMIN_TENANT', 'BRANCH_MANAGER'].includes(role);
-  });
 
   readonly supervisesShifts = computed<boolean>(() => this.authService.hasPermission('finance:shifts_supervisor'));
 
@@ -426,16 +415,6 @@ export class CashControlComponent implements OnInit, OnDestroy {
   });
 
   // Lista de gastos filtrados
-  readonly filteredExpenses = computed<ExpenseDto[]>(() => {
-    const list = this.financeService.expenses();
-    const filter = this.expenseFilter();
-    if (filter === 'ALL') {
-      return list;
-    }
-    return list.filter((e) => e.approvalStatus === filter);
-  });
-
-  readonly formatExpenseType = formatExpenseTypeLabel;
 
   readonly localPendingOrders = computed(() =>
     typeof this.posService.pendingOrders === 'function' ? this.posService.pendingOrders() : []
@@ -556,7 +535,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
 
   // --- Acciones de Apertura y Cierre ---
 
-  openPanel(kind: 'open-shift' | 'expense'): void {
+  openPanel(kind: 'open-shift' | 'expense' | 'new-request'): void {
     this.panel.set({ kind });
   }
 
@@ -937,47 +916,6 @@ export class CashControlComponent implements OnInit, OnDestroy {
       });
   }
 
-  approveExpense(expense: ExpenseDto): void {
-    this.isSubmitting.set(true);
-    this.financeService
-      .approveExpense(expense.id, {
-        status: 'APPROVED',
-        approvalNotes: 'Aprobado por administración de sucursal',
-      })
-      .subscribe({
-        next: () => {
-          this.isSubmitting.set(false);
-          this.notifService.success(`Gasto "${expense.description}" aprobado.`);
-          this.refreshAll();
-        },
-        error: (err) => {
-          this.isSubmitting.set(false);
-          const msg = err.error?.detail || 'Error al aprobar el gasto.';
-          this.notifService.error(msg);
-        },
-      });
-  }
-
-  rejectExpense(expense: ExpenseDto): void {
-    this.isSubmitting.set(true);
-    this.financeService
-      .approveExpense(expense.id, {
-        status: 'REJECTED',
-        approvalNotes: 'Gasto rechazado en revisión de turno',
-      })
-      .subscribe({
-        next: () => {
-          this.isSubmitting.set(false);
-          this.notifService.success(`Gasto "${expense.description}" rechazado.`);
-          this.refreshAll();
-        },
-        error: (err) => {
-          this.isSubmitting.set(false);
-          const msg = err.error?.detail || 'Error al rechazar el gasto.';
-          this.notifService.error(msg);
-        },
-      });
-  }
 
   // --- Anulación de ventas (ADR-0019 / TASK-1128) ---
 
@@ -1062,6 +1000,40 @@ export class CashControlComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.isSubmittingCancel.set(false);
           this.notifService.error(err.error?.detail || 'No se pudo enviar la solicitud de anulación.');
+        },
+      });
+  }
+
+  /** La anulación parte de la venta: se elige en la lista. */
+  pickSaleToCancel(): void {
+    this.closePanel();
+    this.onContextTabChange('orders');
+    this.notifService.info('Elige la venta y usa "Anular".');
+  }
+
+  requestExtraction(draft: ExtractionDraft): void {
+    const shift = this.activeShift();
+    if (!shift) return;
+    this.isSubmitting.set(true);
+    this.financeService
+      .createAuthorization({
+        branchId: shift.branchId,
+        cashShiftId: shift.id,
+        requestType: 'WAREHOUSE_EXTRACTION',
+        justification: draft.justification || undefined,
+        payload: draft.payload,
+      })
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.closePanel();
+          this.onContextTabChange('authorizations');
+          this.notifService.info('Extracción pedida. El stock se mueve cuando se apruebe.');
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          this.notifService.error(err.error?.detail || 'No se pudo pedir la extracción.');
         },
       });
   }

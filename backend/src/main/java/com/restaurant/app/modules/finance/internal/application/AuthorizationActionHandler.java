@@ -4,6 +4,7 @@ import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.internal.domain.ShiftAuthorization;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -19,6 +20,11 @@ public interface AuthorizationActionHandler {
 
     /** Valida la solicitud y resuelve su monto; el servicio ya descartó montos negativos. */
     BigDecimal resolveAmount(UUID tenantId, CreateShiftAuthorizationRequest request);
+
+    /** Datos que se guardan con la solicitud. */
+    default Map<String, Object> payload(UUID tenantId, CreateShiftAuthorizationRequest request) {
+        return request.payload();
+    }
 
     /** Aprobarlo exige supervisar turnos; no basta con aprobar gastos ni anular ítems. */
     default boolean requiresShiftSupervisor() {

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CounterCountDto, CounterEntryRequest } from '../models/counter.models';
+import { CounterCountDto, CounterEntryRequest, ExtractionSource } from '../models/counter.models';
 
 /** Conteo del mostrador de un turno. Necesita conexión, como el resto del cierre. */
 @Injectable({ providedIn: 'root' })
@@ -18,6 +18,10 @@ export class CounterService {
 
   saveCount(shiftId: string, lines: CounterEntryRequest[]): Observable<CounterCountDto> {
     return this.http.put<CounterCountDto>(`${this.url(shiftId)}/count`, { lines });
+  }
+
+  extractionOptions(branchId: string): Observable<ExtractionSource[]> {
+    return this.http.get<ExtractionSource[]>('/api/v1/inventory/extractions/options', { params: { branchId } });
   }
 
   private url(shiftId: string): string {

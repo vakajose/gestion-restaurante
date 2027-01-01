@@ -52,6 +52,7 @@ public final class SystemPermissions {
     public static final String INVENTORY_TRANSFER = "inventory:transfer";
     public static final String INVENTORY_WAREHOUSES_MANAGE = "inventory:warehouses_manage";
     public static final String INVENTORY_COUNTER_COUNT = "inventory:counter_count";
+    public static final String INVENTORY_EXTRACTION_REQUEST = "inventory:extraction_request";
 
     // 2. Usuarios y Roles (eliminación granular)
     public static final String USERS_DELETE = "users:delete";
@@ -105,6 +106,7 @@ public final class SystemPermissions {
         POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
         INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST, INVENTORY_DELETE,
         INVENTORY_TRANSFER, INVENTORY_WAREHOUSES_MANAGE, INVENTORY_COUNTER_COUNT,
+        INVENTORY_EXTRACTION_REQUEST,
         FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, FINANCE_REPORTS, REPORTS_VIEW,
         CUSTOMERS_READ, CUSTOMERS_WRITE, CUSTOMERS_DELETE,
         SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
@@ -133,6 +135,7 @@ public final class SystemPermissions {
         new PermissionCatalogItemDto(INVENTORY_TRANSFER, "Trasladar Stock entre Almacenes", "Permite mover productos entre almacenes y mostradores de una sucursal", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_WAREHOUSES_MANAGE, "Administrar Almacenes y Mostradores", "Permite crear, renombrar y desactivar almacenes y mostradores", "INVENTORY"),
         new PermissionCatalogItemDto(INVENTORY_COUNTER_COUNT, "Contar el Mostrador", "Permite ver, verificar y contar el mostrador del turno, sin costos", "INVENTORY"),
+        new PermissionCatalogItemDto(INVENTORY_EXTRACTION_REQUEST, "Pedir Extracciones de Almacén", "Permite pedir que se pasen productos del almacén al mostrador", "INVENTORY"),
 
         // FINANCE
         new PermissionCatalogItemDto(FINANCE_SHIFTS, "Apertura y Cierre de Caja", "Permite abrir turno, realizar arqueo y cerrar caja chica", "FINANCE"),
@@ -210,7 +213,7 @@ public final class SystemPermissions {
                 CATALOG_READ,
                 POS_ACCESS, POS_ORDER_CREATE, POS_DISCOUNT_APPLY, POS_VOID_ITEM, POS_KDS, POS_PRICE_OVERRIDE,
                 INVENTORY_READ, INVENTORY_STOCK_INITIAL, INVENTORY_PURCHASE, INVENTORY_ADJUST, INVENTORY_TRANSFER,
-                INVENTORY_COUNTER_COUNT,
+                INVENTORY_COUNTER_COUNT, INVENTORY_EXTRACTION_REQUEST,
                 FINANCE_SHIFTS, FINANCE_SHIFTS_SUPERVISOR, FINANCE_EXPENSES_CREATE, FINANCE_EXPENSES_APPROVE, REPORTS_VIEW,
                 CUSTOMERS_READ, CUSTOMERS_WRITE,
                 SUBSCRIPTION_PLANS_READ, SUBSCRIPTION_PLANS_WRITE,
@@ -225,7 +228,7 @@ public final class SystemPermissions {
                 CATALOG_READ,
                 POS_ACCESS, POS_ORDER_CREATE,
                 FINANCE_SHIFTS, FINANCE_EXPENSES_CREATE,
-                INVENTORY_COUNTER_COUNT,
+                INVENTORY_COUNTER_COUNT, INVENTORY_EXTRACTION_REQUEST,
                 CUSTOMERS_READ, CUSTOMERS_WRITE,
                 SUBSCRIPTIONS_READ, SUBSCRIPTIONS_MANAGE,
                 ACCESS_CHECKIN, ACCESS_LIVE_FEED

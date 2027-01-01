@@ -1,9 +1,11 @@
 package com.restaurant.app.modules.finance.internal.application;
 
 import com.restaurant.app.core.common.exception.EntityNotFoundException;
+import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
 import com.restaurant.app.modules.finance.api.ShiftCounterAccess;
 import com.restaurant.app.modules.finance.api.ShiftForCounterDto;
 import com.restaurant.app.modules.finance.internal.domain.CashShift;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,8 +16,17 @@ class ShiftCounterAccessService implements ShiftCounterAccess {
 
     private final CashShiftStore shifts;
 
-    ShiftCounterAccessService(CashShiftStore shifts) {
+    private final ShiftAuthorizationService authorizations;
+
+    ShiftCounterAccessService(CashShiftStore shifts, ShiftAuthorizationService authorizations) {
         this.shifts = shifts;
+        this.authorizations = authorizations;
+    }
+
+    @Override
+    public List<ShiftAuthorizationDto> requestsOf(UUID shiftId, String requestType) {
+        accessTo(shiftId);
+        return authorizations.listOfShift(Caller.tenantId(), shiftId, requestType);
     }
 
     @Override

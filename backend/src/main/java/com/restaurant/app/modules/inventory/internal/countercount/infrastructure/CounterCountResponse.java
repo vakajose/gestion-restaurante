@@ -16,8 +16,20 @@ record CounterCountResponse(
     String counterName,
     String shiftStatus,
     Instant verifiedAt,
-    List<Line> lines
+    List<Line> lines,
+    List<Extraction> extractions
 ) {
+    /** Extracción pedida en el turno; solo las aprobadas suman a lo esperado. */
+    record Extraction(
+        UUID id,
+        String status,
+        String requestedByName,
+        String decidedByName,
+        Instant createdAt,
+        String justification,
+        List<?> lines
+    ) {}
+
     record Line(
         UUID itemId,
         String code,

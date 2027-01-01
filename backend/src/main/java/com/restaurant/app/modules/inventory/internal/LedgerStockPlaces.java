@@ -106,6 +106,11 @@ class LedgerStockPlaces implements StockPlaces {
     }
 
     @Override
+    public void linkToShift(UUID tenantId, UUID requestId, UUID shiftId, UUID authorizationId) {
+        movementRepository.linkToShift(tenantId, requestId, shiftId, authorizationId);
+    }
+
+    @Override
     public void move(TransferOrder order, String notes, UUID userId) {
         UUID tenantId = order.source().tenantId();
         UUID branchId = order.source().branchId();

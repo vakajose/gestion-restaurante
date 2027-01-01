@@ -372,7 +372,7 @@ Cada etapa se entrega verificada y utilizable.
 **Casos sin definir, pendientes de decisión:**
 - **Dónde entra la mercadería** (compras, carga inicial, importación y sobrantes), criticidad media porque decide qué queda a la venta. De momento entra al mostrador, como antes. Alternativas: (A) elegir el lugar en cada recepción, con el mostrador por defecto, recomendada; (B) que entre al almacén y se traslade; (C) sin función nueva, recibir en el mostrador y trasladar a mano.
 - **Vender solo stock vencido con *Avisar y permitir***, criticidad media por seguridad alimentaria. De momento se bloquea mientras la política de vencidos sea bloquear. Alternativas: (A) dejarlo así y usar la política de vencidos para permitirlo, recomendada; (B) que *Avisar y permitir* también venda lo vencido.
-5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición. **Verificación y conteo construidos el 31/12/2026** (`V71`); faltan la extracción, la reposición y los mostradores propios.
+5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición. **Verificación, conteo y extracción construidos el 31/12/2026** (`V71`, `V72`); faltan la reposición y los mostradores propios.
 
 **Decisiones del conteo (etapa 5):**
 - Hay cuadre de mostrador cuando la empresa tiene productos del catálogo enlazados a inventario.
@@ -381,6 +381,11 @@ Cada etapa se entrega verificada y utilizable.
 - Caja y mostrador se devuelven por separado. Corregir el mostrador exige una nota y no obliga a recontar.
 - Con diferencia en el mostrador, el turno no cuenta como cuadrado y consolidarlo exige nota.
 - Permiso `inventory:counter_count` para Encargado de sucursal y Cajero, además de los administradores.
+
+**Decisiones de la extracción:**
+- Se pide desde un turno abierto, la decide quien supervisa turnos y el stock pasa al mostrador principal al aprobarse. No se puede pedir ni aprobar más de lo que hay en el almacén.
+- *Nueva solicitud* ofrece gasto menor, anulación (lleva a Ventas para elegirla) y extracción. La sección *Gastos* de Caja desaparece; los gastos pendientes se resuelven en *Autorizaciones* y los del turno se ven en su revisión.
+- El Kardex guarda el turno y la autorización. El envase o lote sigue las reglas de los traslados.
 
 **Casos sin definir del conteo, pendientes de decisión:**
 - **Qué se cuenta**, criticidad media-alta porque define el trabajo de cada cierre. De momento, todos los productos del mostrador, incluidos los ingredientes que la migración dejó allí (en un restaurante, carne o queso por kilo). Alternativas: (A) dejarlo así; (B) contar solo lo que se vende directamente, recomendada; (C) sin función nueva, trasladar los ingredientes al almacén, aunque las recetas solo descuentan del mostrador.

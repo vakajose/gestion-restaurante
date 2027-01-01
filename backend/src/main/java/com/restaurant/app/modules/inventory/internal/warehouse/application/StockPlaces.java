@@ -17,4 +17,7 @@ public interface StockPlaces {
     boolean alreadyMoved(UUID tenantId, UUID requestId);
 
     void move(TransferOrder order, String notes, UUID userId);
+
+    /** Deja en los movimientos del traslado el turno y la autorización que lo originaron. */
+    void linkToShift(UUID tenantId, UUID requestId, UUID shiftId, UUID authorizationId);
 }

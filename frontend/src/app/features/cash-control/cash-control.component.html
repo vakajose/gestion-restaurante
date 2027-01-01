@@ -92,13 +92,13 @@
         </app-button>
 
         <app-button
-          data-testid="btn-new-expense"
+          data-testid="btn-new-request"
           variant="neutral"
           size="md"
-          iconLeft="receipt-list"
-          (btnClick)="openPanel('expense')"
+          iconLeft="plus"
+          (btnClick)="openPanel('new-request')"
         >
-          Registrar Gasto
+          Nueva solicitud
         </app-button>
 
         @if (canCloseShift()) {
@@ -555,163 +555,6 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- TAB 2: GASTOS DE CAJA MENOR -->
-  <!-- ========================================================================= -->
-  @if (activeTab() === 'expenses') {
-    <div class="space-y-4">
-      <!-- Filtros de Gastos -->
-      <app-card [noPadding]="true">
-        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold text-gray-500 uppercase mr-1">Estado:</span>
-            <button
-              type="button"
-              (click)="expenseFilter.set('ALL')"
-              [class]="expenseFilter() === 'ALL'
-                ? 'bg-primary text-white font-medium shadow-xs'
-                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
-            >
-              Todos ({{ financeService.expenses().length }})
-            </button>
-            <button
-              type="button"
-              (click)="expenseFilter.set('PENDING_APPROVAL')"
-              [class]="expenseFilter() === 'PENDING_APPROVAL'
-                ? 'bg-amber-600 text-white font-medium shadow-xs'
-                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
-            >
-              Pendientes ({{ financeService.pendingApprovalCount() }})
-            </button>
-            <button
-              type="button"
-              (click)="expenseFilter.set('APPROVED')"
-              [class]="expenseFilter() === 'APPROVED'
-                ? 'bg-emerald-600 text-white font-medium shadow-xs'
-                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
-            >
-              Aprobados
-            </button>
-            <button
-              type="button"
-              (click)="expenseFilter.set('REJECTED')"
-              [class]="expenseFilter() === 'REJECTED'
-                ? 'bg-rose-600 text-white font-medium shadow-xs'
-                : 'bg-canvas text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'"
-              class="px-3 py-1.5 rounded-md text-xs transition-colors cursor-pointer"
-            >
-              Rechazados
-            </button>
-          </div>
-
-          @if (hasActiveShift()) {
-            <app-button
-              variant="primary"
-              size="sm"
-              iconLeft="plus"
-              (btnClick)="openPanel('expense')"
-            >
-              Nuevo Gasto
-            </app-button>
-          }
-        </div>
-      </app-card>
-
-      <!-- Tabla de Gastos -->
-      <app-card [noPadding]="true">
-        <div class="overflow-x-auto">
-          <table appStackedRows class="w-full text-left text-xs text-gray-700 dark:text-gray-300">
-            <thead class="bg-canvas border-b border-border text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-              <tr>
-                <th class="py-2.5 px-3">Fecha</th>
-                <th class="py-2.5 px-3">Categoría</th>
-                <th class="py-2.5 px-3">Descripción</th>
-                <th class="py-2.5 px-3">Gaveta</th>
-                <th class="py-2.5 px-3 text-right">Monto</th>
-                <th class="py-2.5 px-3 text-center">Estado</th>
-                <th class="py-2.5 px-3 text-center">Acciones</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-              @for (exp of filteredExpenses(); track exp.id) {
-                <tr role="row" class="hover:bg-canvas/40 transition-colors">
-                  <td appStackedCell="meta" stackedLabel="Fecha" class="py-3 px-3 font-mono whitespace-nowrap">
-                    {{ exp.expenseDate | date:'dd/MM/yyyy' }}
-                  </td>
-                  <td appStackedCell="value" stackedLabel="Categoría" class="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap">
-                    {{ formatExpenseType(exp.expenseType) }}
-                  </td>
-                  <td appStackedCell="title" class="py-3 px-3 max-w-[220px]">
-                    <div class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ exp.description }}</div>
-                    @if (exp.createdByName) {
-                      <div class="text-[11px] text-gray-400 truncate">Por: {{ exp.createdByName }}</div>
-                    }
-                  </td>
-                  <td appStackedCell="value" stackedLabel="Gaveta" class="py-3 px-3 whitespace-nowrap">
-                    @if (exp.paidFromCashDrawer) {
-                      <app-badge color="neutral" size="sm">Gaveta Física</app-badge>
-                    } @else {
-                      <span class="text-gray-400 text-xs">Externo</span>
-                    }
-                  </td>
-                  <td appStackedCell="value" stackedLabel="Monto" class="py-3 px-3 text-right font-bold text-gray-900 dark:text-gray-100 text-sm whitespace-nowrap">
-                    Bs. {{ exp.amount | number:'1.2-2' }}
-                  </td>
-                  <td appStackedCell="status" class="py-3 px-3 text-center whitespace-nowrap">
-                    @switch (exp.approvalStatus) {
-                      @case ('APPROVED') {
-                        <app-badge color="success" size="sm">Aprobado</app-badge>
-                      }
-                      @case ('PENDING_APPROVAL') {
-                        <app-badge color="warning" size="sm">Pendiente</app-badge>
-                      }
-                      @case ('REJECTED') {
-                        <app-badge color="error" size="sm">Rechazado</app-badge>
-                      }
-                    }
-                  </td>
-                  <td appStackedCell="action" class="py-3.5 px-4 text-center">
-                    @if (exp.approvalStatus === 'PENDING_APPROVAL' && canApprove()) {
-                      <div class="flex items-center justify-center gap-2">
-                        <app-button
-                          size="xs"
-                          variant="success"
-                          [disabled]="isSubmitting()"
-                          (btnClick)="approveExpense(exp)"
-                        >
-                          Aprobar
-                        </app-button>
-                        <app-button
-                          size="xs"
-                          variant="danger"
-                          [disabled]="isSubmitting()"
-                          (btnClick)="rejectExpense(exp)"
-                        >
-                          Rechazar
-                        </app-button>
-                      </div>
-                    } @else {
-                      <span class="text-xs text-gray-400">—</span>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="7" class="py-12 text-center text-gray-400 dark:text-gray-500">
-                    <p class="text-sm">No hay gastos registrados en esta categoría.</p>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </app-card>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
   <!-- TAB 3: COLA DE AUTORIZACIONES DE TURNO (ADR-0019 / TASK-504) -->
   <!-- ========================================================================= -->
   @if (activeTab() === 'authorizations') {
@@ -744,6 +587,17 @@
     (closed)="closePanel()"
     (confirmed)="confirmOpenShift($event)"
   ></app-open-shift-drawer>
+  <app-new-request-drawer
+    pageDrawer
+    [isOpen]="panel()?.kind === 'new-request'"
+    [branchId]="activeShift()?.branchId ?? null"
+    [hasCounter]="!!activeShift()?.counter"
+    [isSubmitting]="isSubmitting()"
+    (closed)="closePanel()"
+    (expense)="openPanel('expense')"
+    (cancellation)="pickSaleToCancel()"
+    (extraction)="requestExtraction($event)"
+  ></app-new-request-drawer>
   <app-expense-form-drawer
     pageDrawer
     [isOpen]="panel()?.kind === 'expense'"

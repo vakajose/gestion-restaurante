@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ShiftAuthorizationDto, digitalRefundTicket, formatAuthorizationTypeLabel } from '../../../../core/models/finance.models';
 import { DigitalRefundSource } from '../../../../core/models/pos.models';
+import { ExtractionLine } from '../../../../core/models/counter.models';
 import { RefundSourceChoiceComponent } from '../refund-source-choice/refund-source-choice.component';
 import { BadgeComponent, UiBadgeColor } from '../badge/badge.component';
 import { ButtonComponent } from '../button/button.component';
@@ -29,6 +30,7 @@ import { IconComponent } from '../icon/icon.component';
               <option value="ORDER_CANCELLATION">Anulaciones de venta</option>
               <option value="EXPENSE">Gastos de caja</option>
               <option value="SUBSCRIPTION_UNPAID">Suscripciones sin Cobro</option>
+              <option value="WAREHOUSE_EXTRACTION">Extracciones de almacén</option>
             </select>
           </div>
 
@@ -81,7 +83,7 @@ import { IconComponent } from '../icon/icon.component';
                       {{ getStatusName(auth.status) }}
                     </app-badge>
 
-                    @if (auth.amount !== null && auth.amount !== undefined) {
+                    @if (auth.requestType !== 'WAREHOUSE_EXTRACTION' && auth.amount !== null && auth.amount !== undefined) {
                       <span class="text-sm font-semibold text-text" data-testid="auth-amount">
                         Bs. {{ auth.amount.toFixed(2) }}
                       </span>
@@ -98,6 +100,14 @@ import { IconComponent } from '../icon/icon.component';
                       <span class="font-medium text-text-muted block text-[11px] uppercase tracking-wider mb-0.5">Motivo / Justificación:</span>
                       {{ auth.justification }}
                     </div>
+                  }
+
+                  @if (extractionLines(auth); as lines) {
+                    <ul class="text-xs text-text space-y-0.5" data-testid="auth-extraction-lines">
+                      @for (line of lines; track line.itemId) {
+                        <li><span class="font-semibold">{{ line.quantity }} {{ line.unit }}</span> · {{ line.name }}</li>
+                      }
+                    </ul>
                   }
 
                   @if (refundMethodLabel(auth); as method) {
@@ -264,6 +274,7 @@ export class AuthorizationQueueComponent {
       case 'EXPENSE':
         return 'info';
       case 'SUBSCRIPTION_UNPAID':
+      case 'WAREHOUSE_EXTRACTION':
         return 'primary';
       default:
         return 'neutral';
@@ -313,6 +324,10 @@ export class AuthorizationQueueComponent {
     } catch {
       return dateStr;
     }
+  }
+
+  extractionLines(auth: ShiftAuthorizationDto): ExtractionLine[] | null {
+    return auth.requestType === 'WAREHOUSE_EXTRACTION' ? ((auth.payload?.['lines'] as ExtractionLine[]) ?? null) : null;
   }
 
   refundMethodLabel(auth: ShiftAuthorizationDto): string | null {

@@ -7,6 +7,7 @@ import com.restaurant.app.core.common.exception.ValidationException;
 import com.restaurant.app.modules.finance.api.AuthorizationApprovedEvent;
 import com.restaurant.app.modules.finance.api.CreateShiftAuthorizationRequest;
 import com.restaurant.app.modules.finance.api.ShiftAuthorizationDto;
+import com.restaurant.app.modules.finance.api.ShiftRequestType;
 import com.restaurant.app.modules.finance.api.ValidatePinResponse;
 import com.restaurant.app.modules.finance.internal.domain.AuthorizationStatus;
 import com.restaurant.app.modules.finance.internal.domain.Decision;
@@ -25,6 +26,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class ShiftAuthorizationService {
@@ -45,14 +47,15 @@ public class ShiftAuthorizationService {
         UserDirectory users,
         ApplicationEventPublisher eventPublisher,
         ShiftSettings settings,
-        List<AuthorizationActionHandler> handlers
+        List<AuthorizationActionHandler> handlers,
+        List<ShiftRequestType> externalTypes
     ) {
         this.store = store;
         this.shifts = shifts;
         this.users = users;
         this.eventPublisher = eventPublisher;
         this.settings = settings;
-        this.handlers = handlers.stream()
+        this.handlers = Stream.concat(handlers.stream(), externalTypes.stream().map(ExternalRequestHandler::new))
             .collect(Collectors.toUnmodifiableMap(AuthorizationActionHandler::requestType, Function.identity()));
     }
 
@@ -78,7 +81,7 @@ public class ShiftAuthorizationService {
             userId,
             handler.resolveAmount(tenantId, request),
             request.justification(),
-            request.payload(),
+            handler.payload(tenantId, request),
             Instant.now()
         );
         return toDto(store.save(auth));
@@ -249,6 +252,11 @@ public class ShiftAuthorizationService {
             .stream()
             .map(this::toDto)
             .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShiftAuthorizationDto> listOfShift(UUID tenantId, UUID cashShiftId, String requestType) {
+        return store.listByShiftAndType(tenantId, cashShiftId, requestType).stream().map(this::toDto).toList();
     }
 
     @Transactional(readOnly = true)

@@ -23,7 +23,32 @@ export interface CounterCountLineDto {
   difference: number | null;
 }
 
+export interface ExtractionLine {
+  itemId: string;
+  name: string;
+  unit: string;
+  quantity: number;
+}
+
+/** Extracción de almacén pedida en el turno; solo las aprobadas suman a lo esperado. */
+export interface CounterExtractionDto {
+  id: string;
+  status: string;
+  requestedByName?: string | null;
+  decidedByName?: string | null;
+  createdAt: string;
+  justification?: string | null;
+  lines: ExtractionLine[];
+}
+
+export interface ExtractionSource {
+  warehouseId: string;
+  name: string;
+  products: { itemId: string; code: string; name: string; unit: string; available: number }[];
+}
+
 export interface CounterCountDto {
+  extractions?: CounterExtractionDto[];
   shiftId: string;
   counterName: string;
   shiftStatus: string;

@@ -746,6 +746,8 @@ erDiagram
         uuid tenant_id FK
         uuid branch_id FK
         uuid warehouse_id FK "V69"
+        uuid cash_shift_id "V72, lógico"
+        uuid authorization_id "V72, lógico"
         uuid ingredient_id FK "Nullable V9 CHECK XOR"
         uuid dish_id FK "V9 CHECK XOR"
         varchar movement_type "PURCHASE_IN|SALE_OUT|SALE_CONSUMPTION|WASTE_ADJUSTMENT|INITIAL_STOCK|CANCELLATION_REVERSAL..."

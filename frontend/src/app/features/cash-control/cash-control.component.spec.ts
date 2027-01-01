@@ -261,17 +261,34 @@ describe('CashControlComponent', () => {
     expect(component.selectedOrder()).toBeNull();
   });
 
-  it('debe alternar entre pestañas y filtrar gastos', () => {
-    component.activeTab.set('expenses');
-    expect(component.activeTab()).toBe('expenses');
+  it('una nueva solicitud de gasto abre su formulario y la de anulación lleva a las ventas', () => {
+    component.openPanel('new-request');
+    component.pickSaleToCancel();
 
-    component.expenseFilter.set('PENDING_APPROVAL');
-    expect(component.filteredExpenses().length).toBe(1);
-    expect(component.filteredExpenses()[0].id).toBe('exp-1');
+    expect(component.panel()).toBeNull();
+    expect(component.activeTab()).toBe('orders');
+  });
 
-    component.expenseFilter.set('APPROVED');
-    expect(component.filteredExpenses().length).toBe(1);
-    expect(component.filteredExpenses()[0].id).toBe('exp-2');
+  it('pide una extracción con los datos del turno y muestra las autorizaciones', () => {
+    const request = vi
+      .spyOn(component.financeService, 'createAuthorization')
+      .mockReturnValue(of({} as ShiftAuthorizationDto));
+    financeService.currentShift.set(mockShift);
+    financeService.activeShifts.set([mockShift]);
+
+    component.requestExtraction({
+      payload: { sourceWarehouseId: 'store-1', lines: [{ itemId: 'item-1', quantity: 5 }] },
+      justification: '',
+    });
+
+    expect(request).toHaveBeenCalledWith({
+      branchId: 'branch-1',
+      cashShiftId: 'shift-100',
+      requestType: 'WAREHOUSE_EXTRACTION',
+      justification: undefined,
+      payload: { sourceWarehouseId: 'store-1', lines: [{ itemId: 'item-1', quantity: 5 }] },
+    });
+    expect(component.activeTab()).toBe('authorizations');
   });
 
   const cashDraft: CancellationDraft = {
@@ -565,7 +582,8 @@ describe('CashControlComponent', () => {
       const spy = vi.spyOn(financeService, 'createExpense').mockReturnValue(
         of({ ...mockExpenses[0], approvalStatus: 'APPROVED' as const })
       );
-      click('btn-new-expense');
+      click('btn-new-request');
+      click('request-expense');
       fill('input-expense-desc', 'Bolsa de hielo');
       fill('input-expense-amount', '35');
       click('expense-auth-pin');
@@ -588,7 +606,8 @@ describe('CashControlComponent', () => {
     it('sin PIN envía el gasto a autorización y avisa que queda pendiente', () => {
       const spy = vi.spyOn(financeService, 'createExpense').mockReturnValue(of(mockExpenses[0]));
       const info = vi.spyOn(component.notifService, 'info');
-      click('btn-new-expense');
+      click('btn-new-request');
+      click('request-expense');
       fill('input-expense-desc', 'Taxi');
       fill('input-expense-amount', '15');
       click('btn-submit-expense');
@@ -601,7 +620,8 @@ describe('CashControlComponent', () => {
       vi.spyOn(financeService, 'createExpense').mockReturnValue(
         throwError(() => ({ error: { detail: 'El PIN de supervisor ingresado es inválido' } }))
       );
-      click('btn-new-expense');
+      click('btn-new-request');
+      click('request-expense');
       fill('input-expense-desc', 'Bolsa de hielo');
       fill('input-expense-amount', '35');
       click('expense-auth-pin');
@@ -676,15 +696,6 @@ describe('CashControlComponent', () => {
       expect(cellText(firstRow(), 'title')).toContain(`#${component.filteredOrders()[0].ticketNumber}`);
       expect(cellText(firstRow(), 'status')).toContain('Bs.');
       expect(labelsOf(firstRow())).toEqual(['Hora', 'Modalidad', 'Cliente', 'Cajero', 'Método de pago', 'Ítems']);
-    });
-
-    it('gastos: destaca descripción y estado, e identifica los demás datos', () => {
-      component.onContextTabChange('expenses');
-      fixture.detectChanges();
-
-      expect(cellText(firstRow(), 'title')).toContain(component.filteredExpenses()[0].description);
-      expect(cellText(firstRow(), 'status')).toMatch(/Aprobado|Pendiente|Rechazado/);
-      expect(labelsOf(firstRow())).toEqual(['Categoría', 'Gaveta', 'Monto']);
     });
 
     it('detalle de una venta: destaca producto y subtotal', () => {
@@ -883,7 +894,7 @@ describe('CashControlComponent', () => {
     it('en cierre pausa los gastos y las ventas, y no permite abrir otro turno', () => {
       showShift(closing);
       expect(el('shift-status-badge')?.textContent).toContain('En cierre');
-      expect(el('btn-new-expense')).toBeNull();
+      expect(el('btn-new-request')).toBeNull();
       expect(el('btn-open-shift')).toBeNull();
       expect(el('btn-continue-closing')).toBeTruthy();
     });

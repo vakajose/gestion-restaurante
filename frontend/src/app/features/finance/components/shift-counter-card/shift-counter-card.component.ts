@@ -4,6 +4,7 @@ import { CounterCountDto } from '../../../../core/models/counter.models';
 import { CashShiftDto } from '../../../../core/models/finance.models';
 import { CounterService } from '../../../../core/services/counter.service';
 import {
+  ExtractionListComponent,
   StackedCellDirective,
   StackedRowsDirective,
   TablePaginationComponent,
@@ -14,7 +15,7 @@ import { counterSummary } from '../../shift-summary.utils';
 @Component({
   selector: 'app-shift-counter-card',
   standalone: true,
-  imports: [DecimalPipe, StackedCellDirective, StackedRowsDirective, TablePaginationComponent],
+  imports: [DecimalPipe, ExtractionListComponent, StackedCellDirective, StackedRowsDirective, TablePaginationComponent],
   host: { class: 'block' },
   template: `
     <section class="p-4 rounded-md border border-border bg-surface space-y-3 text-xs text-link" data-testid="review-counter-card">
@@ -85,6 +86,8 @@ import { counterSummary } from '../../shift-summary.utils';
             (pageSizeChange)="pageSize.set($event)"
           ></app-table-pagination>
         </div>
+
+        <app-extraction-list [extractions]="current.extractions ?? []"></app-extraction-list>
 
         @if (shift().counter?.cashierNotes) {
           <p class="p-2.5 rounded-md bg-canvas border border-border">

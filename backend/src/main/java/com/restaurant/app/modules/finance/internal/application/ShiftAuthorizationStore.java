@@ -18,6 +18,9 @@ public interface ShiftAuthorizationStore {
 
     List<ShiftAuthorization> listByShift(UUID tenantId, UUID cashShiftId, AuthorizationStatus status);
 
+    /** Más recientes primero. */
+    List<ShiftAuthorization> listByShiftAndType(UUID tenantId, UUID cashShiftId, String type);
+
     /** Más recientes primero; sucursal y estado son opcionales. */
     List<ShiftAuthorization> list(UUID tenantId, UUID branchId, String status);
 }
