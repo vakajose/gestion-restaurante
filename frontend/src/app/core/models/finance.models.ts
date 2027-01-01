@@ -176,6 +176,16 @@ export interface ShiftAuthorizationDto {
 }
 
 /** Número de la venta si la solicitud es una anulación que se devuelve en digital. */
+/** Pendientes que se pueden autorizar juntas: una devolución digital exige elegir de dónde sale el dinero. */
+export function batchApproval(authorizations: ShiftAuthorizationDto[]): {
+  approvable: ShiftAuthorizationDto[];
+  excluded: number;
+} {
+  const pending = authorizations.filter((a) => a.status === 'PENDING');
+  const approvable = pending.filter((a) => digitalRefundTicket(a) === null);
+  return { approvable, excluded: pending.length - approvable.length };
+}
+
 export function digitalRefundTicket(authorization: ShiftAuthorizationDto): string | null {
   const payload = authorization.requestType === 'ORDER_CANCELLATION' ? authorization.payload : null;
   return payload?.['refundMethod'] === 'DIGITAL' ? String(payload['ticketNumber'] ?? '') : null;

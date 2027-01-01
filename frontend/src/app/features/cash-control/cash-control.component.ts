@@ -2,7 +2,7 @@ import { CommonModule, DecimalPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, OnDestroy, computed, inject, signal, DestroyRef, effect, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { interval, Observable, Subscription, firstValueFrom, of, switchMap } from 'rxjs';
+import { interval, Observable, Subscription, catchError, concatMap, firstValueFrom, from, map, of, switchMap, throwError, toArray } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../core/services/auth.service';
@@ -29,6 +29,7 @@ import {
   formatShiftStatusLabel,
   OpenShiftChoice,
   ShiftCounterOptions,
+  batchApproval,
 } from '../../core/models/finance.models';
 import {
   OrderDto,
@@ -60,6 +61,7 @@ import {
 } from '../../shared/components/ui';
 import { todayInTimezone } from '../../shared/utils/business-date.utils';
 import { AuthorizePinDrawerComponent } from './components/authorize-pin-drawer.component';
+import { AuthorizeAllPinDrawerComponent } from './components/authorize-all-pin-drawer.component';
 import { ExpenseDraft, ExpenseFormDrawerComponent } from './components/expense-form-drawer.component';
 import { MyShiftsComponent } from './components/my-shifts.component';
 import { ShiftClosingComponent, ShiftClosingStep, closingStages } from './components/shift-closing.component';
@@ -75,6 +77,7 @@ type CashControlPanel =
   | { kind: 'expense' }
   | { kind: 'new-request' }
   | { kind: 'authorize'; authorization: ShiftAuthorizationDto }
+  | { kind: 'authorize-all'; authorizations: ShiftAuthorizationDto[] }
   | { kind: 'cancel-sale'; order: OrderDto };
 
 @Component({
@@ -99,6 +102,7 @@ type CashControlPanel =
     StackedCellDirective,
     StackedRowsDirective,
     AuthorizePinDrawerComponent,
+    AuthorizeAllPinDrawerComponent,
     ExpenseFormDrawerComponent,
     CancelSaleDrawerComponent,
     MyShiftsComponent,
@@ -254,6 +258,11 @@ export class CashControlComponent implements OnInit, OnDestroy {
     const panel = this.panel();
     return panel?.kind === 'authorize' ? panel.authorization : null;
   });
+  readonly authorizationsToApprove = computed(() => {
+    const panel = this.panel();
+    return panel?.kind === 'authorize-all' ? panel.authorizations : null;
+  });
+  readonly batch = computed(() => batchApproval(this.financeService.authorizations()));
 
   // Revisión de un turno propio (subnivel de Mis Turnos)
   readonly reviewingShiftId = signal<string | null>(null);
@@ -1057,6 +1066,64 @@ export class CashControlComponent implements OnInit, OnDestroy {
     }
   }
 
+  openAuthorizeAll(): void {
+    this.panel.set({ kind: 'authorize-all', authorizations: this.batch().approvable });
+  }
+
+  /** Comprueba el PIN antes de empezar: uno inválido no debe intentarse solicitud por solicitud. */
+  confirmAuthorizeAll(pin: string): void {
+    const authorizations = this.authorizationsToApprove();
+    const branchId = this.currentBranchId();
+    if (!authorizations || !branchId) return;
+
+    this.isSubmitting.set(true);
+    this.financeService
+      .validateSupervisorPin({ branchId, pin })
+      .pipe(
+        concatMap(({ valid }) => {
+          if (!valid) return throwError(() => ({ error: { detail: 'El PIN de supervisor no es válido.' } }));
+          return from(authorizations).pipe(
+            concatMap((auth) =>
+              this.financeService
+                .approveAuthorizationWithPin(auth.id, pin, 'Aprobado en bloque desde Caja')
+                .pipe(
+                  map((approved) => ({ approved, failure: null as string | null })),
+                  catchError((err) => of({ approved: null, failure: this.authorizationFailure(err) }))
+                )
+            ),
+            toArray()
+          );
+        })
+      )
+      .subscribe({
+        next: (results) => {
+          this.isSubmitting.set(false);
+          this.closePanel();
+          this.reportBatch(results.filter((r) => r.approved).length, results.flatMap((r) => r.failure ?? []));
+          results.forEach((r) => r.approved && this.applyApprovedCancellation(r.approved));
+          this.refreshAll();
+        },
+        error: (err) => {
+          this.isSubmitting.set(false);
+          this.notifService.error(this.authorizationFailure(err));
+        },
+      });
+  }
+
+  private reportBatch(approved: number, failures: string[]): void {
+    const done = `${approved} ${approved === 1 ? 'autorizada' : 'autorizadas'}`;
+    if (!failures.length) {
+      this.notifService.success(`${approved} ${approved === 1 ? 'solicitud autorizada' : 'solicitudes autorizadas'}.`);
+      return;
+    }
+    const left = `${failures.length} ${failures.length === 1 ? 'sigue pendiente' : 'siguen pendientes'}`;
+    this.notifService.error(`${done} y ${left}: ${failures[0]}`);
+  }
+
+  private authorizationFailure(err: { error?: { detail?: string; message?: string } }): string {
+    return err.error?.detail || err.error?.message || 'No se pudo autorizar la solicitud.';
+  }
+
   /** La anulación recién aprobada se ejecuta con lo que se pidió; sin ese detalle, se vuelve a abrir la venta. */
   private applyApprovedCancellation(authorization: ShiftAuthorizationDto): void {
     const requested = authorization.payload as (CancellationDraft & { ticketNumber: string }) | null | undefined;
@@ -1093,8 +1160,7 @@ export class CashControlComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isSubmitting.set(false);
-        const msg = err.error?.detail || err.error?.message || 'No se pudo autorizar la solicitud.';
-        this.notifService.error(msg);
+        this.notifService.error(this.authorizationFailure(err));
       },
     });
   }

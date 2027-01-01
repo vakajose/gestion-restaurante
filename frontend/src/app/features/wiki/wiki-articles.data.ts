@@ -227,7 +227,7 @@ Mantén siempre cuadrada tu gaveta registrando cada movimiento de entrada y sali
 ## Durante el turno
 - **Nueva solicitud:** Desde **Control de Caja** pides un **Gasto menor**, una **Anulación de venta** o una **Extracción de almacén** para reponer tu mostrador. Lo que pides al almacén se mueve recién cuando se autoriza.
 - **Gastos de caja:** Si tu supervisor está contigo, elige **Autorizar ahora con PIN** y el gasto queda aprobado al instante. Si no, elige **Enviar solicitud** y quedará pendiente.
-- **Autorizaciones:** En esta pestaña ves todas las solicitudes del turno. Pulsa **Autorizar con PIN** para que el supervisor las apruebe sin cerrar tu sesión.
+- **Autorizaciones:** En esta pestaña ves todas las solicitudes del turno. Pulsa **Autorizar con PIN** para que el supervisor las apruebe sin cerrar tu sesión, o **Autorizar todas** para aprobarlas con un solo PIN. Los números del teclado cambian de lugar cada vez.
 - **Mis Turnos:** Consulta tus turnos ya cerrados y si quedaron cuadrados, con sobrante o con faltante. Solo ves los tuyos.
 - **Reimpresión de tickets:** Desde el historial de ventas del turno o detalle de caja puedes volver a imprimir cualquier comprobante en segundos.
 

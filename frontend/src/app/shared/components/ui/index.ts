@@ -30,3 +30,4 @@ export * from './shift-status-badge/shift-status-badge.component';
 export * from './shift-history/shift-history.component';
 export * from './refund-source-choice/refund-source-choice.component';
 export * from './extraction-list/extraction-list.component';
+export * from './authorization-batch-summary/authorization-batch-summary.component';

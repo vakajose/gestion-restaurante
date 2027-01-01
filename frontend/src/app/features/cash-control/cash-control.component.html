@@ -565,6 +565,18 @@
         </div>
       }
       <app-card title="Autorizaciones del Turno Activo" subtitle="Solicitudes pendientes y resueltas. Deben resolverse antes de cerrar el turno">
+        @if (batch().approvable.length) {
+          <div class="flex justify-end mb-3">
+            <button
+              type="button"
+              data-testid="btn-approve-all"
+              (click)="openAuthorizeAll()"
+              class="px-4 py-2 rounded-md text-xs font-bold bg-primary text-white hover:bg-primaryemphasis cursor-pointer"
+            >
+              Autorizar todas
+            </button>
+          </div>
+        }
         <app-authorization-queue
           [authorizations]="financeService.authorizations()"
           [viewMode]="'CASHIER'"
@@ -614,6 +626,14 @@
     (closed)="closePanel()"
     (confirmed)="confirmAuthorizeWithPin($event)"
   ></app-authorize-pin-drawer>
+  <app-authorize-all-pin-drawer
+    pageDrawer
+    [authorizations]="authorizationsToApprove()"
+    [excluded]="batch().excluded"
+    [isSubmitting]="isSubmitting()"
+    (closed)="closePanel()"
+    (confirmed)="confirmAuthorizeAll($event)"
+  ></app-authorize-all-pin-drawer>
   <app-cancel-sale-drawer
     pageDrawer
     [order]="orderToCancel()"

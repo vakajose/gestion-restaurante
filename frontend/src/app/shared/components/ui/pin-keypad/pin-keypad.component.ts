@@ -2,6 +2,16 @@ import { Component, model } from '@angular/core';
 
 const MAX_PIN_LENGTH = 6;
 
+/** Los diez números en un orden nuevo, para que el PIN no se adivine mirando dónde se toca. */
+function shuffledDigits(): string[] {
+  const digits = [...'1234567890'];
+  for (let i = digits.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [digits[i], digits[j]] = [digits[j], digits[i]];
+  }
+  return digits;
+}
+
 /** Teclado de PIN de supervisor (4 a 6 dígitos), táctil y con teclado físico. */
 @Component({
   selector: 'app-pin-keypad',
@@ -22,13 +32,15 @@ const MAX_PIN_LENGTH = 6;
         data-testid="input-supervisor-pin"
       />
       <div class="grid grid-cols-3 gap-1.5">
-        @for (num of digits; track num) {
+        @for (num of digits.slice(0, 9); track num) {
           <button type="button" [attr.data-testid]="'pin-num-' + num" (click)="append(num)" [class]="keyClass">
             {{ num }}
           </button>
         }
         <button type="button" data-testid="pin-clear-btn" aria-label="Borrar PIN" (click)="pin.set('')" [class]="keyClass">C</button>
-        <button type="button" data-testid="pin-num-0" (click)="append('0')" [class]="keyClass">0</button>
+        <button type="button" [attr.data-testid]="'pin-num-' + digits[9]" (click)="append(digits[9])" [class]="keyClass">
+          {{ digits[9] }}
+        </button>
         <button
           type="button"
           data-testid="pin-backspace-btn"
@@ -43,7 +55,8 @@ const MAX_PIN_LENGTH = 6;
 export class PinKeypadComponent {
   readonly pin = model<string>('');
 
-  readonly digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  /** Fijado al crear el teclado: cada apertura lo crea de nuevo. */
+  readonly digits = shuffledDigits();
   readonly keyClass =
     'py-2.5 rounded-md bg-canvas hover:border-primary text-sm font-bold text-link border border-border transition-colors active:scale-95 cursor-pointer';
 

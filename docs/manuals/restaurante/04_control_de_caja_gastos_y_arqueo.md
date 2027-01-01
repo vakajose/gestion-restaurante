@@ -102,6 +102,10 @@ Reúne en un solo lugar todas las solicitudes del turno: gastos de caja, anulaci
 2. Revisa el resumen que aparece en el panel lateral: quién la pidió, por qué y por cuánto.
 3. El supervisor escribe su **PIN** y pulsa **`Autorizar`**. No hace falta cerrar la sesión del cajero.
 
+Si hay varias pendientes, **`Autorizar todas`** muestra la lista y el total, y pide el PIN **una sola vez**. Las devoluciones digitales quedan fuera, porque en cada una hay que elegir de dónde sale el dinero.
+
+Los números del teclado cambian de lugar cada vez que se abre, para que nadie adivine el PIN mirando dónde se toca.
+
 El supervisor también puede aprobar o rechazar desde su propia sesión, en **`Supervisión de Ventas`**.
 
 > **Importante:** mientras quede una solicitud pendiente **no se puede cerrar el turno**, y tampoco la jornada de la sucursal.

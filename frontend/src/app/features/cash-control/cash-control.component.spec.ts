@@ -649,6 +649,85 @@ describe('CashControlComponent', () => {
       expect(el('authorize-pin-drawer')).toBeNull();
     });
 
+    describe('Autorizar todas con un solo PIN (ADR-0045 §5)', () => {
+      const extraction: ShiftAuthorizationDto = {
+        ...pendingExpenseAuth,
+        id: 'auth-ext',
+        requestType: 'WAREHOUSE_EXTRACTION',
+        amount: 0,
+        justification: 'Faltan gaseosas',
+      };
+      const digitalRefund: ShiftAuthorizationDto = {
+        ...pendingExpenseAuth,
+        id: 'auth-digital',
+        requestType: 'ORDER_CANCELLATION',
+        referenceId: 'ord-2',
+        amount: 120,
+        payload: { refundMethod: 'DIGITAL', ticketNumber: '1002' },
+      };
+      let approve: ReturnType<typeof vi.spyOn>;
+      let validate: ReturnType<typeof vi.spyOn>;
+
+      beforeEach(() => {
+        validate = vi.spyOn(financeService, 'validateSupervisorPin').mockReturnValue(of({ valid: true }));
+        approve = vi
+          .spyOn(financeService, 'approveAuthorizationWithPin')
+          .mockImplementation((id: string) => of({ ...pendingExpenseAuth, id, status: 'APPROVED' as const }));
+        financeService.authorizations.set([pendingExpenseAuth, extraction, digitalRefund]);
+        component.activeTab.set('authorizations');
+        fixture.detectChanges();
+        click('btn-approve-all');
+      });
+
+      it('muestra la lista y el total, y avisa que la devolución digital queda fuera', () => {
+        const drawer = el('authorize-all-pin-drawer')!;
+
+        expect(drawer.querySelectorAll('[data-testid="approve-all-item"]').length).toBe(2);
+        expect(el('approve-all-total')?.textContent).toContain('20');
+        expect(el('approve-all-excluded')?.textContent).toContain('1 devolución digital');
+      });
+
+      it('autoriza todas las de la lista con el mismo PIN, pedido una sola vez', () => {
+        const success = vi.spyOn(component.notifService, 'success');
+        enterPin('4321');
+        click('btn-confirm-authorize-all');
+
+        expect(validate).toHaveBeenCalledWith({ branchId: 'branch-1', pin: '4321' });
+        expect(approve.mock.calls.map((call: unknown[]) => [call[0], call[1]])).toEqual([
+          ['auth-exp', '4321'],
+          ['auth-ext', '4321'],
+        ]);
+        expect(success).toHaveBeenCalledWith('2 solicitudes autorizadas.');
+        expect(el('authorize-all-pin-drawer')).toBeNull();
+      });
+
+      it('con un PIN inválido no autoriza ninguna y deja el panel abierto', () => {
+        validate.mockReturnValue(of({ valid: false }));
+        const error = vi.spyOn(component.notifService, 'error');
+        enterPin('1111');
+        click('btn-confirm-authorize-all');
+
+        expect(approve).not.toHaveBeenCalled();
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('PIN'));
+        expect(el('authorize-all-pin-drawer')).not.toBeNull();
+      });
+
+      it('si el PIN no alcanza para alguna, autoriza el resto y dice cuál falta', () => {
+        approve.mockImplementation((id: string) =>
+          id === 'auth-ext'
+            ? throwError(() => ({ error: { detail: 'Requiere un supervisor de turnos.' } }))
+            : of({ ...pendingExpenseAuth, id, status: 'APPROVED' as const })
+        );
+        const error = vi.spyOn(component.notifService, 'error');
+        enterPin('4321');
+        click('btn-confirm-authorize-all');
+
+        expect(error).toHaveBeenCalledWith(
+          '1 autorizada y 1 sigue pendiente: Requiere un supervisor de turnos.'
+        );
+      });
+    });
+
     it('no inicia el cierre mientras tenga autorizaciones pendientes y lleva a resolverlas', () => {
       const startSpy = vi.spyOn(financeService, 'startClosing');
       financeService.authorizations.set([pendingExpenseAuth]);
