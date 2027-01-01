@@ -82,6 +82,23 @@
         <p class="text-xs text-bodytext text-right">Escribe la nota para consolidar.</p>
       }
 
+      @if (d.stockIncidents?.length) {
+        <div role="alert" data-testid="review-stock-incidents" class="p-3 rounded-md border border-warning/40 bg-lightwarning text-xs text-link space-y-1.5">
+          <p class="font-bold">
+            {{ d.stockIncidents!.length === 1 ? '1 venta no descontó stock' : d.stockIncidents!.length + ' ventas no descontaron stock' }}
+          </p>
+          <p class="text-bodytext">El inventario puede mostrar más de lo que hay. Tenlo en cuenta antes de consolidar.</p>
+          <ul class="space-y-0.5">
+            @for (incident of d.stockIncidents!; track incident.orderId) {
+              <li class="flex flex-wrap items-center justify-between gap-x-3">
+                <span>Ticket {{ incident.ticketNumber }}@if (incident.products) { · {{ incident.products }} }</span>
+                <span class="font-semibold">{{ incident.status === 'NEEDS_ATTENTION' ? 'Requiere atención' : 'Reintentando' }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
       <section class="p-4 rounded-md border border-border bg-surface space-y-3 text-xs text-link" data-testid="review-cash-card">
         <header class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-sm font-bold">Caja</h2>

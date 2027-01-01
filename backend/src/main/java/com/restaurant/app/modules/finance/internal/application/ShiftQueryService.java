@@ -7,6 +7,9 @@ import com.restaurant.app.modules.finance.api.CashShiftSummaryDto;
 import com.restaurant.app.modules.finance.api.OrderAuditSummaryDto;
 import com.restaurant.app.modules.finance.api.OrderPaymentSummaryDto;
 import com.restaurant.app.modules.finance.api.ShiftAuditDetailDto;
+import com.restaurant.app.modules.finance.api.ShiftStockIncidents;
+import com.restaurant.app.modules.finance.api.StockIncidentDto;
+import org.springframework.beans.factory.ObjectProvider;
 import com.restaurant.app.modules.finance.api.ShiftEventDto;
 import com.restaurant.app.modules.finance.internal.application.ShiftSalesReader.SoldOrder;
 import com.restaurant.app.modules.finance.api.RefundDto;
@@ -44,6 +47,7 @@ public class ShiftQueryService {
     private final ShiftSettings settings;
     private final ShiftDtoAssembler assembler;
     private final RefundStore refunds;
+    private final ObjectProvider<ShiftStockIncidents> stockIncidents;
 
     ShiftQueryService(
         CashShiftStore shifts,
@@ -52,7 +56,8 @@ public class ShiftQueryService {
         ShiftExpenses expenses,
         ShiftSettings settings,
         ShiftDtoAssembler assembler,
-        RefundStore refunds
+        RefundStore refunds,
+        ObjectProvider<ShiftStockIncidents> stockIncidents
     ) {
         this.shifts = shifts;
         this.shiftsInCourse = shiftsInCourse;
@@ -61,6 +66,7 @@ public class ShiftQueryService {
         this.settings = settings;
         this.assembler = assembler;
         this.refunds = refunds;
+        this.stockIncidents = stockIncidents;
     }
 
     /** Turno abierto del usuario actual: el propio o el común de la sucursal, nunca el de otro cajero. */
@@ -183,8 +189,16 @@ public class ShiftQueryService {
             orders,
             expenses.list(tenantId, shiftId),
             refunds.listByShift(tenantId, shiftId).stream().map(this::toDto).toList(),
-            shifts.history(tenantId, shiftId).stream().map(this::toDto).toList()
+            shifts.history(tenantId, shiftId).stream().map(this::toDto).toList(),
+            stockIncidentsOf(tenantId, orders)
         );
+    }
+
+    private List<StockIncidentDto> stockIncidentsOf(UUID tenantId, List<OrderAuditSummaryDto> orders) {
+        ShiftStockIncidents port = stockIncidents.getIfAvailable();
+        return port == null || orders.isEmpty()
+            ? List.of()
+            : port.ofOrders(tenantId, orders.stream().map(OrderAuditSummaryDto::id).toList());
     }
 
     private RefundDto toDto(Refund refund) {

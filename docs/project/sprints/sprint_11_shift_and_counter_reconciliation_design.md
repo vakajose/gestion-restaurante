@@ -372,7 +372,7 @@ Cada etapa se entrega verificada y utilizable.
 **Casos sin definir, pendientes de decisión:**
 - **Dónde entra la mercadería** (compras, carga inicial, importación y sobrantes), criticidad media porque decide qué queda a la venta. De momento entra al mostrador, como antes. Alternativas: (A) elegir el lugar en cada recepción, con el mostrador por defecto, recomendada; (B) que entre al almacén y se traslade; (C) sin función nueva, recibir en el mostrador y trasladar a mano.
 - **Vender solo stock vencido con *Avisar y permitir***, criticidad media por seguridad alimentaria. De momento se bloquea mientras la política de vencidos sea bloquear. Alternativas: (A) dejarlo así y usar la política de vencidos para permitirlo, recomendada; (B) que *Avisar y permitir* también venda lo vencido.
-5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición. **Verificación, conteo, extracción, reposición y mostradores propios construidos el 31/12/2026** (`V71` a `V74`).
+5. **Cuadre de mostrador:** verificación al abrir, conteo al cerrar, extracción y reposición. **Verificación, conteo, extracción, reposición y mostradores propios construidos el 31/12/2026** (`V71` a `V74`). Las ventas que no descontaron stock (§4.3) aparecen como aviso en la revisión del turno.
 
 **Decisiones del conteo (etapa 5):**
 - Hay cuadre de mostrador cuando la empresa tiene productos del catálogo enlazados a inventario.

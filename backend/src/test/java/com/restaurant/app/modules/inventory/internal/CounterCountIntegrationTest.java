@@ -1,5 +1,7 @@
 package com.restaurant.app.modules.inventory.internal;
 
+import java.sql.Timestamp;
+import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -52,6 +54,7 @@ class CounterCountIntegrationTest {
     @Autowired private JwtService jwtService;
     @Autowired private InventoryPublicApi inventory;
     @Autowired private KardexService kardex;
+    @Autowired private JdbcTemplate jdbc;
 
     private MockMvc mockMvc;
     private Tenant tenant;
@@ -69,6 +72,35 @@ class CounterCountIntegrationTest {
         branchId = branchRepository.save(new Branch(tenantId, "Sucursal Central", "America/La_Paz")).getId();
         admin = tokenFor("ADMIN_TENANT", List.copyOf(SystemPermissions.ALL_PERMISSIONS));
         cashier = tokenFor("CASHIER", List.copyOf(SystemPermissions.getDefaultPermissionsForRole("CASHIER")));
+    }
+
+    @Test
+    @DisplayName("La revisión del turno muestra las ventas que no descontaron stock")
+    void reviewShowsSalesThatDidNotDeductStock() throws Exception {
+        UUID dish = createDish("Soda", createItem("SODA", 10));
+        UUID shiftId = id(openShift());
+        JsonNode order = ok(send(post("/api/v1/pos/orders"), admin, String.format("""
+            {"branchId":"%s","cashShiftId":"%s","paymentMethod":"CASH","items":[{"dishId":"%s","dishName":"Soda","quantity":1,"unitPrice":5}]}
+            """, branchId, shiftId, dish)));
+        failedDeduction(id(order), "NEEDS_ATTENTION");
+        failedDeduction(UUID.randomUUID(), "NEEDS_ATTENTION");
+
+        JsonNode incidents = ok(send(get("/api/v1/finance/shifts/" + shiftId + "/audit-detail"), admin, null))
+            .get("stockIncidents");
+
+        assertThat(incidents).hasSize(1);
+        assertThat(incidents.get(0).get("ticketNumber").asText()).isEqualTo("T-FALLA");
+        assertThat(incidents.get(0).get("products").asText()).isEqualTo("1 × Soda");
+        assertThat(incidents.get(0).get("status").asText()).isEqualTo("NEEDS_ATTENTION");
+    }
+
+    private void failedDeduction(UUID orderId, String status) {
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbc.update("""
+            INSERT INTO failed_processes (id, tenant_id, branch_id, process, reference_id, label, detail, occurred_at,
+                status, retries, failed_at, last_error)
+            VALUES (?, ?, ?, ?, ?, 'T-FALLA', '1 × Soda', ?, ?, 0, ?, 'detalle interno')
+            """, UUID.randomUUID(), tenantId, branchId, InventoryRecovery.SALE_DEDUCTION, orderId, now, status, now);
     }
 
     @Test

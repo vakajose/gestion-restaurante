@@ -170,6 +170,27 @@ describe('ShiftReviewComponent (TASK-1128)', () => {
 
   const withCounter = { status: 'CONFIRMED' as const, verified: true, productsWithDifference: 1, cashierNotes: 'Se rompió una' };
 
+  it('avisa qué ventas del turno no descontaron stock', () => {
+    finance['getShiftAuditDetail'].mockReturnValue(of({
+      ...detailOf(),
+      stockIncidents: [
+        { orderId: 'o1', ticketNumber: '101', products: '1 × Soda', status: 'NEEDS_ATTENTION', occurredAt: '2026-11-20T13:00:00Z' },
+        { orderId: 'o2', ticketNumber: '102', products: '2 × Agua', status: 'RETRYING', occurredAt: '2026-11-20T13:05:00Z' },
+      ],
+    }));
+    open();
+
+    const warning = text('review-stock-incidents');
+    expect(warning).toContain('2 ventas no descontaron stock');
+    expect(warning).toMatch(/Ticket 101 · 1 × Soda\s*Requiere atención/);
+    expect(warning).toMatch(/Ticket 102 · 2 × Agua\s*Reintentando/);
+  });
+
+  it('sin ventas pendientes de descontar no muestra el aviso', () => {
+    open();
+    expect(query('review-stock-incidents')).toBeNull();
+  });
+
   it('muestra el cuadre del mostrador, primero lo que no cuadra', () => {
     finance['getShiftAuditDetail'].mockReturnValue(of(detailOf({ counter: withCounter })));
     open();

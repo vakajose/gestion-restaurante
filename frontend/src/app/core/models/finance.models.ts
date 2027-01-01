@@ -270,6 +270,16 @@ export interface ShiftAuditDetailDto {
   expenses: ExpenseDto[];
   refunds: ShiftRefundDto[];
   history: ShiftEventDto[];
+  stockIncidents?: StockIncidentDto[];
+}
+
+/** Venta del turno que no descontó inventario. */
+export interface StockIncidentDto {
+  orderId: string;
+  ticketNumber: string;
+  products: string | null;
+  status: 'RETRYING' | 'NEEDS_ATTENTION';
+  occurredAt: string;
 }
 
 export type ShiftEventType =

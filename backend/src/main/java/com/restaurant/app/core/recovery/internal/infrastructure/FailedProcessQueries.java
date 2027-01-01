@@ -11,6 +11,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -38,6 +40,18 @@ class FailedProcessQueries implements FailedProcessQueryApi {
             filter.processes().isEmpty(), filter.processes(),
             request
         ).map(FailedProcessEntity::toDto);
+    }
+
+    @Override
+    public List<FailedProcessDto> unresolvedOf(UUID tenantId, Set<String> processes, Collection<UUID> referenceIds) {
+        return referenceIds.isEmpty()
+            ? List.of()
+            : repository
+                .findByTenantIdAndProcessInAndReferenceIdInAndStatusInOrderByOccurredAtDesc(
+                    tenantId, processes, referenceIds, UNRESOLVED)
+                .stream()
+                .map(FailedProcessEntity::toDto)
+                .toList();
     }
 
     @Override

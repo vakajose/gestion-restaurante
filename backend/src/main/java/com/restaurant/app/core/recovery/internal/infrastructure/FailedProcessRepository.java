@@ -75,4 +75,7 @@ interface FailedProcessRepository extends JpaRepository<FailedProcessEntity, UUI
         @Param("processes") Collection<String> processes,
         Pageable pageable
     );
+
+    List<FailedProcessEntity> findByTenantIdAndProcessInAndReferenceIdInAndStatusInOrderByOccurredAtDesc(
+        UUID tenantId, Collection<String> processes, Collection<UUID> referenceIds, Collection<ProcessStatus> statuses);
 }

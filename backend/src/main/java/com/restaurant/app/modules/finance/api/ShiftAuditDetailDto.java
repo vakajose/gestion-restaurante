@@ -12,5 +12,6 @@ public record ShiftAuditDetailDto(
     List<OrderAuditSummaryDto> orders,
     List<ExpenseDto> expenses,
     List<RefundDto> refunds,
-    List<ShiftEventDto> history
+    List<ShiftEventDto> history,
+    List<StockIncidentDto> stockIncidents
 ) {}
