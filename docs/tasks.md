@@ -118,6 +118,7 @@ last_updated: "2026-12-31"
 - [ ] **TASK-1152 [FINANCE] [BACKEND] *(futura, sin prioridad)*:** Impedir con un índice único que dos turnos propios abiertos en el mismo instante tomen el mismo mostrador. Decidido (01/01/2027): es casi improbable y por ahora se deja así.
 - [ ] **TASK-1153 [INVENTORY] [BACKEND] *(futura)*:** Que los ingredientes de receta no tengan que estar en el mostrador. Opciones documentadas en §11 de la especificación del Sprint 11: **(A)** la receta descuenta del almacén y el mostrador queda solo para venta directa (recomendada); **(B)** descuenta del mostrador y lo que falte sale solo del almacén. Decidido (01/01/2027): de momento se quedan en el mostrador, sin función nueva.
 - [ ] **TASK-1118 [INVENTORY/CATALOG/AUTO-PARAM] [BACKEND/FRONTEND] *(retenida en Sprint 11)*:** Evaluar e implementar **Opción C** parametrizable por empresa (`inventory.auto_publish_merchandise_to_catalog`, default `false` para restaurantes y activable en gimnasios/retail).
+- [ ] **TASK-1154 [GESTIÓN]:** Corte funcional para la salida a producción y paso del resto al backlog. [Propuesta](project/sprints/sprint_11_corte_produccion.md) escrita el 01/01/2027, **pendiente de confirmación del ingeniero**.
 
 ---
 
