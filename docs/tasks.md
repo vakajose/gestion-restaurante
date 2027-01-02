@@ -41,7 +41,8 @@ last_updated: "2027-01-02"
 - [ ] **P0-6 · TASK-1159 [OPERACIÓN] — Preparar el mostrador:** cargar el stock real y pasar al almacén lo que no se vende ni se usa en recetas; con caja por cajero, un mostrador para cada uno.
 - [ ] **P0-7 · TASK-1160 [DEVOPS] — Controles previos a publicar:** cargar el secreto `OCI_VM1_KNOWN_HOSTS` en `staging` y `production` (`infra/oci/RUNBOOK_OCI_QA_STAGING.md` F1), pasar la rama a `develop`, análisis de seguridad, E2E y etiqueta `rc` en staging (primera ejecución en GitHub de los workflows nuevos).
   - **Hecho en local (02/01/2027):** análisis de seguridad completo sin hallazgos bloqueantes, backend 685 pruebas y SpotBugs, ERP 822, backoffice 48, pipeline y proxy, E2E 47/47 desde una base limpia, y paso a `develop` local.
-  - **Falta:** publicar `develop` (`git push`), cargar el secreto y etiquetar el `rc` en staging.
+  - El secreto `OCI_VM1_KNOWN_HOSTS` ya está cargado en `staging` y `production` (comprobado el 02/01/2027).
+  - **Falta:** publicar `develop` y `release/sprint-11`, y etiquetar `v1.2.0-rc.1`.
 - [x] **TASK-1154 [GESTIÓN]:** Corte funcional para la salida a producción y paso del resto al backlog. **✅ Confirmado y aplicado (02/01/2027).**
 - [x] **BUG-1114 [CONFIGURATION] [BACKEND] (`P1`, *hallado en `TASK-1160`, ya presente en `develop`*):** Al cambiar un parámetro mientras había actividad, el valor anterior podía quedarse en caché hasta 5 minutos (por ejemplo, la política al agotarse seguía bloqueando ventas), y un cambio revertido podía quedarse como vigente. El caché se limpiaba antes de confirmar; ahora se limpia además al terminar la transacción. **✅ Cerrado (02/01/2027).**
 - [x] **BUG-1115 [TESTING] [BACKEND] (`P2`, *hallado en `TASK-1160`*):** Dos pruebas contaban el mostrador sin esperar el descuento de la venta y fallaban en la corrida completa. **✅ Cerrado (02/01/2027).**

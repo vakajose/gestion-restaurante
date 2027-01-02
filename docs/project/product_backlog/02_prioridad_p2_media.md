@@ -66,7 +66,7 @@ status: "active"
   - Una venta sin conexión de un turno anterior aparece como sobrante. Recomendado: revisarlo en el historial.
   - Supervisor que vende en el turno de otro. Recomendado: dejarlo así.
   - Reposición: cuándo se ofrece y de qué almacén se toma. Recomendado: dejarlo así.
-  - **Sin decidir** (baja a media, hallado el 02/01/2027): si entra un producto al mostrador mientras se cierra el turno (traslado o descuento atrasado), el cierre avisa que falta contarlo, pero la lista en pantalla no lo muestra. *Sin código:* volver atrás y abrir de nuevo el cierre. Alternativa: recargar la lista al recibir ese aviso (recomendada).
+  - **Decidido el 02/01/2027: queda en backlog** (baja a media): si entra un producto al mostrador mientras se cierra el turno (traslado o descuento atrasado), el cierre avisa que falta contarlo, pero la lista en pantalla no lo muestra. *Sin código:* volver atrás y abrir de nuevo el cierre. Alternativa: recargar la lista al recibir ese aviso (recomendada).
 
 ---
 
