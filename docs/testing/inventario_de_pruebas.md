@@ -479,4 +479,4 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-S11-040** | N3 | **Tope del cupo (`TASK-1128`, ADR-0045 §4.2):** el cupo disponible de un producto de venta directa no supera el mostrador y no deja vender más, aun con *Avisar y permitir*; los platos con receta y *No controlar* no cambian; una venta sin conexión se registra igual. Backend `682` pruebas, SpotBugs `0`; ERP `822`; E2E `47/47` | `PosEffectiveStockValidationIntegrationTest.java` |
 | **TC-S11-041** | N3 | **Caché de parámetros (`BUG-1114`):** lo que otro lee mientras se guarda un cambio no queda en caché; un cambio o un restablecimiento revertido no queda como vigente. Backend: `ParameterCacheConsistencyTest` | ✅ Automatizado | `ParameterCacheConsistencyTest.java` |
 
-> **Estado E2E al 2026-12-31:** `47/47` en verde, desde una base PostgreSQL 19 limpia y con el Backoffice levantado (`TASK-1131`, repetido con `V65` y `V67`).
+> **Estado E2E al 2027-01-02:** `47/47` en verde, desde una base PostgreSQL 19 limpia y con el Backoffice levantado (`TASK-1131`, repetido con `V65`, `V67` y `V74` en los controles de `TASK-1160`).
