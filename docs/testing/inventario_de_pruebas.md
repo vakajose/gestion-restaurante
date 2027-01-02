@@ -8,7 +8,7 @@ tags:
   - uat
   - regression
   - test-cases
-last_updated: "2026-12-31"
+last_updated: "2027-01-02"
 status: "active"
 ---
 
@@ -477,5 +477,6 @@ Este documento es el **índice maestro vivo** de todas las pruebas del sistema (
 | **TC-S11-038** | N4 | **E2E tras el rediseño de turnos (`TASK-1128` etapa 6):** solicitudes desde *Nueva solicitud*, estado en Autorizaciones y cierre con conteo de mostrador cuando aplica. `47/47` en Chromium contra PostgreSQL 19 con base limpia | `cash-control.page.ts`, `shift-lifecycle.spec.ts`, `finance.spec.ts` |
 | **TC-S11-039** | N2 | **PIN en Caja (`TASK-1128`, ADR-0045 §5):** *Autorizar todas* con lista, total y un solo PIN; un PIN inválido no autoriza ninguna; lo que ese PIN no puede autorizar sigue pendiente y se avisa; el teclado cambia el orden de los diez números en cada apertura | `cash-control.component.spec.ts`, `pin-keypad.component.spec.ts` |
 | **TC-S11-040** | N3 | **Tope del cupo (`TASK-1128`, ADR-0045 §4.2):** el cupo disponible de un producto de venta directa no supera el mostrador y no deja vender más, aun con *Avisar y permitir*; los platos con receta y *No controlar* no cambian; una venta sin conexión se registra igual. Backend `682` pruebas, SpotBugs `0`; ERP `822`; E2E `47/47` | `PosEffectiveStockValidationIntegrationTest.java` |
+| **TC-S11-041** | N3 | **Caché de parámetros (`BUG-1114`):** lo que otro lee mientras se guarda un cambio no queda en caché; un cambio o un restablecimiento revertido no queda como vigente. Backend: `ParameterCacheConsistencyTest` | ✅ Automatizado | `ParameterCacheConsistencyTest.java` |
 
 > **Estado E2E al 2026-12-31:** `47/47` en verde, desde una base PostgreSQL 19 limpia y con el Backoffice levantado (`TASK-1131`, repetido con `V65` y `V67`).

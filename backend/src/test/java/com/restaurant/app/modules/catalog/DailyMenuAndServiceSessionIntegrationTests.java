@@ -50,6 +50,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -90,6 +91,9 @@ class DailyMenuAndServiceSessionIntegrationTests {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Autowired
     private TenantRepository tenantRepository;
@@ -901,6 +905,7 @@ class DailyMenuAndServiceSessionIntegrationTests {
         mockMvc.perform(post("/api/v1/finance/shifts/{id}/closing", shift.id())
                 .header("Authorization", "Bearer " + authToken))
             .andExpect(status().isOk());
+        CounterCounting.awaitSaleDeductions(jdbc, tenantId);
         CounterCounting.countAsRegistered(counterCounts, tenantId, shift.id());
         mockMvc.perform(post("/api/v1/finance/shifts/{id}/close", shift.id())
                 .header("Authorization", "Bearer " + authToken)

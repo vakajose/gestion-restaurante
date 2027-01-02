@@ -45,6 +45,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -63,6 +64,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @Transactional
 class CashShiftServiceTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Autowired
     private WarehouseService warehouses;
@@ -604,6 +608,7 @@ class CashShiftServiceTest {
         assertThat(audit.orders()).hasSize(1);
         assertThat(audit.orders().getFirst().payments()).hasSize(2);
 
+        CounterCounting.awaitSaleDeductions(jdbc, tenantId);
         CashShiftDto closed = closeShift(shift.id(), new CloseShiftRequest(new BigDecimal("100.00").add(unitPrice), "Cierre con pago mixto"));
         assertThat(closed.salesByPaymentMethod().get("CASH")).isEqualByComparingTo(unitPrice);
         assertThat(closed.salesByPaymentMethod().get("QR")).isEqualByComparingTo(qrPart);
