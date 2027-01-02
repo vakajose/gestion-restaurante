@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -194,8 +196,8 @@ class ConfigurationServiceImpl implements ConfigurationPublicApi {
         }
         repository.save(entity);
 
-        // Desalojo concurrente de caché (Hot-Reload)
-        cacheService.evictForParameter(def.key(), scope, tenantId, branchId);
+        // Recarga en caliente
+        evictCache(def.key(), scope, tenantId, branchId);
 
         // Publicación desacoplada del evento
         eventPublisher.publishEvent(new ParameterUpdatedEvent(
@@ -242,7 +244,7 @@ class ConfigurationServiceImpl implements ConfigurationPublicApi {
             repository.deleteByGlobalScope(def.key(), scope);
         }
 
-        cacheService.evictForParameter(def.key(), scope, tenantId, branchId);
+        evictCache(def.key(), scope, tenantId, branchId);
 
         String newValue = resolver.resolveEffectiveValue(key, branchId, tenantId);
 
@@ -384,5 +386,21 @@ class ConfigurationServiceImpl implements ConfigurationPublicApi {
             updatedBy,
             auditReason
         );
+    }
+
+    /**
+     * Desaloja ya, para que esta transacción lea su propio cambio, y otra vez al terminarla:
+     * no debe quedar en caché lo que otro leyó antes de confirmar, ni lo leído aquí y luego revertido.
+     */
+    private void evictCache(String key, ParameterScope scope, UUID tenantId, UUID branchId) {
+        cacheService.evictForParameter(key, scope, tenantId, branchId);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    cacheService.evictForParameter(key, scope, tenantId, branchId);
+                }
+            });
+        }
     }
 }
