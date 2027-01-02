@@ -9,7 +9,7 @@ tags:
   - future
   - salon
   - kds
-last_updated: "2026-12-10"
+last_updated: "2027-01-02"
 status: "active"
 ---
 
@@ -26,6 +26,7 @@ status: "active"
 
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado |
 | :--- | :---: | :--- | :--- |
+| **PB-125** | `INI-03` | Producto futuro y deuda técnica pendientes al salir a producción | `En Backlog` |
 | **PB-009** | `INI-01` | Mapa Visual Interactivo de Distribución de Mesas | `En Backlog` |
 | **PB-010** | `INI-01` | Panel KDS Táctil con Métricas de Despacho en Cocina | `En Backlog` |
 | **PB-038** | `INI-01` | Módulo de Gestión de Reservas, Capacidad de Salón y Asignación | `En Backlog` |
@@ -39,6 +40,37 @@ status: "active"
 ---
 
 ## Detalle de Hitos P3
+
+<a id="pb-125"></a>
+### PB-125 [`INI-03`] [PRODUCTO/PLATAFORMA]: Producto futuro y deuda técnica pendientes al salir
+- **Iniciativa:** `INI-03` — Rendimiento, Seguridad y Resiliencia
+- **Prioridad:** `P3 - Baja / Futuro` | **Estado:** `En Backlog`
+- **Contexto:** nivel P3 del [corte de producción](../sprints/sprint_11_corte_produccion.md). Se analizan cuando se prioricen.
+- **Producto** (hitos propios: `PB-117` Wiki, `PB-119` landing, `PB-115` estudios, `PB-107` Telegram, `PB-120` compensaciones):
+  - **TASK-1146 [CORE/ARQ] [ANÁLISIS] *(futura)*:** Evaluar qué conceptos suben a nivel de empresa y cuáles quedan por sucursal (disciplinas, entre otros). Mientras tanto, un plan de varias sucursales solo admite disciplinas comunes a todas (decidido el 31/12/2026).
+  - **TASK-1113 (`PB-117`):** Tabla filtrable de Parámetros y Configuración en la Wiki.
+  - **TASK-1114:** Asistente IA contextual agnóstico sobre la Wiki.
+  - **TASK-1106 (`PB-119`, `PB-065`):** Landing Page comercial + SEO técnico para `tecton.work` (`modern-web-guidance-plugin` + Stitch).
+  - **TASK-1101 / TASK-1107 / TASK-1108 (`PB-115`):** Los 3 estudios de optimización IA-Humano (compactación de contexto/tokens, escaneo de pruebas módulo por módulo y retrospectiva/estrategia agéntica SDD+ODD).
+  - **TASK-1119 / TASK-1120 (`v1.2.0`):** Changelog de novedades para usuario final y notificaciones enriquecidas con botones de acción.
+  - **TASK-1109 (`PB-107`, `ADR-0043`):** MVP mensajería operativa con Telegram Bot API.
+  - *(Futuro `PB-120`)* Estudio e implementación de `PERIOD_CAP` y expansión completa de `ASSIGNED_CAPACITY` en compensaciones, más revisión evolutiva del esquema de `attendance_logs`.
+- **Calidad y plataforma** (`TASK-1102` pertenece a `PB-116`):
+  - **TASK-1142 [QA/DEVOPS] *(derivada de `TASK-1123`)*:** Ejecutar las pruebas E2E Playwright dentro del pipeline antes de marcar un `rc` como verificado.
+  - **TASK-1143 [DEVSECOPS] *(derivada de `TASK-1123`)*:** Activar análisis de código (CodeQL) y actualizar las dependencias de desarrollo con fallos críticos o altos en ambos frontends.
+  - **TASK-1129 [ARQ/HEXAGONAL] [BACKEND] *(Sprint 12+; el código nuevo ya se rige por la regla general de `TASK-1133`)*:** Auditar y adoptar progresivamente **Arquitectura Hexagonal estricta** (`domain/` puro Java sin JPA/Spring Web + `application/` + `infrastructure/` + reglas ArchUnit) en el resto de módulos backend tomando como plantilla de referencia `modules.compensation` (`TASK-1125`).
+  - **TASK-1022:** Bucket/storage para distribución automática de `tecton-kiosk-bridge`.
+  - **TASK-1063:** Migrar `nginxinc/nginx-unprivileged` → `nginx/nginx-unprivileged` y limpiar `.trivyignore`.
+  - **BUG-1101:** Revisar `REPORTS_CENTER` por defecto en plantilla vertical `GYM`.
+  - **TASK-1102 (`PB-116`):** Análisis técnico de capacidades nativas de PostgreSQL 19.
+  - Sin decidir, vulnerabilidades restantes (baja a media): imagen propia de Caddy compilada con Go corregido, o repetir el escaneo cuando salga una nueva. Workaround: conservar la imagen oficial.
+- **Observaciones técnicas sin tarea:**
+  - Una prueba de validación de stock falló una vez sin repetirse.
+  - No se midió el costo del tope de cupo en listas grandes.
+  - La aplicación pesa más que el límite configurado (930 kB sobre 500 kB).
+  - Revisar los datos de prueba locales (`local_data/test-data/`) tras las migraciones `V68`–`V74`, como pide la gobernanza de testing.
+
+---
 
 <a id="pb-009"></a>
 ### PB-009 [`INI-01`] [SALON/UI]: Mapa Visual Interactivo de Distribución de Mesas

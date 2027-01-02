@@ -8,7 +8,7 @@ tags:
   - features
   - roadmap
   - sdd
-last_updated: "2026-12-30"
+last_updated: "2027-01-02"
 status: "active"
 ---
 
@@ -22,7 +22,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 > [!NOTE]
 > **Higiene de Contexto (Backlog Limpio):** Todos los ítems completados hasta el **Sprint 10 (`v1.0.0` en producción)** — incluyendo `PB-099`, `PB-100`, `PB-101`, `PB-102`, `PB-103` (v1), `PB-104`, `PB-105`, `PB-106` y `PB-108` — residen archivados en [`docs/project/sprints/sprint_10_backlog.md`](../sprints/sprint_10_backlog.md) y [`docs/project/sprints/README.md`](../sprints/README.md). Aquí permanecen **exclusivamente Hitos/Features pendientes o en evolución**.  
-> **Siguiente ID Libre:** **`PB-123`** (`PB-001`–`PB-122` asignados sin colisiones).
+> **Siguiente ID Libre:** **`PB-126`** (`PB-001`–`PB-125` asignados sin colisiones).  
+> **Orden desde la salida a producción (02/01/2027):** primero el corte P0 de [`docs/tasks.md`](../../tasks.md), luego `PB-123`, después `PB-124`. Los hitos de producto que ya eran P1 conservan su prioridad, pero van después de `PB-123` y `PB-124`.
 
 | Nivel de Prioridad | Enfoque Operativo | Archivo de Especificación |
 | :--- | :--- | :--- |
@@ -108,5 +109,8 @@ Este documento constituye el **Mapa Central del Product Backlog Pendiente**, org
 
 | Hito / Feature | Prioridad | Estado | Planificación | Archivo |
 | :--- | :---: | :--- | :--- | :--- |
+| **PB-123** — Estabilización tras la salida: dinero, stock y continuidad | **P1** | `En Backlog` | Primeras semanas | [Ver en P1](./01_prioridad_p1_alta.md#pb-123) |
+| **PB-124** — Mejoras y casos poco frecuentes tras la salida | **P2** | `En Backlog` | Backlog | [Ver en P2](./02_prioridad_p2_media.md#pb-124) |
+| **PB-125** — Producto futuro y deuda técnica pendientes al salir | **P3** | `En Backlog` | Futuro | [Ver en P3](./03_prioridad_p3_baja_futuro.md#pb-125) |
 | **PB-107** — Integración de Mensajería Operativa con Telegram Bot API (Canal Desacoplado de Alertas) | **P1** | `Spec Aprobada` | **Sprint 12 (Build `ADR-0043`)** | [Ver en P1](./01_prioridad_p1_alta.md#pb-107) |
 | **PB-114** — Migración Única Controlada de Datos de Empresa (Staging $\rightarrow$ Producción) | **P2** | `En Backlog` | Post-GoLive | [Ver en P2](./02_prioridad_p2_media.md#pb-114) |

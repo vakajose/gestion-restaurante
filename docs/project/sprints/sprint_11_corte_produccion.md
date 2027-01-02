@@ -1,6 +1,6 @@
 # Corte funcional para la salida a producción
 
-> **Estado:** PROPUESTA del 01/01/2027, pendiente de confirmación del ingeniero. Nada se mueve al backlog hasta confirmarla.
+> **Estado:** CONFIRMADO el 02/01/2027. Propuesto el 01/01/2027. El ingeniero eligió salir **con almacenes y mostrador** (opción A de §2) sin cambiar niveles. Las opciones marcadas en P1 y P2 siguen siendo recomendaciones.
 
 ## 1. Criterio
 
@@ -40,7 +40,7 @@ Casi todo es preparación y verificación, no desarrollo.
 | P0-4 | **Cerrar turnos y resolver gastos pendientes** antes de actualizar | Los gastos pendientes pasan a ser solicitudes que impiden cerrar el turno; un turno abierto se cierra sin conteo de mostrador | *Sin código:* **✔** actualizar fuera de horario con todo cerrado |
 | P0-5 | **Permisos de los roles propios** | Un cajero con rol propio no puede contar ni cerrar; algunos roles pierden *Supervisión* | **✔** Asignarlos en Roles tras actualizar (ya decidido) · Darlos automáticamente en la actualización |
 | P0-6 | **Preparar el mostrador** | Todo lo que tenga saldo en el mostrador se cuenta en cada cierre; un producto de venta directa en 0 y con cupo sale *Agotado*, aun con *Avisar y permitir* | *Sin código:* **✔** cargar el stock real y pasar al almacén lo que no se vende ni se usa en recetas. Con caja por cajero, crear un mostrador para cada uno |
-| P0-7 | **Controles previos a publicar** | Se publica algo sin revisar | **✔** Pasar a `develop`, análisis de seguridad, E2E y etiqueta `rc` en staging |
+| P0-7 | **Controles previos a publicar** | Se publica algo sin revisar | **✔** Pasar a `develop`, análisis de seguridad, E2E y etiqueta `rc` en staging. Antes, cargar el secreto `OCI_VM1_KNOWN_HOSTS` en `staging` y `production` |
 
 Los turnos ya cerrados aparecerán **En revisión** tras actualizar (decidido el 31/12/2026).
 
@@ -81,6 +81,6 @@ Sin opciones por ahora: se analizan cuando se prioricen.
 - **Calidad y plataforma:** E2E en el pipeline (`TASK-1142`), análisis de código y dependencias (`TASK-1143`), vulnerabilidades restantes del proxy, hexagonal en el resto del backend (`TASK-1129`), `TASK-1022`, `TASK-1063`, `TASK-1101`, `TASK-1102`, `TASK-1107`, `TASK-1108`, `BUG-1101`.
 - **Observaciones técnicas sin tarea:** una prueba de stock falló una vez sin repetirse; no se midió el costo del tope de cupo en listas grandes; la aplicación pesa más que el límite configurado (930 kB sobre 500 kB).
 
-## 7. Al confirmar
+## 7. Aplicado
 
-Se pasan P1, P2 y P3 al backlog de producto y en `docs/tasks.md` queda solo el corte P0.
+El 02/01/2027 el corte P0 quedó en [`docs/tasks.md`](../../tasks.md) (`TASK-1155` a `TASK-1160` y `P0-1`). El resto pasó al backlog de producto: P1 a [`PB-123`](../product_backlog/01_prioridad_p1_alta.md#pb-123), P2 a [`PB-124`](../product_backlog/02_prioridad_p2_media.md#pb-124) y P3 a [`PB-125`](../product_backlog/03_prioridad_p3_baja_futuro.md#pb-125).

@@ -8,13 +8,13 @@ tags:
   - sprint-11
   - execution
   - short-releases
-last_updated: "2026-12-31"
+last_updated: "2027-01-02"
 ---
 
 # 🚀 Tablero Activo — Sprint 11 (`TASK-11XX` / `BUG-11XX`)
 
 > **Rama Base:** `develop` *(Sprint 10 `v1.0.0` archivado en [`sprint_10_backlog.md`](./project/sprints/sprint_10_backlog.md))*  
-> **Enfoque Reenfocado Post-1.ª Capacitación Cliente:** Bugs críticos/UX de capacitación, Control y Compensación Multidisciplina (`PB-120`), Almacenes/Cuadre de Turno/Autorizaciones (`PB-122`), `TASK-1123` (pre-staging) y `TASK-1118`. *(Resto de tareas pendientes movidas al Sprint 12).*  
+> **Enfoque desde el 02/01/2027:** salida a producción con almacenes y mostrador. En este tablero solo quedan abiertas las tareas del [corte P0](./project/sprints/sprint_11_corte_produccion.md); el resto está en el Product Backlog.  
 > **Especificaciones Sprint 11:** [`sprint_11_multidiscipline_compensation_proposal.md`](./project/sprints/sprint_11_multidiscipline_compensation_proposal.md) · [`sprint_11_client_uat_and_warehouse_design.md`](./project/sprints/sprint_11_client_uat_and_warehouse_design.md)  
 > **Product Backlog:** [`docs/project/product_backlog/README.md`](./project/product_backlog/README.md)
 
@@ -28,12 +28,25 @@ last_updated: "2026-12-31"
 
 ---
 
+## 🚦 Corte de salida a producción (P0)
+
+> Confirmado el 02/01/2027: se sale **con almacenes y mostrador**. Detalle, opciones y motivos en [`sprint_11_corte_produccion.md`](./project/sprints/sprint_11_corte_produccion.md).
+> **Orden sugerido:** `P0-7` → `P0-2` → `P0-3` → el día de la salida `P0-4`, respaldo, despliegue (con `P0-1`), `P0-5` y `P0-6`.
+
+- [ ] **P0-1 · `TASK-1144` / `TASK-1145` [DEVSECOPS] — Seguridad de los servidores:** aplicar en `VM 1` y `VM 2` las imágenes actualizadas y el bloqueo de rutas internas. `VM 2` con respaldo verificado y aprobación previa. Solo por orden del usuario.
+- [ ] **P0-2 · TASK-1155 [DEVOPS] — Respaldo y ensayo de la actualización:** restaurar una copia del respaldo real, actualizarla a la versión nueva y comprobar stock, Kardex, pedidos y turnos; guardar otro respaldo justo antes de actualizar producción.
+- [ ] **P0-3 · TASK-1156 [QA/UAT] — Validación con el caso real:** recorrer con el cliente abrir jornada, abrir turno, vender, contar, cerrar y supervisar.
+- [ ] **P0-4 · TASK-1157 [OPERACIÓN] — Actualizar con todo cerrado:** antes de actualizar, fuera de horario, cerrar los turnos y resolver los gastos pendientes.
+- [ ] **P0-5 · TASK-1158 [OPERACIÓN] — Permisos de los roles propios:** tras actualizar, asignar en *Roles* *Contar el Mostrador* y el acceso a *Supervisión* a quien corresponda.
+- [ ] **P0-6 · TASK-1159 [OPERACIÓN] — Preparar el mostrador:** cargar el stock real y pasar al almacén lo que no se vende ni se usa en recetas; con caja por cajero, un mostrador para cada uno.
+- [ ] **P0-7 · TASK-1160 [DEVOPS] — Controles previos a publicar:** cargar el secreto `OCI_VM1_KNOWN_HOSTS` en `staging` y `production` (`infra/oci/RUNBOOK_OCI_QA_STAGING.md` F1), pasar la rama a `develop`, análisis de seguridad, E2E y etiqueta `rc` en staging (primera ejecución en GitHub de los workflows nuevos).
+- [x] **TASK-1154 [GESTIÓN]:** Corte funcional para la salida a producción y paso del resto al backlog. **✅ Confirmado y aplicado (02/01/2027).**
+
+---
+
 ## 🛠️ Bloque A — Gate DevOps Pre-Siguiente Staging
 
 - [x] **TASK-1123 [CI/CD/PIPELINES] [DEVOPS] *(prioridad antes del próximo despliegue a staging)*:** Auditar y unificar `ci.yml`, `cd-staging.yml` y `cd-production.yml`. **✅ Cerrado (31/12/2026):** staging prueba y construye solo los módulos cuyo contenido cambió; producción promueve por digest las imágenes `verified` de un `rc` idéntico, sin reconstruir; se quitó el CI por push a `main`; staging ya no toca el proxy de producción; SSH verifica el servidor; despliegues en una sola cola; caché en GHCR; actions fijadas por commit. Se corrigió que el healthcheck posterior al despliegue nunca se ejecutaba. Decidido: código distinto al probado o vulnerabilidad nueva al promover exigen un `rc` nuevo; la configuración del proxy se aplica con el despliegue de producción. **Antes del próximo `rc`:** cargar el secreto `OCI_VM1_KNOWN_HOSTS` en `staging` y `production` (`infra/oci/RUNBOOK_OCI_QA_STAGING.md` F1). Los workflows nuevos aún no se han ejecutado en GitHub.
-- [ ] **TASK-1141 [DEVOPS] *(derivada de `TASK-1123`)*:** Vuelta atrás automática si un despliegue falla, respaldo de la base antes de migrar y healthcheck de los dos frontends (hoy solo backend).
-- [ ] **TASK-1142 [QA/DEVOPS] *(derivada de `TASK-1123`)*:** Ejecutar las pruebas E2E Playwright dentro del pipeline antes de marcar un `rc` como verificado.
-- [ ] **TASK-1143 [DEVSECOPS] *(derivada de `TASK-1123`)*:** Activar análisis de código (CodeQL) y actualizar las dependencias de desarrollo con fallos críticos o altos en ambos frontends.
 
 ---
 
@@ -52,7 +65,7 @@ last_updated: "2026-12-31"
 - [x] **BUG-1109 [SCHEDULING/CALENDAR] [BACKEND/FRONTEND] (`P1`):** Corregir el cálculo de `hasOverlap` (badge `SOLAPAMIENTO`) en `ScheduleCalendarProjector.java`: marcar conflicto únicamente cuando dos turnos con horarios cruzados comparten el **mismo colaborador (`assignedStaffId`)** o el **mismo salón (`spaceId`)**, exponiendo el motivo claro (`COACH_CONFLICT` / `SPACE_CONFLICT`) y dejando sin falsa alarma las disciplinas en salones y coaches separados. **✅ Cerrado (31/12/2026):** `CalendarShiftDto.overlapReasons` indica `COACH_CONFLICT` y/o `SPACE_CONFLICT`, y la pantalla dice qué se comparte. El cálculo de pagos no cambia.
 - [x] **TASK-1126 [CASH-CONTROL/FINANCE/RBAC] [FULLSTACK] (`P1`):** Permitir al cajero consultar su **histórico de cierres de caja propios** sin otorgarle acceso total a `/finance`: reforzar en backend (`CashShiftService.getShiftsHistory`) que roles sin `finance:shifts_supervisor`/`finance:reports` solo consulten `cashierId = currentUserId()` con paginación real, y agregar la pestaña **"Mis Turnos"** paginada (`<app-table-pagination>`) en `/cash-control`. **✅ Cerrado (Grupo 1): alcance propio en backend, `GET /finance/shifts/mine` paginado y pestaña **Mis Turnos**.**
 - [x] **TASK-1145 [DEVSECOPS/INFRA] (`P2`, *hallado en `TASK-1144`*):** Los bloqueos de rutas sensibles, subidas no válidas y `/actuator` de `http_hardening` no se aplicaban en los sitios que enrutan con `handle` (ERP y backoffice, también en staging y `testing-local`), porque Caddy evalúa `handle` antes que `respond`. Se corrige con `order respond before handle` en `Caddyfile.cloud` y `Caddyfile.testing-local`; el enrutamiento restante no cambia. Prueba: `./scripts/ci/tests/caddy-hardening.test.sh`. **✅ Cerrado en el repositorio (31/12/2026).**
-  - [ ] Llega a las VM con el siguiente despliegue, que copia `docker/` y recrea Caddy.
+  - Falta en las VM (llega con el siguiente despliegue, que copia `docker/` y recrea Caddy): seguimiento en `P0-1`.
 
 ---
 
@@ -63,7 +76,6 @@ last_updated: "2026-12-31"
 - [x] **TASK-1147 [COMPENSATION/GYM] [FULLSTACK] (`PB-120`, *decisiones sobre los casos de `TASK-1125`*):** Al guardar un plan existente con disciplinas cambiadas se avisa y se ofrece crear un plan nuevo con otro nombre, desactivando (sin archivar) el original, o cambiar el mismo. Un ingreso de un período pagado se muestra con aviso y no se puede ajustar. **✅ 31/12/2026.**
   - Las reglas de venta y alta pasan al plan nuevo solo si el original se desactiva; si no, se quedan en él, para que una venta no active dos planes.
   - "Período pagado": existe un corte **Pagado** que cubre ese día de un colaborador con turno ese día en alguna disciplina del plan. Un corte **Pendiente de pago** no bloquea.
-- [ ] **TASK-1148 [COMPENSATION] [ANÁLISIS] *(sprint futuro)*:** Evaluar qué hacer cuando hay que corregir un ingreso de un período ya pagado (ajuste compensatorio en el siguiente corte, reapertura o dejarlo bloqueado), incluyendo si los cortes pendientes de pago deben bloquear. Hoy queda bloqueado; workaround: línea de bono o descuento en el siguiente corte.
 
 - [x] **TASK-1124 [COMPENSATION/SCHEDULING/GYM] [ARQ/SDD] (`PB-120`, `PB-109`, `PB-110`, [`ADR-0041`](./adr/0041_staff_scheduling_and_operational_compensation.md)):** Especificación arquitectónica v4 consolidada y diagramas para **Planes Multi-Disciplina ($1..N$ agnóstico)**, **horarios en el contrato (`customer_subscription_schedules`)**, tabla hija `1:N` **`attendance_discipline_attributions`** (sin alterar `attendance_logs`), **Arquitectura Hexagonal estricta + regla ArchUnit**, ejecución síncrona, **Strategy + Chain of Responsibility configurable** (`OPERATOR_OVERRIDE`, `PREFERRED_SCHEDULE_MATCH`, `PRIORITY_CASCADE` con tolerancia `[-pre, +post]` y sub-ordenamiento desacoplado), **`DISCIPLINE_SPLIT` (`0%–100%` + alerta pre-vuelo)**, **`DAILY_BUDGET_SPLIT`/`UNCAPPED`**, **Glosario SSOT 100% español** y **UX progresiva en 2 niveles**. Ver [`sprint_11_multidiscipline_compensation_proposal.md`](./project/sprints/sprint_11_multidiscipline_compensation_proposal.md).
 - [x] **TASK-1125 [COMPENSATION/SCHEDULING/GYM] [FULLSTACK + STITCH] (`PB-120`, *implementación de `TASK-1124`*):** **(1) Prototipado obligatorio en Google Stitch** de las vistas/drawers (Políticas de Pago 2 niveles, Disciplinas/Reparto del Plan con alerta pre-vuelo, Horarios del Contrato y Ajuste de Operador con etiquetas 100% en español); **(2) Backend Hexagonal estricto** (`domain/` puro + ArchUnit + Flyway: `membership_plan_disciplines`, `customer_subscription_schedules`, `attendance_discipline_attributions` `1:N` y permiso `compensation:override_attendance`, `AttributionPipeline` + 3 estrategias, deduplicación por `(socio, disciplina)`, `DISCIPLINE_SPLIT` y `DAILY_BUDGET_SPLIT`/`UNCAPPED`); y **(3) UI ERP** (`/subscriptions/plans`, `/subscriptions/reception`, `/staff`).
@@ -111,14 +123,6 @@ last_updated: "2026-12-31"
     - Casos (§11 de la especificación): ingredientes de receta en el mostrador (alta; de momento se quedan allí, opciones A y B en `TASK-1153`) y dos aperturas simultáneas sobre el mismo mostrador (baja; `TASK-1152`).
   - [x] **Parte devoluciones:** toda devolución se registra en un turno abierto (`V66`, `refund_records`); en digital, quien autoriza elige de dónde sale el dinero; las anulaciones las decide quien supervisa turnos; drawer "Anular venta" y tabla de devoluciones del turno. Los permisos de almacenes y de Supervisión de Ventas (§7) quedan para las etapas 3 a 5. E2E ejecutadas el 31/12/2026 (`47/47`).
     - Caso sin definir, sin cambios: una devolución en efectivo puede superar el efectivo que hay en la caja, igual que antes.
-- [ ] **TASK-1146 [CORE/ARQ] [ANÁLISIS] *(futura)*:** Evaluar qué conceptos suben a nivel de empresa y cuáles quedan por sucursal (disciplinas, entre otros). Mientras tanto, un plan de varias sucursales solo admite disciplinas comunes a todas (decidido el 31/12/2026).
-- [ ] **TASK-1149 [INVENTORY] [FULLSTACK] *(decidida el 31/12/2026, sin sprint asignado)*:** Elegir el lugar (mostrador o almacén) al recibir mercadería: compras, carga inicial, importación y sobrantes. El mostrador queda por defecto.
-- [ ] **TASK-1150 [INVENTORY/FINANCE] [ANÁLISIS] *(futura)*:** Revisar el cuadre de mostrador al cerrar: qué productos se cuentan (hoy todos, ingredientes incluidos) y si debe ser obligatorio u opcional por empresa, para quienes trabajan con todo el almacén.
-- [ ] **TASK-1151 [INVENTORY/FINANCE] [FULLSTACK] *(futura)*:** Permitir, por configuración, que un cajero con turno individual se sume a un mostrador ya ocupado y quede compartido. Hoy sin mostrador libre no puede abrir turno.
-- [ ] **TASK-1152 [FINANCE] [BACKEND] *(futura, sin prioridad)*:** Impedir con un índice único que dos turnos propios abiertos en el mismo instante tomen el mismo mostrador. Decidido (01/01/2027): es casi improbable y por ahora se deja así.
-- [ ] **TASK-1153 [INVENTORY] [BACKEND] *(futura)*:** Que los ingredientes de receta no tengan que estar en el mostrador. Opciones documentadas en §11 de la especificación del Sprint 11: **(A)** la receta descuenta del almacén y el mostrador queda solo para venta directa (recomendada); **(B)** descuenta del mostrador y lo que falte sale solo del almacén. Decidido (01/01/2027): de momento se quedan en el mostrador, sin función nueva.
-- [ ] **TASK-1118 [INVENTORY/CATALOG/AUTO-PARAM] [BACKEND/FRONTEND] *(retenida en Sprint 11)*:** Evaluar e implementar **Opción C** parametrizable por empresa (`inventory.auto_publish_merchandise_to_catalog`, default `false` para restaurantes y activable en gimnasios/retail).
-- [ ] **TASK-1154 [GESTIÓN]:** Corte funcional para la salida a producción y paso del resto al backlog. [Propuesta](project/sprints/sprint_11_corte_produccion.md) escrita el 01/01/2027, **pendiente de confirmación del ingeniero**.
 
 ---
 
@@ -133,32 +137,16 @@ last_updated: "2026-12-31"
 - [x] **TASK-1132 [DESIGN-SYSTEM/STITCH/DOCS] (2026-12-31):** Reglas de diseño en `.agents/rules/design-governance.md` (Design System v3 en toda la UI, Stitch por defecto en `PowerFit Gym POS & Attendance`, chips en el Topbar, drawer relativo y lista de revisión de prototipos) y `05_design_system.md` puesto al día con los 8 temas, el UI Kit completo y los dos niveles de drawer.
 - [x] **TASK-1133 [ARQ/HEXAGONAL/DOCS] (2026-12-31):** Arquitectura hexagonal estricta como regla general (`architectural-governance.md` §12): transición gradual desde el enfoque híbrido inicial; obligatoria en código nuevo y, en el existente, al trabajar cada módulo y previa consulta con el ingeniero. `TASK-1129` conserva la auditoría general.
 - [x] **TASK-1144 [DEVSECOPS/INFRA] (`P1`, *hallado en la auditoría de `TASK-1123`*):** Actualizar y fijar las imágenes de infraestructura, que el CI no escanea. Caddy `2.9-alpine` → `2.11.9-alpine` (de 7 críticas y 89 altas a 0 y 21), Dozzle `v8.12.7` → `v11.6.7` (de 2 y 57 a 0 y 0) y PostgreSQL `19-alpine` → `19.0-alpine3.25` (1 y 32, sin imagen mejor). **✅ Cerrado en el repositorio (31/12/2026).** Pasos para las VM en [`RUNBOOK_OCI_PROD.md`](../infra/oci/RUNBOOK_OCI_PROD.md).
-  - [ ] Aplicar en `VM 1` (con el siguiente despliegue de producción o a mano, solo por orden del usuario).
-  - [ ] Aplicar en `VM 2`, con respaldo verificado y aprobación previa.
-  - Sin decidir, vulnerabilidades restantes (baja a media): imagen propia de Caddy compilada con Go corregido, o repetir el escaneo cuando salga una nueva. Workaround: conservar la imagen oficial.
+  - Falta aplicarlo en las VM: seguimiento en `P0-1`.
   - [x] Hallado al probar y ya presente con Caddy 2.9 (baja): los bloqueos de rutas sensibles y de subidas de `http_hardening` no se aplicaban en los sitios con `handle`. **✅ Resuelto por `TASK-1145`.**
   - `docker/.env.cloud.example` aún cita `caddy:2.9-alpine` en un comentario (los agentes no pueden leerlo ni editarlo).
 
 ---
 
-## 🔮 Movido a Sprint 12 (Post-Estabilización Cliente y Multidisciplina)
+## 🔮 Pasado al Product Backlog (corte del 02/01/2027)
 
-> *Trasladado explícitamente fuera del foco de Sprint 11 para concentrar el sprint actual en capacitación cliente, bugs críticos, compensación multidisciplina y almacenes/autorizaciones:*
+Todo lo que no es P0 salió de este tablero, con su texto y sus opciones:
 
-- [ ] **TASK-1113 (`PB-117`):** Tabla filtrable de Parámetros y Configuración en la Wiki.
-- [ ] **TASK-1114:** Asistente IA contextual agnóstico sobre la Wiki.
-- [ ] **TASK-1106 (`PB-119`, `PB-065`):** Landing Page comercial + SEO técnico para `tecton.work` (`modern-web-guidance-plugin` + Stitch).
-- [ ] **TASK-1101 / TASK-1107 / TASK-1108 (`PB-115`):** Los 3 estudios de optimización IA-Humano (compactación de contexto/tokens, escaneo de pruebas módulo por módulo y retrospectiva/estrategia agéntica SDD+ODD).
-- [ ] **TASK-1119 / TASK-1120 (`v1.2.0`):** Changelog de novedades para usuario final y notificaciones enriquecidas con botones de acción.
-- [ ] **TASK-1063:** Migrar `nginxinc/nginx-unprivileged` → `nginx/nginx-unprivileged` y limpiar `.trivyignore`.
-- [ ] **TASK-1109 (`PB-107`, `ADR-0043`):** MVP mensajería operativa con Telegram Bot API.
-- [ ] **TASK-1102 (`PB-116`):** Análisis técnico de capacidades nativas de PostgreSQL 19.
-- [ ] **TASK-1022:** Bucket/storage para distribución automática de `tecton-kiosk-bridge`.
-- [ ] **BUG-1101:** Revisar `REPORTS_CENTER` por defecto en plantilla vertical `GYM`.
-- [ ] **TASK-1129 [ARQ/HEXAGONAL] [BACKEND] *(Sprint 12+; el código nuevo ya se rige por la regla general de `TASK-1133`)*:** Auditar y adoptar progresivamente **Arquitectura Hexagonal estricta** (`domain/` puro Java sin JPA/Spring Web + `application/` + `infrastructure/` + reglas ArchUnit) en el resto de módulos backend tomando como plantilla de referencia `modules.compensation` (`TASK-1125`).
-- [ ] **TASK-1140 [ANÁLISIS] *(Sprint 12, solo por decidir)*:** Casos no especificados hallados en el Sprint 11. No implementar sin decisión del usuario:
-  - Plan muy corto recuperado tarde: la membresía nace vencida (media). Workaround: `gym.recovered_subscription_start` en fecha de recuperación.
-  - Venta sin descontar, contada y luego anulada: el stock queda corto (baja). Workaround: registrar la entrada como sobrante.
-  - Colaborador con turnos cruzados en dos sucursales, sin aviso (baja, o media si comparten personal). Workaround: filtrar por colaborador en cada sucursal.
-  - Etiquetas que se salen de la tarjeta en la vista semanal de Horarios (baja). Workaround: Vista Cronológica.
-- [ ] *(Futuro `PB-120`)* Estudio e implementación de `PERIOD_CAP` y expansión completa de `ASSIGNED_CAPACITY` en compensaciones, más revisión evolutiva del esquema de `attendance_logs`.
+- **Primeras semanas (P1):** [`PB-123`](./project/product_backlog/01_prioridad_p1_alta.md#pb-123).
+- **Mejoras y casos poco frecuentes (P2):** [`PB-124`](./project/product_backlog/02_prioridad_p2_media.md#pb-124).
+- **Producto futuro y deuda técnica (P3):** [`PB-125`](./project/product_backlog/03_prioridad_p3_baja_futuro.md#pb-125).

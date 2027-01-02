@@ -7,7 +7,7 @@ tags:
   - p1
   - high-priority
   - sprint-11
-last_updated: "2026-12-29"
+last_updated: "2027-01-02"
 status: "active"
 ---
 
@@ -24,6 +24,7 @@ status: "active"
 
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado | Planificación |
 | :--- | :---: | :--- | :--- | :--- |
+| **PB-123** | `INI-05` | Estabilización tras la salida a producción: dinero, stock y continuidad | `En Backlog` | **Primeras semanas tras la salida** |
 | **PB-122** | `INI-02` | Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones | `Construido, sin publicar` | **Sprint 11 (Bloque D)** |
 | **PB-119** | `INI-04` | Landing Page Comercial y SEO Técnico para `tecton.work` (`modern-web-guidance` + Stitch) | `Pendiente` | **Sprint 12** |
 | **PB-115** | `INI-03` | Optimización Integral IA-Humano: Compactación de Contexto/Tokens, Escaneo Profundo de Pruebas y Estrategia Agéntica (SDD/ODD, Antigravity y Modelos) | `En Backlog` | **Sprint 12** |
@@ -41,11 +42,26 @@ status: "active"
 
 ## Detalle de Hitos P1 Pendientes
 
+<a id="pb-123"></a>
+### PB-123 [`INI-05`] [FINANCE/INVENTORY/DEVOPS]: Estabilización tras la salida a producción
+- **Iniciativa:** `INI-05` — Operación en Producción
+- **Prioridad:** `P1 - Alta` (primeras semanas, antes que los demás hitos P1) | **Estado:** `En Backlog`
+- **Criterio:** afecta dinero, stock o trabajo diario, pero tiene un procedimiento alterno.
+- **Opciones de cada pendiente:** §4 del [corte de producción](../sprints/sprint_11_corte_produccion.md). Las marcadas son recomendación; se deciden al tomar la tarea.
+- **Sin tarea todavía:** una devolución en efectivo puede superar el efectivo en caja (dinero). Recomendado: ahora, que el supervisor mire el efectivo antes de autorizar; después, avisar en pantalla.
+- **Tareas registradas:**
+  - **TASK-1141 [DEVOPS] *(derivada de `TASK-1123`)*:** Vuelta atrás automática si un despliegue falla, respaldo de la base antes de migrar y healthcheck de los dos frontends (hoy solo backend).
+  - **TASK-1149 [INVENTORY] [FULLSTACK] *(decidida el 31/12/2026, sin sprint asignado)*:** Elegir el lugar (mostrador o almacén) al recibir mercadería: compras, carga inicial, importación y sobrantes. El mostrador queda por defecto.
+  - **TASK-1150 [INVENTORY/FINANCE] [ANÁLISIS] *(futura)*:** Revisar el cuadre de mostrador al cerrar: qué productos se cuentan (hoy todos, ingredientes incluidos) y si debe ser obligatorio u opcional por empresa, para quienes trabajan con todo el almacén.
+  - **TASK-1153 [INVENTORY] [BACKEND] *(futura)*:** Que los ingredientes de receta no tengan que estar en el mostrador. Opciones documentadas en §11 de la especificación del Sprint 11: **(A)** la receta descuenta del almacén y el mostrador queda solo para venta directa (recomendada); **(B)** descuenta del mostrador y lo que falte sale solo del almacén. Decidido (01/01/2027): de momento se quedan en el mostrador, sin función nueva.
+
+---
+
 <a id="pb-122"></a>
 ### PB-122 [`INI-02`] [INVENTORY/FINANCE/AUTH]: Almacenes (`STORAGE` vs `COUNTER` Mostrador), Cuadre de Inventario por Turno y Motor Unificado de Autorizaciones
 - **Iniciativa:** `INI-02` — Inventario Independiente, Abastecimiento y Costos Multi-Rubro *(articulado con `PB-053` y `PB-033`)*
 - **Prioridad:** `P1 - Alta (Sprint 11 — Bloque D)`
-- **Estado:** `Construido en Sprint 11 (TASK-1128, V68–V74), pendiente de publicar. Siguen como tareas futuras TASK-1149 a TASK-1153`
+- **Estado:** `Construido en Sprint 11 (TASK-1128, V68–V74), entra en el corte de producción del 02/01/2027, pendiente de publicar. Lo que sigue está en PB-123 y PB-124`
 - **Diseño vigente (reemplaza el alcance siguiente donde difiera):** [sprint_11_shift_and_counter_reconciliation_design.md](../sprints/sprint_11_shift_and_counter_reconciliation_design.md), `TASK-1134`
 - **Alcance Congelado:**
   1. **Almacenes por Sucursal ($N$ en `inventory_warehouses`):** Seed automático de `Mostrador Principal` (`COUNTER`, `is_default_sales_point = true`) y `Almacén Principal` (`STORAGE`); migración cero-downtime de todo el stock existente hacia `COUNTER`; cadena `STORAGE → COUNTER → Catálogo → Lista de Ventas → POS` para rubros con inventario (0 impacto sin inventario).

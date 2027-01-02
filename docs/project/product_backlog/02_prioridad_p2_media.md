@@ -8,7 +8,7 @@ tags:
   - medium-priority
   - architecture
   - ux
-last_updated: "2026-12-11"
+last_updated: "2027-01-02"
 status: "active"
 ---
 
@@ -25,6 +25,7 @@ status: "active"
 
 | Hito (`PB`) | Iniciativa | Título del Hito / Feature | Estado |
 | :--- | :---: | :--- | :--- |
+| **PB-124** | `INI-05` | Mejoras y casos poco frecuentes tras la salida a producción | `En Backlog` |
 | **PB-097** | `INI-01` | Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas) | `En Backlog` |
 | **PB-098** | `INI-01` | Evolución a PWA Completa (Service Worker, App-Shell y Sync Offline Alto Volumen) | `En Backlog` |
 | **PB-082** | `INI-01` | Acceso Multi-Tenant Avanzado sin Slug (Subdominios Wildcard / Discovery Email) *(bajado desde P0)* | `En Backlog` |
@@ -42,6 +43,31 @@ status: "active"
 ---
 
 ## Detalle de Hitos P2 Pendientes
+
+<a id="pb-124"></a>
+### PB-124 [`INI-05`] [OPERACIÓN/UX]: Mejoras y casos poco frecuentes tras la salida
+- **Iniciativa:** `INI-05` — Operación en Producción
+- **Prioridad:** `P2 - Media` | **Estado:** `En Backlog`
+- **Opciones de cada pendiente:** §5 del [corte de producción](../sprints/sprint_11_corte_produccion.md). Las marcadas son recomendación; se deciden al tomar la tarea.
+- **Tareas registradas:**
+  - **TASK-1118 [INVENTORY/CATALOG/AUTO-PARAM] [BACKEND/FRONTEND] *(retenida en Sprint 11)*:** Evaluar e implementar **Opción C** parametrizable por empresa (`inventory.auto_publish_merchandise_to_catalog`, default `false` para restaurantes y activable en gimnasios/retail).
+  - **TASK-1148 [COMPENSATION] [ANÁLISIS] *(sprint futuro)*:** Evaluar qué hacer cuando hay que corregir un ingreso de un período ya pagado (ajuste compensatorio en el siguiente corte, reapertura o dejarlo bloqueado), incluyendo si los cortes pendientes de pago deben bloquear. Hoy queda bloqueado; workaround: línea de bono o descuento en el siguiente corte.
+  - **TASK-1151 [INVENTORY/FINANCE] [FULLSTACK] *(futura)*:** Permitir, por configuración, que un cajero con turno individual se sume a un mostrador ya ocupado y quede compartido. Hoy sin mostrador libre no puede abrir turno.
+  - **TASK-1152 [FINANCE] [BACKEND] *(futura, sin prioridad)*:** Impedir con un índice único que dos turnos propios abiertos en el mismo instante tomen el mismo mostrador. Decidido (01/01/2027): es casi improbable y por ahora se deja así.
+  - **TASK-1140 [ANÁLISIS] *(Sprint 12, solo por decidir)*:** Casos no especificados hallados en el Sprint 11. No implementar sin decisión del usuario:
+    - Plan muy corto recuperado tarde: la membresía nace vencida (media). Workaround: `gym.recovered_subscription_start` en fecha de recuperación.
+    - Venta sin descontar, contada y luego anulada: el stock queda corto (baja). Workaround: registrar la entrada como sobrante.
+    - Colaborador con turnos cruzados en dos sucursales, sin aviso (baja, o media si comparten personal). Workaround: filtrar por colaborador en cada sucursal.
+    - Etiquetas que se salen de la tarjeta en la vista semanal de Horarios (baja). Workaround: Vista Cronológica.
+- **Sin tarea todavía:**
+  - Se puede archivar una disciplina usada en un plan. Recomendado: avisar al archivar.
+  - Ventanas emergentes en Catálogo, Menús del día, Personal y Plantillas (`BUG-1108`). Recomendado: revisarlas al trabajar cada módulo.
+  - Cierre sin haber verificado el mostrador al abrir. Recomendado: dejarlo así.
+  - Una venta sin conexión de un turno anterior aparece como sobrante. Recomendado: revisarlo en el historial.
+  - Supervisor que vende en el turno de otro. Recomendado: dejarlo así.
+  - Reposición: cuándo se ofrece y de qué almacén se toma. Recomendado: dejarlo así.
+
+---
 
 <a id="pb-097"></a>
 ### PB-097 [`INI-01`] [GYM/CRM]: Control y Seguimiento Fitness de Socios (Salud, Peso y Medidas)
